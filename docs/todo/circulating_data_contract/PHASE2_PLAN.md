@@ -69,7 +69,7 @@ flowchart TB
 | `index.*` | list / kline / weight | **已 invert** |
 | `sw.*` | industry / stock map / kline | **已 invert** |
 | calendar 行 | `trade.calendar` | **已 invert**（推算 API 仍留 DM） |
-| `stock.kline` | `stock.kline.*` | **待办**（qfq_split） |
+| `stock.kline` | `stock.kline.*` | **已 invert**（`_kline_qfq_io`；DM `load_qfq_split`/`load_batch` 薄 shim） |
 | `stock.tags` | `tag` | **待办**（与写路径一起） |
 
 ### A 单 key 闭环
@@ -97,6 +97,6 @@ A 结束后扫描仍存在的 `DataManager().stock|macro|…` 业务调用，再
 | 项 | 状态 |
 |----|------|
 | 总顺序拍板（A → Prune → B） | **已拍板** |
-| A：除 kline / tag 外系统 loader | **已 invert** |
-| A：`stock.kline`（qfq_split） / `tag` | 待办 |
+| A：除 tag 外系统 loader | **已 invert** |
+| A：`tag`（读写） | 待办 |
 | Prune / B | 未开始 |

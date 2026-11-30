@@ -15,10 +15,12 @@ import logging
 
 from ... import BaseDataService
 from core.infra.utils import Utils
+from core.modules.data_contract.core.data_contracts import _kline_qfq_io as qfq_io
+
 logger = logging.getLogger(__name__)
 
-# 价格字段配置（用于复权计算）
-_PRICE_FIELDS = ['open', 'close', 'high', 'low', 'pre_close']
+# 价格字段配置（用于复权计算）；与 contract qfq_io 对齐
+_PRICE_FIELDS = qfq_io.PRICE_FIELDS
 
 
 class KlineService(BaseDataService):
@@ -261,21 +263,16 @@ class KlineService(BaseDataService):
         返回行：顶层 ``open/close/high/low`` 为前复权价（非 ``qfq_*`` 宽列）；
         ``raw`` 为折算前不复权 OHLC；``hfq`` 为 ``raw × F(段)``；``adj_factor`` 为当日生效 F。
         与 ``load_qfq(..., use_join=False)`` 等价，单独暴露便于批量路径复用。
+
+        实现已上交 ``data_contract..._kline_qfq_io``；本方法为薄 shim。
         """
-        start_date = self._normalize_date(start_date)
-        end_date = self._normalize_date(end_date)
-
-        raw_klines = self.load_raw(stock_id, term, start_date, end_date)
-        if not raw_klines:
-            return []
-
-        events = self._load_stock_adj_factor_events(stock_id)
-
-        return self._merge_qfq_from_raw_and_events(
+        return qfq_io.load_qfq_split_rows(
+            kline_model=self._stock_kline,
+            adj_model=self._adj_factor_event,
             stock_id=stock_id,
             term=term,
-            raw_rows=raw_klines,
-            events=events,
+            start_date=start_date,
+            end_date=end_date,
             is_strict=is_strict,
         )
 
@@ -419,52 +416,16 @@ class KlineService(BaseDataService):
         """
         if not stock_ids:
             return {}
-        
-        # 统一日期格式
-        start_date = self._normalize_date(start_date)
-        end_date = self._normalize_date(end_date)
-        
-        # 批量查询原始K线数据（使用 IN 子句）
-        placeholders = ','.join(['%s'] * len(stock_ids))
-        conditions = [f"id IN ({placeholders})"]
-        params = list(stock_ids)
-        
-        if term:
-            conditions.append("term = %s")
-            params.append(term)
-        
-        if start_date:
-            conditions.append("date >= %s")
-            params.append(start_date)
-        
-        if end_date:
-            conditions.append("date <= %s")
-            params.append(end_date)
-        
-        where_clause = " AND ".join(conditions)
-        all_klines = self._stock_kline.load(where_clause, tuple(params), order_by="id ASC, date ASC")
-        
-        # 按股票ID分组
-        result: Dict[str, List[Dict[str, Any]]] = {stock_id: [] for stock_id in stock_ids}
-        
-        for kline in all_klines:
-            stock_id = kline.get('id')
-            if stock_id in result:
-                result[stock_id].append(kline)
-        
-        adj_by_stock = self._load_adj_events_for_qfq_batch(stock_ids)
-        for stock_id in stock_ids:
-            klines = result.get(stock_id) or []
-            if not klines:
-                continue
-            result[stock_id] = self._merge_qfq_from_raw_and_events(
-                stock_id=stock_id,
-                term=term,
-                raw_rows=klines,
-                events=adj_by_stock.get(stock_id) or [],
-            )
 
-        return result
+        # 实现已上交 qfq_io；本方法为薄 shim（外部调用方仍可走 DM）
+        return qfq_io.load_qfq_batch_rows(
+            kline_model=self._stock_kline,
+            adj_model=self._adj_factor_event,
+            stock_ids=stock_ids,
+            term=term,
+            start_date=start_date,
+            end_date=end_date,
+        )
 
     def _load_adj_events_for_qfq_batch(
         self,
@@ -776,64 +737,9 @@ class KlineService(BaseDataService):
         events: List[Dict[str, Any]],
         is_strict: bool,
     ) -> Dict[str, Dict[str, Any]]:
-        """
-        基于已加载的复权事件行，在内存构造 date -> 生效事件信息（不再查库）。
-        规则对齐 ``AdjFactorEventModel.load_effective_events_for_dates``。
-        """
-        normalized_dates = sorted(
-            {
-                d
-                for d in (self._normalize_date(r.get("date")) for r in raw_rows)
-                if d is not None
-            }
+        return qfq_io.effective_event_map_in_memory(
+            raw_rows=raw_rows, events=events, is_strict=is_strict
         )
-        if not normalized_dates:
-            return {}
-
-        max_date = normalized_dates[-1]
-        filtered = [
-            e
-            for e in events
-            if self._normalize_date(e.get("event_date")) is not None
-            and self._normalize_date(e.get("event_date")) <= max_date
-        ]
-        earliest_event = None if is_strict else (events[0] if events else None)
-
-        out: Dict[str, Dict[str, Any]] = {}
-        event_idx = 0
-        latest_event = None
-        n = len(filtered)
-        for d in normalized_dates:
-            while event_idx < n:
-                ed = self._normalize_date(filtered[event_idx].get("event_date"))
-                if ed is not None and ed <= d:
-                    latest_event = filtered[event_idx]
-                    event_idx += 1
-                else:
-                    break
-
-            selected = latest_event
-            inferred = False
-            if selected is None and (not is_strict) and earliest_event is not None:
-                selected = earliest_event
-                inferred = True
-
-            if selected is None:
-                out[d] = {
-                    "event": None,
-                    "qfq_diff": 0.0,
-                    "is_adjusted": False,
-                    "is_inferred": False,
-                }
-            else:
-                qfq_diff = selected.get("qfq_diff") or 0.0
-                out[d] = {
-                    "event": selected,
-                    "qfq_diff": qfq_diff,
-                    "is_adjusted": True,
-                    "is_inferred": inferred,
-                }
-        return out
 
     def _merge_qfq_from_raw_and_events(
         self,
@@ -845,36 +751,13 @@ class KlineService(BaseDataService):
         is_strict: bool = False,
     ) -> List[Dict[str, Any]]:
         """将原始 K 线与已加载的复权事件在内存合并为前复权 K 线。"""
-        if not raw_rows:
-            return []
-
-        event_map = self._effective_event_map_in_memory(
+        return qfq_io.merge_qfq_from_raw_and_events(
+            stock_id=stock_id,
+            term=term,
             raw_rows=raw_rows,
             events=events,
             is_strict=is_strict,
         )
-        factor_latest = self._latest_factor_from_events(events)
-        global_qfq_context = self._resolve_global_qfq_context(
-            events,
-            factor_latest=factor_latest,
-        )
-        qfq_klines: List[Dict[str, Any]] = []
-        for row in raw_rows:
-            qfq_kline = dict(row)
-            date_key = self._normalize_date(qfq_kline.get("date"))
-            info = event_map.get(
-                date_key,
-                {"event": None, "qfq_diff": 0.0, "is_adjusted": False, "is_inferred": False},
-            )
-
-            self._apply_qfq_from_event_info(
-                qfq_kline,
-                info,
-                factor_latest=factor_latest,
-                global_qfq_context=global_qfq_context,
-            )
-            qfq_klines.append(qfq_kline)
-        return qfq_klines
 
     def _load_qfq_fallback(
         self,
@@ -898,35 +781,15 @@ class KlineService(BaseDataService):
     
     @staticmethod
     def _normalize_date(date_str: Optional[str]) -> Optional[str]:
-        """
-        统一日期格式为 YYYYMMDD
-        
-        Args:
-            date_str: 日期字符串（YYYYMMDD 或 YYYY-MM-DD 格式，或 None）
-            
-        Returns:
-            YYYYMMDD 格式的日期字符串，如果输入为 None 则返回 None
-        """
-        return Utils.date.normalize_str(date_str)
-    
+        return qfq_io.normalize_date(date_str)
+
     def _load_stock_adj_factor_events(self, stock_id: str) -> List[Dict[str, Any]]:
         """加载单只股票全部复权事件（F(最新) 与 anchor 均依赖完整序列）。"""
-        if not self._adj_factor_event:
-            return []
-        return (
-            self._adj_factor_event.load(
-                "id = %s",
-                (stock_id,),
-                order_by="event_date ASC",
-            )
-            or []
-        )
+        return qfq_io.load_adj_events(self._adj_factor_event, stock_id)
 
     @staticmethod
     def _latest_factor_from_events(events: List[Dict[str, Any]]) -> float:
-        if not events:
-            return 1.0
-        return events[-1].get("factor") or 1.0
+        return qfq_io.latest_factor_from_events(events)
 
     @staticmethod
     def _resolve_global_qfq_context(
@@ -934,36 +797,9 @@ class KlineService(BaseDataService):
         *,
         factor_latest: float,
     ) -> Dict[str, Any]:
-        """
-        方案 B：全局 offset 由最新事件 anchor 折算::
-
-            C = qfq_anchor_最新 - raw_anchor_最新 × F_最新 / F(最新)
-            qfq(t) = raw(t) × F(段) / F(最新) + C
-        """
-        if not events or factor_latest <= 0:
-            return {"use_global_offset": False, "global_offset": 0.0}
-
-        latest = events[-1]
-        qfq_anchor = latest.get("qfq_anchor")
-        raw_anchor = latest.get("raw_anchor")
-        if qfq_anchor is not None and raw_anchor is not None:
-            factor_n = latest.get("factor") or 1.0
-            if factor_n <= 0:
-                factor_n = 1.0
-            return {
-                "use_global_offset": True,
-                "global_offset": (
-                    float(qfq_anchor)
-                    - float(raw_anchor) * float(factor_n) / factor_latest
-                ),
-            }
-
-        logger.warning(
-            "最新复权事件缺少 anchor，无法折算全局 offset: stock=%s event_date=%s",
-            latest.get("id"),
-            latest.get("event_date"),
+        return qfq_io.resolve_global_qfq_context(
+            events, factor_latest=factor_latest
         )
-        return {"use_global_offset": False, "global_offset": 0.0}
 
     @staticmethod
     def _qfq_price_global_offset(
@@ -973,29 +809,12 @@ class KlineService(BaseDataService):
         factor_latest: float,
         global_offset: float,
     ) -> float:
-        """``raw × F(段)/F(最新) + C``（C 由最新 anchor 折算）。"""
-        if factor_latest <= 0:
-            return raw_price
-        return raw_price * factor_eff / factor_latest + global_offset
-
-    @staticmethod
-    def _qfq_price_from_anchor(
-        raw_price: float,
-        *,
-        qfq_anchor: float,
-        raw_anchor: float,
-        factor_eff: float,
-        factor_latest: float,
-    ) -> float:
-        """
-        前复权主路径（anchor）::
-
-            qfq(t) = qfq_anchor + (raw(t) - raw_anchor) × F(段) / F(最新)
-        """
-        if factor_latest <= 0:
-            return raw_price
-        scale = factor_eff / factor_latest
-        return qfq_anchor + (raw_price - raw_anchor) * scale
+        return qfq_io.qfq_price_global_offset(
+            raw_price,
+            factor_eff=factor_eff,
+            factor_latest=factor_latest,
+            global_offset=global_offset,
+        )
 
     @staticmethod
     def _qfq_price_from_diff_fallback(
@@ -1005,42 +824,20 @@ class KlineService(BaseDataService):
         factor_latest: float,
         qfq_diff: float,
     ) -> float:
-        """
-        应急回退（非主路径）::
-
-            qfq(t) = raw(t) × F(段) / F(最新) + qfq_diff
-
-        仅当事件行缺少 ``qfq_anchor`` 或 ``raw_anchor`` 时使用。
-        """
-        if factor_latest <= 0:
-            return raw_price
-        return raw_price * factor_eff / factor_latest + qfq_diff
+        return qfq_io.qfq_price_from_diff_fallback(
+            raw_price,
+            factor_eff=factor_eff,
+            factor_latest=factor_latest,
+            qfq_diff=qfq_diff,
+        )
 
     @staticmethod
     def _snapshot_raw_prices(kline: Dict[str, Any]) -> None:
-        """把当前顶层价格字段快照进 ``raw``（仅首次；调用方须在折算前调用）。"""
-        existing = kline.get("raw")
-        if isinstance(existing, dict) and existing:
-            return
-        raw: Dict[str, Any] = {}
-        for field in _PRICE_FIELDS:
-            if field in kline:
-                raw[field] = kline.get(field)
-        kline["raw"] = raw
+        qfq_io.snapshot_raw_prices(kline)
 
     @staticmethod
     def _attach_hfq_and_factor(kline: Dict[str, Any], factor_eff: float) -> None:
-        """``hfq = raw × F(段)``；无事件时 F=1。与 qfq 的加项 C 无关。"""
-        f = float(factor_eff) if factor_eff and float(factor_eff) > 0 else 1.0
-        raw_prices = kline.get("raw") if isinstance(kline.get("raw"), dict) else {}
-        hfq: Dict[str, float] = {}
-        for field in _PRICE_FIELDS:
-            raw_value = raw_prices.get(field)
-            if raw_value is None:
-                continue
-            hfq[field] = float(raw_value) * f
-        kline["hfq"] = hfq
-        kline["adj_factor"] = f
+        qfq_io.attach_hfq_and_factor(kline, factor_eff)
 
     def _apply_qfq_from_event_info(
         self,
@@ -1050,85 +847,9 @@ class KlineService(BaseDataService):
         factor_latest: float,
         global_qfq_context: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """
-        按生效事件对 OHLC 应用前复权，结果写回顶层 ``open/close/high/low/pre_close``；
-        折算前不复权价保留在 ``raw``；``hfq`` / ``adj_factor`` 一并挂上。
-
-        主路径：``raw×F(段)/F(最新) + C``（C 由最新事件 anchor 折算，段内 ``F(段)`` 仍按当日生效事件）。
-        最新事件缺 anchor 时，回退段内 ``qfq_diff`` 应急。
-        无生效事件时顶层保持原价，仍写入 ``raw``（与顶层一致），``hfq`` 等同 raw。
-        """
-        self._snapshot_raw_prices(kline)
-
-        event = info.get("event")
-        if not event:
-            self._attach_hfq_and_factor(kline, 1.0)
-            return
-
-        factor_eff = event.get("factor") or 1.0
-        if factor_eff <= 0:
-            factor_eff = 1.0
-
-        raw_prices = kline.get("raw") if isinstance(kline.get("raw"), dict) else {}
-
-        ctx = global_qfq_context or {"use_global_offset": False, "global_offset": 0.0}
-        try:
-            if ctx.get("use_global_offset"):
-                global_offset = float(ctx.get("global_offset") or 0.0)
-                for field in _PRICE_FIELDS:
-                    raw_value = raw_prices.get(field, kline.get(field))
-                    if raw_value is None:
-                        kline[field] = None
-                        continue
-                    kline[field] = self._qfq_price_global_offset(
-                        float(raw_value),
-                        factor_eff=factor_eff,
-                        factor_latest=factor_latest,
-                        global_offset=global_offset,
-                    )
-                return
-
-            qfq_anchor = event.get("qfq_anchor")
-            raw_anchor = event.get("raw_anchor")
-            has_anchor = qfq_anchor is not None and raw_anchor is not None
-
-            if not has_anchor:
-                stock_id = event.get("id") or kline.get("id")
-                event_date = event.get("event_date")
-                logger.warning(
-                    "复权事件缺少 anchor，应急回退 qfq_diff: stock=%s event_date=%s",
-                    stock_id,
-                    event_date,
-                )
-                qfq_diff = info.get("qfq_diff")
-                if qfq_diff is None:
-                    qfq_diff = event.get("qfq_diff")
-                if qfq_diff is None:
-                    qfq_diff = 0.0
-
-                for field in _PRICE_FIELDS:
-                    raw_value = raw_prices.get(field, kline.get(field))
-                    if raw_value is None:
-                        kline[field] = None
-                        continue
-                    kline[field] = self._qfq_price_from_diff_fallback(
-                        float(raw_value),
-                        factor_eff=factor_eff,
-                        factor_latest=factor_latest,
-                        qfq_diff=float(qfq_diff),
-                    )
-                return
-
-            for field in _PRICE_FIELDS:
-                raw_value = raw_prices.get(field, kline.get(field))
-                if raw_value is None:
-                    kline[field] = None
-                    continue
-                kline[field] = self._qfq_price_global_offset(
-                    float(raw_value),
-                    factor_eff=factor_eff,
-                    factor_latest=factor_latest,
-                    global_offset=0.0,
-                )
-        finally:
-            self._attach_hfq_and_factor(kline, factor_eff)
+        qfq_io.apply_qfq_from_event_info(
+            kline,
+            info,
+            factor_latest=factor_latest,
+            global_qfq_context=global_qfq_context,
+        )

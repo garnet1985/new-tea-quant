@@ -27,7 +27,7 @@ class BaseProvider(ABC):
     """
     
     # ========== 类属性（子类必须定义）==========
-    provider_name: str = None              # Provider 名称，如 "tushare"
+    provider_name: str | None = None              # Provider 名称，如 "tushare"
     requires_auth: bool = False            # 是否需要认证
     auth_type: Optional[str] = None        # 认证类型: "token" | "api_key" | None
     

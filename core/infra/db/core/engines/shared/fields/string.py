@@ -3,7 +3,7 @@ String Field Types - 字符串字段类型
 
 包含 VARCHAR, CHAR, TEXT 等字符串类型。
 """
-from typing import Optional, Dict, Any
+from typing import Any
 from .base import Field
 
 
@@ -13,7 +13,7 @@ class StringField(Field):
     def __init__(
         self,
         name: str,
-        length: Optional[int] = None,
+        length: int | None = None,
         is_required: bool = False,
         default: Any = None,
         comment: str | None = None,
@@ -35,7 +35,7 @@ class StringField(Field):
     def get_type_name(self) -> str:
         return "varchar"
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         result = super().to_dict()
         if self.length:
             result['length'] = self.length
@@ -48,7 +48,7 @@ class CharField(Field):
     def __init__(
         self,
         name: str,
-        length: Optional[int] = None,
+        length: int | None = None,
         is_required: bool = False,
         default: Any = None,
         comment: str | None = None,
@@ -68,7 +68,7 @@ class CharField(Field):
     def get_type_name(self) -> str:
         return "char"
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         result = super().to_dict()
         result['length'] = self.length
         return result

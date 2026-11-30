@@ -9,10 +9,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional, Tuple
 
+from core.infra.db.contracts import DbEngineAbc
 from core.infra.db.core.db_manager import DatabaseManager
 from core.infra.db.core.engines.factory import EngineFactory
 from core.infra.db.core.engines.meta import EngineConfigMeta
 from core.infra.db.core.migrate_manager import MigrationManager
+from core.infra.db.core.migration.execution_plan import ExecutionPlan
+from core.infra.db.core.migration.runner import MigrationRunResult
+from core.infra.db.core.migration.schema_diff import SchemaDiffResult
 
 
 class ManagerNamespace:
@@ -53,15 +57,17 @@ class MigrationNamespace:
         return MigrationManager.default_snapshot_path(repo_root)
 
     @staticmethod
-    def build_plan(*args: Any, **kwargs: Any):
+    def build_plan(
+        *args: Any, **kwargs: Any
+    ) -> tuple[SchemaDiffResult, ExecutionPlan]:
         return MigrationManager.build_plan(*args, **kwargs)
 
     @staticmethod
-    def run(*args: Any, **kwargs: Any):
+    def run(*args: Any, **kwargs: Any) -> MigrationRunResult:
         return MigrationManager.run(*args, **kwargs)
 
     @staticmethod
-    def apply(pre_mirror_snapshot: Path, **kwargs: Any):
+    def apply(pre_mirror_snapshot: Path, **kwargs: Any) -> MigrationRunResult:
         """执行迁移（``MigrationManager.run(..., apply=True)``）。"""
         kwargs.setdefault("apply", True)
         return MigrationManager.run(pre_mirror_snapshot, **kwargs)
@@ -77,7 +83,7 @@ class EngineNamespace:
         return EngineConfigMeta.from_raw_config(raw_config, is_verbose=is_verbose)
 
     @staticmethod
-    def create(meta: EngineConfigMeta):
+    def create(meta: EngineConfigMeta) -> DbEngineAbc:
         return EngineFactory.create(meta)
 
 

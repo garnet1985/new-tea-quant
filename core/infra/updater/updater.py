@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from .contracts import (
     MigrationScriptFn,
@@ -31,7 +31,9 @@ class DataScriptsNamespace:
     """DB 迁移用单步数据脚本注册表。"""
 
     @staticmethod
-    def register(action_id: str, *, description: str = ""):
+    def register(
+        action_id: str, *, description: str = ""
+    ) -> Callable[[MigrationScriptFn], MigrationScriptFn]:
         from core.infra.updater.core.db.registry import DataScriptRegistry
 
         return DataScriptRegistry.register(action_id, description=description)
@@ -64,7 +66,9 @@ class PostUpgradeNamespace:
     """升级收尾动作注册表与执行器。"""
 
     @staticmethod
-    def register(action_id: str, *, description: str = ""):
+    def register(
+        action_id: str, *, description: str = ""
+    ) -> Callable[[PostUpgradeFn], PostUpgradeFn]:
         from core.infra.updater.core.post_upgrade.registry import PostUpgradeRegistry
 
         return PostUpgradeRegistry.register(action_id, description=description)

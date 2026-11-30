@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from pathlib import Path
 
 from core.infra.membership.membership_constants import (
     RELATIVE_PATH,
@@ -15,11 +15,11 @@ class Membership:
     """装载状态与读写。HTTP 层只暴露 status / save / clear，不回传明文。"""
 
     @staticmethod
-    def token_file():
+    def token_file() -> Path:
         return ProjectContext.path.get_membership_token_file()
 
     @staticmethod
-    def read() -> Optional[str]:
+    def read() -> str | None:
         """有效凭证。文件不存在或内容不是通用凭证时返回 None。"""
         path = Membership.token_file()
         if not path.is_file():
@@ -47,7 +47,7 @@ class Membership:
         }
 
     @staticmethod
-    def save(token: str) -> Optional[str]:
+    def save(token: str) -> str | None:
         """写入凭证。格式不对时返回错误文案，成功返回 None。"""
         value = str(token or "").strip()
         if not TOKEN_PATTERN.fullmatch(value):

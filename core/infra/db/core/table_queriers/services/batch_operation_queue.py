@@ -25,7 +25,7 @@ class WriteRequest:
     data_list: List[Dict[str, Any]]
     unique_keys: List[str]
     callback: Optional[Callable] = None
-    timestamp: float = None
+    timestamp: float | None = None
     
     def __post_init__(self):
         if self.timestamp is None:

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from core.infra.cmd_layout import i
 
 from core.modules.data_manager import DataManager
@@ -22,7 +20,7 @@ class CliApp:
 
     async def renew_data(
         self,
-        table_name: Optional[str] = None,
+        table_name: str | None = None,
         *,
         force: bool = False,
     ) -> None:

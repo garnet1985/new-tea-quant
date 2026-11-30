@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Type
 
 from core.modules.post_process.core.adapter_loader import AdapterLoader
@@ -130,7 +131,7 @@ class PostProcess:
         return PostProcessorLoader.load(key)
 
     @staticmethod
-    def resolve_post_processor_path(key: str):
+    def resolve_post_processor_path(key: str) -> Path | None:
         """解析 PostProcessor 声明文件路径（扁平 json 或目录内 json）；不存在则 None。"""
         return PostProcessorLoader.resolve_path(key)
 

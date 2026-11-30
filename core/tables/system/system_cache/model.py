@@ -4,7 +4,7 @@ sys_cache_kv 表 Model
 系统缓存：支持 text / json 两种存储形式；写入时维护 created_at、last_updated。
 """
 from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Any
 import logging
 
 from core.infra.db.contracts import DbBaseModel
@@ -24,11 +24,13 @@ class CacheSystemModel(DbBaseModel):
     def is_exists(self, key: str) -> bool:
         return self.load_one('"key" = %s', (key,)) is not None
 
-    def load_by_key(self, key: str) -> Optional[Dict[str, Any]]:
+    def load_by_key(self, key: str) -> dict[str, Any] | None:
         """根据 key 查询，返回整行（含 text/json、created_at、last_updated）。"""
         return self.load_one('"key" = %s', (key,))
 
-    def save_by_key(self, key: str, text: str | None = None, json: Optional[Dict[str, Any]] = None) -> int:
+    def save_by_key(
+        self, key: str, text: str | None = None, json: dict[str, Any] | None = None
+    ) -> int:
         if not key:
             logger.warning("设置缓存值时，key 不能为空")
             return 0
@@ -51,7 +53,7 @@ class CacheSystemModel(DbBaseModel):
         # 使用 upsert_one 同步落库，避免走写入队列导致进程退出前未 flush
         return self.upsert_one(params, unique_keys=["key"])
 
-    def load_meta(self, key: str) -> Optional[Dict[str, Any]]:
+    def load_meta(self, key: str) -> dict[str, Any] | None:
         """根据 key 查询，返回 created_at、last_updated。"""
         v = self.load_one('"key" = %s', (key,))
         if v:

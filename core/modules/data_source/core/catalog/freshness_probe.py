@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from core.infra.project_context import ProjectContext
-
+from core.modules.data_contract import ContractIssuer
+from core.modules.data_contract.contracts import DATA_KEY
+from core.modules.data_manager import DataManager
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
 from core.modules.data_source.core.service.date_range.date_range_service import needs_renew_work
-from core.modules.data_manager import DataManager
+
+
+def _issue_rows(
+    data_key: str, *, runtime: Optional[Mapping[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    contract = ContractIssuer.issue(
+        data_key, runtime=dict(runtime) if runtime else None, fill_in_data=True
+    )
+    data = contract.get_data() if contract.is_loaded else None
+    return list(data) if isinstance(data, list) else []
 
 
 def _format_assumed_end_hint(assumed: str) -> str:
@@ -93,18 +104,23 @@ def _build_freshness_context(
             dependencies[dep] = latest
         elif dep == "stock_list":
             try:
-                rows = data_manager.stock.list.load_all()
-                dependencies[dep] = DataManager.sample_universe.slice_stock_list(rows or [])
+                rows = _issue_rows(DATA_KEY.STOCK_LIST)
+                dependencies[dep] = DataManager.sample_universe.slice_stock_list(
+                    rows or []
+                )
             except Exception:
                 dependencies[dep] = []
         elif dep == "index_list":
             try:
-                dependencies[dep] = data_manager.index.load_list(sync_from_config=False)
+                dependencies[dep] = _issue_rows(
+                    DATA_KEY.INDEX_LIST,
+                    runtime={"sync_from_config": False},
+                )
             except Exception:
                 dependencies[dep] = []
         elif dep == "sw_industry":
             try:
-                dependencies[dep] = data_manager.sw.load_quote_list() or []
+                dependencies[dep] = _issue_rows(DATA_KEY.SW_INDUSTRY_LIST) or []
             except Exception:
                 dependencies[dep] = []
 

@@ -668,18 +668,6 @@ class DataManager:
         return self._data_service.stock
     
     @property
-    def macro(self):
-        """
-        宏观经济数据服务（属性访问）
-        
-        Returns:
-            MacroService 实例
-        """
-        if not self._data_service:
-            raise RuntimeError("DataManager 未初始化，请先调用 initialize()")
-        return self._data_service.macro
-    
-    @property
     def calendar(self):
         """
         日期服务（属性访问）
@@ -694,7 +682,7 @@ class DataManager:
     @property
     def index(self):
         """
-        指数数据服务（属性访问）
+        指数配置同步服务（属性访问；业务行读走 data_contract）
         
         Returns:
             IndexService 实例
@@ -703,13 +691,6 @@ class DataManager:
             raise RuntimeError("DataManager 未初始化，请先调用 initialize()")
         return self._data_service.index
 
-    @property
-    def sw(self):
-        """申万行业分类、成分和一级行业日线。"""
-        if not self._data_service:
-            raise RuntimeError("DataManager 未初始化，请先调用 initialize()")
-        return self._data_service.sw
-    
     @property
     def db_cache(self):
         """

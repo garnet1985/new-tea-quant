@@ -167,8 +167,9 @@
 - [x] Track B：strategy `StockMetaHelper` → `stock.list` + `stock.sw_industry`  
 - [x] Track B：bff chart / agent `preview_data_rows` kline → `stock.kline.*`  
 - [x] Track B：bff ST/finance/GDP layers + portfolio `macro.shibor`  
-- [ ] Track B：`query_status_by_ids` / `load_info` / tag 写（另议）  
-- [ ] （可选）Prune 二轮：macro/index/sw 已无外部业务调用的空方法  
+- [x] Track B：bff `query_stock_status` + decision `_default_name` + ds list 依赖  
+- [ ] Track B：tag 写路径（另议）  
+- [x] Prune 二轮：删 DM macro/sw service、corp_fin/st、index 行读；保留 list.filter / kline 原语 / tag 写 / calendar / index.sync
 - [ ] （可选）Prune 二轮：macro/index/sw 已无外部调用的空方法
 
 ---

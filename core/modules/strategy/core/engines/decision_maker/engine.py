@@ -1232,15 +1232,11 @@ def _parse_ymd(value: str) -> Optional[datetime]:
 
 def _default_name(entity_id: str) -> str:
     try:
-        from core.modules.data_manager import DataManager
+        from core.modules.strategy.core.helpers.stock_meta import StockMetaHelper
+        from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
 
-        dm = DataManager()
-        if getattr(dm, "_data_service", None) is None:
-            dm.initialize()
-        info = dm.stock.load_info(entity_id)
+        info = StockMetaHelper.load(entity_id)
         if isinstance(info, dict):
-            from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
-
             return bare_stock_name(str(info.get("name") or ""))
     except Exception as exc:
         logger.debug("证券名称加载失败 %s: %s", entity_id, exc)

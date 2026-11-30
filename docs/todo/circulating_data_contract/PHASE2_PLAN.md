@@ -1,6 +1,6 @@
 # Phase 2 Plan — 业务数据统一走 Data Contract
 
-**状态：** Track A / Prune 首轮完成；Track B 进行中（strategy/bff/agent 主读路径多已切）  
+**状态：** Track A / Prune 两轮 / Track B 主读路径完成；余 tag 写另议  
 **依据：** [TODO.md](./TODO.md)；Phase 1 已完成  
 **主模块：** `data_contract` + `data_manager` + strategy / tag 等调用方
 
@@ -39,18 +39,26 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 |---------------|------------|----------------------|
 | `stock.kline.load*` / `load_batch` / `load_qfq*` | ~~strategy / bff chart / agent preview 已切~~；仍有 experiments | `stock.kline.daily` |
 | `stock.list.*`（含 `filter_ids` / `load_filter_options` / `load_meta`） | ~~strategy `StockMetaHelper` 已切~~；仍有 filter_ids（可留）+ cli/agent/ds/bff 行读 | 行数据 → `stock.list`；**filter DSL 可留 DM** |
-| `stock.st.load_overlapping` | ~~bff chart layer 已切~~；仍有 `query_status_by_ids` | `stock.st_periods` |
+| `stock.st.load_overlapping` | ~~业务调用已切~~；DM 内 `query_status_by_ids` 仍用 | `stock.st_periods` |
 | `stock.tags`（写/元数据） | tag 模块 | 长期 tag save；短期留 |
-| `stock.corporate_finance.load_trend` | ~~bff chart layer 已切~~ | `stock.finance.quarterly` |
-| `macro.load_shibor` / `load_gdp` | ~~risk_free / bff GDP layer 已切~~ | `macro.shibor` / `macro.gdp` |
-| `index.load_list` | data_source freshness | `index.list` |
-| `sw.load_quote_list` | data_source | `sw.industry.list` 族 |
+| `stock.corporate_finance.load_trend` | ~~业务调用已切~~ | `stock.finance.quarterly` |
+| `macro.load_shibor` / `load_gdp` | ~~业务调用已切~~ | `macro.shibor` / `macro.gdp` |
+| `index.load_list` | ~~freshness 已切~~ | `index.list` |
+| `sw.load_quote_list` | ~~ds / freshness 已切~~ | `sw.industry.list` |
 | `calendar.load_open_dates` / `get_latest_completed_*` | BE / strategy | 开市日可派生自 `trade.calendar`；**推算 API 可留** |
-| `stock.load_info` / `query_status_by_ids` | decision | list + st 组合；另议 |
+| `stock.load_info` / `query_status_by_ids` | ~~decision / bff 已切~~；DM 方法可下轮剪 | list + st 组合 |
 
-### 仍挂在 DM、仅内部/UT、可下轮再剪（非 B 阻塞）
+### Prune 二轮（已完成）
 
-`macro.load_cpi|ppi|pmi|money_supply|lpr`、`index.load_indicator|load_weight`、`sw.load_tree|load_kline|load_stock_industry` — 外部业务调用已空，可再开一轮纯删方法（保留 UT 或改测 contract）。
+| 删除 | 说明 |
+|------|------|
+| `MacroService` / `DataManager.macro` | 宏观行读已上交 `macro.*` |
+| `SwIndustryService` / `DataManager.sw` | 已上交 `sw.*` / `stock.sw_industry` |
+| `CorporateFinanceService` / `StPeriodService` | 已上交 finance / st_periods；状态合并进 `merge_status_tags_by_ids` |
+| `StockService.load_info` / `query_status_by_ids` / `load_with_latest_price` | 无外部调用 |
+| `IndexService` 行读/写 API | 仅留 `sync_list_from_config` |
+
+仍留 DM：`stock.list`（含 filter DSL）、`stock.kline` 原语、`stock.tags` 写、`calendar` 推算、`index.sync`。
 
 ---
 
@@ -65,7 +73,8 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 | strategy：`filter_ids`（sample） | **留 DM**（维度 DSL，非行通货） |
 | bff chart / agent `preview_data_rows` kline | **已切**（`ContractIssuer` → `stock.kline.*`） |
 | bff ST / finance / GDP layers + portfolio shibor | **已切** |
-| `query_status_by_ids` / `load_info` 组合 | 另议（复合状态） |
+| bff `query_stock_status` + decision `_default_name` | **已切** |
+| data_source freshness / renew 依赖 list | **已切** |
 | tag 写路径 | 另议 |
 
 ---
@@ -76,9 +85,11 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 |----|------|
 | A | **完成** |
 | Prune 首轮 | **完成** |
-| Prune 二轮（macro/index/sw 空方法） | 可选 |
+| Prune 二轮（macro/sw/corp_fin/st/index 行读） | **完成** |
 | B strategy kline | **完成** |
 | B strategy stock_meta | **完成** |
 | B bff / agent kline | **完成** |
 | B macro / corp_fin / st（主读） | **完成** |
-| B 复合状态 / tag 写 | 另议 |
+| B status / load_info / ds list | **完成** |
+| B tag 写 | 另议 |
+| Prune 二轮 | **完成** |

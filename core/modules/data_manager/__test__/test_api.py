@@ -25,10 +25,8 @@ class TestDataManagerApi(unittest.TestCase):
         dm = DataManager(force_new=True, is_verbose=False)
         for name in (
             "stock",
-            "macro",
             "calendar",
             "index",
-            "sw",
             "db_cache",
             "backup_restore",
             "service",

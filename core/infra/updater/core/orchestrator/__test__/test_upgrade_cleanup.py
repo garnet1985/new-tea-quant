@@ -7,7 +7,6 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
-import pytest
 
 _HELPER_PATH = Path(__file__).resolve().parent.parent / "helper.py"
 

@@ -20,12 +20,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
-from core.infra.setup.contracts import (
-    LIST_STATUS_LABELS,
-    MIN_PER_STRATUM,
-    SAMPLE_RANDOM_SEED,
-    TARGET_STOCK_COUNT,
-)
 from core.infra.setup.core.shared.install_runtime import REPO_ROOT
 
 SYSTEM_JSON = REPO_ROOT / "core" / "system.json"

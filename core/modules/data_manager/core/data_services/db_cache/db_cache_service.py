@@ -8,8 +8,7 @@
 涉及的表：
 - system_cache: 系统缓存表
 """
-import datetime
-from typing import List, Dict, Any, Optional
+from typing import Dict, Any, Optional
 import logging
 
 from .. import BaseDataService

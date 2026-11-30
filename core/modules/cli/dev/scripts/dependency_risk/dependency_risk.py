@@ -27,12 +27,11 @@ from core.infra.cmd_layout import i
 
 import argparse
 import re
-import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import List, Dict, Set, Optional, Tuple
+from typing import List, Tuple
 
 
 class RiskLevel(Enum):

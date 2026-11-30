@@ -1,7 +1,7 @@
 """BacktestEngine task 生命周期：start → execute → complete。"""
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 from core.modules.backtest_engine.core.shared.types import (
     ExecuteFn,

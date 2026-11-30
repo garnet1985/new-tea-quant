@@ -202,8 +202,6 @@ class StrategyArtifactOps:
 
     @classmethod
     def validate_artifact(cls, *, key: str) -> Dict[str, Any]:
-        from core.modules.strategy import Strategy
-        from core.modules.strategy.contracts import StrategyHooks
 
         try:
             folder, relative = cls._folder_for_key(key)

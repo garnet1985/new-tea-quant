@@ -1,5 +1,4 @@
 """collect_api_limits：限流仅从 Provider.api_limits 解析。"""
-from unittest.mock import MagicMock
 
 from core.modules.data_source.core.data_class.api_job import ApiJob
 from core.modules.data_source.core.service.rate_limiter import collect_api_limits

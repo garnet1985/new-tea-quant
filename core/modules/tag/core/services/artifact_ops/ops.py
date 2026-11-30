@@ -114,8 +114,6 @@ class TagArtifactOps:
 
     @classmethod
     def validate_artifact(cls, *, key: str) -> Dict[str, Any]:
-        from core.modules.tag import Tag
-        from core.modules.tag.contracts import TagHooks
 
         try:
             folder, relative = cls._folder_for_key(key)

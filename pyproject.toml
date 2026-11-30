@@ -11,13 +11,14 @@ extend-exclude = [
 [tool.ruff.lint]
 # 当前仓库已经能通过的一小套。只检查，不格式化。
 # 每个版本再收 1～2 条。
-# 仍关着：F401（未使用 import）、E402（延后 import，仓库惯例）、I（导入排序）、
+# 仍关着：E402（延后 import，仓库惯例）、I（导入排序）、
 # E/W（格式与行宽）、UP（pyupgrade）、ruff format。
 select = [
     "E721", # 类型比较用 is / isinstance
     "E722", # 裸 except
     "E731", # 不要把 lambda 赋给变量
     "E741", # 易混单字母变量名（l/O/I）
+    "F401", # 未使用的 import
     "F541", # f-string 没有占位符
     "F601", # dict 字面量重复键
     "F602", # dict 键在构造时被覆盖

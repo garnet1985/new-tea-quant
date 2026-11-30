@@ -18,7 +18,6 @@ except ImportError:
 from core.modules.data_contract import ContractIssuer
 from core.modules.data_contract.contracts import (
     BaseDataContract,
-    BaseTimeSeriesContract,
     ContractType,
     ContractScope,
 )

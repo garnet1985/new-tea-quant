@@ -1,7 +1,7 @@
 """Column profiling — constant / varying, numeric / text (no domain schema)."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 
 class ColumnProfiler:

@@ -1,7 +1,6 @@
 """枚举 run 性能快照：汇总调度与 job 指标，落盘 performance.json。"""
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path

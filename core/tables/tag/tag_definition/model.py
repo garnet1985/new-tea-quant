@@ -3,7 +3,7 @@ sys_data_tag_definition 表 Model
 
 标签定义。
 """
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from core.infra.db.contracts import DbBaseModel
 from core.tables.tag.tag_definition.schema import schema as _schema
 

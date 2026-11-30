@@ -1,8 +1,7 @@
 """
 DbBaseModel 单元测试
 """
-import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from core.infra.db.core.table_queriers.db_base_model import DbBaseModel, latest_group_query
 from core.infra.db.core.engines.shared import row_sql
 

@@ -393,7 +393,7 @@ class MysqlConnector:
             with conn.cursor() as cursor:
                 yield cursor
                 conn.commit()
-        except Exception as e:
+        except Exception:
             conn.rollback()
             raise
         finally:

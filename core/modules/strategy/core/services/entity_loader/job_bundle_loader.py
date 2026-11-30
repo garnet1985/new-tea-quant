@@ -45,7 +45,6 @@ class JobBundleLoader:
 
         entity_shared = payload.get("entity_shared", {})
         global_keys = payload.get("global", {})
-        shm_info = payload.get("shm_info", {})
 
         logger.info(
             "JobBundleLoader.load() 开始：entity_count=%d, per_entity_keys=%d, global_keys=%d",

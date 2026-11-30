@@ -30,7 +30,7 @@ class CacheSystemModel(DbBaseModel):
 
     def save_by_key(self, key: str, text: str = None, json: Optional[Dict[str, Any]] = None) -> int:
         if not key:
-            logger.warning(f"设置缓存值时，key 不能为空")
+            logger.warning("设置缓存值时，key 不能为空")
             return 0
         params = {
             "key": key,
@@ -39,7 +39,7 @@ class CacheSystemModel(DbBaseModel):
             params["text"] = text
             params["json"] = json
         else:
-            logger.warning(f"设置缓存值时，text 和 json 不能同时为空")
+            logger.warning("设置缓存值时，text 和 json 不能同时为空")
             return 0
         
         now = datetime.now()

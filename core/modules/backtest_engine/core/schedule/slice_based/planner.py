@@ -474,16 +474,6 @@ class SlicePlanner(BasePlanner):
         )
         prefetch_enabled = bool(performance.get("prefetch_enabled", True))
 
-        mb_reader = (
-            probe_result.mb_per_slice_reader
-            if probe_result
-            else _DEFAULT_MB_PER_SLICE_READER
-        )
-        mb_payload = (
-            probe_result.mb_per_slice_payload
-            if probe_result
-            else _DEFAULT_MB_PER_SLICE_PAYLOAD
-        )
         mb_compute = (
             probe_result.mb_per_slice_compute
             if probe_result

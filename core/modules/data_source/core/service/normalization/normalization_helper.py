@@ -460,13 +460,13 @@ def _check_type(value: Any, expected_type: type) -> bool:
         return True
 
     try:
-        if expected_type == int and isinstance(value, (float, str)):
+        if expected_type is int and isinstance(value, (float, str)):
             int(value)
             return True
-        elif expected_type == float and isinstance(value, (int, str)):
+        elif expected_type is float and isinstance(value, (int, str)):
             float(value)
             return True
-        elif expected_type == str:
+        elif expected_type is str:
             str(value)
             return True
     except (ValueError, TypeError):

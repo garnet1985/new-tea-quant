@@ -497,20 +497,13 @@ class TestErrorHandling:
 
     def test_missing_meta_field(self):
         """测试错误处理：缺少必要字段。"""
-        issuer = ContractIssuer()
-
-        # 创建缺少 meta 的 declaration
         invalid_declaration = {}
 
-        # 应该抛出 ValueError
         with pytest.raises(ValueError, match="缺少.*meta"):
             BaseDataContract(invalid_declaration)
 
     def test_missing_meta_key(self):
         """测试错误处理：缺少 meta.key。"""
-        issuer = ContractIssuer()
-
-        # 创建缺少 meta.key 的 declaration
         invalid_declaration = {
             "meta": {
                 "type": "time_series",
@@ -518,15 +511,11 @@ class TestErrorHandling:
             }
         }
 
-        # 应该抛出 ValueError
         with pytest.raises(ValueError, match="缺少.*key"):
             BaseDataContract(invalid_declaration)
 
     def test_invalid_meta_type(self):
         """测试错误处理：无效的 meta.type。"""
-        issuer = ContractIssuer()
-
-        # 创建无效 type 的 declaration
         invalid_declaration = {
             "meta": {
                 "key": "test.key",
@@ -535,15 +524,11 @@ class TestErrorHandling:
             }
         }
 
-        # 应该抛出 ValueError
         with pytest.raises(ValueError, match="meta.type"):
             BaseDataContract(invalid_declaration)
 
     def test_invalid_meta_scope(self):
         """测试错误处理：无效的 meta.scope。"""
-        issuer = ContractIssuer()
-
-        # 创建无效 scope 的 declaration
         invalid_declaration = {
             "meta": {
                 "key": "test.key",
@@ -552,7 +537,6 @@ class TestErrorHandling:
             }
         }
 
-        # 应该抛出 ValueError
         with pytest.raises(ValueError, match="meta.scope"):
             BaseDataContract(invalid_declaration)
 

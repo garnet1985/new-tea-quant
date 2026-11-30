@@ -60,7 +60,8 @@ def test_apply_clip_and_skip() -> None:
     skip = LiquidityConfig(
         max_participation_rate=0.1, participation_on_exceed="skip"
     )
-    floor = lambda n, _eid: (n // 100) * 100
+    def floor(n, _eid):
+        return (n // 100) * 100
 
     shares, tag = clip.apply_to_shares(
         5000, tick_volume=10_000, floor_shares_fn=floor, entity_id="600000.SH"

@@ -277,7 +277,7 @@ class PgsqlConnector:
             with conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 yield cursor
                 conn.commit()
-        except Exception as e:
+        except Exception:
             if conn:
                 conn.rollback()
             raise

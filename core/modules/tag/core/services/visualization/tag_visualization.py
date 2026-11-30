@@ -23,7 +23,6 @@ from core.modules.tag.core.services.discovery import DiscoveryService
 logger = logging.getLogger(__name__)
 
 _VALUE_TABLE = "sys_data_tag_value"
-_NAME_CHUNK = 400
 
 _LATEST_SQL = """
 SELECT entity_id, as_of_date, json_value, tag_name, tag_display_name
@@ -171,6 +170,7 @@ class TagVisualization:
 
     @classmethod
     def _stock_names(cls, data_manager: Any, entity_ids: List[str]) -> Dict[str, str]:
+        _ = data_manager
         ids = []
         seen = set()
         for raw in entity_ids:
@@ -181,26 +181,28 @@ class TagVisualization:
             ids.append(eid)
         if not ids:
             return {}
+        names: Dict[str, str] = {}
         try:
-            model = data_manager.get_table("sys_data_stock_list")
+            from core.modules.data_contract import ContractIssuer
+            from core.modules.data_contract.contracts import DATA_KEY
+
+            contract = ContractIssuer.issue(
+                DATA_KEY.STOCK_LIST, fill_in_data=True
+            )
+            rows = contract.get_data() if contract.is_loaded else None
         except Exception as exc:
             _log_degraded("tag.visualization.stockList", exc)
             return {}
-        if model is None:
+        if not isinstance(rows, list):
             return {}
-        names: Dict[str, str] = {}
-        for start in range(0, len(ids), _NAME_CHUNK):
-            chunk = ids[start : start + _NAME_CHUNK]
-            try:
-                rows = model.load_by_ids(chunk) or []
-            except Exception as exc:
-                _log_degraded("tag.visualization.stockNames", exc)
+        want = set(ids)
+        for row in rows:
+            if not isinstance(row, dict):
                 continue
-            for row in rows:
-                eid = str(row.get("id") or "").strip()
-                name = str(row.get("name") or "").strip()
-                if eid and name:
-                    names[eid] = name
+            eid = str(row.get("id") or "").strip()
+            name = str(row.get("name") or "").strip()
+            if eid in want and name:
+                names[eid] = name
         return names
 
 

@@ -14,7 +14,11 @@ from core.infra.db.core.engines import (
     DbTableAbc,
     EngineConfigMeta,
 )
-from core.infra.db.core.engines.shared.fields import Field
+from core.infra.db.core.engines.shared.fields import (
+    Field,
+    RowValidationError,
+    validate_row_dicts,
+)
 from core.infra.db.core.schema_manager import SchemaManager
 from core.infra.db.core.storage_registry import STORAGE_DOMAINS, StorageRegistry
 from core.infra.db.core.table_kind import TABLE_KINDS, TABLE_OWNERS, validate_table_identity
@@ -31,6 +35,8 @@ __all__ = [
     "EngineConfigMeta",
     "DbBaseModel",
     "Field",
+    "RowValidationError",
+    "validate_row_dicts",
     "BatchOperation",
     "BatchWriteQueue",
     "TABLE_KINDS",

@@ -845,17 +845,23 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="write_data_contract_files",
         description=(
-            "覆盖已有 userspace 契约的 declaration.py / loader.py / contract.py。"
+            "覆盖已有 userspace 契约的 declaration.py / contract.py / "
+            "issued.py / schema.py。"
             "改完后 register_data_contract_key（若未登记）再 validate_data_contract。"
         ),
         parameters=_object(
             {
                 "key": _string("已存在的契约目录相对路径"),
-                "declaration_py": _string("declaration.py 全文。须导出 *_DECLARATION。可省略。"),
-                "loader_py": _string(
-                    "loader.py 全文。须继承 BaseDataContractLoader。可省略。"
+                "declaration_py": _string(
+                    "declaration.py 全文。须导出 *_DECLARATION。可省略。"
                 ),
-                "contract_py": _string("可选 contract.py 全文。"),
+                "contract_py": _string(
+                    "contract.py 全文。须继承 BaseContract。可省略。"
+                ),
+                "issued_py": _string(
+                    "issued.py 全文（可选专用句柄子类）。可省略。"
+                ),
+                "schema_py": _string("schema.py 全文。可省略。"),
             },
             ["key"],
         ),

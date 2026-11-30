@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import SwIndustryListLoader, SwIndustryLoader
+from .contract import SwIndustryListContract, SwIndustryContract
 
 
 SW_INDUSTRY_DECLARATION: Dict[str, Any] = {
@@ -15,7 +15,7 @@ SW_INDUSTRY_DECLARATION: Dict[str, Any] = {
         "display_name": "申万行业分类",
         "description": "sys_data_sw_industry，申万 2021 一、二、三级分类树",
         "unique_keys": ["id"],
-        "loader": SwIndustryLoader,
+        "contract": SwIndustryContract,
     },
     "specific": {},
 }
@@ -28,7 +28,7 @@ SW_INDUSTRY_LIST_DECLARATION: Dict[str, Any] = {
         "display_name": "申万一级行业列表",
         "description": "有日线的实体：一级行业，外加申万 A 指 801003.SI",
         "unique_keys": ["id"],
-        "loader": SwIndustryListLoader,
+        "contract": SwIndustryListContract,
     },
     "specific": {},
 }

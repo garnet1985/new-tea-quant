@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Dict, Any, Type, Optional, List, Mapping
 
-from .base_loader import BaseDataContractLoader
+from .base_key_contract import BaseContract
 
 logger = logging.getLogger(__name__)
 
@@ -31,23 +31,56 @@ class ContractMeta:
     scope: str  # 'global' or 'per_entity'
     display_name: str = ""  # 显示名称
     description: str = ""  # 描述
-    unique_keys: List[str] = field(default_factory=list)  # 唯一键字段列表
-    loader: Optional[Type[BaseDataContractLoader]] = None  # Loader 类
+    unique_keys: List[str] = field(default_factory=list)  # 分区内/行级唯一键（禁止含实体身份字段）
+    contract: Optional[Type[BaseContract]] = None  # DATA_KEY 契约实现类
     # per_entity 必填：实体所属 GLOBAL list 的 data_key（如 stock.list）
     list_data_key: str = ""
+    # PER_ENTITY：行内要剥掉的实体身份字段（如 stock_id / id / entity_id）
+    entity_keys: List[str] = field(default_factory=list)
+    # 流通契约：松散 schema（tables 同构 fields）；可选 saver 静态配置；时序时间字段名
+    schema: Optional[Dict[str, Any]] = None
+    saver: Optional[Dict[str, Any]] = None
+    base_time_field: str = ""
 
     @classmethod
     def from_dict(cls, meta: Dict[str, Any]) -> ContractMeta:
         """从字典创建 ContractMeta 实例。"""
+        schema = meta.get("schema")
+        if schema is not None and not isinstance(schema, dict):
+            raise ValueError("meta.schema 必须是 dict（含 fields 列表）或省略")
+        saver = meta.get("saver")
+        if saver is not None and not isinstance(saver, dict):
+            raise ValueError("meta.saver 必须是 dict 或省略")
+        uk = meta.get("unique_keys", [])
+        if uk is None:
+            uk = []
+        if not isinstance(uk, list):
+            raise ValueError("meta.unique_keys 必须是 list")
+        ek = meta.get("entity_keys", [])
+        if ek is None:
+            ek = []
+        if not isinstance(ek, list):
+            raise ValueError("meta.entity_keys 必须是 list")
+        unique_keys = [str(x).strip() for x in uk if str(x).strip()]
+        entity_keys = [str(x).strip() for x in ek if str(x).strip()]
+        overlap = sorted(set(unique_keys) & set(entity_keys))
+        if overlap:
+            raise ValueError(
+                f"meta.unique_keys 与 meta.entity_keys 不得重叠: {overlap}"
+            )
         return cls(
             key=meta.get("key", ""),
             type=meta.get("type", ContractType.TIME_SERIES),
             scope=meta.get("scope", ContractScope.PER_ENTITY),
             display_name=meta.get("display_name", ""),
             description=meta.get("description", ""),
-            unique_keys=meta.get("unique_keys", []),
-            loader=meta.get("loader"),
+            unique_keys=unique_keys,
+            contract=meta.get("contract"),
             list_data_key=str(meta.get("list_data_key") or "").strip(),
+            entity_keys=entity_keys,
+            schema=schema,
+            saver=saver,
+            base_time_field=str(meta.get("base_time_field") or "").strip(),
         )
 
 
@@ -269,6 +302,20 @@ class BaseDataContract:
         if meta.get("scope") not in [ContractScope.GLOBAL, ContractScope.PER_ENTITY]:
             raise ValueError(f"meta.scope 必须是 '{ContractScope.GLOBAL}' 或 '{ContractScope.PER_ENTITY}'")
 
+        uk = meta.get("unique_keys") or []
+        if not isinstance(uk, list) or not [x for x in uk if str(x).strip()]:
+            raise ValueError("meta.unique_keys 必须为非空 list")
+        if meta.get("type") == ContractType.TIME_SERIES:
+            if not str(meta.get("base_time_field") or "").strip():
+                raise ValueError("meta.type=time_series 时必须提供 meta.base_time_field")
+        if meta.get("scope") == ContractScope.PER_ENTITY:
+            ek = meta.get("entity_keys") or []
+            if not isinstance(ek, list) or not [x for x in ek if str(x).strip()]:
+                raise ValueError(
+                    "meta.scope=per_entity 时必须提供非空 meta.entity_keys"
+                    "（行内剥掉的实体身份字段）"
+                )
+
     def _validate_runtime(self, runtime: dict) -> None:
         """验证 ContractRuntime 字段。"""
         # Runtime 必须包含必要信息才能加载
@@ -429,6 +476,160 @@ class BaseDataContract:
         if hasattr(self, '_cursor_states'):
             self._cursor_states.clear()
 
+    def _schema_fields(self) -> Optional[List[Dict[str, Any]]]:
+        schema = self.meta.schema
+        if not isinstance(schema, dict):
+            return None
+        fields = schema.get("fields")
+        if fields is None:
+            return None
+        if not isinstance(fields, list):
+            raise ValueError(f"Contract {self.meta.key} meta.schema.fields 必须是 list")
+        return fields
+
+    def _validate_rows(self, rows: Any) -> None:
+        """Validate one partition of row dicts (loose schema + unique_keys)."""
+        from core.infra.db.contracts import validate_row_dicts
+
+        uk = list(self.meta.unique_keys or [])
+        if not uk:
+            raise ValueError(
+                f"Contract {self.meta.key} meta.unique_keys 为空；"
+                "流通契约要求非空唯一键"
+            )
+        fields = self._schema_fields()
+        validate_row_dicts(fields, rows, unique_keys=uk)
+
+        if self.is_time_series():
+            time_field = self.meta.base_time_field
+            if not time_field:
+                raise ValueError(
+                    f"Contract {self.meta.key} TIME_SERIES 缺少 meta.base_time_field"
+                )
+            for idx, row in enumerate(rows):
+                if not isinstance(row, Mapping):
+                    continue
+                if time_field not in row:
+                    raise ValueError(
+                        f"Contract {self.meta.key} rows[{idx}] 缺少 "
+                        f"base_time_field={time_field!r}"
+                    )
+
+    def _strip_entity_keys(self, data: Any) -> Any:
+        """PER_ENTITY：剥掉行内实体身份字段（0.x 硬切，不保留兼容）。"""
+        if self.is_global():
+            return data
+        drop = set(self.meta.entity_keys or [])
+        if not drop or not isinstance(data, dict):
+            return data
+        out: Dict[str, Any] = {}
+        for entity_id, rows in data.items():
+            if not isinstance(rows, list):
+                out[entity_id] = rows
+                continue
+            cleaned: List[Any] = []
+            for row in rows:
+                if isinstance(row, Mapping):
+                    cleaned.append({k: v for k, v in row.items() if k not in drop})
+                else:
+                    cleaned.append(row)
+            out[entity_id] = cleaned
+        return out
+
+    def _validate_payload_shell(self, data: Any) -> None:
+        """Structure-only check (GLOBAL list / PER_ENTITY dict of lists)."""
+        if self.is_global():
+            if not isinstance(data, list):
+                raise ValueError(
+                    f"Contract {self.meta.key} GLOBAL payload 须为 list[dict]，"
+                    f"当前: {type(data).__name__}"
+                )
+            return
+
+        if not isinstance(data, dict):
+            raise ValueError(
+                f"Contract {self.meta.key} PER_ENTITY payload 须为 "
+                f"dict[entity_id, list[dict]]，当前: {type(data).__name__}"
+            )
+        for entity_id, rows in data.items():
+            if not isinstance(rows, list):
+                raise ValueError(
+                    f"Contract {self.meta.key} entity {entity_id!r} 的值须为 list[dict]，"
+                    f"当前: {type(rows).__name__}"
+                )
+
+    def validate_payload(self, data: Any) -> None:
+        """Validate canonical payload at the contract boundary.
+
+        - GLOBAL: ``list[dict]``
+        - PER_ENTITY: ``dict[entity_id, list[dict]]``
+
+        """
+        self._validate_payload_shell(data)
+        if self.is_global():
+            self._validate_rows(data)
+            return
+        for _entity_id, rows in data.items():
+            self._validate_rows(rows)
+
+    def _save_call_params(self, extra: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        params = self._build_params()
+        if extra:
+            params.update(dict(extra))
+        if self.meta.saver is not None:
+            params["saver"] = self.meta.saver
+        return params
+
+    def save(self, data: Any, **params: Any) -> Any:
+        """Upsert one payload — mirrors ``load`` (GLOBAL list / PER_ENTITY single entity).
+
+        Does not refresh ``self.data``. Does not delete rows absent from ``data``.
+        """
+        if self.meta.contract is None:
+            raise ValueError(f"Contract {self.meta.key} 没有定义 contract")
+        call_params = self._save_call_params(params)
+        impl = self.meta.contract()
+
+        if self.is_global():
+            self.validate_payload(data)
+            return impl.save(data, call_params)
+
+        entity_id = call_params.get("entity_id") or call_params.get("stock_id")
+        if entity_id is None or not str(entity_id).strip():
+            raise ValueError(
+                f"Per entity contract {self.meta.key} 的 save() 需要 params.entity_id"
+            )
+        entity_id = str(entity_id).strip()
+        call_params["entity_id"] = entity_id
+        if not isinstance(data, list):
+            raise ValueError(
+                f"Per entity contract {self.meta.key} 的 save() 期望 list[dict] "
+                f"（单实体），当前: {type(data).__name__}"
+            )
+        drop = set(self.meta.entity_keys or [])
+        if drop:
+            data = [
+                {k: v for k, v in row.items() if k not in drop}
+                if isinstance(row, Mapping)
+                else row
+                for row in data
+            ]
+        self._validate_rows(data)
+        return impl.save(data, call_params)
+
+    def save_batch(self, data_by_entity: Any, **params: Any) -> Any:
+        """Upsert PER_ENTITY map — mirrors ``load_batch``."""
+        if self.meta.contract is None:
+            raise ValueError(f"Contract {self.meta.key} 没有定义 contract")
+        if self.is_global():
+            raise ValueError(
+                f"Contract {self.meta.key} 为 GLOBAL，请使用 save() 而非 save_batch()"
+            )
+        data_by_entity = self._strip_entity_keys(data_by_entity)
+        self.validate_payload(data_by_entity)
+        call_params = self._save_call_params(params)
+        return self.meta.contract().save_batch(data_by_entity, call_params)
+
     def fill_in_data(self, runtime: Optional[dict] = None, force_reload: bool = False) -> 'BaseDataContract':
         """自动填充数据（根据 entity 数量选择加载方式，管理 runtime_fingerprint）。
 
@@ -444,10 +645,10 @@ class BaseDataContract:
         - 只在 runtime 更新时才验证 fingerprint（已加载 + runtime 更新）
         - 如果 fingerprint 未变，直接返回（使用 cache）
         - 否则重新加载：
-          - Global scope：调用 loader.load()
+          - Global scope：调用 contract.load()
           - Per entity scope：
-            - 单个 entity：调用 loader.load()
-            - 多个 entity：调用 loader.load_batch()
+            - 单个 entity：调用 contract.load()
+            - 多个 entity：调用 contract.load_batch()
         - 将数据存入 self.data，更新 runtime_fingerprint
 
         示例：
@@ -465,8 +666,8 @@ class BaseDataContract:
             self.add_runtime(runtime)
 
         # 检查 runtime 信息
-        if self.meta.loader is None:
-            raise ValueError(f"Contract {self.meta.key} 没有定义 loader")
+        if self.meta.contract is None:
+            raise ValueError(f"Contract {self.meta.key} 没有定义 contract")
 
         # Per entity scope：必须有 entity_ids
         if not self.is_global():
@@ -503,21 +704,28 @@ class BaseDataContract:
 
         # 根据 scope 和 entity_ids 决定调用方式
         if self.is_global():
-            # Global scope：调用 loader.load()
-            self.data = self.meta.loader().load(params)
+            # Global scope：调用 contract.load()
+            self.data = self.meta.contract().load(params)
         else:
             # Per entity scope：根据 entity_ids 数量决定
             entity_ids = self.get_entity_ids()
 
             if len(entity_ids) == 1:
-                # 单个 entity：调用 loader.load()，然后包装为 dict
+                # 单个 entity：调用 contract.load()，然后包装为 dict
                 params["entity_id"] = entity_ids[0]
-                single_entity_data = self.meta.loader().load(params)
+                single_entity_data = self.meta.contract().load(params)
                 # 包装为 dict[entity_id: data]（统一格式）
                 self.data = {entity_ids[0]: single_entity_data}
             else:
-                # 多个 entity：调用 loader.load_batch()
-                self.data = self.meta.loader().load_batch(entity_ids, params)
+                # 多个 entity：调用 contract.load_batch()
+                self.data = self.meta.contract().load_batch(entity_ids, params)
+
+        self.data = self._strip_entity_keys(self.data)
+        try:
+            self.validate_payload(self.data)
+        except Exception:
+            self.data = None
+            raise
 
         # 标记已加载，更新 runtime_fingerprint
         self.is_loaded = True
@@ -548,7 +756,7 @@ class BaseDataContract:
         return self.data
 
     def _build_params(self) -> Dict[str, Any]:
-        """构建 Loader params（从 specific + runtime）。
+        """构建 contract params（从 specific + runtime）。
 
         Returns:
             Params 字典
@@ -560,7 +768,7 @@ class BaseDataContract:
             if not key.startswith("_"):
                 params[key] = value
 
-        # Runtime 基础字段（映射 loader 参数）
+        # Runtime 基础字段（映射 contract 参数）
         if self.runtime.start_time is not None:
             params["start"] = self.runtime.start_time
         if self.runtime.end_time is not None:
@@ -579,7 +787,7 @@ class BaseDataContract:
         }
         for key, value in self.runtime.__dict__.items():
             if not key.startswith("_") and key not in base_runtime_fields:
-                # 动态字段直接传递给 loader
+                # 动态字段直接传递给 contract
                 params[key] = value
 
         return params

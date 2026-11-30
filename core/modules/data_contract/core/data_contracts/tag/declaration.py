@@ -4,8 +4,8 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .contract import TagContract
-from .loader import TagLoader
+from .issued import TagContract
+from .contract import TagKeyContract
 
 
 TAG_DECLARATION: Dict[str, Any] = {
@@ -17,9 +17,11 @@ TAG_DECLARATION: Dict[str, Any] = {
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
         "display_name": "特征标签（按场景）",
         "description": "特征标签数据，需要 scenario 参数才能加载",
-        "unique_keys": ["entity_id", "tag_definition_id", "as_of_date"],
-        "contract_class": TagContract,
-        "loader": TagLoader,
+        "unique_keys": ["tag_definition_id", "as_of_date"],
+        "entity_keys": ["entity_id"],
+        "base_time_field": "as_of_date",
+        "issued_class": TagContract,
+        "contract": TagKeyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {

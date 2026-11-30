@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockMoneyflowDailyLoader
+from .contract import StockMoneyflowDailyContract
 
 
 STOCK_MONEYFLOW_DAILY_DECLARATION: Dict[str, Any] = {
@@ -14,8 +14,10 @@ STOCK_MONEYFLOW_DAILY_DECLARATION: Dict[str, Any] = {
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
         "display_name": "个股日频资金流向",
-        "unique_keys": ["id", "date"],
-        "loader": StockMoneyflowDailyLoader,
+        "unique_keys": ["date"],
+        "entity_keys": ["id", "stock_id"],
+        "base_time_field": "date",
+        "contract": StockMoneyflowDailyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

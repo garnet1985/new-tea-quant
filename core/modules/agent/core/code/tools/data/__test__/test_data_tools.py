@@ -109,9 +109,9 @@ def contracts_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     example = root / "contract_example"
     example.mkdir(parents=True)
     (example / "declaration.py").write_text("X = {}\n", encoding="utf-8")
-    (example / "loader.py").write_text(
-        "from core.modules.data_contract.contracts import BaseDataContractLoader\n"
-        "class MyCustomDataLoader(BaseDataContractLoader):\n"
+    (example / "contract.py").write_text(
+        "from core.modules.data_contract.contracts import BaseContract\n"
+        "class MyCustomContract(BaseContract):\n"
         "    def load(self, params):\n"
         "        return []\n",
         encoding="utf-8",
@@ -203,21 +203,16 @@ def test_preview_data_rows_unsupported_key() -> None:
 def test_preview_data_rows_kline(monkeypatch: pytest.MonkeyPatch) -> None:
     from core.modules.agent.core.code.tools.data import preview_data as preview_mod
 
-    class _Kline:
-        def load(self, stock_id, term="daily", start_date=None, end_date=None):
-            assert stock_id == "600036.SH"
-            return [
-                {"trade_date": "20240101", "close": 30.0},
-                {"trade_date": "20240102", "close": 31.0},
-            ]
+    def _fake_load(entity_id, *, data_key, term, start=None, end=None):
+        assert entity_id == "600036.SH"
+        assert data_key == "stock.kline.daily"
+        assert term == "daily"
+        return [
+            {"trade_date": "20240101", "close": 30.0},
+            {"trade_date": "20240102", "close": 31.0},
+        ]
 
-    class _Stock:
-        kline = _Kline()
-
-    class _DM:
-        stock = _Stock()
-
-    monkeypatch.setattr(preview_mod, "DataManager", lambda: _DM())
+    monkeypatch.setattr(preview_mod, "_load_kline_rows", _fake_load)
     out = preview_mod.preview_data_rows(
         {"data_key": "stock.kline.daily", "entity_id": "600036.SH", "limit": 1}
     )

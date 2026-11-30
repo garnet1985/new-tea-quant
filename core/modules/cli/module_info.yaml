@@ -33,6 +33,7 @@ changelog:
       - 去掉 py311 ``use_py311_compile`` / ``--no-py311-compile``；删空 user/scripts 与策略版本解析代理
       - 声明 backtest_engine；``Cli.dev.run_temp_cleanup``；UI 端口改 ``ProjectContext.config``（本分支不升号）
       - be_perf 改走 BacktestEngine.Bench（本分支不升号）
+      - 加入前端打包快捷指令 ``fb``
   - version: "0.4.4"
     changes:
       - list catalog 扩展：datakeys / tags / tag.<key> / strategies / indicators / tables（集合用复数；单数为别名）

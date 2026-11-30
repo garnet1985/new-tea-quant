@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import MacroMoneySupplyLoader
+from .contract import MacroMoneySupplyContract
 
 
 MACRO_MONEY_SUPPLY_DECLARATION: Dict[str, Any] = {
@@ -14,7 +14,8 @@ MACRO_MONEY_SUPPLY_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "货币供应量",
         "unique_keys": ["date"],
-        "loader": MacroMoneySupplyLoader,
+        "base_time_field": "date",
+        "contract": MacroMoneySupplyContract,
     },
     "specific": {},
 }

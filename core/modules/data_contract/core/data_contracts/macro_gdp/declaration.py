@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import MacroGdpLoader
+from .contract import MacroGdpContract
 
 
 MACRO_GDP_DECLARATION: Dict[str, Any] = {
@@ -14,7 +14,8 @@ MACRO_GDP_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "宏观 GDP",
         "unique_keys": ["quarter"],
-        "loader": MacroGdpLoader,
+        "base_time_field": "quarter",
+        "contract": MacroGdpContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

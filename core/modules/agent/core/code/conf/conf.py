@@ -88,7 +88,7 @@ WRITE_DATA_SOURCE_ALLOWED_FIELDS: FrozenSet[str] = frozenset(
 )
 WRITE_DATA_CONTRACT_MAX_CHARS = 200_000
 WRITE_DATA_CONTRACT_ALLOWED_FIELDS: FrozenSet[str] = frozenset(
-    {"key", "declaration_py", "loader_py", "contract_py"}
+    {"key", "declaration_py", "contract_py", "issued_py", "schema_py"}
 )
 WRITE_SERIES_RELATION_MAX_CHARS = 200_000
 WRITE_SERIES_RELATION_ALLOWED_FIELDS: FrozenSet[str] = frozenset(

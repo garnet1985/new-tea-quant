@@ -344,9 +344,12 @@ class StrategyDecisionImplementer:
         stock_ids: Optional[List[str]] = None,
         date: str = "",
     ) -> Dict[str, Any]:
-        """批量查询某日股票状态（DataManager.stock.query_status_by_ids）。"""
-        from core.modules.data_manager import DataManager
+        """批量查询某日股票状态（``stock.st_periods`` + ``stock.list``）。"""
+        from core.modules.data_contract import ContractIssuer
+        from core.modules.data_contract.contracts import DATA_KEY
+        from core.modules.data_manager.contracts import normalize_delist_date
         from core.tables.stock.stock_st_periods.st_period_rules import (
+            merge_status_tags_by_ids,
             normalize_yyyymmdd,
         )
 
@@ -354,7 +357,45 @@ class StrategyDecisionImplementer:
         if not day:
             raise ValueError("date 须为 YYYYMMDD 或 YYYY-MM-DD")
         ids = [str(x or "").strip() for x in (stock_ids or []) if str(x or "").strip()]
-        statuses = DataManager().stock.query_status_by_ids(ids, day)
+        periods_by_id: Dict[str, List[Dict[str, Any]]] = {sid: [] for sid in ids}
+        delist_by_id: Dict[str, Any] = {}
+        if ids:
+            st_contract = ContractIssuer.issue(
+                DATA_KEY.STOCK_ST_PERIODS,
+                entity_ids=ids,
+                runtime={"start": day, "end": day},
+                fill_in_data=True,
+            )
+            st_data = st_contract.get_data() if st_contract.is_loaded else None
+            if isinstance(st_data, dict):
+                for sid in ids:
+                    rows = st_data.get(sid) or []
+                    periods_by_id[sid] = (
+                        list(rows) if isinstance(rows, list) else []
+                    )
+
+            list_contract = ContractIssuer.issue(
+                DATA_KEY.STOCK_LIST, fill_in_data=True
+            )
+            list_rows = (
+                list_contract.get_data() if list_contract.is_loaded else None
+            )
+            wanted = set(ids)
+            for row in list_rows or []:
+                if not isinstance(row, dict):
+                    continue
+                sid = str(row.get("id") or "").strip()
+                if sid in wanted:
+                    delist_by_id[sid] = normalize_delist_date(
+                        row.get("delist_date")
+                    )
+
+        statuses = merge_status_tags_by_ids(
+            ids,
+            day,
+            periods_by_id=periods_by_id,
+            delist_date_by_id=delist_by_id,
+        )
         return {
             "date": day,
             "statuses": {

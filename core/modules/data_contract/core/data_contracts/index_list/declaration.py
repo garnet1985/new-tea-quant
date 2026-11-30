@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import IndexListLoader
+from .contract import IndexListContract
 
 
 INDEX_LIST_DECLARATION: Dict[str, Any] = {
@@ -14,7 +14,7 @@ INDEX_LIST_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "指数列表",
         "unique_keys": ["id"],
-        "loader": IndexListLoader,
+        "contract": IndexListContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

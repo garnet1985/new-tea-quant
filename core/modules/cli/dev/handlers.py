@@ -297,6 +297,13 @@ class DevHandlers:
         return run_dependency_check(verbose=verbose)
 
     @staticmethod
+    def cmd_fed_build(_args: argparse.Namespace) -> int:
+        """FED 前端生产构建（``core/ui/fed`` → ``npm run build``）。"""
+        from core.modules.cli.dev.scripts.publish_prep.publish_prep import run_fed_build
+
+        return run_fed_build()
+
+    @staticmethod
     def _normalize_be_perf_db(raw: str) -> str:
         key = str(raw or "duckdb").strip().lower()
         if key == "pgsql":

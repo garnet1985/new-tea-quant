@@ -137,14 +137,14 @@
 
 | 属性 | 说明 |
 |------|------|
-| `stock` | K 线、列表、指标、tag、财务等 |
-| `macro` | 宏观序列 |
+| `stock` | 列表（含 filter DSL）、K 线原语、tag 写 |
 | `calendar` | 交易日历（CalendarService） |
-| `index` | 指数 |
-| `sw` | 申万行业分类、成分与一级行业日线 |
+| `index` | 指数列表配置同步（业务行读走 data_contract） |
 | `db_cache` | 仿真/工作台等缓存表 |
 | `backup_restore` | 跨表备份与恢复 |
 | `service` | `DataService` 容器（与上列属性同源） |
+
+macro / sw / 财务 / ST 等业务行读已上交 `data_contract`（`ContractIssuer` + `DATA_KEY`）。
 
 **举例：**
 

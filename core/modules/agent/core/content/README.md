@@ -1,6 +1,6 @@
 # content/ — 给模型与说明书读者看的文案（md / txt / allowlist）
 
-**禁止**在这里放 Python。读取由 `code/executor/shared/prompt_loader.py` 与 `guider/docs.py` 完成。
+**禁止**在这里放 Python。读取由 `code/executor/shared/prompt_contract.py` 与 `guider/docs.py` 完成。
 
 | 目录 | 含义 |
 |------|------|

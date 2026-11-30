@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import MacroCpiLoader
+from .contract import MacroCpiContract
 
 
 MACRO_CPI_DECLARATION: Dict[str, Any] = {
@@ -14,7 +14,8 @@ MACRO_CPI_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "宏观 CPI",
         "unique_keys": ["date"],
-        "loader": MacroCpiLoader,
+        "base_time_field": "date",
+        "contract": MacroCpiContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

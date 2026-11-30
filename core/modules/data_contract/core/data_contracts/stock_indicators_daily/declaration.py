@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockIndicatorsDailyLoader
+from .contract import StockIndicatorsDailyContract
 
 
 STOCK_INDICATORS_DAILY_DECLARATION: Dict[str, Any] = {
@@ -14,8 +14,10 @@ STOCK_INDICATORS_DAILY_DECLARATION: Dict[str, Any] = {
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
         "display_name": "股票日频指标（PE/PB/市值）",
-        "unique_keys": ["id", "date"],
-        "loader": StockIndicatorsDailyLoader,
+        "unique_keys": ["date"],
+        "entity_keys": ["id", "stock_id"],
+        "base_time_field": "date",
+        "contract": StockIndicatorsDailyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

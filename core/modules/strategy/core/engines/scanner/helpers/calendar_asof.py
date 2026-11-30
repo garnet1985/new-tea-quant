@@ -189,22 +189,20 @@ class ScannerCalendarAsof:
             return {}
 
         # 单日选股只需要当日 bar；多取几天容错停牌空洞
+        # data_manager 保留入参兼容调用方；K 线改走 ContractIssuer
+        _ = data_manager
         start = cls._lookback_start(day, 5)
-        kline = getattr(getattr(data_manager, "stock", None), "kline", None)
-        loader = getattr(kline, "load_batch", None)
-        if not callable(loader):
-            logger.warning("scanner asof：DataManager.stock.kline.load_batch 不可用")
-            return {}
+        from core.modules.strategy.core.helpers.kline_contract import load_kline_batch
 
         try:
-            batch = loader(
+            batch = load_kline_batch(
                 list(ids),
+                start=start,
+                end=day,
                 term="daily",
-                start_date=start,
-                end_date=day,
             )
         except Exception as exc:
-            logger.error("scanner asof load_batch 失败: %s", exc, exc_info=True)
+            logger.error("scanner asof kline batch 失败: %s", exc, exc_info=True)
             return {}
 
         base_key = str(

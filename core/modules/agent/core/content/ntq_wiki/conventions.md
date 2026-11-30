@@ -23,7 +23,7 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 | ------ | -------------------------------------------------- | ------------------------------ |
 | 策略     | `userspace/strategies/{name}/`                     | `strategy.py` + `settings.py`  |
 | 标签场景   | `userspace/extensions/tags/{name}/`                | `tag.py` + `settings.py`       |
-| 数据契约   | `userspace/extensions/data_contract/{name}/`       | `declaration.py` + `loader.py` |
+| 数据契约   | `userspace/extensions/data_contract/{name}/`       | `declaration.py` + `contract.py` |
 | 数据源    | `userspace/extensions/data_source/handlers/{name}/` | `handler.py` + `settings.py`（登记在 `mapping.py`） |
 | 数据表    | `userspace/extensions/tables/{name}/`              | `schema.py`（+ 可选 `model.py`）   |
 | 后续处理适配器 | `userspace/extensions/post_process/adapters/{name}/` | `adapter.py` |

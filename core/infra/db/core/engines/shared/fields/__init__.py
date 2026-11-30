@@ -19,6 +19,7 @@ from .json import JsonField
 from .uuid import UuidField
 from .blob import BlobField
 from .enum import EnumField
+from .row_validate import RowValidationError, validate_row_dicts
 from typing import Dict, Any
 
 __all__ = [
@@ -41,6 +42,8 @@ __all__ = [
     "UuidField",
     "BlobField",
     "EnumField",
+    "RowValidationError",
+    "validate_row_dicts",
 ]
 
 

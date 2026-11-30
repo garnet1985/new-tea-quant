@@ -1,4 +1,4 @@
-"""stock.st_periods contract + StrategyDataResolver 自动注入。"""
+"""stock.st_periods issued 句柄 + StrategyDataResolver 自动注入。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 pytestmark = pytest.mark.force_run
 
 from core.modules.data_contract import ContractIssuer
-from core.modules.data_contract.contracts import DATA_KEY, StockStPeriodsContract
+from core.modules.data_contract.contracts import DATA_KEY, StockStPeriodsIssued
 from core.modules.strategy.core.services.entity_loader.strategy_data_resolver import (
     StrategyDataResolver,
 )
@@ -33,25 +33,31 @@ def _periods() -> List[Dict[str, Any]]:
     ]
 
 
-def _contract_with_data(rows_by_entity: Dict[str, List[Dict[str, Any]]]) -> StockStPeriodsContract:
+def _contract_with_data(
+    rows_by_entity: Dict[str, List[Dict[str, Any]]],
+) -> StockStPeriodsIssued:
     declaration = {
         "meta": {
             "key": DATA_KEY.STOCK_ST_PERIODS,
             "type": "time_series",
             "scope": "per_entity",
             "display_name": "test",
-            "loader": MagicMock,
+            "unique_keys": ["start_date", "end_date", "st_level"],
+            "entity_keys": ["stock_id"],
+            "base_time_field": "start_date",
+            "list_data_key": DATA_KEY.STOCK_LIST,
+            "contract": MagicMock,
         },
         "specific": {},
     }
-    contract = StockStPeriodsContract(declaration)
+    contract = StockStPeriodsIssued(declaration)
     contract.data = rows_by_entity
     contract.is_loaded = True
     contract.runtime.entity_ids = list(rows_by_entity.keys())
     return contract
 
 
-class TestStockStPeriodsContractAPI:
+class TestStockStPeriodsIssuedAPI:
     def test_status_tags_and_level_at(self) -> None:
         contract = _contract_with_data({"600000.SH": _periods()})
         assert contract.status_tags_at("600000.SH", "20240115") == ["st"]
@@ -113,7 +119,7 @@ class TestStockStPeriodsDiscovery:
         ContractIssuer._discovered = False
         ContractIssuer._declarations_cache = {}
         contract = ContractIssuer.issue(DATA_KEY.STOCK_ST_PERIODS, fill_in_data=False)
-        assert isinstance(contract, StockStPeriodsContract)
+        assert isinstance(contract, StockStPeriodsIssued)
         assert contract.meta.key == DATA_KEY.STOCK_ST_PERIODS
         assert contract.is_time_series()
         assert contract.get_base_time_field() == "start_date"

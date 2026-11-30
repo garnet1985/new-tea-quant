@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import MacroPmiLoader
+from .contract import MacroPmiContract
 
 
 MACRO_PMI_DECLARATION: Dict[str, Any] = {
@@ -14,7 +14,8 @@ MACRO_PMI_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "PMI（采购经理指数）",
         "unique_keys": ["date"],
-        "loader": MacroPmiLoader,
+        "base_time_field": "date",
+        "contract": MacroPmiContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

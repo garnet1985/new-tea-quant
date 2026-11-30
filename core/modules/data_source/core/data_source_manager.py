@@ -264,7 +264,12 @@ class DataSourceManager:
             for k in keys
         )
         if need_list and "stock_list" not in keys:
-            rows = dm.stock.list.load_all()
+            from core.modules.data_contract import ContractIssuer
+            from core.modules.data_contract.contracts import DATA_KEY
+
+            contract = ContractIssuer.issue(DATA_KEY.STOCK_LIST, fill_in_data=True)
+            raw = contract.get_data() if contract.is_loaded else None
+            rows = list(raw) if isinstance(raw, list) else []
             scheduler._dependency_cache["stock_list"] = rows
             suffix = "（样本）" if DataManager.sample_universe.is_active() else ""
             logger.info("从 DB 注入 stock_list 依赖：%s 只%s", len(rows), suffix)
@@ -276,7 +281,14 @@ class DataSourceManager:
         if need_sw and "sw_industry" not in keys:
             # 分类树已在 sys_data_sw_industry。单独 renew 日线时不再重拉分类。
             try:
-                rows = dm.sw.load_quote_list() or []
+                from core.modules.data_contract import ContractIssuer
+                from core.modules.data_contract.contracts import DATA_KEY
+
+                contract = ContractIssuer.issue(
+                    DATA_KEY.SW_INDUSTRY_LIST, fill_in_data=True
+                )
+                raw = contract.get_data() if contract.is_loaded else None
+                rows = list(raw) if isinstance(raw, list) else []
             except Exception:
                 rows = []
             scheduler._dependency_cache["sw_industry"] = rows

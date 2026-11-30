@@ -28,12 +28,12 @@ from core.modules.data_contract.core.base.base_time_series_contract import (
 from core.modules.data_contract.core.base.base_non_time_series_contract import (
     BaseNonTimeSeriesContract,
 )
-from core.modules.data_contract.core.base.base_loader import (
-    BaseDataContractLoader,
+from core.modules.data_contract.core.base.base_key_contract import (
+    BaseContract,
 )
 from core.modules.data_contract.core.data_contracts.data_keys import SYS_DATA_KEY
-from core.modules.data_contract.core.data_contracts.stock_st_periods.contract import (
-    StockStPeriodsContract,
+from core.modules.data_contract.core.data_contracts.stock_st_periods.issued import (
+    StockStPeriodsIssued,
 )
 
 
@@ -97,9 +97,9 @@ __all__ = [
     # Non time series contract
     "BaseNonTimeSeriesContract",
 
-    # Loader
-    "BaseDataContractLoader",
+    # Key contract impl
+    "BaseContract",
 
-    # Specialized contracts (optional contract.py under a key package)
-    "StockStPeriodsContract",
+    # Specialized issued handle (optional issued.py under a key package)
+    "StockStPeriodsIssued",
 ]

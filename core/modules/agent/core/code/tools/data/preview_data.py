@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, List, Mapping, Optional
 
-from core.modules.data_manager import DataManager
+from core.modules.data_contract import ContractIssuer
+from core.modules.data_contract.contracts import DATA_KEY
 
 
 def preview_data_rows(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
@@ -41,11 +42,12 @@ def preview_data_rows(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]
             return {"ok": False, "error": "term 无效"}
         term = term.strip()
         try:
-            rows = DataManager().stock.kline.load(
+            rows = _load_kline_rows(
                 entity_id,
+                data_key=data_key,
                 term=term,
-                start_date=str(start).strip() if start else None,
-                end_date=str(end).strip() if end else None,
+                start=str(start).strip() if start else None,
+                end=str(end).strip() if end else None,
             )
         except Exception as exc:
             return {
@@ -76,6 +78,53 @@ def preview_data_rows(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]
             "当前支持 stock.kline.daily / weekly / monthly。"
         ),
     }
+
+
+def _kline_issue_key(data_key: str, term: str) -> str:
+    key = str(data_key or "").strip()
+    if key in {
+        DATA_KEY.STOCK_KLINE_DAILY,
+        DATA_KEY.STOCK_KLINE_WEEKLY,
+        DATA_KEY.STOCK_KLINE_MONTHLY,
+    }:
+        return key
+    t = str(term or "daily").strip().lower()
+    if t == "weekly":
+        return DATA_KEY.STOCK_KLINE_WEEKLY
+    if t == "monthly":
+        return DATA_KEY.STOCK_KLINE_MONTHLY
+    return DATA_KEY.STOCK_KLINE_DAILY
+
+
+def _load_kline_rows(
+    entity_id: str,
+    *,
+    data_key: str,
+    term: str,
+    start: Optional[str],
+    end: Optional[str],
+) -> List[Dict[str, Any]]:
+    sid = str(entity_id or "").strip()
+    if not sid:
+        return []
+    runtime: Dict[str, Any] = {"entity_ids": [sid], "term": term}
+    if start:
+        runtime["start"] = start
+    if end:
+        runtime["end"] = end
+    contract = ContractIssuer.issue(
+        _kline_issue_key(data_key, term),
+        entity_ids=[sid],
+        runtime=runtime,
+        fill_in_data=True,
+    )
+    data = contract.get_data() if contract.is_loaded else None
+    if isinstance(data, Mapping):
+        rows = data.get(sid) or []
+        return list(rows) if isinstance(rows, list) else []
+    if isinstance(data, list):
+        return list(data)
+    return []
 
 
 def _row_brief(row: Any) -> Dict[str, Any]:

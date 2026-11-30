@@ -2,13 +2,19 @@
 
 本文件:
 - ScanDateResolver: anchor_date、scan_date + stock_ids、K 线最新日
-  边界: 负责 DataManager 日历/K 线查询；不负责 BE 扫描或 CSV 缓存写盘
+  边界: 日历推算仍经 DataManager.calendar；K 线元数据经 ``kline_contract``；
+        不负责 BE 扫描或 CSV 缓存写盘
 """
 
 from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Optional, Tuple
+
+from core.modules.strategy.core.helpers.kline_contract import (
+    load_kline_latest_date as _contract_kline_latest_date,
+    stock_ids_with_kline_on,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,18 +44,9 @@ class ScanDateResolver:
         self.data_manager = data_manager
 
     @staticmethod
-    def load_kline_latest_date(data_manager: Any) -> str:
-        stock = getattr(data_manager, "stock", None)
-        if stock is None:
-            return ""
-        loader = getattr(getattr(stock, "kline", None), "load_latest_date", None)
-        if not callable(loader):
-            return ""
-        try:
-            return str(loader("daily") or "").strip()
-        except Exception as exc:
-            logger.debug("load kline latest date failed: %s", exc)
-            return ""
+    def load_kline_latest_date(data_manager: Any = None) -> str:
+        _ = data_manager
+        return _contract_kline_latest_date("daily")
 
     @staticmethod
     def resolve_anchor_date(data_manager: Any, *, use_strict: bool) -> str:
@@ -254,19 +251,7 @@ class ScanDateResolver:
         return scan_date, stock_ids, meta
 
     def stocks_with_kline(self, date: str) -> List[str]:
-        get_table = getattr(self.data_manager, "get_table", None)
-        if not callable(get_table):
-            return []
-        kline_model = get_table("sys_data_stock_klines")
-        if not kline_model:
-            return []
-        rows = kline_model.load_by_date(date)
-        ids = {
-            str(row.get("id") or "").strip()
-            for row in (rows or [])
-            if isinstance(row, dict) and str(row.get("id") or "").strip()
-        }
-        return sorted(ids)
+        return stock_ids_with_kline_on(date, term="daily")
 
 
 __all__ = ["ScanDateResolver", "display_calendar_date"]

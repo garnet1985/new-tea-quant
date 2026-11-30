@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockCorporateFinanceLoader
+from .contract import StockCorporateFinanceContract
 
 
 # Stock Corporate Finance Declaration
@@ -16,8 +16,10 @@ STOCK_CORPORATE_FINANCE_DECLARATION: Dict[str, Any] = {
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
         "display_name": "公司财报（季频）",
         "description": "公司财务报表数据（季度序列）",
-        "unique_keys": ["id", "quarter"],
-        "loader": StockCorporateFinanceLoader,  # 或通过发现机制加载
+        "unique_keys": ["quarter"],
+        "entity_keys": ["id", "stock_id"],
+        "base_time_field": "quarter",
+        "contract": StockCorporateFinanceContract,  # 或通过发现机制加载
     },
     # runtime 在声明里不需要，运行时注入：
     # - start_time, end_time（时间范围，但财务数据是季度，可能需要特殊处理）

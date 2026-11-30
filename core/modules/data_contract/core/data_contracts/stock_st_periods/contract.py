@@ -1,58 +1,115 @@
-"""StockStPeriodsContract — 查询某股某日 ST / *ST 状态。"""
+"""Stock ST periods Contract — ``sys_data_stock_st_periods``（直读表，不经 DM domain）。"""
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Sequence
 
-from core.modules.data_contract.core.base.base_time_series_contract import (
-    BaseTimeSeriesContract,
-)
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
+from core.modules.data_contract.core.data_contracts._table_io import system_table
+from core.modules.data_manager.base_tables import BaseTableNames
 from core.tables.stock.stock_st_periods.st_period_rules import (
-    TIER_ST,
-    TIER_STAR_ST,
-    active_status_tags,
+    normalize_yyyymmdd,
+    period_overlaps_window,
 )
 
 
-class StockStPeriodsContract(BaseTimeSeriesContract):
-    """ST 时段 contract：稀疏区间时序，数据为 ``Dict[entity_id, List[period_row]]``。
+class StockStPeriodsContract(BaseContract):
+    """按股加载 ST / *ST 警示时段（稀疏区间，非 K 线）。
 
-    消费主路径是 ``status_tags_at`` / ``level_at``（按区间判定），不是日频 cursor 推进。
-    时间轴字段为 ``start_date``（区间起点）。
+    params 约定（与 ``BaseContract`` 一致）：
+    - ``load``：必须含 ``entity_id``；可选 ``start`` / ``end``
+    - ``load_batch``：``entity_ids`` 与 params 分离；params 仅含 ``start`` / ``end`` 等
     """
 
-    def get_base_time_field(self) -> Optional[str]:
-        if self.runtime.base_time_field:
-            return self.runtime.base_time_field
-        return "start_date"
+    @staticmethod
+    def _model() -> Any:
+        return system_table(BaseTableNames.STOCK_ST_PERIODS.value)
 
-    def periods_for(self, entity_id: str) -> List[Dict[str, Any]]:
-        """返回某股已加载的原始时段行（可能为空）。"""
-        eid = str(entity_id or "").strip()
-        if not eid:
-            return []
-        raw = self.get_entity_data(eid)
-        if raw is None:
-            return []
-        if isinstance(raw, list):
-            return list(raw)
-        return []
+    @classmethod
+    def _load_by_stock(cls, stock_id: str) -> List[Dict[str, Any]]:
+        return list(cls._model().load_by_stock(str(stock_id).strip()) or [])
 
-    def status_tags_at(self, entity_id: str, trade_date: str) -> List[str]:
-        """某日生效标签列表（供 ``is_at_limit_*`` / skip 使用）。
+    @classmethod
+    def _load_overlapping_grouped(
+        cls,
+        stock_ids: Sequence[str],
+        *,
+        period_start: str,
+        period_end: str,
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        rows = cls._model().load_overlapping_window(
+            stock_ids,
+            normalize_yyyymmdd(period_start),
+            normalize_yyyymmdd(period_end),
+        )
+        grouped: Dict[str, List[Dict[str, Any]]] = {}
+        for row in rows or []:
+            sid = str(row.get("stock_id") or "").strip()
+            if not sid:
+                continue
+            grouped.setdefault(sid, []).append(row)
+        return grouped
 
-        可能同时含 ``st`` 与 ``star_st``（重叠时段）；顺序：``st`` 先、``star_st`` 后。
+    def load(self, params: Mapping[str, Any]) -> List[Dict[str, Any]]:
+        entity_id = params.get("entity_id")
+        if entity_id is None or not str(entity_id).strip():
+            raise ValueError("加载 stock.st_periods 失败：缺少 entity_id")
+        entity_id = str(entity_id).strip()
+        rows = self._load_by_stock(entity_id)
+        return self._clip_to_window(rows, params)
+
+    def load_batch(
+        self,
+        entity_ids: Sequence[str],
+        params: Mapping[str, Any],
+    ) -> Mapping[str, List[Dict[str, Any]]]:
+        ids = [str(x).strip() for x in entity_ids if str(x).strip()]
+        if not ids:
+            return {}
+
+        start = normalize_yyyymmdd(params.get("start") or "")
+        end = normalize_yyyymmdd(params.get("end") or "")
+
+        if start and end:
+            grouped = self._load_overlapping_grouped(
+                ids, period_start=start, period_end=end
+            )
+        else:
+            grouped = {sid: self._load_by_stock(sid) for sid in ids}
+
+        out: Dict[str, List[Dict[str, Any]]] = {}
+        for sid in ids:
+            out[sid] = self._clip_to_window(list(grouped.get(sid) or []), params)
+        return out
+
+    @staticmethod
+    def _clip_to_window(
+        rows: List[Dict[str, Any]],
+        params: Mapping[str, Any],
+    ) -> List[Dict[str, Any]]:
+        """保留与窗相交的时段；窗口前已生效的，把可见起点收到窗首日（起始值）。
+
+        不把空 ``end_date`` 填成窗尾：仍有效的警示要一直标到摘帽。
         """
-        return active_status_tags(self.periods_for(entity_id), trade_date)
-
-    def level_at(self, entity_id: str, trade_date: str) -> Optional[str]:
-        """某日生效的主档标签：``star_st`` | ``st`` | ``None``（*ST 优先）。"""
-        tags = self.status_tags_at(entity_id, trade_date)
-        if TIER_STAR_ST in tags:
-            return TIER_STAR_ST
-        if TIER_ST in tags:
-            return TIER_ST
-        return None
+        start = normalize_yyyymmdd(params.get("start") or "")
+        end = normalize_yyyymmdd(params.get("end") or "")
+        if not start and not end:
+            return list(rows)
+        win_start = start or "00010101"
+        win_end = end or "99991231"
+        clipped: List[Dict[str, Any]] = []
+        for row in rows:
+            if not period_overlaps_window(row, win_start, win_end):
+                continue
+            item = dict(row)
+            row_start = normalize_yyyymmdd(item.get("start_date"))
+            row_end = normalize_yyyymmdd(item.get("end_date"))
+            if start and row_start and row_start < start:
+                item["start_date"] = start
+            if end and row_end and row_end > end:
+                item["end_date"] = end
+            clipped.append(item)
+        return clipped
 
 
 __all__ = ["StockStPeriodsContract"]

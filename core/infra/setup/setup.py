@@ -13,7 +13,13 @@ from core.infra.setup.contracts import (
     CliInstallScope,
     InstallEntry,
     InstallProfileName,
+    LIST_STATUS_LABELS,
     MEMBER_MANIFEST_NAME,
+    MIN_PER_STRATUM,
+    SAMPLE_RANDOM_SEED,
+    SamplingReport,
+    StockUniverseRow,
+    TARGET_STOCK_COUNT,
 )
 
 
@@ -23,6 +29,12 @@ class TypesNamespace:
     InstallEntry = InstallEntry
     AppEntry = AppEntry
     MEMBER_MANIFEST_NAME = MEMBER_MANIFEST_NAME
+    LIST_STATUS_LABELS = LIST_STATUS_LABELS
+    MIN_PER_STRATUM = MIN_PER_STRATUM
+    SAMPLE_RANDOM_SEED = SAMPLE_RANDOM_SEED
+    TARGET_STOCK_COUNT = TARGET_STOCK_COUNT
+    SamplingReport = SamplingReport
+    StockUniverseRow = StockUniverseRow
 
 
 class EnvNamespace:
@@ -371,7 +383,7 @@ class RuntimeNamespace:
 
 
 class ArtifactsNamespace:
-    """安装产物工厂（userspace zip / 演示数据包）。"""
+    """安装产物工厂（userspace zip / 演示数据包 / 抽样股票池）。"""
 
     @staticmethod
     def package_userspace(*, write_zip: bool = True) -> int:
@@ -386,6 +398,56 @@ class ArtifactsNamespace:
 
         get_data_session_provider()  # 触发环境变量懒加载
         return main(list(argv) if argv is not None else None)
+
+    @staticmethod
+    def clear_static_data_packages() -> int:
+        from core.infra.setup.core.steps.import_data.data_packages import (
+            clear_static_data_packages,
+        )
+
+        return clear_static_data_packages()
+
+    @staticmethod
+    def load_stock_universe(dm: Any) -> List[StockUniverseRow]:
+        from core.infra.setup.core.steps.import_data.export.stock_pool import (
+            load_stock_universe,
+        )
+
+        return load_stock_universe(dm)
+
+    @staticmethod
+    def sample_stratified_stock_pool(
+        universe: Sequence[StockUniverseRow],
+        *,
+        target_n: int,
+        seed: int,
+        min_per_stratum: int = MIN_PER_STRATUM,
+    ) -> tuple[List[str], SamplingReport]:
+        from core.infra.setup.core.steps.import_data.export.stock_pool import (
+            sample_stratified_stock_pool,
+        )
+
+        return sample_stratified_stock_pool(
+            universe,
+            target_n=target_n,
+            seed=seed,
+            min_per_stratum=min_per_stratum,
+        )
+
+    @staticmethod
+    def log_sampling_report(
+        report: SamplingReport,
+        *,
+        status_labels: Optional[Dict[str, str]] = None,
+    ) -> None:
+        from core.infra.setup.core.steps.import_data.export.stock_pool import (
+            log_sampling_report,
+        )
+
+        log_sampling_report(
+            report,
+            status_labels=status_labels if status_labels is not None else LIST_STATUS_LABELS,
+        )
 
 
 class MetaNamespace:

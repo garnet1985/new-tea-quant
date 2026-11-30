@@ -9,14 +9,16 @@ import pytest
 
 from core.bff.APIs.strategy.routes.attribution.attribute_run import AttributeRunLauncher
 from core.bff.APIs.strategy.routes.attribution.report import AttributeReportReader
+from core.infra.project_context import ProjectContext
 from core.modules.strategy import Strategy
 from core.modules.strategy.contracts import (
     ATTRIBUTION_EXAMPLE_PATH,
     ATTRIBUTION_REPORT_FILE,
 )
-from core.modules.strategy.core.services.attribute_status import AttributeStatus
 
 pytestmark = pytest.mark.force_run
+
+_ATTR_STATUS = "core.modules.strategy.core.services.attribute_status.AttributeStatus"
 
 
 def test_normalize_step():
@@ -28,13 +30,9 @@ def test_normalize_step():
 def test_status_hidden_without_primary(tmp_path, monkeypatch):
     folder = tmp_path / "strat"
     folder.mkdir()
+    monkeypatch.setattr(Strategy, "resolve_folder", staticmethod(lambda key: folder))
     monkeypatch.setattr(
-        "core.modules.strategy.core.services.attribute_status.Strategy.resolve_folder",
-        staticmethod(lambda key: folder),
-    )
-    monkeypatch.setattr(
-        AttributeStatus,
-        "_has_primary",
+        f"{_ATTR_STATUS}._has_primary",
         classmethod(lambda cls, folder, name, kind: (False, None)),
     )
     out = Strategy.probe_attribute_status("demo/x", "enum")
@@ -49,18 +47,13 @@ def test_status_hidden_without_primary(tmp_path, monkeypatch):
 def test_status_disabled_without_attribution_file(tmp_path, monkeypatch):
     folder = tmp_path / "strat"
     folder.mkdir()
+    monkeypatch.setattr(Strategy, "resolve_folder", staticmethod(lambda key: folder))
     monkeypatch.setattr(
-        "core.modules.strategy.core.services.attribute_status.Strategy.resolve_folder",
-        staticmethod(lambda key: folder),
-    )
-    monkeypatch.setattr(
-        AttributeStatus,
-        "_has_primary",
+        f"{_ATTR_STATUS}._has_primary",
         classmethod(lambda cls, folder, name, kind: (True, "21")),
     )
     monkeypatch.setattr(
-        AttributeStatus,
-        "_last_group_id",
+        f"{_ATTR_STATUS}._last_group_id",
         classmethod(lambda cls, folder, name, step, primary_vid=None: None),
     )
     out = Strategy.probe_attribute_status("demo/x", "enum")
@@ -78,18 +71,13 @@ def test_status_enabled_with_inputs(tmp_path, monkeypatch):
         "'opportunity_merge_gap': {'values': [1, 3]}}}\n",
         encoding="utf-8",
     )
+    monkeypatch.setattr(Strategy, "resolve_folder", staticmethod(lambda key: folder))
     monkeypatch.setattr(
-        "core.modules.strategy.core.services.attribute_status.Strategy.resolve_folder",
-        staticmethod(lambda key: folder),
-    )
-    monkeypatch.setattr(
-        AttributeStatus,
-        "_has_primary",
+        f"{_ATTR_STATUS}._has_primary",
         classmethod(lambda cls, folder, name, kind: (True, "21")),
     )
     monkeypatch.setattr(
-        AttributeStatus,
-        "_last_group_id",
+        f"{_ATTR_STATUS}._last_group_id",
         classmethod(lambda cls, folder, name, step, primary_vid=None: "3"),
     )
     out = Strategy.probe_attribute_status("demo/x", "price")
@@ -107,18 +95,13 @@ def test_status_invalid_when_only_rolling(tmp_path, monkeypatch):
         "attribution = {'rolling': {'windows': [{'start': '20230101', 'end': '20231231'}]}}\n",
         encoding="utf-8",
     )
+    monkeypatch.setattr(Strategy, "resolve_folder", staticmethod(lambda key: folder))
     monkeypatch.setattr(
-        "core.modules.strategy.core.services.attribute_status.Strategy.resolve_folder",
-        staticmethod(lambda key: folder),
-    )
-    monkeypatch.setattr(
-        AttributeStatus,
-        "_has_primary",
+        f"{_ATTR_STATUS}._has_primary",
         classmethod(lambda cls, folder, name, kind: (True, "21")),
     )
     monkeypatch.setattr(
-        AttributeStatus,
-        "_last_group_id",
+        f"{_ATTR_STATUS}._last_group_id",
         classmethod(lambda cls, folder, name, step, primary_vid=None: None),
     )
     out = Strategy.probe_attribute_status("demo/x", "portfolio")
@@ -141,8 +124,9 @@ def test_report_reader_loads_artifacts(tmp_path, monkeypatch):
         staticmethod(lambda key: folder),
     )
     monkeypatch.setattr(
-        "core.modules.strategy.core.services.attribution_report.ProjectContext.path.get_strategy_attribution_directory",
-        lambda f: tmp_path / "attr",
+        ProjectContext.path,
+        "get_strategy_attribution_directory",
+        staticmethod(lambda f: tmp_path / "attr"),
     )
     msg = AttributeReportReader.build(
         strategy_name="demo/x",

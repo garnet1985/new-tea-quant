@@ -48,6 +48,13 @@
 
 ---
 
+## DEC-05：`BaseTableNames` 叶模块 + contracts 再导出
+
+**采用：** 全量 `sys_*` 表名枚举放 `base_tables.py`（无依赖 tag_service）；`contracts` 再导出；内部服务优先 `BaseTableNames.*.value`，UT 校验枚举 ⊆ `core/tables` schema.name。  
+**理由：** 避免 contracts↔tag_service 环；散落字面量收敛到单一枚举。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

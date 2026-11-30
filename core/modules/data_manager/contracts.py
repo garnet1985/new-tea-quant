@@ -2,21 +2,13 @@
 
 from __future__ import annotations
 
-from enum import Enum
 from typing import Any, Optional
 
+from core.modules.data_manager.base_tables import BaseTableNames
 from core.modules.data_manager.core.data_services.stock.sub_services.tag_service import (
     TagDataService,
     TagDbUnavailable,
 )
-
-
-class BaseTableNames(Enum):
-    """与 ``core/tables`` schema.name 对齐的常用 ``sys_*``（运行时以 discovery 为准）。"""
-
-    STOCK_KLINES = "sys_data_stock_klines"
-    ADJ_FACTOR_EVENTS = "sys_data_adj_factor_events"
-    STOCK_LIST = "sys_data_stock_list"
 
 
 def normalize_delist_date(raw: Any) -> Optional[str]:

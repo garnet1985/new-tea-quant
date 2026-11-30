@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type, Union, TextIO
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Type, Union, TextIO
 
 from .enums import SimulateKind
 from .services.discovery import DiscoveryService
@@ -1508,6 +1508,24 @@ class Strategy:
         return (
             f"进度: {probe_from}%→{probe_to}% 为调度探针，之后按 batch 推进；"
             "完成后输出结果摘要"
+        )
+
+    @staticmethod
+    def load_sim_series_points(
+        item: Mapping[str, Any],
+        *,
+        start_date: str = "",
+        end_date: str = "",
+        resolve_folder=None,
+    ) -> Tuple[List[Tuple[str, float]], Dict[str, Any]]:
+        """从 portfolio/price 回测产物读 (date, value) 点列（series_relation 勿 deep-import ArtifactStore）。"""
+        from .services.sim_series import load_sim_series_points
+
+        return load_sim_series_points(
+            item,
+            start_date=start_date,
+            end_date=end_date,
+            resolve_folder=resolve_folder,
         )
 
 

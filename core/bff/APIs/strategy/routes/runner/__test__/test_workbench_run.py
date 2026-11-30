@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from core.bff.APIs.strategy.routes.runner.workbench_run import WorkbenchRunLauncher
-from core.modules.strategy.core.services.progress import PipelineProgress
+from core.modules.strategy import Strategy
 
 
 @pytest.fixture(autouse=True)
@@ -30,8 +30,8 @@ def test_normalize_step():
 
 
 def test_pipeline_progress_roundtrip_via_launcher():
-    PipelineProgress.seed("demo/x", "job1", pipeline_name="price")
-    with PipelineProgress.bind("demo/x", "job1") as prog:
+    Strategy.seed_pipeline_progress("demo/x", "job1", pipeline_name="price")
+    with Strategy.bind_pipeline_progress("demo/x", "job1") as prog:
         prog.mark_running()
         prog.enter_step("load")
         prog.complete_step()

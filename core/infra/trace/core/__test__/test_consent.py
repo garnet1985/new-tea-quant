@@ -321,7 +321,7 @@ def test_track_member_bind_without_consent(
     consent_env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from core.infra.membership import Membership
-    from core.infra.project_context.core.path_manager import PathManager
+    from core.infra.project_context import ProjectContext
     from core.infra.trace import Trace
     from core.infra.trace.contracts import TraceEvent
     from core.infra.trace.core.services import (
@@ -336,12 +336,12 @@ def test_track_member_bind_without_consent(
     prefs = tmp_path / "prefs"
     prefs.mkdir()
     monkeypatch.setattr(
-        PathManager,
+        ProjectContext.path,
         "get_membership_token_file",
         staticmethod(lambda: token_path),
     )
     monkeypatch.setattr(
-        PathManager,
+        ProjectContext.path,
         "get_user_prefs_root",
         staticmethod(lambda: prefs),
     )
@@ -390,12 +390,12 @@ def test_track_member_bind_without_consent(
 def test_track_member_bind_noop_without_token(
     consent_env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from core.infra.project_context.core.path_manager import PathManager
+    from core.infra.project_context import ProjectContext
     from core.infra.trace import Trace
     from core.infra.trace.core.services import client_service
 
     monkeypatch.setattr(
-        PathManager,
+        ProjectContext.path,
         "get_membership_token_file",
         staticmethod(lambda: tmp_path / "missing_token.txt"),
     )

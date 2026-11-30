@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.project_context import ProjectContext
 
 pytestmark = pytest.mark.force_run
 
@@ -14,7 +14,11 @@ TOKEN = "ntq_" + "ab" * 24
 @pytest.fixture
 def token_file(tmp_path, monkeypatch):
     path = tmp_path / "membership_token.txt"
-    monkeypatch.setattr(PathManager, "get_membership_token_file", staticmethod(lambda: path))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_membership_token_file",
+        staticmethod(lambda: path),
+    )
     return path
 
 

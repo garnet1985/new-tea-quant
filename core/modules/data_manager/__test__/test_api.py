@@ -116,6 +116,8 @@ class TestDataManagerApi(unittest.TestCase):
         self.assertIn("normalize_delist_date", contracts.__all__)
 
     def test_contracts_base_table_names(self):
+        from pathlib import Path
+
         from core.modules.data_manager.contracts import BaseTableNames
 
         self.assertEqual(BaseTableNames.STOCK_LIST.value, "sys_data_stock_list")
@@ -123,6 +125,19 @@ class TestDataManagerApi(unittest.TestCase):
         self.assertEqual(
             BaseTableNames.ADJ_FACTOR_EVENTS.value, "sys_data_adj_factor_events"
         )
+
+        # 枚举 ⊆ core/tables schema.name（防漂移）
+        root = Path(__file__).resolve().parents[3] / "tables"
+        discovered: set[str] = set()
+        for schema_py in root.rglob("schema.py"):
+            ns: dict = {}
+            exec(schema_py.read_text(encoding="utf-8"), ns)
+            schema = ns.get("schema") or {}
+            name = schema.get("name") if isinstance(schema, dict) else None
+            if name:
+                discovered.add(str(name))
+        missing = [m.value for m in BaseTableNames if m.value not in discovered]
+        self.assertEqual(missing, [], f"BaseTableNames 有未在 core/tables 出现的名: {missing}")
 
     def test_singleton_helpers(self):
         from core.modules.data_manager import DataManager

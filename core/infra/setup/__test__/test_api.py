@@ -82,6 +82,10 @@ class TestSetupApi(unittest.TestCase):
     def test_artifacts_meta_trace(self):
         self.assertTrue(callable(Setup.artifacts.package_userspace))
         self.assertTrue(callable(Setup.artifacts.export_demo_data))
+        self.assertTrue(callable(Setup.artifacts.clear_static_data_packages))
+        self.assertTrue(callable(Setup.artifacts.load_stock_universe))
+        self.assertTrue(callable(Setup.artifacts.sample_stratified_stock_pool))
+        self.assertTrue(callable(Setup.artifacts.log_sampling_report))
         self.assertTrue(callable(Setup.meta.load_step_meta))
         self.assertTrue(callable(Setup.trace.install_complete))
         self.assertTrue(callable(Setup.trace.install_step_failed))

@@ -214,7 +214,27 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
-- **描述：** 导出安装/会员数据包到 `userspace/.ntq/packages/{demo|member|full}/`；`argv` 同 `python -m core.infra.setup.core.steps.import_data.export`（需 `--demo` / `--member` / `--full`；无参数只打印帮助）
+- **描述：** 导出安装/会员数据包到 `userspace/.ntq/packages/{demo|member|full}/`；`argv` 同 `python -m core.infra.setup.core.steps.import_data.export`（需 `--demo` / `--member` / `--full`；无参数只打印帮助；前导 `--` 会在内部去掉）
+
+#### clear_static_data_packages
+
+`Setup.artifacts.clear_static_data_packages() -> int`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 删除 `userspace/.ntq/packages/{demo,member,full}`；返回清理的目录数
+
+#### load_stock_universe / sample_stratified_stock_pool / log_sampling_report
+
+`Setup.artifacts.load_stock_universe(dm) -> list[StockUniverseRow]`  
+`Setup.artifacts.sample_stratified_stock_pool(universe, *, target_n, seed, min_per_stratum=MIN_PER_STRATUM) -> tuple[list[str], SamplingReport]`  
+`Setup.artifacts.log_sampling_report(report, *, status_labels=None) -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 演示导出与 cli `sample_stock_list` 共用的分层抽样；类型与默认常量见 `contracts` / `Setup.types`
 
 ---
 

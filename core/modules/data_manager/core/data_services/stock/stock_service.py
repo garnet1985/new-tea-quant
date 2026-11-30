@@ -73,7 +73,9 @@ class StockService(BaseDataService):
         self.moneyflow = StockMoneyflowService(data_manager)
         
         # 获取相关 Model（表名由 DataManager 发现并注册）
-        self._stock_list = data_manager.get_table("sys_data_stock_list")
+        from core.modules.data_manager.base_tables import BaseTableNames
+
+        self._stock_list = data_manager.get_table(BaseTableNames.STOCK_LIST.value)
         
         # 获取 DatabaseManager 用于复杂 SQL 查询
         from core.infra.db.contracts import DatabaseManager

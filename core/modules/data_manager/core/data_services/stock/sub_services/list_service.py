@@ -15,6 +15,8 @@ from __future__ import annotations
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Union
 import logging
 
+from core.modules.data_manager.base_tables import BaseTableNames
+
 from ... import BaseDataService
 
 
@@ -52,15 +54,17 @@ class ListService(BaseDataService):
     def __init__(self, data_manager: Any):
         super().__init__(data_manager)
 
-        self._stock_list = data_manager.get_table("sys_data_stock_list")
-        self._boards = data_manager.get_table("sys_data_boards")
-        self._markets = data_manager.get_table("sys_data_markets")
-        self._areas = data_manager.get_table("sys_data_areas")
-        self._sw_industry = data_manager.get_table("sys_data_sw_industry")
-        self._sw_stock_industry = data_manager.get_table("sys_map_sw_stock_industry")
-        self._board_map = data_manager.get_table("sys_map_stock_board")
-        self._market_map = data_manager.get_table("sys_map_stock_market")
-        self._area_map = data_manager.get_table("sys_map_stock_area")
+        self._stock_list = data_manager.get_table(BaseTableNames.STOCK_LIST.value)
+        self._boards = data_manager.get_table(BaseTableNames.BOARDS.value)
+        self._markets = data_manager.get_table(BaseTableNames.MARKETS.value)
+        self._areas = data_manager.get_table(BaseTableNames.AREAS.value)
+        self._sw_industry = data_manager.get_table(BaseTableNames.SW_INDUSTRY.value)
+        self._sw_stock_industry = data_manager.get_table(
+            BaseTableNames.MAP_SW_STOCK_INDUSTRY.value
+        )
+        self._board_map = data_manager.get_table(BaseTableNames.MAP_STOCK_BOARD.value)
+        self._market_map = data_manager.get_table(BaseTableNames.MAP_STOCK_MARKET.value)
+        self._area_map = data_manager.get_table(BaseTableNames.MAP_STOCK_AREA.value)
 
     @property
     def sw_industry_model(self):

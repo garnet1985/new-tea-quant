@@ -27,38 +27,29 @@
 
 ## P1 — 边界 / 穿透
 
-### ui · `fed/build` / import 进度轮询
-
-- **仍可查：** `fed/build` 仍入仓；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
-- **状态：** [ ]
-
-### infra.project_context · 多处深导入 `PathManager`
-
-- **现象：** 测试 / 少数模块仍直连 `PathManager` 做 mock（生产 setup 三处已改 Facade）。
-- **方向：** 测试 fixture 优先 mock `ProjectContext.path` / `cache`。
-- **备注：** membership 单测已 mock Facade；`DATA_PACKAGE_KINDS` 已上 contracts（DEC-07）。
-- **状态：** [ ] 测试侧逐步收敛
-
-### modules.strategy · 大量 `strategy.core.*` 穿透
-
-- **现象：** BFF / agent / series_relation 等约百级 deep-import（`ArtifactStore`、consts 等）。
-- **方向：** 收窄 `contracts` 或 Facade 加载助手；不做引擎重写级别一次到位。
-- **状态：** [ ]
-
-### modules.cli · setup.core 深导入（维护者脚本）
-
-- **已修：** `be_perf` → `BacktestEngine.Bench`（sys.path 仅在 BE `perf_bench` 内）。
-- **仍可查：** dev 脚本对 setup.core 的维护者路径。
-- **状态：** [ ]
-
-### data_manager · 表名 SSOT / god services / 边界
-
-- **P2 余项：** 扩表名枚举或与 `core/tables` 校验；拆 kline/tag/list。
-- **状态：** [ ]
+（空）
 
 ---
 
 ## P2 — 结构 / 命名 / 门面位置
+
+### ui · `fed/build` / import 进度轮询
+
+- **现象：** `fed/build` 仍入仓（产品/CI 决策）；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
+- **方向：** 择机抽共享 hook；是否停入仓 build 另议。
+- **状态：** [ ]
+
+### data_manager · god services / 余下字面量表名
+
+- **现象：** kline/tag/list 服务体量大；部分 `sys_*` 字面量未改 `BaseTableNames`。
+- **方向：** 择机拆服务；字面量继续收敛。
+- **状态：** [ ]
+
+### backtest_engine · `__performance__/run.py` strategy deep-import
+
+- **现象：** bench 脚本仍 deep-import strategy.core（可接受）。
+- **方向：** 维持；勿当作产品路径。
+- **状态：** [ ]
 
 ### bff · `stock_detail.py` 体积
 
@@ -236,6 +227,7 @@
 | BFF decision OverallReport 穿透 | 改 Strategy.load_overall_report_ui |
 | BFF stock_detail strategy.core 类型 | contracts + load_entity_list_ui |
 | CLI be_perf sys.path 进 __performance__ | BacktestEngine.Bench |
+| 跨模块测试 PathManager 深 mock | 改 ProjectContext.path/cache（一批） |
 
 ---
 

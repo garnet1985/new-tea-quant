@@ -493,11 +493,14 @@ class DataManager:
         """导出 ``sys_data_adj_factor_events`` 到 CSV；返回 path / rows / 区间。"""
         import os
 
-        adj = self.get_table("sys_data_adj_factor_events")
+        from core.modules.data_manager.base_tables import BaseTableNames
+
+        adj_name = BaseTableNames.ADJ_FACTOR_EVENTS.value
+        adj = self.get_table(adj_name)
         if adj is None:
             return {
                 "ok": False,
-                "error": "表未注册: sys_data_adj_factor_events",
+                "error": f"表未注册: {adj_name}",
                 "path": "",
                 "rows": 0,
             }

@@ -14,12 +14,11 @@ from core.modules.series_relation.core.pipeline.load_strategy_sim import (
 from core.modules.series_relation.core.pipeline.runner import run_relation
 from core.modules.series_relation.core.pipeline.transform import apply_transform
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
-from core.modules.strategy.core.services.artifacts.consts import (
-    EQUITY_CURVE_FILE,
-    PRICE_INVESTMENTS_SUFFIX,
-)
 
 pytestmark = pytest.mark.force_run
+
+_EQUITY_CURVE_FILE = "equity_curve.json"
+_PRICE_INVESTMENTS_SUFFIX = "_investments.csv"
 
 
 def _lookup(key: str):
@@ -111,7 +110,7 @@ def test_load_portfolio_equity_and_price_cum(tmp_path: Path) -> None:
     (strategy_folder / "results" / "simulations" / "meta.json").write_text(
         json.dumps({"next_version_id": 4}), encoding="utf-8"
     )
-    (port_dir / EQUITY_CURVE_FILE).write_text(
+    (port_dir / _EQUITY_CURVE_FILE).write_text(
         json.dumps(
             [
                 {"date": "20240102", "equity": 100.0},
@@ -121,7 +120,7 @@ def test_load_portfolio_equity_and_price_cum(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    inv = price_dir / "entities" / f"600199.SH{PRICE_INVESTMENTS_SUFFIX}"
+    inv = price_dir / "entities" / f"600199.SH{_PRICE_INVESTMENTS_SUFFIX}"
     inv.write_text(
         "opportunity_id,enter_date,enter_price,enter_price_hfq,exit_date,"
         "exit_price,exit_price_hfq,roi,holding_days,holding_trading_days,"

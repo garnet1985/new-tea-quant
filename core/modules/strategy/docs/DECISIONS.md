@@ -299,6 +299,13 @@ UI：失效 version 标「环境已更新 / 仅供查阅」——指 **这份产
 
 ---
 
+## DEC-32：series_relation 读回测曲线经 Facade
+
+**采用：** `Strategy.load_sim_series_points` + `contracts.StrategySimLoadError`；实现在 `core/services/sim_series.py`。  
+**理由：** 跨模块勿 deep-import `ArtifactStore` / artifacts consts；0.x 不留兼容深路径。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

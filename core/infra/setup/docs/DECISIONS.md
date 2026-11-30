@@ -53,8 +53,8 @@
 
 ## DEC-04：穿透引用与门面扩展
 
-- **已收口：** 安装导入进度对 `Progress` 的 flush 只经 `Progress.drain`；BFF / job_pipeline 读导入摘要经 `Setup.runtime.read_import_progress`，绑 progress 目录经 `Setup.runtime.bind_install_progress_dir`；BFF `SetupRuntimeManager` 会话 / 进度树 / import_plan / data_packages / db_install_config / skip / failure_message / `Setup.trace.ensure_install_id` 均经门面（不再 deep-import `setup.core.*`）。
-- **仍允许（步骤内）：** `core/steps/*/install.py` 与 `core/shared/*` 互引；导出工厂被 devcli 脚本 deep-import（维护者路径，非产品门面）
+- **已收口：** 安装导入进度对 `Progress` 的 flush 只经 `Progress.drain`；BFF / job_pipeline 读导入摘要经 `Setup.runtime.read_import_progress`，绑 progress 目录经 `Setup.runtime.bind_install_progress_dir`；BFF `SetupRuntimeManager` 会话 / 进度树 / import_plan / data_packages / db_install_config / skip / failure_message / `Setup.trace.ensure_install_id` 均经门面（不再 deep-import `setup.core.*`）。CLI `temp_cleanup` / `sample_stock_list` / `ex` 经 `Setup.artifacts`（`clear_static_data_packages`、抽样 API、`export_demo_data`）；抽样常量与 `SamplingReport` / `StockUniverseRow` 在 `contracts`。
+- **仍允许（步骤内）：** `core/steps/*/install.py` 与 `core/shared/*` 互引；步骤内部可 import `export.config` 日期窗等（非跨模块产品路径）。
 - **modules 依赖：** **不再**硬依赖 `ntq_external`（DEC-06）或 `data_manager`（DEC-07）；导表 / 拉包均由入口注入。
 - **进程清理：** 经 `Utils.process`（不再依赖 `core.ui`）。UI 端口 SSOT 为 `core/default_config/ui.json`（`ProjectContext.config.get_ui_*`）。
 

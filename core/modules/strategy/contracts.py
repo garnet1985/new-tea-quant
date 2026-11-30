@@ -50,6 +50,7 @@ from core.modules.strategy.core.services.artifacts.tables import (
 from core.modules.strategy.core.services.entity_loader.job_bundle_loader import (
     JobBundleLoader,
 )
+from core.modules.strategy.core.services.sim_series import StrategySimLoadError
 
 # 归因战役落盘文件名（results/attribution/{group}/{task}/）
 ATTRIBUTION_REPORT_FILE = "report.json"
@@ -86,6 +87,7 @@ __all__ = [
     "StrategyHooks",
     "StrategyInfo",
     "StrategySettings",
+    "StrategySimLoadError",
     "VALID_ALLOCATION_MODES",
     "WorkbenchStep",
     "WorkbenchVersionId",

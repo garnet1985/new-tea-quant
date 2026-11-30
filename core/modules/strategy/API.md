@@ -223,6 +223,15 @@
 - **状态：** `beta`
 - **描述：** 工作台报告产物读 IO（实现在 `report_io`）与 CLI 枚举进度文案。BFF hydrate/report 勿 deep-import ArtifactStore / PriceFactorStore / EnumResultsManager
 
+### load_sim_series_points
+
+`Strategy.load_sim_series_points(item, *, start_date="", end_date="", resolve_folder=None) -> (points, meta)`
+
+- **类型：** `staticmethod`
+- **状态：** `beta`
+- **引入版本：** `0.12.3`
+- **描述：** 从 portfolio equity / price cum_exit_roi 产物读 `(date, value)` 点列；失败抛 `contracts.StrategySimLoadError`。series_relation 经此调用，勿 deep-import ArtifactStore
+
 ### get_pipeline_progress / get_scan_progress / seed_* / bind_pipeline_progress / load_hooks_class
 
 `Strategy.get_pipeline_progress(strategy_key, pipeline_id, *, apply_stale=True) -> dict | None`  

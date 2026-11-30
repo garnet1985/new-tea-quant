@@ -213,7 +213,7 @@ ids = DataManager.sample_universe.ids()
 
 | 符号 | 说明 |
 |------|------|
-| `BaseTableNames` | 与 `core/tables` schema.name 对齐的 `sys_*` 枚举（运行时以 discovery 为准） |
+| `BaseTableNames` | 与 `core/tables` schema.name 对齐的 `sys_*` 枚举（定义在 `base_tables.py`，经 contracts 再导出；UT 校验 ⊆ schema） |
 | `TagDataService` | Tag 域 DB 服务类；首选 `DataManager().stock.tags`，tag 等模块仅类型/静态方法经此导入 |
 | `TagDbUnavailable` | ProcessPool 期间主库不可用异常（tag flush 延后写入） |
 | `normalize_delist_date` | 退市日占位清洗；`DataManager.normalize_delist_date` 与此同源 |

@@ -161,9 +161,6 @@ class DevHandlers:
     @staticmethod
     def cmd_data_export_init(args: argparse.Namespace) -> int:
         from core.infra.setup import Setup
-        from core.infra.setup.core.steps.import_data.export.demo_data_exporter import (
-            normalize_ex_argv,
-        )
 
         try:
             from core.modules.data_manager.setup_bridge import wire_setup_data_session
@@ -171,9 +168,8 @@ class DevHandlers:
             wire_setup_data_session()
         except ImportError:
             pass
-        return Setup.artifacts.export_demo_data(
-            normalize_ex_argv(getattr(args, "forward", None) or [])
-        )
+        # export_demo_data / main 内已 normalize 前导 ``--``
+        return Setup.artifacts.export_demo_data(getattr(args, "forward", None) or [])
 
     @staticmethod
     def cmd_userspace_package(args: argparse.Namespace) -> int:

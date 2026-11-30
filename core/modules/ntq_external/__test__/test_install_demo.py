@@ -14,8 +14,11 @@ pytestmark = pytest.mark.force_run
 
 
 def test_install_demo_urls_default(monkeypatch, tmp_path: Path) -> None:
+    from core.infra.project_context import ProjectContext
+
     monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_user_config_root",
+        ProjectContext.path,
+        "get_user_config_root",
         staticmethod(lambda: tmp_path),
     )
     assert site_target.install_demo_url().endswith("/api/v1/ntq-data/install/demo")

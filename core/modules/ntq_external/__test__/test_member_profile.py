@@ -8,7 +8,7 @@ import urllib.error
 
 import pytest
 
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.project_context import ProjectContext
 
 pytestmark = pytest.mark.force_run
 
@@ -19,13 +19,21 @@ TOKEN = "ntq_" + "cd" * 24
 def token_file(tmp_path, monkeypatch):
     path = tmp_path / "membership_token.txt"
     path.write_text(TOKEN + "\n", encoding="utf-8")
-    monkeypatch.setattr(PathManager, "get_membership_token_file", staticmethod(lambda: path))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_membership_token_file",
+        staticmethod(lambda: path),
+    )
     return path
 
 
 def test_missing_token_offers_register(tmp_path, monkeypatch):
     path = tmp_path / "missing.txt"
-    monkeypatch.setattr(PathManager, "get_membership_token_file", staticmethod(lambda: path))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_membership_token_file",
+        staticmethod(lambda: path),
+    )
     from core.modules.ntq_external.member_profile import member_profile
 
     body = member_profile()

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from core.infra.membership import Membership
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.project_context import ProjectContext
 from core.modules.ntq_external import install_member
 
 pytestmark = pytest.mark.force_run
@@ -22,7 +22,7 @@ def token_file(tmp_path: Path, monkeypatch):
     path = tmp_path / "membership_token.txt"
     path.write_text(TOKEN + "\n", encoding="utf-8")
     monkeypatch.setattr(
-        PathManager,
+        ProjectContext.path,
         "get_membership_token_file",
         staticmethod(lambda: path),
     )

@@ -7,19 +7,15 @@ from pathlib import Path
 from typing import Tuple
 
 from core.infra.project_context import ProjectContext
-from core.infra.utils import Utils
-from core.modules.data_manager import DataManager
-from core.infra.setup.core.steps.import_data.export.config import (
+from core.infra.setup import Setup
+from core.infra.setup.contracts import (
     LIST_STATUS_LABELS,
     MIN_PER_STRATUM,
     SAMPLE_RANDOM_SEED,
-)
-from core.infra.setup.core.steps.import_data.export.stock_pool import (
     SamplingReport,
-    load_stock_universe,
-    log_sampling_report,
-    sample_stratified_stock_pool,
 )
+from core.infra.utils import Utils
+from core.modules.data_manager import DataManager
 
 _DATA_JSON = ProjectContext.path.get_user_config_root() / "data.json"
 _POOL_KEY = "use_sample_stock_list"
@@ -98,14 +94,14 @@ class SampleStockList:
         if not dm.db:
             raise RuntimeError("数据库不可用")
 
-        universe = load_stock_universe(dm)
-        stock_ids, report = sample_stratified_stock_pool(
+        universe = Setup.artifacts.load_stock_universe(dm)
+        stock_ids, report = Setup.artifacts.sample_stratified_stock_pool(
             universe,
             target_n=count,
             seed=seed,
             min_per_stratum=MIN_PER_STRATUM,
         )
-        log_sampling_report(report, status_labels=LIST_STATUS_LABELS)
+        Setup.artifacts.log_sampling_report(report, status_labels=LIST_STATUS_LABELS)
 
         out = Path(output) if output else cls._csv_path(count)
         out.parent.mkdir(parents=True, exist_ok=True)

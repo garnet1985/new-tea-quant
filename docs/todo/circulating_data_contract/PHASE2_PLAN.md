@@ -63,12 +63,14 @@ flowchart TB
 | `stock.st` | `stock.st_periods` | **已 invert** |
 | moneyflow / indicators | 对应 keys | **已 invert** |
 | `macro.*` | `macro.*` | **已 invert** |
-| `stock.kline` | `stock.kline.*` / adj | 待办 |
-| `stock.list` | `stock.list` | 待办 |
-| corp_fin | `stock.corporate_finance` | 待办 |
-| `index.*` / `sw.*` | 对应 keys | 待办 |
-| calendar 行 | `trade.calendar` | 待办（推算 API 不迁） |
-| `stock.tags` | `tag` | 待办（与写路径一起） |
+| adj events | `stock.adj_factor.events` | **已 invert** |
+| corp_fin | `stock.corporate_finance` | **已 invert** |
+| `stock.list` | `stock.list` | **已 invert** |
+| `index.*` | list / kline / weight | **已 invert** |
+| `sw.*` | industry / stock map / kline | **已 invert** |
+| calendar 行 | `trade.calendar` | **已 invert**（推算 API 仍留 DM） |
+| `stock.kline` | `stock.kline.*` | **待办**（qfq_split） |
+| `stock.tags` | `tag` | **待办**（与写路径一起） |
 
 ### A 单 key 闭环
 
@@ -95,6 +97,6 @@ A 结束后扫描仍存在的 `DataManager().stock|macro|…` 业务调用，再
 | 项 | 状态 |
 |----|------|
 | 总顺序拍板（A → Prune → B） | **已拍板** |
-| A：st_periods + moneyflow/indicators + macro.* | **已 invert**（经 `_table_io` + `get_table`） |
-| A：kline / list / corp_fin / index / sw / calendar / tag | 待办 |
+| A：除 kline / tag 外系统 loader | **已 invert** |
+| A：`stock.kline`（qfq_split） / `tag` | 待办 |
 | Prune / B | 未开始 |

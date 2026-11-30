@@ -1,41 +1,51 @@
-"""StockCorporateFinance Loader。"""
+"""StockCorporateFinance Loader — 直读 ``sys_data_corporate_finance``。"""
+
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Sequence
+from typing import Any, Dict, List, Mapping, Sequence
 
+from core.infra.utils import Utils
 from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
-from core.modules.data_manager import DataManager
+from core.modules.data_contract.core.data_contracts._table_io import system_table
+from core.modules.data_manager.base_tables import BaseTableNames
+
+
+def _prepare_ann_date_rows(rows: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """按 ``ann_date`` 升序，供 ``until`` PIT 前缀切片。"""
+    prepared: List[Dict[str, Any]] = []
+    for row in rows:
+        ann_date = Utils.date.normalize(row.get("ann_date"), fmt=Utils.date.FMT_YYYYMMDD)
+        if not ann_date:
+            continue
+        item = dict(row)
+        item["ann_date"] = ann_date
+        prepared.append(item)
+    prepared.sort(key=lambda item: str(item["ann_date"]))
+    return prepared
 
 
 class StockCorporateFinanceLoader(BaseDataContractLoader):
     """按股票加载 sys_data_corporate_finance（季度序列）。"""
 
     def load(self, params: Mapping[str, Any]) -> Any:
-        dm = DataManager()
-        # 从 params 获取 stock_id
         sid = params.get("stock_id") or params.get("id") or params.get("entity_id")
         if not sid:
-            raise ValueError("加载 corporate finance 失败：缺少 stock_id（请在 params 中提供 stock_id/id/entity_id）")
+            raise ValueError(
+                "加载 corporate finance 失败：缺少 stock_id（请在 params 中提供 stock_id/id/entity_id）"
+            )
         sid = str(sid).strip()
-
-        # 使用极宽季度范围等价于"全量季度序列"
-        return dm.stock.corporate_finance.load_trend(
-            sid,
-            start_quarter="0000Q1",
-            end_quarter="9999Q4",
+        rows = system_table(BaseTableNames.CORPORATE_FINANCE.value).load(
+            "id = %s AND quarter >= %s AND quarter <= %s",
+            (sid, "0000Q1", "9999Q4"),
+            order_by="quarter ASC",
         )
+        return _prepare_ann_date_rows(rows or [])
 
     def load_batch(
         self,
         entity_ids: Sequence[str],
         params: Mapping[str, Any],
     ) -> Mapping[str, Any]:
-        """
-        批量加载多个股票的企业财务数据（逐股查询 - 季度数据量小，性能影响有限）。
-
-        注意：企业财务数据通常按季度更新，数据量较小，
-        暂时采用逐股查询方式。后续可根据需要优化为真正的 SQL IN 查询。
-        """
         result: Dict[str, Any] = {}
         for eid in entity_ids:
             eid_str = str(eid).strip()

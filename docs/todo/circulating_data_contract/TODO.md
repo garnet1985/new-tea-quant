@@ -69,8 +69,8 @@
 
 以下为当前代码事实，是 Phase 2「去重」之所以必要的依据，改造时不得与现状相悖：
 
-- **策略 / 回测实际混用 contract 与 DM**：用户声明数据走 contract（`StrategyDataResolver` → `ContractIssuer`），但引擎内部基础数据（K 线、日历、股票元信息等）直连 `DataManager`（详见 `core/modules/strategy/docs/notes/BOUNDARY_NOTES.md`）。
-- **contract 目前建在 DM 之上，非平级**：内置 loader（如 `data_contract/.../stock_kline/contract.py`）调用 `DataManager().stock.kline.*`，即 contract → DM domain service → `infra.db`。contract 尚未成为独立的业务数据门面。
+- **业务行读已换币（Phase 2 完成）**：策略 / bff / agent 等业务行读走 `ContractIssuer` / `DATA_KEY`；DM 仍保留日历推算、`filter_ids`、tag 写、以及编排态 `DataManager()` 实例（非行读）。
+- **系统 contract 表 IO 终态**：实现经 `_table_io.system_table` → `DataManager().get_table(...)` 取 Model，**不经** `dm.stock.*` domain。`get_table` 原语保留，不是未做完的 Track A。
 - **infra.db 是合规的直接依赖目标**：`core/infra/db/docs/ARCHITECTURE.md` 明确调用方为 `modules / bff / userspace → Db 门面`，故 contract 直接依赖 `infra.db` 不破坏分层。
 
 ---
@@ -168,9 +168,9 @@
 - [x] Track B：bff chart / agent `preview_data_rows` kline → `stock.kline.*`  
 - [x] Track B：bff ST/finance/GDP layers + portfolio `macro.shibor`  
 - [x] Track B：bff `query_stock_status` + decision `_default_name` + ds list 依赖  
-- [ ] Track B：tag 写路径（另议）  
-- [x] Prune 二轮：删 DM macro/sw service、corp_fin/st、index 行读；保留 list.filter / kline 原语 / tag 写 / calendar / index.sync
-- [ ] （可选）Prune 二轮：macro/index/sw 已无外部调用的空方法
+- [x] Track B：tag 写路径 **不做**（tag 模块自行落库；不迁系统 `tag` save）  
+- [x] Prune 二轮：删 DM macro/sw service、corp_fin/st、index 行读；保留 list.filter / kline 表原语 / tag 写 / calendar / index.sync
+- [ ] （可选）再剪 DM 上空方法壳
 
 ---
 

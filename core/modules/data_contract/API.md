@@ -123,6 +123,6 @@ keys = ContractIssuer.get_all_keys()
 | `BaseNonTimeSeriesContract` | 非时序基类 |
 | `BaseContract` | DATA_KEY 取数基类（`load` / `load_batch`） |
 | `ContractType` / `ContractScope` | 枚举 |
-| `StockStPeriodsContract` | ST 区间专用子类（`issue(DATA_KEY.STOCK_ST_PERIODS)` 返回） |
+| `StockStPeriodsIssued` | ST 区间专用句柄（`issue(DATA_KEY.STOCK_ST_PERIODS)` 返回；`status_tags_at` / `level_at`） |
 
-key 包：`declaration.py` + `contract.py` 必需；可选 `contract.py` + `meta.issued_class`。userspace 同布局并注册 `USER_DATA_KEY`。
+key 包：`declaration.py` + `contract.py` 必需；可选 `issued.py` + `meta.issued_class`。userspace 同布局并注册 `USER_DATA_KEY`。

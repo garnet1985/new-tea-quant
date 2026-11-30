@@ -59,7 +59,14 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 | `StockService.load_info` / `query_status_by_ids` / `load_with_latest_price` | 无外部调用 |
 | `IndexService` 行读/写 API | 仅留 `sync_list_from_config` |
 
-仍留 DM：`stock.list`（含 filter DSL）、`stock.kline` 原语、`stock.tags` 写、`calendar` 推算、`index.sync`。
+仍留 DM（**终态保留，不是未迁完**）：
+
+- `stock.list.filter_ids` / `load_filter_options`（维度 DSL）
+- `get_table` / K 线表级探针（`kline_contract` 最新日 / 当日宇宙；与 `_table_io` 同级）
+- `stock.tags` 写与 scenario（tag 模块自行处理）
+- `calendar` 推算 API
+- `index.sync_list_from_config`
+- 编排态 `DataManager()` 实例（如 scanner pipeline / worker restore；**非业务行读**）
 
 ---
 

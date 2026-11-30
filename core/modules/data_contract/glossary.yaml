@@ -246,12 +246,15 @@ terms:
       - "从 contracts 导入 ContractIssuer"
       - "deep-import 具体 contract 模块代替 Issuer"
 
-  StockStPeriodsContract:
+  StockStPeriodsIssued:
     definition: |
-      stock.st_periods 的专用时序契约子类：在通用时序句柄上提供 ST / *ST 区间查询 API。
-      经 contracts 导出；不要 deep-import 实现包。
-    in_code: "contracts 导出的 StockStPeriodsContract"
+      stock.st_periods 的专用时序句柄：在通用时序句柄上提供 ST / *ST 区间查询 API
+      （``status_tags_at`` / ``level_at``）。经 contracts 导出；不要 deep-import 实现包。
+      取数实现类是同包 ``StockStPeriodsContract``（``meta.contract``），对外 issue 返回本句柄。
+    in_code: "contracts 导出的 StockStPeriodsIssued"
     aliases:
       - "ST 区间契约"
+      - "StockStPeriodsContract"
     avoid:
-      - "deep-import core.data_contracts.stock_st_periods.contract"
+      - "deep-import core.data_contracts.stock_st_periods.issued"
+      - "从 contracts 导入已更名的 StockStPeriodsContract（实现类不对外导出）"

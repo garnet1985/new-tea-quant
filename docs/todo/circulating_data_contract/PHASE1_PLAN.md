@@ -3,7 +3,7 @@
 **状态：** Phase 1 **已完成**（含 E：系统 schema / entity_keys / 硬切校验）  
 **依据：** 同目录 [TODO.md](./TODO.md) 已拍板结论  
 **范围：** 补能力缺口；**不含** Phase 2（DM domain 去重 / 系统 key 实现 save）  
-**主模块：** `core/modules/data_contract`（当前 `module_info.version` = `0.4.4` → 本分支落地时 **bump 一次** 至 `0.5.0` 建议，以 DEC 为准）
+**主模块：** `core/modules/data_contract`（落地时已 bump `0.5.0`；后续命名收敛现为 `0.5.1`）
 
 ---
 
@@ -60,7 +60,7 @@
 
 ## 4. API 草图
 
-### 4.1 Loader（`BaseContract`）
+### 4.1 Contract 取数基类（`BaseContract`）
 
 ```text
 # 已有（保持强制）
@@ -164,11 +164,11 @@ save_batch(data_by_entity, **params)  # 与 load_batch 对称
 
 ## 8. 验收清单
 
-- [ ] Userspace 示例：issue → fill → 修改 rows → `save` / `save_batch` upsert 成功 → 再 load 可见。  
-- [ ] 系统 key：`save*` 明确失败；原有 load/`until` 行为不变。  
-- [ ] validate：缺必填失败；多字段通过。  
-- [ ] `./venv/bin/pytest` 相关模块通过。  
-- [ ] DEC + API 已更新。
+- [x] Userspace 示例：issue → fill → 修改 rows → `save` / `save_batch` upsert 成功 → 再 load 可见。  
+- [x] 系统 key：`save*` 明确失败；原有 load/`until` 行为不变。  
+- [x] validate：缺必填失败；多字段通过。  
+- [x] `./venv/bin/pytest` 相关模块通过。  
+- [x] DEC + API 已更新。
 
 ---
 

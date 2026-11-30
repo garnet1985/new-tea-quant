@@ -132,6 +132,15 @@
 - **引入版本：** `0.2.1`
 - **描述：** 注册数据包拉取回调（或由环境变量 `NTQ_SETUP_PACKAGE_FETCHER=module:callable` 懒加载）。缺本地包时调用；无 fetcher 则报错。官网实现由入口注入，setup **不**依赖 `ntq_external`
 
+#### set_data_session_provider
+
+`Setup.runtime.set_data_session_provider(provider) -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 注册导表会话（需实现 `open(*, is_verbose=False)` / `reset()`；或由环境变量 `NTQ_SETUP_DATA_SESSION=module:attr` 懒加载）。导入/导出缺 provider 则报错。实现由入口注入，setup **不**依赖 `data_manager`
+
 #### import_data_pack
 
 `Setup.runtime.import_data_pack(*, pack_kind="demo", force=False, remove_extract=True) -> int`

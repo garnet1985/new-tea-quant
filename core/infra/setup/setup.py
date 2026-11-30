@@ -169,6 +169,13 @@ class RuntimeNamespace:
         set_package_fetcher(fetcher)
 
     @staticmethod
+    def set_data_session_provider(provider) -> None:
+        """注册导表会话（由 CLI/BFF/install 注入；setup 不依赖 data_manager）。"""
+        from core.infra.setup.core.shared.data_session import set_data_session_provider
+
+        set_data_session_provider(provider)
+
+    @staticmethod
     def member_parts_complete(dest_dir, meta=None) -> bool:
         """会员分卷是否已齐套（跨模块请用本方法，勿深导入 ``data_packages``）。"""
         from core.infra.setup.core.steps.import_data.data_packages import (
@@ -188,10 +195,12 @@ class RuntimeNamespace:
 
         缺本地包时调用已注入的 fetcher（或 ``NTQ_SETUP_PACKAGE_FETCHER``）。
         """
+        from core.infra.setup.core.shared.data_session import get_data_session_provider
         from core.infra.setup.core.shared.package_fetch import get_package_fetcher
         from core.infra.setup.core.steps.import_data.installer import SetupDataInstaller
 
         get_package_fetcher()  # 触发环境变量懒加载
+        get_data_session_provider()
         kind = str(pack_kind or "demo").strip().lower() or "demo"
         SetupDataInstaller(pack_kind=kind, table_prefix="").run(
             force=force,
@@ -372,8 +381,10 @@ class ArtifactsNamespace:
 
     @staticmethod
     def export_demo_data(argv: Optional[Sequence[str]] = None) -> int:
+        from core.infra.setup.core.shared.data_session import get_data_session_provider
         from core.infra.setup.core.steps.import_data.export.demo_data_exporter import main
 
+        get_data_session_provider()  # 触发环境变量懒加载
         return main(list(argv) if argv is not None else None)
 
 

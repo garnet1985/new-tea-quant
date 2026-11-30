@@ -50,6 +50,7 @@ class TestSetupApi(unittest.TestCase):
             "bind_install_progress_dir",
             "read_import_progress",
             "set_package_fetcher",
+            "set_data_session_provider",
             "import_data_pack",
             "install_ui",
             "check_ui_prerequisites",

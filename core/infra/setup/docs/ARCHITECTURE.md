@@ -69,19 +69,19 @@ flowchart TB
     Ut[utils]
   end
 
-  subgraph modules [modules deps]
-    DM[data_manager]
-  end
-
   subgraph entry [组装点非 setup 依赖]
     Ext[ntq_external.setup_bridge]
+    DMBridge[data_manager.setup_bridge]
   end
 
   InstallPy --> facade
   CliBff --> facade
   InstallPy -.->|注入 fetcher| Ext
   CliBff -.->|注入 fetcher| Ext
+  InstallPy -.->|注入 data session| DMBridge
+  CliBff -.->|注入 data session| DMBridge
   Ext -.->|PackageFetcher| Runtime
+  DMBridge -.->|DataSessionProvider| Runtime
   Env --> Shared
   Runtime --> Orch
   Runtime --> Shared
@@ -94,7 +94,6 @@ flowchart TB
   Steps --> Shared
   Shared --> Prog
   Shared --> PC
-  Steps --> DM
   Shared --> Tr
   Steps --> Ut
 ```

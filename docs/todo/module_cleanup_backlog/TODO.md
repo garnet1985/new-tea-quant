@@ -15,65 +15,27 @@
 | P2 | 结构/文档/命名统一，可择机 |
 | P3 | 可选文档、低 ROI |
 
-改完一项就在本文件勾掉或删行，并在对应模块 `docs/DECISIONS.md` 补一句若有架构含义。
+改完一项就在本文件删行，并在对应模块 `docs/DECISIONS.md` 补一句若有架构含义。
 
 ---
 
 ## P0 — 行为 / 互斥
 
-### job_pipeline · BFF `strategy_scan` 未接入管道
-
-- **已修：** `ScannerRunLauncher` → `JobPipeline.submit` / `register_handler("strategy_scan")` + `running_lease`；进程内 `_ACTIVE_JOB_ID` 仅作同 kind 兜底。
-- **记录：** `infra.job_pipeline` DEC-08
-- **状态：** [x]
-
-### infra.setup · 依赖 `ntq_external`（错误边界）
-
-- **已修：** PackageFetcher 注入 + `NTQ_SETUP_PACKAGE_FETCHER`；`member_parts_complete` 在 setup；条款 URL 由 BFF 补；trace 注册移出 setup（DEC-06）。`module_info` 已去掉 `ntq_external`。
-- **状态：** [x]
+（空）
 
 ---
 
 ## P1 — 边界 / 穿透
 
-### infra.setup · BFF 仍深导入 `setup.core.*`
+### bff · strategy helpers 仍穿透 `strategy.core.*`
 
-- **已修：** license + `SetupRuntimeManager` 会话/进度/import_plan/data_packages/db 配置均经 `Setup.runtime.*` / `Setup.trace.ensure_install_id`。
-- **记录：** setup DEC-04
-- **状态：** [x]
-
-### infra.setup · 未声明依赖 `core.ui`；`test_process_cleanup` 测的是 UI
-
-- **已修：** `process_cleanup` → `Utils.process`；UI 端口 → `default_config/ui.json`；setup/cli 不再依赖 `ui`。
-- **状态：** [x]
-
-### bff · strategy settings / report / helpers 仍穿透 `strategy.core.*`
-
-- **已修（本轮）：** settings catalogs / `StrategySettings` / AssumptionTemplate / StatusTagPolicy → `strategy.contracts`；timeline → `Strategy.build_portfolio_event_timeline`；rolling / WorkbenchVersionId / scan 管道此前已收。
 - **仍可查：** `workbench_snapshots` 仍继承 core 类；`stock_detail` god file；decision/attribution 部分 deep-import。
 - **状态：** [ ]
 
-### ui · `process_cleanup` / `fed/build` / import 进度轮询
+### ui · `fed/build` / import 进度轮询
 
-- **已修（部分）：** `process_cleanup` → `Utils.process`（`infra.utils`）。
 - **仍可查：** `fed/build` 仍入仓；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
 - **状态：** [ ]
-
-### infra.setup · → `modules.data_manager`
-
-- **现象：** installer / demo_data_exporter 直连 `DataManager`（已声明依赖）。
-- **方向：** 窄注入口 / 安装端口，避免 infra 绑死业务导表实现。
-- **状态：** [ ]
-
-### infra.trace · `ntq_external` 深导入 `TraceEndpointService`
-
-- **已修：** `Trace.register_endpoint`；`ntq_external.track` 只调门面。
-- **状态：** [x]
-
-### infra.trace · BFF WSGI 路径可能漏注册 ingest
-
-- **已修：** `create_app()` 内调用 `_start_trace_drain()`（与 `__main__` 对齐）。
-- **状态：** [x]
 
 ### infra.project_context · 多处深导入 `PathManager`
 
@@ -82,56 +44,20 @@
 - **备注：** membership 单测已 mock Facade；`DATA_PACKAGE_KINDS` 已上 contracts（DEC-07）。
 - **状态：** [ ] 测试侧逐步收敛
 
-### membership · token 文件名双处声明
-
-- **已修：** 真源 `project_context.contracts.MEMBERSHIP_TOKEN_FILE_NAME`；membership_constants 再导出。
-- **状态：** [x]
-
-### infra.project_context · `MetaNamespace.core_info` → `core.system`
-
-- **现象：** infra 可选 import modules 侧 `core.system`（已文档化为 trade-off）。
-- **方向：** 评估是否改为注入 / 上移契约，避免 infra→modules。
-- **状态：** [ ]
-
 ### modules.strategy · 大量 `strategy.core.*` 穿透
 
 - **现象：** BFF / agent / series_relation 等约百级 deep-import（`ArtifactStore`、consts 等）。
 - **方向：** 收窄 `contracts` 或 Facade 加载助手；不做引擎重写级别一次到位。
-- **已修（本轮轻触）：** glossary `resolve` SSOT；`test_api` 补 progress/workbench；`get_strategy_info(key_or_id)`；package resolver `strategy_key`；contracts 注明双 `StrategyInfo`；progress 包标明内部；去掉 `meta.name` 展示兜底。
 - **状态：** [ ]
 
-### modules.cli ·（已部分修）其它深导入
+### modules.cli · be_perf / setup.core 深导入
 
-- **已修：** `renew --clear-logs`；py311 死参删；`module_info` 声明 ui / backtest_engine；ARCHITECTURE 依赖节对齐；BFF 缓存清理 → `Cli.dev.run_temp_cleanup`。
 - **仍可查：** `be_perf` 仍 sys.path 进 `__performance__`；dev 脚本对 setup.core 的维护者路径。
 - **状态：** [ ] be_perf 公开入口择机
 
-### modules.cli · module_info / ARCHITECTURE 依赖漂移
-
-- **已修：** 与 `module_info` 对齐（含 ui / backtest_engine）。
-- **状态：** [x]
-
-### modules.cli · be_perf / setup.core / BFF TempCleanup
-
-- **已修（部分）：** BFF → `Cli.dev.run_temp_cleanup`。
-- **仍可查：** be_perf sys.path；dev 深导入 setup.core（维护者脚本）。
-- **状态：** [ ]
-
-### job_pipeline · BFF 测试 monkeypatch `queue_store.queue_path`
-
-- **现象：** `test_workbench_run.py` 等穿透 `job_pipeline.core.queue_store`。
-- **方向：** 测 `ProjectContext` / 公开测试钩子，避免测实现路径。
-- **状态：** [ ]
-
-### data_manager · tables 测试深导入 `KlineService`
-
-- **已修：** tables 侧只留 Model 测；KlineService qfq 单测迁入 `data_manager/.../test_kline_load_output.py`。
-- **状态：** [x]
-
 ### data_manager · 表名 SSOT / god services / 边界
 
-- **已修：** `BaseTableNames` 并入 contracts；indicators/moneyflow 抽 `DateRangedTableService`；文档去「预留 Repository」；公开 `rediscover_tables`（data_source 改走门面）；tables 删 `import_from_csv`（不再依赖 `sample_universe`）。
-- **P2：** 扩表名枚举或与 `core/tables` 校验；拆 kline/tag/list。
+- **P2 余项：** 扩表名枚举或与 `core/tables` 校验；拆 kline/tag/list。
 - **状态：** [ ]
 
 ---
@@ -146,7 +72,7 @@
 |------|------|
 | strategy | `core/strategy.py` |
 | tag | `core/tag.py` |
-| data_source | `core/data_source_manager.py`（无根 `data_source.py`） |
+| data_source | `core/data_source_manager.py`（另有根 `data_source.py`） |
 | backtest_engine | 对照已较规范；perf 脚本仍深导入 `Timeline` |
 
 - **方向：** 择机挪到根或正式在 DECISIONS 写「允许 core/ 门面」。
@@ -162,7 +88,6 @@
 
 - **现象：** presenter / `discovered_strategy` display_name 等仍有 flat 摘要等磁盘/展示兜底（非公开 API shim）；series_relation `strategy_sim` 仍注入空 `data_key`/`field` 供展示。
 - **方向：** 确认 UI/报告只读 `source`+`strategy_key` 后删 shim；strategy deep-import artifact 收口 Facade。
-- **已修（本轮 series_relation）：** declaration `is_available` 早退；删未用 LAYERS/METRICS 常量；source 校验 `SERIES_SOURCES`；去掉伪 `data_manager` 依赖；DEC-06/08 对齐现实；save key 与 user_ops 统一。
 - **状态：** [ ]
 
 ### backtest_engine
@@ -171,12 +96,10 @@
 - `BacktestEngine.Performance` 与 `core/performance` 双入口（仅内部；可收紧 `__all__`）。
 - entity/slice `execute_pipeline` 结构并行 — 勿过早抽公共层。
 - `__performance__/run.py` 仍深导入 strategy（bench 可接受）。
-- **已修：** SLICE 版本头；perf Timeline → contracts；死类型 JobResult/JobStatus；DEC-04。
 - **状态：** [ ]
 
 ### data_source
 
-- **已修（本轮）：** docs 路径 → `userspace/extensions/…`；DEC-08 双包；删 `list_enabled_source_keys` / `_find_handler_file_recursively`；contracts 导出 `map_columns`；schema 加载改 `DataManager.rediscover_tables`。
 - `DataSourceConfigError` / `RESERVED_DEPENDENCY_KEYS` 未进 contracts（userspace 要 catch / 文档指深路径时再加）。
 - `docs/BUFFER_PIPELINE.md` 可迁 `docs/notes/`。
 - `freshness_probe` 懒导入 `ntq_external.member_profile`（demo UI）— 可选 Port。
@@ -184,38 +107,32 @@
 
 ### modules.indicator
 
-- **已修（本轮）：** `compute`/`_compute_single` 剥 `alias`；rsi 并入 close 序列通道；ARCHITECTURE 补 `field_naming`；UT 去 strategy 深依赖。
 - **P2：** 指标路由三份知识（frozenset / if 链 / 便捷方法）与 AVAILABLE_INDICATORS 漂移风险；`ALIAS_KEY` 等可上 contracts；`warmup`/`get_indicator_help` 无生产调用方。
 - **状态：** [ ]
 
 ### modules.market_profile
 
-- **已修（本轮）：** 无涨跌幅走基类 `ratio<=0`；删各市场复制 overrides；删死 getter；统一 Unknown 错误文案；文档 `pnl_polarity`。
 - **P2：** userspace `merge_market_profile_dicts` 未接入本模块（见 general_market_support）；`settings["key"]` vs `profile_id`；`is_within_price_limit*` 生产少用。
 - **状态：** [ ]
 
 ### modules.post_process
 
-- **已修（本轮）：** POLICY_TEXT 懒导入；删 `components` 读兼容；`resolve_post_processor_path`；API/README/POST_PROCESSOR；bump 0.3.4。
 - **P2：** DEC-05 presenter / ntq_email 特判；validator 与 topo 环检测重复；Facade user_ops 重复懒导入样板。
 - **状态：** [ ]
 
 ### modules.tag
 
-- **已修（本轮）：** CLI `list_catalog` 改 `list_tag_infos`；`get_tag_info`/`list_definitions` 去全量扫与 `Tag()`；discovery UT 用 contracts。
 - **P2：** `find()` 仍返回内部 `DiscoveredTagInfo`；BFF 测试深导入 visualization；global/non_ts pipeline 相似。
 - **状态：** [ ]
 
 ### data_source · Drupal crawl_handlers.zip（中转站包）
 
-- **已修（本轮 zip）：** 删死 `schema.py`；去 `get_eastmoney_qfq_for_date` 兼容别名；`ConfigManager` → `ProjectContext.config`；`map_columns` 改 contracts；README/crawl_handlers.txt 写清双包；corporate_finance README 深导入改 Facade。
 - **P1/P2：** 在 repo 建可编辑 crawl 源树 + 打 zip/sha256 流水线（现 SSOT 仍是 Drupal 二进制 zip）。
 - **P2：** Deploy 可选清理 zip 未列出的孤儿 handler 目录；crawl mapping 补 `weight`；`stock_st_periods/helper` 深导入 `core.tables…st_period_rules`；zip ↔ core 版本钉合。
 - **状态：** [ ]
 
 ### tables
 
-- **已修（本轮）：** schema/model 头对齐 `sys_*`；删 `load_by_scenario` / `import_from_csv`；changelog `sys_data_index_klines`；API 列出 `st_period_rules` 例外深导入。
 - 无 Facade/`contracts`（按发现设计可接受）；缺可选 QUICKSTART / DECISIONS / CONCEPTS。
 - `module_info.dependencies` 空但运行依赖 `infra.db` / `utils`（可文档化或声明）。
 - **P2：** adj_factor god model；macro model 八份相似。
@@ -223,13 +140,11 @@
 
 ### modules.data_contract
 
-- **已修：** `user_space_path` 贯通；discover 写回类缓存；`get_contract` 复用静态创建；`all_keys` introspection；DEC-01；tag discover 含 userspace。
 - **P2：** 拆分 `contract_issuer.py`；catalog 双 API 合并；`UserContractOps` 常量对齐 ContractType/Scope；issuer 内 `"global"` 字面量改枚举。
 - **状态：** [ ]
 
 ### ntq_external
 
-- **已修（本轮）：** endpoints 去掉静态 path 双写；`fetch_member_quota` 去掉合成 limit/remaining/used；删 `default_user_agent`；install_member → `Setup.runtime` + `MEMBER_MANIFEST_NAME` contracts；API/ARCHITECTURE/trace QUICKSTART；依赖声明 `infra.setup`。
 - 无模块级 `contracts.py` / `QUICKSTART`（可选）。
 - 调用方仍穿透 `ai/member_channel`、`member_profile` 等子模块。
 - `member_profile` / `member_mail_quota` GET 管线相似可小合并；`ai/__init__` 过宽导出。
@@ -278,11 +193,6 @@
 - **方向：** 重设计时再清 `core/orchestrator` 等。
 - **状态：** [ ] 待产品排期
 
-### progress · 测试深导入 `progress.core.store`
-
-- **已修：** `Progress.reset_for_tests()`；跨模块单测已迁到门面（DEC-05）。
-- **状态：** [x]
-
 ---
 
 ## 已在本轮处理、勿重复开单（备忘）
@@ -311,6 +221,14 @@
 | job_pipeline `_atomic_write` 双份透传 | 直调 `store_io.atomic_write_json` |
 | setup 体积文案 / db JSON 读 | `size_format` + `load_json_dict` |
 | 多处原子 JSON/字节写盘 | `Utils.io.atomic_write_*`（progress / pipeline / install_http） |
+| BFF strategy_scan → JobPipeline | DEC-08 |
+| BFF Setup.runtime / license 门面 | setup DEC-04 |
+| process_cleanup → Utils.process；UI 端口 → ui.json | setup/cli 不再依赖 ui |
+| BFF TempCleanup → Cli.dev | cli ARCHITECTURE 对齐 |
+| strategy settings catalogs / timeline / rolling | contracts + Facade |
+| setup → data_manager 硬依赖 | DataSessionProvider 注入（setup DEC-07） |
+| project_context core_info → core.system | 改读 system.json（DEC-08） |
+| job_pipeline 测试穿透 queue_store | use_runtime_dir_for_tests + USERSPACE_ROOT（DEC-11） |
 
 ---
 

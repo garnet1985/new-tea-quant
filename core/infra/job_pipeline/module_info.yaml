@@ -14,6 +14,7 @@ changelog:
     changes:
       - 抽取 pipeline_constants（锁超时、队列上限、stale 阈值）
       - ARCHITECTURE 数据流改为 Mermaid
+      - use_runtime_dir_for_tests / reset_for_tests；单测勿穿透 queue_store（DEC-11；本分支不升号）
   - version: "0.1.0"
     changes:
       - 初始化模块骨架与设计文档

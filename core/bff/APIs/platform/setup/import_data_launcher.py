@@ -153,6 +153,14 @@ class ImportDataLauncher:
                 wire_setup_package_fetcher()
             except ImportError:
                 pass
+            try:
+                from core.modules.data_manager.setup_bridge import (
+                    wire_setup_data_session,
+                )
+
+                wire_setup_data_session()
+            except ImportError:
+                pass
 
             Setup.runtime.import_data_pack(
                 pack_kind=pack_kind,

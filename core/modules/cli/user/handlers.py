@@ -111,6 +111,14 @@ class UserHandlers:
                 wire_setup_package_fetcher()
             except ImportError:
                 pass
+            try:
+                from core.modules.data_manager.setup_bridge import (
+                    wire_setup_data_session,
+                )
+
+                wire_setup_data_session()
+            except ImportError:
+                pass
             force = bool(getattr(args, "force", False))
             suffix = " [force]" if force else ""
             print(f"{i('ongoing')} 导入演示数据包{suffix}", flush=True)

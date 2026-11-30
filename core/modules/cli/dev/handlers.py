@@ -177,6 +177,12 @@ class DevHandlers:
             normalize_ex_argv,
         )
 
+        try:
+            from core.modules.data_manager.setup_bridge import wire_setup_data_session
+
+            wire_setup_data_session()
+        except ImportError:
+            pass
         return Setup.artifacts.export_demo_data(
             normalize_ex_argv(getattr(args, "forward", None) or [])
         )

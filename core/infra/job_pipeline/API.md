@@ -162,6 +162,16 @@
 - **引入版本：** `0.1.1`
 - **描述：** 注入 ``import_data`` 任务的进度读函数（通常 ``Setup.runtime.read_import_progress``）。未注入时管道坞对该 kind 只尝试 Progress 根 ``import``。
 
+### use_runtime_dir_for_tests / reset_for_tests
+
+`JobPipeline.use_runtime_dir_for_tests(path: Path | None = None) -> None`  
+`JobPipeline.reset_for_tests() -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.1.1`
+- **描述：** 仅单测。覆盖队列 / running 落盘目录；`reset_for_tests` 清空 handler 与覆盖。跨模块单测优先用 `NTQ_USERSPACE_ROOT` + `ProjectContext.cache`，勿深导入 `queue_store`
+
 ---
 
 ## contracts（`core.infra.job_pipeline.contracts`）

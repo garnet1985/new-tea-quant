@@ -189,13 +189,15 @@ def export_demo_data_package(
     start_quarter: str = DEFAULT_START_QUARTER,
     end_quarter: str = DEFAULT_END_QUARTER,
     archive_format: str = "tar.gz",
+    dm=None,
 ) -> Path:
-    from core.modules.data_manager import DataManager
+    if dm is None:
+        from core.infra.setup.core.shared.data_session import require_data_session
 
-    dm = DataManager(is_verbose=False)
-    dm.initialize()
+        _provider, dm = require_data_session(is_verbose=False)
+        dm.initialize()
     if not dm.db:
-        raise RuntimeError("DataManager 未初始化或数据库不可用")
+        raise RuntimeError("导表会话未初始化或数据库不可用")
 
     output_zip = output_zip.resolve()
     output_zip.parent.mkdir(parents=True, exist_ok=True)
@@ -588,104 +590,108 @@ def main(argv: Sequence[str] | None = None) -> int:
         end_date,
     )
 
-    from core.modules.data_manager import DataManager
+    from core.infra.setup.core.shared.data_session import require_data_session
 
-    dm = DataManager(is_verbose=False)
-    dm.initialize()
-    if not dm.db:
-        logger.error("数据库不可用")
-        return 1
-
-    use_full_universe = plan.skip_sample or plan.stock_count <= 0
-    if use_full_universe:
-        stock_model = dm.get_table("sys_data_stock_list")
-        if stock_model is None:
-            logger.error("未注册 sys_data_stock_list")
+    session_provider, dm = require_data_session(is_verbose=False)
+    try:
+        dm.initialize()
+        if not dm.db:
+            logger.error("数据库不可用")
             return 1
-        stock_ids = sorted(r["id"] for r in stock_model.load("1=1") if r.get("id"))
-        logger.info("全市场：共 %d 只股票（未分层抽样）", len(stock_ids))
-    else:
-        universe = load_stock_universe(dm)
-        stock_ids, report = sample_stratified_stock_pool(
-            universe,
-            target_n=plan.stock_count,
-            seed=args.seed,
-        )
-        log_sampling_report(report, status_labels=LIST_STATUS_LABELS)
 
-    tagged_name = package_zip_basename(
-        core_version=core_version,
-        stock_count=len(stock_ids),
-        start_date=start_date,
-        end_date=end_date,
-    )
-
-    try:
-        if args.output:
-            output_zip = args.output
-            package_dir = output_zip.parent
-            package_dir.mkdir(parents=True, exist_ok=True)
-            write_package_sidecar = False
+        use_full_universe = plan.skip_sample or plan.stock_count <= 0
+        if use_full_universe:
+            stock_model = dm.get_table("sys_data_stock_list")
+            if stock_model is None:
+                logger.error("未注册 sys_data_stock_list")
+                return 1
+            stock_ids = sorted(r["id"] for r in stock_model.load("1=1") if r.get("id"))
+            logger.info("全市场：共 %d 只股票（未分层抽样）", len(stock_ids))
         else:
-            package_dir = (
-                Path(args.export_dir).expanduser().resolve()
-                if args.export_dir
-                else require_package_dir(preset)
+            universe = load_stock_universe(dm)
+            stock_ids, report = sample_stratified_stock_pool(
+                universe,
+                target_n=plan.stock_count,
+                seed=args.seed,
             )
-            package_dir.mkdir(parents=True, exist_ok=True)
-            output_zip = package_dir / package_zip_name(preset)
-            write_package_sidecar = (
-                package_dir.resolve() == default_package_dir(preset).resolve()
-            )
-    except RuntimeError as exc:
-        logger.error("%s", exc)
-        return 1
+            log_sampling_report(report, status_labels=LIST_STATUS_LABELS)
 
-    if write_package_sidecar:
-        _warn_package_zip_conflict(package_dir, output_zip)
-
-    explicit_tables = None
-    if args.tables:
-        explicit_tables = [t.strip() for t in args.tables.split(",") if t.strip()]
-    tables = _resolve_tables(explicit_tables)
-    if not tables:
-        raise SystemExit("没有可导出的表")
-
-    try:
-        export_demo_data_package(
-            output_zip=output_zip,
-            tables=tables,
-            stock_ids=stock_ids,
-            full=plan.no_date_filter,
+        tagged_name = package_zip_basename(
+            core_version=core_version,
+            stock_count=len(stock_ids),
             start_date=start_date,
             end_date=end_date,
-            start_quarter=start_quarter,
-            end_quarter=end_quarter,
-            archive_format=args.format,
         )
+
+        try:
+            if args.output:
+                output_zip = args.output
+                package_dir = output_zip.parent
+                package_dir.mkdir(parents=True, exist_ok=True)
+                write_package_sidecar = False
+            else:
+                package_dir = (
+                    Path(args.export_dir).expanduser().resolve()
+                    if args.export_dir
+                    else require_package_dir(preset)
+                )
+                package_dir.mkdir(parents=True, exist_ok=True)
+                output_zip = package_dir / package_zip_name(preset)
+                write_package_sidecar = (
+                    package_dir.resolve() == default_package_dir(preset).resolve()
+                )
+        except RuntimeError as exc:
+            logger.error("%s", exc)
+            return 1
+
         if write_package_sidecar:
-            _write_data_meta(
-                meta_path=package_dir / package_meta_name(preset),
-                core_version=core_version,
-                stock_count=len(stock_ids),
+            _warn_package_zip_conflict(package_dir, output_zip)
+
+        explicit_tables = None
+        if args.tables:
+            explicit_tables = [t.strip() for t in args.tables.split(",") if t.strip()]
+        tables = _resolve_tables(explicit_tables)
+        if not tables:
+            raise SystemExit("没有可导出的表")
+
+        try:
+            export_demo_data_package(
+                output_zip=output_zip,
+                tables=tables,
+                stock_ids=stock_ids,
+                full=plan.no_date_filter,
                 start_date=start_date,
                 end_date=end_date,
-                zip_path=output_zip,
+                start_quarter=start_quarter,
+                end_quarter=end_quarter,
+                archive_format=args.format,
+                dm=dm,
             )
-            _prune_stale_package_copies(package_dir, output_zip)
-            if args.tagged:
-                tagged_path = package_dir / tagged_name
-                shutil.copy2(output_zip, tagged_path)
-                logger.info("已额外写入带版本号文件 %s（勿提交 Git）", tagged_name)
-            logger.info(
-                "请将 %s 与 %s 手动复制到官网 ntq_data/assets/install/ 并部署",
-                package_zip_name(preset),
-                package_meta_name(preset),
-            )
-    except Exception as e:
-        logger.error("%s", e)
-        return 1
-    return 0
+            if write_package_sidecar:
+                _write_data_meta(
+                    meta_path=package_dir / package_meta_name(preset),
+                    core_version=core_version,
+                    stock_count=len(stock_ids),
+                    start_date=start_date,
+                    end_date=end_date,
+                    zip_path=output_zip,
+                )
+                _prune_stale_package_copies(package_dir, output_zip)
+                if args.tagged:
+                    tagged_path = package_dir / tagged_name
+                    shutil.copy2(output_zip, tagged_path)
+                    logger.info("已额外写入带版本号文件 %s（勿提交 Git）", tagged_name)
+                logger.info(
+                    "请将 %s 与 %s 手动复制到官网 ntq_data/assets/install/ 并部署",
+                    package_zip_name(preset),
+                    package_meta_name(preset),
+                )
+        except Exception as e:
+            logger.error("%s", e)
+            return 1
+        return 0
+    finally:
+        session_provider.reset()
 
 
 if __name__ == "__main__":

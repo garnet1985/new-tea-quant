@@ -359,8 +359,8 @@ class SetupDataInstaller:
         force: bool = False,
         remove_extract: bool = True,
     ) -> None:
+        from core.infra.setup.core.shared.data_session import require_data_session
         from core.infra.setup.core.shared.env import NewTeaQuantSetup
-        from core.modules.data_manager import DataManager
 
         t0_all = time.perf_counter()
         data_dir = self.data_dir
@@ -399,10 +399,10 @@ class SetupDataInstaller:
         )
 
         t_dm = time.perf_counter()
-        dm = DataManager(is_verbose=False)
+        session_provider, dm = require_data_session(is_verbose=False)
         dm.initialize()
         dt_dm = time.perf_counter() - t_dm
-        NewTeaQuantSetup.print_check_info(f"DataManager 初始化耗时 {dt_dm:.1f}s")
+        NewTeaQuantSetup.print_check_info(f"导表会话初始化耗时 {dt_dm:.1f}s")
         db = dm.db
         if not db:
             raise RuntimeError("数据库不可用")
@@ -555,4 +555,4 @@ class SetupDataInstaller:
                     db.close()
             except Exception as exc:
                 logger.warning("导入结束后 DuckDB CHECKPOINT/close 未完全成功: %s", exc)
-            DataManager.reset_instance()
+            session_provider.reset()

@@ -74,14 +74,13 @@ def test_submit_unknown_strategy(_find):
     "core.bff.APIs.strategy.routes.runner.workbench_run.Strategy.find",
 )
 def test_submit_task_busy(mock_find, _busy, tmp_path, monkeypatch):
+    from core.infra.project_context import ProjectContext
+
     mock_find.return_value = {"key": "demo", "is_enabled": True}
-    monkeypatch.setenv("NTQ_USERSPACE", str(tmp_path / "userspace"))
-    # ProjectContext may not read NTQ_USERSPACE — patch queue path instead
-    qfile = tmp_path / "job_pipeline_queue.json"
-    monkeypatch.setattr(
-        "core.infra.job_pipeline.core.queue_store.queue_path",
-        lambda: qfile,
-    )
+    us = tmp_path / "userspace"
+    us.mkdir()
+    monkeypatch.setenv("NTQ_USERSPACE_ROOT", str(us))
+    ProjectContext.cache.clear_userspace_cache()
     out = WorkbenchRunLauncher.submit(
         strategy_name="demo/x",
         step="enum",
@@ -91,3 +90,4 @@ def test_submit_task_busy(mock_find, _busy, tmp_path, monkeypatch):
     assert out["is_triggered"] is False
     assert out.get("queued") is True
     assert out.get("job_id")
+

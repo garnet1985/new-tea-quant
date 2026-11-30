@@ -152,6 +152,16 @@
 
 ---
 
+## DEC-08：core_info 只读 system.json，不 import core.system
+
+**是什么：** `ProjectContext.meta.core_info` / `core_version` 直接解析 `core/system.json`；去掉已不存在的 `core_meta.json` 路径与对 `core.system` 的可选 import。
+
+**为什么选它：** `system.json` 已是 `core.system` 的单一事实来源；门面读同文件即可，避免 infra 为版本信息去 import 包根模块。0.x 不保留死文件名兼容。
+
+**放弃了什么：** `core_meta.json` 兜底、`system_meta.to_dict()` 回退。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

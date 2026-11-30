@@ -190,11 +190,14 @@ class TestApi(unittest.TestCase):
 
     def test_meta_core_version(self):
         version = ProjectContext.meta.core_version()
-        self.assertTrue(version is None or isinstance(version, str))
+        self.assertIsInstance(version, str)
+        self.assertTrue(version)
 
     def test_meta_core_info(self):
         info = ProjectContext.meta.core_info()
-        self.assertTrue(info is None or isinstance(info, dict))
+        self.assertIsInstance(info, dict)
+        self.assertIn("version", info)
+        self.assertEqual(info["version"], ProjectContext.meta.core_version())
 
     def test_cache_clear_userspace_cache(self):
         self.assertIsNone(ProjectContext.cache.clear_userspace_cache())

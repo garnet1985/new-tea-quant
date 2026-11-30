@@ -221,7 +221,7 @@ userspace = ProjectContext.path.get_userspace_root()
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.4.0`
-- **描述：** 读取 `core_meta.json`（可选回退 `core.system`）
+- **描述：** 读取 `core/system.json`（与 `core.system` 同源文件；本门面不 import `core.system`）
 
 ### cache
 

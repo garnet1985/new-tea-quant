@@ -423,25 +423,17 @@ class MetaNamespace:
 
     @staticmethod
     def core_info() -> Optional[Dict[str, Any]]:
-        """获取 core meta 信息"""
+        """读取 ``core/system.json``（与 ``core.system`` 同源；不 import 该模块）。"""
         from .path_manager import PathManager
-        core_dir = PathManager.get_core_root()
-        meta_file = core_dir / "core_meta.json"
 
-        # 直接读取文件
-        if meta_file.exists():
-            try:
-                with meta_file.open('r', encoding='utf-8') as f:
-                    return json.load(f)
-            except (json.JSONDecodeError, IOError):
-                pass
-
-        # 尝试从 system_meta 加载
-        try:
-            from core.system import system_meta
-            return system_meta.to_dict()
-        except (ImportError, AttributeError, TypeError, ValueError):
+        meta_file = PathManager.get_core_root() / "system.json"
+        if not meta_file.is_file():
             return None
+        try:
+            data = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
 
 
 class CacheNamespace:

@@ -55,7 +55,7 @@
 
 - **已收口：** 安装导入进度对 `Progress` 的 flush 只经 `Progress.drain`；BFF / job_pipeline 读导入摘要经 `Setup.runtime.read_import_progress`，绑 progress 目录经 `Setup.runtime.bind_install_progress_dir`；BFF `SetupRuntimeManager` 会话 / 进度树 / import_plan / data_packages / db_install_config / skip / failure_message / `Setup.trace.ensure_install_id` 均经门面（不再 deep-import `setup.core.*`）。
 - **仍允许（步骤内）：** `core/steps/*/install.py` 与 `core/shared/*` 互引；导出工厂被 devcli 脚本 deep-import（维护者路径，非产品门面）
-- **modules 依赖：** 仍声明 `modules.data_manager`（导表）；**不再**依赖 `ntq_external`（见 DEC-06）。
+- **modules 依赖：** **不再**硬依赖 `ntq_external`（DEC-06）或 `data_manager`（DEC-07）；导表 / 拉包均由入口注入。
 - **进程清理：** 经 `Utils.process`（不再依赖 `core.ui`）。UI 端口 SSOT 为 `core/default_config/ui.json`（`ProjectContext.config.get_ui_*`）。
 
 ---
@@ -72,6 +72,14 @@
 - **采用：** `Setup.runtime.set_package_fetcher` / 环境变量 `NTQ_SETUP_PACKAGE_FETCHER=module:callable`；缺本地包且无 fetcher 时明确报错。官网实现在 `ntq_external.setup_bridge`，由 `install.py` / CLI / BFF 接线。
 - **理由：** infra 不得依赖官网层；删掉 `ntq_external` 后仍可用预置 zip 完成导入。会员分卷齐套判定下沉到 `data_packages.member_parts_complete`。
 - **影响：** 条款 URL 由 BFF 补齐；trace endpoint 注册改由入口 / 导入 `ntq_external` 完成，setup 只发事件。
+
+---
+
+## DEC-07：导表会话由入口注入，setup 不依赖 data_manager
+
+- **采用：** `Setup.runtime.set_data_session_provider` / 环境变量 `NTQ_SETUP_DATA_SESSION=module:attr`；installer / demo 导出经 `require_data_session()` 取会话。实现在 `data_manager.setup_bridge`，由 `install.py` / CLI / BFF 接线。
+- **理由：** infra 不得绑死业务导表实现；删掉 `data_manager` 后安装域其余步骤仍可跑（仅导入/导出步骤缺 provider 时报错）。
+- **影响：** `module_info` 去掉 `modules.data_manager`；步骤子进程靠环境变量懒加载。
 
 ---
 

@@ -2,17 +2,27 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
-from core.infra.job_pipeline.core import registry_store
 from core.infra.job_pipeline.core.store_io import atomic_write_json
 
 
-def test_acquire_release_roundtrip(tmp_path, monkeypatch):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
+@pytest.fixture
+def runtime(tmp_path):
+    path = tmp_path / "runtime"
+    path.mkdir()
+    JobPipeline.reset_for_tests()
+    JobPipeline.use_runtime_dir_for_tests(path)
+    yield path
+    JobPipeline.reset_for_tests()
 
+
+def test_acquire_release_roundtrip(runtime):
     lease = JobPipeline.running_lease(
         kind="tag_run",
         job_id="job-a",
@@ -43,11 +53,7 @@ def test_acquire_release_roundtrip(tmp_path, monkeypatch):
     assert not (runtime / "job_pipeline_running.json").is_file()
 
 
-def test_stale_pid_is_cleared(tmp_path, monkeypatch):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
-
+def test_stale_pid_is_cleared(runtime):
     dead = {
         "kind": "data_renew",
         "job_id": "dead-1",
@@ -61,11 +67,7 @@ def test_stale_pid_is_cleared(tmp_path, monkeypatch):
     assert JobPipeline.get_running_job() is None
 
 
-def test_request_cancel_running(tmp_path, monkeypatch):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
-
+def test_request_cancel_running(runtime):
     lease = JobPipeline.running_lease(
         kind="tag_run",
         job_id="job-cancel",
@@ -79,14 +81,7 @@ def test_request_cancel_running(tmp_path, monkeypatch):
     lease.release()
 
 
-def test_recover_dead_pid_advances_queue(tmp_path, monkeypatch):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
-    from core.infra.job_pipeline.core import queue_store
-
-    monkeypatch.setattr(queue_store, "queue_path", lambda: runtime / "job_pipeline_queue.json")
-
+def test_recover_dead_pid_advances_queue(runtime):
     dead = {
         "kind": "data_renew",
         "job_id": "dead-2",
@@ -117,11 +112,7 @@ def test_recover_dead_pid_advances_queue(tmp_path, monkeypatch):
     assert seen.get("job", {}).get("resource_key") == "demo/y"
 
 
-def test_old_started_at_alone_is_not_stale_within_12h(tmp_path, monkeypatch):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
-
+def test_old_started_at_alone_is_not_stale_within_12h(runtime):
     lease = JobPipeline.running_lease(
         kind="tag_run",
         job_id="job-long",
@@ -129,12 +120,7 @@ def test_old_started_at_alone_is_not_stale_within_12h(tmp_path, monkeypatch):
     )
     lease.acquire()
     path = runtime / "job_pipeline_running.json"
-    raw = registry_store._read_json(path)
-    # 2 小时前开跑、尚无 Progress：不应被 30min/2h 误伤
-    raw["started_at"] = "2020-01-01T00:00:00+00:00"
-    # 用「现在」附近的 started_at 模拟健康长任务
-    from datetime import datetime, timedelta, timezone
-
+    raw = json.loads(path.read_text(encoding="utf-8"))
     raw["started_at"] = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
     atomic_write_json(path, raw)
 
@@ -145,11 +131,7 @@ def test_old_started_at_alone_is_not_stale_within_12h(tmp_path, monkeypatch):
     lease.release()
 
 
-def test_stale_when_progress_heartbeat_old(tmp_path, monkeypatch):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
-
+def test_stale_when_progress_heartbeat_old(runtime):
     lease = JobPipeline.running_lease(
         kind="tag_run",
         job_id="job-stale",

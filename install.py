@@ -39,6 +39,16 @@ def _wire_official_package_fetcher() -> None:
         pass
 
 
+def _wire_setup_data_session() -> None:
+    """入口组装：导表会话接到 Setup（setup 包内不 import data_manager）。"""
+    try:
+        from core.modules.data_manager.setup_bridge import wire_setup_data_session
+
+        wire_setup_data_session()
+    except ImportError:
+        pass
+
+
 _HELP_EPILOG = """
 默认行为
   · 同意使用条款后跑完整 CLI 安装（系统检查 → 依赖 → userspace → 数据库 → 演示数据）
@@ -183,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     Setup.env.to_root_dir()
     Setup.env.ensure_venv(entry_script=Setup.env.repo_root() / "install.py")
     _wire_official_package_fetcher()
+    _wire_setup_data_session()
 
     if args.if_needed:
         if not Setup.runtime.needs_install("cli"):

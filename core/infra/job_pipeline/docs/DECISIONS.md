@@ -145,6 +145,16 @@
 
 ---
 
+## DEC-11：单测覆盖 runtime 走门面，不穿透 queue_store
+
+**是什么：** `JobPipeline.use_runtime_dir_for_tests` / `reset_for_tests`；跨模块单测优先 `NTQ_USERSPACE_ROOT` + `ProjectContext.cache.clear_userspace_cache`。
+
+**为什么选它：** 与 Progress DEC-05 一致；避免 BFF 等测实现路径 `queue_store.queue_path`。
+
+**放弃了什么：** 测试侧 monkeypatch `registry_store._runtime_dir` / `queue_store.queue_path`。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

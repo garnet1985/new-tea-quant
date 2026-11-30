@@ -19,16 +19,13 @@ logger = logging.getLogger(__name__)
 
 _THREAD_LOCK = threading.Lock()
 
-# 测试可 monkeypatch；生产走 store_io.runtime_dir
-_runtime_dir = runtime_dir
-
 
 def registry_path() -> Path:
-    return _runtime_dir() / "job_pipeline_running.json"
+    return runtime_dir() / "job_pipeline_running.json"
 
 
 def registry_lock_path() -> Path:
-    return _runtime_dir() / "job_pipeline_running.lock"
+    return runtime_dir() / "job_pipeline_running.lock"
 
 
 

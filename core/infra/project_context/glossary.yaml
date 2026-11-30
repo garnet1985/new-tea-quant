@@ -39,7 +39,7 @@ terms:
 
   meta:
     definition: |
-      元信息命名空间：读 core_meta.json（可选回退 core.system），例如版本、最低 Python 等核心元数据。
+      元信息命名空间：读 core/system.json（与 core.system 同源），例如版本、最低 Python 等核心元数据。
     in_code: "ProjectContext.meta.*"
     aliases:
       - "MetaNamespace"

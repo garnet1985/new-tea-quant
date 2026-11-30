@@ -30,7 +30,7 @@
 ## 依赖（结论）
 
 - 无 YAML 级外部模块依赖；标准库为主
-- `ProjectContext.meta.core_info` 可选读取 `core.system`
+- `ProjectContext.meta.core_info` 读 `core/system.json`（不 import `core.system`）
 
 ---
 
@@ -96,7 +96,7 @@ flowchart TB
     DiscMgr --> UC
   end
 
-  Meta -.->|可选| SysMeta["core.system meta"]
+  Meta --> SysJson["core/system.json"]
 ```
 
 配置发现：

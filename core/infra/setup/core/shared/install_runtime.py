@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from core.system import system_meta
-from core.infra.setup.contracts import InstallProfileName
+from core.infra.setup.contracts import CliInstallScope, InstallProfileName
 from core.infra.setup.core.shared.env import NewTeaQuantSetup
 
 logger = logging.getLogger(__name__)
@@ -194,7 +194,7 @@ _PROFILES: Dict[InstallProfileName, _ProfileSpec] = {
 }
 
 
-def cli_install_scope() -> Literal["full", "deps_only", "none"]:
+def cli_install_scope() -> CliInstallScope:
     """
     CLI 安装范围：已就绪环境仅 requirements.txt 变更时，只刷新依赖，不重跑 init/import。
     """

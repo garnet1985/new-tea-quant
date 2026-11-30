@@ -162,6 +162,14 @@
 
 ---
 
+## DEC-09：bind_userspace_package 不 drop 已对准 target 的包
+
+**是什么：** `clear_userspace_cache` 会清 `_bound_userspace_root`；随后 `import userspace…` 途中若再次 `bind`（如 ntq_external 注册 trace 取路径），若 `userspace.__path__` 已指向当前 target，只恢复 `_bound`，不 `_drop_userspace_modules`。
+
+**为什么选它：** 否则会删掉正在加载的父包，触发 `KeyError: 'userspace....provider'`。切换外置根时 `__path__` 不同，仍会 drop 再绑。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

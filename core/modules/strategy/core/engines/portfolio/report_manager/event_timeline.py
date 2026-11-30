@@ -159,27 +159,18 @@ def _enrich_stock_names(events: List[Dict[str, Any]]) -> None:
     codes = list(dict.fromkeys(str(e.get("entityId") or "") for e in events if e.get("entityId")))
     if not codes:
         return
-    names: Dict[str, str] = {}
     try:
-        from core.modules.data_manager import DataManager
+        from core.modules.strategy.core.helpers.stock_meta import StockMetaHelper
 
-        model = DataManager().get_table("sys_data_stock_list")
-        if model is None:
-            return
-        chunk_size = 500
-        for i in range(0, len(codes), chunk_size):
-            chunk = codes[i : i + chunk_size]
-            ph = ",".join(["%s"] * len(chunk))
-            rows = model.load(f"id IN ({ph})", tuple(chunk))
-            for rec in rows or []:
-                row = dict(rec or {})
-                sid = str(row.get("id") or "").strip()
-                nm = str(row.get("name") or "").strip()
-                if sid and nm:
-                    names[sid] = nm
+        meta = StockMetaHelper.load_map(codes)
     except Exception as exc:
         logger.warning("portfolio event_timeline stockNames n=%s err=%s", len(codes), exc)
         return
+    names = {
+        sid: str((meta.get(sid) or {}).get("name") or "").strip()
+        for sid in codes
+    }
+    names = {sid: nm for sid, nm in names.items() if nm}
     if not names:
         return
     for event in events:

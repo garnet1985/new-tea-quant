@@ -1,6 +1,6 @@
 # Phase 2 Plan — 业务数据统一走 Data Contract
 
-**状态：** Track A / Prune 两轮 / Track B 主读路径完成；余 tag 写另议  
+**状态：** Track A / Prune 两轮 / Track B 主读路径完成；命名 `loader→contract` 完成；余 tag 写另议  
 **依据：** [TODO.md](./TODO.md)；Phase 1 已完成  
 **主模块：** `data_contract` + `data_manager` + strategy / tag 等调用方
 
@@ -9,16 +9,17 @@
 ## 0. 总顺序（已拍板）
 
 ```text
-1. Track A  ✅ 系统 contract loader 离 DM domain
+1. Track A  ✅ 系统 contract 实现离 DM domain
 2. Prune    ✅ 首轮：删零外部调用的已上交 API；残留列入 B
-3. Track B  进行中：按残留 DM 业务 API → ContractIssuer
+3. Track B  ✅ 主业务行读 → ContractIssuer（日历推算 / filter DSL / tag 写留 DM）
+4. 命名     ✅ loader.py→contract.py；BaseContract；meta.contract；issued.py
 ```
 
 ---
 
 ## 1. Track A — 完成
 
-系统 loader 一律经 `get_table` / `_table_io` / `_kline_qfq_io` / `_tag_io`；不经 `dm.stock.*` domain。  
+系统 contract 一律经 `get_table` / `_table_io` / `_kline_qfq_io` / `_tag_io`；不经 `dm.stock.*` domain。  
 tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key save）。
 
 ---
@@ -70,12 +71,15 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 |----|------|
 | strategy：`klines_loader` / `default_load_bars` / scanner asof | **已切**（`helpers/kline_contract.py`） |
 | strategy：`StockMetaHelper`（list 行 + 申万 L1 名） | **已切**（`stock.list` + `stock.sw_industry`） |
+| strategy：scanner `load_kline_latest_date` / `stocks_with_kline` | **已切**（`kline_contract` 表级原语，不经 `dm.stock.kline`） |
 | strategy：`filter_ids`（sample） | **留 DM**（维度 DSL，非行通货） |
 | bff chart / agent `preview_data_rows` kline | **已切**（`ContractIssuer` → `stock.kline.*`） |
 | bff ST / finance / GDP layers + portfolio shibor | **已切** |
 | bff `query_stock_status` + decision `_default_name` | **已切** |
+| bff / portfolio / tag viz：`sys_data_stock_list` 显名 | **已切**（`StockMetaHelper` / `stock.list`） |
 | data_source freshness / renew 依赖 list | **已切** |
 | tag 写路径 | 另议 |
+| 命名：`loader`→`contract` / `issued` | **已切**（`data_contract` 0.5.1） |
 
 ---
 
@@ -88,8 +92,11 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 | Prune 二轮（macro/sw/corp_fin/st/index 行读） | **完成** |
 | B strategy kline | **完成** |
 | B strategy stock_meta | **完成** |
+| B scanner kline meta | **完成** |
 | B bff / agent kline | **完成** |
 | B macro / corp_fin / st（主读） | **完成** |
 | B status / load_info / ds list | **完成** |
+| B stock list 显名（bff/portfolio/tag viz） | **完成** |
+| 命名 loader→contract | **完成** |
 | B tag 写 | 另议 |
 | Prune 二轮 | **完成** |

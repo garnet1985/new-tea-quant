@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import SwIndustryKlineDailyLoader
+from .contract import SwIndustryKlineDailyContract
 
 
 SW_INDUSTRY_KLINE_DAILY_DECLARATION: Dict[str, Any] = {
@@ -18,7 +18,7 @@ SW_INDUSTRY_KLINE_DAILY_DECLARATION: Dict[str, Any] = {
         "unique_keys": ["date"],
         "entity_keys": ["id"],
         "base_time_field": "date",
-        "loader": SwIndustryKlineDailyLoader,
+        "contract": SwIndustryKlineDailyContract,
     },
     "specific": {},
 }

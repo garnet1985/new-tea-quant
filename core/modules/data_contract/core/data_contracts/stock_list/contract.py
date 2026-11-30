@@ -1,11 +1,11 @@
-"""StockList Loader — 直读 ``sys_data_stock_list``（及维度 map）；不经 ListService。"""
+"""StockList Contract — 直读 ``sys_data_stock_list``（及维度 map）；不经 ListService。"""
 
 from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
@@ -201,8 +201,8 @@ def load_stock_list_rows(
     return _sort_stocks(list(model.load_all_stocks() or []), order_by)
 
 
-class StockListLoader(BaseDataContractLoader):
-    """Loader for stock list; 直读表 + 维度 map。"""
+class StockListContract(BaseContract):
+    """Contract for stock list; 直读表 + 维度 map。"""
 
     def load(self, params: Mapping[str, Any]) -> Any:
         order_by = str(params.get("order_by", "id"))

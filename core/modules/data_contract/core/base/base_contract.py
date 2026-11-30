@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Dict, Any, Type, Optional, List, Mapping
 
-from .base_loader import BaseDataContractLoader
+from .base_key_contract import BaseContract
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ class ContractMeta:
     display_name: str = ""  # 显示名称
     description: str = ""  # 描述
     unique_keys: List[str] = field(default_factory=list)  # 分区内/行级唯一键（禁止含实体身份字段）
-    loader: Optional[Type[BaseDataContractLoader]] = None  # Loader 类
+    contract: Optional[Type[BaseContract]] = None  # DATA_KEY 契约实现类
     # per_entity 必填：实体所属 GLOBAL list 的 data_key（如 stock.list）
     list_data_key: str = ""
     # PER_ENTITY：行内要剥掉的实体身份字段（如 stock_id / id / entity_id）
@@ -75,7 +75,7 @@ class ContractMeta:
             display_name=meta.get("display_name", ""),
             description=meta.get("description", ""),
             unique_keys=unique_keys,
-            loader=meta.get("loader"),
+            contract=meta.get("contract"),
             list_data_key=str(meta.get("list_data_key") or "").strip(),
             entity_keys=entity_keys,
             schema=schema,
@@ -585,14 +585,14 @@ class BaseDataContract:
 
         Does not refresh ``self.data``. Does not delete rows absent from ``data``.
         """
-        if self.meta.loader is None:
-            raise ValueError(f"Contract {self.meta.key} 没有定义 loader")
+        if self.meta.contract is None:
+            raise ValueError(f"Contract {self.meta.key} 没有定义 contract")
         call_params = self._save_call_params(params)
-        loader = self.meta.loader()
+        impl = self.meta.contract()
 
         if self.is_global():
             self.validate_payload(data)
-            return loader.save(data, call_params)
+            return impl.save(data, call_params)
 
         entity_id = call_params.get("entity_id") or call_params.get("stock_id")
         if entity_id is None or not str(entity_id).strip():
@@ -615,12 +615,12 @@ class BaseDataContract:
                 for row in data
             ]
         self._validate_rows(data)
-        return loader.save(data, call_params)
+        return impl.save(data, call_params)
 
     def save_batch(self, data_by_entity: Any, **params: Any) -> Any:
         """Upsert PER_ENTITY map — mirrors ``load_batch``."""
-        if self.meta.loader is None:
-            raise ValueError(f"Contract {self.meta.key} 没有定义 loader")
+        if self.meta.contract is None:
+            raise ValueError(f"Contract {self.meta.key} 没有定义 contract")
         if self.is_global():
             raise ValueError(
                 f"Contract {self.meta.key} 为 GLOBAL，请使用 save() 而非 save_batch()"
@@ -628,7 +628,7 @@ class BaseDataContract:
         data_by_entity = self._strip_entity_keys(data_by_entity)
         self.validate_payload(data_by_entity)
         call_params = self._save_call_params(params)
-        return self.meta.loader().save_batch(data_by_entity, call_params)
+        return self.meta.contract().save_batch(data_by_entity, call_params)
 
     def fill_in_data(self, runtime: Optional[dict] = None, force_reload: bool = False) -> 'BaseDataContract':
         """自动填充数据（根据 entity 数量选择加载方式，管理 runtime_fingerprint）。
@@ -645,10 +645,10 @@ class BaseDataContract:
         - 只在 runtime 更新时才验证 fingerprint（已加载 + runtime 更新）
         - 如果 fingerprint 未变，直接返回（使用 cache）
         - 否则重新加载：
-          - Global scope：调用 loader.load()
+          - Global scope：调用 contract.load()
           - Per entity scope：
-            - 单个 entity：调用 loader.load()
-            - 多个 entity：调用 loader.load_batch()
+            - 单个 entity：调用 contract.load()
+            - 多个 entity：调用 contract.load_batch()
         - 将数据存入 self.data，更新 runtime_fingerprint
 
         示例：
@@ -666,8 +666,8 @@ class BaseDataContract:
             self.add_runtime(runtime)
 
         # 检查 runtime 信息
-        if self.meta.loader is None:
-            raise ValueError(f"Contract {self.meta.key} 没有定义 loader")
+        if self.meta.contract is None:
+            raise ValueError(f"Contract {self.meta.key} 没有定义 contract")
 
         # Per entity scope：必须有 entity_ids
         if not self.is_global():
@@ -704,21 +704,21 @@ class BaseDataContract:
 
         # 根据 scope 和 entity_ids 决定调用方式
         if self.is_global():
-            # Global scope：调用 loader.load()
-            self.data = self.meta.loader().load(params)
+            # Global scope：调用 contract.load()
+            self.data = self.meta.contract().load(params)
         else:
             # Per entity scope：根据 entity_ids 数量决定
             entity_ids = self.get_entity_ids()
 
             if len(entity_ids) == 1:
-                # 单个 entity：调用 loader.load()，然后包装为 dict
+                # 单个 entity：调用 contract.load()，然后包装为 dict
                 params["entity_id"] = entity_ids[0]
-                single_entity_data = self.meta.loader().load(params)
+                single_entity_data = self.meta.contract().load(params)
                 # 包装为 dict[entity_id: data]（统一格式）
                 self.data = {entity_ids[0]: single_entity_data}
             else:
-                # 多个 entity：调用 loader.load_batch()
-                self.data = self.meta.loader().load_batch(entity_ids, params)
+                # 多个 entity：调用 contract.load_batch()
+                self.data = self.meta.contract().load_batch(entity_ids, params)
 
         self.data = self._strip_entity_keys(self.data)
         try:
@@ -756,7 +756,7 @@ class BaseDataContract:
         return self.data
 
     def _build_params(self) -> Dict[str, Any]:
-        """构建 Loader params（从 specific + runtime）。
+        """构建 contract params（从 specific + runtime）。
 
         Returns:
             Params 字典
@@ -768,7 +768,7 @@ class BaseDataContract:
             if not key.startswith("_"):
                 params[key] = value
 
-        # Runtime 基础字段（映射 loader 参数）
+        # Runtime 基础字段（映射 contract 参数）
         if self.runtime.start_time is not None:
             params["start"] = self.runtime.start_time
         if self.runtime.end_time is not None:
@@ -787,7 +787,7 @@ class BaseDataContract:
         }
         for key, value in self.runtime.__dict__.items():
             if not key.startswith("_") and key not in base_runtime_fields:
-                # 动态字段直接传递给 loader
+                # 动态字段直接传递给 contract
                 params[key] = value
 
         return params

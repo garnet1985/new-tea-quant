@@ -29,7 +29,7 @@
   - `key`：`DATA_KEY.*` 或等价字符串
   - `entity_ids`：`PER_ENTITY` 必填；`GLOBAL` 可不传
   - `runtime`：其余 runtime/params（如 `start_time` / `end_time`）；会与 `entity_ids` 合并
-  - `fill_in_data`：是否立即调 loader 取数（默认 `False`）
+  - `fill_in_data`：是否立即调 meta.contract 取数（默认 `False`）
 - **返回：** `BaseDataContract`（时序则为 `BaseTimeSeriesContract` 子类）
 - **举例：**
 
@@ -69,7 +69,7 @@ kline = ContractIssuer.issue(
 #### scaffold_user_contract / write_user_contract_files / apply_user_data_key / validate_user_contract / describe_user_contract
 
 `ContractIssuer.scaffold_user_contract(*, key, data_key=None, const_name=None, contract_type="non_time_series", scope="global", list_data_key="", display_name="") -> dict`（staticmethod）  
-`ContractIssuer.write_user_contract_files(*, key, declaration_py="", loader_py="", contract_py="", schema_py="") -> dict`（staticmethod）  
+`ContractIssuer.write_user_contract_files(*, key, declaration_py="", contract_py="", issued_py="", schema_py="") -> dict`（staticmethod）  
 `ContractIssuer.apply_user_data_key(*, const_name, data_key) -> dict`（staticmethod）  
 `ContractIssuer.validate_user_contract(*, key, reload=True) -> dict`（staticmethod）  
 `ContractIssuer.describe_user_contract(*, data_key) -> dict`（staticmethod）
@@ -84,7 +84,7 @@ kline = ContractIssuer.issue(
 `contract.save_batch(data_by_entity, **params) -> Any`
 
 - **状态：** `beta`
-- **描述：** 与 `load` / `load_batch` 对称的显式写回。`save` 前校验松散 schema + `unique_keys`；语义 upsert，不删未出现行。静态配置读 `meta.saver`（经 params 传给 loader）。系统 loader 默认 `NotImplementedError`。不自动改 `contract.data`，与 `until`（PIT）无关。
+- **描述：** 与 `load` / `load_batch` 对称的显式写回。`save` 前校验松散 schema + `unique_keys`；语义 upsert，不删未出现行。静态配置读 `meta.saver`（经 params 传给 contract）。系统 contract 默认 `NotImplementedError`。不自动改 `contract.data`，与 `until`（PIT）无关。
 - **举例：**
 
 ```python
@@ -100,7 +100,7 @@ contract.save_batch({"600000.SH": [{"date": "20200101", "close": 10.0}]})
 
 - **类型：** `classmethod`
 - **状态：** `beta`
-- **描述：** 强制重新扫描系统 + userspace 契约，清空并重建进程内类级缓存（无需重启 NTQ）。userspace 的 `data_keys.py` / `declaration.py` / `loader.py` 会重新读盘。
+- **描述：** 强制重新扫描系统 + userspace 契约，清空并重建进程内类级缓存（无需重启 NTQ）。userspace 的 `data_keys.py` / `declaration.py` / `contract.py` 会重新读盘。
 - **返回：** 发现到的有效 key 数量
 - **举例：**
 
@@ -121,8 +121,8 @@ keys = ContractIssuer.get_all_keys()
 | `BaseDataContract` | meta / runtime / specific 三层基类 |
 | `BaseTimeSeriesContract` | 时序扩展（`until` / `normalize_as_of` / `CursorState`） |
 | `BaseNonTimeSeriesContract` | 非时序基类 |
-| `BaseDataContractLoader` | loader 基类（`load` / `load_batch`） |
+| `BaseContract` | DATA_KEY 取数基类（`load` / `load_batch`） |
 | `ContractType` / `ContractScope` | 枚举 |
 | `StockStPeriodsContract` | ST 区间专用子类（`issue(DATA_KEY.STOCK_ST_PERIODS)` 返回） |
 
-key 包：`declaration.py` + `loader.py` 必需；可选 `contract.py` + `meta.contract_class`。userspace 同布局并注册 `USER_DATA_KEY`。
+key 包：`declaration.py` + `contract.py` 必需；可选 `contract.py` + `meta.issued_class`。userspace 同布局并注册 `USER_DATA_KEY`。

@@ -1,6 +1,6 @@
 # Data Contract — 概念与运作
 
-**模块：** `modules.data_contract` · **版本：** `0.5.0`
+**模块：** `modules.data_contract` · **版本：** `0.5.1`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -12,9 +12,9 @@
 
 ## 1. 主链路：issue → fill_in_data → until
 
-1. **声明**：每个 data key 有一份 declaration（meta：key / type / scope / loader；PER_ENTITY 另需 `list_data_key`）。
-2. **签发**：`ContractIssuer.issue(key, ...)` 得到句柄（`BaseDataContract` 或 `meta.contract_class` 子类）。同一 key 多次 issue → 不同 `contract_id`。
-3. **物化**：`fill_in_data`（或 `issue(..., fill_in_data=True)`）调 loader 写入 `data`。GLOBAL 一次 `load`；PER_ENTITY 按 `entity_ids` 单载或 `load_batch`。
+1. **声明**：每个 data key 有一份 declaration（meta：key / type / scope / contract；PER_ENTITY 另需 `list_data_key`）。
+2. **签发**：`ContractIssuer.issue(key, ...)` 得到句柄（`BaseDataContract` 或 `meta.issued_class` 子类）。同一 key 多次 issue → 不同 `contract_id`。
+3. **物化**：`fill_in_data`（或 `issue(..., fill_in_data=True)`）调 `meta.contract` 写入 `data`。GLOBAL 一次 `load`；PER_ENTITY 按 `entity_ids` 单载或 `load_batch`。
 4. **PIT（仅 TIME_SERIES）**：`until(as_of=...)` 推进可见上界，避免未来函数。NON_TIME_SERIES 无此步。
 
 ```mermaid
@@ -57,10 +57,10 @@ flowchart TB
 ## 4. Userspace 扩展（步骤）
 
 1. **key**：userspace `USER_DATA_KEY`
-2. **declaration.py**：meta（type / scope / loader；PER_ENTITY 含 `list_data_key`）
-3. **loader.py**：继承 `BaseDataContractLoader`，实现 `load` / `load_batch`；可选实现 `save` / `save_batch`
+2. **declaration.py**：meta（type / scope / contract；PER_ENTITY 含 `list_data_key`）
+3. **contract.py**：继承 `BaseContract`，实现 `load` / `load_batch`；可选实现 `save` / `save_batch`
 4. **schema.py**（推荐）：松散 `schema.fields`（与 tables field 同构）；或内联 `meta.schema`
-5. **contract.py**（可选）：自定义子类 + `meta.contract_class`  
+5. **issued.py**（可选）：自定义句柄子类 + `meta.issued_class`  
    meta 还须：`unique_keys` 非空；TIME_SERIES 显式 `base_time_field`；PER_ENTITY 显式 `entity_keys`（load/save 会剥行内这些字段）；可选 `meta.saver`
 
 热更新：`ContractIssuer.reload()` 可重新发现系统与 userspace 契约。

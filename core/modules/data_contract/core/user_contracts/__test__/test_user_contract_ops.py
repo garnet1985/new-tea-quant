@@ -18,9 +18,9 @@ def contract_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, P
         "MY_CUSTOM_DATA_DECLARATION = {}\n",
         encoding="utf-8",
     )
-    (example / "loader.py").write_text(
-        "from core.modules.data_contract.contracts import BaseDataContractLoader\n"
-        "class MyCustomDataLoader(BaseDataContractLoader):\n"
+    (example / "contract.py").write_text(
+        "from core.modules.data_contract.contracts import BaseContract\n"
+        "class MyCustomContract(BaseContract):\n"
         "    def load(self, params):\n"
         "        return []\n",
         encoding="utf-8",
@@ -51,7 +51,7 @@ def test_scaffold_user_contract(contract_env: dict[str, Path]) -> None:
     text = (dest / "declaration.py").read_text(encoding="utf-8")
     assert "MY_FEED_DATA_DECLARATION" in text
     assert '"key": \'my.feed.data\'' in text or '"key": "my.feed.data"' in text
-    assert "MyFeedLoader" in (dest / "loader.py").read_text(encoding="utf-8")
+    assert "MyFeedContract" in (dest / "contract.py").read_text(encoding="utf-8")
     assert out.get("const_name") == "MY_FEED_DATA"
 
 

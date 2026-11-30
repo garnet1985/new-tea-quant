@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import IndexKlineDailyLoader
+from .contract import IndexKlineDailyContract
 
 
 INDEX_KLINE_DAILY_DECLARATION: Dict[str, Any] = {
@@ -17,7 +17,7 @@ INDEX_KLINE_DAILY_DECLARATION: Dict[str, Any] = {
         "unique_keys": ["term", "date"],
         "entity_keys": ["id"],
         "base_time_field": "date",
-        "loader": IndexKlineDailyLoader,
+        "contract": IndexKlineDailyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockListLoader
+from .contract import StockListContract
 
 
 STOCK_LIST_DECLARATION: Dict[str, Any] = {
@@ -14,7 +14,7 @@ STOCK_LIST_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "股票列表",
         "unique_keys": ["id"],
-        "loader": StockListLoader,
+        "contract": StockListContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

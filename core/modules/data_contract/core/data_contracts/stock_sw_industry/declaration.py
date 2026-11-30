@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockSwIndustryLoader
+from .contract import StockSwIndustryContract
 
 
 STOCK_SW_INDUSTRY_DECLARATION: Dict[str, Any] = {
@@ -17,7 +17,7 @@ STOCK_SW_INDUSTRY_DECLARATION: Dict[str, Any] = {
         "description": "sys_map_sw_stock_industry。一只股票当前的一、二、三级，不是行业变更历史",
         "unique_keys": ["l1_code", "l2_code", "l3_code"],
         "entity_keys": ["stock_id"],
-        "loader": StockSwIndustryLoader,
+        "contract": StockSwIndustryContract,
     },
     "specific": {},
 }

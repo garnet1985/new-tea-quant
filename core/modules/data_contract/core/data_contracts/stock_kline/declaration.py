@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockKlineLoader
+from .contract import StockKlineContract
 
 
 _KLINE_META_COMMON = {
@@ -14,7 +14,7 @@ _KLINE_META_COMMON = {
     "unique_keys": ["date"],
     "entity_keys": ["stock_id", "id"],
     "base_time_field": "date",
-    "loader": StockKlineLoader,
+    "contract": StockKlineContract,
 }
 
 

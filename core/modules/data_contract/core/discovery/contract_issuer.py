@@ -11,7 +11,7 @@ from core.infra.project_context import ProjectContext
 from core.modules.data_contract.core.base.base_contract import BaseDataContract
 from core.modules.data_contract.core.base.base_time_series_contract import BaseTimeSeriesContract
 from core.modules.data_contract.core.base.base_non_time_series_contract import BaseNonTimeSeriesContract
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 
 logger = logging.getLogger(__name__)
 
@@ -210,7 +210,7 @@ class ContractIssuer:
 
     @staticmethod
     def _load_contract_py_module(sub_dir: Path, stem: str, *, is_customized: bool):
-        """加载 declaration.py / loader.py。
+        """加载 declaration.py / contract.py（及可选 issued.py）。
 
         系统 contract 走包内 import；用户 contract 按文件加载，
         不能当成 ``core.modules.data_contract.core.data_contracts.*``。
@@ -240,8 +240,8 @@ class ContractIssuer:
 
         检查内容：
         1. declaration.py 文件必须存在
-        2. loader.py 文件必须存在
-        3. loader 必须继承 BaseDataContractLoader
+        2. contract.py 文件必须存在
+        3. contract 必须继承 BaseContract
         4. meta 必须包含必要字段
         5. key 不能重复（防止覆盖）
         """
@@ -256,12 +256,12 @@ class ContractIssuer:
             logger.warning(f"{contract_name}: 缺少 declaration.py 文件，跳过")
             return
 
-        # 2. 检查 loader.py 文件
-        loader_file = sub_dir / 'loader.py'
-        if not loader_file.exists():
-            errors.append("缺少 loader.py 文件")
+        # 2. 检查 contract.py 文件
+        contract_file = sub_dir / 'contract.py'
+        if not contract_file.exists():
+            errors.append("缺少 contract.py 文件")
             self._validation_errors[contract_name] = errors
-            logger.warning(f"{contract_name}: 缺少 loader.py 文件，跳过")
+            logger.warning(f"{contract_name}: 缺少 contract.py 文件，跳过")
             return
 
         # 3. 导入并验证 declaration
@@ -283,13 +283,13 @@ class ContractIssuer:
                             logger.warning(f"{contract_name}.{attr_name}: meta 验证失败")
                             continue
 
-                        # 验证 contract_class（如果指定）
+                        # 验证 issued_class（如果指定）
                         meta = declaration_dict.get("meta", {})
-                        contract_class = meta.get("contract_class")
-                        if contract_class:
+                        issued_class = meta.get("issued_class")
+                        if issued_class:
                             # 检查是否继承 BaseDataContract
-                            if not (isinstance(contract_class, type) and issubclass(contract_class, BaseDataContract)):
-                                error_msg = "contract_class 必须继承 BaseDataContract"
+                            if not (isinstance(issued_class, type) and issubclass(issued_class, BaseDataContract)):
+                                error_msg = "issued_class 必须继承 BaseDataContract"
                                 errors.append(error_msg)
                                 self._validation_errors[contract_name] = errors
                                 logger.error(f"{contract_name}.{attr_name}: {error_msg}")
@@ -317,28 +317,32 @@ class ContractIssuer:
             logger.error(f"{contract_name}: 导入 declaration.py 失败: {e}")
             return
 
-        # 4. 验证 loader 继承关系
+        # 4. 验证 contract 继承关系
         try:
-            loader_module = self._load_contract_py_module(sub_dir, "loader", is_customized=is_customized)
+            contract_module = self._load_contract_py_module(
+                sub_dir, "contract", is_customized=is_customized
+            )
 
-            # 查找 loader 类
-            loader_classes_found = []
-            for attr_name in dir(loader_module):
-                attr = getattr(loader_module, attr_name)
-                # 检查是否是类且继承 BaseDataContractLoader
-                if isinstance(attr, type) and issubclass(attr, BaseDataContractLoader) and attr != BaseDataContractLoader:
-                    loader_classes_found.append(attr)
+            contract_classes_found = []
+            for attr_name in dir(contract_module):
+                attr = getattr(contract_module, attr_name)
+                if (
+                    isinstance(attr, type)
+                    and issubclass(attr, BaseContract)
+                    and attr is not BaseContract
+                ):
+                    contract_classes_found.append(attr)
 
-            if not loader_classes_found:
-                errors.append("loader.py 中没有找到继承 BaseDataContractLoader 的类")
+            if not contract_classes_found:
+                errors.append("contract.py 中没有找到继承 BaseContract 的类")
                 self._validation_errors[contract_name] = errors
-                logger.warning(f"{contract_name}: loader 没有继承 BaseDataContractLoader，跳过")
+                logger.warning(f"{contract_name}: contract 没有继承 BaseContract，跳过")
                 return
 
         except Exception as e:
-            errors.append(f"导入 loader.py 失败: {e}")
+            errors.append(f"导入 contract.py 失败: {e}")
             self._validation_errors[contract_name] = errors
-            logger.error(f"{contract_name}: 导入 loader.py 失败: {e}")
+            logger.error(f"{contract_name}: 导入 contract.py 失败: {e}")
             return
 
         # 5. 添加有效的 declaration（防止重复 + 验证 data_key 注册）
@@ -489,15 +493,17 @@ class ContractIssuer:
             if field not in meta:
                 errors.append(f"meta 缺少必要字段: {field}")
 
-        # contract_class 是可选的（默认 BaseDataContract）
-        if "contract_class" in meta:
-            # 验证 contract_class 是否继承 BaseDataContract
-            contract_class = meta.get("contract_class")
-            if contract_class and not (isinstance(contract_class, type) and issubclass(contract_class, BaseDataContract)):
-                errors.append("meta.contract_class 必须继承 BaseDataContract")
+        # issued_class 是可选的（默认按 type 选 BaseTimeSeries/NonTimeSeries）
+        if "issued_class" in meta:
+            issued_class = meta.get("issued_class")
+            if issued_class and not (
+                isinstance(issued_class, type)
+                and issubclass(issued_class, BaseDataContract)
+            ):
+                errors.append("meta.issued_class 必须继承 BaseDataContract")
 
-        # loader 是可选的（如果 contract_class 覆盖了 fill_in_data）
-        # 但如果没有 contract_class，loader 是必需的
+        # contract 是可选的（若 issued_class 覆盖了 fill_in_data）
+        # 但常规路径 contract 必需
 
         # 检查 type 值
         if "type" in meta:
@@ -552,7 +558,7 @@ class ContractIssuer:
         return errors
 
     def get_contract(self, key: str) -> BaseDataContract:
-        """根据 key 创建 Contract 实例（使用 contract_class 或 BaseDataContract）。
+        """根据 key 创建 Contract 实例（使用 issued_class 或 BaseDataContract）。
 
         Args:
             key: Contract 的唯一标识符（如 'stock.kline.daily')
@@ -867,24 +873,24 @@ class ContractIssuer:
             BaseDataContract: Contract 实例
 
         设计：
-        - 根据 declaration 中的 contract_class 或 type 选择基类
+        - 根据 declaration 中的 issued_class 或 type 选择基类
         - 创建 contract instance
         - 设置 is_customized
         """
-        # 使用 contract_class（如果指定）或根据 type 选择基类
+        # 使用 issued_class（如果指定）或根据 type 选择基类
         meta = declaration.get("meta", {})
-        contract_class = meta.get("contract_class")
+        issued_class = meta.get("issued_class")
 
-        # 如果用户没有指定 contract_class，根据 type 选择基类
-        if contract_class is None:
+        # 如果用户没有指定 issued_class，根据 type 选择基类
+        if issued_class is None:
             contract_type = meta.get("type", "time_series")
             if contract_type == "time_series":
-                contract_class = BaseTimeSeriesContract
+                issued_class = BaseTimeSeriesContract
             else:
-                contract_class = BaseNonTimeSeriesContract
+                issued_class = BaseNonTimeSeriesContract
 
         # 创建 Contract
-        contract = contract_class(declaration)
+        contract = issued_class(declaration)
 
         # 设置 is_customized（从 declaration 顶层读取）
         contract.is_customized = declaration.get("_is_customized", False)
@@ -1019,18 +1025,18 @@ class ContractIssuer:
         *,
         key: str,
         declaration_py: str = "",
-        loader_py: str = "",
         contract_py: str = "",
+        issued_py: str = "",
         schema_py: str = "",
     ) -> Dict[str, Any]:
-        """覆盖已有 userspace 契约的 declaration/loader/contract/schema（至少一份）。"""
+        """覆盖已有 userspace 契约的 declaration/contract/issued/schema（至少一份）。"""
         from core.modules.data_contract.core.user_contracts import UserContractOps
 
         return UserContractOps.write_files(
             key=key,
             declaration_py=declaration_py,
-            loader_py=loader_py,
             contract_py=contract_py,
+            issued_py=issued_py,
             schema_py=schema_py,
         )
 

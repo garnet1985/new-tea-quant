@@ -1,7 +1,7 @@
-"""ST loader：与窗相交的时段留下，窗口前已生效的收到窗首日。"""
+"""ST contract：与窗相交的时段留下，窗口前已生效的收到窗首日。"""
 
-from core.modules.data_contract.core.data_contracts.stock_st_periods.loader import (
-    StockStPeriodsLoader,
+from core.modules.data_contract.core.data_contracts.stock_st_periods.contract import (
+    StockStPeriodsContract,
 )
 
 
@@ -20,7 +20,7 @@ def test_clip_carries_open_period_started_before_window():
             "end_date": "20241231",
         },
     ]
-    out = StockStPeriodsLoader._clip_to_window(
+    out = StockStPeriodsContract._clip_to_window(
         rows, {"start": "20250101", "end": "20260101"}
     )
     assert len(out) == 1
@@ -38,7 +38,7 @@ def test_clip_keeps_in_window_period_unchanged():
             "end_date": None,
         }
     ]
-    out = StockStPeriodsLoader._clip_to_window(
+    out = StockStPeriodsContract._clip_to_window(
         rows, {"start": "20250101", "end": "20260101"}
     )
     assert out[0]["start_date"] == "20250221"
@@ -46,4 +46,4 @@ def test_clip_keeps_in_window_period_unchanged():
 
 def test_clip_without_window_is_passthrough():
     rows = [{"start_date": "20240430", "end_date": None}]
-    assert StockStPeriodsLoader._clip_to_window(rows, {}) == rows
+    assert StockStPeriodsContract._clip_to_window(rows, {}) == rows

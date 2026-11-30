@@ -1,12 +1,12 @@
-"""DataKey Loader 抽象基类。"""
+"""DATA_KEY 契约实现抽象基类（load/save 及后续扩展）。"""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import Any, List, Mapping, Optional, Sequence
 from core.infra.utils import Utils
 
-class BaseDataContractLoader(ABC):
-    """所有业务 Loader 的抽象基类。
+class BaseContract(ABC):
+    """所有 DATA_KEY 契约实现的抽象基类。
 
     API 设计：
     - global scope：load(params) + load_batch(entity_ids, params)（返回相同数据）
@@ -56,7 +56,7 @@ class BaseDataContractLoader(ABC):
     def save(self, data: Any, params: Mapping[str, Any]) -> Any:
         """Persist one payload (GLOBAL list, or PER_ENTITY single-entity list).
 
-        Default: not implemented. Userspace loaders that support write-back must
+        Default: not implemented. Userspace contracts that support write-back must
         override. Static saver config (paths, table names, …) comes from
         declaration ``meta.saver`` and is passed in ``params["saver"]`` by the
         contract when present.
@@ -154,4 +154,4 @@ class BaseDataContractLoader(ABC):
         return out
 
 
-__all__ = ['BaseDataContractLoader']
+__all__ = ['BaseContract']

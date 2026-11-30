@@ -15,7 +15,7 @@ from core.modules.data_contract.contracts import (
     ContractType,
     ContractScope,
 )
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 
 
 class TestContractIssuerDiscovery:
@@ -219,7 +219,7 @@ class TestContractIssuerRegisterCustomDeclaration:
                 "scope": "global",
                 "unique_keys": ["date"],
                 "base_time_field": "date",
-                "loader": Mock(spec=BaseDataContractLoader),
+                "contract": Mock(spec=BaseContract),
             }
         }
 
@@ -246,7 +246,7 @@ class TestContractIssuerRegisterCustomDeclaration:
                 "scope": "global",
                 "unique_keys": ["date"],
                 "base_time_field": "date",
-                "loader": Mock(spec=BaseDataContractLoader),
+                "contract": Mock(spec=BaseContract),
             }
         }
 

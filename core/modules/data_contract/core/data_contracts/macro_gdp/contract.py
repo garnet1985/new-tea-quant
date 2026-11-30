@@ -1,24 +1,22 @@
-"""MacroPmi Loader — 直读 ``sys_data_pmi``。"""
+"""MacroGdp Contract — 直读 ``sys_data_gdp``。"""
 
 from __future__ import annotations
 
 from typing import Any, Mapping, Optional, Sequence
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
-from core.modules.data_contract.core.data_contracts._table_io import load_macro_rows
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
+from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
-_PMI_FIELDS = ("pmi", "pmi_l_scale", "pmi_m_scale", "pmi_s_scale")
 
-
-class MacroPmiLoader(BaseDataContractLoader):
-    """加载全局 sys_data_pmi（月度序列）。"""
+class MacroGdpContract(BaseContract):
+    """加载全局 sys_data_gdp（季度序列）。"""
 
     def load(
         self, params: Mapping[str, Any], context: Optional[Mapping[str, Any]] = None
     ) -> Any:
-        return load_macro_rows(
-            BaseTableNames.PMI.value, value_fields=_PMI_FIELDS
+        return list(
+            system_table(BaseTableNames.GDP.value).load(order_by="quarter ASC") or []
         )
 
     def load_batch(

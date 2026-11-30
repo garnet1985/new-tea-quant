@@ -18,7 +18,10 @@ def write_data_contract_files(arguments: Dict[str, Any]) -> Dict[str, Any]:
     ):
         return {
             "ok": False,
-            "error": "只接受参数 key、declaration_py、loader_py、contract_py",
+            "error": (
+                "只接受参数 key、declaration_py、contract_py、"
+                "issued_py、schema_py"
+            ),
         }
     if "key" not in arguments:
         return {"ok": False, "error": "必须提供 key"}
@@ -29,17 +32,21 @@ def write_data_contract_files(arguments: Dict[str, Any]) -> Dict[str, Any]:
     declaration_py = _body(arguments, "declaration_py")
     if isinstance(declaration_py, dict):
         return declaration_py
-    loader_py = _body(arguments, "loader_py")
-    if isinstance(loader_py, dict):
-        return loader_py
     contract_py = _body(arguments, "contract_py")
     if isinstance(contract_py, dict):
         return contract_py
+    issued_py = _body(arguments, "issued_py")
+    if isinstance(issued_py, dict):
+        return issued_py
+    schema_py = _body(arguments, "schema_py")
+    if isinstance(schema_py, dict):
+        return schema_py
     return ContractIssuer.write_user_contract_files(
         key=key.strip(),
         declaration_py=declaration_py,
-        loader_py=loader_py,
         contract_py=contract_py,
+        issued_py=issued_py,
+        schema_py=schema_py,
     )
 
 

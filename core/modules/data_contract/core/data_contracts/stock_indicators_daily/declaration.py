@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockIndicatorsDailyLoader
+from .contract import StockIndicatorsDailyContract
 
 
 STOCK_INDICATORS_DAILY_DECLARATION: Dict[str, Any] = {
@@ -17,7 +17,7 @@ STOCK_INDICATORS_DAILY_DECLARATION: Dict[str, Any] = {
         "unique_keys": ["date"],
         "entity_keys": ["id", "stock_id"],
         "base_time_field": "date",
-        "loader": StockIndicatorsDailyLoader,
+        "contract": StockIndicatorsDailyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

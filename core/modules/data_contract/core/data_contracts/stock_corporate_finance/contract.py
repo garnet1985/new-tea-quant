@@ -1,11 +1,11 @@
-"""StockCorporateFinance Loader — 直读 ``sys_data_corporate_finance``。"""
+"""StockCorporateFinance Contract — 直读 ``sys_data_corporate_finance``。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Sequence
 
 from core.infra.utils import Utils
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
@@ -24,7 +24,7 @@ def _prepare_ann_date_rows(rows: Sequence[Mapping[str, Any]]) -> List[Dict[str, 
     return prepared
 
 
-class StockCorporateFinanceLoader(BaseDataContractLoader):
+class StockCorporateFinanceContract(BaseContract):
     """按股票加载 sys_data_corporate_finance（季度序列）。"""
 
     def load(self, params: Mapping[str, Any]) -> Any:

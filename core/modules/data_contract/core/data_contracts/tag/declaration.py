@@ -4,8 +4,8 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from ..data_keys import SYS_DATA_KEY
-from .contract import TagContract
-from .loader import TagLoader
+from .issued import TagContract
+from .contract import TagKeyContract
 
 
 TAG_DECLARATION: Dict[str, Any] = {
@@ -20,8 +20,8 @@ TAG_DECLARATION: Dict[str, Any] = {
         "unique_keys": ["tag_definition_id", "as_of_date"],
         "entity_keys": ["entity_id"],
         "base_time_field": "as_of_date",
-        "contract_class": TagContract,
-        "loader": TagLoader,
+        "issued_class": TagContract,
+        "contract": TagKeyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {

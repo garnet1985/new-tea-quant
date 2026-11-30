@@ -60,7 +60,7 @@
 
 ## 4. API 草图
 
-### 4.1 Loader（`BaseDataContractLoader`）
+### 4.1 Loader（`BaseContract`）
 
 ```text
 # 已有（保持强制）
@@ -113,7 +113,7 @@ save_batch(data_by_entity, **params)  # 与 load_batch 对称
 
 ### 5.2 `data_contract` 核心
 
-- [x] `base_loader.py`：`save` / `save_batch` 默认未实现。  
+- [x] `base_key_contract.py`：`save` / `save_batch` 默认未实现。  
 - [x] `base_contract.py`：`validate_payload`、`save` / `save_batch`；meta `schema` / `saver` / `base_time_field`。  
 - [x] discovery：加载同包 `schema.py` 合并进 meta。  
 - [x] Userspace validate：TIME_SERIES `base_time_field`；`unique_keys` 非空。  

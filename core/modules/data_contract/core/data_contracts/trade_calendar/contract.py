@@ -1,19 +1,19 @@
-"""TradeCalendar Loader — 直读 ``sys_data_trade_calendar`` 开市日。"""
+"""TradeCalendar Contract — 直读 ``sys_data_trade_calendar`` 开市日。"""
 
 from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
 logger = logging.getLogger(__name__)
 
 
-class TradeCalendarLoader(BaseDataContractLoader):
-    """交易日历 Loader（开市日 → ``date`` / ``is_open`` 契约行）。"""
+class TradeCalendarContract(BaseContract):
+    """交易日历 Contract（开市日 → ``date`` / ``is_open`` 契约行）。"""
 
     def load(
         self,
@@ -44,7 +44,7 @@ class TradeCalendarLoader(BaseDataContractLoader):
                 if str((row or {}).get("cal_date") or "").strip()
             ]
             logger.info(
-                "TradeCalendarLoader.load() 成功：start=%s, end=%s, 数据量=%s",
+                "TradeCalendarContract.load() 成功：start=%s, end=%s, 数据量=%s",
                 start,
                 end,
                 len(result),
@@ -52,7 +52,7 @@ class TradeCalendarLoader(BaseDataContractLoader):
             return result
         except Exception as e:
             logger.error(
-                "TradeCalendarLoader.load() 失败：start=%s, end=%s, error=%s",
+                "TradeCalendarContract.load() 失败：start=%s, end=%s, error=%s",
                 start,
                 end,
                 e,

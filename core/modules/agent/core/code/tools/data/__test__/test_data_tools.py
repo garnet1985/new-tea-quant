@@ -109,9 +109,9 @@ def contracts_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     example = root / "contract_example"
     example.mkdir(parents=True)
     (example / "declaration.py").write_text("X = {}\n", encoding="utf-8")
-    (example / "loader.py").write_text(
-        "from core.modules.data_contract.contracts import BaseDataContractLoader\n"
-        "class MyCustomDataLoader(BaseDataContractLoader):\n"
+    (example / "contract.py").write_text(
+        "from core.modules.data_contract.contracts import BaseContract\n"
+        "class MyCustomContract(BaseContract):\n"
         "    def load(self, params):\n"
         "        return []\n",
         encoding="utf-8",

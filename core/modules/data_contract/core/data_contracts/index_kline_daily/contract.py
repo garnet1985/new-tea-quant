@@ -1,15 +1,15 @@
-"""IndexKlineDaily Loader — 直读 ``sys_data_index_klines``。"""
+"""IndexKlineDaily Contract — 直读 ``sys_data_index_klines``。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Sequence
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
 
-class IndexKlineDailyLoader(BaseDataContractLoader):
+class IndexKlineDailyContract(BaseContract):
     """按指数加载 sys_data_index_klines（日线序列）。"""
 
     def load(self, params: Mapping[str, Any]) -> Any:

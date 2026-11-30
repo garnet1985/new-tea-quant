@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from ..data_keys import SYS_DATA_KEY
+from .issued import StockStPeriodsIssued
 from .contract import StockStPeriodsContract
-from .loader import StockStPeriodsLoader
 
 
 STOCK_ST_PERIODS_DECLARATION: Dict[str, Any] = {
@@ -20,8 +20,8 @@ STOCK_ST_PERIODS_DECLARATION: Dict[str, Any] = {
         "unique_keys": ["st_level", "start_date"],
         "entity_keys": ["stock_id"],
         "base_time_field": "start_date",
-        "loader": StockStPeriodsLoader,
-        "contract_class": StockStPeriodsContract,
+        "contract": StockStPeriodsContract,
+        "issued_class": StockStPeriodsIssued,
     },
     "specific": {},
 }

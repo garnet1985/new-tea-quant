@@ -1,11 +1,11 @@
-"""IndexList Loader — 直读 ``sys_data_index_list``（可读前按配置 sync）。"""
+"""IndexList Contract — 直读 ``sys_data_index_list``（可读前按配置 sync）。"""
 
 from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Mapping, Sequence
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
@@ -44,7 +44,7 @@ def _sync_index_list_from_config() -> int:
     return affected
 
 
-class IndexListLoader(BaseDataContractLoader):
+class IndexListContract(BaseContract):
     """加载全局 sys_data_index_list。"""
 
     def load(self, params: Mapping[str, Any]) -> Any:

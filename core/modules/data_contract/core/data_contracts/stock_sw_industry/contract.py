@@ -1,10 +1,10 @@
-"""股票申万行业 Loader — 直读 map + industry 名。"""
+"""股票申万行业 Contract — 直读 map + industry 名。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Sequence
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
@@ -37,7 +37,7 @@ def _with_names(row: Mapping[str, Any], names: Mapping[str, str]) -> Dict[str, A
     }
 
 
-class StockSwIndustryLoader(BaseDataContractLoader):
+class StockSwIndustryContract(BaseContract):
     """按股票加载当前申万一、二、三级。"""
 
     def load(self, params: Mapping[str, Any]) -> Any:

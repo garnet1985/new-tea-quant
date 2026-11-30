@@ -16,11 +16,11 @@
     meta = {"key": SYS_DATA_KEY.STOCK_LIST, ...}
 
 新增系统 contract：
-1. ``core/data_contracts/<key>/declaration.py`` + ``loader.py``
+1. ``core/data_contracts/<key>/declaration.py`` + ``contract.py``
 2. 在本文件 ``SYS_DATA_KEY`` 增加常量
 3. declaration 的 ``meta.key`` 使用该常量
 
-用户扩展：在 userspace 定义 ``USER_DATA_KEY``，并提供对应 declaration/loader；
+用户扩展：在 userspace 定义 ``USER_DATA_KEY``，并提供对应 declaration/contract；
 未在 USER_DATA_KEY 注册的 key，discovery 会报错并提示补常量。
 """
 

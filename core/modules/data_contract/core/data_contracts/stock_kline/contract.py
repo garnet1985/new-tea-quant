@@ -1,11 +1,11 @@
-"""StockKline Loader — 直读 klines + adj_factor_events，内存前复权。"""
+"""StockKline Contract — 直读 klines + adj_factor_events，内存前复权。"""
 
 from __future__ import annotations
 
 from typing import Any, List, Mapping, Optional, Sequence
 
 from core.infra.utils import Utils
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_contract.core.data_contracts._kline_qfq_io import (
     load_qfq_batch_rows,
@@ -14,7 +14,7 @@ from core.modules.data_contract.core.data_contracts._kline_qfq_io import (
 from core.modules.data_manager.base_tables import BaseTableNames
 
 
-class StockKlineLoader(BaseDataContractLoader):
+class StockKlineContract(BaseContract):
     """股票 K 线：顶层前复权 OHLC，行内 ``raw`` / ``hfq`` / ``adj_factor``。"""
 
     @staticmethod

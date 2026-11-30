@@ -22,39 +22,41 @@ class _FakeCalendar:
         return self._strict
 
 
-class _FakeKline:
-    def __init__(self, latest: str) -> None:
-        self._latest = latest
-
-    def load_latest_date(self, term: str) -> str:
-        _ = term
-        return self._latest
-
-
-class _FakeTable:
-    def __init__(self, rows: List[Dict[str, Any]]) -> None:
-        self._rows = rows
-
-    def load_by_date(self, date: str) -> List[Dict[str, Any]]:
-        _ = date
-        return list(self._rows)
-
-
-def _dm(*, latest: str, rows: List[Dict[str, Any]], strict: str = "20240110") -> Any:
+def _dm(*, strict: str = "20240110") -> Any:
     return SimpleNamespace(
-        stock=SimpleNamespace(kline=_FakeKline(latest)),
         service=SimpleNamespace(calendar=_FakeCalendar(strict=strict)),
-        get_table=lambda name: _FakeTable(rows) if name == "sys_data_stock_klines" else None,
+    )
+
+
+def _patch_kline(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    latest: str,
+    rows: List[Dict[str, Any]],
+) -> None:
+    monkeypatch.setattr(
+        "core.modules.strategy.core.engines.scanner.helpers.date_resolver._contract_kline_latest_date",
+        lambda term="daily": latest,
+    )
+    monkeypatch.setattr(
+        "core.modules.strategy.core.engines.scanner.helpers.date_resolver.stock_ids_with_kline_on",
+        lambda date, term="daily": sorted(
+            {
+                str(r.get("id") or "").strip()
+                for r in rows
+                if str(r.get("id") or "").strip()
+            }
+        ),
     )
 
 
 def test_resolve_strict_scan_date(monkeypatch: pytest.MonkeyPatch) -> None:
-    dm = _dm(
+    _patch_kline(
+        monkeypatch,
         latest="20240110",
-        strict="20240110",
         rows=[{"id": "600000.SH"}, {"id": "000001.SZ"}],
     )
-    resolver = ScanDateResolver(dm)
+    resolver = ScanDateResolver(_dm(strict="20240110"))
     day, ids, meta = resolver.resolve_scan_date_with_meta(use_strict=True)
     assert day == "20240110"
     assert ids == ["000001.SZ", "600000.SH"]
@@ -64,7 +66,9 @@ def test_resolve_strict_scan_date(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_anchor_clamps_to_kline_latest(monkeypatch: pytest.MonkeyPatch) -> None:
-    dm = _dm(latest="20240105", strict="20240110", rows=[{"id": "600000.SH"}])
+    _patch_kline(
+        monkeypatch, latest="20240105", rows=[{"id": "600000.SH"}]
+    )
 
     def _fake_freshness(_dm: Any) -> str:
         return "20240110"
@@ -73,21 +77,25 @@ def test_anchor_clamps_to_kline_latest(monkeypatch: pytest.MonkeyPatch) -> None:
         "core.modules.data_source.DataSourceManager.resolve_freshness_end_date",
         _fake_freshness,
     )
-    meta = ScanDateResolver.resolve_anchor_meta(dm, use_strict=False)
+    meta = ScanDateResolver.resolve_anchor_meta(
+        _dm(strict="20240110"), use_strict=False
+    )
     assert meta["scan_date"] == "20240105"
     assert meta["clamped_to_kline"] is True
     assert meta["mode"] == "non_strict"
 
 
-def test_resolve_raises_when_no_stocks() -> None:
-    dm = _dm(latest="20240110", strict="20240110", rows=[])
-    resolver = ScanDateResolver(dm)
+def test_resolve_raises_when_no_stocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_kline(monkeypatch, latest="20240110", rows=[])
+    resolver = ScanDateResolver(_dm(strict="20240110"))
     with pytest.raises(ValueError, match="no kline"):
         resolver.resolve_scan_date(use_strict=True)
 
 
 def test_non_strict_meta_mentions_data_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    dm = _dm(latest="20240110", strict="20240110", rows=[{"id": "600000.SH"}])
+    _patch_kline(
+        monkeypatch, latest="20240110", rows=[{"id": "600000.SH"}]
+    )
 
     def _fake_freshness(_dm: Any) -> str:
         return "20240110"
@@ -100,7 +108,9 @@ def test_non_strict_meta_mentions_data_json(monkeypatch: pytest.MonkeyPatch) -> 
         "core.infra.project_context.ProjectContext.config.get_assumed_latest_completed_trading_date",
         lambda: "20240115",
     )
-    meta = ScanDateResolver.resolve_anchor_meta(dm, use_strict=False)
+    meta = ScanDateResolver.resolve_anchor_meta(
+        _dm(strict="20240110"), use_strict=False
+    )
     assert meta["mode"] == "non_strict"
     assert meta["source"] == "data_json_assumed_latest"
     assert "假定最新完结交易日" in meta["source_detail"]

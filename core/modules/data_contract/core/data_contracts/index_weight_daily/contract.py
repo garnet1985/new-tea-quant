@@ -1,15 +1,15 @@
-"""IndexWeightDaily Loader — 直读 ``sys_data_index_weight``。"""
+"""IndexWeightDaily Contract — 直读 ``sys_data_index_weight``。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from core.modules.data_contract.core.base.base_loader import BaseDataContractLoader
+from core.modules.data_contract.core.base.base_key_contract import BaseContract
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
 
 
-class IndexWeightDailyLoader(BaseDataContractLoader):
+class IndexWeightDailyContract(BaseContract):
     """按指数加载 sys_data_index_weight（日度权重序列）。"""
 
     def load(

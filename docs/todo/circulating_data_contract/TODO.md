@@ -70,7 +70,7 @@
 以下为当前代码事实，是 Phase 2「去重」之所以必要的依据，改造时不得与现状相悖：
 
 - **策略 / 回测实际混用 contract 与 DM**：用户声明数据走 contract（`StrategyDataResolver` → `ContractIssuer`），但引擎内部基础数据（K 线、日历、股票元信息等）直连 `DataManager`（详见 `core/modules/strategy/docs/notes/BOUNDARY_NOTES.md`）。
-- **contract 目前建在 DM 之上，非平级**：内置 loader（如 `data_contract/.../stock_kline/loader.py`）调用 `DataManager().stock.kline.*`，即 contract → DM domain service → `infra.db`。contract 尚未成为独立的业务数据门面。
+- **contract 目前建在 DM 之上，非平级**：内置 loader（如 `data_contract/.../stock_kline/contract.py`）调用 `DataManager().stock.kline.*`，即 contract → DM domain service → `infra.db`。contract 尚未成为独立的业务数据门面。
 - **infra.db 是合规的直接依赖目标**：`core/infra/db/docs/ARCHITECTURE.md` 明确调用方为 `modules / bff / userspace → Db 门面`，故 contract 直接依赖 `infra.db` 不破坏分层。
 
 ---

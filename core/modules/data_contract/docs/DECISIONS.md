@@ -1,6 +1,6 @@
 # Data Contract — 设计与决策
 
-**模块：** `modules.data_contract` · **版本：** `0.5.0`
+**模块：** `modules.data_contract` · **版本：** `0.5.1`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -16,8 +16,8 @@
 ## 方案与思路
 
 - **单一门面**：包根仅导出 `ContractIssuer`；推荐静态入口 `ContractIssuer.issue(key, entity_ids=…, runtime=…, fill_in_data=…)`；首次 `issue` / 类方法会自动 discovery，实例路径可显式 `discover()`（见 DEC-01）。
-- **契约三层**：声明分 meta（声明期 key、type、scope、loader、`list_data_key` 等）、runtime（签发后 entity_ids、时间窗等参数）、specific（契约特有扩展字段）三层；时序句柄为 `BaseTimeSeriesContract`，`until(as_of)` 推进内置 `CursorState`（见 DEC-02）。
-- **Scope 二分**：GLOBAL 共享一份数据（`fill_in_data` → `loader.load`）；PER_ENTITY 须 `entity_ids`，单实体 `load`、多实体优先 `load_batch`；`meta.list_data_key` 指向 PER_ENTITY 所属宇宙的 GLOBAL list（如 `stock.kline.daily` → `stock.list`）（见 DEC-03）。
+- **契约三层**：声明分 meta（声明期 key、type、scope、contract、`list_data_key` 等）、runtime（签发后 entity_ids、时间窗等参数）、specific（契约特有扩展字段）三层；时序句柄为 `BaseTimeSeriesContract`，`until(as_of)` 推进内置 `CursorState`（见 DEC-02）。
+- **Scope 二分**：GLOBAL 共享一份数据（`fill_in_data` → `meta.contract.load`）；PER_ENTITY 须 `entity_ids`，单实体 `load`、多实体优先 `load_batch`；`meta.list_data_key` 指向 PER_ENTITY 所属宇宙的 GLOBAL list（如 `stock.kline.daily` → `stock.list`）（见 DEC-03）。
 - **系统 key 与 userspace 扩展并存**：系统 key 在 `core/data_contracts/data_keys.py` 的 `SYS_DATA_KEY`，经 `contracts.DATA_KEY` 暴露；用户扩展经 userspace `data_keys`（`USER_DATA_KEY`）+ `data_contracts/<key>/`，discovery 合并进可用 key 集（见 DEC-04）。
 - **应用层边界**：settings 声明的 `required_data` / extras 走 contract；编排用股票池 / 日历等（未声明）可由应用直调其它服务，一旦写入 extras 则走 contract（见 DEC-05）。
 
@@ -25,7 +25,7 @@
 
 ## DEC-01：包根仅导出 ContractIssuer；类型走 contracts
 
-**是什么：** 包根 `__init__` 只导出 `ContractIssuer`。跨模块类型与基类（`DATA_KEY`、`BaseDataContractLoader`、`ContractType` 等）从根目录 `contracts.py` 导入——userspace / agent 脚手架可继承基类，**禁止**深导入 `core.data_contracts.*` / `core.discovery.*`。
+**是什么：** 包根 `__init__` 只导出 `ContractIssuer`。跨模块类型与基类（`DATA_KEY`、`BaseContract`、`ContractType` 等）从根目录 `contracts.py` 导入——userspace / agent 脚手架可继承基类，**禁止**深导入 `core.data_contracts.*` / `core.discovery.*`。
 
 **为什么选它：**
 
@@ -35,7 +35,7 @@
 **放弃了什么：**
 
 - **包根再导出基类：** 与「只认 ContractIssuer」冲突
-- **深导入内部 loader 子类：** 破坏边界
+- **深导入内部 contract 实现类：** 破坏边界
 
 ---
 
@@ -49,7 +49,7 @@
 
 ## DEC-02：契约三层：meta / runtime / specific
 
-**是什么：** 契约声明分三层——meta（声明期 key/type/scope/loader）、runtime（签发后 entity_ids/时间窗）、specific（契约特有扩展字段）。
+**是什么：** 契约声明分三层——meta（声明期 key/type/scope/contract）、runtime（签发后 entity_ids/时间窗）、specific（契约特有扩展字段）。
 
 **为什么选它：**
 
@@ -109,7 +109,7 @@
 
 ## DEC-07：流通 IO — 可选 save/save_batch，与 load 对称
 
-**是什么：** Loader / Contract 增加与 `load` / `load_batch` 对称的 `save` / `save_batch`（无 `save_util`）。调用方显式传入本次要落盘的全部行，语义为 **upsert**（按 `unique_keys`；PER_ENTITY 外加外层 entity）；未出现在 payload 中的已存行默认不删。上层 API **只传 data**（+ 与 load 对称的运行 params）；静态写回配置放 declaration `meta.saver`。系统自带 loader **不实现** save。校验用松散 schema（tables 同构 `fields` / 同包 `schema.py`），多余字段放过；`fill_in_data` 与 `save` 均走 `validate_payload`。
+**是什么：** `BaseContract` 增加与 `load` / `load_batch` 对称的 `save` / `save_batch`（无 `save_util`）。调用方显式传入本次要落盘的全部行，语义为 **upsert**（按 `unique_keys`；PER_ENTITY 外加外层 entity）；未出现在 payload 中的已存行默认不删。上层 API **只传 data**（+ 与 load 对称的运行 params）；静态写回配置放 declaration `meta.saver`。系统自带 contract **不实现** save。校验用松散 schema（tables 同构 `fields` / 同包 `schema.py`），多余字段放过；`fill_in_data` 与 `save` 均走 `validate_payload`。
 
 **PER_ENTITY 行形（硬切）：** `meta.entity_keys` 必填；`fill_in_data` / `save*` 剥掉行内这些字段；`unique_keys` 仅为**分区内**主键，且不得与 `entity_keys` 重叠。TIME_SERIES 强制 `base_time_field`。0.x **不**保留「行内仍带 stock_id」的旧形状。
 

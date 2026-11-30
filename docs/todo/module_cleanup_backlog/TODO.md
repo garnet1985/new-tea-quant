@@ -23,11 +23,9 @@
 
 ### job_pipeline · BFF `strategy_scan` 未接入管道
 
-- **现象：** BFF `scanner_run.py` 仍用进程内 `_ACTIVE_JOB_ID` + 线程；不 `submit`、不占全局 running 槽（相对 agent 已 `running_lease(kind=strategy_scan)`）。
-- **后果：** 扫描与其它长任务两套互斥；管道坞可能看不到扫描。
-- **方向：** `register_handler("strategy_scan")` → BFF 改 `JobPipeline.submit` / `start_now` + lease；删本地单飞。
+- **已修：** `ScannerRunLauncher` → `JobPipeline.submit` / `register_handler("strategy_scan")` + `running_lease`；进程内 `_ACTIVE_JOB_ID` 仅作同 kind 兜底。
 - **记录：** `infra.job_pipeline` DEC-08
-- **状态：** [ ]
+- **状态：** [x]
 
 ### infra.setup · 依赖 `ntq_external`（错误边界）
 
@@ -41,14 +39,29 @@
 ### infra.setup · BFF 仍深导入 `setup.core.*`
 
 - **现象：** `SetupRuntimeManager` 等仍穿透 `setup_session` / `pipeline_state` / `db_install_config` / `import_plan` / `data_packages` 与 step 级 `install_progress`。
+- **已修（部分）：** license 路由改走 `Setup.license.status_payload` / `accept` / `exit_process_soon`。
 - **方向：** 继续收到 `Setup.*` 门面（已有部分 `runtime.bind_*` / `read_import_progress`）。
 - **记录：** setup DEC-04
 - **状态：** [ ]
 
+### bff · strategy settings / report / helpers 仍穿透 `strategy.core.*`
+
+- **现象：** `settings/options.py`、`apply.py`、`stock_detail.py`、`workbench_snapshots`、`portfolio_event_timeline`、`settings_occupancy` 等仍 deep-import 引擎树。
+- **已修（本轮）：** `WorkbenchVersionId` → `strategy.contracts`；rolling readiness / report 经 `Strategy.probe_rolling_readiness` / `read_rolling_report`；`strategy_scan` 入管道。
+- **方向：** 设置目录 / 快照 / timeline / occupancy 上 Facade；`stock_detail` 拆 helper + Facade 类型。
+- **状态：** [ ]
+
 ### infra.setup · 未声明依赖 `core.ui`；`test_process_cleanup` 测的是 UI
 
-- **现象：** `orchestrator.py` import `core.ui.ports` / `process_cleanup`；`core/shared/__test__/test_process_cleanup.py` 测 UI 而非 setup。
-- **方向：** 声明或抽共享端口；UT 迁到 `core/ui`（或删重复）。
+- **现象：** `orchestrator.py` import `core.ui.ports` / `process_cleanup`。
+- **已修（部分）：** `test_process_cleanup.py` 已迁到 `core/ui/__test__/`。
+- **方向：** 声明依赖或把 `process_cleanup` 抽到 shared/infra；setup `module_info` 对齐。
+- **状态：** [ ]
+
+### ui · `process_cleanup` / `fed/build` / import 进度轮询
+
+- **现象：** `process_cleanup.py` 被 bff/db/BE/cli/setup 依赖（非 UI 职责）；`fed/build` 仍入仓；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
+- **方向：** cleanup 上移；评估 gitignore `fed/build`（须保证安装链路会 build）；import 进度 SSOT 于 Watch+Bus。
 - **状态：** [ ]
 
 ### infra.setup · → `modules.data_manager`

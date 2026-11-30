@@ -19,6 +19,7 @@ from core.modules.strategy.contracts import (
     StrategyContext,
     StrategyHooks,
     WorkbenchStep,
+    WorkbenchVersionId,
 )
 
 pytestmark = pytest.mark.force_run
@@ -84,6 +85,9 @@ class TestStrategyApi(unittest.TestCase):
             "fetch_workbench_latest",
             "fetch_workbench_by_version",
             "probe_attribute_status",
+            "probe_rolling_readiness",
+            "rolling_report_path",
+            "parse_version_id",
         ):
             self.assertTrue(callable(getattr(Strategy, name)), name)
         self.assertFalse(hasattr(Strategy, "set_simulation_version_pinned"))
@@ -107,6 +111,8 @@ class TestStrategyApi(unittest.TestCase):
         self.assertTrue(hasattr(AsOfSlice, "ready_date_by_entity"))
         self.assertTrue(hasattr(AsOfSlice, "slice_contracts"))
         self.assertTrue(hasattr(JobBundleLoader, "load"))
+        self.assertIs(WorkbenchVersionId, strategy_contracts.WorkbenchVersionId)
+        self.assertEqual(WorkbenchVersionId.parse("v3"), 3)
         self.assertNotIn("ProgressRecorder", strategy_contracts.__all__)
 
     def test_list_strategies_delegates_to_discovery(self) -> None:

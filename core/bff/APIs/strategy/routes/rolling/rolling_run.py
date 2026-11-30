@@ -11,7 +11,6 @@ from core.bff.APIs.strategy.routes.runner.workbench_run import WorkbenchRunLaunc
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
 from core.modules.strategy import Strategy
-from core.modules.strategy.core.engines.rolling.readiness import probe
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +103,7 @@ class RollingRunLauncher:
     @classmethod
     def _gate(cls, strategy_name: str) -> Optional[str]:
         """可跑则返回 None，否则返回给人看的原因。"""
-        status = probe(strategy_name)
+        status = Strategy.probe_rolling_readiness(strategy_name)
         if not status.get("enabled"):
             return str(status.get("tooltip") or "滚动对照还不能开始")
         return None

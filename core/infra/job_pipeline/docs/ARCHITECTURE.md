@@ -96,7 +96,7 @@ flowchart TD
 - `infra.progress`：任务快照挂细进度摘要；abandon 时写 fail
 - **不**依赖 `infra.setup`：`import_data` 进度经 `set_import_progress_reader` 由 BFF 注入
 
-**已知产品债：** BFF `strategy_scan` 仍用独立单飞线程（DEC-08），未走本模块队列。
+**已落地：** BFF `strategy_scan` 经 `register_handler` / `submit` 入队（DEC-08）。
 
 ---
 

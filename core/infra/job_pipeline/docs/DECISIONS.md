@@ -119,13 +119,13 @@
 
 ---
 
-## DEC-08：`strategy_scan` 占槽但未入 BFF 队列
+## DEC-08：`strategy_scan` 入 BFF 队列（已落地）
 
-**是什么：** `VALID_KINDS` 含 `strategy_scan`；agent 可用 `running_lease(kind=strategy_scan)`。BFF `scanner_run` 仍用进程内单飞线程，**未** `register_handler` / `submit` 入队。
+**是什么：** `VALID_KINDS` 含 `strategy_scan`；agent 可用 `running_lease(kind=strategy_scan)`。BFF `ScannerRunLauncher` 现经 `JobPipeline.submit` / `register_handler("strategy_scan")` 入队，后台线程占 running 槽（与 tag_run 同形）。
 
-**为什么暂留：** 扫描异步壳与其它 launcher 尚未统一；迁入管道是产品迁移，非本模块小清理。
+**曾暂留原因：** 扫描异步壳曾与其它 launcher 未统一。
 
-**影响：** 扫描与其它长任务可能各占一套互斥（lease vs 本地 `_ACTIVE_JOB_ID`）；后续应并入 `JobPipeline.submit`。
+**现状：** BFF 与 agent 共用管道互斥；本地仅保留同 kind 单飞 `_ACTIVE_JOB_ID` 作进程内兜底。
 
 ---
 

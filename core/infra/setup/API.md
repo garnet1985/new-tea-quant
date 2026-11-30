@@ -221,17 +221,20 @@
 
 **描述：** 使用条款同意（``.ntq/license_acceptance.json``，修订号变化须重问）
 
-#### is_accepted / ensure_accepted / entry_path / apply_trace_consent
+#### is_accepted / ensure_accepted / entry_path / apply_trace_consent / status_payload / accept / exit_process_soon
 
 `Setup.license.is_accepted() -> bool`  
 `Setup.license.ensure_accepted(*, source: str, assume_accepted: bool = False) -> bool`  
 `Setup.license.entry_path() -> str`  
-`Setup.license.apply_trace_consent() -> None`
+`Setup.license.apply_trace_consent() -> None`  
+`Setup.license.status_payload() -> dict`  
+`Setup.license.accept(*, source: str) -> None`  
+`Setup.license.exit_process_soon() -> None`
 
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
-- **描述：** `install.py` / `cli.py` / `launcher.py` 入口使用；同意后可选同步 trace 采集偏好
+- **描述：** `install.py` / `cli.py` / `launcher.py` / BFF 入口使用；同意后可选同步 trace 采集偏好。官网 URL 由 BFF 合并进 `status_payload`，setup 不依赖 `ntq_external`。
 
 ---
 

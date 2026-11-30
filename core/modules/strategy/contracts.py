@@ -21,6 +21,7 @@ from core.modules.strategy.core.engines.shared.data_class import (
 from core.modules.strategy.core.engines.shared.services.as_of_slice import AsOfSlice
 from core.modules.strategy.core.hooks.base import StrategyHooks
 from core.modules.strategy.core.enums import SimulateKind, WorkbenchStep
+from core.modules.strategy.core.helpers.version_id import WorkbenchVersionId
 from core.modules.strategy.core.hooks.hook_params import (
     CalendarSlice,
     Opportunities,
@@ -47,4 +48,5 @@ __all__ = [
     "StrategyHooks",
     "StrategyInfo",
     "WorkbenchStep",
+    "WorkbenchVersionId",
 ]

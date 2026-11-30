@@ -22,11 +22,10 @@ class StrategyRollingImplementer:
             from core.bff.APIs.strategy.routes.rolling.rolling_run import (
                 RollingRunLauncher,
             )
-            from core.modules.strategy.core.engines.rolling.readiness import probe
 
             self._RollingRunLauncher = RollingRunLauncher
             self._RollingReportReader = RollingReportReader
-            self._probe = probe
+            self._probe = Strategy.probe_rolling_readiness
         return self
 
     def status(self, *, strategy_key_or_name: str) -> Dict[str, Any]:

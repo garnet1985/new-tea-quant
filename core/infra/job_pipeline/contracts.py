@@ -11,8 +11,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 # 长任务 kind；并行扩容时再拆锁粒度。
-# 注意：``strategy_scan`` 已可占 running 槽（agent），但 BFF 扫描仍用独立单飞线程，
-# 尚未 ``register_handler`` / 入队（见 DECISIONS DEC-07）。
+# ``strategy_scan``：agent lease + BFF ``register_handler`` / ``submit``（见 DECISIONS DEC-08）。
 VALID_KINDS = frozenset(
     {
         "tag_run",

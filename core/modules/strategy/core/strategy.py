@@ -1234,17 +1234,31 @@ class Strategy:
         return StrategyArtifactOps.validate_rolling(key=key)
 
     @staticmethod
+    def probe_rolling_readiness(key_or_id: str) -> Dict[str, Any]:
+        """滚动对照按钮就绪态（能否开跑、是否已有报告）。"""
+        from .engines.rolling.readiness import probe
+
+        return probe(key_or_id)
+
+    @staticmethod
+    def rolling_report_path(key_or_id: str):
+        """当前主 version 的滚动报告路径；未完成主回测时抛 ``FileNotFoundError``。"""
+        from pathlib import Path
+
+        from .engines.rolling.readiness import report_path_for
+
+        return Path(report_path_for(key_or_id))
+
+    @staticmethod
     def read_rolling_report(*, key: str) -> Dict[str, Any]:
         """读当前主 version 的 ``rolling/report.json`` 摘要。"""
         import json
-
-        from .engines.rolling.readiness import report_path_for
 
         name = str(key or "").strip()
         if not name:
             return {"ok": False, "error": "key 不能为空"}
         try:
-            path = report_path_for(name)
+            path = Strategy.rolling_report_path(name)
             payload = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError as exc:
             return {"ok": False, "key": name, "error": str(exc)}
@@ -1259,6 +1273,13 @@ class Strategy:
             "report": payload,
             "note": "只用报告里的数字解释对照结果，不要编造未出现的指标。",
         }
+
+    @staticmethod
+    def parse_version_id(version_id: str):
+        """解析工作台 version 令牌（``v3`` / ``3`` → 正整数，否则 ``None``）。"""
+        from .helpers.version_id import WorkbenchVersionId
+
+        return WorkbenchVersionId.parse(version_id)
 
     # --- workbench snapshot 读模型（磁盘 registry；UI hydrate 仍在 BFF）---
 

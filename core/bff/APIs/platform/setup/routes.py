@@ -93,9 +93,9 @@ def get_site_urls():
 
 
 def _license_status_with_site_urls() -> dict:
-    from core.infra.setup.core.shared.license_acceptance import status_payload
+    from core.infra.setup import Setup
 
-    body = dict(status_payload())
+    body = dict(Setup.license.status_payload())
     try:
         from core.modules.ntq_external import site_urls
 
@@ -115,14 +115,12 @@ def get_license_acceptance():
 
 @setup_api_bp.route("/v1/setup/license/accept", methods=["POST"])
 def post_license_acceptance():
-    from core.infra.setup.core.shared.license_acceptance import accept, is_accepted
+    from core.infra.setup import Setup
 
-    newly = not is_accepted()
-    accept(source="ui")
+    newly = not Setup.license.is_accepted()
+    Setup.license.accept(source="ui")
     if newly:
         try:
-            from core.infra.setup import Setup
-
             Setup.trace.app_start(entry="ui")
         except Exception:
             pass
@@ -131,7 +129,7 @@ def post_license_acceptance():
 
 @setup_api_bp.route("/v1/setup/license/decline", methods=["POST"])
 def post_license_decline():
-    from core.infra.setup.core.shared.license_acceptance import exit_process_soon
+    from core.infra.setup import Setup
 
-    exit_process_soon()
+    Setup.license.exit_process_soon()
     return ok({"exiting": True})

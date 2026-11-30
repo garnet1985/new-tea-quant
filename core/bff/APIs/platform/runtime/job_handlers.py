@@ -17,6 +17,7 @@ def register_job_pipeline_handlers() -> None:
     JobPipeline.register_handler("strategy_run", _handle_strategy_run)
     JobPipeline.register_handler("strategy_attribute", _handle_strategy_attribute)
     JobPipeline.register_handler("strategy_rolling", _handle_strategy_rolling)
+    JobPipeline.register_handler("strategy_scan", _handle_strategy_scan)
     JobPipeline.register_handler("tag_run", _handle_tag_run)
     JobPipeline.register_handler("data_renew", _handle_data_renew)
     JobPipeline.register_handler("import_data", _handle_import_data)
@@ -71,6 +72,22 @@ def _handle_strategy_rolling(job: Dict[str, Any]) -> Dict[str, Any]:
     return RollingRunLauncher.start_now(
         strategy_name=name,
         force_refresh=bool(payload.get("force_refresh")),
+    )
+
+
+def _handle_strategy_scan(job: Dict[str, Any]) -> Dict[str, Any]:
+    from core.bff.APIs.strategy.routes.runner.scanner_run import ScannerRunLauncher
+
+    payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+    name = str(job.get("resource_key") or "").strip()
+    run_pp = payload.get("run_post_process")
+    if run_pp is None:
+        run_pp = True
+    return ScannerRunLauncher.start_now(
+        strategy_name=name,
+        demo=bool(payload.get("demo")),
+        force=bool(payload.get("force")),
+        run_post_process=bool(run_pp),
     )
 
 

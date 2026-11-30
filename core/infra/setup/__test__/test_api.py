@@ -74,6 +74,9 @@ class TestSetupApi(unittest.TestCase):
         self.assertTrue(callable(Setup.license.ensure_accepted))
         self.assertTrue(callable(Setup.license.entry_path))
         self.assertTrue(callable(Setup.license.apply_trace_consent))
+        self.assertTrue(callable(Setup.license.status_payload))
+        self.assertTrue(callable(Setup.license.accept))
+        self.assertTrue(callable(Setup.license.exit_process_soon))
 
     def test_types(self):
         self.assertIs(Setup.types.InstallProfileName, InstallProfileName)

@@ -17,7 +17,6 @@ import { TAG_COLORS } from 'ui/tokens';
 import { PageLayout, RainbowButton } from 'ntq-ui';
 import { showToast } from 'ui/message/toast';
 import {
-  fetchPipelineStatus,
   fetchTagList,
   fetchTagRunProgress,
   formatTagAsOfDate,
@@ -35,6 +34,7 @@ import {
 import DescriptionText from 'ntq-ui/descriptionText';
 import UpdateStatusChip from 'ntq-ui/updateStatusChip';
 import { notifyTaskSuccess } from '../../service/feedbackPromptBus';
+import { subscribePipelineSnapshot } from '../../service/jobPipelineBus';
 import TagVisualization from '../../containers/tagVisualization';
 import './tagListPage.scss';
 
@@ -77,7 +77,6 @@ function TagListPage() {
 
   const [pipelineBusy, setPipelineBusy] = useState(false);
   const [pipelineLabel, setPipelineLabel] = useState('');
-  const [pipelineError, setPipelineError] = useState('');
 
   const [runningTagId, setRunningTagId] = useState('');
   const [runningTagKey, setRunningTagKey] = useState('');
@@ -164,20 +163,6 @@ function TagListPage() {
     });
   }, [categoryFilteredRows, nameQuery]);
 
-  const refreshPipeline = useCallback(() => {
-    fetchPipelineStatus()
-      .then((st) => {
-        setPipelineBusy(Boolean(st.busy) && st.kind !== 'tag_run');
-        setPipelineLabel(String(st.label || st.kind || '').trim());
-        setPipelineError('');
-      })
-      .catch(() => {
-        setPipelineBusy(false);
-        setPipelineLabel('');
-        setPipelineError('无法读取数据管道状态，运行按钮可能不准确。');
-      });
-  }, []);
-
   const load = useCallback(() => {
     setLoading(true);
     setLoadError('');
@@ -193,8 +178,7 @@ function TagListPage() {
         setLoading(false);
         setPageReady(true);
       });
-    refreshPipeline();
-  }, [refreshPipeline]);
+  }, []);
 
   const patchRunningRowProgress = useCallback((tagId, patch) => {
     setRows((prev) => prev.map((row) => {
@@ -208,6 +192,11 @@ function TagListPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => subscribePipelineSnapshot((st) => {
+    setPipelineBusy(Boolean(st.busy) && st.kind !== 'tag_run');
+    setPipelineLabel(String(st.label || st.kind || '').trim());
+  }), []);
 
   useEffect(() => {
     setPaginationModel((m) => ({ ...m, page: 0 }));
@@ -315,7 +304,6 @@ function TagListPage() {
                       setRunningTagKey('');
                       setRunningJobId('');
                       setRows((prev) => clearRowProgress(prev));
-                      refreshPipeline();
                       return;
                     }
                     const jobId = String(res?.job_id || '').trim();
@@ -329,7 +317,6 @@ function TagListPage() {
                     setRunningTagKey('');
                     setRunningJobId('');
                     setRows((prev) => clearRowProgress(prev));
-                    refreshPipeline();
                   });
               }}
             />
@@ -435,7 +422,6 @@ function TagListPage() {
     patchRunningRowProgress,
     pipelineBusy,
     pipelineLabel,
-    refreshPipeline,
     running,
     runningTagId,
   ]);
@@ -464,7 +450,6 @@ function TagListPage() {
             setRunningTagKey('');
             setRunningJobId('');
             load();
-            refreshPipeline();
             notifyTaskSuccess('tag');
             return;
           }
@@ -477,7 +462,6 @@ function TagListPage() {
             setRunningTagKey('');
             setRunningJobId('');
             setRows((prev) => clearRowProgress(prev));
-            refreshPipeline();
             return;
           }
 
@@ -498,7 +482,7 @@ function TagListPage() {
       cancelled = true;
       if (pollSlot.timeoutId) window.clearTimeout(pollSlot.timeoutId);
     };
-  }, [load, patchRunningRowProgress, refreshPipeline, running, runningJobId, runningTagId, runningTagKey]);
+  }, [load, patchRunningRowProgress, running, runningJobId, runningTagId, runningTagKey]);
 
   const statusTag = running
     ? { label: '计算中…', status: 'warning', variant: 'solid' }
@@ -523,11 +507,6 @@ function TagListPage() {
     >
       <Section className="tag-list-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
-        {pipelineError ? (
-          <Message status="warning" onClose={() => setPipelineError('')}>
-            {pipelineError}
-          </Message>
-        ) : null}
         {pipelineBusy && pipelineLabel ? (
           <Message status="info">
             当前有其它任务占用数据管道（{pipelineLabel}）。仍可点运行，任务将加入队列。

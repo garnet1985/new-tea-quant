@@ -368,6 +368,24 @@ class LicenseNamespace:
 
         apply_trace_consent()
 
+    @staticmethod
+    def status_payload() -> dict:
+        from core.infra.setup.core.shared.license_acceptance import status_payload
+
+        return status_payload()
+
+    @staticmethod
+    def accept(*, source: str) -> None:
+        from core.infra.setup.core.shared.license_acceptance import accept
+
+        accept(source=source)
+
+    @staticmethod
+    def exit_process_soon() -> None:
+        from core.infra.setup.core.shared.license_acceptance import exit_process_soon
+
+        exit_process_soon()
+
 
 class Setup:
     """安装域门面（Facade）。静态 API，勿实例化。"""

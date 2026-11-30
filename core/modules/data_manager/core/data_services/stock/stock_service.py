@@ -14,7 +14,7 @@
 - st: ST/*ST 风险警示时段（is_on / load_overlapping）
 - query_status_by_ids: 批量某日状态（st / star_st / delisted）
 - kline: K线（``data_mgr.stock.kline.load`` / ``load_raw``）
-- tags / corporate_finance / indicators / moneyflow / st：见各子服务
+- tags / corporate_finance / st：见各子服务（indicators / moneyflow 已上交 data_contract）
 
 使用示例：
     # 单个股票信息
@@ -60,8 +60,6 @@ class StockService(BaseDataService):
             TagDataService,
             CorporateFinanceService,
             StPeriodService,
-            StockIndicatorsService,
-            StockMoneyflowService,
         )
         
         self.list = ListService(data_manager)
@@ -69,8 +67,6 @@ class StockService(BaseDataService):
         self.tags = TagDataService(data_manager)
         self.corporate_finance = CorporateFinanceService(data_manager)
         self.st = StPeriodService(data_manager)
-        self.indicators = StockIndicatorsService(data_manager)
-        self.moneyflow = StockMoneyflowService(data_manager)
         
         # 获取相关 Model（表名由 DataManager 发现并注册）
         from core.modules.data_manager.base_tables import BaseTableNames

@@ -162,8 +162,9 @@
 
 - [x] Phase 2 顺序拍板 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)（A → Prune → B）  
 - [x] Track A：系统 contract loader 全部 invert（经 `get_table` / `_kline_qfq_io` / `_tag_io`）  
-- [ ] Prune：删已上交且无调用的 DM 业务 API（先扫全仓引用）  
-- [ ] Track B：按残留 DM 业务 API 清散落调用（strategy/tag/bff…）
+- [x] Prune 首轮：删 indicators/moneyflow 服务 + kline adj CRUD（零外部调用）；残留 API → B 清单见 PHASE2  
+- [ ] Track B：按残留 DM 业务 API 清散落调用（strategy/tag/bff…）  
+- [ ] （可选）Prune 二轮：macro/index/sw 已无外部调用的空方法
 
 ---
 

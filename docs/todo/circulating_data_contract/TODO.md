@@ -164,7 +164,11 @@
 - [x] Track A：系统 contract loader 全部 invert（经 `get_table` / `_kline_qfq_io` / `_tag_io`）  
 - [x] Prune 首轮：删 indicators/moneyflow 服务 + kline adj CRUD（零外部调用）；残留 API → B 清单见 PHASE2  
 - [x] Track B：strategy kline 三处 → `helpers/kline_contract.py`  
-- [ ] Track B：其余残留（stock_meta / bff / agent / macro / st / tag 写…）  
+- [x] Track B：strategy `StockMetaHelper` → `stock.list` + `stock.sw_industry`  
+- [x] Track B：bff chart / agent `preview_data_rows` kline → `stock.kline.*`  
+- [x] Track B：bff ST/finance/GDP layers + portfolio `macro.shibor`  
+- [ ] Track B：`query_status_by_ids` / `load_info` / tag 写（另议）  
+- [ ] （可选）Prune 二轮：macro/index/sw 已无外部业务调用的空方法  
 - [ ] （可选）Prune 二轮：macro/index/sw 已无外部调用的空方法
 
 ---

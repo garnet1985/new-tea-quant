@@ -1,6 +1,6 @@
 # Phase 2 Plan — 业务数据统一走 Data Contract
 
-**状态：** Track A / Prune 首轮完成；Track B 进行中（strategy kline 已切）  
+**状态：** Track A / Prune 首轮完成；Track B 进行中（strategy/bff/agent 主读路径多已切）  
 **依据：** [TODO.md](./TODO.md)；Phase 1 已完成  
 **主模块：** `data_contract` + `data_manager` + strategy / tag 等调用方
 
@@ -37,12 +37,12 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 
 | DM API / 入口 | 主要调用方 | 目标 DATA_KEY / 备注 |
 |---------------|------------|----------------------|
-| `stock.kline.load*` / `load_batch` / `load_qfq*` | ~~strategy 三处已切~~；仍有 bff / agent / experiments | `stock.kline.daily` |
-| `stock.list.*`（含 `filter_ids` / `load_filter_options` / `load_meta`） | strategy sample/meta；cli；agent；ds；userspace | 行数据 → `stock.list`；**filter DSL 可留 DM** |
-| `stock.st.load_overlapping` | bff stock_detail；`query_status_by_ids` | `stock.st_periods` |
+| `stock.kline.load*` / `load_batch` / `load_qfq*` | ~~strategy / bff chart / agent preview 已切~~；仍有 experiments | `stock.kline.daily` |
+| `stock.list.*`（含 `filter_ids` / `load_filter_options` / `load_meta`） | ~~strategy `StockMetaHelper` 已切~~；仍有 filter_ids（可留）+ cli/agent/ds/bff 行读 | 行数据 → `stock.list`；**filter DSL 可留 DM** |
+| `stock.st.load_overlapping` | ~~bff chart layer 已切~~；仍有 `query_status_by_ids` | `stock.st_periods` |
 | `stock.tags`（写/元数据） | tag 模块 | 长期 tag save；短期留 |
-| `stock.corporate_finance.load_trend` | bff | `stock.corporate_finance` |
-| `macro.load_shibor` / `load_gdp` | portfolio risk_free；bff | `macro.shibor` / `macro.gdp` |
+| `stock.corporate_finance.load_trend` | ~~bff chart layer 已切~~ | `stock.finance.quarterly` |
+| `macro.load_shibor` / `load_gdp` | ~~risk_free / bff GDP layer 已切~~ | `macro.shibor` / `macro.gdp` |
 | `index.load_list` | data_source freshness | `index.list` |
 | `sw.load_quote_list` | data_source | `sw.industry.list` 族 |
 | `calendar.load_open_dates` / `get_latest_completed_*` | BE / strategy | 开市日可派生自 `trade.calendar`；**推算 API 可留** |
@@ -61,9 +61,11 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 | 项 | 状态 |
 |----|------|
 | strategy：`klines_loader` / `default_load_bars` / scanner asof | **已切**（`helpers/kline_contract.py`） |
-| strategy：`stock_meta` / sample list 行 | 待办 |
-| bff / agent kline | 待办 |
-| macro / corp_fin / st overlapping | 待办 |
+| strategy：`StockMetaHelper`（list 行 + 申万 L1 名） | **已切**（`stock.list` + `stock.sw_industry`） |
+| strategy：`filter_ids`（sample） | **留 DM**（维度 DSL，非行通货） |
+| bff chart / agent `preview_data_rows` kline | **已切**（`ContractIssuer` → `stock.kline.*`） |
+| bff ST / finance / GDP layers + portfolio shibor | **已切** |
+| `query_status_by_ids` / `load_info` 组合 | 另议（复合状态） |
 | tag 写路径 | 另议 |
 
 ---
@@ -76,4 +78,7 @@ tag **写** / scenario 管理仍在 `TagDataService`（非本 Phase 系统 key s
 | Prune 首轮 | **完成** |
 | Prune 二轮（macro/index/sw 空方法） | 可选 |
 | B strategy kline | **完成** |
-| B 其余 | 未开始 |
+| B strategy stock_meta | **完成** |
+| B bff / agent kline | **完成** |
+| B macro / corp_fin / st（主读） | **完成** |
+| B 复合状态 / tag 写 | 另议 |

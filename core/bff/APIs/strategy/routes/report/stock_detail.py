@@ -12,7 +12,8 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from core.modules.data_manager import DataManager
+from core.modules.data_contract import ContractIssuer
+from core.modules.data_contract.contracts import DATA_KEY
 from core.modules.indicator import Indicator
 from core.modules.strategy import Strategy
 from core.modules.strategy.contracts import (
@@ -415,12 +416,8 @@ class WorkbenchStockDetail:
         )
 
         try:
-            kline_svc = DataManager().stock.kline
-            rows = list(
-                kline_svc.load_qfq_split(
-                    stock_id, term=term, start_date=start, end_date=end
-                )
-                or []
+            rows = cls._load_kline_contract_rows(
+                stock_id, start=start, end=end, term=term
             )
         except Exception:
             logger.exception("加载单股 K 线失败: %s", stock_id)
@@ -533,15 +530,11 @@ class WorkbenchStockDetail:
         indicators_cfg: Dict[str, Any],
     ) -> Optional[Dict[str, Any]]:
         label = layer_label(data_key)
-        dm = DataManager()
 
         if role == VIZ_LINKED_OHLCV:
             term = data_key.rsplit(".", 1)[-1] or "weekly"
-            rows = list(
-                dm.stock.kline.load_qfq_split(
-                    stock_id, term=term, start_date=start, end_date=end
-                )
-                or []
+            rows = cls._load_kline_contract_rows(
+                stock_id, start=start, end=end, term=term
             )
             points = []
             for row in rows:
@@ -560,13 +553,10 @@ class WorkbenchStockDetail:
             )
 
         if role == VIZ_MACRO_STEP:
-            return cls._layer_macro_step(dm, data_key=data_key, start=start, end=end)
+            return cls._layer_macro_step(data_key=data_key, start=start, end=end)
 
         if role == VIZ_STATE_LANE and data_key == "stock.st_periods":
-            grouped = dm.stock.st.load_overlapping(
-                [stock_id], period_start=start, period_end=end
-            )
-            periods = list(grouped.get(stock_id) or [])
+            periods = cls._load_st_period_rows(stock_id, start=start, end=end)
             segments = []
             for row in periods:
                 seg_start = Utils.date.normalize_str(str(row.get("start_date") or "")) or ""
@@ -603,27 +593,12 @@ class WorkbenchStockDetail:
             q_end = date_to_quarter(end)
             if not q_start or not q_end:
                 return None
-            # 略放宽季度窗，避免公告日滞后丢首尾
-            rows = list(
-                dm.stock.corporate_finance.load_trend(
-                    stock_id,
-                    q_start,
-                    q_end,
-                    indicators=[
-                        "ann_date",
-                        "quarter",
-                        "roe",
-                        "eps",
-                        "gross_profit_margin",
-                        "or_yoy",
-                        "netprofit_yoy",
-                        "pe_ttm",
-                    ],
-                )
-                or []
-            )
+            rows = cls._load_finance_quarterly_rows(stock_id)
             events = []
             for row in rows:
+                quarter = str(row.get("quarter") or "").strip()
+                if quarter and (quarter < q_start or quarter > q_end):
+                    continue
                 ann = Utils.date.normalize_str(str(row.get("ann_date") or "")) or ""
                 if not ann or ann < start or ann > end:
                     continue
@@ -631,7 +606,7 @@ class WorkbenchStockDetail:
                     {
                         "date": ann,
                         "label": "财报",
-                        "quarter": str(row.get("quarter") or "").strip(),
+                        "quarter": quarter,
                         "snapshot": {
                             "roe": cls._float_or_none(row.get("roe")),
                             "eps": cls._float_or_none(row.get("eps")),
@@ -658,7 +633,6 @@ class WorkbenchStockDetail:
     @classmethod
     def _layer_macro_step(
         cls,
-        dm: DataManager,
         *,
         data_key: str,
         start: str,
@@ -669,10 +643,14 @@ class WorkbenchStockDetail:
             return None
         q_start = date_to_quarter(start)
         q_end = date_to_quarter(end)
-        rows = list(dm.macro.load_gdp(start_quarter=q_start or None, end_quarter=q_end or None) or [])
+        rows = cls._load_macro_gdp_rows()
         points = []
         for row in rows:
             quarter = str(row.get("quarter") or "").strip()
+            if q_start and quarter and quarter < q_start:
+                continue
+            if q_end and quarter and quarter > q_end:
+                continue
             date = quarter_to_end_date(quarter)
             value = cls._float_or_none(row.get("gdp_yoy"))
             if not date or value is None:
@@ -1063,7 +1041,13 @@ class WorkbenchStockDetail:
 
                 log_degraded("report.stockDetail.displayName.entityList", exc, stock_id)
         try:
-            rec = DataManager().service.stock.list.load_single(stock_id)
+            contract = ContractIssuer.issue(
+                DATA_KEY.STOCK_LIST,
+                runtime={"stock_id": stock_id},
+                fill_in_data=True,
+            )
+            rows = contract.get_data() if contract.is_loaded else None
+            rec = rows[0] if isinstance(rows, list) and rows else None
             if isinstance(rec, dict):
                 nm = str(rec.get("name") or "").strip()
                 if nm:
@@ -1084,6 +1068,90 @@ class WorkbenchStockDetail:
             if key:
                 out[key] = row
         return out
+
+    @staticmethod
+    def _kline_data_key(term: str) -> str:
+        t = str(term or "daily").strip().lower()
+        if t == "weekly":
+            return DATA_KEY.STOCK_KLINE_WEEKLY
+        if t == "monthly":
+            return DATA_KEY.STOCK_KLINE_MONTHLY
+        return DATA_KEY.STOCK_KLINE_DAILY
+
+    @classmethod
+    def _load_kline_contract_rows(
+        cls,
+        stock_id: str,
+        *,
+        start: str,
+        end: str,
+        term: str,
+    ) -> List[Dict[str, Any]]:
+        sid = str(stock_id or "").strip()
+        if not sid:
+            return []
+        runtime: Dict[str, Any] = {
+            "entity_ids": [sid],
+            "term": str(term or "daily"),
+            "start": str(start).strip(),
+            "end": str(end).strip(),
+        }
+        contract = ContractIssuer.issue(
+            cls._kline_data_key(term),
+            entity_ids=[sid],
+            runtime=runtime,
+            fill_in_data=True,
+        )
+        data = contract.get_data() if contract.is_loaded else None
+        if isinstance(data, dict):
+            rows = data.get(sid) or []
+            return list(rows) if isinstance(rows, list) else []
+        if isinstance(data, list):
+            return list(data)
+        return []
+
+    @classmethod
+    def _load_st_period_rows(
+        cls, stock_id: str, *, start: str, end: str
+    ) -> List[Dict[str, Any]]:
+        sid = str(stock_id or "").strip()
+        if not sid:
+            return []
+        contract = ContractIssuer.issue(
+            DATA_KEY.STOCK_ST_PERIODS,
+            entity_ids=[sid],
+            runtime={"start": start, "end": end},
+            fill_in_data=True,
+        )
+        data = contract.get_data() if contract.is_loaded else None
+        if isinstance(data, dict):
+            rows = data.get(sid) or []
+            return list(rows) if isinstance(rows, list) else []
+        return []
+
+    @classmethod
+    def _load_finance_quarterly_rows(cls, stock_id: str) -> List[Dict[str, Any]]:
+        sid = str(stock_id or "").strip()
+        if not sid:
+            return []
+        contract = ContractIssuer.issue(
+            DATA_KEY.STOCK_FINANCE_QUARTERLY,
+            entity_ids=[sid],
+            fill_in_data=True,
+        )
+        data = contract.get_data() if contract.is_loaded else None
+        if isinstance(data, dict):
+            rows = data.get(sid) or []
+            return list(rows) if isinstance(rows, list) else []
+        if isinstance(data, list):
+            return list(data)
+        return []
+
+    @classmethod
+    def _load_macro_gdp_rows(cls) -> List[Dict[str, Any]]:
+        contract = ContractIssuer.issue(DATA_KEY.MACRO_GDP, fill_in_data=True)
+        data = contract.get_data() if contract.is_loaded else None
+        return list(data) if isinstance(data, list) else []
 
     @classmethod
     def _api_candle_row(cls, row: Dict[str, Any]) -> Optional[Dict[str, Any]]:

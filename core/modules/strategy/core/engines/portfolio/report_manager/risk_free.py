@@ -63,26 +63,32 @@ def overnight_daily_rf(
 
 
 def load_overnight_shibor(start_date: str = "", end_date: str = "") -> Dict[str, float]:
-    """读 ``sys_data_shibor.one_night``。失败返回空 dict。"""
+    """读 ``macro.shibor`` 的 ``one_night``。失败返回空 dict。"""
     start = _norm_date(start_date)
     end = _norm_date(end_date)
     try:
-        from core.modules.data_manager import DataManager
+        from core.modules.data_contract import ContractIssuer
+        from core.modules.data_contract.contracts import DATA_KEY
 
-        rows = DataManager().macro.load_shibor(start or None, end or None)
+        contract = ContractIssuer.issue(DATA_KEY.MACRO_SHIBOR, fill_in_data=True)
+        rows = contract.get_data() if contract.is_loaded else None
     except Exception:
-        logger.warning("读 sys_data_shibor 失败，夏普按 rf=0", exc_info=True)
+        logger.warning("读 macro.shibor 失败，夏普按 rf=0", exc_info=True)
         return {}
     out: Dict[str, float] = {}
     for row in rows or []:
         if not isinstance(row, dict):
             continue
         day = _norm_date(row.get("date"))
+        if start and day and day < start:
+            continue
+        if end and day and day > end:
+            continue
         pct = _positive_pct(row.get("one_night"))
         if day and pct is not None:
             out[day] = pct
     if not out:
-        logger.warning("sys_data_shibor 无隔夜数据 %s..%s，夏普按 rf=0", start, end)
+        logger.warning("macro.shibor 无隔夜数据 %s..%s，夏普按 rf=0", start, end)
     return out
 
 

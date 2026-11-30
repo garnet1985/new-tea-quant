@@ -1,6 +1,6 @@
 # PostProcess（`modules.post_process`）
 
-**模块：** `modules.post_process` · **版本：** `0.3.3`
+**模块：** `modules.post_process` · **版本：** `0.3.4`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -16,11 +16,13 @@
 ## 模块依赖
 
 - `infra.project_context`：定位 userspace 下的后处理配置目录
+- （可选）`modules.ntq_external`：`ntq_email` 目录摘要懒加载 `POLICY_TEXT`；无官网层时仍可跑
 
 ## 设计初衷
 
 - **要解决的问题：** 扫描结果怎么分发不该写死在策略里。Strategy 只管产机会，后处理怎么搞由用户自己配。
-- **明确不做：** 后处理的 Adapter 是无序集合，不是流水线；不做 Adapter 之间的数据拼接（各 Adapter 独立跑）。
+- **明确不做：** Adapter **不是**改写 `ScanSessionReport` 的流水线；协议始终同一份。
+- **可做：** 经 `depends_on` 把上游 Adapter 的 **return** 注入下游（调度拓扑，非协议拼接）。
 
 ## 相关文档
 

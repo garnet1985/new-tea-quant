@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Callable, Dict, Mapping, Optional, Type
+from typing import Callable, Mapping, Optional, Type
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
@@ -87,6 +87,3 @@ def ensure_zip_payload(
         )
         raise error_cls(msg)
 
-
-def default_user_agent(name: str) -> Dict[str, str]:
-    return {"User-Agent": name}

@@ -6,6 +6,10 @@
 - AsOfSlice / JobBundleLoader: tag / BE 数据装载协作面（勿 deep-import）
   边界: 仅类型与协作类导出；编排实现仍在 core/
   进度落盘：跨模块用 ``infra.progress.Progress.channel``，不经本 contracts
+
+注意：``StrategyInfo`` 此处是 **hook 上下文**里的轻量身份（key/path），
+与 discovery 层 ``discovered_strategy.StrategyInfo``（目录元数据）同名不同型；
+目录查询请用 ``Strategy.find`` / ``list_strategy_infos``，勿混用。
 """
 
 from __future__ import annotations

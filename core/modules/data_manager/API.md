@@ -42,6 +42,13 @@
 - **状态：** `beta`
 - **描述：** 已发现并注册的逻辑表名（排序）。CLI：`python cli.py list tables`
 
+### rediscover_tables
+
+`DataManager().rediscover_tables() -> None`
+
+- **状态：** `beta`
+- **描述：** 重新扫描 `core/tables` 与 `userspace/extensions/tables` 并刷新 `_table_cache`。跨模块（如 data_source 加载 schema）请用本方法，勿调用 `_discover_tables`
+
 ### get_table / register_table
 
 - **状态：** `beta`

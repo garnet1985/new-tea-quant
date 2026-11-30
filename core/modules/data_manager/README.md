@@ -18,7 +18,7 @@
 
 - `infra.cmd_layout`：终端展示
 - `infra.db`：底层数据库操作
-- `infra.discovery`：自动发现数据服务实现
+- `infra.discovery`：发现并注册 `core/tables` / userspace 表的 `schema.py` / `model.py`
 - `infra.project_context`：路径与配置
 - `infra.utils`：通用工具
 

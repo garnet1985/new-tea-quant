@@ -166,7 +166,7 @@ def test_run_callbacks_forward_on_receive_task_result() -> None:
 
 
 def test_timeline_worker_execute_wires_on_tick() -> None:
-    from core.modules.backtest_engine.core.timeline.timeline import TimelineWorkerExecute
+    from core.modules.backtest_engine.contracts import TimelineWorkerExecute
 
     worker = TimelineWorkerExecute()
     assert worker.callbacks.on_tick is None

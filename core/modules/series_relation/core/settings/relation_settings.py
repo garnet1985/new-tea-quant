@@ -9,6 +9,7 @@ from core.modules.series_relation.core.constants import (
     MAX_SERIES,
     NORMALIZE_MODES,
     SOURCE_DATA_KEY,
+    SERIES_SOURCES,
     SOURCE_STRATEGY_SIM,
     STRATEGY_SIM_LAYER_METRICS,
     TRANSFORM_MODES,
@@ -51,6 +52,11 @@ def validate_settings(
             errors.append(f"series[{index}] 必须是 dict")
             continue
         source = _infer_source(item)
+        if source not in SERIES_SOURCES:
+            errors.append(
+                f"series[{index}] source 非法: {source!r}（允许 {sorted(SERIES_SOURCES)}）"
+            )
+            continue
         if source == SOURCE_STRATEGY_SIM:
             row, row_errors = _normalize_strategy_sim(index, item, seen)
         else:

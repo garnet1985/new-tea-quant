@@ -15,6 +15,7 @@ changelog:
     changes:
       - 新增根目录 data_contract.py 作为 Facade 入口；ARCHITECTURE 补架构图 Mermaid
       - 删除 SystemDataKeys 遗留校验；收敛 ContractIssuer 冗余 docstring
+      - discover 贯通 user_space_path；实例 discovery 同步类缓存；SYS_DATA_KEY.all_keys 改 introspection
   - version: "0.4.3"
     changes:
       - 申万行业数据键：sw.industry、sw.industry.list、stock.sw_industry、sw.industry.kline.daily

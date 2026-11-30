@@ -10,7 +10,7 @@
 
 快速开始见 [QUICKSTART.md](./QUICKSTART.md)。术语见 [glossary.yaml](./glossary.yaml)。架构见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。
 
-**公开约定：** 包根仅导出 `DataSourceManager`；`BaseProvider` / `BaseHandler` / `ApiJob` / `ApiJobBundle` 从 [`contracts.py`](./contracts.py) 导入。
+**公开约定：** 包根仅导出 `DataSourceManager`；扩展类型从 [`contracts.py`](./contracts.py) 导入。Userspace 子类化 **`DataSourceHooks`**（框架再包成引擎内部 `BaseHandler`）；高级管线可直接用 `BaseHandler` / `map_columns`。
 
 ---
 
@@ -138,11 +138,12 @@ mgr.renew(table_name="stock_klines", force=True)
 | 符号 | 说明 |
 |------|------|
 | `BaseProvider` | 外部 API Provider 基类 |
-| `BaseHandler` | 数据源 Handler 基类 |
-| `DataSourceHooks` | Handler 生命周期钩子基类（userspace 子类化） |
+| `DataSourceHooks` | **Userspace 扩展面**：生命周期钩子基类（mapping 中登记的类须是其子类） |
+| `BaseHandler` | **引擎内部** Handler；测试 / 高级自定义管线可用；日常扩展勿直接子类化 |
 | `ApiJob` / `ApiJobBundle` | 抓取 job 契约 |
 | `DataSourceConfig` / `ApiConfig` | handler config 契约 |
 | `NormalizationHelper` | handler 规范化工具模块（`apply_field_mapping` / `result_to_records` 等） |
+| `map_columns` | DataFrame 列映射（crawl handlers 等勿深导入 `service.pipeline`） |
 | `UpdateMode` | renew 模式枚举 |
 | `ProviderError` | Provider 调用统一异常（`BaseProvider.handle_error`） |
 

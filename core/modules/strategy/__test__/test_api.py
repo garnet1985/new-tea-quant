@@ -75,6 +75,15 @@ class TestStrategyApi(unittest.TestCase):
             "scaffold_from_template",
             "apply_settings_patch",
             "validate_artifact",
+            "get_pipeline_progress",
+            "get_scan_progress",
+            "seed_pipeline_progress",
+            "seed_scan_progress",
+            "bind_pipeline_progress",
+            "load_hooks_class",
+            "fetch_workbench_latest",
+            "fetch_workbench_by_version",
+            "probe_attribute_status",
         ):
             self.assertTrue(callable(getattr(Strategy, name)), name)
         self.assertFalse(hasattr(Strategy, "set_simulation_version_pinned"))

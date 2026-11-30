@@ -120,12 +120,12 @@ def model_only_router(provider_id: str) -> RouterFn:
     """live 对照：纯模型输出（无正则加严/回退），失败记 ``__fail__``。"""
 
     def _predict(text: str) -> Route:
-        from core.modules.agent.core.code.navigator.router import _route_from_kinds
+        from core.modules.agent.core.code.navigator.router import route_from_kinds
 
         kinds = classify_route(text, provider_id=provider_id)
         if not kinds:
             return Route(kind="__fail__", queue=("__fail__",))
-        return _route_from_kinds(kinds)
+        return route_from_kinds(kinds)
 
     return _predict
 

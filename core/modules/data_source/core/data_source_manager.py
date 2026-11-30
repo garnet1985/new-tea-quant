@@ -217,13 +217,6 @@ class DataSourceManager:
             handler_instances, mappings, force=force, progress_id=progress_id
         )
 
-    @staticmethod
-    def list_enabled_source_keys() -> List[str]:
-        """返回 mapping 中已启用的 data source key 列表。"""
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        mapping = DataSourceManagerHelper.discover_mappings(mapping_path)
-        return sorted(HandlerMapping(data_sources=mapping).get_enabled().keys())
-
     def _clear_force_refresh_caches(
         self,
         sources: Optional[Sequence[str]],
@@ -448,7 +441,7 @@ class DataSourceManager:
             data_manager = self._ensure_data_manager()
             model = data_manager.get_table(table_name)
             if not model:
-                data_manager._discover_tables()
+                data_manager.rediscover_tables()
                 model = data_manager.get_table(table_name)
             if not model:
                 logger.warning(f"表 '{table_name}' 未注册，无法加载 schema")

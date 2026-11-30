@@ -23,18 +23,27 @@
 
 ---
 
-## DEC-01：包根仅导出 ContractIssuer
+## DEC-01：包根仅导出 ContractIssuer；类型走 contracts
 
-**是什么：** 模块唯一公开入口是 `ContractIssuer`，内部 loader / contract 子类不导出。
+**是什么：** 包根 `__init__` 只导出 `ContractIssuer`。跨模块类型与基类（`DATA_KEY`、`BaseDataContractLoader`、`ContractType` 等）从根目录 `contracts.py` 导入——userspace / agent 脚手架可继承基类，**禁止**深导入 `core.data_contracts.*` / `core.discovery.*`。
 
 **为什么选它：**
 
-- 单一门面收敛调用面
-- 内部实现可自由演进，不破坏外部调用
+- 单一运行时门面 + 明确契约包，调用面仍收敛
+- userspace 扩展需要合法基类，不能假装「基类永不导出」
 
 **放弃了什么：**
 
-- **导出 BaseDataContractLoader 等基类：** 供用户扩展 — 基类属于契约包内部，用户扩展通过 userspace 契约目录而非 import 基类
+- **包根再导出基类：** 与「只认 ContractIssuer」冲突
+- **深导入内部 loader 子类：** 破坏边界
+
+---
+
+## DEC-06：discover 贯通 user_space_path 并同步类缓存
+
+- **采用：** `_load_user_data_keys` / `_discover_user_declarations` 使用传入根路径；实例 `discover()` 结束写回 `_declarations_cache`。
+- **理由：** `reload(user_space_path=…)` 与 API 一致；避免 `issue`/`is_global`（类缓存）与 `get_declaration`（实例）分叉。
+- **影响：** 本分支版本已为 `0.4.4`，不另升号。
 
 ---
 

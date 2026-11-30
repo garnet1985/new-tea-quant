@@ -61,7 +61,7 @@ flowchart LR
 
 | 依赖 | 用途 |
 |------|------|
-| `modules.data_manager` | `data_key` 声明与序列读取 |
+| `modules.data_contract` | `data_key` 声明与 `ContractIssuer` 序列读取 |
 | `modules.data_contract` | 声明查找 |
 | `modules.strategy` | 回测产物的净值与价格累计 |
 | `infra.project_context` / `infra.discovery` | 输出目录与发现 |

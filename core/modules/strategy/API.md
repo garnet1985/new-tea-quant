@@ -12,6 +12,8 @@
 
 **公开约定：** 包根仅导出 `Strategy`；hooks / 枚举 / 共享数据类从 [`contracts.py`](./contracts.py) 导入。
 
+**身份参数：** Facade 上优先写 `key_or_id`（= 磁盘 `meta.key` / 相对路径 = 进度字段 `strategy_key`）。BFF 路由历史名 `strategy_name` 取值相同，不另做兼容别名。
+
 ---
 
 ## Strategy
@@ -89,7 +91,7 @@
 ### find / get_strategy_info
 
 `Strategy.find(key_or_id: str, *, enabled_only: bool = False) -> dict | None`  
-`Strategy.get_strategy_info(strategy_name: str, *, strategies_root: str | None = None) -> dict | None`
+`Strategy.get_strategy_info(key_or_id: str, *, strategies_root: str | None = None) -> dict | None`
 
 - **状态：** `beta`
 - **描述：** 按 `meta.key` 或相对路径查找元数据；不存在返回 `None`。`get_strategy_info` 等价于 `find(..., enabled_only=False)`（含 `relative_path` / `unique_relative_path` / `key` / `is_enabled` / `display_name` / `folder` / `settings`）

@@ -738,13 +738,16 @@ class Strategy:
 
     @staticmethod
     def get_strategy_info(
-        strategy_name: str,
+        key_or_id: str,
         *,
         strategies_root: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
-        """返回策略元数据（认 key / 相对路径）；不存在时返回 None。"""
+        """返回策略元数据（认 key / 相对路径）；不存在时返回 None。
+
+        与 ``find(..., enabled_only=False)`` 相同；身份参数统一为 ``key_or_id``。
+        """
         _ = strategies_root
-        return Strategy.find(strategy_name, enabled_only=False)
+        return Strategy.find(key_or_id, enabled_only=False)
 
     @staticmethod
     def resolve(key_or_id: str) -> str:

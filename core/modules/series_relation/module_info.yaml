@@ -7,7 +7,6 @@ description: "序列关系：多条 time series 并置比较（对齐呈现 + �
 site_title: "序列数据关系模块 (Series Relation)"
 site_display_title: "在不同时序数据中找关系 - Series Relation 模块"
 dependencies:
-  - modules.data_manager
   - modules.data_contract
   - modules.strategy
   - infra.project_context

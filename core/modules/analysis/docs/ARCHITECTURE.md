@@ -43,13 +43,15 @@ flowchart TB
 
 ## 数据流
 
-无内置读盘。典型路径：analyzer 从已解析的行向量调用 `quantile_buckets` / `spearman_correlation` 等 → 得到 `status` + 载荷 → analyzer 写入 report 节。
+无内置读盘。典型路径：analyzer 从已解析的行向量调用 `Analysis.Classical.*` / `Analysis.ML.*` → 得到 `status` + 载荷 → analyzer 写入 report 节。
+
+**现状：** 战役归因管线已落地；生产侧目前主要经 `coerce_float` 接本模块，其余原语已实现、待 attribute 步逐步接线。
 
 ---
 
 ## 依赖（结论）
 
-- 运行时：`numpy`、`pandas`（classical）；ML 子集另需 `xgboost`（及可选 `shap`），缺则 `skipped`
+- 运行时：`numpy`（classical；部分路径可选 `scipy`）；ML 子集另需 `xgboost`（及可选 `shap`），缺则 `skipped`
 - NTQ 模块依赖：无
 
 ---

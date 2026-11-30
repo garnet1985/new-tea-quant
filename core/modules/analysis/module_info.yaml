@@ -12,6 +12,7 @@ changelog:
     changes:
       - 对齐 API.md / ARCHITECTURE / USER_GUIDE 与现行 Classical·ML namespace
       - 包根仅导出 Analysis（经 Analysis.Classical / Analysis.ML 访问原语）
+      - 去掉 ml_appendix_skip / ColumnProfiler 门面暴露；校验抽 validation；文档去 pandas/stub 漂移
   - version: "0.1.0"
     changes:
       - 建立空模块骨架（Facade / 文档 / 公开 API 契约测）

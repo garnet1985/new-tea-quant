@@ -58,13 +58,17 @@ class TestDataSourceApi(unittest.TestCase):
             BaseHandler,
             BaseProvider,
             DataSourceConfig,
+            DataSourceHooks,
             NormalizationHelper,
             ProviderError,
             UpdateMode,
+            map_columns,
         )
 
         self.assertTrue(issubclass(BaseHandler, object))
         self.assertTrue(issubclass(BaseProvider, object))
+        self.assertTrue(issubclass(DataSourceHooks, object))
+        self.assertTrue(callable(map_columns))
         self.assertTrue(ApiJob is not None)
         self.assertTrue(ApiJobBundle is not None)
         self.assertTrue(DataSourceConfig is not None)
@@ -126,20 +130,6 @@ class TestDataSourceApi(unittest.TestCase):
                 with patch.object(mgr, "_discover_config", return_value=cfg):
                     rows = mgr.list_renew_targets()
         self.assertEqual(rows, [{"source": "stock_klines", "table": "sys_data_stock_klines"}])
-
-    def test_contracts_symbols(self):
-        from core.modules.data_source.contracts import (
-            ApiJob,
-            ApiJobBundle,
-            BaseHandler,
-            BaseProvider,
-        )
-
-        self.assertIsNotNone(BaseProvider)
-        self.assertIsNotNone(BaseHandler)
-        self.assertIsNotNone(ApiJob)
-        self.assertIsNotNone(ApiJobBundle)
-
 
 if __name__ == "__main__":
     unittest.main()

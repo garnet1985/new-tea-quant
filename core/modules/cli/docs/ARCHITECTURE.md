@@ -38,15 +38,14 @@ core/modules/cli/
 ├── glossary.yaml
 ├── module_info.yaml
 ├── user/                  # 用户 CLI 实现（非公开 import）
-│   ├── scripts/           # 用户命令实现（薄壳；脚手架走 Strategy/Tag Facade）
-│   └── __test__/          # user abbrev / parser unit
+│   ├── handlers.py / main.py / list_catalog.py …
+│   └── __test__/
 ├── dev/                   # 开发 CLI 实现（非公开 import）
-│   └── __test__/          # dev abbrev / parser unit
-├── shared/                # 共用 argv 脚手架实现
+│   ├── scripts/           # py311 / pack / temp_cleanup …
+│   └── __test__/
+├── shared/                # 共用 argv 脚手架
 ├── __test__/              # 公开 API（test_api.py）
 └── docs/
-    ├── ARCHITECTURE.md
-    └── DECISIONS.md
 ```
 
 仓库根：`cli.py` → `Cli.user`；`devcli.py` → `Cli.dev`。

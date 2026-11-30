@@ -52,3 +52,12 @@ terms:
     in_code: "contracts.LotSizeResolved；rules.resolve_lot_size(...)"
     aliases: []
     avoid: []
+
+  pnl_polarity:
+    definition: |
+      UI 盈亏颜色方向。cn=红赚绿亏（A 股习惯）；intl=绿赚红亏。
+      MarketBaseRules.pnl_polarity() 读 settings.ui.pnl_polarity，缺省按 profile。
+    in_code: "rules.pnl_polarity()"
+    aliases:
+      - "盈亏色"
+    avoid: []

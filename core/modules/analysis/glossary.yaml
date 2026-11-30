@@ -2,7 +2,7 @@
 # Version: 0.1.1
 # Compatible-Core: >=0.5.0
 #
-# 目的：解释本模块代码中会出现的英文概念。当前为骨架：词条先固定边界，方法未定时不假装已有术语。
+# 目的：解释本模块代码中会出现的英文概念。
 # 策略战役归因编排在 modules.strategy.engines.analyzer；全市场因子研究属未建的 factor 模块。
 
 terms:
@@ -42,9 +42,10 @@ terms:
 
   attribution:
     definition: |
-      解释 outputs 与 inputs 关系的活动。本模块目标职责；具体方法仍待决。
-      IC / 滚动回测 / 因子挖掘属 factor 议题；策略侧 sea/spa/soa 战役在 strategy.analyzer。
-    in_code: "规划中的 attribution API"
+      解释 outputs 与 inputs 关系的活动。产品叙事仍待决（DEC-03…05）；
+      本模块提供 Classical/ML 数字原语，编排在 strategy.analyzer。
+      IC / 滚动回测 / 因子挖掘属 factor 议题。
+    in_code: "Analysis.Classical.* / Analysis.ML.*；战役编排在 strategy.analyzer"
     aliases:
       - "归因"
     avoid:

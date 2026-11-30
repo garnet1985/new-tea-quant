@@ -1,7 +1,7 @@
-"""生产默认地址常量。
+"""生产默认地址：只再导出 ``site_target`` 运行时函数与 ``DEFAULT_BASE_URL``。
 
-运行时一律用 ``site_target.base_url()``（及由其派生的函数）。
-这里的常量只表示未改配置时的远端默认值。
+改官网根地址 / 派生路径请改 ``site_target.py``（或 membership / env 覆盖），
+勿在此再堆静态 path 字面量。
 """
 
 from .site_target import (
@@ -21,43 +21,12 @@ from .site_target import (
     trace_url,
 )
 
+# 文档/测试可读的「未覆盖时」默认根；运行时仍用 base_url()。
 OFFICIAL_BASE_URL = DEFAULT_BASE_URL
-MEMBER_PROFILE_URL = f"{OFFICIAL_BASE_URL}/api/v1/ntq-member/profile"
-INSTALL_DEMO_URL = f"{OFFICIAL_BASE_URL}/api/v1/ntq-data/install/demo"
-INSTALL_DEMO_META_URL = f"{OFFICIAL_BASE_URL}/api/v1/ntq-data/install/demo/meta"
-AI_BASE_URL = f"{OFFICIAL_BASE_URL}/api/v1/ntq-ai"
-FEEDBACK_URL = f"{OFFICIAL_BASE_URL}/api/v1/feedback"
-TRACE_URL = f"{OFFICIAL_BASE_URL}/api/v1/traces"
-CONTACT_URL = f"{OFFICIAL_BASE_URL}/zh-hans/contact?from=ntq_app"
-DOCS_URL = f"{OFFICIAL_BASE_URL}/zh-hans/docs"
-DISCLAIMER_URL = f"{OFFICIAL_BASE_URL}/zh-hans/disclaimer"
-LICENSE_URL = f"{OFFICIAL_BASE_URL}/zh-hans/ntq-license"
-REGISTER_URL = f"{OFFICIAL_BASE_URL}/zh-hans/user/register"
-DOC_STRATEGY_URL = f"{OFFICIAL_BASE_URL}/zh-hans/using-strategy-example"
-DOC_OPPORTUNITIES_URL = f"{OFFICIAL_BASE_URL}/zh-hans/using-strategy-to-find-opportunities"
-DOC_TAG_URL = f"{OFFICIAL_BASE_URL}/zh-hans/using-tag-example"
-DOC_DATASOURCE_URL = f"{OFFICIAL_BASE_URL}/zh-hans/using-datasource-example"
-DOC_CONTRACT_URL = f"{OFFICIAL_BASE_URL}/zh-hans/using-data-contract-example"
 
 __all__ = [
     "OFFICIAL_BASE_URL",
     "DEFAULT_BASE_URL",
-    "MEMBER_PROFILE_URL",
-    "INSTALL_DEMO_URL",
-    "INSTALL_DEMO_META_URL",
-    "AI_BASE_URL",
-    "FEEDBACK_URL",
-    "TRACE_URL",
-    "CONTACT_URL",
-    "DOCS_URL",
-    "DISCLAIMER_URL",
-    "LICENSE_URL",
-    "REGISTER_URL",
-    "DOC_STRATEGY_URL",
-    "DOC_OPPORTUNITIES_URL",
-    "DOC_TAG_URL",
-    "DOC_DATASOURCE_URL",
-    "DOC_CONTRACT_URL",
     "base_url",
     "ai_base_url",
     "member_profile_url",

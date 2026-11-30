@@ -66,33 +66,13 @@ class SYS_DATA_KEY:
     
     @classmethod
     def all_keys(cls) -> list:
-        """返回所有系统 key（字符串列表）。"""
-        return [
-            cls.STOCK_LIST,
-            cls.STOCK_KLINE_DAILY,
-            cls.STOCK_KLINE_WEEKLY,
-            cls.STOCK_KLINE_MONTHLY,
-            cls.STOCK_FINANCE_QUARTERLY,
-            cls.STOCK_INDICATORS_DAILY,
-            cls.STOCK_ADJ_FACTOR_EVENTLOG,
-            cls.STOCK_MONEYFLOW_DAILY,
-            cls.STOCK_ST_PERIODS,
-            cls.STOCK_SW_INDUSTRY,
-            cls.SW_INDUSTRY,
-            cls.SW_INDUSTRY_LIST,
-            cls.SW_INDUSTRY_KLINE_DAILY,
-            cls.INDEX_LIST,
-            cls.INDEX_KLINE_DAILY,
-            cls.INDEX_WEIGHT_DAILY,
-            cls.TRADE_CALENDAR,
-            cls.MACRO_GDP,
-            cls.MACRO_CPI,
-            cls.MACRO_PPI,
-            cls.MACRO_PMI,
-            cls.MACRO_LPR,
-            cls.MACRO_SHIBOR,
-            cls.MACRO_MONEY_SUPPLY,
-            cls.TAG,
-        ]
+        """返回所有系统 key（字符串列表；自类属性 introspection，避免双写）。"""
+        keys: list[str] = []
+        for name, value in vars(cls).items():
+            if name.startswith("_") or name == "all_keys":
+                continue
+            if isinstance(value, str):
+                keys.append(value)
+        return keys
 
 __all__ = ['SYS_DATA_KEY']

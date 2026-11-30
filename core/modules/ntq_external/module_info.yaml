@@ -12,6 +12,7 @@ dependencies:
   - infra.trace
   - infra.ai
   - infra.utils
+  - infra.setup
 changelog:
   - version: "0.2.1"
     changes:
@@ -20,6 +21,8 @@ changelog:
       - ai 包导出 fetch_member_usage
       - install_demo / install_member 共用 install_http（原子写、HTTPS 拉取、zip/sha）
       - install_http 原子写改走 Utils.io.atomic_write_bytes
+      - conf/endpoints 去掉静态 path 双写；install_member 改走 Setup.runtime / contracts
+      - 声明依赖 infra.setup
   - version: "0.2.0"
     changes:
       - member_channel.complete：官网会员补全（经 AiChannel.complete_http）

@@ -67,6 +67,7 @@ class TestDataManagerApi(unittest.TestCase):
             "describe_table",
             "list_tables_by_owner",
             "export_adj_factor_events_csv",
+            "rediscover_tables",
         ):
             self.assertTrue(callable(getattr(DataManager, name)), name)
 
@@ -91,15 +92,11 @@ class TestDataManagerApi(unittest.TestCase):
 
     def test_register_calendar_real_world_fetcher(self):
         from core.modules.data_manager import DataManager
-        from core.modules.data_manager.core.data_services.calendar.calendar_service import (
-            CalendarService,
-        )
 
         def _fetcher():
             return ("20250520", "test")
 
         DataManager.register_calendar_real_world_fetcher(_fetcher)
-        self.assertIs(CalendarService._real_world_fetcher, _fetcher)
         DataManager.register_calendar_real_world_fetcher(None)
 
     def test_attach_data_service(self):

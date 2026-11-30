@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.error import HTTPError
 
-from core.infra.setup.core.steps.import_data.data_packages import (
-    MEMBER_MANIFEST_NAME,
-    member_parts_complete,
-)
+from core.infra.setup import Setup
+from core.infra.setup.contracts import MEMBER_MANIFEST_NAME
+
+member_parts_complete = Setup.runtime.member_parts_complete
 from core.modules.ntq_external.conf.site_target import (
     install_member_meta_url,
     install_member_part_url,

@@ -92,26 +92,32 @@ flowchart TB
 
 ## 数据流（若有）
 
-```text
-用户话 + providerId
-  → resolve_provider
-  → ask：navigator.route
-  → work：guider / worker（读 content/ → ask → decision → use_tool）× 0…N
-  → present?：命中 PRESENTATION_SCENARIOS 则结论+模版再 complete(intent=present)；否则透传
+```mermaid
+flowchart LR
+  In[用户话 + providerId] --> RP[resolve_provider]
+  RP --> Nav[navigator.route]
+  Nav --> Work[guider / worker 循环]
+  Work -->|读 content + ask + use_tool| Work
+  Work --> Present{命中 present scenario?}
+  Present -->|是| Fmt[模版 + complete intent=present]
+  Present -->|否| Pass[透传结论]
+  Fmt --> Out[Agent.run 结果]
+  Pass --> Out
 ```
 
-`Agent.run` 返回里的 `handoff` / `mode`：`mode` 仅为 UI 兼容简写（`work`⇔进过执行者），**不是**远端 `ntq.phase`。
+`Agent.run` 返回里的 `handoff` / `mode`：`mode` 仅为 UI 简写（`work`⇔进过执行者），**不是**远端 `ntq.phase`。
 
 ---
 
 ## 依赖（结论）
 
-- `infra.project_context`
-- `infra.ai`
-- `ntq_external`（仅 Provider=`ntq`）
+- `infra.project_context` / `infra.discovery` / `infra.ai`
+- `modules.ntq_external`（仅 Provider=`ntq`）
+- 工具薄封装还声明依赖：`strategy` / `tag` / `data_manager` / `data_source` / `data_contract` / `series_relation` / `post_process`（经各 Facade，不深导入）
 
 ## 相关文档
 
 - [用户指南](./USER_GUIDE.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)
+- [决策](./DECISIONS.md)

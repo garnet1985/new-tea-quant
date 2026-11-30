@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from core.modules.backtest_engine.core.shared.modes import BacktestMode
+from core.modules.backtest_engine.contracts import BacktestMode
 from core.modules.backtest_engine.core.shared.progress import (
     RunPhase,
     RunProgressReporter,

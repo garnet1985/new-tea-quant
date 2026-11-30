@@ -37,7 +37,7 @@ class MarketRulesProxy:
 
     def _ensure(self, profile_id: str) -> MarketBaseRules:
         if profile_id not in MARKET_RULES_REGISTRY:
-            raise ValueError(f"Market profile '{profile_id}' not available")
+            raise ValueError(f"Unknown market profile: {profile_id}")
         if profile_id not in self._instances:
             self._instances[profile_id] = create_market_rules(profile_id)
         return self._instances[profile_id]
@@ -57,8 +57,8 @@ class MarketRulesProxy:
         return self._ensure(profile_id)
 
     def list_available(self) -> List[str]:
-        """列出所有可用市场 ID。"""
-        return get_available_markets()
+        """列出所有可用市场 ID（同 ``available_ids``；跨模块优先类方法）。"""
+        return self.available_ids()
 
     def is_available(self, profile_id: str) -> bool:
         return profile_id in MARKET_RULES_REGISTRY

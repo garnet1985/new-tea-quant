@@ -72,6 +72,16 @@ class TestMarketProfileApi(unittest.TestCase):
         self.assertTrue(MarketBaseRules is not None)
         self.assertTrue(LotSizeResolved is not None)
 
+    def test_pnl_polarity_and_no_limit_markets(self) -> None:
+        cn = MarketRulesProxy.for_market("china_a_stock")
+        us = MarketRulesProxy.for_market("us_stock")
+        self.assertEqual(cn.pnl_polarity(), "cn")
+        self.assertEqual(us.pnl_polarity(), "intl")
+        self.assertTrue(us.is_within_price_limit(999.0, 10.0))
+        self.assertTrue(us.is_within_price_limit_for_stock(0.01, 10.0, "AAPL"))
+        self.assertTrue(us.is_valid_quantity(1))
+        self.assertEqual(us.floor_quantity(5), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

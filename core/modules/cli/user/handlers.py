@@ -34,13 +34,6 @@ class UserHandlers:
         return text or None
 
     @staticmethod
-    def parse_strategy_version_spec(raw: object) -> tuple[str, int]:
-        """``rsi_v1:3`` / ``demo/foo:v3`` → (策略, version int)。按最后一个冒号切开。"""
-        from core.modules.strategy import Strategy
-
-        return Strategy.parse_version_spec(raw)
-
-    @staticmethod
     def run_app_update() -> int:
         from core.infra.project_context import ProjectContext
 
@@ -697,7 +690,7 @@ class UserHandlers:
         from core.modules.strategy import Strategy
 
         try:
-            spec, sid = UserHandlers.parse_strategy_version_spec(
+            spec, sid = Strategy.parse_version_spec(
                 getattr(args, "strategy", None)
             )
         except ValueError as exc:
@@ -992,6 +985,7 @@ class UserHandlers:
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
 
+    @staticmethod
     def _run_series_relation(args: argparse.Namespace) -> None:
         from core.modules.series_relation import SeriesRelation
 

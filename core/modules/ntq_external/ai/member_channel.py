@@ -138,9 +138,6 @@ def fetch_member_quota() -> Optional[dict]:
             "currency": str(data.get("currency") or "猫粮"),
             "models": models,
             "usage": usage,
-            "remaining": round(balance, 2),
-            "limit": max(round(balance, 2), 1),
-            "used": 0,
         }
     return None
 

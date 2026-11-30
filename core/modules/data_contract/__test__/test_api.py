@@ -13,6 +13,7 @@ from core.modules.data_contract.contracts import (
     BaseTimeSeriesContract,
     ContractScope,
     DATA_KEY,
+    SYS_DATA_KEY,
 )
 
 
@@ -75,3 +76,14 @@ class TestContractIssuerIssue:
         assert path is not None
         assert path.name == "data_keys.py"
         assert path.is_file()
+
+    def test_sys_data_key_all_keys_matches_attrs(self):
+        keys = SYS_DATA_KEY.all_keys()
+        assert DATA_KEY.STOCK_LIST in keys
+        assert DATA_KEY.TAG in keys
+        assert len(keys) == len(set(keys))
+        for name, value in vars(DATA_KEY).items():
+            if name.startswith("_"):
+                continue
+            if isinstance(value, str):
+                assert value in keys

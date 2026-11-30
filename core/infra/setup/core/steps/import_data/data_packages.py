@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 from core.infra.project_context.contracts import DATA_PACKAGE_KINDS
+from core.infra.setup.contracts import MEMBER_MANIFEST_NAME
 from core.infra.setup.core.shared.size_format import format_size_label
 
 # 与官网 / 导出约定一致；各类型独立目录，避免混包。
@@ -22,9 +23,6 @@ PACKAGE_META_BY_KIND = {
     "member": "data_member.meta.json",
     "full": "data_full.meta.json",
 }
-
-# 会员分卷 manifest（本地齐套判定；下载实现可在官网层）。
-MEMBER_MANIFEST_NAME = "data_member_3y.manifest.json"
 
 
 def normalize_package_kind(kind: str = "demo") -> str:

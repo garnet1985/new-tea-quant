@@ -627,7 +627,7 @@ function AssistantChatDock() {
                 )
                   ? '进行中…'
                   : selectedId === 'ntq' && ntqQuota
-                    ? `${Number(ntqQuota.balance ?? ntqQuota.remaining).toFixed(2)} ${ntqQuota.currency || '猫粮'}`
+                    ? `${Number(ntqQuota.balance).toFixed(2)} ${ntqQuota.currency || '猫粮'}`
                     : ''}
               </span>
               <div className="ntq-assistant-dock__actions-end">

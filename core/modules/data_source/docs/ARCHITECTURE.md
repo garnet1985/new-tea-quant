@@ -12,7 +12,7 @@
 ```text
 modules.data_source/
 ├── __init__.py                 # 仅 DataSourceManager
-├── contracts.py                # BaseProvider / BaseHandler / ApiJob*
+├── contracts.py                # BaseProvider / DataSourceHooks / ApiJob* / map_columns
 ├── core/
 │   ├── data_source_manager.py  # Facade 实现
 │   ├── execution_scheduler.py
@@ -41,20 +41,28 @@ flowchart TB
   M[DataSourceManager.execute]
   MAP[mapping DATA_SOURCES]
   CFG[handlers/.../settings.py]
-  H[BaseHandler 实例列表]
+  HK[DataSourceHooks 子类]
+  H[BaseHandler 包装]
   S[DataSourceExecutionScheduler.run]
+  P[pipeline / persistence]
+  DM[DataManager]
   M --> MAP
   M --> CFG
-  M --> H
+  M --> HK
+  HK --> H
   H --> S
+  S --> P
+  P --> DM
 ```
+
+**Userspace 双包：** 官网续传（Desktop 默认，`ntq`）与中转站 crawl（`crawl_handlers.zip`）共用本模块；边界见 DEC-08。
 
 ---
 
 ## 职责与边界（结论）
 
 **In scope：** 配置发现、handler/provider 生命周期、调度与持久化钩子  
-**Out of scope：** `DataKey` 契约（`data_contract`）；实盘下单；样本股票宇宙（`DataManager.sample_universe`）
+**Out of scope：** `DataKey` 契约（`data_contract`）；实盘下单；样本股票宇宙（`DataManager.sample_universe`）；Drupal 站点业务（`ntq_external`）
 
 ---
 

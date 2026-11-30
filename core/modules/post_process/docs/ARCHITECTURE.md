@@ -1,6 +1,6 @@
 # Post Process — 架构
 
-**模块：** `modules.post_process` · **版本：** `0.3.3`
+**模块：** `modules.post_process` · **版本：** `0.3.4`
 
 **最低支持核心版本：** `>=0.5.0`
 

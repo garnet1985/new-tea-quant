@@ -61,7 +61,7 @@
 `proxy.get_market_id() -> str`
 
 - **状态：** `beta`
-- **描述：** 可用市场列表、是否存在、当前市场 ID
+- **描述：** `list_available` 与类方法 `available_ids` 相同（跨模块优先 `available_ids`）；另：是否存在、当前市场 ID
 
 ---
 
@@ -71,8 +71,11 @@
 
 | 方法 | 说明 |
 |------|------|
+| `name` / `description` / `profile_id` | 元数据属性 |
+| `pnl_polarity()` | UI 盈亏色：`cn` 红赚绿亏；`intl` 绿赚红亏（读 `settings.ui`，缺省按市场） |
 | `get_limit_ratio()` / `get_limit_ratio_for_stock(stock_id, status_tags=None)` | 默认 / 按票涨跌幅比例 |
 | `compute_limit_prices(prev_close)` / `compute_limit_prices_for_stock(...)` | 涨跌停价 |
+| `is_within_price_limit` / `is_within_price_limit_for_stock` | 是否在涨跌幅内（`ratio <= 0` 恒 True） |
 | `is_at_limit_up` / `is_at_limit_down` | 贴涨停 / 贴跌停 |
 | `get_min_lot` / `resolve_lot_size` / `floor_quantity_for_stock` | 买入整手 |
 | `is_valid_sell_quantity_for_stock` / `floor_sell_quantity_for_stock` | 卖出申报（整手 + 零股一次清完） |

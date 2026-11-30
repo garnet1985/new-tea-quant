@@ -13,6 +13,7 @@ from core.infra.setup.contracts import (
     CliInstallScope,
     InstallEntry,
     InstallProfileName,
+    MEMBER_MANIFEST_NAME,
 )
 
 
@@ -21,6 +22,7 @@ class TypesNamespace:
     CliInstallScope = CliInstallScope
     InstallEntry = InstallEntry
     AppEntry = AppEntry
+    MEMBER_MANIFEST_NAME = MEMBER_MANIFEST_NAME
 
 
 class EnvNamespace:
@@ -165,6 +167,15 @@ class RuntimeNamespace:
         from core.infra.setup.core.shared.package_fetch import set_package_fetcher
 
         set_package_fetcher(fetcher)
+
+    @staticmethod
+    def member_parts_complete(dest_dir, meta=None) -> bool:
+        """会员分卷是否已齐套（跨模块请用本方法，勿深导入 ``data_packages``）。"""
+        from core.infra.setup.core.steps.import_data.data_packages import (
+            member_parts_complete as _complete,
+        )
+
+        return _complete(dest_dir, meta)
 
     @staticmethod
     def import_data_pack(

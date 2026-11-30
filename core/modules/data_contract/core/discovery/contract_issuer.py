@@ -52,8 +52,11 @@ class ContractIssuer:
         if user_space_path:
             self._discover_user_declarations(user_space_path, is_customized=True)
 
+        # 实例 discovery 写回类缓存，避免 issue/is_global 与 get_declaration 分叉
+        type(self)._declarations_cache = dict(self._declarations)
+        type(self)._discovered = True
         logger.info(f"Discovery 完成：发现 {len(self._declarations)} 个有效 Declaration")
-        
+
     def _load_data_keys(self, user_space_path: Optional[Path] = None) -> None:
         """加载并合并 data_keys（系统 + 用户）。
         
@@ -96,16 +99,17 @@ class ContractIssuer:
         """加载用户 data_keys.py 文件（USER_DATA_KEY类）。
 
         Args:
-            user_space_path: 保留参数（与 discover 签名对齐）；实际路径取自 ProjectContext。
+            user_space_path: userspace ``data_contracts`` 根；缺省则 ``ProjectContext.path.get_data_contract_root()``。
 
         Returns:
             用户 DATA_KEYS 列表（从USER_DATA_KEY类提取）
-            
-        使用ProjectContext API避免硬编码路径错误。
         """
-        _ = user_space_path
-        # 使用ProjectContext API获取路径（避免硬编码）
-        user_data_keys_file = ProjectContext.path.get_data_contract_root() / "data_keys.py"
+        root = (
+            Path(user_space_path)
+            if user_space_path is not None
+            else ProjectContext.path.get_data_contract_root()
+        )
+        user_data_keys_file = root / "data_keys.py"
         
         if not user_data_keys_file.exists():
             logger.debug(f"用户 data_keys.py 不存在：{user_data_keys_file}")
@@ -180,12 +184,9 @@ class ContractIssuer:
         Args:
             user_space_path: 用户空间路径（如 userspace/data_contracts/）
             is_customized: 是否为用户自定义（系统=False，用户=True）
-            
-        使用ProjectContext API避免硬编码路径错误。
         """
-        # 使用ProjectContext API获取路径（避免硬编码）
-        user_contract_root = ProjectContext.path.get_data_contract_root()
-        
+        user_contract_root = Path(user_space_path)
+
         if not user_contract_root.exists():
             logger.warning(f"用户contract目录不存在：{user_contract_root}")
             return
@@ -504,27 +505,7 @@ class ContractIssuer:
         if key not in self._declarations:
             raise KeyError(f"Contract {key} 不存在")
 
-        declaration = self._declarations[key]
-        
-        # 使用 contract_class（如果指定）或根据 type 选择基类
-        meta = declaration.get("meta", {})
-        contract_class = meta.get("contract_class")
-        
-        # 如果用户没有指定 contract_class，根据 type 选择基类
-        if contract_class is None:
-            contract_type = meta.get("type", "time_series")
-            if contract_type == "time_series":
-                contract_class = BaseTimeSeriesContract
-            else:
-                contract_class = BaseNonTimeSeriesContract
-        
-        # 创建 Contract
-        contract = contract_class(declaration)
-        
-        # 设置 is_customized（从 declaration 顶层读取）
-        contract.is_customized = declaration.get("_is_customized", False)
-        
-        return contract
+        return self._create_contract_from_declaration_static(self._declarations[key])
 
     def get_declaration(self, key: str) -> Dict[str, Any]:
         """根据 key 获取 declaration 字典。

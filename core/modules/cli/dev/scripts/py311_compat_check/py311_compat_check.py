@@ -133,14 +133,8 @@ def iter_scan_paths() -> Iterator[Path]:
 def collect_py311_compat_issues(
     *,
     paths: Optional[Iterable[Path]] = None,
-    use_py311_compile: bool = True,
 ) -> List[CompatIssue]:
-    """收集所有兼容性问题；不修改源码。
-
-    ``use_py311_compile`` 保留兼容旧调用方；同解释器下 ``ast.parse`` 已覆盖
-    原先逐文件 ``py_compile`` 子进程的语法检查，故该参数不再触发额外编译。
-    """
-    del use_py311_compile  # 见 docstring：避免 2000+ 次子进程启动
+    """收集所有兼容性问题；不修改源码（同解释器 ``ast.parse``）。"""
     py_paths = list(paths) if paths is not None else list(iter_scan_paths())
     all_issues: List[CompatIssue] = []
 
@@ -162,7 +156,7 @@ def collect_py311_compat_issues(
     return sorted(all_issues, key=lambda i: (i.path.as_posix(), i.line, i.rule))
 
 
-def run_py311_compat_check(*, use_py311_compile: bool = True) -> int:
+def run_py311_compat_check() -> int:
     """打印报告；有发现问题时返回 1。"""
     print("\n[检查] Python 3.11 语法（仅报告，不自动修改）…", flush=True)
     if sys.version_info < (3, 11):
@@ -173,10 +167,7 @@ def run_py311_compat_check(*, use_py311_compile: bool = True) -> int:
         return 1
     t0 = time.perf_counter()
     py_paths = list(iter_scan_paths())
-    issues = collect_py311_compat_issues(
-        paths=py_paths,
-        use_py311_compile=use_py311_compile,
-    )
+    issues = collect_py311_compat_issues(paths=py_paths)
     elapsed = time.perf_counter() - t0
     print(
         f"  已用 {sys.executable} AST 扫描 {len(py_paths)} 个 .py（{elapsed:.1f}s）",
@@ -204,14 +195,11 @@ def run_py311_compat_check(*, use_py311_compile: bool = True) -> int:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Python 3.11 兼容性扫描（只读）")
-    parser.add_argument(
-        "--no-py311-compile",
-        action="store_true",
-        help="兼容旧开关；现已始终只用 AST，不再起 py_compile 子进程",
+    argparse.ArgumentParser(description="Python 3.11 兼容性扫描（只读）").parse_args(
+        list(argv) if argv is not None else None
     )
-    args = parser.parse_args(list(argv) if argv is not None else None)
-    return run_py311_compat_check(use_py311_compile=not args.no_py311_compile)
+    return run_py311_compat_check()
+
 
 
 if __name__ == "__main__":

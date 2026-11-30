@@ -130,6 +130,11 @@ class PostProcess:
         return PostProcessorLoader.load(key)
 
     @staticmethod
+    def resolve_post_processor_path(key: str):
+        """解析 PostProcessor 声明文件路径（扁平 json 或目录内 json）；不存在则 None。"""
+        return PostProcessorLoader.resolve_path(key)
+
+    @staticmethod
     def summarize_post_processor(key: str) -> Optional[Dict[str, Any]]:
         """PostProcessor 摘要（adapters、拓扑序、校验、dry_run 汇总）。"""
         return summarize_post_processor(key)

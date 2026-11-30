@@ -23,7 +23,7 @@
 
 | 模式 | 并行模型 | 何时选用 |
 |------|----------|----------|
-| entity_based | ProcessPoolExecutor，每 batch 调 `execute_fn` | entity 间无 slice 内 cross-entity 编排 |
+| entity_based | ProcessPoolExecutor；内置 `TimelineWorkerExecute` + `RunCallbacks` | entity 间无 slice 内 cross-entity 编排 |
 | slice_based | 按日历片从 DB 分次装载 + reader/compute 预读管道 | 全截面数据可能大于可用内存 |
 
 slice_based 的权威算法独立成 [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_ALGORITHM.md)（硬约束，见下文 DEC-03）。要点（细节以该文为准）：
@@ -38,7 +38,7 @@ slice_based 的权威算法独立成 [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_AL
 ### 其余选型主线
 
 - **Facade + contracts 边界**：根目录 `BacktestEngine` 为唯一调度入口；跨模块类型从 `contracts.py` 导入；不 export planner/executor（见 DEC-01、DEC-02）。
-- **业务提供 execute_fn，engine 提供 probe**：同一 `execute_fn` 用于 probe 试跑与正式执行；无独立 ProbeRegistry（见 DEC-04）。
+- **引擎内置 worker + RunCallbacks，共用 probe**：业务挂在 `RunCallbacks`；引擎组装 `TimelineWorkerExecute` / `SliceWorkerExecute`；probe 与正式跑同一套回调（见 DEC-04）。
 - **Job 契约：id + payload**：所有 job 为 `{"id": str, "payload": dict}`；`BacktestJob.validate_many(..., mode=...)` 在 run 前 fail-fast（见 DEC-05）。
 - **performance 配置边界**：engine 提供 base defaults，应用模块维护 `settings/dispatch.yaml`；engine 不读 global `worker.json` dispatch 段；用户 settings 禁止 `performance` 字段（见 DEC-06）。
 - **RunCallbacks 聚合钩子**：`run(..., callbacks=RunCallbacks(...))`；不在 `run` 签名上平铺 `on_*`（见 DEC-07）。
@@ -94,18 +94,19 @@ slice_based 的权威算法独立成 [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_AL
 
 ---
 
-## DEC-04：业务提供 execute_fn，engine 提供 probe
+## DEC-04：引擎内置 worker；业务经 RunCallbacks；probe 共用
 
-**是什么：** 同一 `execute_fn` 用于 probe 试跑与正式执行；无独立 ProbeRegistry。
+**是什么：** Facade **不接受**外部 `execute_fn=`。业务逻辑经 `RunCallbacks`（`on_tick` / `on_task_*` / `load_per_entity_window` 等）注入；引擎组装 `TimelineWorkerExecute` / `SliceWorkerExecute`。探针与正式执行走同一套回调面，无独立 ProbeRegistry。
 
 **为什么选它：**
 
-- 探针与正式执行共用同一份业务逻辑，避免"探针行为与正式行为不一致"
-- 减少概念数量——调用方只写一个函数
+- 探针与正式执行共用同一份业务逻辑，避免行为分叉
+- 调用方只写回调，不拼 worker；与 [API.md](../API.md) 一致
 
 **放弃了什么：**
 
-- **独立 ProbeRegistry：** 探针可注册独立轻量实现 — 探针与正式行为可能分叉，结果不可信
+- **对外 `execute_fn=`：** 调用方自带 worker 入口 — 易与内置进度/探针脱节
+- **独立 ProbeRegistry：** 探针可注册轻量实现 — 与正式行为可能分叉
 
 ---
 

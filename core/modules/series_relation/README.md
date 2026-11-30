@@ -19,7 +19,6 @@
 - `infra.discovery`：自动发现数据源
 - `infra.project_context`：路径与配置
 - `modules.data_contract`：声明式取数据
-- `modules.data_manager`：底层数据读取
 - `modules.strategy`：取回测产物（组合净值等）
 
 ## 设计初衷

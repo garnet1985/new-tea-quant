@@ -45,7 +45,7 @@ def route(
 
     kinds = classify_route(raw, provider_id=pid)
     if kinds:
-        return _route_from_kinds(_escalate_queue(raw, kinds))
+        return route_from_kinds(_escalate_queue(raw, kinds))
     return regex_route(raw)
 
 
@@ -54,10 +54,11 @@ def regex_route(text: str) -> Route:
     raw = str(text or "").strip()
     if not raw:
         return Route("guide")
-    return _route_from_kinds(_detect_regex_kinds(raw))
+    return route_from_kinds(_detect_regex_kinds(raw))
 
 
-def _route_from_kinds(kinds: List[str]) -> Route:
+def route_from_kinds(kinds: List[str]) -> Route:
+    """由 kind 列表生成有序 ``Route``（evaluate harness 可直调）。"""
     ordered = sort_pipeline(kinds) or ["guide"]
     return Route(kind=ordered[0], queue=tuple(ordered))
 

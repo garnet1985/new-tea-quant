@@ -14,13 +14,15 @@
 ```text
 数据契约 → 策略 hooks → 三层模拟 → 落盘报告
                               ↓
-                         （本模块，未实现）
+              strategy analyzer（读产物 / 编排 / 文案）
+                              ↓
+              modules.analysis（Classical / ML 数字原语）
                               ↓
                       解释：inputs 与 outputs 的关系
 ```
 
-strategy 的 report 回答「结果长什么样」。本模块要回答「这份结果，和这次用到的输入有多大关系」。  
-`modules.strategy` 不再提供 analyze API。
+strategy 的 report 回答「结果长什么样」。本模块只提供统计/ML 数字；编排与文案在 `strategy/engines/analyzer`。  
+产品口径（认哪些 inputs、是否分三层）见 [DECISIONS.md](./DECISIONS.md) DEC-03…05（仍待决）。
 
 ---
 

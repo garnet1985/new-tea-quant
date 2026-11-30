@@ -17,16 +17,6 @@ class JobFailurePhase(str, Enum):
     REPORT = "report"
 
 
-class JobStatus(str, Enum):
-    """任务执行结果状态（strategy 层 aggregate / progress 使用）。"""
-
-    PENDING = "pending"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-
-
 @dataclass(frozen=True)
 class Job:
     """调度提交单元：job_id + payload（业务自定 shape）。"""
@@ -109,16 +99,6 @@ class JobReport:
 
 
 @dataclass
-class JobResult:
-    """BacktestEngine run 汇总后的单 job 结果（供 strategy aggregate 使用）。"""
-
-    job_id: str
-    status: JobStatus
-    result: Any = None
-    error: Optional[str] = None
-
-
-@dataclass
 class RunProgress:
     """主进程侧已完成 task 计数快照（传给 on_receive_task_result）。"""
 
@@ -137,12 +117,10 @@ class JobFailure:
 
 __all__ = [
     "JobFailurePhase",
-    "JobStatus",
     "Job",
     "RunCallbacks",
     "JobContext",
     "JobReport",
-    "JobResult",
     "RunProgress",
     "JobFailure",
     "ExecuteFn",

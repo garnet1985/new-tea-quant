@@ -127,18 +127,6 @@ class MarketBaseRules(ABC):
         """市场描述"""
         return self._description
 
-    def get_name(self) -> str:
-        """获取市场名称"""
-        return self._name
-
-    def get_description(self) -> str:
-        """获取市场描述"""
-        return self._description
-
-    def get_profile_id(self) -> str:
-        """获取市场配置ID"""
-        return self.profile_id
-
     def pnl_polarity(self) -> str:
         """UI 盈亏色方向：``cn`` 红赚绿亏；``intl`` 绿赚红亏。"""
         ui = self.settings.get("ui") if isinstance(self.settings, dict) else None
@@ -175,14 +163,25 @@ class MarketBaseRules(ABC):
         return AmplitudeLimitService.compute_limit_prices(prev_close, ratio, self._price_decimals)
 
     def is_within_price_limit(self, current_price: float, prev_close: float) -> bool:
-        """判断价格是否在涨跌幅范围内（使用默认规则）"""
+        """判断价格是否在涨跌幅范围内（使用默认规则）。
+
+        ``default_ratio <= 0``（无涨跌幅市场）恒为 True。
+        """
+        if float(self._default_ratio or 0.0) <= 0:
+            return True
         limit_up, limit_down = self.compute_limit_prices(prev_close)
         return AmplitudeLimitService.is_within_limit(current_price, limit_up, limit_down)
 
     def is_within_price_limit_for_stock(
         self, current_price: float, prev_close: float, stock_id: str, status_tags: Optional[Sequence[str]] = None
     ) -> bool:
-        """判断特定股票的价格是否在涨跌幅范围内。子类可覆盖实现特殊逻辑。"""
+        """判断特定股票的价格是否在涨跌幅范围内。
+
+        解析后的涨跌幅比例 ``<= 0`` 时恒为 True。
+        """
+        ratio = self.get_limit_ratio_for_stock(stock_id, status_tags)
+        if float(ratio or 0.0) <= 0:
+            return True
         limit_up, limit_down = self.compute_limit_prices_for_stock(prev_close, stock_id, status_tags)
         return AmplitudeLimitService.is_within_limit(current_price, limit_up, limit_down)
 

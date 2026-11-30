@@ -13,11 +13,8 @@
 - list: 股票列表服务（load_single / load(period_*|as_of_date|…) / load_by_* / filter_ids / load_all）
 - st: ST/*ST 风险警示时段（is_on / load_overlapping）
 - query_status_by_ids: 批量某日状态（st / star_st / delisted）
-- kline: K线数据服务（data_mgr.stock.kline.load_qfq()）
-- tags: 标签数据服务（data_mgr.stock.tags.load_scenario()）
-- corporate_finance: 财务数据服务（data_mgr.stock.corporate_finance.load()）
-- indicators: 日频估值指标（data_mgr.stock.indicators.load_range()）
-- moneyflow: 日频个股资金流向（data_mgr.stock.moneyflow.load_range()）
+- kline: K线（``data_mgr.stock.kline.load`` / ``load_raw``）
+- tags / corporate_finance / indicators / moneyflow / st：见各子服务
 
 使用示例：
     # 单个股票信息
@@ -107,7 +104,7 @@ class StockService(BaseDataService):
         - 退市：``delist_date`` 已生效（``date >= delist_date``）；与风控强平同口径
         - 返回每个 id 的标签列表（可为空）；未知 id 也占位为 ``[]``
         """
-        from core.modules.data_manager import DataManager
+        from core.modules.data_manager.contracts import normalize_delist_date
         from core.tables.stock.stock_st_periods.st_period_rules import (
             TAG_DELISTED,
             active_status_tags,
@@ -138,7 +135,7 @@ class StockService(BaseDataService):
             sid = str(row.get("id") or "").strip()
             if not sid or sid not in out:
                 continue
-            delist = DataManager.normalize_delist_date(row.get("delist_date"))
+            delist = normalize_delist_date(row.get("delist_date"))
             if delist and day >= delist and TAG_DELISTED not in out[sid]:
                 out[sid] = list(out[sid]) + [TAG_DELISTED]
         return out

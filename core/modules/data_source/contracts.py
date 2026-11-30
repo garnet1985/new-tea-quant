@@ -12,6 +12,7 @@ from core.modules.data_source.core.enums import UpdateMode
 from core.modules.data_source.core.service.normalization import (
     normalization_helper as NormalizationHelper,
 )
+from core.modules.data_source.core.service.pipeline.frame_mapping import map_columns
 
 __all__ = [
     "ApiConfig",
@@ -24,4 +25,5 @@ __all__ = [
     "NormalizationHelper",
     "ProviderError",
     "UpdateMode",
+    "map_columns",
 ]

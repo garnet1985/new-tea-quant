@@ -20,10 +20,6 @@ class SysTagDefinitionModel(DbBaseModel):
     def __init__(self, db=None):
         super().__init__(_schema["name"], db)
 
-    def load_by_scenario(self, scenario_id: int) -> List[Dict[str, Any]]:
-        """兼容旧接口：按 scenario_id 加载全部定义"""
-        return self.load("scenario_id = %s", (scenario_id,))
-
     def save_records(self, records: List[Dict[str, Any]]) -> int:
         """批量 upsert，按主键 id 去重（由同步脚本使用）"""
         return self.upsert_many(records, unique_keys=["id"])

@@ -1,5 +1,5 @@
 """
-data_pmi 表结构定义（Python，变量名 schema）
+sys_data_pmi 表结构定义（Python，变量名 schema）
 
 采购经理人指数（原 price_indexes 拆分），月度，YYYYMM。
 主键 date nullable=false；其余 nullable=true。

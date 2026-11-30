@@ -1,5 +1,5 @@
 """
-data_corporate_finance 表结构定义（Python，变量名 schema）
+sys_data_corporate_finance 表结构定义（Python，变量名 schema）
 
 企业财务数据。主键 id/quarter nullable=false；其余 nullable=true。
 """

@@ -20,7 +20,7 @@ changelog:
       - 补齐 module_info 元数据，与核心 0.4.1 对齐
   - version: "0.4.0"
     changes:
-      - (破坏性) sys_data_stock_klines / sys_stock_index_klines：highest/lowest 重命名为 high/low
+      - (破坏性) sys_data_stock_klines / sys_data_index_klines：highest/lowest 重命名为 high/low
       - 新增加stock_moneyflow表
   - version: "0.3.0"
     changes:

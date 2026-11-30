@@ -37,3 +37,11 @@
 ## 领域子目录
 
 按 stock / industry / macro / calendar / index / tag / system 组织；**仅为浏览**，存储路由以 `storage_domain` 为准（见 [glossary.yaml](./glossary.yaml)）。
+
+## 批准的跨模块深导入（例外）
+
+日常请用 `DataManager.get_table`。下列纯逻辑文件允许被其它模块直接 import（无 Facade）：
+
+| 路径 | 用途 |
+|------|------|
+| `core.tables.stock.stock_st_periods.st_period_rules` | ST 时段规则（回测 / BFF / data_contract 等） |

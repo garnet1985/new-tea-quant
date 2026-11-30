@@ -13,7 +13,7 @@
 **负责**
 
 - 声明所有内置 `sys_*` 表的字段、索引、`storage_domain`、`update_key`
-- 提供各表 `DbBaseModel` 子类及必要的领域读写方法（如 adj_factor CSV 导入）
+- 提供各表 `DbBaseModel` 子类及必要的领域读写方法（如 adj_factor 事件查询 / CSV **导出**；冷启动导入走 renew/setup，不经 Model 编排）
 
 **不负责**
 

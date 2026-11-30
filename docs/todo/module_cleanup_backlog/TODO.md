@@ -118,14 +118,13 @@
 
 ### data_manager · tables 测试深导入 `KlineService`
 
-- **现象：** `core/tables/.../test_adj_factor_decimal_consume.py` 直连服务类。
-- **方向：** 经 `DataManager().stock.kline` 或 contracts。
-- **状态：** [ ]
+- **已修：** tables 侧只留 Model 测；KlineService qfq 单测迁入 `data_manager/.../test_kline_load_output.py`。
+- **状态：** [x]
 
 ### data_manager · 表名 SSOT / god services / 边界
 
-- **已修：** `BaseTableNames` 并入 contracts；indicators/moneyflow 抽 `DateRangedTableService`；文档去「预留 Repository」；公开 `rediscover_tables`（data_source 改走门面）。
-- **P2：** 扩表名枚举或与 `core/tables` 校验；拆 kline/tag/list；tables Model 勿依赖 `DataManager.sample_universe`。
+- **已修：** `BaseTableNames` 并入 contracts；indicators/moneyflow 抽 `DateRangedTableService`；文档去「预留 Repository」；公开 `rediscover_tables`（data_source 改走门面）；tables 删 `import_from_csv`（不再依赖 `sample_universe`）。
+- **P2：** 扩表名枚举或与 `core/tables` 校验；拆 kline/tag/list。
 - **状态：** [ ]
 
 ---
@@ -209,9 +208,10 @@
 
 ### tables
 
+- **已修（本轮）：** schema/model 头对齐 `sys_*`；删 `load_by_scenario` / `import_from_csv`；changelog `sys_data_index_klines`；API 列出 `st_period_rules` 例外深导入。
 - 无 Facade/`contracts`（按发现设计可接受）；缺可选 QUICKSTART / DECISIONS / CONCEPTS。
-- 部分 `schema.py` **文件头**仍写旧逻辑名，body 已是 `sys_*`。
-- `module_info.dependencies` 空但运行依赖 `infra.db` / `utils`。
+- `module_info.dependencies` 空但运行依赖 `infra.db` / `utils`（可文档化或声明）。
+- **P2：** adj_factor god model；macro model 八份相似。
 - **状态：** [ ]
 
 ### modules.data_contract

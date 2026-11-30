@@ -148,6 +148,84 @@ class TestKlineLoadOutput(unittest.TestCase):
         self.assertTrue(ctx["use_global_offset"])
         self.assertAlmostEqual(ctx["global_offset"], -0.05, places=4)
 
+    def test_global_offset_on_latest_event_day(self):
+        events = [
+            {
+                "id": "000001.SZ",
+                "event_date": "20250105",
+                "factor": 2.0,
+                "qfq_anchor": 5.0,
+                "raw_anchor": 10.0,
+            }
+        ]
+        ctx = KlineService._resolve_global_qfq_context(events, factor_latest=2.0)
+        qfq = KlineService._qfq_price_global_offset(
+            10.0,
+            factor_eff=2.0,
+            factor_latest=2.0,
+            global_offset=ctx["global_offset"],
+        )
+        self.assertAlmostEqual(qfq, 5.0, places=6)
+
+    def test_global_offset_ignores_segment_qfq_diff(self):
+        kline = {
+            "id": "000001.SZ",
+            "open": 10.0,
+            "close": 10.0,
+            "high": 10.5,
+            "low": 9.5,
+            "pre_close": 9.8,
+        }
+        events = [
+            {
+                "id": "000001.SZ",
+                "event_date": "20250105",
+                "factor": 2.0,
+                "qfq_anchor": 5.0,
+                "raw_anchor": 10.0,
+                "qfq_diff": 99.0,
+            }
+        ]
+        ctx = KlineService._resolve_global_qfq_context(events, factor_latest=2.0)
+        info = {"event": events[0], "qfq_diff": 99.0}
+        KlineService._apply_qfq_from_event_info(
+            KlineService,
+            kline,
+            info,
+            factor_latest=2.0,
+            global_qfq_context=ctx,
+        )
+        self.assertAlmostEqual(kline["close"], 5.0)
+
+    def test_apply_qfq_diff_fallback_only_without_anchors(self):
+        kline = {
+            "id": "000001.SZ",
+            "close": 10.0,
+            "open": 10.0,
+            "high": 10.0,
+            "low": 10.0,
+            "pre_close": 10.0,
+        }
+        info = {
+            "event": {
+                "id": "000001.SZ",
+                "event_date": "20250105",
+                "factor": 2.0,
+                "qfq_anchor": None,
+                "raw_anchor": None,
+                "qfq_diff": 1.5,
+            },
+            "qfq_diff": 1.5,
+        }
+        KlineService._apply_qfq_from_event_info(
+            KlineService,
+            kline,
+            info,
+            factor_latest=2.0,
+            global_qfq_context={"use_global_offset": False, "global_offset": 0.0},
+        )
+        self.assertAlmostEqual(kline["close"], 11.5)
+
     def test_001227_ex_date_window_not_inflated(self):
         """兰州银行除权前不应再出现 ~2.70 的系统性偏高。"""
         dm = DataManager()

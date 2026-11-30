@@ -27,6 +27,9 @@ changelog:
   - version: "0.12.3"
     changes:
       - "0.x 清理：去掉 post_process / overall_report 旧形状兼容；扫描进度落盘字段统一 strategy_key"
+      - "workbench_ui_flags 上门面；BFF 不再继承 core WorkbenchSnapshots（本分支不升号）"
+      - "归因落盘文件名 / 模板路径进 contracts；load_attribution_report 上门面（本分支不升号）"
+      - "Lifecycle / EnumResult / PriceInvestmentRow / GoalAchievementRow 进 contracts（本分支不升号）"
   - version: "0.12.2"
     changes:
       - "Facade 增加进度轮询/登记（get/seed/bind pipeline & scan）与 load_hooks_class，供 agent 等跨模块调用"

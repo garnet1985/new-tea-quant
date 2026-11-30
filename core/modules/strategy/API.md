@@ -188,17 +188,19 @@
 `Strategy.fetch_workbench_latest(strategy_name) -> dict | None`  
 `Strategy.fetch_workbench_by_version(strategy_name, version: int) -> dict | None`  
 `Strategy.list_workbench_versions(strategy_name, *, limit=10) -> list[dict]`  
-`Strategy.parse_workbench_version_id(version_id) -> int | None`
+`Strategy.parse_workbench_version_id(version_id) -> int | None`  
+`Strategy.workbench_ui_flags(strategy_name, row) -> dict[str, bool]`
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** 工作台磁盘 snapshot 读模型（registry / settings 层 / step 槽位）。BFF 可在返回后再 hydrate `result_report` UI metrics；勿 deep-import `VersionMetaStore` 拼 UI 行
+- **描述：** 工作台磁盘 snapshot 读模型（registry / settings 层 / step 槽位）。BFF 经门面读取后再 hydrate `result_report` UI metrics；勿 deep-import `WorkbenchSnapshots` / `VersionMetaStore`
 
 ### resolve_default_enabled_key / parse_version_spec / probe_attribute_status / verify_settings_restore_fingerprint / clear_all_simulation_results / export_package_zip
 
 `Strategy.resolve_default_enabled_key(explicit=None) -> dict`  
 `Strategy.parse_version_spec(raw) -> (name, version_int)`  
 `Strategy.probe_attribute_status(strategy_name, norm_step) -> dict`  
+`Strategy.load_attribution_report(*, strategy_name, normalized_step, group_id) -> dict`  
 `Strategy.verify_settings_restore_fingerprint(name, version, settings_snapshot) -> str | None`  
 `Strategy.clear_all_simulation_results() -> dict`  
 `Strategy.export_package_zip(key_or_name, *, scope="bundle") -> (bytes, filename)`  
@@ -256,8 +258,10 @@ Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUME
 | 符号 | 说明 |
 |------|------|
 | `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法专文（用户/AI）：[`ntq_wiki/know_how/use_strategy_hooks.md`](../agent/core/content/ntq_wiki/know_how/use_strategy_hooks.md)。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。`Series`/`Records`/`CalendarSlice`/`Opportunities` 快捷见该文 |
-| `Opportunity` / `Investment` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
+| `Opportunity` / `Investment` / `Lifecycle` / `EnumResult` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
+| `GoalAchievementRow` / `PriceInvestmentRow` | 价格层产物行（BFF stock_detail 等） |
 | `AsOfSlice` / `JobBundleLoader` | 跨模块协作面（tag / BE 数据装载） |
+| `ATTRIBUTION_*_FILE` / `ATTRIBUTION_EXAMPLE_PATH` | 归因落盘文件名与模板路径 |
 | （进度落盘） | 跨模块用 `infra.progress.Progress.channel`；strategy 内部 `ProgressRecorder` 不经 contracts |
 | `SimulateKind` / `WorkbenchStep` | 公开枚举 |
 

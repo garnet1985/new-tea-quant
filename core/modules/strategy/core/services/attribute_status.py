@@ -8,7 +8,11 @@ from typing import Any, Dict, Optional, Tuple
 
 from core.infra.project_context import ProjectContext
 from core.modules.strategy import Strategy
-from core.modules.strategy.contracts import WorkbenchStep
+from core.modules.strategy.contracts import (
+    ATTRIBUTION_EXAMPLE_PATH,
+    ATTRIBUTION_REPORT_FILE,
+    WorkbenchStep,
+)
 from core.modules.strategy.core.engines.analyzer.steps.campaign.config import (
     ATTRIBUTION_FILE_NAME,
     AttributionConfig,
@@ -19,9 +23,6 @@ from core.modules.strategy.core.engines.analyzer.steps.campaign.execute import (
 from core.modules.strategy.core.engines.analyzer.steps.campaign.persist import (
     AttributionGroupStore,
 )
-from core.modules.strategy.core.engines.analyzer.steps.campaign.persist.base import (
-    REPORT_FILE,
-)
 from core.modules.strategy.core.services.artifacts import ArtifactStore
 from core.modules.strategy.core.services.artifacts.version_meta import VersionMetaStore
 from core.modules.strategy.core.services.discovery import DiscoveryService
@@ -29,17 +30,15 @@ from core.modules.strategy.core.services.fingerprint import FingerprintCalculato
 
 logger = logging.getLogger(__name__)
 
-EXAMPLE_PATH = "userspace/strategies/_template/empty_strategy/attribution.py"
-
 _TOOLTIP_NEED_CONFIG = (
     "需要在策略目录配置 attribution.py 才能开始归因。"
-    f"可参考模板：{EXAMPLE_PATH}"
+    f"可参考模板：{ATTRIBUTION_EXAMPLE_PATH}"
 )
 _TOOLTIP_NEED_RUN = "请先完成本层回测。"
 _TOOLTIP_INVALID = (
     "attribution.py 存在但无法用于参数归因"
     "（需要本层 inputs / versions）。"
-    f"可参考模板：{EXAMPLE_PATH}"
+    f"可参考模板：{ATTRIBUTION_EXAMPLE_PATH}"
 )
 
 _TASK_BY_STEP = {
@@ -100,7 +99,7 @@ class AttributeStatus:
             "enabled": enabled,
             "reason": reason,
             "tooltip": tooltip,
-            "example_path": EXAMPLE_PATH,
+            "example_path": ATTRIBUTION_EXAMPLE_PATH,
             "has_primary": has_primary,
             "config_ok": config_ok,
             "last_group_id": last_group_id,
@@ -180,10 +179,10 @@ class AttributeStatus:
         task = _TASK_BY_STEP.get(norm_step)
         if not task:
             return None
-        report_path = Path(root) / group_id / task / REPORT_FILE
+        report_path = Path(root) / group_id / task / ATTRIBUTION_REPORT_FILE
         if not report_path.is_file():
             return None
         return group_id
 
 
-__all__ = ["AttributeStatus", "EXAMPLE_PATH"]
+__all__ = ["AttributeStatus"]

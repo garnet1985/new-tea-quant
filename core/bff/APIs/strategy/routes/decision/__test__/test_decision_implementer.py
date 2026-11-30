@@ -269,12 +269,10 @@ def test_get_report_loads_overall(mock_open, _resolve, tmp_path):
     engine.store = SimpleNamespace(session_dir=lambda _dm_id: session_dir)
     engine.finalize = MagicMock()
     mock_open.return_value = engine
-    loaded = MagicMock()
-    loaded.to_ui_dict.return_value = {"capitalMetrics": {"roi": 0.12}}
     impl = StrategyDecisionImplementer().lazy_load()
     with patch(
-        "core.modules.strategy.core.engines.portfolio.report_manager.overall_report.OverallReport.load",
-        return_value=loaded,
+        "core.modules.strategy.Strategy.load_overall_report_ui",
+        return_value={"capitalMetrics": {"roi": 0.12}},
     ), patch(
         "core.bff.APIs.strategy.helpers.portfolio_event_timeline.attach_portfolio_event_timeline",
         side_effect=lambda slot, _dirs: slot,

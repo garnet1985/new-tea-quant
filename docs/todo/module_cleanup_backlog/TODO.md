@@ -27,11 +27,6 @@
 
 ## P1 — 边界 / 穿透
 
-### bff · strategy helpers 仍穿透 `strategy.core.*`
-
-- **仍可查：** `workbench_snapshots` 仍继承 core 类；`stock_detail` god file；decision/attribution 部分 deep-import。
-- **状态：** [ ]
-
 ### ui · `fed/build` / import 进度轮询
 
 - **仍可查：** `fed/build` 仍入仓；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
@@ -63,6 +58,12 @@
 ---
 
 ## P2 — 结构 / 命名 / 门面位置
+
+### bff · `stock_detail.py` 体积
+
+- **现象：** ~1.2k 行（K 线 / markers / chart layers 同文件）；生产路径已不 deep-import `strategy.core`。
+- **方向：** 择机拆 chart/layers 助手。
+- **状态：** [ ]
 
 ### Facade 文件不在模块根（CORE 指标）
 
@@ -229,6 +230,10 @@
 | setup → data_manager 硬依赖 | DataSessionProvider 注入（setup DEC-07） |
 | project_context core_info → core.system | 改读 system.json（DEC-08） |
 | job_pipeline 测试穿透 queue_store | use_runtime_dir_for_tests + USERSPACE_ROOT（DEC-11） |
+| BFF WorkbenchSnapshots 继承 core | 改组合 Strategy 门面 + hydrate |
+| BFF 归因报告 deep-import persist | load_attribution_report + contracts 文件名 |
+| BFF decision OverallReport 穿透 | 改 Strategy.load_overall_report_ui |
+| BFF stock_detail strategy.core 类型 | contracts + load_entity_list_ui |
 
 ---
 

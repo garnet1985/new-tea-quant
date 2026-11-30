@@ -1319,6 +1319,16 @@ class Strategy:
         return WorkbenchSnapshots.parse_version_id(version_id)
 
     @staticmethod
+    def workbench_ui_flags(
+        strategy_name: str,
+        row: Dict[str, Any],
+    ) -> Dict[str, bool]:
+        """工作台 UI 标志（是否有落盘 snapshot / 其它 version / env 失效）。"""
+        from .services.workbench_snapshots import WorkbenchSnapshots
+
+        return WorkbenchSnapshots.ui_flags(strategy_name, row)
+
+    @staticmethod
     def parse_version_spec(raw: object) -> tuple:
         """``rsi_v1:3`` / ``demo/foo:v3`` → ``(策略, version int)``。"""
         from .helpers.version_id import WorkbenchVersionId
@@ -1419,6 +1429,22 @@ class Strategy:
         from .services.attribute_status import AttributeStatus
 
         return AttributeStatus.probe(strategy_name, norm_step)
+
+    @staticmethod
+    def load_attribution_report(
+        *,
+        strategy_name: str,
+        normalized_step: str,
+        group_id: str,
+    ) -> Dict[str, Any]:
+        """读取已落盘归因战役报告（BFF 勿 deep-import persist 文件名）。"""
+        from .services.attribution_report import AttributionReport
+
+        return AttributionReport.load(
+            strategy_name=strategy_name,
+            normalized_step=normalized_step,
+            group_id=group_id,
+        )
 
     # --- 报告产物读 IO（BFF hydrate / step_report / stock_detail）---
 

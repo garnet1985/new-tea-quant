@@ -7,6 +7,12 @@ from pathlib import Path
 from typing import Any, ClassVar, Dict, List, Mapping, Optional, Sequence
 
 from core.infra.project_context import ProjectContext
+from core.modules.strategy.contracts import (
+    ATTRIBUTION_ATTRIBUTE_FILE,
+    ATTRIBUTION_REPORT_FILE,
+    ATTRIBUTION_TABLE_FILE,
+    ATTRIBUTION_TASK_META_FILE,
+)
 from core.modules.strategy.core.enums import SimulateKind
 from core.modules.strategy.core.services.artifacts.io import ArtifactIO
 from core.modules.strategy.core.services.fingerprint import FingerprintCalculator
@@ -16,10 +22,6 @@ from .groups import AttributionGroupStore
 
 PARAMETER_TASK_ID = "parameter"
 GROUP_META_FILE = "group_meta.json"
-REPORT_FILE = "report.json"
-TABLE_FILE = "table.json"
-ATTRIBUTE_FILE = "attribute.json"
-TASK_META_FILE = "task_meta.json"
 
 
 class PersistBase:
@@ -64,16 +66,18 @@ class PersistBase:
 
         generated_at = datetime.now().isoformat()
         report_path = _write_json(
-            task_dir / REPORT_FILE,
+            task_dir / ATTRIBUTION_REPORT_FILE,
             cls._report_payload(out, group_id, env_fp, task_key, generated_at),
         )
         _write_json(
-            task_dir / TABLE_FILE,
+            task_dir / ATTRIBUTION_TABLE_FILE,
             out.get("table") if out.get("table") is not None else [],
         )
-        _write_json(task_dir / ATTRIBUTE_FILE, out.get("attribute") or {})
         _write_json(
-            task_dir / TASK_META_FILE,
+            task_dir / ATTRIBUTION_ATTRIBUTE_FILE, out.get("attribute") or {}
+        )
+        _write_json(
+            task_dir / ATTRIBUTION_TASK_META_FILE,
             cls._task_meta(
                 out, config, group_id, env_fp, task_key, generated_at, kind=kind_key
             ),

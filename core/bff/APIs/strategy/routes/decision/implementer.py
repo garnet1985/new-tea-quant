@@ -296,17 +296,10 @@ class StrategyDecisionImplementer:
         if not isinstance(bar, dict):
             return None
         try:
-            from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
-                SafeBarValue,
-            )
-
-            close = SafeBarValue.optional_float(bar, "close", use_hfq=False)
-        except Exception:
-            try:
-                close = float(bar.get("close"))
-            except (TypeError, ValueError):
-                close = None
-        if close is None or close <= 0:
+            close = float(bar.get("close"))
+        except (TypeError, ValueError):
+            return None
+        if close <= 0:
             return None
         return float(close)
 
@@ -383,12 +376,6 @@ class StrategyDecisionImplementer:
         from core.bff.APIs.strategy.helpers.portfolio_event_timeline import (
             attach_portfolio_event_timeline,
         )
-        from core.modules.strategy.core.engines.portfolio.report_manager.overall_report import (
-            OverallReport,
-        )
-        from core.modules.strategy.core.services.artifacts.consts import (
-            OVERALL_REPORT_FILE,
-        )
 
         dm_id = str(session_id or "").strip()
         if not dm_id:
@@ -401,14 +388,17 @@ class StrategyDecisionImplementer:
         if not engine.is_completed:
             raise ValueError("本次模拟回测尚未走完，没有报告")
         session_dir = Path(engine.store.session_dir(engine.dm_id))
-        if not (session_dir / OVERALL_REPORT_FILE).is_file():
+        slot = Strategy.load_overall_report_ui("portfolio", session_dir)
+        if slot is None:
             engine.finalize()
-        slot = OverallReport.load(session_dir).to_ui_dict()
+            slot = Strategy.load_overall_report_ui("portfolio", session_dir)
+        if not isinstance(slot, dict):
+            slot = {}
         slot = attach_portfolio_event_timeline(slot, [session_dir])
         return {
             "dm_id": str(engine.dm_id or ""),
             "version_id": str(engine.version_id or ""),
-            "report": slot if isinstance(slot, dict) else {},
+            "report": slot,
         }
 
 

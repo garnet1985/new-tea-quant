@@ -9,9 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Dict, Optional, Tuple
 
-from core.modules.strategy.core.engines.shared.services.strategy_settings import (
-    StrategySettings,
-)
+from core.modules.strategy.contracts import StrategySettings
 from core.bff.APIs.strategy.helpers.settings_occupancy import (
     SettingsOccupancy,
 )

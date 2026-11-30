@@ -1,7 +1,9 @@
-"""NTQ UI / workbench 进程清理：进程组与 multiprocessing 子进程。
+"""进程组 / multiprocessing 子进程清理（跨栈运行时，非 UI）。
 
 Windows 没有 ``os.getpgid`` / ``os.killpg``；Ctrl+C 必须用 ``taskkill /T``
 才能杀掉 ProcessPool 子进程，否则 PowerShell 会卡死。
+
+跨模块请用 ``Utils.process.*``，勿深导入本文件。
 """
 
 from __future__ import annotations

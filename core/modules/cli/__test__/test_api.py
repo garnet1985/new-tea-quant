@@ -63,6 +63,14 @@ class TestCliApi(unittest.TestCase):
             or "python devcli.py" in text
         )
 
+    def test_dev_run_temp_cleanup_callable(self) -> None:
+        from core.modules.cli import Cli
+
+        self.assertTrue(callable(Cli.dev.run_temp_cleanup))
+        out = Cli.dev.run_temp_cleanup()
+        self.assertEqual(out.get("ok"), False)
+        self.assertEqual(out.get("error"), "nothing_selected")
+
     def test_dev_version_returns_zero(self) -> None:
         from core.modules.cli import Cli
 

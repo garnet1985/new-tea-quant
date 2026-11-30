@@ -12,6 +12,7 @@ changelog:
     changes:
       - path：移除 get_ai_* 兼容别名，统一 llm_providers 正式 API
       - ARCHITECTURE：补充 contracts / 配置发现 Mermaid
+      - ui.json 端口 SSOT：get_ui_dev_port / get_ui_bff_port / get_ui_listen_ports（本分支不升号）
   - version: "0.2.1"
     changes:
       - path：get_install_demo_package_directory（userspace/.ntq/packages/install_demo）

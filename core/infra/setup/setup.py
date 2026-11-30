@@ -264,6 +264,102 @@ class RuntimeNamespace:
             fingerprints=fingerprints,
         )
 
+    # --- UI wizard / BFF session（勿深导入 setup_session / install_progress）---
+
+    @staticmethod
+    def session_state_path() -> Path:
+        from core.infra.setup.core.shared.setup_session import STATE_FILE
+
+        return Path(STATE_FILE)
+
+    @staticmethod
+    def new_session_state(definition: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        from core.infra.setup.core.shared.setup_session import new_state
+
+        return new_state(definition)
+
+    @staticmethod
+    def load_session_state(
+        definition: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        from core.infra.setup.core.shared.setup_session import load_state
+
+        return load_state(definition)
+
+    @staticmethod
+    def save_session_state(state: Dict[str, Any]) -> None:
+        from core.infra.setup.core.shared.setup_session import save_state
+
+        save_state(state)
+
+    @staticmethod
+    def wants_skip_input(inputs: Optional[Dict[str, Any]]) -> bool:
+        from core.infra.setup.core.shared.pipeline_state import wants_skip_input
+
+        return wants_skip_input(inputs)
+
+    @staticmethod
+    def failure_message(raw: str) -> str:
+        from core.infra.setup.core.shared.step_errors import setup_failure_message
+
+        return str(setup_failure_message(raw) or "")
+
+    @staticmethod
+    def write_database_install_config(userspace_root: str | Path, inputs: Dict[str, Any]) -> None:
+        from core.infra.setup.core.steps.db_connection.db_install_config import (
+            write_database_install_config,
+        )
+
+        write_database_install_config(userspace_root, inputs or {})
+
+    @staticmethod
+    def build_import_plan() -> Dict[str, Any]:
+        from core.infra.setup.core.steps.import_data.import_plan import build_import_plan
+
+        return build_import_plan()
+
+    @staticmethod
+    def describe_data_packages() -> Dict[str, Any]:
+        from core.infra.setup.core.steps.import_data.data_packages import describe_data_packages
+
+        return describe_data_packages()
+
+    @staticmethod
+    def open_install(step_ids, *, done_ids=()) -> None:
+        from core.infra.setup.core.shared.install_progress import open_install
+
+        open_install(step_ids, done_ids=done_ids)
+
+    @staticmethod
+    def begin_install_step(step_id: str) -> None:
+        from core.infra.setup.core.shared.install_progress import begin_install_step
+
+        begin_install_step(step_id)
+
+    @staticmethod
+    def finish_install_step(step_id: str) -> None:
+        from core.infra.setup.core.shared.install_progress import finish_install_step
+
+        finish_install_step(step_id)
+
+    @staticmethod
+    def pause_install_step(step_id: str) -> None:
+        from core.infra.setup.core.shared.install_progress import pause_install_step
+
+        pause_install_step(step_id)
+
+    @staticmethod
+    def close_install() -> None:
+        from core.infra.setup.core.shared.install_progress import close_install
+
+        close_install()
+
+    @staticmethod
+    def fail_install(step_id: str, detail: str = "") -> None:
+        from core.infra.setup.core.shared.install_progress import fail_install
+
+        fail_install(step_id, detail)
+
 
 class ArtifactsNamespace:
     """安装产物工厂（userspace zip / 演示数据包）。"""
@@ -339,6 +435,12 @@ class TraceNamespace:
         from core.infra.setup.core.shared.trace_events import SetupTrace
 
         SetupTrace.app_start(entry=entry, command=command)
+
+    @staticmethod
+    def ensure_install_id() -> None:
+        from core.infra.setup.core.shared.trace_events import SetupTrace
+
+        SetupTrace.ensure_install_id()
 
 
 class LicenseNamespace:

@@ -38,30 +38,25 @@
 
 ### infra.setup · BFF 仍深导入 `setup.core.*`
 
-- **现象：** `SetupRuntimeManager` 等仍穿透 `setup_session` / `pipeline_state` / `db_install_config` / `import_plan` / `data_packages` 与 step 级 `install_progress`。
-- **已修（部分）：** license 路由改走 `Setup.license.status_payload` / `accept` / `exit_process_soon`。
-- **方向：** 继续收到 `Setup.*` 门面（已有部分 `runtime.bind_*` / `read_import_progress`）。
+- **已修：** license + `SetupRuntimeManager` 会话/进度/import_plan/data_packages/db 配置均经 `Setup.runtime.*` / `Setup.trace.ensure_install_id`。
 - **记录：** setup DEC-04
-- **状态：** [ ]
-
-### bff · strategy settings / report / helpers 仍穿透 `strategy.core.*`
-
-- **现象：** `settings/options.py`、`apply.py`、`stock_detail.py`、`workbench_snapshots`、`portfolio_event_timeline`、`settings_occupancy` 等仍 deep-import 引擎树。
-- **已修（本轮）：** `WorkbenchVersionId` → `strategy.contracts`；rolling readiness / report 经 `Strategy.probe_rolling_readiness` / `read_rolling_report`；`strategy_scan` 入管道。
-- **方向：** 设置目录 / 快照 / timeline / occupancy 上 Facade；`stock_detail` 拆 helper + Facade 类型。
-- **状态：** [ ]
+- **状态：** [x]
 
 ### infra.setup · 未声明依赖 `core.ui`；`test_process_cleanup` 测的是 UI
 
-- **现象：** `orchestrator.py` import `core.ui.ports` / `process_cleanup`。
-- **已修（部分）：** `test_process_cleanup.py` 已迁到 `core/ui/__test__/`。
-- **方向：** 声明依赖或把 `process_cleanup` 抽到 shared/infra；setup `module_info` 对齐。
+- **已修：** `process_cleanup` → `Utils.process`；UI 端口 → `default_config/ui.json`；setup/cli 不再依赖 `ui`。
+- **状态：** [x]
+
+### bff · strategy settings / report / helpers 仍穿透 `strategy.core.*`
+
+- **已修（本轮）：** settings catalogs / `StrategySettings` / AssumptionTemplate / StatusTagPolicy → `strategy.contracts`；timeline → `Strategy.build_portfolio_event_timeline`；rolling / WorkbenchVersionId / scan 管道此前已收。
+- **仍可查：** `workbench_snapshots` 仍继承 core 类；`stock_detail` god file；decision/attribution 部分 deep-import。
 - **状态：** [ ]
 
 ### ui · `process_cleanup` / `fed/build` / import 进度轮询
 
-- **现象：** `process_cleanup.py` 被 bff/db/BE/cli/setup 依赖（非 UI 职责）；`fed/build` 仍入仓；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
-- **方向：** cleanup 上移；评估 gitignore `fed/build`（须保证安装链路会 build）；import 进度 SSOT 于 Watch+Bus。
+- **已修（部分）：** `process_cleanup` → `Utils.process`（`infra.utils`）。
+- **仍可查：** `fed/build` 仍入仓；setup/settings 与 Watch 对 import 进度各有 800ms 轮询。
 - **状态：** [ ]
 
 ### infra.setup · → `modules.data_manager`
@@ -107,20 +102,19 @@
 
 ### modules.cli ·（已部分修）其它深导入
 
-- **已修：** `renew --clear-logs` → `DataSourceManager.clear_finished_runs`；`py311` 死参/`--no-py311-compile` 已删。
-- **仍可查：** `module_info` 未列 ui / backtest_engine；dev 深导入 `setup.core` / `core.ui`；`be_perf` sys.path；BFF→TempCleanup。
-- **状态：** [ ] 边界与依赖对齐（见下）
+- **已修：** `renew --clear-logs`；py311 死参删；`module_info` 声明 ui / backtest_engine；ARCHITECTURE 依赖节对齐；BFF 缓存清理 → `Cli.dev.run_temp_cleanup`。
+- **仍可查：** `be_perf` 仍 sys.path 进 `__performance__`；dev 脚本对 setup.core 的维护者路径。
+- **状态：** [ ] be_perf 公开入口择机
 
 ### modules.cli · module_info / ARCHITECTURE 依赖漂移
 
-- **现象：** 未列 ui、backtest_engine；ARCHITECTURE 依赖节少于 module_info。
-- **方向：** 对齐 SSOT 或标明「隐式/开发专用」。
-- **状态：** [ ]
+- **已修：** 与 `module_info` 对齐（含 ui / backtest_engine）。
+- **状态：** [x]
 
 ### modules.cli · be_perf / setup.core / BFF TempCleanup
 
-- **路径：** `dev/handlers.py`、`dev/scripts/*`、`bff/.../app_settings/service.py`
-- **方向：** Setup/ui Facade；be_perf 公开入口；清理上移或经 Cli.dev。
+- **已修（部分）：** BFF → `Cli.dev.run_temp_cleanup`。
+- **仍可查：** be_perf sys.path；dev 深导入 setup.core（维护者脚本）。
 - **状态：** [ ]
 
 ### job_pipeline · BFF 测试 monkeypatch `queue_store.queue_path`

@@ -118,6 +118,15 @@ from core.modules.cli import Cli
 raise SystemExit(Cli.dev.main())
 ```
 
+#### run_temp_cleanup
+
+`Cli.dev.run_temp_cleanup(*, clear_backtest_results=False, clear_scan_results=False, clear_userspace_ntq=False, clear_static_packages=False) -> dict`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.4.5`（本分支扩展，不升号）
+- **描述：** 设置页缓存清理；委托 `TempCleanup.run`。跨模块请用本入口，勿深导入 `dev.scripts.temp_cleanup`
+
 ---
 
 ### shared

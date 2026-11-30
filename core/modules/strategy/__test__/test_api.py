@@ -12,12 +12,17 @@ from core.modules.strategy.core import strategy as strategy_mod
 from core.modules.strategy import contracts as strategy_contracts
 from core.modules.strategy.contracts import (
     AsOfSlice,
+    AssumptionTemplate,
     Investment,
     JobBundleLoader,
+    KNOWN_SAMPLING_STRATEGIES,
     Opportunity,
     SimulateKind,
+    StatusTagPolicy,
     StrategyContext,
     StrategyHooks,
+    StrategySettings,
+    VALID_ALLOCATION_MODES,
     WorkbenchStep,
     WorkbenchVersionId,
 )
@@ -88,6 +93,7 @@ class TestStrategyApi(unittest.TestCase):
             "probe_rolling_readiness",
             "rolling_report_path",
             "parse_version_id",
+            "build_portfolio_event_timeline",
         ):
             self.assertTrue(callable(getattr(Strategy, name)), name)
         self.assertFalse(hasattr(Strategy, "set_simulation_version_pinned"))
@@ -113,6 +119,11 @@ class TestStrategyApi(unittest.TestCase):
         self.assertTrue(hasattr(JobBundleLoader, "load"))
         self.assertIs(WorkbenchVersionId, strategy_contracts.WorkbenchVersionId)
         self.assertEqual(WorkbenchVersionId.parse("v3"), 3)
+        self.assertTrue(issubclass(StrategySettings, object))
+        self.assertIn("equal_capital", VALID_ALLOCATION_MODES)
+        self.assertIn("continuous", KNOWN_SAMPLING_STRATEGIES)
+        self.assertTrue(hasattr(AssumptionTemplate, "KNOWN"))
+        self.assertTrue(hasattr(StatusTagPolicy, "KNOWN_TAGS"))
         self.assertNotIn("ProgressRecorder", strategy_contracts.__all__)
 
     def test_list_strategies_delegates_to_discovery(self) -> None:

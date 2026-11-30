@@ -1485,4 +1485,20 @@ class Strategy:
         )
 
 
+    @staticmethod
+    def build_portfolio_event_timeline(
+        version_dir,
+        *,
+        initial_capital: float = 0.0,
+    ):
+        """读资金层事件时间线 DTO（曲线 + 成交标记）；供 BFF 报告合并。"""
+        from .engines.portfolio.report_manager.event_timeline import (
+            build_portfolio_event_timeline,
+        )
+
+        return build_portfolio_event_timeline(
+            version_dir, initial_capital=float(initial_capital or 0.0)
+        )
+
+
 __all__ = ["Strategy", "BackTestPipelines"]

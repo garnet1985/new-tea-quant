@@ -23,6 +23,8 @@ dependencies:
   - infra.discovery
   - infra.trace
   - infra.db
+  - infra.setup
+  - modules.cli
   - ui
 changelog:
   - version: "0.2.2"
@@ -31,6 +33,7 @@ changelog:
       - setup runtime 用 ProjectContext.path.get_project_root 替代 parents[5] 硬编码
       - 文档：ARCHITECTURE / GROUPING / USER_GUIDE 与路由索引对齐
       - strategy_scan 接入 JobPipeline；license 走 Setup.license；rolling / WorkbenchVersionId 改 Facade/contracts（本分支不升号）
+      - SetupRuntimeManager 改走 Setup.runtime；缓存清理经 Cli.dev.run_temp_cleanup；声明 setup/cli 依赖
   - version: "0.2.1"
     changes:
       - 增加决策者模式的API接口

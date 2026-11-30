@@ -12,16 +12,17 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.infra.project_context import ProjectContext
 from core.infra.project_context.contracts import DUCKDB_DOMAIN_FILES
 from core.infra.setup import Setup
-from core.infra.setup.core.steps.db_connection.db_install_config import write_database_install_config
-from core.infra.setup.core.shared.pipeline_state import wants_skip_input
-from core.infra.setup.core.shared.step_errors import setup_failure_message
-from core.infra.setup.core.shared import setup_session
 from core.bff.shared.client_log import log_degraded
 
 
 def _repo_root() -> Path:
     return ProjectContext.path.get_project_root()
-STATE_FILE = setup_session.STATE_FILE
+
+
+def _session_state_path() -> Path:
+    return Setup.runtime.session_state_path()
+
+
 # 这些步骤会在子进程里打开 DuckDB；BFF 若仍握着同一文件会 Conflicting lock。
 _STEPS_NEED_EXCLUSIVE_DUCKDB = frozenset({"db_connection", "import_data"})
 
@@ -96,15 +97,11 @@ class SetupRuntimeManager:
 
     def get_import_data_plan(self) -> Dict[str, Any]:
         """设置页导入说明：按会员凭证自动选 demo / member。"""
-        from core.infra.setup.core.steps.import_data.import_plan import build_import_plan
-
-        return {"status": "ok", "message": build_import_plan()}
+        return {"status": "ok", "message": Setup.runtime.build_import_plan()}
 
     def import_demo_data(self) -> Dict[str, Any]:
         """设置页导入数据：非会员同步导 demo；会员走 JobPipeline 导 member。"""
-        from core.infra.setup.core.steps.import_data.import_plan import build_import_plan
-
-        plan = build_import_plan()
+        plan = Setup.runtime.build_import_plan()
         pack_kind = str(plan.get("packKind") or "demo")
         if pack_kind == "member":
             from core.bff.APIs.platform.setup.import_data_launcher import (
@@ -282,9 +279,7 @@ class SetupRuntimeManager:
         }
 
     def _run_pipeline(self, state: Dict[str, Any], force_step_id: Optional[str] = None) -> Dict[str, Any]:
-        from core.infra.setup.core.shared.trace_events import SetupTrace
-
-        SetupTrace.ensure_install_id()
+        Setup.trace.ensure_install_id()
         definition = self.get_definition()
         by_id = {s["id"]: s for s in definition}
         ordered_ids = [s["id"] for s in definition]
@@ -295,22 +290,13 @@ class SetupRuntimeManager:
         else:
             next_ids = ordered_ids
 
-        from core.infra.setup.core.shared.install_progress import (
-            begin_install_step,
-            close_install,
-            fail_install,
-            finish_install_step,
-            open_install,
-            pause_install_step,
-        )
-
         done_ids = [
             step_id
             for step_id in ordered_ids
             if self._get_step_state(state, step_id) == self.STATUS_SUCCESS
         ]
         Setup.runtime.bind_install_progress_dir(self._resolve_userspace_root(state))
-        open_install(ordered_ids, done_ids=done_ids)
+        Setup.runtime.open_install(ordered_ids, done_ids=done_ids)
 
         for step_id in next_ids:
             step = by_id[step_id]
@@ -322,8 +308,8 @@ class SetupRuntimeManager:
                 self._set_step_state(state, step_id, self.STATUS_WAITING_INPUT, "")
                 self._bump_version(state)
                 self._save_state(state)
-                begin_install_step(step_id)
-                pause_install_step(step_id)
+                Setup.runtime.begin_install_step(step_id)
+                Setup.runtime.pause_install_step(step_id)
                 return {
                     "status": "ok",
                     "message": {
@@ -333,14 +319,14 @@ class SetupRuntimeManager:
                     },
                 }
 
-            begin_install_step(step_id)
+            Setup.runtime.begin_install_step(step_id)
             ok, err, trace_err = self._execute_step(state, step)
             self._bump_version(state)
             self._save_state(state)
             if ok:
-                finish_install_step(step_id)
+                Setup.runtime.finish_install_step(step_id)
             if not ok:
-                fail_install(step_id, err or trace_err or "")
+                Setup.runtime.fail_install(step_id, err or trace_err or "")
                 Setup.trace.install_step_failed(
                     step=step_id,
                     entry="ui",
@@ -369,7 +355,7 @@ class SetupRuntimeManager:
         if state["isReady"]:
             Setup.runtime.mark_cli_ready()
             Setup.license.apply_trace_consent()
-            close_install()
+            Setup.runtime.close_install()
         Setup.trace.install_complete(success=True, entry="ui", **self._timing_kwargs(state))
         return {
             "status": "ok",
@@ -382,7 +368,7 @@ class SetupRuntimeManager:
     def _execute_step(self, state: Dict[str, Any], step: Dict[str, Any]) -> Tuple[bool, str, str]:
         step_id = step["id"]
         step_inputs = state.get("inputsByStep", {}).get(step_id, {}) or {}
-        if wants_skip_input(step_inputs):
+        if Setup.runtime.wants_skip_input(step_inputs):
             self._mark_step_skipped(state, step_id)
             self._set_step_state(state, step_id, self.STATUS_SUCCESS, "")
             self._save_state(state)
@@ -458,14 +444,12 @@ class SetupRuntimeManager:
             self._set_step_state(state, step_id, self.STATUS_SUCCESS, "")
             if step_id == "init_userspace":
                 ProjectContext.cache.clear_userspace_cache()
-                from core.infra.setup.core.shared.trace_events import SetupTrace
-
-                SetupTrace.ensure_install_id()
+                Setup.trace.ensure_install_id()
             return True, "", ""
         except Exception as e:  # pragma: no cover
             self._record_step_seconds(state, step_id, time.monotonic() - step_started)
             raw = str(e)
-            msg = setup_failure_message(raw) or raw or f"{step_id} 执行失败"
+            msg = Setup.runtime.failure_message(raw) or raw or f"{step_id} 执行失败"
             log_degraded("setup.executeStep", e, step_id)
             self._set_step_state(state, step_id, self.STATUS_FAILED, msg)
             return False, msg, raw
@@ -480,14 +464,14 @@ class SetupRuntimeManager:
     def _prepare_inputs_for_step(self, state: Dict[str, Any], step_id: str, inputs: Dict[str, Any]) -> None:
         if step_id != "db_connection":
             return
-        write_database_install_config(self._resolve_userspace_root(state), inputs or {})
+        Setup.runtime.write_database_install_config(
+            self._resolve_userspace_root(state), inputs or {}
+        )
 
     def _new_state(self, definition: List[Dict[str, Any]]) -> Dict[str, Any]:
-        return setup_session.new_state(definition)
+        return Setup.runtime.new_session_state(definition)
 
     def _build_snapshot(self, state: Dict[str, Any]) -> Dict[str, Any]:
-        from core.infra.setup.core.steps.import_data.data_packages import describe_data_packages
-
         return {
             "sessionId": state.get("sessionId", ""),
             "version": int(state.get("version", 1)),
@@ -495,19 +479,21 @@ class SetupRuntimeManager:
             "stepStates": state.get("stepStates", []),
             "inputsByStep": state.get("inputsByStep", {}),
             "noticesByStep": state.get("noticesByStep", {}),
-            "dataPackages": describe_data_packages(),
+            "dataPackages": Setup.runtime.describe_data_packages(),
         }
 
     def _load_state(self) -> Dict[str, Any]:
         try:
-            return setup_session.load_state(self.get_definition())
+            return Setup.runtime.load_session_state(self.get_definition())
         except Exception as exc:
-            log_degraded("setup.runtimeStateRead", exc, str(STATE_FILE))
+            log_degraded(
+                "setup.runtimeStateRead", exc, str(_session_state_path())
+            )
             return self._new_state(self.get_definition())
 
     def _save_state(self, state: Dict[str, Any]) -> None:
         with self._lock:
-            setup_session.save_state(state)
+            Setup.runtime.save_session_state(state)
 
     def _set_step_state(self, state: Dict[str, Any], step_id: str, status: str, err: str) -> None:
         for item in state.get("stepStates", []):
@@ -548,7 +534,7 @@ class SetupRuntimeManager:
     @staticmethod
     def _process_failure_messages(proc: subprocess.CompletedProcess, fallback: str) -> Tuple[str, str]:
         combined = f"{proc.stderr or ''}\n{proc.stdout or ''}".strip()
-        user_message = setup_failure_message(combined) or fallback
+        user_message = Setup.runtime.failure_message(combined) or fallback
         return user_message, combined or user_message
 
     @staticmethod

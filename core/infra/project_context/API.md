@@ -174,6 +174,18 @@ userspace = ProjectContext.path.get_userspace_root()
 - **引入版本：** `0.2.0`
 - **描述：** 加载合并后的 `data.json`
 
+#### load_ui_config / get_ui_dev_port / get_ui_bff_port / get_ui_listen_ports
+
+`ProjectContext.config.load_ui_config() -> dict`  
+`ProjectContext.config.get_ui_dev_port() -> int`  
+`ProjectContext.config.get_ui_bff_port() -> int`  
+`ProjectContext.config.get_ui_listen_ports() -> tuple[int, int]`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.2`（本分支扩展，不升号）
+- **描述：** `ui.json`（`core/default_config` ⊕ userspace）：开发 FED 端口与 BFF 端口；launcher / setup / BFF / cli `uk` 共用。勿再经 `core.ui.ports`。
+
 #### get_default_start_date / get_assumed_latest_completed_trading_date / get_use_sample_stock_list / get_default_market_profile_key / get_decimal_places / get_adj_factor_event_decimal_places / get_database_type / get_simulation_results_max_stale_envs / get_workbench_db_max_versions / get_scan_results_max_versions
 
 - **类型：** `static`

@@ -17,7 +17,7 @@
 
 ## Utils
 
-**描述：** 通用无业务工具门面 — `date` / `types` / `io` / `math` / `markdown` / `locale` / `pkg` / `net`
+**描述：** 通用无业务工具门面 — `date` / `types` / `io` / `math` / `markdown` / `locale` / `pkg` / `net` / `process`
 
 ### date
 
@@ -153,6 +153,24 @@ from urllib.request import Request
 with Utils.net.urlopen_https(Request("https://example.com"), timeout=10) as resp:
     ...
 ```
+
+### process
+
+`Utils.process.interrupt_requested() -> bool`  
+`Utils.process.request_interrupt() -> None`  
+`Utils.process.kill_process_group(pid, *, grace_sec=5.0) -> None`  
+`Utils.process.terminate_multiprocessing_children(*, grace_sec=3.0) -> None`  
+`Utils.process.kill_pids_with_process_groups(pids, *, grace_sec=5.0) -> int`  
+`Utils.process.pids_listening_on(port) -> list[int]`  
+`Utils.process.process_cmdline(pid) -> str`  
+`Utils.process.windows_new_process_group_flag() -> int`  
+`Utils.process.install_interrupt_force_exit() -> None`  
+`Utils.process.interrupt_force_exit_installed() -> bool`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`（本分支从 `core.ui` 迁入，不升号）
+- **描述：** 进程组 / Ctrl+C / 监听端口；launcher、BFF、DuckDB、BE 共用
 
 ---
 

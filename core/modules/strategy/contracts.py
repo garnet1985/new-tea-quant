@@ -19,6 +19,13 @@ from core.modules.strategy.core.engines.shared.data_class import (
     Opportunity,
 )
 from core.modules.strategy.core.engines.shared.services.as_of_slice import AsOfSlice
+from core.modules.strategy.core.engines.shared.services.strategy_settings import (
+    AssumptionTemplate,
+    KNOWN_SAMPLING_STRATEGIES,
+    StatusTagPolicy,
+    StrategySettings,
+    VALID_ALLOCATION_MODES,
+)
 from core.modules.strategy.core.hooks.base import StrategyHooks
 from core.modules.strategy.core.enums import SimulateKind, WorkbenchStep
 from core.modules.strategy.core.helpers.version_id import WorkbenchVersionId
@@ -36,17 +43,22 @@ from core.modules.strategy.core.services.entity_loader.job_bundle_loader import 
 
 __all__ = [
     "AsOfSlice",
+    "AssumptionTemplate",
     "CalendarSlice",
     "Investment",
     "JobBundleLoader",
+    "KNOWN_SAMPLING_STRATEGIES",
     "Opportunities",
     "Opportunity",
     "Records",
     "Series",
     "SimulateKind",
+    "StatusTagPolicy",
     "StrategyContext",
     "StrategyHooks",
     "StrategyInfo",
+    "StrategySettings",
+    "VALID_ALLOCATION_MODES",
     "WorkbenchStep",
     "WorkbenchVersionId",
 ]

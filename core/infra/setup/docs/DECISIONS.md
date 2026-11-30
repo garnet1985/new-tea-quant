@@ -53,11 +53,10 @@
 
 ## DEC-04：穿透引用与门面扩展
 
-- **已收口：** 安装导入进度对 `Progress` 的 flush 只经 `Progress.drain`；BFF / job_pipeline 读导入摘要经 `Setup.runtime.read_import_progress`，绑 progress 目录经 `Setup.runtime.bind_install_progress_dir`
+- **已收口：** 安装导入进度对 `Progress` 的 flush 只经 `Progress.drain`；BFF / job_pipeline 读导入摘要经 `Setup.runtime.read_import_progress`，绑 progress 目录经 `Setup.runtime.bind_install_progress_dir`；BFF `SetupRuntimeManager` 会话 / 进度树 / import_plan / data_packages / db_install_config / skip / failure_message / `Setup.trace.ensure_install_id` 均经门面（不再 deep-import `setup.core.*`）。
 - **仍允许（步骤内）：** `core/steps/*/install.py` 与 `core/shared/*` 互引；导出工厂被 devcli 脚本 deep-import（维护者路径，非产品门面）
-- **待收口（产品代码勿扩）：** BFF `SetupRuntimeManager` 仍 deep-import `setup_session`、`pipeline_state`、`db_install_config`、`import_plan`、`data_packages` 及安装进度逐步函数（`open_install` / `begin_install_step` 等）— UI 向导与 setup 紧耦合，下一刀宜增 `Setup.runtime` 子命名空间或 BFF 专用薄适配层，而非继续扩散 deep-import
 - **modules 依赖：** 仍声明 `modules.data_manager`（导表）；**不再**依赖 `ntq_external`（见 DEC-06）。
-- **未声明依赖：** `core.orchestrator` 仍 import `core.ui.ports` / `process_cleanup`，`module_info` 未声明（backlog）。
+- **进程清理：** 经 `Utils.process`（不再依赖 `core.ui`）。UI 端口 SSOT 为 `core/default_config/ui.json`（`ProjectContext.config.get_ui_*`）。
 
 ---
 

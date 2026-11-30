@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 from core.bff.APIs.strategy.routes.settings.options import StrategySettingsOptions
-from core.modules.strategy.core.engines.shared.services.strategy_settings.simulation_settings.assumption_templates import (
-    AssumptionTemplate,
-)
+from core.modules.strategy.contracts import AssumptionTemplate
 
 
 def test_portfolio_allocation_modes():

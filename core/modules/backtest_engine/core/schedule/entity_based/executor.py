@@ -216,9 +216,9 @@ class EntityExecutor:
         except Exception:
             pass
         try:
-            from core.ui.process_cleanup import terminate_multiprocessing_children
+            from core.infra.utils import Utils
 
-            terminate_multiprocessing_children(grace_sec=1.0)
+            Utils.process.terminate_multiprocessing_children(grace_sec=1.0)
         except Exception:
             pass
 

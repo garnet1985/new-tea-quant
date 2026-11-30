@@ -65,8 +65,9 @@ class DevHandlers:
         *,
         ntq_only: bool = False,
     ) -> int:
-        from core.ui.process_cleanup import kill_process_group
+        from core.infra.utils import Utils
 
+        kill_process_group = Utils.process.kill_process_group
         root = DevHandlers._repo_root()
         fed_root = str((root / "core" / "ui" / "fed").resolve())
         repo_s = str(root)
@@ -106,9 +107,13 @@ class DevHandlers:
 
     @staticmethod
     def cmd_ui_kill(args: argparse.Namespace) -> int:
-        from core.ui.ports import ALL_UI_PORTS
+        from core.infra.project_context import ProjectContext
 
-        ports = tuple(args.port) if args.port else ALL_UI_PORTS
+        ports = (
+            tuple(args.port)
+            if args.port
+            else ProjectContext.config.get_ui_listen_ports()
+        )
         n = DevHandlers.kill_listeners_on_ports(ports, ntq_only=args.ntq_only)
         if n == 0:
             print(f"端口 {list(ports)} 上无监听进程。", flush=True)
@@ -129,9 +134,12 @@ class DevHandlers:
             print(f"缺少 {launcher}", file=sys.stderr)
             return 1
         if args.kill_first:
-            from core.ui.ports import ALL_UI_PORTS
+            from core.infra.project_context import ProjectContext
 
-            DevHandlers.kill_listeners_on_ports(ALL_UI_PORTS, ntq_only=False)
+            DevHandlers.kill_listeners_on_ports(
+                ProjectContext.config.get_ui_listen_ports(),
+                ntq_only=False,
+            )
         cmd = [sys.executable, str(launcher), "-d", *args.forward]
         print("启动: " + " ".join(cmd), flush=True)
         env = os.environ.copy()

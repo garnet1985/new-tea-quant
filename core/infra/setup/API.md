@@ -165,6 +165,24 @@
 - **引入版本：** `0.1.0`（`pipeline_ready` / `mark_cli_ready`：`0.1.1`）
 - **描述：** `pipeline_ready` 读取 `.ntq/setup-runtime.json` 的 `isReady`（CLI 与 UI 向导共用）。UI 向导完成后调用 `mark_cli_ready` 写入 CLI 指纹，避免两边状态分叉。
 
+#### session / wizard helpers（BFF）
+
+`Setup.runtime.session_state_path() -> Path`  
+`Setup.runtime.new_session_state(definition=None) -> dict`  
+`Setup.runtime.load_session_state(definition=None) -> dict`  
+`Setup.runtime.save_session_state(state) -> None`  
+`Setup.runtime.wants_skip_input(inputs) -> bool`  
+`Setup.runtime.failure_message(raw) -> str`  
+`Setup.runtime.write_database_install_config(userspace_root, inputs) -> None`  
+`Setup.runtime.build_import_plan() -> dict`  
+`Setup.runtime.describe_data_packages() -> dict`  
+`Setup.runtime.open_install` / `begin_install_step` / `finish_install_step` / `pause_install_step` / `close_install` / `fail_install`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`（本分支扩展，不升号）
+- **描述：** UI 向导会话与安装进度树；BFF 只经门面，勿深导入 `setup_session` / `install_progress` / `import_plan`
+
 ---
 
 ### artifacts
@@ -235,6 +253,10 @@
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
 - **描述：** `install.py` / `cli.py` / `launcher.py` / BFF 入口使用；同意后可选同步 trace 采集偏好。官网 URL 由 BFF 合并进 `status_payload`，setup 不依赖 `ntq_external`。
+
+#### ensure_install_id（trace）
+
+`Setup.trace.ensure_install_id() -> None` — UI 向导开跑 / init_userspace 后确保安装 trace id。
 
 ---
 

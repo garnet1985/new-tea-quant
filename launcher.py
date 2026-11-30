@@ -17,11 +17,13 @@ if sys.platform == "win32" and sys.stdout.encoding != "utf-8":
 
 import argparse
 
-from core.ui.ports import UI_BFF_PORT, UI_DEV_PORT
+from core.infra.project_context import ProjectContext
 from core.infra.setup import Setup
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    dev_port = ProjectContext.config.get_ui_dev_port()
+    bff_port = ProjectContext.config.get_ui_bff_port()
     parser = argparse.ArgumentParser(description="New Tea Quant UI Launcher")
     parser.add_argument(
         "-d",
@@ -29,7 +31,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--dev",
         action="store_true",
         dest="dev",
-        help=f"开发模式（浏览器 :{UI_DEV_PORT}，共享 BFF :{UI_BFF_PORT}）",
+        help=f"开发模式（浏览器 :{dev_port}，共享 BFF :{bff_port}）",
     )
     return parser.parse_args(argv)
 

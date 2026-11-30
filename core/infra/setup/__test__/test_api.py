@@ -60,6 +60,21 @@ class TestSetupApi(unittest.TestCase):
             "pipeline_ready",
             "mark_cli_ready",
             "mark",
+            "session_state_path",
+            "new_session_state",
+            "load_session_state",
+            "save_session_state",
+            "wants_skip_input",
+            "failure_message",
+            "write_database_install_config",
+            "build_import_plan",
+            "describe_data_packages",
+            "open_install",
+            "begin_install_step",
+            "finish_install_step",
+            "pause_install_step",
+            "close_install",
+            "fail_install",
         ):
             self.assertTrue(callable(getattr(Setup.runtime, name)))
 
@@ -70,6 +85,7 @@ class TestSetupApi(unittest.TestCase):
         self.assertTrue(callable(Setup.trace.install_complete))
         self.assertTrue(callable(Setup.trace.install_step_failed))
         self.assertTrue(callable(Setup.trace.app_start))
+        self.assertTrue(callable(Setup.trace.ensure_install_id))
         self.assertTrue(callable(Setup.license.is_accepted))
         self.assertTrue(callable(Setup.license.ensure_accepted))
         self.assertTrue(callable(Setup.license.entry_path))

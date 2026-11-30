@@ -74,6 +74,10 @@ class TestApi(unittest.TestCase):
             "load_core_config",
             "load_database_config",
             "load_data_config",
+            "load_ui_config",
+            "get_ui_dev_port",
+            "get_ui_bff_port",
+            "get_ui_listen_ports",
             "get_default_start_date",
             "get_assumed_latest_completed_trading_date",
             "get_use_sample_stock_list",
@@ -175,6 +179,14 @@ class TestApi(unittest.TestCase):
     def test_config_get_default_start_date(self):
         start_date = ProjectContext.config.get_default_start_date()
         self.assertIsInstance(start_date, str)
+
+    def test_config_ui_ports(self):
+        self.assertEqual(ProjectContext.config.get_ui_dev_port(), 8000)
+        self.assertEqual(ProjectContext.config.get_ui_bff_port(), 8888)
+        self.assertEqual(
+            ProjectContext.config.get_ui_listen_ports(),
+            (8000, 8888),
+        )
 
     def test_meta_core_version(self):
         version = ProjectContext.meta.core_version()

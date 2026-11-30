@@ -22,7 +22,7 @@
 **不负责**
 
 - 具体业务动作的实现（交给 `infra.setup`、`infra.updater`、各业务模块等）
-- 把 `user/`、`dev/`、`shared/` 作为跨模块公开 import 面（设置页清理走 `dev/scripts/temp_cleanup` 除外）
+- 把 `user/`、`dev/`、`shared/` 作为跨模块公开 import 面（设置页清理走 `Cli.dev.run_temp_cleanup`）
 - 合成单一 CLI 二进制（见 [DECISIONS.md](./DECISIONS.md)）
 
 ---
@@ -90,10 +90,11 @@ argv
 
 ## 依赖（结论）
 
-- `infra.project_context`：项目根与路径
-- `infra.job_pipeline`：长任务互斥与队列
-- `infra.setup`：安装
-- `infra.updater`：应用升级
+与 `module_info.yaml` 对齐（此处摘要）：
+
+- `infra.project_context` / `job_pipeline` / `db` / `trace` / `setup` / `updater` / `cmd_layout` / `utils`
+- 业务：`strategy` / `tag` / `data_*` / `indicator` / `series_relation` / `agent`
+- 开发侧：`infra.utils`（`Utils.process`）、`backtest_engine`（`be_perf`）；UI 端口经 `ProjectContext.config`（`ui.json`）
 
 ---
 

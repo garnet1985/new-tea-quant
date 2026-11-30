@@ -7,13 +7,8 @@ import subprocess
 
 import pytest
 
-from core.ui.process_cleanup import (
-    interrupt_requested,
-    kill_process_group,
-    pids_listening_on,
-    request_interrupt,
-    windows_new_process_group_flag,
-)
+from core.infra.utils import Utils
+from core.infra.utils.core import process_cleanup as pc
 
 pytestmark = pytest.mark.force_run
 
@@ -28,10 +23,10 @@ def test_kill_process_group_windows_uses_taskkill(monkeypatch) -> None:
     monkeypatch.setattr(os, "name", "nt")
     monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(
-        "core.ui.process_cleanup._wait_pid",
+        "core.infra.utils.core.process_cleanup._wait_pid",
         lambda pid, timeout_sec: True,
     )
-    kill_process_group(4242, grace_sec=0.1)
+    Utils.process.kill_process_group(4242, grace_sec=0.1)
     assert calls
     assert calls[0][0] == "taskkill"
     assert "/PID" in calls[0]
@@ -50,7 +45,7 @@ def test_pids_listening_on_windows_does_not_match_prefix_port(monkeypatch) -> No
 
     monkeypatch.setattr(os, "name", "nt")
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert pids_listening_on(8888) == [4242]
+    assert Utils.process.pids_listening_on(8888) == [4242]
 
 
 def test_windows_new_process_group_flag_nonzero_on_nt(monkeypatch) -> None:
@@ -61,7 +56,7 @@ def test_windows_new_process_group_flag_nonzero_on_nt(monkeypatch) -> None:
         0x00000200,
         raising=False,
     )
-    assert windows_new_process_group_flag() == 0x00000200
+    assert Utils.process.windows_new_process_group_flag() == 0x00000200
 
 
 def test_kill_process_group_unix_uses_killpg(monkeypatch) -> None:
@@ -76,19 +71,17 @@ def test_kill_process_group_unix_uses_killpg(monkeypatch) -> None:
         lambda pgid, sig: signals.append((pgid, sig)),
     )
     monkeypatch.setattr(
-        "core.ui.process_cleanup._wait_pid",
+        "core.infra.utils.core.process_cleanup._wait_pid",
         lambda pid, timeout_sec: True,
     )
-    kill_process_group(111, grace_sec=0.1)
+    Utils.process.kill_process_group(111, grace_sec=0.1)
     assert signals
     assert signals[0][0] == 9000
 
 
 def test_request_interrupt_sets_flag(monkeypatch) -> None:
-    import core.ui.process_cleanup as pc
-
     monkeypatch.setattr(pc, "_INTERRUPT_REQUESTED", False)
-    assert interrupt_requested() is False
-    request_interrupt()
-    assert interrupt_requested() is True
+    assert Utils.process.interrupt_requested() is False
+    Utils.process.request_interrupt()
+    assert Utils.process.interrupt_requested() is True
     monkeypatch.setattr(pc, "_INTERRUPT_REQUESTED", False)

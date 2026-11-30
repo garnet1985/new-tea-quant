@@ -609,6 +609,30 @@ class ConfigNamespace:
         return ConfigManager.get_scan_results_max_versions()
 
     @staticmethod
+    def load_ui_config() -> Dict[str, Any]:
+        """合并后的 ``ui.json``（dev_port / bff_port）。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.load_ui_config()
+
+    @staticmethod
+    def get_ui_dev_port() -> int:
+        """``ui.json`` → ``dev_port``（CRA 开发前端）。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.get_ui_dev_port()
+
+    @staticmethod
+    def get_ui_bff_port() -> int:
+        """``ui.json`` → ``bff_port``（Flask BFF / 生产入口）。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.get_ui_bff_port()
+
+    @staticmethod
+    def get_ui_listen_ports() -> tuple:
+        """``(dev_port, bff_port)``。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.get_ui_listen_ports()
+
+    @staticmethod
     def merge_market_profile_dicts(
         core: Dict[str, Any],
         user: Dict[str, Any],

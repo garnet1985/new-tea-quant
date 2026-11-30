@@ -83,9 +83,9 @@ class DuckdbWorkerPool:
         deadline = time.monotonic() + max(0.0, float(timeout_sec))
         while DuckdbWorkerPool._main_suspend_depth > 0:
             try:
-                from core.ui.process_cleanup import interrupt_requested
+                from core.infra.utils import Utils
 
-                if interrupt_requested():
+                if Utils.process.interrupt_requested():
                     raise KeyboardInterrupt
             except ImportError:
                 pass
@@ -444,9 +444,9 @@ class DuckdbWorkerPool:
         if alive:
             logger.warning("进程池子进程仍未退出（可能影响 DuckDB 锁）: %s", alive[:8])
             try:
-                from core.ui.process_cleanup import terminate_multiprocessing_children
+                from core.infra.utils import Utils
 
-                terminate_multiprocessing_children(grace_sec=2.0)
+                Utils.process.terminate_multiprocessing_children(grace_sec=2.0)
             except Exception as exc:
                 logger.debug("terminate_multiprocessing_children: %s", exc)
 
@@ -492,9 +492,9 @@ class DuckdbWorkerPool:
         DuckdbWorkerPool._main_suspend_depth = 0
         DuckdbWorkerPool._suspend_thread_ident = None
         try:
-            from core.ui.process_cleanup import terminate_multiprocessing_children
+            from core.infra.utils import Utils
 
-            terminate_multiprocessing_children(grace_sec=2.0)
+            Utils.process.terminate_multiprocessing_children(grace_sec=2.0)
         except Exception as exc:
             logger.debug("terminate_multiprocessing_children: %s", exc)
         DuckdbWorkerPool.wait_pool_children_done(timeout_sec=30.0)

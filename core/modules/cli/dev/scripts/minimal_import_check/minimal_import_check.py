@@ -43,9 +43,9 @@ class ImportCheck:
 # 与 launcher.py / install_ui_runtime / BFF 注册蓝图对齐；勿在此调用 launch_ui_stack 或 ensure_venv。
 UI_BOOTSTRAP_CHECKS: tuple[ImportCheck, ...] = (
     ImportCheck(
-        "core.ui.ports",
-        "import core.ui.ports",
-        "UI 端口常量",
+        "project_context.ui_ports",
+        "from core.infra.project_context import ProjectContext; ProjectContext.config.get_ui_listen_ports()",
+        "UI 端口（default_config/ui.json）",
     ),
     ImportCheck(
         "core.system",

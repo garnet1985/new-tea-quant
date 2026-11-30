@@ -91,9 +91,9 @@ def create_app():
 
 def _shutdown_worker_children() -> None:
     try:
-        from core.ui.process_cleanup import terminate_multiprocessing_children
+        from core.infra.utils import Utils
 
-        terminate_multiprocessing_children()
+        Utils.process.terminate_multiprocessing_children()
     except Exception as exc:
         from core.bff.shared.client_log import log_degraded
 
@@ -124,9 +124,9 @@ if __name__ == "__main__":
     import multiprocessing as mp
 
     mp.freeze_support()
-    from core.ui.process_cleanup import install_interrupt_force_exit
+    from core.infra.utils import Utils
 
-    install_interrupt_force_exit()
+    Utils.process.install_interrupt_force_exit()
     _register_shutdown_hooks()
     app = create_app()
     app.run(

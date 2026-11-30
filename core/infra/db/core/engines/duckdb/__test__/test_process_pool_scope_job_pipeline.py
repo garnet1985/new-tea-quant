@@ -83,7 +83,7 @@ def test_wait_for_main_end_aborts_on_interrupt(monkeypatch):
     DuckdbWorkerPool._main_suspend_depth = 1
     DuckdbWorkerPool._suspend_thread_ident = threading.get_ident() + 1
     monkeypatch.setattr(
-        "core.ui.process_cleanup.interrupt_requested",
+        "core.infra.utils.core.process_cleanup.interrupt_requested",
         lambda: True,
     )
     try:

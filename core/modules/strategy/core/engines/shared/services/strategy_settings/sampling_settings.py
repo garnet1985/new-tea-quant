@@ -8,7 +8,7 @@ from typing import Any, Dict, FrozenSet
 from .settings_base import SettingsBase
 from .validation_report import ValidationReport
 
-_KNOWN_STRATEGIES: FrozenSet[str] = frozenset(
+KNOWN_SAMPLING_STRATEGIES: FrozenSet[str] = frozenset(
     {
         "uniform",
         "stratified",
@@ -91,12 +91,12 @@ class SamplingSettings(SettingsBase):
         if not self.use_sampling:
             return report
 
-        if self.strategy not in _KNOWN_STRATEGIES:
+        if self.strategy not in KNOWN_SAMPLING_STRATEGIES:
             SettingsBase.add_critical(
                 report,
                 "sampling.strategy",
                 f"unknown sampling strategy: {self.strategy!r}",
-                suggested_fix=f"One of: {sorted(_KNOWN_STRATEGIES)}",
+                suggested_fix=f"One of: {sorted(KNOWN_SAMPLING_STRATEGIES)}",
             )
 
         if self.strategy == "pool":
@@ -128,4 +128,4 @@ class SamplingSettings(SettingsBase):
         return dict(self.sampling)
 
 
-__all__ = ["SamplingSettings"]
+__all__ = ["KNOWN_SAMPLING_STRATEGIES", "SamplingSettings"]

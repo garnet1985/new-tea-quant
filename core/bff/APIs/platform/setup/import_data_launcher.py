@@ -168,7 +168,7 @@ class ImportDataLauncher:
                 remove_extract=True,
             )
             cls._finish(job_id, "", message="导入完成")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("import_data job failed job_id=%s", job_id)
             cls._finish(
                 job_id,

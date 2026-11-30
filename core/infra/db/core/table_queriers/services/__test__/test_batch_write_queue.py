@@ -1,9 +1,8 @@
 """
 BatchWriteQueue 单元测试
 """
-import pytest
 import time
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 from core.infra.db.core.table_queriers.services.batch_operation_queue import BatchWriteQueue, WriteRequest
 
 

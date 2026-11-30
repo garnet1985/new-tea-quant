@@ -279,7 +279,7 @@ def _shap_summary(
     ranked = sorted(
         [
             {"feature": name, "mean_abs_shap": float(score)}
-            for name, score in zip(feature_names, mean_abs)
+            for name, score in zip(feature_names, mean_abs, strict=False)
         ],
         key=lambda item: item["mean_abs_shap"],
         reverse=True,

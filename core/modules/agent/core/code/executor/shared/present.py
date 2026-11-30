@@ -183,7 +183,7 @@ def run_present(
             ntq_intent="present" if provider_id == PRODUCT_PROVIDER_ID else None,
             billing=billing,
         )
-    except Exception:  # noqa: BLE001 — present 失败则透传结论
+    except Exception:
         logger.exception("present ask failed; falling back to conclusion")
         return text
     out = str(formatted or "").strip()

@@ -1,7 +1,7 @@
 """ML attribution primitives — XGBoost feature importance + optional SHAP."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Sequence
 
 import numpy as np
 
@@ -82,7 +82,7 @@ def _compute_shap_summary(
         ranked = sorted(
             [
                 {"feature": name, "mean_abs_shap": float(value)}
-                for name, value in zip(feature_names, mean_abs)
+                for name, value in zip(feature_names, mean_abs, strict=False)
             ],
             key=lambda item: item["mean_abs_shap"],
             reverse=True,

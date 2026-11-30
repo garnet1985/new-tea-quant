@@ -269,7 +269,7 @@ def list_strategy_summaries(arguments: Dict[str, Any]) -> Dict[str, Any]:
         from core.modules.strategy import Strategy
 
         infos = Strategy.list_strategy_infos()
-    except Exception as exc:  # noqa: BLE001 — surface discovery failure to the agent
+    except Exception as exc:
         return {"ok": False, "error": f"无法列出策略：{exc}"}
 
     strategies: List[Dict[str, Any]] = []
@@ -589,7 +589,7 @@ def _roi_buckets(summary: Dict[str, Any]) -> List[Dict[str, Any]]:
         return []
     total = sum(int(c) for c in counts if isinstance(c, (int, float)))
     out: List[Dict[str, Any]] = []
-    for label, count in zip(labels, counts):
+    for label, count in zip(labels, counts, strict=False):
         if not isinstance(count, (int, float)) or int(count) <= 0:
             continue
         n = int(count)

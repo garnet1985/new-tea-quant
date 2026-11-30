@@ -378,8 +378,7 @@ class KlineService(BaseDataService):
         """
         min_required_base_records = settings.get('min_required_base_records', 0)
         min_required_kline_term = settings.get('signal_base_term', 'daily')
-        allow_negative_records = settings.get('allow_negative_records', False)
-        
+
         # 从 settings 中提取 start_date 和 end_date（如果存在）
         start_date = settings.get('start_date')
         end_date = settings.get('end_date')

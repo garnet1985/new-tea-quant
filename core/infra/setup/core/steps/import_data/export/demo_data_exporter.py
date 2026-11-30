@@ -35,6 +35,12 @@ from core.infra.setup.core.steps.import_data.data_packages import (
     require_package_dir,
 )
 
+from core.infra.setup.contracts import (
+    LIST_STATUS_LABELS,
+    SAMPLE_RANDOM_SEED,
+    TARGET_STOCK_COUNT,
+)
+
 from .config import (
     DEFAULT_END_DATE,
     DEFAULT_END_QUARTER,
@@ -42,12 +48,9 @@ from .config import (
     DEFAULT_START_QUARTER,
     EXCLUDED_GENERATED_TABLES,
     EXPORT_TABLES,
-    LIST_STATUS_LABELS,
     PACKAGE_NAME_PREFIX,
     REPO_ROOT,
-    SAMPLE_RANDOM_SEED,
     SYSTEM_JSON,
-    TARGET_STOCK_COUNT,
     DateFilter,
     TableExportSpec,
 )

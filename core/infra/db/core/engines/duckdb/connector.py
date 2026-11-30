@@ -43,10 +43,10 @@ class DuckdbDomainConnection:
     def connect(self, config: Optional[Dict[str, Any]] = None) -> Any:
         if config:
             self.config = dict(config)
-        try:
-            import duckdb
-        except ImportError as e:
-            raise ImportError("未安装 duckdb 包，请执行: pip install duckdb") from e
+        import importlib.util
+
+        if importlib.util.find_spec("duckdb") is None:
+            raise ImportError("未安装 duckdb 包，请执行: pip install duckdb")
 
         db_path = self.config.get("db_path")
         if not db_path:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Dict
+from typing import ClassVar, Dict
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 class IconService:
     """跨平台图标：按名称取 emoji 或 ASCII 回退。"""
 
-    ICONS: Dict[str, Dict[str, str]] = {
+    ICONS: ClassVar[Dict[str, Dict[str, str]]] = {
         # 结论类
         "info": {"emoji": "ℹ️", "ascii": "[INFO]"},
         "warning": {"emoji": "⚠️", "ascii": "[WARN]"},

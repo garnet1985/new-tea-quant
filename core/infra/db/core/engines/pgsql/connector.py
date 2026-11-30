@@ -11,7 +11,6 @@ import logging
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator, List, Optional
 
-import psycopg2
 from psycopg2 import pool
 from psycopg2.extras import RealDictCursor, execute_batch
 
@@ -50,7 +49,7 @@ class PgsqlConnector:
         self._timeout_unsupported = False
         self._initialized = False
     
-    def connect(self, config: Dict[str, Any] = None) -> pool.ThreadedConnectionPool:
+    def connect(self, config: Dict[str, Any] | None = None) -> pool.ThreadedConnectionPool:
         """
         建立 PostgreSQL 连接池
         
@@ -277,7 +276,7 @@ class PgsqlConnector:
             with conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 yield cursor
                 conn.commit()
-        except Exception as e:
+        except Exception:
             if conn:
                 conn.rollback()
             raise

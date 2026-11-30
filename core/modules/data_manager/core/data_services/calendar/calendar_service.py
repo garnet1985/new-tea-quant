@@ -16,7 +16,7 @@
 """
 from core.infra.cmd_layout import i
 from datetime import datetime, timedelta
-from typing import Callable, List, Optional, Tuple
+from typing import ClassVar, Callable, List, Optional, Tuple
 import logging
 import threading
 import json
@@ -43,7 +43,7 @@ class CalendarService(BaseDataService):
     """
     
     # 类级别的内存缓存（进程内共享，供 real-world 网络路径使用）
-    _memory_cache = {
+    _memory_cache: ClassVar[dict] = {
         "last_trading_date": None,      # 上次交易日（YYYYMMDD）
         "last_request_date": None,       # 上次请求日期（YYYYMMDD）
         "lock": threading.Lock()         # 线程锁

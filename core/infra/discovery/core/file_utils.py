@@ -107,7 +107,6 @@ class FileUtils:
     def _find_in_children(start_dir: Path, filename: str, max_depth: int) -> Optional[Path]:
         """向下搜索子目录（``os.walk`` + 深度限制）。"""
         import os
-        depth = 0
 
         for root, _dirs, files in os.walk(start_dir):
             # 检查深度

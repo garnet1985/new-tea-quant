@@ -100,7 +100,7 @@ def _allocate_sample_sizes(
     counts = [len(strata[k]) for k in keys]
     ideal = [target_n * (c / total) for c in counts]
     use_min = min_per_stratum if len(keys) <= target_n else 0
-    alloc = [max(use_min if c > 0 else 0, int(x)) for x, c in zip(ideal, counts)]
+    alloc = [max(use_min if c > 0 else 0, int(x)) for x, c in zip(ideal, counts, strict=False)]
 
     def _cap() -> None:
         for i, _ in enumerate(keys):

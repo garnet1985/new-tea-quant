@@ -173,7 +173,7 @@ class DuckdbFileLock:
                     "kind": "error",
                 }
             ]
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return [
                 {
                     "pid": 0,
@@ -223,7 +223,7 @@ class DuckdbFileLock:
                 check=False,
             )
             return (proc.stdout or "").strip()
-        except Exception:  # noqa: BLE001
+        except Exception:
             return ""
 
     @classmethod
@@ -258,7 +258,7 @@ class DuckdbFileLock:
             return ""
         except PermissionError:
             return "无权限 SIGTERM"
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return f"SIGTERM 失败: {exc}"
 
         # 短暂等待后仍在则 SIGKILL
@@ -269,7 +269,7 @@ class DuckdbFileLock:
             os.kill(pid, 0)
         except ProcessLookupError:
             return ""
-        except Exception:  # noqa: BLE001
+        except Exception:
             return ""
 
         try:
@@ -278,7 +278,7 @@ class DuckdbFileLock:
             return ""
         except PermissionError:
             return "无权限 SIGKILL"
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return f"SIGKILL 失败: {exc}"
         return ""
 

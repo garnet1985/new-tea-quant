@@ -11,7 +11,7 @@
 - shibor: Shibor利率（日度）
 - lpr: LPR利率（日度）
 """
-from typing import List, Dict, Any, Optional
+from typing import ClassVar, List, Dict, Any, Optional
 import logging
 
 from .. import BaseDataService
@@ -31,7 +31,7 @@ class MacroService(BaseDataService):
     """宏观经济数据服务"""
     
     # 指标分类映射
-    INDICATOR_CATEGORIES = {
+    INDICATOR_CATEGORIES: ClassVar[dict] = {
         'price_indexes': {  # 价格指数（月度）
             'cpi': CPI_FIELDS,
             'ppi': PPI_FIELDS,

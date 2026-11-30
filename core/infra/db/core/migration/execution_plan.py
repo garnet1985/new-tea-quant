@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from core.infra.db.core.engines.shared.fields import Field
 from core.infra.db.core.schema_manager import SchemaManager
-from core.infra.db.core.migration.schema_diff import SchemaDiffResult, TableSchemaDiff
+from core.infra.db.core.migration.schema_diff import SchemaDiffResult
 
 
 class MigrationPlanError(ValueError):

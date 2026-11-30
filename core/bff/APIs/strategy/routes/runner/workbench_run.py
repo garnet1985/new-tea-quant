@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
-from typing import Any, Dict, Optional
+from typing import ClassVar, Any, Dict, Optional
 
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
@@ -23,7 +23,7 @@ class WorkbenchRunLauncher:
     """UI async workbench run: lease / PipelineProgress / Strategy.simulate thread."""
 
     _LOCK = threading.Lock()
-    _ACTIVE_BY_STRATEGY: Dict[str, str] = {}
+    _ACTIVE_BY_STRATEGY: ClassVar[Dict[str, str]] = {}
 
     @staticmethod
     def normalize_step(step: str) -> Optional[str]:
@@ -254,7 +254,7 @@ class WorkbenchRunLauncher:
                     )
                     payload["report_step"] = norm_step
                 prog.complete(result=payload)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("Workbench run failed job_id=%s", job_id)
             inst = Strategy.load_pipeline_progress(strategy_name, job_id)
             if inst is not None:

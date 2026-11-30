@@ -3,7 +3,7 @@ DuckdbSettings — merge 后 duckdb 块（含三域）的结构化配置。
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional
 
 from core.infra.db.core.storage_registry import STORAGE_DOMAINS

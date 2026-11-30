@@ -1,6 +1,8 @@
 """Provider 鉴权与限速探测。"""
 from __future__ import annotations
 
+from typing import ClassVar
+
 from core.modules.data_source.core.catalog.provider_probe import (
     min_rate_limit_per_minute,
     probe_provider_auth_configured,
@@ -13,7 +15,7 @@ class _FakeProvider:
     provider_name = "fake_paid"
     requires_auth = True
     auth_type = "token"
-    api_limits = {"get_data": 500, "get_meta": 200}
+    api_limits: ClassVar[dict] = {"get_data": 500, "get_meta": 200}
     default_rate_limit = 60
 
 
@@ -21,7 +23,7 @@ class _FakeFreeProvider:
     provider_name = "fake_free"
     requires_auth = False
     auth_type = None
-    api_limits = {"get_data": 80}
+    api_limits: ClassVar[dict] = {"get_data": 80}
     default_rate_limit = 80
 
 

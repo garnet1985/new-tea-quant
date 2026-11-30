@@ -147,7 +147,7 @@ def get_rate_limiter(
             logger.debug(
                 f"RateLimiter: {limiter_key}, "
                 f"{buffered_limit}/分钟"
-                + (f" [Provider级别]" if provider_rate_limit is not None else "")
+                + (" [Provider级别]" if provider_rate_limit is not None else "")
             )
         else:
             existing = _RATE_LIMITERS[limiter_key]

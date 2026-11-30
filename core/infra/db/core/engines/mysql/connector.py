@@ -194,7 +194,7 @@ class MysqlConnector:
         except Exception:
             self._discard_connection(conn)
     
-    def connect(self, config: Dict[str, Any] = None) -> None:
+    def connect(self, config: Dict[str, Any] | None = None) -> None:
         """建立 MySQL 连接池。
 
         Args:
@@ -393,7 +393,7 @@ class MysqlConnector:
             with conn.cursor() as cursor:
                 yield cursor
                 conn.commit()
-        except Exception as e:
+        except Exception:
             conn.rollback()
             raise
         finally:

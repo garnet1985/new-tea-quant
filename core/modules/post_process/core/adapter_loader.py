@@ -73,10 +73,10 @@ class AdapterLoader:
             return {}
         except Exception:
             return {}
-        if hasattr(module, "settings") and isinstance(getattr(module, "settings"), dict):
-            return dict(getattr(module, "settings"))
-        if hasattr(module, "config") and isinstance(getattr(module, "config"), dict):
-            return dict(getattr(module, "config"))
+        if hasattr(module, "settings") and isinstance(module.settings, dict):
+            return dict(module.settings)
+        if hasattr(module, "config") and isinstance(module.config, dict):
+            return dict(module.config)
         return {}
 
 

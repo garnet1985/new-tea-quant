@@ -3,10 +3,9 @@ from core.infra.cmd_layout import i
 import importlib.util
 import importlib
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 import logging
 
-from core.infra.project_context import ProjectContext
 from core.modules.data_source.core.base_class.base_handler import BaseHandler
 from core.modules.data_source.core.hooks.base import DataSourceHooks
 from core.modules.data_source.core.base_class.base_provider import BaseProvider
@@ -187,7 +186,7 @@ class DataSourceManagerHelper:
         schema: Dict[str, Any],
         config: DataSourceConfig,
         providers: Dict[str, BaseProvider],
-        depend_on_data_source_names: List[str] = None,
+        depend_on_data_source_names: List[str] | None = None,
     ) -> Any:
         """
         Create the handler.
@@ -207,5 +206,5 @@ class DataSourceManagerHelper:
                 hooks=hooks,
             )
         except TypeError as e:
-            raise ValueError(f"创建 Handler 实例失败: {e}")
+            raise ValueError(f"创建 Handler 实例失败: {e}") from e
         

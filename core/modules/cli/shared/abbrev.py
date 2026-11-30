@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional, Sequence
+from typing import Callable, Mapping, Sequence
 
 
 class SharedNamespace:
@@ -24,7 +24,7 @@ class SharedNamespace:
         long_commands: frozenset[str],
         default_command: str = "version",
         version_argv: frozenset[str] | None = None,
-        after_expand: Optional[Callable[[list[str]], list[str]]] = None,
+        after_expand: Callable[[list[str]], list[str]] | None = None,
     ) -> list[str]:
         """Normalize argv: first token may be a short command alias."""
         ver = (

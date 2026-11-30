@@ -5,7 +5,7 @@ import importlib
 import importlib.util
 import logging
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import ClassVar, Dict, List, Any, Optional
 
 from core.infra.project_context import ProjectContext
 from core.modules.data_contract.core.base.base_contract import BaseDataContract
@@ -24,7 +24,7 @@ class ContractIssuer:
 
     # 类属性（用于issue静态方法）
     _discovered: bool = False
-    _declarations_cache: Dict[str, Dict[str, Any]] = {}
+    _declarations_cache: ClassVar[Dict[str, Dict[str, Any]]] = {}
 
     def __init__(self):
         """初始化 ContractIssuer。"""
@@ -129,7 +129,7 @@ class ContractIssuer:
             
             # 检查USER_DATA_KEY类是否存在
             if not hasattr(module, 'USER_DATA_KEY'):
-                logger.warning(f"用户 data_keys.py 没有 USER_DATA_KEY 类")
+                logger.warning("用户 data_keys.py 没有 USER_DATA_KEY 类")
                 return []
             
             # 获取USER_DATA_KEY类
@@ -251,7 +251,7 @@ class ContractIssuer:
         # 1. 检查 declaration.py 文件
         declaration_file = sub_dir / 'declaration.py'
         if not declaration_file.exists():
-            errors.append(f"缺少 declaration.py 文件")
+            errors.append("缺少 declaration.py 文件")
             self._validation_errors[contract_name] = errors
             logger.warning(f"{contract_name}: 缺少 declaration.py 文件，跳过")
             return
@@ -259,7 +259,7 @@ class ContractIssuer:
         # 2. 检查 loader.py 文件
         loader_file = sub_dir / 'loader.py'
         if not loader_file.exists():
-            errors.append(f"缺少 loader.py 文件")
+            errors.append("缺少 loader.py 文件")
             self._validation_errors[contract_name] = errors
             logger.warning(f"{contract_name}: 缺少 loader.py 文件，跳过")
             return
@@ -289,7 +289,7 @@ class ContractIssuer:
                         if contract_class:
                             # 检查是否继承 BaseDataContract
                             if not (isinstance(contract_class, type) and issubclass(contract_class, BaseDataContract)):
-                                error_msg = f"contract_class 必须继承 BaseDataContract"
+                                error_msg = "contract_class 必须继承 BaseDataContract"
                                 errors.append(error_msg)
                                 self._validation_errors[contract_name] = errors
                                 logger.error(f"{contract_name}.{attr_name}: {error_msg}")
@@ -330,7 +330,7 @@ class ContractIssuer:
                     loader_classes_found.append(attr)
 
             if not loader_classes_found:
-                errors.append(f"loader.py 中没有找到继承 BaseDataContractLoader 的类")
+                errors.append("loader.py 中没有找到继承 BaseDataContractLoader 的类")
                 self._validation_errors[contract_name] = errors
                 logger.warning(f"{contract_name}: loader 没有继承 BaseDataContractLoader，跳过")
                 return
@@ -462,7 +462,7 @@ class ContractIssuer:
             # 验证 contract_class 是否继承 BaseDataContract
             contract_class = meta.get("contract_class")
             if contract_class and not (isinstance(contract_class, type) and issubclass(contract_class, BaseDataContract)):
-                errors.append(f"meta.contract_class 必须继承 BaseDataContract")
+                errors.append("meta.contract_class 必须继承 BaseDataContract")
 
         # loader 是可选的（如果 contract_class 覆盖了 fill_in_data）
         # 但如果没有 contract_class，loader 是必需的

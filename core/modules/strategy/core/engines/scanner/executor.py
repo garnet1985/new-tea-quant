@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from core.modules.backtest_engine.contracts import RunCallbacks
 from core.modules.data_contract.contracts import DATA_KEY

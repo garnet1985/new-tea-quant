@@ -1,7 +1,6 @@
 """query_rows — 读出口标量规范化单元测试。"""
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 import numpy as np

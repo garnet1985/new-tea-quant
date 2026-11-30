@@ -73,7 +73,7 @@ class Process:
         )
 
     @staticmethod
-    def pids_listening_on(port: int):
+    def pids_listening_on(port: int) -> list[int]:
         return _process_cleanup.pids_listening_on(port)
 
     @staticmethod

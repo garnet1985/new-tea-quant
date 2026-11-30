@@ -358,7 +358,7 @@ def expand_axes(
         rows: List[Dict[str, Any]] = []
         for combo in itertools.product(*pools):
             tree: Dict[str, Any] = {}
-            for path, value in zip(paths, combo):
+            for path, value in zip(paths, combo, strict=False):
                 assign_path(tree, path, value)
             rows.append(tree)
         return tuple(rows)

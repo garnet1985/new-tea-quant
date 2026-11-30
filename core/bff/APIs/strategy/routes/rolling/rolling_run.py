@@ -160,7 +160,7 @@ class RollingRunLauncher:
                     "window_count": (result or {}).get("window_count"),
                 }
                 prog.complete(result=payload)
-        except Exception as exc:  # noqa: BLE001 — 后台线程必须把失败写进进度
+        except Exception as exc:
             logger.exception("Rolling run failed job_id=%s", job_id)
             inst = Strategy.load_pipeline_progress(strategy_name, job_id)
             if inst is not None:

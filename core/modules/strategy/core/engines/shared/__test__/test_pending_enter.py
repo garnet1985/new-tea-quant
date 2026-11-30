@@ -18,8 +18,8 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.strate
 OPEN_DATES = ("20240102", "20240103", "20240104", "20240105", "20240108", "20240109")
 
 
-def _bar(date: str, *, o: float, h: float, l: float, c: float) -> dict:
-    return {"date": date, "open": o, "high": h, "low": l, "close": c, "pre_close": o}
+def _bar(date: str, *, o: float, h: float, low: float, c: float) -> dict:
+    return {"date": date, "open": o, "high": h, "low": low, "close": c, "pre_close": o}
 
 
 def _settings(**kwargs) -> StrategySettings:
@@ -66,7 +66,7 @@ def _inv(
     settings.apply_defaults()
     opp = Opportunity(
         stock=StockInfo(id="000001", delist_date=delist_date),
-        record_of_today=_bar(trigger_date, o=10, h=11, l=9, c=trigger_price),
+        record_of_today=_bar(trigger_date, o=10, h=11, low=9, c=trigger_price),
     )
     opp.bind_scan_context(
         strategy_name="t",
@@ -96,14 +96,14 @@ def test_pending_enter_defaults_in_risk_control() -> None:
 def test_touch_fills_when_range_hits_limit() -> None:
     inv = _inv(trigger_price=10.0, enter_price="touch")
     assert inv.lifecycle == Lifecycle.PENDING_TO_ENTER
-    inv.try_enter("20240103", _bar("20240103", o=11, h=11.5, l=10.0, c=10.5))
+    inv.try_enter("20240103", _bar("20240103", o=11, h=11.5, low=10.0, c=10.5))
     assert inv.lifecycle == Lifecycle.OPEN
     assert inv.entry.price == pytest.approx(10.0)
 
 
 def test_touch_waits_when_not_touched() -> None:
     inv = _inv(trigger_price=10.0, enter_price="touch")
-    inv.try_enter("20240103", _bar("20240103", o=11, h=11.5, l=10.5, c=11.0))
+    inv.try_enter("20240103", _bar("20240103", o=11, h=11.5, low=10.5, c=11.0))
     assert inv.lifecycle == Lifecycle.PENDING_TO_ENTER
 
 
@@ -114,10 +114,10 @@ def test_max_wait_open_days_aborts_after_n_trade_days() -> None:
         pending_enter={"max_wait_open_days": 2},
     )
     # day1: miss
-    inv.try_enter("20240103", _bar("20240103", o=11, h=12, l=11, c=11.5))
+    inv.try_enter("20240103", _bar("20240103", o=11, h=12, low=11, c=11.5))
     assert inv.lifecycle == Lifecycle.PENDING_TO_ENTER
     # day2: miss → exhausted → abort
-    inv.try_enter("20240104", _bar("20240104", o=11, h=12, l=11, c=11.5))
+    inv.try_enter("20240104", _bar("20240104", o=11, h=12, low=11, c=11.5))
     assert inv.lifecycle == Lifecycle.COMPLETE
     assert "max_wait_open_days" in inv.exit_info.reason
     assert inv.entry.price == 0.0
@@ -130,7 +130,7 @@ def test_max_entry_drift_aborts_on_gap_open() -> None:
         pending_enter={"max_entry_drift": 0.05},
     )
     # open 12 → 20% drift → abort
-    inv.try_enter("20240103", _bar("20240103", o=12, h=12.5, l=11.5, c=12.0))
+    inv.try_enter("20240103", _bar("20240103", o=12, h=12.5, low=11.5, c=12.0))
     assert inv.lifecycle == Lifecycle.COMPLETE
     assert "max_entry_drift" in inv.exit_info.reason
 
@@ -140,7 +140,7 @@ def test_delisted_aborts_pending_enter() -> None:
         enter_price="next_open",
         delist_date="20240103",
     )
-    inv.try_enter("20240103", _bar("20240103", o=10, h=10.5, l=9.5, c=10.0))
+    inv.try_enter("20240103", _bar("20240103", o=10, h=10.5, low=9.5, c=10.0))
     assert inv.lifecycle == Lifecycle.COMPLETE
     assert "delisted" in inv.exit_info.reason
 
@@ -152,6 +152,6 @@ def test_delist_date_sentinel_does_not_abort_pending_enter(sentinel) -> None:
         enter_price="next_open",
         delist_date=sentinel,  # type: ignore[arg-type]
     )
-    inv.try_enter("20240103", _bar("20240103", o=10, h=10.5, l=9.5, c=10.0))
+    inv.try_enter("20240103", _bar("20240103", o=10, h=10.5, low=9.5, c=10.0))
     assert inv.lifecycle == Lifecycle.OPEN
     assert inv.entry.price == pytest.approx(10.0)

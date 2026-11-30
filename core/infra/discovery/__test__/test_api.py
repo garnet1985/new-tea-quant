@@ -313,7 +313,6 @@ class TestApi(unittest.TestCase):
 
     def test_discover_objects_behavior(self):
         import sys
-        import textwrap
 
         root = self.temp_path / "api_obj_root"
         pkg = root / "api_objs"

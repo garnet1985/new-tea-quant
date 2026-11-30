@@ -7,7 +7,7 @@
 - 多季度趋势查询
 """
 
-from typing import List, Dict, Any, Optional
+from typing import ClassVar, List, Dict, Any, Optional
 import logging
 
 from ... import BaseDataService
@@ -31,7 +31,7 @@ class CorporateFinanceService(BaseDataService):
     """
     
     # 指标分类映射
-    INDICATOR_CATEGORIES = {
+    INDICATOR_CATEGORIES: ClassVar[dict] = {
         'profitability': [  # 盈利能力
             'eps', 'dt_eps', 'roe_dt', 'roe', 'roa', 
             'netprofit_margin', 'gross_profit_margin', 'op_income',

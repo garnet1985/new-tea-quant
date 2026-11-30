@@ -27,12 +27,11 @@ from core.infra.cmd_layout import i
 
 import argparse
 import re
-import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import List, Dict, Set, Optional, Tuple
+from typing import List, Tuple
 
 
 class RiskLevel(Enum):
@@ -369,7 +368,7 @@ class DependencyRiskDetector:
         report_lines.append(f"   {i('yellow_dot')} 中等 (Medium):    {medium}")
         report_lines.append(f"   {i('green_dot')} 低危 (Low):       {low}")
         report_lines.append(f"   {i('info')}  信息 (Info):      {info}")
-        report_lines.append(f"   ─────────────────────")
+        report_lines.append("   ─────────────────────")
         report_lines.append(f"   {i('bar_chart')} 总计:             {len(risks)}")
 
         # 详细列表
@@ -395,7 +394,7 @@ class DependencyRiskDetector:
         report_lines.append(f"\n{i('tip')} 建议操作:")
         if critical > 0:
             report_lines.append(f"   {i('warning')}  发现 {critical} 个关键问题，必须立即处理！")
-            report_lines.append(f"   → 可能导致 Windows 安装失败")
+            report_lines.append("   → 可能导致 Windows 安装失败")
         if high > 0:
             report_lines.append(f"   {i('ongoing')} 发现 {high} 个高风险项，建议尽快处理")
         if medium > 0:
@@ -406,7 +405,7 @@ class DependencyRiskDetector:
                 report_lines.append("   （Info/Low 为提示，不阻塞 pack）")
 
         report_lines.append(f"\n{i('sparkle')} 自动修复命令:")
-        report_lines.append(f"   python -m core.modules.cli.dev.scripts.dependency_risk --fix")
+        report_lines.append("   python -m core.modules.cli.dev.scripts.dependency_risk --fix")
 
         report_lines.append("\n" + "=" * 80)
 
@@ -466,13 +465,13 @@ def main():
             if risk.is_fixable:
                 print(f"\n[{risk.package}]")
                 if risk.message == "未在代码中找到使用":
-                    print(f"  从 requirements.in 移除:")
-                    print(f"    # 找到这一行并删除:")
+                    print("  从 requirements.in 移除:")
+                    print("    # 找到这一行并删除:")
                     print(f"    {risk.package}")
                 elif "编译" in risk.message:
-                    print(f"  替换为预编译版:")
+                    print("  替换为预编译版:")
                     print(f"    pip install {risk.package} --only-binary {risk.package}")
-                    print(f"    # 或者从 requirements.in 移除版本约束")
+                    print("    # 或者从 requirements.in 移除版本约束")
 
     # CI 模式：根据风险等级决定退出码
     if args.ci_mode:

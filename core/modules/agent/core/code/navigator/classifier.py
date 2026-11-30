@@ -80,7 +80,7 @@ def classify_route(
         logger.warning("router classifier bad reply: %s", (result.reply or "")[:160])
     except (AgentError, OSError, TimeoutError, ValueError) as exc:
         logger.warning("router classifier failed: %s", exc)
-    except Exception as exc:  # noqa: BLE001 — 分流失败必须可回退正则
+    except Exception as exc:
         logger.warning("router classifier unexpected: %s", exc)
     return None
 

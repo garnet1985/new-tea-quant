@@ -5,7 +5,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TextIO, TYPE_CHECKING
+from typing import Any, Dict, Optional, TextIO, TYPE_CHECKING
 import math
 
 from core.infra.cmd_layout import CmdLayout

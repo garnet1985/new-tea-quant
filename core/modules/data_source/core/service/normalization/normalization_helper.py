@@ -11,7 +11,6 @@ import logging
 
 from core.infra.utils import Utils
 from core.modules.data_source.core.data_class.api_config import ApiConfig
-from core.modules.data_source.core.data_class.api_job import ApiJob
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 logger = logging.getLogger(__name__)
 
@@ -244,7 +243,7 @@ def normalize_date_field(
 def extract_mapped_records(
     apis_conf: Dict[str, ApiConfig],
     fetched_data: Dict[str, Any],
-    merge_by_key: str = None,
+    merge_by_key: str | None = None,
 ) -> List[Dict[str, Any]]:
     """
     从所有 API 的原始返回中，提取并映射出“已按 result_mapping 转换为标准字段”的记录列表。
@@ -460,13 +459,13 @@ def _check_type(value: Any, expected_type: type) -> bool:
         return True
 
     try:
-        if expected_type == int and isinstance(value, (float, str)):
+        if expected_type is int and isinstance(value, (float, str)):
             int(value)
             return True
-        elif expected_type == float and isinstance(value, (int, str)):
+        elif expected_type is float and isinstance(value, (int, str)):
             float(value)
             return True
-        elif expected_type == str:
+        elif expected_type is str:
             str(value)
             return True
     except (ValueError, TypeError):

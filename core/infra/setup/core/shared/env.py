@@ -172,7 +172,7 @@ class NewTeaQuantSetup:
         os.chdir(cls.repo_root)
 
     @classmethod
-    def print_info(cls, title: str, msg: str, icon: str = None) -> None:
+    def print_info(cls, title: str, msg: str, icon: str | None = None) -> None:
         icon_map = {
             "success": CmdLayout.icon.get("success"),
             "green_dot": CmdLayout.icon.get("green_dot"),

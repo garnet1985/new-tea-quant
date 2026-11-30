@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from core.modules.tag.core.data_class.scenario import Scenario
 from core.modules.tag.core.data_class.tag_definition import TagDefinition

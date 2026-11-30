@@ -25,10 +25,10 @@ def _require_int(val: Any, field: str, api_name: str, data_source_key: str) -> i
         )
     try:
         v = int(val)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as e:
         raise DataSourceConfigError(
             f"{data_source_key}: apis.{api_name}.{field} 必须是整数，收到: {type(val).__name__}"
-        )
+        ) from e
     if v <= 0:
         raise DataSourceConfigError(
             f"{data_source_key}: apis.{api_name}.{field} 必须大于 0，收到: {v}"

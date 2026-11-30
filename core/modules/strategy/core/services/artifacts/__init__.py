@@ -31,7 +31,6 @@ from .store import (
 )
 from .scan_store import ScanStore
 from .version_cache import SimulationVersionStore
-from . import retention
 from .retention import ArtifactRetention
 from .tables import (
     GoalAchievementRow,

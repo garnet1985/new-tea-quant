@@ -1,7 +1,8 @@
 # New Tea Quant 代码风格规范
 
-> 最后更新：2026-10-08
+> 最后更新：2026-11-30
 > 适用范围：core/infra, core/modules
+> 给 agent / 人写代码用：错误与类型以本节现网约定为准，勿另造全库异常树或未启用的类型检查器政策。
 
 ---
 
@@ -12,9 +13,14 @@
 - [3. 代码组织](#3-代码组织)
 - [4. 类的设计原则](#4-类的设计原则)
 - [5. API 设计规范](#5-api-设计规范)
+  - [5.5 类型注解（公开面）](#55-类型注解公开面)
+  - [5.6 返回值与失败形态](#56-返回值与失败形态)
 - [6. API 契约规范](#6-api-契约规范)
 - [7. 错误处理](#7-错误处理)
+  - [7.1 分层约定](#71-分层约定)
+  - [7.2 异常怎么选、怎么抛](#72-异常怎么选怎么抛)
   - [7.3 日志通道](#73-日志通道)
+  - [7.4 错误日志规范](#74-错误日志规范)
 - [8. 测试规范](#8-测试规范)
   - [8.4 TEST_CASES.md 测试索引](#84-test_casesmd-测试索引)
 - [9. 文档规范](#9-文档规范)
@@ -176,7 +182,7 @@ def validate_config(config: dict) -> None:
     pass
 
 def validate_schema(data: dict, schema: dict) -> None:
-    """验证数据结构，失败抛出 ValidationError"""
+    """验证数据结构，失败抛出 ValueError"""
     pass
 ```
 
@@ -462,9 +468,9 @@ module_name/
 | `manager.py` | 管理器类 | `DatabaseManager`, `ConfigManager` |
 | `utils.py` / `helpers.py` | 工具函数 | `Utils.deep_merge()`, `format_date()` |
 | `constants.py` | 常量定义 | `MAX_RETRY = 3`, `DEFAULT_TIMEOUT = 30` |
-| `types.py` | 类型定义 | `TypedDict`, `NamedTuple`, 自定义类型 |
-| `models.py` | 数据模型 | `@dataclass`, `pydantic.BaseModel` |
-| `exceptions.py` | 自定义异常 | `class ValidationError(Exception)` |
+| `types.py` | 类型定义（少用；优先模块根 `contracts.py`） | `TypedDict`, `NamedTuple` |
+| `models.py` | 数据模型 | `@dataclass` |
+| `contracts.py` | 跨模块契约（类型 + 领域异常） | `@dataclass`, `Enum`, `class FooError(ValueError)` |
 
 ### 3.3 导入顺序
 
@@ -474,7 +480,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, ClassVar  # 新建优先内置泛型：list/dict/tuple、X | None
 
 # 2. 第三方库
 import numpy as np
@@ -721,66 +727,77 @@ def fetch_stock_data(
 **规范要点：**
 - 必选参数在前，可选参数在后
 - 必选参数后加 `*,` 强制使用关键字参数
-- 类型注解必须完整
+- 类型注解必须完整（见 5.5）
 - docstring 说明「做什么」；签名和类型已表达的信息不必重复
 
-### 5.2 返回值规范
+### 5.5 类型注解（公开面）
 
-#### 4.2.1 单一数据
+公开 Facade / `contracts` 方法：**参数与返回值都要有注解**。本仓库暂不上 mypy/pyright；以注解完整 + `pyproject.toml` 里已开的 ruff 正确性规则为准（含 RUF012 / RUF013）。
+
+| 约定 | 说明 |
+|------|------|
+| 新建代码 | 优先 `list` / `dict` / `tuple`、`X \| None`；默认值 `None` 时注解必须含 `None`（RUF013） |
+| 旧代码 | 不强制全量 `Optional`→`\| None`、`Dict`→`dict`（与 ruff 未开 UP 一致）；**同一文件内不要混两套拼写** |
+| 结构 | 稳定结构用 `@dataclass` / `TypedDict` 放 `contracts`；少用 `Dict[str, Any]` 当长期契约 |
+| 类属性 | 有意共享的可变类属性标 `ClassVar[...]`（RUF012）；实例可变默认仍走 B006 / `default_factory` |
+| `Any` | 仅用于真正异构的 payload / 透传；新 API 能收窄就收窄 |
+
 ```python
-def get_stock_name(stock_id: str) -> str:
-    """返回股票名称"""
-    return "平安银行"
+# ✅ 新建
+def get_sim_max() -> int | None: ...
+
+# ✅ 类级共享表
+class Registry:
+    _items: ClassVar[dict[str, object]] = {}
+
+# ❌ 隐式 Optional（RUF013）
+def bad(x: int = None) -> int: ...
 ```
 
-#### 4.2.2 多个数据
-```python
-def get_stock_info(stock_id: str) -> Dict[str, Any]:
-    """返回股票信息字典"""
-    return {
-        "stock_id": "000001.SZ",
-        "name": "平安银行",
-        "industry": "银行",
-    }
+### 5.6 返回值与失败形态
 
-# 或使用 TypedDict
+#### 5.6.1 单一 / 多个数据
+```python
+def get_stock_name(stock_id: str) -> str:
+    """返回股票名称。"""
+    return "平安银行"
+
+
 class StockInfo(TypedDict):
     stock_id: str
     name: str
     industry: str
 
+
 def get_stock_info(stock_id: str) -> StockInfo:
-    pass
+    ...
 ```
 
-#### 4.2.3 可能失败的操作
+优先 `TypedDict` / dataclass，而不是无文档的 `dict[str, Any]`。
+
+#### 5.6.2 可能失败的操作（与第 7 节一致）
+
+| 场景 | 做法 |
+|------|------|
+| Facade / 库内业务失败 | **raise**（默认） |
+| 「没有」是正常结果（查找未命中） | 返回 `None`，注解含 `None` |
+| HTTP / BFF 适配 | 可用 `(data, err[, status])`；**仅限 BFF**，core 不要推广 |
+| 需要结构化成败 | 模块 `contracts` 里的 dataclass / 命名结果类型；不要发明全库统一的 `FetchResult` |
+
 ```python
-# 方式1: 抛出异常
+# ✅ Facade：失败 raise
 def fetch_data(url: str) -> dict:
-    """获取数据，失败抛出异常"""
     if not url:
-        raise ValueError("URL不能为空")
+        raise ValueError("URL 不能为空")
     return requests.get(url).json()
 
-# 方式2: 返回 None
-def find_stock(stock_id: str) -> Optional[Stock]:
-    """查找股票，不存在返回 None"""
-    pass
+# ✅ 查找未命中
+def find_stock(stock_id: str) -> Stock | None:
+    ...
 
-# 方式3: 返回结果对象
-@dataclass
-class FetchResult:
-    success: bool
-    data: Optional[dict]
-    error: Optional[str]
-
-def fetch_data_safe(url: str) -> FetchResult:
-    """安全获取数据"""
-    try:
-        data = requests.get(url).json()
-        return FetchResult(success=True, data=data, error=None)
-    except Exception as e:
-        return FetchResult(success=False, data=None, error=str(e))
+# ✅ BFF 边界（不要拷到 core Facade）
+def bff_load(...) -> tuple[dict | None, str | None, int]:
+    ...
 ```
 
 ---
@@ -1008,66 +1025,50 @@ module_name/
 
 ## 7. 错误处理
 
-### 7.1 自定义异常类
+**原则：** 分层一致，不建全库根异常树。文档示例必须能在仓库里找到对应类型；禁止只写在规范里、代码里不存在的 `NewTeaQuantError` 一类基类。
+
+### 7.1 分层约定
+
+| 层 | 失败怎么表达 | 说明 |
+|----|--------------|------|
+| Facade / `contracts` / 库内服务 | **raise** | 公开入口在模块根 `API.md` 写清「错误与异常」 |
+| 模块领域错误 | 放在该模块 **`contracts.py`**（或极少数已有的邻近契约文件） | 如 `AiError`、`AgentError`、`JobRunningBusyError`；薄包装即可，常继承 `ValueError` / `RuntimeError` / `Exception` |
+| BFF / HTTP | `(data, err[, status])` 或框架响应 | 适配层专用；**不要**当成 core 通用返回约定 |
+| CLI 命令入口 | 捕获后 `print` 结论 + 适当 exit；意外失败再 `logger.exception` | 见 7.3 |
+
+### 7.2 异常怎么选、怎么抛
+
+1. **参数 / 状态不合法**：默认 `ValueError` / `TypeError`，消息带上下文。
+2. **调用方需要按类型分支**（重试、HTTP 映射、CLI 分行处理）：再在模块 `contracts` 定义领域异常；不要为「好看」每个模块都套一层。
+3. **`except` 里再 raise**：必须 `raise ... from e` 或故意切断时用 `from None`（B904）。
+4. **`except Exception`**：只放在进程 / 请求 / 作业边界（CLI main、BFF 路由、worker 顶层）；库内优先具体异常。
+5. **禁止**：裸 `except:`；全库统一 `exceptions.py` 基类树；在 core Facade 上推广 `(None, err)` 元组返回。
 
 ```python
-# exceptions.py
-class NewTeaQuantError(Exception):
-    """New Tea Quant 基础异常"""
-    pass
-
-class ValidationError(NewTeaQuantError):
-    """数据验证错误"""
-    pass
-
-class DataNotFoundError(NewTeaQuantError):
-    """数据不存在错误"""
-    pass
-
-class ConfigurationError(NewTeaQuantError):
-    """配置错误"""
-    pass
-
-class BacktestError(NewTeaQuantError):
-    """回测错误"""
-    pass
-```
-
-### 7.2 异常使用规范
-
-```python
-# ✅ 推荐：使用具体的异常类型
+# ✅ 默认：内置异常 + 上下文
 def validate_stock_id(stock_id: str) -> None:
     if not stock_id:
-        raise ValidationError("股票代码不能为空")
-    if not stock_id.endswith(('.SZ', '.SH')):
-        raise ValidationError(f"无效的股票代码格式: {stock_id}")
+        raise ValueError("股票代码不能为空")
+    if not stock_id.endswith((".SZ", ".SH")):
+        raise ValueError(f"无效的股票代码格式: {stock_id}")
 
-# ✅ 推荐：提供上下文信息
-def load_config(path: str) -> dict:
+# ✅ 需要分支时：模块 contracts 里的领域异常
+def load_settings(path: Path) -> dict:
     try:
-        with open(path) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        raise ConfigurationError(f"配置文件不存在: {path}")
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as e:
+        raise OverridableConfigNotFoundError(f"配置不存在: {path}") from e
     except json.JSONDecodeError as e:
-        raise ConfigurationError(f"配置文件格式错误: {path}, {e}")
+        raise ValueError(f"配置不是合法 JSON: {path}") from e
 
-# ❌ 避免：裸异常和过于宽泛的异常捕获
+# ✅ 边界宽捕
 try:
-    do_something()
-except:  # 太宽泛
-    pass
-
-# ✅ 推荐：捕获具体异常
-try:
-    data = fetch_data(url)
-except requests.Timeout:
-    logger.error(f"请求超时: {url}")
-    raise
-except requests.RequestException as e:
-    logger.error(f"请求失败: {url}, {e}")
-    raise DataNotFoundError(f"无法获取数据: {url}") from e
+    return run_job()
+except JobRunningBusyError as e:
+    return None, str(e), 409
+except Exception as e:
+    logger.exception("job failed")
+    return None, str(e) or "执行失败", 502
 ```
 
 ### 7.3 日志通道
@@ -1131,11 +1132,11 @@ def process_data(data: dict) -> None:
     try:
         validate_data(data)
         save_data(data)
-    except ValidationError as e:
+    except ValueError as e:
         logger.warning("数据验证失败: %s", e)
         raise
-    except Exception as e:
-        logger.error("处理数据失败: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("处理数据失败")
         raise
 ```
 
@@ -1330,21 +1331,21 @@ import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Any, ClassVar  # 新建优先 list/dict、X | None
 
 # 2. 第三方库
 import numpy as np
 import pandas as pd
 from sqlalchemy import create_engine
 
-# 3. 本项目内部模块
-from core.infra.db.contracts import DatabaseManager
-from core.infra.utils.utils import Utils
-from core.exceptions import ValidationError
+# 3. 本项目内部模块（Facade / contracts，勿深挖 core.* 实现）
+from core.infra.db import DatabaseManager
+from core.infra.utils import Utils
+from core.infra.ai.contracts import AiError  # 领域异常：仅当确需按类型分支
 
-# 4. 常量和类型定义
+# 4. 本包常量与契约类型
 from .constants import MAX_RETRY, DEFAULT_TIMEOUT
-from .types import BacktestResult, StockInfo
+from .contracts import BacktestResult, StockInfo
 
 # 模块级常量
 MODULE_VERSION = "1.0.0"
@@ -1381,14 +1382,17 @@ logger = logging.getLogger(__name__)
 - [ ] 边界条件有测试
 
 ### 错误处理
-- [ ] 使用自定义异常类
-- [ ] 异常信息提供上下文
-- [ ] 操作者要看的结果用 print，开发诊断用 logger
+- [ ] Facade / 库内失败用 raise；未发明全库根异常树
+- [ ] 领域异常在模块 contracts，且调用方确有按类型分支的需要
+- [ ] 异常信息有上下文；`except` 内 raise 带 `from`
+- [ ] `except Exception` 仅在边界；操作者结论用 print，诊断用 logger
+- [ ] BFF 元组返回未渗进 core Facade
 
 ### 类型注解
-- [ ] 函数参数和返回值有类型注解
-- [ ] 使用 Optional 表示可能为 None 的返回值
-- [ ] 复杂类型使用 TypedDict 或 NamedTuple
+- [ ] 公开 Facade / contracts 方法参数与返回值有注解
+- [ ] `= None` 的注解含 `None`；共享可变类属性用 `ClassVar`
+- [ ] 新建代码优先内置泛型与 `X | None`；同文件不混旧拼写
+- [ ] 稳定结构用 dataclass / TypedDict，少用长期 `Dict[str, Any]`
 
 ---
 
@@ -1396,6 +1400,7 @@ logger = logging.getLogger(__name__)
 
 | 版本 | 日期 | 修改内容 |
 |------|------|----------|
+| 1.6 | 2026-11-30 | 第 5.5–5.6、第 7.1–7.2：按现网约定统一错误分层与类型注解；删除文档-only 全库异常树 |
 | 1.5 | 2026-10-08 | 第 7.3 节：print 给终端操作者，logger 给开发诊断 |
 | 1.4 | 2026-10-07 | 第 13 节：旧键的拒绝分支和点名旧键的测试一并删除 |
 | 1.2 | 2026-10-07 | 增加第 13 节：定期代码清理 |

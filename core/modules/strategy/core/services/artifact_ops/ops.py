@@ -202,8 +202,6 @@ class StrategyArtifactOps:
 
     @classmethod
     def validate_artifact(cls, *, key: str) -> Dict[str, Any]:
-        from core.modules.strategy import Strategy
-        from core.modules.strategy.contracts import StrategyHooks
 
         try:
             folder, relative = cls._folder_for_key(key)
@@ -359,7 +357,7 @@ class StrategyArtifactOps:
             root = ProjectContext.path.get_strategies_root().resolve()
             dest = (root / text).resolve()
             if not dest.is_relative_to(root):
-                raise ValueError(f"目录名不合法：{text}")
+                raise ValueError(f"目录名不合法：{text}") from None
             return dest, f"strategies/{text}"
 
     @classmethod
@@ -442,7 +440,7 @@ class StrategyArtifactOps:
             namespace: Dict[str, Any] = {
                 "__name__": f"_ntq_validate_strategy_{key.replace('/', '_')}"
             }
-            exec(compiled, namespace, namespace)  # noqa: S102
+            exec(compiled, namespace, namespace)
         except Exception as exc:
             return f"无法加载 strategy.py: {exc}"
         return "strategy.py 缺少继承 StrategyHooks 的公开类"

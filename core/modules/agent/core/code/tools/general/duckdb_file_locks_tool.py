@@ -23,7 +23,7 @@ def duckdb_file_locks(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]
         if kill:
             return Db.duckdb.release_file_locks(kill=True, force=force)
         return Db.duckdb.inspect_file_locks()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return {"ok": False, "error": f"排查失败: {exc}"}
 
 

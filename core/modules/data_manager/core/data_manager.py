@@ -244,7 +244,6 @@ class DataManager:
             Model 类（继承自 DbBaseModel），若校验不通过或加载失败返回 None
         """
         from core.infra.db.contracts import DbBaseModel
-        from core.infra.project_context import ProjectContext
         from core.infra.db.contracts import SchemaManager
 
         try:

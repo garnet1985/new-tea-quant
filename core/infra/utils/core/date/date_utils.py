@@ -64,7 +64,7 @@ class DateUtils:
     # ==================== 格式转换（通用方法）====================
     
     @staticmethod
-    def to_format(input: Any, fmt: str = None) -> Optional[str]:
+    def to_format(input: Any, fmt: str | None = None) -> Optional[str]:
         """
         通用格式化：将任意输入转换为指定格式的字符串
         
@@ -85,7 +85,7 @@ class DateUtils:
         return date_parser.to_format_impl(input, fmt)
     
     @staticmethod
-    def normalize(input: Any, fmt: str = None) -> Optional[str]:
+    def normalize(input: Any, fmt: str | None = None) -> Optional[str]:
         """
         通用标准化：将任意输入标准化为指定格式（智能识别）
         
@@ -109,7 +109,7 @@ class DateUtils:
     # ==================== 格式转换（特定方向方法）====================
     
     @staticmethod
-    def datetime_to_format(dt: datetime, fmt: str = None) -> str:
+    def datetime_to_format(dt: datetime, fmt: str | None = None) -> str:
         """
         明确：datetime → str
         
@@ -121,7 +121,7 @@ class DateUtils:
         return date_parser.datetime_to_format_impl(dt, fmt)
     
     @staticmethod
-    def date_to_format(d: date, fmt: str = None) -> str:
+    def date_to_format(d: date, fmt: str | None = None) -> str:
         """
         明确：date → str
         
@@ -148,21 +148,21 @@ class DateUtils:
         return date_parser.str_to_format_impl(date_str, to_fmt, from_fmt)
     
     @staticmethod
-    def normalize_datetime(dt: datetime, fmt: str = None) -> str:
+    def normalize_datetime(dt: datetime, fmt: str | None = None) -> str:
         """明确：datetime → str（标准化）"""
         if fmt is None:
             fmt = DateUtils.DEFAULT_FORMAT
         return date_parser.normalize_datetime_impl(dt, fmt)
     
     @staticmethod
-    def normalize_date(d: date, fmt: str = None) -> str:
+    def normalize_date(d: date, fmt: str | None = None) -> str:
         """明确：date → str（标准化）"""
         if fmt is None:
             fmt = DateUtils.DEFAULT_FORMAT
         return date_parser.normalize_date_impl(d, fmt)
     
     @staticmethod
-    def normalize_str(date_str: str, fmt: str = None) -> Optional[str]:
+    def normalize_str(date_str: str, fmt: str | None = None) -> Optional[str]:
         """
         明确：str → str（标准化）
         

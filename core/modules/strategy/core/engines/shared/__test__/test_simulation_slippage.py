@@ -22,12 +22,12 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings import
 OPEN_DATES = ("20240102", "20240103", "20240104")
 
 
-def _bar(date: str, *, o: float, h: float, l: float, c: float) -> dict:
-    return {"date": date, "open": o, "high": h, "low": l, "close": c}
+def _bar(date: str, *, o: float, h: float, low: float, c: float) -> dict:
+    return {"date": date, "open": o, "high": h, "low": low, "close": c}
 
 
-def _tick(date: str, *, o: float, h: float, l: float, c: float):
-    return date, _bar(date, o=o, h=h, l=l, c=c)
+def _tick(date: str, *, o: float, h: float, low: float, c: float):
+    return date, _bar(date, o=o, h=h, low=low, c=c)
 
 
 def _react(inv: Investment, tick) -> bool:
@@ -71,7 +71,7 @@ def _settings(**tradability) -> StrategySettings:
 def _inv(settings: StrategySettings, *, trigger: str = "20240102", close: float = 10.0) -> Investment:
     opp = Opportunity(
         stock=StockInfo(id="600000.SH"),
-        record_of_today=_bar(trigger, o=close, h=close + 1, l=close - 1, c=close),
+        record_of_today=_bar(trigger, o=close, h=close + 1, low=close - 1, c=close),
         trigger_date=trigger,
         trigger_price=close,
     )
@@ -101,13 +101,13 @@ class TestInvestmentSlippage(unittest.TestCase):
 
         inv = _inv(settings, close=10.0)
         # enter at trigger close 10 → 10.1
-        self.assertTrue(_react(inv, _tick("20240102", o=10, h=11, l=9, c=10)))
+        self.assertTrue(_react(inv, _tick("20240102", o=10, h=11, low=9, c=10)))
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
         self.assertAlmostEqual(inv.entry.price, 10.1)
 
         # T+1 then stop via expiration? use settle for clean exit
-        _react(inv, _tick("20240103", o=10, h=11, l=9, c=10))
-        self.assertFalse(inv.settle(*_tick("20240104", o=10, h=11, l=9, c=12)))
+        _react(inv, _tick("20240103", o=10, h=11, low=9, c=10))
+        self.assertFalse(inv.settle(*_tick("20240104", o=10, h=11, low=9, c=12)))
         # exit close 12 → 12 * 0.99 = 11.88
         self.assertAlmostEqual(inv.exit_info.price, 11.88)
 
@@ -129,7 +129,7 @@ class TestNoNextTick(unittest.TestCase):
         inv = _inv(settings)
         self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_ENTER)
         # 无下一交易日 open → settle 放弃
-        self.assertFalse(inv.settle(*_tick("20240102", o=10, h=11, l=9, c=10)))
+        self.assertFalse(inv.settle(*_tick("20240102", o=10, h=11, low=9, c=10)))
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
         self.assertEqual(inv.entry.price, 0.0)
         self.assertFalse(inv.exit_info.date)
@@ -141,7 +141,7 @@ class TestNoNextTick(unittest.TestCase):
         )
         inv = _inv(settings, close=10.0)
         # 信号日 close=10，进场 10.1；再用 settle bar close=12 出场
-        self.assertFalse(inv.settle(*_tick("20240108", o=11, h=12, l=10, c=12)))
+        self.assertFalse(inv.settle(*_tick("20240108", o=11, h=12, low=10, c=12)))
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
         self.assertAlmostEqual(inv.entry.price, 10.1)
         self.assertEqual(inv.entry.date, "20240102")

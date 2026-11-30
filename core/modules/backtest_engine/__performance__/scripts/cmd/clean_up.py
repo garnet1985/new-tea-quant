@@ -13,7 +13,7 @@ from typing import Optional
 _CMD = Path(__file__).resolve().parent
 if str(_CMD) not in sys.path:
     sys.path.insert(0, str(_CMD))
-from common import (  # noqa: E402
+from common import (
     DB_DIR,
     REGISTRY_PATH,
     RESULTS_DIR,
@@ -28,7 +28,7 @@ from common import (  # noqa: E402
 _REPO = repo_root()
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
-from config import DB_NAME_PREFIX  # noqa: E402
+from config import DB_NAME_PREFIX
 
 
 def _safe_unlink(path: Path) -> None:

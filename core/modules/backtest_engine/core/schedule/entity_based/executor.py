@@ -279,7 +279,6 @@ class EntityExecutor:
         on_after_all_tasks_complete: Optional[EntityExecutor.OnAfterAllTasksCompleteHook],
         log_label: str,
     ) -> None:
-        job_context = EntityExecutor._build_job_context(job, context)
         try:
             raw_result = future.result()
             report = EntityExecutor._normalize_report(job.job_id, raw_result)

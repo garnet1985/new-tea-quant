@@ -167,7 +167,7 @@ class AttributeRunLauncher:
             WorkbenchRunLauncher.release_active(strategy_name, job_id)
             cls._notify_finished()
             return
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("Attribute lease acquire failed job_id=%s", job_id)
             inst = Strategy.load_pipeline_progress(strategy_name, job_id)
             if inst is not None:
@@ -207,7 +207,7 @@ class AttributeRunLauncher:
                     "report_path": (result or {}).get("report_path"),
                 }
                 prog.complete(result=payload)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("Attribute run failed job_id=%s", job_id)
             inst = Strategy.load_pipeline_progress(strategy_name, job_id)
             if inst is not None:

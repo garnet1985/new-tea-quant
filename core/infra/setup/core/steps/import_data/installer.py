@@ -15,7 +15,6 @@ import hashlib
 import json
 import logging
 import shutil
-import sys
 import time
 import zipfile
 from pathlib import Path

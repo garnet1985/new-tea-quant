@@ -129,11 +129,11 @@ class TagDataService(BaseDataService):
     def save_scenario(
         self,
         scenario_name: str,
-        display_name: str = None,
-        description: str = None,
+        display_name: str | None = None,
+        description: str | None = None,
         *,
-        key: str = None,
-        attach_to_data_key: str = None,
+        key: str | None = None,
+        attach_to_data_key: str | None = None,
     ) -> Dict[str, Any]:
         """
         创建新的 scenario
@@ -173,13 +173,13 @@ class TagDataService(BaseDataService):
     def update_scenario(
         self,
         scenario_id: int,
-        scenario_name: str = None,
-        display_name: str = None,
-        description: str = None,
-        current_scenario: Dict[str, Any] = None,
+        scenario_name: str | None = None,
+        display_name: str | None = None,
+        description: str | None = None,
+        current_scenario: Dict[str, Any] | None = None,
         *,
-        key: str = None,
-        attach_to_data_key: str = None,
+        key: str | None = None,
+        attach_to_data_key: str | None = None,
     ) -> Dict[str, Any]:
         """
         更新 scenario 信息
@@ -228,7 +228,7 @@ class TagDataService(BaseDataService):
     
     def list_scenarios(
         self,
-        scenario_name: str = None
+        scenario_name: str | None = None
     ) -> List[Dict[str, Any]]:
         """
         列出所有 scenarios（支持按名称过滤）
@@ -329,7 +329,7 @@ class TagDataService(BaseDataService):
     
     def get_tag_definitions(
         self,
-        scenario_id: int = None
+        scenario_id: int | None = None
     ) -> List[Dict[str, Any]]:
         """
         获取 tag definitions 列表
@@ -355,9 +355,9 @@ class TagDataService(BaseDataService):
     def update_tag_definition(
         self,
         tag_definition_id: int,
-        display_name: str = None,
-        description: str = None,
-        current_tag: Dict[str, Any] = None
+        display_name: str | None = None,
+        description: str | None = None,
+        current_tag: Dict[str, Any] | None = None
     ) -> Dict[str, Any]:
         """
         更新 tag definition 的非关键字段

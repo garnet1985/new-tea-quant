@@ -99,8 +99,6 @@ def test_existing_column_coverage_is_not_duplicated(tmp_path):
                 con.execute(query)
             else:
                 con.execute(query, params)
-            description = list(con.description or [])
-            columns = [str(col[0]) for col in description if col]
             try:
                 rows = list(con.fetchall() or [])
             except Exception:

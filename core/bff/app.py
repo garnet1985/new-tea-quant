@@ -67,7 +67,7 @@ def create_app():
         from .APIs.platform.runtime.job_handlers import register_job_pipeline_handlers
 
         register_job_pipeline_handlers()
-    except Exception:  # noqa: BLE001
+    except Exception:
         import logging
 
         logging.getLogger(__name__).exception("register_job_pipeline_handlers failed")
@@ -108,7 +108,9 @@ def _start_trace_drain() -> None:
     """Lazy-start usage trace background drain (must not be a top-level import)."""
     try:
         try:
-            import core.modules.ntq_external  # noqa: F401 — registers trace ingest URL
+            import importlib
+
+            importlib.import_module("core.modules.ntq_external")
         except ImportError:
             pass
         from core.infra.trace import Trace

@@ -54,7 +54,7 @@ class SchemaManager:
     - 管理策略自定义表的注册
     """
     
-    def __init__(self, tables_dir: str = None, is_verbose: bool = False, database_type: str = None):
+    def __init__(self, tables_dir: str | None = None, is_verbose: bool = False, database_type: str | None = None):
         """
         初始化 SchemaManager
         
@@ -115,7 +115,7 @@ class SchemaManager:
         
         if not hasattr(mod, "schema"):
             raise ValueError(f"Schema 文件缺少变量 'schema': {schema_file}")
-        schema = getattr(mod, "schema")
+        schema = mod.schema
         if not isinstance(schema, dict):
             raise ValueError(f"schema 必须为 dict: {schema_file}")
         
@@ -231,7 +231,7 @@ class SchemaManager:
             try:
                 Field.from_dict(field_dict)
             except ValueError as e:
-                raise ValueError(f"字段 '{field_dict.get('name', 'unknown')}' 定义无效: {e}")
+                raise ValueError(f"字段 '{field_dict.get('name', 'unknown')}' 定义无效: {e}") from e
 
         self._normalize_storage_domain(schema)
         validate_table_identity(schema, owner=self._owner_required_for_schema_path(schema_file_path))

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
-from typing import Any, List
+from typing import List
 
 from core.modules.data_source.core.service.pipeline.job_pipeline import (
     Job,

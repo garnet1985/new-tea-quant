@@ -5,7 +5,6 @@ DataService - 跨 service 协调器
 1. 管理各个子 Service（stock, macro, calendar, index, sw, db_cache, backup_restore）
 2. 统一访问入口（通过 data_mgr.stock / data_mgr.macro 等）
 """
-from . import BaseDataService
 
 
 class DataService:

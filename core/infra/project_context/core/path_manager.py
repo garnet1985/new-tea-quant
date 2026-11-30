@@ -43,13 +43,19 @@ class PathManager:
 
         仓库根常在 ``sys.path`` 上，默认会优先吃到 ``<repo>/userspace``；
         外置 userspace 时必须把包 ``__path__`` 绑到实际根，否则扩展/适配器导入失败。
+
+        若 ``userspace`` 已在 ``sys.modules`` 且 ``__path__`` 已指向 target
+        （例如 ``clear_userspace_cache`` 后、子模块 import 途中又触发 bind），
+        只恢复 ``_bound_userspace_root``，**不得** ``_drop_userspace_modules``，
+        否则会删掉正在加载的父包并触发 ``KeyError``。
         """
         target = (root or PathManager.get_userspace_root()).resolve()
-        if PathManager._bound_userspace_root == target:
-            existing = sys.modules.get("userspace")
-            paths = list(getattr(existing, "__path__", []) or []) if existing else []
-            if paths and Path(paths[0]).resolve() == target:
-                return target
+        existing = sys.modules.get("userspace")
+        paths = list(getattr(existing, "__path__", []) or []) if existing else []
+        already_on_target = bool(paths) and Path(paths[0]).resolve() == target
+        if already_on_target:
+            PathManager._bound_userspace_root = target
+            return target
 
         PathManager._drop_userspace_modules()
         root_s = str(target)

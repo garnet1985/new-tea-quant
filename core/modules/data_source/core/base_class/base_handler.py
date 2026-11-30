@@ -53,7 +53,7 @@ class BaseHandler:
         schema: Any,
         config: DataSourceConfig,
         providers: Dict[str, BaseProvider],
-        depend_on_data_source_names: List[str] = None,
+        depend_on_data_source_names: List[str] | None = None,
         hooks: Optional["DataSourceHooks"] = None,
     ):
         if depend_on_data_source_names is None:

@@ -1,7 +1,6 @@
 """枚举 run 性能快照：汇总调度与 job 指标，落盘 performance.json。"""
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -160,7 +159,7 @@ class DispatchPlanSnapshot:
                 ),
                 oom_adjusted=bool(getattr(plan, "oom_adjusted", False)),
                 probe=(
-                    dict(getattr(plan, "probe") or {})
+                    dict(plan.probe or {})
                     if isinstance(getattr(plan, "probe", None), dict)
                     else _ProfilerBlocks._probe_snapshot(getattr(plan, "probe", None))
                 ),

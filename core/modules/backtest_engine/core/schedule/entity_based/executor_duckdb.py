@@ -13,7 +13,7 @@ from core.modules.backtest_engine.core.shared.duckdb_executor_scope import (
 )
 from core.modules.backtest_engine.core.schedule.entity_based.executor import EntityExecutor
 from core.modules.backtest_engine.core.schedule.entity_based.planner import DispatchPlan, JobBatch
-from core.modules.backtest_engine.core.shared.types import ExecuteFn, TaskStartFn, TaskCompleteFn
+from core.modules.backtest_engine.core.shared.types import TaskStartFn, TaskCompleteFn
 
 
 class EntityExecutorDuckDB(EntityExecutor):

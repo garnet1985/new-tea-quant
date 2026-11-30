@@ -1,7 +1,7 @@
 # Circulating Data Contract — Todo
 
-**状态：** Phase 1 **已完成**（见 [PHASE1_PLAN.md](./PHASE1_PLAN.md)）；Phase 2 **起草中**（见 [PHASE2_PLAN.md](./PHASE2_PLAN.md)）  
-**相关模块：** `data_contract`（主）、`data_manager`（去重）、`data_source` / `infra.db`（底层换物）
+**状态：** Phase 1 **已完成**（见 [PHASE1_PLAN.md](./PHASE1_PLAN.md)）；Phase 2 **双轨对齐**（见 [PHASE2_PLAN.md](./PHASE2_PLAN.md)）  
+**相关模块：** `data_contract`（主）、`data_manager`（上交）、**strategy / tag**（换币重点）、`data_source` / `infra.db`
 
 ---
 
@@ -138,11 +138,16 @@
 | 阶段 | 内容 | 性质 |
 |------|------|------|
 | **Phase 1** | 建立可流通数据契约：能读能写（补能力） | **缺口** |
-| **Phase 2** | DM 与通用数据契约重复职责交还契约；边界更清晰 | **优化 / 去重** |
+| **Phase 2** | **双轨：** (A) DM 重复业务逻辑上交 contract；(B) strategy/tag 等业务读改走 `DATA_KEY` | **去重 + 换币** |
 
 **Phase 1 完成标志：** 用户只靠一个 `DATA_KEY` 即可完成「读 → 加工 → 写回」，不必在 strategy/tag 里手搓 Model/路径。
 
-**Phase 2 迁移原则（去重时遵守）：** 增量闭环、不打包——逐个 DM domain service 迁移（先把领域逻辑搬进 contract loader，DM 旧方法保留为薄 shim 调 contract，测试绿后再删 shim），每服务独立合并。目的是保持运行时接口契约稳定，避免大爆炸重构导致链路断裂、迁移无法收敛。
+**Phase 2 两大目标（同等重要）：**
+
+1. **Track A 上交：** DM domain 与契约重复的业务分发逻辑迁入 contract loader（直连表/`infra.db`），DM 缩为非通货原语 + 可选 shim。  
+2. **Track B 换币：** strategy / tag（及同类）里用 DM 做业务数据处理的路径，改为 `ContractIssuer` / `DATA_KEY`；与用户声明数据同一套模式。`filter_ids`、日历推算等非行式原语可留 DM。
+
+**Phase 2 迁移原则：** 双轨并行（B 可先于 A）；增量闭环、不打包；payload 以 Phase 1 schema 为准。细节与调用点清单见 [PHASE2_PLAN.md](./PHASE2_PLAN.md)。
 
 ---
 
@@ -154,9 +159,10 @@
 - [x] 按 plan 实施 Phase 1 A→D（核心能力）  
 - [x] E：系统 key `schema.py` + 分区内 `unique_keys` + `entity_keys` 剥行 + 完整 `validate_payload`（0.x 硬切）  
 
-- [x] Phase 2 去重范围起草 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)  
-- [ ] 拍板 Phase 2 首迁服务（建议 `stock.st_periods` 或 `macro.*`；或直接 `stock.kline`）  
-- [ ] 按波次实施：invert loader → DM shim → 消费者切契约
+- [x] Phase 2 双轨范围 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)（A 上交 + B strategy/tag 换币）  
+- [ ] 拍板首刀：建议 **B1**（strategy K 线 → contract）和/或 **A1**（小 domain invert）  
+- [ ] Track B：strategy/tag 业务直连点按清单换币  
+- [ ] Track A：按 domain invert loader → shim → 删
 
 ---
 

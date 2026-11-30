@@ -15,6 +15,7 @@ from typing import List, Dict, Any, Mapping, Optional
 import logging
 from ... import BaseDataService
 from core.infra.utils import Utils
+from core.modules.data_manager.base_tables import BaseTableNames
 
 
 logger = logging.getLogger(__name__)
@@ -24,9 +25,9 @@ class TagDbUnavailable(RuntimeError):
     """主进程 DuckDB 连接已释放（ProcessPool 期间），调用方应延后写入。"""
 
 
-_TAG_VALUE_TABLE = "sys_data_tag_value"
-_TAG_DEFINITION_TABLE = "sys_data_tag_definition"
-_TAG_CALC_PROGRESS_TABLE = "sys_meta_tag_calc_progress"
+_TAG_VALUE_TABLE = BaseTableNames.TAG_VALUE.value
+_TAG_DEFINITION_TABLE = BaseTableNames.TAG_DEFINITION.value
+_TAG_CALC_PROGRESS_TABLE = BaseTableNames.META_TAG_CALC_PROGRESS.value
 
 
 class TagDataService(BaseDataService):
@@ -42,11 +43,15 @@ class TagDataService(BaseDataService):
         super().__init__(data_manager)
         
         # 获取相关 Model（表名由 DataManager 发现并注册）
-        self._tag_scenario_model = data_manager.get_table("sys_data_tag_scenario")
-        self._tag_definition_model = data_manager.get_table("sys_data_tag_definition")
-        self._tag_value_model = data_manager.get_table("sys_data_tag_value")
+        self._tag_scenario_model = data_manager.get_table(
+            BaseTableNames.TAG_SCENARIO.value
+        )
+        self._tag_definition_model = data_manager.get_table(
+            BaseTableNames.TAG_DEFINITION.value
+        )
+        self._tag_value_model = data_manager.get_table(BaseTableNames.TAG_VALUE.value)
         self._tag_calc_progress_model = data_manager.get_table(
-            "sys_meta_tag_calc_progress"
+            BaseTableNames.META_TAG_CALC_PROGRESS.value
         )
 
         from core.infra.db.contracts import DatabaseManager
@@ -67,9 +72,9 @@ class TagDataService(BaseDataService):
         dm = self.data_manager
         db = getattr(dm, "db", None) if dm is not None else None
         if db is None or not getattr(db, "_initialized", False):
-            from core.infra.db.core.db_manager import DatabaseManager
+            from core.infra.db import Db
 
-            db = DatabaseManager.peek_default()
+            db = Db.manager.peek_default()
         if db is None or not getattr(db, "_initialized", False):
             return False
         value_model = getattr(self, "_tag_value_model", None)
@@ -82,10 +87,12 @@ class TagDataService(BaseDataService):
         if dm is None:
             return False
         self.db = db
-        self._tag_scenario_model = dm.get_table("sys_data_tag_scenario")
-        self._tag_definition_model = dm.get_table("sys_data_tag_definition")
-        self._tag_value_model = dm.get_table("sys_data_tag_value")
-        self._tag_calc_progress_model = dm.get_table("sys_meta_tag_calc_progress")
+        self._tag_scenario_model = dm.get_table(BaseTableNames.TAG_SCENARIO.value)
+        self._tag_definition_model = dm.get_table(BaseTableNames.TAG_DEFINITION.value)
+        self._tag_value_model = dm.get_table(BaseTableNames.TAG_VALUE.value)
+        self._tag_calc_progress_model = dm.get_table(
+            BaseTableNames.META_TAG_CALC_PROGRESS.value
+        )
         if self._tag_value_model is None or getattr(self._tag_value_model, "db", None) is not db:
             raise RuntimeError("无法绑定 sys_data_tag_value")
         return True

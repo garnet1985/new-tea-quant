@@ -1,6 +1,6 @@
 # Series Relation（`modules.series_relation`）
 
-**模块：** `modules.series_relation` · **版本：** `0.1.0`
+**模块：** `modules.series_relation` · **版本：** `0.2.0`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -19,7 +19,6 @@
 - `infra.discovery`：自动发现数据源
 - `infra.project_context`：路径与配置
 - `modules.data_contract`：声明式取数据
-- `modules.data_manager`：底层数据读取
 - `modules.strategy`：取回测产物（组合净值等）
 
 ## 设计初衷

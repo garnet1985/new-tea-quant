@@ -92,20 +92,23 @@ def test_already_accepted_does_not_prompt(acceptance_file, monkeypatch):
 
 
 def test_apply_grants_only_after_userspace_and_license(acceptance_file, tmp_path, monkeypatch):
+    from core.infra.project_context import ProjectContext
+
     userspace = tmp_path / "userspace"
     monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_userspace_root",
-        lambda: userspace,
+        ProjectContext.path,
+        "get_userspace_root",
+        staticmethod(lambda: userspace),
     )
     granted = []
     decided = {"value": False}
 
     monkeypatch.setattr(
-        "core.infra.trace.core.services.consent_service.TraceConsentService.is_decided",
+        "core.infra.trace.Trace.consent.is_decided",
         lambda: decided["value"],
     )
     monkeypatch.setattr(
-        "core.infra.trace.core.services.consent_service.TraceConsentService.grant",
+        "core.infra.trace.Trace.consent.grant",
         lambda *, source="": granted.append(source) or True,
     )
 

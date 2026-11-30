@@ -1,5 +1,5 @@
 # Market Profile 术语表
-# Version: 0.2.0
+# Version: 0.2.1
 # Compatible-Core: >=0.5.0
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
@@ -51,4 +51,13 @@ terms:
       下单/回测取整用此结构，从 contracts 导入。
     in_code: "contracts.LotSizeResolved；rules.resolve_lot_size(...)"
     aliases: []
+    avoid: []
+
+  pnl_polarity:
+    definition: |
+      UI 盈亏颜色方向。cn=红赚绿亏（A 股习惯）；intl=绿赚红亏。
+      MarketBaseRules.pnl_polarity() 读 settings.ui.pnl_polarity，缺省按 profile。
+    in_code: "rules.pnl_polarity()"
+    aliases:
+      - "盈亏色"
     avoid: []

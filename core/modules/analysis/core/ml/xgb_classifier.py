@@ -5,8 +5,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from core.modules.analysis.core.validation import validate_feature_matrix
+
 from .availability import missing_ml_packages
-from .xgb_regressor import _validate_inputs
 
 try:
     import xgboost as xgb
@@ -37,8 +38,10 @@ def xgb_win_classifier(
             "dependency": "、".join(names),
         }
 
-    validation = _validate_inputs(
-        feature_matrix, feature_names, [1.0 if flag else 0.0 for flag in is_win],
+    validation = validate_feature_matrix(
+        feature_matrix,
+        feature_names,
+        [1.0 if flag else 0.0 for flag in is_win],
         min_samples=min_samples,
     )
     if not validation.get("ok"):

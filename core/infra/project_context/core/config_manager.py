@@ -539,6 +539,45 @@ class ConfigManager:
             deep_merge_fields={'decimal_places', 'retention'},
             override_fields=set()
         )
+
+    @staticmethod
+    def load_ui_config() -> Dict[str, Any]:
+        """加载 UI 栈配置（``ui.json``：dev_port / bff_port）。"""
+        return ConfigManager.load_core_config("ui")
+
+    @staticmethod
+    def _require_ui_port(key: str) -> int:
+        cfg = ConfigManager.load_ui_config()
+        if key not in cfg:
+            raise KeyError(f"ui.json 缺少必填键: {key}（见 core/default_config/ui.json）")
+        raw = cfg[key]
+        try:
+            value = int(raw)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"ui.json {key} 必须是整数，收到: {raw!r}"
+            ) from exc
+        if value <= 0 or value > 65535:
+            raise ValueError(f"ui.json {key} 须为合法端口，收到: {value}")
+        return value
+
+    @staticmethod
+    def get_ui_dev_port() -> int:
+        """``ui.json`` → ``dev_port``（CRA 开发前端）。"""
+        return ConfigManager._require_ui_port("dev_port")
+
+    @staticmethod
+    def get_ui_bff_port() -> int:
+        """``ui.json`` → ``bff_port``（Flask BFF / 生产入口）。"""
+        return ConfigManager._require_ui_port("bff_port")
+
+    @staticmethod
+    def get_ui_listen_ports() -> tuple:
+        """``(dev_port, bff_port)``，供 ``uk`` / launcher 释放监听。"""
+        return (
+            ConfigManager.get_ui_dev_port(),
+            ConfigManager.get_ui_bff_port(),
+        )
     
     # ==================== 便捷访问接口（频繁使用的配置）====================
 

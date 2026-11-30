@@ -4,9 +4,11 @@ from pathlib import Path
 import json
 
 from core.infra.project_context.contracts import (
+    DATA_PACKAGE_KINDS,
     DEFAULT_DUCKDB_DOMAINS,
     DUCKDB_DOMAIN_FILES,
     DiscoveredConfig,
+    MEMBERSHIP_TOKEN_FILE_NAME,
     MergeFn,
     OverridableConfigNotFoundError,
     SUPPORTED_DB_TYPES,
@@ -22,6 +24,8 @@ class TypesNamespace:
     DEFAULT_DUCKDB_DOMAINS = DEFAULT_DUCKDB_DOMAINS
     DUCKDB_DOMAIN_FILES = DUCKDB_DOMAIN_FILES
     SUPPORTED_DB_TYPES = SUPPORTED_DB_TYPES
+    DATA_PACKAGE_KINDS = DATA_PACKAGE_KINDS
+    MEMBERSHIP_TOKEN_FILE_NAME = MEMBERSHIP_TOKEN_FILE_NAME
 
 
 class PathNamespace:
@@ -302,22 +306,6 @@ class PathNamespace:
         return PathManager.get_llm_provider_directory(provider_id)
 
     @staticmethod
-    def get_ai_root() -> Path:
-        """兼容旧名 → llm_providers。"""
-        from .path_manager import PathManager
-        return PathManager.get_ai_root()
-
-    @staticmethod
-    def get_ai_providers_directory() -> Path:
-        from .path_manager import PathManager
-        return PathManager.get_ai_providers_directory()
-
-    @staticmethod
-    def get_ai_provider_directory(provider_id: str) -> Path:
-        from .path_manager import PathManager
-        return PathManager.get_ai_provider_directory(provider_id)
-
-    @staticmethod
     def get_agent_extensions_directory() -> Path:
         """Agent 用户扩展：userspace/extensions/agent/"""
         from .path_manager import PathManager
@@ -435,25 +423,17 @@ class MetaNamespace:
 
     @staticmethod
     def core_info() -> Optional[Dict[str, Any]]:
-        """获取 core meta 信息"""
+        """读取 ``core/system.json``（与 ``core.system`` 同源；不 import 该模块）。"""
         from .path_manager import PathManager
-        core_dir = PathManager.get_core_root()
-        meta_file = core_dir / "core_meta.json"
 
-        # 直接读取文件
-        if meta_file.exists():
-            try:
-                with meta_file.open('r', encoding='utf-8') as f:
-                    return json.load(f)
-            except (json.JSONDecodeError, IOError):
-                pass
-
-        # 尝试从 system_meta 加载
-        try:
-            from core.system import system_meta
-            return system_meta.to_dict()
-        except (ImportError, AttributeError, TypeError, ValueError):
+        meta_file = PathManager.get_core_root() / "system.json"
+        if not meta_file.is_file():
             return None
+        try:
+            data = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
 
 
 class CacheNamespace:
@@ -619,6 +599,30 @@ class ConfigNamespace:
         """``data.json`` → ``retention.scan_results_max_versions``（默认 10）。"""
         from .config_manager import ConfigManager
         return ConfigManager.get_scan_results_max_versions()
+
+    @staticmethod
+    def load_ui_config() -> Dict[str, Any]:
+        """合并后的 ``ui.json``（dev_port / bff_port）。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.load_ui_config()
+
+    @staticmethod
+    def get_ui_dev_port() -> int:
+        """``ui.json`` → ``dev_port``（CRA 开发前端）。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.get_ui_dev_port()
+
+    @staticmethod
+    def get_ui_bff_port() -> int:
+        """``ui.json`` → ``bff_port``（Flask BFF / 生产入口）。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.get_ui_bff_port()
+
+    @staticmethod
+    def get_ui_listen_ports() -> tuple:
+        """``(dev_port, bff_port)``。"""
+        from .config_manager import ConfigManager
+        return ConfigManager.get_ui_listen_ports()
 
     @staticmethod
     def merge_market_profile_dicts(

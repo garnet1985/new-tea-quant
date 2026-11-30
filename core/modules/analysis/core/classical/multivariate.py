@@ -6,7 +6,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_MIN_SAMPLES_PER_FEATURE = 10
+from core.modules.analysis.core.validation import validate_feature_matrix
+
 _LOGISTIC_MAX_ITER = 100
 _LOGISTIC_TOL = 1e-8
 
@@ -18,35 +19,9 @@ def _validate_inputs(
     *,
     min_samples: int,
 ) -> Dict[str, Any]:
-    n = len(feature_matrix)
-    p = len(feature_names)
-    if p == 0:
-        return {"ok": False, "status": "skipped", "reason": "no_features"}
-    if n != len(target):
-        return {
-            "ok": False,
-            "status": "skipped",
-            "reason": "length_mismatch",
-            "n": n,
-        }
-    if n < min_samples:
-        return {
-            "ok": False,
-            "status": "skipped",
-            "reason": "insufficient_samples",
-            "n": n,
-            "min_samples": min_samples,
-        }
-    if n // p < _MIN_SAMPLES_PER_FEATURE:
-        return {
-            "ok": False,
-            "status": "skipped",
-            "reason": "insufficient_samples_per_feature",
-            "n": n,
-            "n_features": p,
-            "min_ratio": _MIN_SAMPLES_PER_FEATURE,
-        }
-    return {"ok": True, "n": n, "n_features": p}
+    return validate_feature_matrix(
+        feature_matrix, feature_names, target, min_samples=min_samples
+    )
 
 
 def _as_matrix(feature_matrix: Sequence[Sequence[float]]) -> np.ndarray:

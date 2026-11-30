@@ -133,18 +133,6 @@ export const STRATEGY_LAYOUT_STEPS = [
 ];
 
 /**
- * @deprecated 已拆成 enum/price/portfolio 各一份；保留导出以免旧引用断裂。
- * 新目录请用 STRATEGY_DESIGN_ENUM_HELP 等。
- */
-export const STRATEGY_LAYOUT_HELP = {
-  id: 'strategy-design',
-  version: 1,
-  trigger: 'enter',
-  match: matchStrategyDesignWorkbench,
-  steps: STRATEGY_LAYOUT_STEPS,
-};
-
-/**
  * 工作台三步共用同一个 dismiss id：第一次进任一回测步骤弹完整引导，
  * 关掉后换步骤不再整轮重弹（步骤专属文案仍可通过右上角 Help 手动打开）。
  */

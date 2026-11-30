@@ -3,7 +3,7 @@ DuckDB WAL 策略：尽量缩短 .wal 存在时间。
 
 - 连接时设置 wal_autocheckpoint（按 WAL 体积自动 CHECKPOINT）
 - 批量 renew 写入后、close() 时显式 CHECKPOINT
-- SIGINT 不再 CHECKPOINT（会与进行中的查询/进程池死锁）；由 process_cleanup 强制退出
+- SIGINT 不再 CHECKPOINT（会与进行中的查询/进程池死锁）；由 Utils.process 强制退出
 """
 from __future__ import annotations
 
@@ -99,9 +99,9 @@ class DuckdbWalPolicy:
         with DuckdbWalPolicy._sigint_lock:
             if DuckdbWalPolicy._sigint_installed:
                 return
-            from core.ui.process_cleanup import install_interrupt_force_exit
+            from core.infra.utils import Utils
 
-            install_interrupt_force_exit()
+            Utils.process.install_interrupt_force_exit()
             DuckdbWalPolicy._sigint_installed = True
 
     @staticmethod

@@ -136,15 +136,6 @@ class DataSourceManagerHelper:
             return None
         return handler_cls
 
-
-    @staticmethod
-    def _find_handler_file_recursively(module_name: str) -> Optional[Path]:
-        """在 handlers 树中按目录名 module_name 定位 handler.py。"""
-        from core.infra.discovery import Discovery
-
-        handlers_dir = ProjectContext.path.get_data_source_handlers_directory()
-        return Discovery.file.find_in_tree(handlers_dir, module_name, "handler.py")
-    
     @staticmethod
     def _normalize_handler_path(handler_path: str) -> str:
         """

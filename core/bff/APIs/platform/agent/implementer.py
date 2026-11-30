@@ -41,9 +41,6 @@ class AgentImplementer:
         if not snap:
             return {
                 "available": False,
-                "limit": None,
-                "remaining": None,
-                "used": None,
                 "balance": None,
                 "token_balance": None,
                 "currency": "猫粮",

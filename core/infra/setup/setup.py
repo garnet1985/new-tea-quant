@@ -13,6 +13,13 @@ from core.infra.setup.contracts import (
     CliInstallScope,
     InstallEntry,
     InstallProfileName,
+    LIST_STATUS_LABELS,
+    MEMBER_MANIFEST_NAME,
+    MIN_PER_STRATUM,
+    SAMPLE_RANDOM_SEED,
+    SamplingReport,
+    StockUniverseRow,
+    TARGET_STOCK_COUNT,
 )
 
 
@@ -21,6 +28,13 @@ class TypesNamespace:
     CliInstallScope = CliInstallScope
     InstallEntry = InstallEntry
     AppEntry = AppEntry
+    MEMBER_MANIFEST_NAME = MEMBER_MANIFEST_NAME
+    LIST_STATUS_LABELS = LIST_STATUS_LABELS
+    MIN_PER_STRATUM = MIN_PER_STRATUM
+    SAMPLE_RANDOM_SEED = SAMPLE_RANDOM_SEED
+    TARGET_STOCK_COUNT = TARGET_STOCK_COUNT
+    SamplingReport = SamplingReport
+    StockUniverseRow = StockUniverseRow
 
 
 class EnvNamespace:
@@ -146,15 +160,59 @@ class RuntimeNamespace:
         return ensure_cli_install_via_install_py()
 
     @staticmethod
+    def bind_install_progress_dir(userspace_root: str | Path) -> Path:
+        """将进度目录绑定到目标 userspace（UI 向导 / 外置路径安装）。"""
+        from core.infra.setup.core.shared.install_progress import bind_install_progress_dir
+
+        return bind_install_progress_dir(userspace_root)
+
+    @staticmethod
+    def read_import_progress() -> dict:
+        """给安装页/BFF 的导入进度摘要（与 ``install_progress`` 内部格式一致）。"""
+        from core.infra.setup.core.shared.install_progress import read_import_progress
+
+        return read_import_progress()
+
+    @staticmethod
+    def set_package_fetcher(fetcher) -> None:
+        """注册数据包拉取函数（由 CLI/BFF/install 注入；setup 不依赖官网层）。"""
+        from core.infra.setup.core.shared.package_fetch import set_package_fetcher
+
+        set_package_fetcher(fetcher)
+
+    @staticmethod
+    def set_data_session_provider(provider) -> None:
+        """注册导表会话（由 CLI/BFF/install 注入；setup 不依赖 data_manager）。"""
+        from core.infra.setup.core.shared.data_session import set_data_session_provider
+
+        set_data_session_provider(provider)
+
+    @staticmethod
+    def member_parts_complete(dest_dir, meta=None) -> bool:
+        """会员分卷是否已齐套（跨模块请用本方法，勿深导入 ``data_packages``）。"""
+        from core.infra.setup.core.steps.import_data.data_packages import (
+            member_parts_complete as _complete,
+        )
+
+        return _complete(dest_dir, meta)
+
+    @staticmethod
     def import_data_pack(
         *,
         pack_kind: str = "demo",
         force: bool = False,
         remove_extract: bool = True,
     ) -> int:
-        """导入演示/会员等数据包（``SetupDataInstaller``）；成功返回 ``0``。"""
+        """导入演示/会员等数据包（``SetupDataInstaller``）；成功返回 ``0``。
+
+        缺本地包时调用已注入的 fetcher（或 ``NTQ_SETUP_PACKAGE_FETCHER``）。
+        """
+        from core.infra.setup.core.shared.data_session import get_data_session_provider
+        from core.infra.setup.core.shared.package_fetch import get_package_fetcher
         from core.infra.setup.core.steps.import_data.installer import SetupDataInstaller
 
+        get_package_fetcher()  # 触发环境变量懒加载
+        get_data_session_provider()
         kind = str(pack_kind or "demo").strip().lower() or "demo"
         SetupDataInstaller(pack_kind=kind, table_prefix="").run(
             force=force,
@@ -227,9 +285,105 @@ class RuntimeNamespace:
             fingerprints=fingerprints,
         )
 
+    # --- UI wizard / BFF session（勿深导入 setup_session / install_progress）---
+
+    @staticmethod
+    def session_state_path() -> Path:
+        from core.infra.setup.core.shared.setup_session import STATE_FILE
+
+        return Path(STATE_FILE)
+
+    @staticmethod
+    def new_session_state(definition: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        from core.infra.setup.core.shared.setup_session import new_state
+
+        return new_state(definition)
+
+    @staticmethod
+    def load_session_state(
+        definition: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        from core.infra.setup.core.shared.setup_session import load_state
+
+        return load_state(definition)
+
+    @staticmethod
+    def save_session_state(state: Dict[str, Any]) -> None:
+        from core.infra.setup.core.shared.setup_session import save_state
+
+        save_state(state)
+
+    @staticmethod
+    def wants_skip_input(inputs: Optional[Dict[str, Any]]) -> bool:
+        from core.infra.setup.core.shared.pipeline_state import wants_skip_input
+
+        return wants_skip_input(inputs)
+
+    @staticmethod
+    def failure_message(raw: str) -> str:
+        from core.infra.setup.core.shared.step_errors import setup_failure_message
+
+        return str(setup_failure_message(raw) or "")
+
+    @staticmethod
+    def write_database_install_config(userspace_root: str | Path, inputs: Dict[str, Any]) -> None:
+        from core.infra.setup.core.steps.db_connection.db_install_config import (
+            write_database_install_config,
+        )
+
+        write_database_install_config(userspace_root, inputs or {})
+
+    @staticmethod
+    def build_import_plan() -> Dict[str, Any]:
+        from core.infra.setup.core.steps.import_data.import_plan import build_import_plan
+
+        return build_import_plan()
+
+    @staticmethod
+    def describe_data_packages() -> Dict[str, Any]:
+        from core.infra.setup.core.steps.import_data.data_packages import describe_data_packages
+
+        return describe_data_packages()
+
+    @staticmethod
+    def open_install(step_ids, *, done_ids=()) -> None:
+        from core.infra.setup.core.shared.install_progress import open_install
+
+        open_install(step_ids, done_ids=done_ids)
+
+    @staticmethod
+    def begin_install_step(step_id: str) -> None:
+        from core.infra.setup.core.shared.install_progress import begin_install_step
+
+        begin_install_step(step_id)
+
+    @staticmethod
+    def finish_install_step(step_id: str) -> None:
+        from core.infra.setup.core.shared.install_progress import finish_install_step
+
+        finish_install_step(step_id)
+
+    @staticmethod
+    def pause_install_step(step_id: str) -> None:
+        from core.infra.setup.core.shared.install_progress import pause_install_step
+
+        pause_install_step(step_id)
+
+    @staticmethod
+    def close_install() -> None:
+        from core.infra.setup.core.shared.install_progress import close_install
+
+        close_install()
+
+    @staticmethod
+    def fail_install(step_id: str, detail: str = "") -> None:
+        from core.infra.setup.core.shared.install_progress import fail_install
+
+        fail_install(step_id, detail)
+
 
 class ArtifactsNamespace:
-    """安装产物工厂（userspace zip / 演示数据包）。"""
+    """安装产物工厂（userspace zip / 演示数据包 / 抽样股票池）。"""
 
     @staticmethod
     def package_userspace(*, write_zip: bool = True) -> int:
@@ -239,9 +393,61 @@ class ArtifactsNamespace:
 
     @staticmethod
     def export_demo_data(argv: Optional[Sequence[str]] = None) -> int:
+        from core.infra.setup.core.shared.data_session import get_data_session_provider
         from core.infra.setup.core.steps.import_data.export.demo_data_exporter import main
 
+        get_data_session_provider()  # 触发环境变量懒加载
         return main(list(argv) if argv is not None else None)
+
+    @staticmethod
+    def clear_static_data_packages() -> int:
+        from core.infra.setup.core.steps.import_data.data_packages import (
+            clear_static_data_packages,
+        )
+
+        return clear_static_data_packages()
+
+    @staticmethod
+    def load_stock_universe(dm: Any) -> List[StockUniverseRow]:
+        from core.infra.setup.core.steps.import_data.export.stock_pool import (
+            load_stock_universe,
+        )
+
+        return load_stock_universe(dm)
+
+    @staticmethod
+    def sample_stratified_stock_pool(
+        universe: Sequence[StockUniverseRow],
+        *,
+        target_n: int,
+        seed: int,
+        min_per_stratum: int = MIN_PER_STRATUM,
+    ) -> tuple[List[str], SamplingReport]:
+        from core.infra.setup.core.steps.import_data.export.stock_pool import (
+            sample_stratified_stock_pool,
+        )
+
+        return sample_stratified_stock_pool(
+            universe,
+            target_n=target_n,
+            seed=seed,
+            min_per_stratum=min_per_stratum,
+        )
+
+    @staticmethod
+    def log_sampling_report(
+        report: SamplingReport,
+        *,
+        status_labels: Optional[Dict[str, str]] = None,
+    ) -> None:
+        from core.infra.setup.core.steps.import_data.export.stock_pool import (
+            log_sampling_report,
+        )
+
+        log_sampling_report(
+            report,
+            status_labels=status_labels if status_labels is not None else LIST_STATUS_LABELS,
+        )
 
 
 class MetaNamespace:
@@ -303,6 +509,12 @@ class TraceNamespace:
 
         SetupTrace.app_start(entry=entry, command=command)
 
+    @staticmethod
+    def ensure_install_id() -> None:
+        from core.infra.setup.core.shared.trace_events import SetupTrace
+
+        SetupTrace.ensure_install_id()
+
 
 class LicenseNamespace:
     """使用条款同意（``.ntq/license_acceptance.json``）。"""
@@ -330,6 +542,24 @@ class LicenseNamespace:
         from core.infra.setup.core.shared.license_acceptance import apply_trace_consent
 
         apply_trace_consent()
+
+    @staticmethod
+    def status_payload() -> dict:
+        from core.infra.setup.core.shared.license_acceptance import status_payload
+
+        return status_payload()
+
+    @staticmethod
+    def accept(*, source: str) -> None:
+        from core.infra.setup.core.shared.license_acceptance import accept
+
+        accept(source=source)
+
+    @staticmethod
+    def exit_process_soon() -> None:
+        from core.infra.setup.core.shared.license_acceptance import exit_process_soon
+
+        exit_process_soon()
 
 
 class Setup:

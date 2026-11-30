@@ -1,6 +1,6 @@
 # Project Context API 文档
 
-**模块：** `infra.project_context` · **版本：** `0.2.1`
+**模块：** `infra.project_context` · **版本：** `0.2.2`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -174,6 +174,18 @@ userspace = ProjectContext.path.get_userspace_root()
 - **引入版本：** `0.2.0`
 - **描述：** 加载合并后的 `data.json`
 
+#### load_ui_config / get_ui_dev_port / get_ui_bff_port / get_ui_listen_ports
+
+`ProjectContext.config.load_ui_config() -> dict`  
+`ProjectContext.config.get_ui_dev_port() -> int`  
+`ProjectContext.config.get_ui_bff_port() -> int`  
+`ProjectContext.config.get_ui_listen_ports() -> tuple[int, int]`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.2`（本分支扩展，不升号）
+- **描述：** `ui.json`（`core/default_config` ⊕ userspace）：开发 FED 端口与 BFF 端口；launcher / setup / BFF / cli `uk` 共用。勿再经 `core.ui.ports`。
+
 #### get_default_start_date / get_assumed_latest_completed_trading_date / get_use_sample_stock_list / get_default_market_profile_key / get_decimal_places / get_adj_factor_event_decimal_places / get_database_type / get_simulation_results_max_stale_envs / get_workbench_db_max_versions / get_scan_results_max_versions
 
 - **类型：** `static`
@@ -209,7 +221,7 @@ userspace = ProjectContext.path.get_userspace_root()
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.4.0`
-- **描述：** 读取 `core_meta.json`（可选回退 `core.system`）
+- **描述：** 读取 `core/system.json`（与 `core.system` 同源文件；本门面不 import `core.system`）
 
 ### cache
 
@@ -267,11 +279,14 @@ cfg = ProjectContext.discovery.load_overridable_config(
 | `DiscoveredConfig` | 配置路径发现结果 dataclass |
 | `MergeFn` | 自定义合并函数类型 |
 | `DEFAULT_DUCKDB_DOMAINS` / `DUCKDB_DOMAIN_FILES` / `SUPPORTED_DB_TYPES` | DuckDB 域默认与支持类型 |
+| `DATA_PACKAGE_KINDS` | 静态数据包类型 `demo` / `member` / `full` |
+| `MEMBERSHIP_TOKEN_FILE_NAME` | 会员凭证文件名（与 path API 同源） |
 
 ```python
 from core.infra.project_context import ProjectContext
 
 err = ProjectContext.types.OverridableConfigNotFoundError
+kinds = ProjectContext.types.DATA_PACKAGE_KINDS
 ```
 
 ---
@@ -283,10 +298,14 @@ err = ProjectContext.types.OverridableConfigNotFoundError
 | `OverridableConfigNotFoundError` | 可覆盖配置未找到（`FileNotFoundError` 子类） |
 | `DiscoveredConfig` | 配置路径发现结果 dataclass |
 | `DEFAULT_DUCKDB_DOMAINS` / `DUCKDB_DOMAIN_FILES` / `SUPPORTED_DB_TYPES` | DuckDB 域默认与支持类型 |
+| `DATA_PACKAGE_KINDS` | 静态数据包类型元组 |
+| `MEMBERSHIP_TOKEN_FILE_NAME` | 会员凭证文件名 |
 
 ```python
 from core.infra.project_context.contracts import (
+    DATA_PACKAGE_KINDS,
     DEFAULT_DUCKDB_DOMAINS,
+    MEMBERSHIP_TOKEN_FILE_NAME,
     OverridableConfigNotFoundError,
 )
 ```

@@ -15,8 +15,6 @@ SOURCE_DATA_KEY = "data_key"
 SOURCE_STRATEGY_SIM = "strategy_sim"
 SERIES_SOURCES = frozenset({SOURCE_DATA_KEY, SOURCE_STRATEGY_SIM})
 
-STRATEGY_SIM_LAYERS = frozenset({"portfolio", "price"})
-STRATEGY_SIM_METRICS = frozenset({"equity", "cum_exit_roi"})
 # (layer, metric) 白名单
 STRATEGY_SIM_LAYER_METRICS = frozenset(
     {
@@ -35,8 +33,6 @@ __all__ = [
     "SOURCE_DATA_KEY",
     "SOURCE_STRATEGY_SIM",
     "SERIES_SOURCES",
-    "STRATEGY_SIM_LAYERS",
-    "STRATEGY_SIM_METRICS",
     "STRATEGY_SIM_LAYER_METRICS",
     "TRANSFORM_MODES",
 ]

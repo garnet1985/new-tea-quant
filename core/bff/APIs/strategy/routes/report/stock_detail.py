@@ -15,21 +15,15 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from core.modules.data_manager import DataManager
 from core.modules.indicator import Indicator
 from core.modules.strategy import Strategy
-from core.modules.strategy.contracts import WorkbenchStep
-from core.infra.utils import Utils
-from core.modules.strategy.core.engines.shared.data_class.investment.enums import (
-    Lifecycle,
-)
-from core.modules.strategy.core.engines.shared.enum_result_contract import (
+from core.modules.strategy.contracts import (
     EnumResult,
-)
-from core.modules.strategy.core.services.artifacts import (
     GoalAchievementRow,
+    Lifecycle,
     PriceInvestmentRow,
-)
-from core.modules.strategy.core.engines.shared.services.strategy_settings import (
     StrategySettings,
+    WorkbenchStep,
 )
+from core.infra.utils import Utils
 from core.bff.APIs.strategy.helpers.indicator_chart_catalog import (
     apply_render_fields,
     format_indicator_label,
@@ -1058,12 +1052,8 @@ class WorkbenchStockDetail:
     ) -> str:
         if output_dir is not None and step == "enum":
             try:
-                from core.modules.strategy.core.engines.enumerator.common.report_manager.entity_list_report import (
-                    EntityListReport,
-                )
-
-                ref = EntityListReport.load(output_dir).to_ui_dict()
-                payload = ref.get(stock_id)
+                ref = Strategy.load_entity_list_ui("enum", output_dir) or {}
+                payload = ref.get(stock_id) if isinstance(ref, dict) else None
                 if isinstance(payload, dict):
                     nm = str(payload.get("stock_name") or "").strip()
                     if nm and nm != stock_id:

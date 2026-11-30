@@ -1,6 +1,6 @@
 # Analysis（`modules.analysis`）
 
-**模块：** `modules.analysis` · **版本：** `0.1.0`
+**模块：** `modules.analysis` · **版本：** `0.1.1`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -10,12 +10,12 @@
 
 ## 适用场景
 
-- 策略跑完了，想算一下因子分桶、收益率相关性、回归系数
-- 给因子做 IC、滚动窗口等统计时，不想自己写 pandas 代码
+- 策略归因编排需要分桶、相关性、回归、两次 run 对照等数字结果
+- 可选 XGBoost / SHAP 特征重要性（缺库则 `status=skipped`）
 
 ## 模块依赖
 
-无硬依赖（运行需 Python `pandas`；ML 部分可选 `scikit-learn`）
+运行时需要 `numpy`（部分 classical 路径可选 `scipy`）；ML 子集另需可选 `xgboost` / `shap`。无 NTQ 模块硬依赖。
 
 ## 设计初衷
 

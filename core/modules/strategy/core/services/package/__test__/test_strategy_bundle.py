@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.infra.export_import import ExportImport
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.project_context import ProjectContext
 from core.modules.strategy.core.services.package import (
     export_strategy_bundle,
     import_strategy_bundle,
@@ -20,21 +20,8 @@ from core.modules.strategy.core.services.package import (
 def userspace_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     us = tmp_path / "userspace"
     us.mkdir()
-
-    monkeypatch.setattr(PathManager, "get_userspace_root", staticmethod(lambda: us))
-    monkeypatch.setattr(PathManager, "get_strategies_root", staticmethod(lambda: us / "strategies"))
-    monkeypatch.setattr(PathManager, "get_extensions_root", staticmethod(lambda: us / "extensions"))
-    monkeypatch.setattr(PathManager, "get_tags_root", staticmethod(lambda: us / "extensions" / "tags"))
-    monkeypatch.setattr(
-        PathManager,
-        "get_tag_scenario_directory",
-        staticmethod(lambda name: us / "extensions" / "tags" / name),
-    )
-    monkeypatch.setattr(
-        PathManager,
-        "get_strategy_directory",
-        staticmethod(lambda name: us / "strategies" / name),
-    )
+    monkeypatch.setenv("NTQ_USERSPACE_ROOT", str(us))
+    ProjectContext.cache.clear_userspace_cache()
     return us
 
 

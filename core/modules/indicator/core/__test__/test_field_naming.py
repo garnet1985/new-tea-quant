@@ -5,9 +5,6 @@ from __future__ import annotations
 import pytest
 
 from core.modules.indicator import Indicator, field_naming
-from core.modules.strategy.core.services.entity_loader.contract_indicators import (
-    ContractIndicators,
-)
 
 
 def _klines(n: int = 60):
@@ -88,15 +85,22 @@ def test_compute_batch_strips_alias_but_keeps_in_returned_cfg():
     assert result[-1] is not None
 
 
-def test_contract_indicators_writes_alias_and_macd_channels():
+def test_compute_strips_alias_like_batch():
+    result = Indicator.compute("sma", _klines(), length=5, alias="x")
+    assert isinstance(result, list)
+    assert result[-1] is not None
+
+
+def test_apply_batch_writes_alias_and_macd_channels():
     rows = [dict(k) for k in _klines(80)]
-    ContractIndicators._apply_to_rows(
+    batch = Indicator.compute_batch(
         rows,
         {
             "ma": [{"length": 20, "alias": "slow_ma"}],
             "macd": [{"fast": 12, "slow": 26, "signal": 9, "alias": "macd"}],
         },
     )
+    field_naming.apply_batch_to_rows(rows, batch)
     last = rows[-1]
     assert last.get("slow_ma") is not None
     assert last.get("ma20") is None

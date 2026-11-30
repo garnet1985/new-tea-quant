@@ -1,6 +1,6 @@
 # PostProcess API 文档
 
-**模块：** `modules.post_process` · **版本：** `0.3.2`
+**模块：** `modules.post_process` · **版本：** `0.3.4`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -80,10 +80,25 @@
 - **状态：** `beta`
 - **描述：** 写回方案内 adapters 与 depends_on；未提交的 `config` 保留原值；返回定义与拓扑序
 
+#### resolve_post_processor_path
+
+`PostProcess.resolve_post_processor_path(key) -> Path | None`
+
+- **状态：** `beta`
+- **描述：** 解析声明文件路径（跨模块导出/打包用；勿深导入 loader）
+
+#### is_run_enabled / set_run_enabled
+
+`PostProcess.is_run_enabled() -> bool`  
+`PostProcess.set_run_enabled(enabled) -> bool`
+
+- **状态：** `beta`
+- **描述：** 工作区是否跑扫描后处理（prefs；默认 True）
+
 #### run_post_processor / run_enabled_post_processors
 
 `PostProcess.run_post_processor(key, session)` — 显式跑指定 key（忽略 is_enabled）。  
-`PostProcess.run_enabled_post_processors(session) -> list[str]` — 扫描结束后默认路径：跑所有 enabled。
+`PostProcess.run_enabled_post_processors(session) -> dict` — 扫描结束后跑所有 enabled；返回 `{"ran", "ui", "skipped"}`。
 
 ### Userspace 脚手架（Adapter / PostProcessor）
 

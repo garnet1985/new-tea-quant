@@ -59,7 +59,7 @@ class DataSourceManager:
 
     def sources_needing_renew(self) -> List[str]:
         """按依赖顺序返回当前需要更新的数据源。已经跟上的不在里面。"""
-        from core.modules.data_manager.core.data_manager import DataManager
+        from core.modules.data_manager import DataManager
         from core.modules.data_source.core.service.run_status import ordered_source_keys
 
         self._flush_cache()
@@ -216,13 +216,6 @@ class DataSourceManager:
         self._execution_scheduler.run(
             handler_instances, mappings, force=force, progress_id=progress_id
         )
-
-    @staticmethod
-    def list_enabled_source_keys() -> List[str]:
-        """返回 mapping 中已启用的 data source key 列表。"""
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        mapping = DataSourceManagerHelper.discover_mappings(mapping_path)
-        return sorted(HandlerMapping(data_sources=mapping).get_enabled().keys())
 
     def _clear_force_refresh_caches(
         self,
@@ -448,7 +441,7 @@ class DataSourceManager:
             data_manager = self._ensure_data_manager()
             model = data_manager.get_table(table_name)
             if not model:
-                data_manager._discover_tables()
+                data_manager.rediscover_tables()
                 model = data_manager.get_table(table_name)
             if not model:
                 logger.warning(f"表 '{table_name}' 未注册，无法加载 schema")
@@ -692,6 +685,13 @@ class DataSourceManager:
         from core.modules.data_source.core.service.renew_ui import read_renew_ui_progress
 
         return read_renew_ui_progress()
+
+    @staticmethod
+    def clear_finished_runs(parent: Optional[Path] = None) -> List[str]:
+        """删掉已结束的运行目录；返回被删目录名。正在跑的那次留下。"""
+        from core.modules.data_source.core.service.run_status import clear_finished_runs
+
+        return clear_finished_runs(parent=parent)
 
     # ------------------------------------------------------------------
     # Userspace handler 用例（脚手架 / 写文件 / mapping / 校验）

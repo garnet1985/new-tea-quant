@@ -1,6 +1,6 @@
 # Progress API 文档
 
-**模块：** `infra.progress` · **版本：** `0.2.1`
+**模块：** `infra.progress` · **版本：** `0.2.3`
 
 **最低支持核心版本：** `>=0.6.0`
 
@@ -257,9 +257,68 @@ root = Progress.read("run-1:daily")
 current = Progress.latest("renew")
 ```
 
+### drain
+
+`Progress.drain() -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`
+- **描述：** 把内存中尚未落盘的进度快照立刻写盘。默认写盘有合并延迟时，子进程或 BFF 轮询前可主动 flush
+- **返回值：** `None`
+
+### reset_for_tests
+
+`Progress.reset_for_tests() -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`
+- **描述：** 清空内存索引与 flush 状态。**仅单测使用**；生产勿调用。跨模块测试应经此门面，勿深导入 `progress.core.store`
+- **返回值：** `None`
+
 ### types
 
 **描述：** `ProgressNode`
+
+### tree
+
+**描述：** 进度树 id 清洗与遍历小工具（无业务语义）。
+
+#### tree.safe_id
+
+`Progress.tree.safe_id(raw: str) -> str`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`
+- **描述：** 去掉路径分隔与空字符，供根/子节点 id 与文件名片段使用
+
+#### tree.child_id
+
+`Progress.tree.child_id(root: str, name: str) -> str`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`
+- **描述：** 返回 ``{root}:{safe_name}``
+
+#### tree.deepest
+
+`Progress.tree.deepest(node: dict, statuses: frozenset | set) -> dict | None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`
+- **描述：** 深度优先，返回 status 落在 ``statuses`` 的最深节点
+
+**举例：**
+
+```python
+Progress.tree.safe_id("scan/a/b")  # "scan-a-b"
+Progress.tree.child_id("import", "download")  # "import:download"
+leaf = Progress.tree.deepest(snap, frozenset({"running", "paused"}))
+```
 
 ### channel
 

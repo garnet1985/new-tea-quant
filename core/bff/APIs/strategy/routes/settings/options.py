@@ -9,17 +9,11 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from core.modules.market_profile import MarketRulesProxy
-from core.modules.strategy.core.engines.shared.services.strategy_settings.portfolio_settings import (
-    _VALID_MODES,
-)
-from core.modules.strategy.core.engines.shared.services.strategy_settings.sampling_settings import (
-    _KNOWN_STRATEGIES,
-)
-from core.modules.strategy.core.engines.shared.services.strategy_settings.simulation_settings.assumption_templates import (
+from core.modules.strategy.contracts import (
     AssumptionTemplate,
-)
-from core.modules.strategy.core.engines.shared.services.strategy_settings.simulation_settings.risk_control import (
+    KNOWN_SAMPLING_STRATEGIES,
     StatusTagPolicy,
+    VALID_ALLOCATION_MODES,
 )
 
 from .const import (
@@ -38,8 +32,8 @@ class StrategySettingsOptions:
     def items_portfolio(cls) -> List[Dict[str, Any]]:
         """``portfolio.allocation.mode`` 可选值。"""
         ordered = ("equal_capital", "equal_shares", "kelly", "custom")
-        modes = [m for m in ordered if m in _VALID_MODES]
-        rest = sorted(m for m in _VALID_MODES if m not in modes)
+        modes = [m for m in ordered if m in VALID_ALLOCATION_MODES]
+        rest = sorted(m for m in VALID_ALLOCATION_MODES if m not in modes)
         return cls._labeled_items(modes + rest, PORTFOLIO_ALLOCATION_META)
 
     @classmethod
@@ -54,8 +48,8 @@ class StrategySettingsOptions:
             "pool",
             "blacklist",
         )
-        keys = [k for k in ordered if k in _KNOWN_STRATEGIES]
-        rest = sorted(k for k in _KNOWN_STRATEGIES if k not in keys)
+        keys = [k for k in ordered if k in KNOWN_SAMPLING_STRATEGIES]
+        rest = sorted(k for k in KNOWN_SAMPLING_STRATEGIES if k not in keys)
         return cls._labeled_items(keys + rest, SAMPLING_META)
 
     @classmethod

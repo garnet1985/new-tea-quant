@@ -34,13 +34,6 @@ class UserHandlers:
         return text or None
 
     @staticmethod
-    def parse_strategy_version_spec(raw: object) -> tuple[str, int]:
-        """``rsi_v1:3`` / ``demo/foo:v3`` → (策略, version int)。按最后一个冒号切开。"""
-        from core.modules.strategy import Strategy
-
-        return Strategy.parse_version_spec(raw)
-
-    @staticmethod
     def run_app_update() -> int:
         from core.infra.project_context import ProjectContext
 
@@ -110,6 +103,22 @@ class UserHandlers:
             from core.infra.setup import Setup
 
             UserHandlers.setup_logging(verbose=args.verbose)
+            try:
+                from core.modules.ntq_external.setup_bridge import (
+                    wire_setup_package_fetcher,
+                )
+
+                wire_setup_package_fetcher()
+            except ImportError:
+                pass
+            try:
+                from core.modules.data_manager.setup_bridge import (
+                    wire_setup_data_session,
+                )
+
+                wire_setup_data_session()
+            except ImportError:
+                pass
             force = bool(getattr(args, "force", False))
             suffix = " [force]" if force else ""
             print(f"{i('ongoing')} 导入演示数据包{suffix}", flush=True)
@@ -314,9 +323,9 @@ class UserHandlers:
         force = bool(getattr(args, "force", False))
 
         if getattr(args, "clear_logs", False):
-            from core.modules.data_source.core.service.run_status import clear_finished_runs
+            from core.modules.data_source import DataSourceManager
 
-            removed = clear_finished_runs()
+            removed = DataSourceManager.clear_finished_runs()
             if not removed:
                 print("没有可清理的运行状态。", flush=True)
                 return
@@ -625,7 +634,7 @@ class UserHandlers:
         strategy_key = UserHandlers._resolve_strategy_key(getattr(args, "strategy", None))
         force = bool(getattr(args, "force", False))
 
-        print(f"{i('chart')} {title}…", flush=True)
+        print(f"{i('bar_chart')} {title}…", flush=True)
         print(f"  策略: {strategy_key}", flush=True)
         print(f"  层: {layer}", flush=True)
         print("  配置: attribution.py（不进指纹）", flush=True)
@@ -663,7 +672,7 @@ class UserHandlers:
         strategy_key = UserHandlers._resolve_strategy_key(getattr(args, "strategy", None))
         force = bool(getattr(args, "force", False))
 
-        print(f"{i('chart')} 滚动对照…", flush=True)
+        print(f"{i('bar_chart')} 滚动对照…", flush=True)
         print(f"  策略: {strategy_key}", flush=True)
         print("  配置: rolling.py（不进指纹）", flush=True)
         if force:
@@ -689,7 +698,7 @@ class UserHandlers:
         from core.modules.strategy import Strategy
 
         try:
-            spec, sid = UserHandlers.parse_strategy_version_spec(
+            spec, sid = Strategy.parse_version_spec(
                 getattr(args, "strategy", None)
             )
         except ValueError as exc:
@@ -984,6 +993,7 @@ class UserHandlers:
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
 
+    @staticmethod
     def _run_series_relation(args: argparse.Namespace) -> None:
         from core.modules.series_relation import SeriesRelation
 
@@ -1005,7 +1015,7 @@ class UserHandlers:
             raise SystemExit(
                 "用法: cli.py srel KEY | cli.py series_relation --list"
             )
-        print(f"{i('chart')} 序列关系: {key}", flush=True)
+        print(f"{i('bar_chart')} 序列关系: {key}", flush=True)
         result = SeriesRelation.run(key)
         if not result.get("success"):
             raise SystemExit(result.get("error") or "series_relation 失败")

@@ -85,8 +85,6 @@ class PostProcessorLoader:
             on_empty = "run"
 
         adapters_raw = raw.get("adapters")
-        if adapters_raw is None:
-            adapters_raw = raw.get("components")
         adapters: Dict[str, AdapterBinding] = {}
         if isinstance(adapters_raw, dict):
             for adapter_name, body in adapters_raw.items():

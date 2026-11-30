@@ -130,9 +130,9 @@ class TempCleanup:
     @staticmethod
     def clear_static_data_packages() -> int:
         """删除 ``userspace/.ntq/packages/{demo,member,full}`` 与旧 install_demo。"""
-        from core.infra.setup.core.steps.import_data.data_packages import clear_static_data_packages
+        from core.infra.setup import Setup
 
-        return clear_static_data_packages()
+        return Setup.artifacts.clear_static_data_packages()
 
     @staticmethod
     def run(

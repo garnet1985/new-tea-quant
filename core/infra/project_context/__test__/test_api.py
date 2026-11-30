@@ -10,8 +10,10 @@ import pytest
 
 from core.infra.project_context import ProjectContext
 from core.infra.project_context.contracts import (
+    DATA_PACKAGE_KINDS,
     DEFAULT_DUCKDB_DOMAINS,
     DUCKDB_DOMAIN_FILES,
+    MEMBERSHIP_TOKEN_FILE_NAME,
     OverridableConfigNotFoundError,
     SUPPORTED_DB_TYPES,
 )
@@ -29,6 +31,11 @@ class TestApi(unittest.TestCase):
         self.assertEqual(pkg.__all__, ["ProjectContext"])
         for ns in ("path", "config", "meta", "cache", "discovery", "types"):
             self.assertTrue(hasattr(ProjectContext, ns), f"missing namespace: {ns}")
+
+    def test_path_no_removed_ai_compat_aliases(self):
+        """0.2.2 起不再暴露 get_ai_* 路径兼容别名"""
+        for name in ("get_ai_root", "get_ai_providers_directory", "get_ai_provider_directory"):
+            self.assertFalse(hasattr(ProjectContext.path, name), name)
 
     def test_path_namespace_methods(self):
         """path namespace 包含文档化路径 API"""
@@ -54,9 +61,6 @@ class TestApi(unittest.TestCase):
             "get_llm_providers_directory",
             "get_llm_provider_directory",
             "is_safe_extension_id",
-            "get_ai_root",
-            "get_ai_providers_directory",
-            "get_ai_provider_directory",
             "get_membership_directory",
             "get_membership_token_file",
         ]
@@ -70,6 +74,10 @@ class TestApi(unittest.TestCase):
             "load_core_config",
             "load_database_config",
             "load_data_config",
+            "load_ui_config",
+            "get_ui_dev_port",
+            "get_ui_bff_port",
+            "get_ui_listen_ports",
             "get_default_start_date",
             "get_assumed_latest_completed_trading_date",
             "get_use_sample_stock_list",
@@ -103,6 +111,15 @@ class TestApi(unittest.TestCase):
         self.assertIn("data", ProjectContext.types.DEFAULT_DUCKDB_DOMAINS)
         self.assertTrue(ProjectContext.types.DUCKDB_DOMAIN_FILES)
         self.assertIn("duckdb", ProjectContext.types.SUPPORTED_DB_TYPES)
+        self.assertEqual(ProjectContext.types.DATA_PACKAGE_KINDS, DATA_PACKAGE_KINDS)
+        self.assertEqual(
+            ProjectContext.types.MEMBERSHIP_TOKEN_FILE_NAME,
+            MEMBERSHIP_TOKEN_FILE_NAME,
+        )
+        self.assertEqual(
+            ProjectContext.path.get_membership_token_file().name,
+            MEMBERSHIP_TOKEN_FILE_NAME,
+        )
 
     def test_path_coerce_strategy_folder(self):
         rel = "demo/example"
@@ -163,13 +180,24 @@ class TestApi(unittest.TestCase):
         start_date = ProjectContext.config.get_default_start_date()
         self.assertIsInstance(start_date, str)
 
+    def test_config_ui_ports(self):
+        self.assertEqual(ProjectContext.config.get_ui_dev_port(), 8000)
+        self.assertEqual(ProjectContext.config.get_ui_bff_port(), 8888)
+        self.assertEqual(
+            ProjectContext.config.get_ui_listen_ports(),
+            (8000, 8888),
+        )
+
     def test_meta_core_version(self):
         version = ProjectContext.meta.core_version()
-        self.assertTrue(version is None or isinstance(version, str))
+        self.assertIsInstance(version, str)
+        self.assertTrue(version)
 
     def test_meta_core_info(self):
         info = ProjectContext.meta.core_info()
-        self.assertTrue(info is None or isinstance(info, dict))
+        self.assertIsInstance(info, dict)
+        self.assertIn("version", info)
+        self.assertEqual(info["version"], ProjectContext.meta.core_version())
 
     def test_cache_clear_userspace_cache(self):
         self.assertIsNone(ProjectContext.cache.clear_userspace_cache())

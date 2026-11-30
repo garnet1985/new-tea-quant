@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from core.infra.project_context import ProjectContext
 from core.modules.agent.core.code.tools.strategy.validate_strategy_rolling import (
     validate_strategy_rolling,
 )
@@ -16,7 +17,8 @@ from core.modules.agent.core.code.tools.strategy.write_strategy_rolling import (
 
 @pytest.fixture()
 def strategy_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    folder = tmp_path / "strategies" / "roll_demo"
+    us = tmp_path / "userspace"
+    folder = us / "strategies" / "roll_demo"
     folder.mkdir(parents=True)
     (folder / "settings.py").write_text(
         'settings = {"is_enabled": True, "meta": {"key": "roll_demo"}}\n',
@@ -24,17 +26,13 @@ def strategy_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
 
     from core.modules.agent.core.code.tools.strategy import _strategy_key as key_mod
-    from core.modules.strategy.core.services.artifact_ops import ops as artifact_ops
 
+    monkeypatch.setenv("NTQ_USERSPACE_ROOT", str(us))
+    ProjectContext.cache.clear_userspace_cache()
     monkeypatch.setattr(
         key_mod,
         "strategy_folder",
         lambda key: (folder, f"strategies/{key}"),
-    )
-    monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_folder_for_key",
-        classmethod(lambda cls, key: (folder, f"strategies/{key}")),
     )
     return folder
 

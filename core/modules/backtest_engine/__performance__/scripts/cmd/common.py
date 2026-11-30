@@ -97,7 +97,7 @@ def collect_perf_versions() -> Dict[str, Any]:
 
         core_ver = ProjectContext.meta.core_version()
     except Exception:
-        meta = root / "core" / "core_meta.json"
+        meta = root / "core" / "system.json"
         if meta.is_file():
             try:
                 core_ver = str(json.loads(meta.read_text(encoding="utf-8")).get("version") or "") or None

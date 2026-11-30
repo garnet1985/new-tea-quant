@@ -12,9 +12,7 @@ from typing import Any, Dict, Optional
 
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
-from core.modules.strategy.core.engines.shared.services.strategy_settings import (
-    StrategySettings,
-)
+from core.modules.strategy.contracts import StrategySettings
 
 
 class SettingsFileConflict(Exception):

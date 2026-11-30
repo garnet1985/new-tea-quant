@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 # 仅依赖 close 序列的 pandas-ta 指标（走 _ta_on_close，避免宽表 DataFrame）
 _CLOSE_SERIES_INDICATORS = frozenset(
-    {"sma", "ema", "wma", "rma", "roc", "mom", "hma", "zlma"}
+    {"sma", "ema", "wma", "rma", "roc", "mom", "hma", "zlma", "rsi"}
 )
 
 # 需要 OHLC(V) 的高频指标：无单独便捷方法时走 _ta_on_ohlcv 裁剪通道
@@ -359,7 +359,7 @@ class Indicator:
         if ctx is None:
             return []
 
-        from core.modules.indicator.core.field_naming import compute_params
+        from .field_naming import compute_params
 
         results: List[BatchIndicatorResult] = []
         for name, configs in indicators_cfg.items():
@@ -428,6 +428,12 @@ class Indicator:
         if name == "ma":
             name = "sma"
 
+        from .field_naming import compute_params
+
+        cfg = compute_params(cfg)
+        if name == "rsi" and "length" not in cfg:
+            cfg = {**cfg, "length": 14}
+
         def close_call(method: str, **kwargs: Any) -> Optional[List[float]]:
             if batch_ctx is not None and batch_ctx.close_series is not None:
                 return cls._ta_on_close_series(method, batch_ctx.close_series, **kwargs)
@@ -439,8 +445,6 @@ class Indicator:
             return cls._ta_on_ohlcv(method, klines, **kwargs)
 
         # --- 1. 专通（close）---
-        if name == "rsi":
-            return close_call("rsi", length=int(cfg.get("length", 14)))
         if name in _CLOSE_SERIES_INDICATORS:
             return close_call(name, **cfg)
 

@@ -406,13 +406,11 @@ class Tag:
         needle = str(key_or_id or "").strip()
         if not needle:
             return None
-        for info in Tag.list_tag_infos(enabled_only=enabled_only):
-            if needle in (
-                str(info.get("key") or "").strip(),
-                str(info.get("unique_relative_path") or "").strip(),
-                str(info.get("relative_path") or "").strip(),
-            ):
-                return info
+        for tag in DiscoveryService.discover_tags():
+            if enabled_only and not tag.is_enabled:
+                continue
+            if needle in (str(tag.key or "").strip(), str(tag.id() or "").strip()):
+                return Tag._to_info_dict(tag)
         return None
 
     @staticmethod
@@ -527,10 +525,10 @@ class Tag:
         needle = str(tag_ref or "").strip()
         if not needle:
             return [], "tag 不能为空"
-        info = Tag().find(needle)
+        info = Tag.get_tag_info(needle)
         if info is None:
             return [], f"未找到 tag: {needle}（可用 meta.key，如 market_cap_tier）"
-        settings = getattr(info, "settings", None) or {}
+        settings = info.get("settings") if isinstance(info, dict) else None
         raw = settings.get("tag_definitions") if isinstance(settings, dict) else None
         if not isinstance(raw, list):
             return [], None

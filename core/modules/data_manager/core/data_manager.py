@@ -14,11 +14,7 @@
 
 架构：
 - DataManager: 数据访问层入口，管理 DB 和 DataServices
-- DataServices: 数据服务层（stock, macro, calendar, index, db_cache, backup_restore）
-  - StockService: 股票数据服务（K线、股票列表、标签、财务等）
-  - MacroService: 宏观经济数据服务
-  - CalendarService: 交易日历服务
-  - CorporateFinanceService: 企业财务数据服务（StockService 的子服务）
+- DataServices: stock / sw / macro / calendar / index / db_cache / backup_restore
 """
 from core.infra.cmd_layout import i
 from typing import Any, Dict, List, Optional, Type
@@ -47,8 +43,7 @@ class DataManager:
     - 唯一持有和管理 DatabaseManager
     - 初始化数据库、连接池、表结构（Base Tables + 策略表）
     - 提供统一的数据访问 API（get_table 等；表名即发现并注册后的实际表名）
-    - 协调各 DataService（stock, macro, calendar, index, db_cache, backup_restore）
-    - 预留 Repository / 策略表 Model 的注册与访问能力（新架构方向）
+    - 协调各 DataService（stock / sw / macro / calendar / index / db_cache / backup_restore）
 
     单例模式：
     - 单进程环境下：使用同一个实例（线程安全）
@@ -419,6 +414,13 @@ class DataManager:
     # Table 访问（基础表 + 自定义表）
     # ------------------------------------------------------------------
 
+    def rediscover_tables(self) -> None:
+        """重新扫描 ``core/tables`` 与 ``userspace/extensions/tables`` 并刷新缓存。
+
+        跨模块请用本方法，勿调用 ``_discover_tables``。
+        """
+        self._discover_tables()
+
     def list_tables(self) -> List[str]:
         """已发现并注册的逻辑表名（排序后）。
 
@@ -491,11 +493,14 @@ class DataManager:
         """导出 ``sys_data_adj_factor_events`` 到 CSV；返回 path / rows / 区间。"""
         import os
 
-        adj = self.get_table("sys_data_adj_factor_events")
+        from core.modules.data_manager.base_tables import BaseTableNames
+
+        adj_name = BaseTableNames.ADJ_FACTOR_EVENTS.value
+        adj = self.get_table(adj_name)
         if adj is None:
             return {
                 "ok": False,
-                "error": "表未注册: sys_data_adj_factor_events",
+                "error": f"表未注册: {adj_name}",
                 "path": "",
                 "rows": 0,
             }
@@ -528,15 +533,13 @@ class DataManager:
 
     def get_table(self, table_name: str) -> Any:
         """
-        获取指定表对应的 Model 实例（内部方法，仅供 DataService 使用）。
-        
-        表名由 DataManager 发现并注册（core 表 sys_{kind}_，userspace 表 cust_{kind}_）。
-        
+        按实际表名取 Model 实例（公开；表名经 discovery 注册）。
+
         Args:
-            table_name: 实际表名，如 "sys_data_stock_list"。
-            
+            table_name: 实际表名，如 ``sys_data_stock_list``。
+
         Returns:
-            对应的 Model 实例（已自动绑定默认 db），如果未找到则返回 None
+            Model 实例；未注册则 ``None``。
         """
         model_class = self._table_cache.get(table_name)
 
@@ -571,11 +574,9 @@ class DataManager:
     @staticmethod
     def normalize_delist_date(raw: Any) -> Optional[str]:
         """将源数据中的占位退市日（0 / 0.0）视为未退市；跨模块入口。"""
-        from core.modules.data_manager.core.data_services.stock.sub_services.list_service import (
-            ListService,
-        )
+        from core.modules.data_manager.contracts import normalize_delist_date
 
-        return ListService._normalize_delist_date(raw)
+        return normalize_delist_date(raw)
 
     @staticmethod
     def register_calendar_real_world_fetcher(fetcher) -> None:
@@ -647,9 +648,9 @@ class DataManager:
     def ensure_restored_after_worker_pool(cls, data_mgr: Optional[Any] = None) -> Any:
         """ProcessPool / 中断后恢复主进程 DM + DB（应用层入口）。"""
         cls.ensure_duckdb_pool_holder_resolver()
-        from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
+        from core.infra.db import Db
 
-        return DuckdbWorkerPool.ensure_holder_restored(data_mgr)
+        return Db.duckdb.worker_pool.ensure_holder_restored(data_mgr)
 
     # ------------------------------------------------------------------
     # DataService 属性访问

@@ -1,6 +1,6 @@
 # Strategy API 文档
 
-**模块：** `modules.strategy` · **版本：** `0.12.2`
+**模块：** `modules.strategy` · **版本：** `0.12.3`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -11,6 +11,8 @@
 快速开始见 [QUICKSTART.md](./QUICKSTART.md)。术语见 [glossary.yaml](./glossary.yaml)。架构见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。Version / 指纹见 [docs/VERSIONING.md](./docs/VERSIONING.md)。
 
 **公开约定：** 包根仅导出 `Strategy`；hooks / 枚举 / 共享数据类从 [`contracts.py`](./contracts.py) 导入。
+
+**身份参数：** Facade 上优先写 `key_or_id`（= 磁盘 `meta.key` / 相对路径 = 进度字段 `strategy_key`）。BFF 路由历史名 `strategy_name` 取值相同，不另做兼容别名。
 
 ---
 
@@ -89,7 +91,7 @@
 ### find / get_strategy_info
 
 `Strategy.find(key_or_id: str, *, enabled_only: bool = False) -> dict | None`  
-`Strategy.get_strategy_info(strategy_name: str, *, strategies_root: str | None = None) -> dict | None`
+`Strategy.get_strategy_info(key_or_id: str, *, strategies_root: str | None = None) -> dict | None`
 
 - **状态：** `beta`
 - **描述：** 按 `meta.key` 或相对路径查找元数据；不存在返回 `None`。`get_strategy_info` 等价于 `find(..., enabled_only=False)`（含 `relative_path` / `unique_relative_path` / `key` / `is_enabled` / `display_name` / `folder` / `settings`）
@@ -186,17 +188,19 @@
 `Strategy.fetch_workbench_latest(strategy_name) -> dict | None`  
 `Strategy.fetch_workbench_by_version(strategy_name, version: int) -> dict | None`  
 `Strategy.list_workbench_versions(strategy_name, *, limit=10) -> list[dict]`  
-`Strategy.parse_workbench_version_id(version_id) -> int | None`
+`Strategy.parse_workbench_version_id(version_id) -> int | None`  
+`Strategy.workbench_ui_flags(strategy_name, row) -> dict[str, bool]`
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** 工作台磁盘 snapshot 读模型（registry / settings 层 / step 槽位）。BFF 可在返回后再 hydrate `result_report` UI metrics；勿 deep-import `VersionMetaStore` 拼 UI 行
+- **描述：** 工作台磁盘 snapshot 读模型（registry / settings 层 / step 槽位）。BFF 经门面读取后再 hydrate `result_report` UI metrics；勿 deep-import `WorkbenchSnapshots` / `VersionMetaStore`
 
 ### resolve_default_enabled_key / parse_version_spec / probe_attribute_status / verify_settings_restore_fingerprint / clear_all_simulation_results / export_package_zip
 
 `Strategy.resolve_default_enabled_key(explicit=None) -> dict`  
 `Strategy.parse_version_spec(raw) -> (name, version_int)`  
 `Strategy.probe_attribute_status(strategy_name, norm_step) -> dict`  
+`Strategy.load_attribution_report(*, strategy_name, normalized_step, group_id) -> dict`  
 `Strategy.verify_settings_restore_fingerprint(name, version, settings_snapshot) -> str | None`  
 `Strategy.clear_all_simulation_results() -> dict`  
 `Strategy.export_package_zip(key_or_name, *, scope="bundle") -> (bytes, filename)`  
@@ -218,6 +222,15 @@
 - **类型：** `staticmethod`
 - **状态：** `beta`
 - **描述：** 工作台报告产物读 IO（实现在 `report_io`）与 CLI 枚举进度文案。BFF hydrate/report 勿 deep-import ArtifactStore / PriceFactorStore / EnumResultsManager
+
+### load_sim_series_points
+
+`Strategy.load_sim_series_points(item, *, start_date="", end_date="", resolve_folder=None) -> (points, meta)`
+
+- **类型：** `staticmethod`
+- **状态：** `beta`
+- **引入版本：** `0.12.3`
+- **描述：** 从 portfolio equity / price cum_exit_roi 产物读 `(date, value)` 点列；失败抛 `contracts.StrategySimLoadError`。series_relation 经此调用，勿 deep-import ArtifactStore
 
 ### get_pipeline_progress / get_scan_progress / seed_* / bind_pipeline_progress / load_hooks_class
 
@@ -254,8 +267,10 @@ Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUME
 | 符号 | 说明 |
 |------|------|
 | `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法专文（用户/AI）：[`ntq_wiki/know_how/use_strategy_hooks.md`](../agent/core/content/ntq_wiki/know_how/use_strategy_hooks.md)。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。`Series`/`Records`/`CalendarSlice`/`Opportunities` 快捷见该文 |
-| `Opportunity` / `Investment` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
+| `Opportunity` / `Investment` / `Lifecycle` / `EnumResult` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
+| `GoalAchievementRow` / `PriceInvestmentRow` | 价格层产物行（BFF stock_detail 等） |
 | `AsOfSlice` / `JobBundleLoader` | 跨模块协作面（tag / BE 数据装载） |
+| `ATTRIBUTION_*_FILE` / `ATTRIBUTION_EXAMPLE_PATH` | 归因落盘文件名与模板路径 |
 | （进度落盘） | 跨模块用 `infra.progress.Progress.channel`；strategy 内部 `ProgressRecorder` 不经 contracts |
 | `SimulateKind` / `WorkbenchStep` | 公开枚举 |
 

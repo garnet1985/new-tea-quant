@@ -1,5 +1,5 @@
 """
-data_ppi 表结构定义（Python，变量名 schema）
+sys_data_ppi 表结构定义（Python，变量名 schema）
 
 生产者价格指数（原 price_indexes 拆分），月度，YYYYMM。
 主键 date nullable=false；其余 nullable=true。

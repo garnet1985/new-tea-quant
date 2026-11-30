@@ -13,6 +13,7 @@ changelog:
     changes:
       - 清理单归因 UI 残留（步骤报告不再带 analysis）
       - 全新归因操作和报告页面
+      - 0.x 清理：删 STRATEGY_LAYOUT_HELP / jsonFieldTestPage；tag 列表订阅 jobPipelineBus；process_cleanup → Utils.process；ports → default_config/ui.json（本分支不升号）
   - version: "0.2.2"
     changes:
       - 增加AI provider页面
@@ -34,10 +35,7 @@ changelog:
   - version: "0.1.2"
     changes:
       - 新增加tag和data source页面，并入“高级功能”菜单下
-  - version: "0.1.2"
-    changes:
-      - 安装向导与设置页支持 DuckDB（默认引擎）；
-      - 修复 duckdb 被误显示为 postgresql 的问题
+      - 安装向导与设置页支持 DuckDB（默认引擎）；修复 duckdb 被误显示为 postgresql 的问题
   - version: "0.1.1"
     changes:
       - 完成策略工作台、设置编辑与回测进度 UI

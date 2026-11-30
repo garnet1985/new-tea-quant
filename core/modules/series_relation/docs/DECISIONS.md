@@ -1,6 +1,6 @@
 # Series Relation — 设计与决策
 
-**模块：** `modules.series_relation` · **版本：** `0.1.0`
+**模块：** `modules.series_relation` · **版本：** `0.2.0`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -46,7 +46,7 @@ settings = {
         # 回测产物源：只负责引入序列；和谁比由本 list 组合决定
         {
             "source": "strategy_sim",
-            "strategy_key": "demo/regression/rsi/rsi_v1_baseline",  # 推荐 meta.key；也可用相对路径（别名 strategy）
+            "strategy_key": "demo/regression/rsi/rsi_v1_baseline",
             # version 省略 → latest；钉死某次则写 "2"
             "layer": "portfolio",            # portfolio | price
             "metric": "equity",              # portfolio.equity | price.cum_exit_roi
@@ -301,18 +301,11 @@ CLI 可一次跑完；或 `run` / `analyze` 拆命令（实现期再定）。
 
 ---
 
-## DEC-06：本波无 BFF / UI
+## DEC-06：BFF / UI 已接入（历史：先 CLI）
 
-**是什么：** 模块只落盘 JSON，CLI 打印摘要与路径；前端可视化后端完成后再做。
+**是什么：** 早期波次只落盘 JSON + CLI；现已有 BFF `/v1/series-relations/*` 与 Fed `seriesRelationPage`。DEC 保留以免误以为仍「无 UI」。
 
-**为什么选它：**
-
-- 先把数据契约与计算跑通，UI 后续迭代
-- 避免一次性做大功能导致延期
-
-**放弃了什么：**
-
-- **一步到位含 UI：** 用户体验完整 — 开发周期长，且 UI 设计需后端稳定后才能定
+**为什么先 CLI：** 先把数据契约与计算跑通，再接可视化。
 
 ---
 
@@ -330,18 +323,15 @@ CLI 可一次跑完；或 `run` / `analyze` 拆命令（实现期再定）。
 
 ---
 
-## DEC-08：最优滞后基于去趋势收益率计算
+## DEC-08：最优滞后当前在归一化水平值上计算
 
-**是什么：** 最优滞后（best_lag）在去趋势后的收益率上计算 CCF，不归一化水平值。
+**是什么：** 当前实现（`analyze.py` / ARCHITECTURE）对 **normalize 后的水平序列** 做 CCF 找 best_lag。
 
-**为什么选它：**
+**产品意向（backlog）：** 改在去趋势收益率上算 CCF（水平值自相关强、易接近噪音）。未改行为前以代码为准，勿再写「已按收益率」。
 
-- 归一化水平值高度自相关，CCF 结果接近噪音
-- 去趋势收益率更贴近真实领先滞后关系
+**放弃了什么（未来）：**
 
-**放弃了什么：**
-
-- **水平值 CCF：** 实现简单 — 自相关导致结果不可信，误导用户
+- **水平值 CCF 作为终态：** 实现简单但可能误导 — 待切到 returns 后 deprecate
 
 ---
 

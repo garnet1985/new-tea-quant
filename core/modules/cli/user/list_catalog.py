@@ -156,21 +156,17 @@ def _load_datakeys() -> List[Dict[str, Any]]:
 def _load_tags() -> List[Dict[str, Any]]:
     from core.modules.tag import Tag
 
-    tag = Tag()
     rows: List[Dict[str, Any]] = []
-    for tid in tag.list_ids(enabled_only=False):
-        info = tag.find(tid)
-        if info is None:
-            rows.append(
-                {"key": "", "is_enabled": False, "name": "", "id": tid}
-            )
-            continue
+    for info in Tag.list_tag_infos(enabled_only=False):
+        sid = str(
+            info.get("unique_relative_path") or info.get("relative_path") or ""
+        ).strip()
         rows.append(
             {
-                "key": str(getattr(info, "key", "") or "").strip(),
-                "is_enabled": bool(getattr(info, "is_enabled", False)),
-                "name": str(getattr(info, "display_name", "") or "").strip(),
-                "id": tid,
+                "key": str(info.get("key") or "").strip(),
+                "is_enabled": bool(info.get("is_enabled", False)),
+                "name": str(info.get("display_name") or "").strip(),
+                "id": sid,
             }
         )
     rows.sort(key=lambda r: (r.get("key") or "", r.get("id") or ""))

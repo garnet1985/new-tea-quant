@@ -1,6 +1,6 @@
 # Strategy — 设计与决策
 
-**模块：** `modules.strategy` · **版本：** `0.12.2`
+**模块：** `modules.strategy` · **版本：** `0.12.3`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -296,6 +296,13 @@ UI：失效 version 标「环境已更新 / 仅供查阅」——指 **这份产
 ## DEC-31：D39: 已由 D40 取消。
 
 **已由 D40 取消。** 旧口径：`meta.pinned` 挡 keep-N。清理改按环境整组后不再需要 pin。
+
+---
+
+## DEC-32：series_relation 读回测曲线经 Facade
+
+**采用：** `Strategy.load_sim_series_points` + `contracts.StrategySimLoadError`；实现在 `core/services/sim_series.py`。  
+**理由：** 跨模块勿 deep-import `ArtifactStore` / artifacts consts；0.x 不留兼容深路径。
 
 ---
 

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from typing import Iterator, Optional, Sequence
 
-from core.modules.backtest_engine.core.shared.progress import attach_round, phase_steps
+from core.modules.backtest_engine.contracts import attach_round, phase_steps
 from core.modules.strategy.core.enums import SimulateKind
 
 from ..plan import AttributionTask
@@ -116,6 +116,6 @@ class CampaignProgress:
 
 
 def _root_id(strategy_key: str, layer: str) -> str:
-    raw = f"attribute-{strategy_key}-{layer}"
-    safe = raw.replace("/", "-").replace("\\", "-").replace("\x00", "").strip()
-    return safe or "attribute"
+    from core.infra.progress import Progress
+
+    return Progress.tree.safe_id(f"attribute-{strategy_key}-{layer}") or "attribute"

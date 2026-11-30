@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from core.modules.strategy.core.helpers.version_id import WorkbenchVersionId
+from core.modules.strategy.contracts import WorkbenchVersionId
 from core.bff.APIs.strategy.routes.version.implementer import StrategyVersionImplementer
 
 

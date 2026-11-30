@@ -84,14 +84,16 @@ def create_app():
                 "endpoints": {"health": "/api/health"},
             }
 
+    # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：登记 ingest + 后台 drain
+    _start_trace_drain()
     return app
 
 
 def _shutdown_worker_children() -> None:
     try:
-        from core.ui.process_cleanup import terminate_multiprocessing_children
+        from core.infra.utils import Utils
 
-        terminate_multiprocessing_children()
+        Utils.process.terminate_multiprocessing_children()
     except Exception as exc:
         from core.bff.shared.client_log import log_degraded
 
@@ -105,6 +107,10 @@ def _register_shutdown_hooks() -> None:
 def _start_trace_drain() -> None:
     """Lazy-start usage trace background drain (must not be a top-level import)."""
     try:
+        try:
+            import core.modules.ntq_external  # noqa: F401 — registers trace ingest URL
+        except ImportError:
+            pass
         from core.infra.trace import Trace
 
         Trace.start_background_drain()
@@ -118,12 +124,11 @@ if __name__ == "__main__":
     import multiprocessing as mp
 
     mp.freeze_support()
-    from core.ui.process_cleanup import install_interrupt_force_exit
+    from core.infra.utils import Utils
 
-    install_interrupt_force_exit()
+    Utils.process.install_interrupt_force_exit()
     _register_shutdown_hooks()
     app = create_app()
-    _start_trace_drain()
     app.run(
         host=str(conf["HOST"]),
         port=int(conf["PORT"]),

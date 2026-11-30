@@ -1,14 +1,15 @@
 """
 演示数据导出配置。
 
-``python devcli.py ex`` 需指定预设（本文件为日期/抽样默认值的唯一配置源）：
+``python devcli.py ex`` 需指定预设：
 
-- ``--demo``：分层抽样 ``TARGET_STOCK_COUNT``（默认 **300**）+ 默认日期窗
+- ``--demo``：分层抽样 ``TARGET_STOCK_COUNT``（contracts，默认 **300**）+ 默认日期窗
 - ``--member``：全市场 + 默认日期窗（会员安装包）
 - ``--full``：全市场 + 忽略日期窗（全历史）
 - 无参数：只显示帮助，不导出
 
-日期窗默认：**20230101** ~ **20251231**；季度窗：**2023Q1** ~ **2025Q4**。
+日期窗默认：**20230101** ~ **20251231**；季度窗：**2023Q1** ~ **2025Q4**（本文件 SSOT）。
+抽样目标数 / 种子 / 状态标签：``contracts``。
 输出：``userspace/.ntq/packages/{demo|member|full}/``（与安装下载共用；按类型分目录）。
 安装下载源：官网 ``ntq_data/assets/install/``（导出后手动复制上去）。
 可选 ``--tagged``：额外写一份带版本号的 ``data_v*`` 副本（不提交 Git）。
@@ -19,7 +20,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
-# 仓库根（config 位于 core/infra/setup/core/steps/import_data/export/）
+from core.infra.setup.contracts import (
+    LIST_STATUS_LABELS,
+    MIN_PER_STRATUM,
+    SAMPLE_RANDOM_SEED,
+    TARGET_STOCK_COUNT,
+)
 from core.infra.setup.core.shared.install_runtime import REPO_ROOT
 
 SYSTEM_JSON = REPO_ROOT / "core" / "system.json"
@@ -32,13 +38,6 @@ DEFAULT_START_DATE = "20230101"
 DEFAULT_END_DATE = "20251231"
 DEFAULT_START_QUARTER = "2023Q1"
 DEFAULT_END_QUARTER = "2025Q4"
-
-# 分层抽样目标股票数；<= 0 表示不抽样，导出全市场股票
-TARGET_STOCK_COUNT = 300
-SAMPLE_RANDOM_SEED = 20250525
-
-# 每个非空分层至少保留 1 只（在目标总数允许时）
-MIN_PER_STRATUM = 1
 
 DateFilter = Optional[Tuple[str, str]]
 # (column, kind)  kind:
@@ -106,8 +105,3 @@ EXPORT_TABLES: Dict[str, TableExportSpec] = {
     "sys_map_stock_area": TableExportSpec(stock_column="stock_id"),
 }
 
-LIST_STATUS_LABELS = {
-    "L": "上市",
-    "D": "退市",
-    "P": "暂停上市",
-}

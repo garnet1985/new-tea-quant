@@ -1,6 +1,6 @@
 # Setup API 文档
 
-**模块：** `infra.setup` · **版本：** `0.2.0`
+**模块：** `infra.setup` · **版本：** `0.2.1`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -18,7 +18,7 @@
 
 ## Setup
 
-**描述：** 安装域门面类（Facade）— 下挂 `env` / `runtime` / `artifacts` / `meta` / `trace` / `types`
+**描述：** 安装域门面类（Facade）— 下挂 `env` / `runtime` / `artifacts` / `meta` / `trace` / `license` / `types`
 
 ### env
 
@@ -113,6 +113,34 @@
 - **引入版本：** `0.1.0`（`userspace` / `db` 参数：`0.1.1`）
 - **描述：** 跑 CLI 安装步骤，不询问 userspace / 数据库。使用条款在 `install.py` 与 `cli.py` 入口询问，不在本方法内。省略 userspace/db 走默认（`<repo>/userspace` + DuckDB）；传入则必须按参数执行，失败即停。默认从官网下载并导入演示包（覆盖同名表）；`import_demo=False`（`install.py --skip-demo-data`）跳过。`deps_only=True` 只跑系统检查和依赖安装。根目录 `python install.py` 显式执行（已就绪也再跑）。`ensure_cli_install` 经 `install.py --if-needed`（user CLI 自动触发）：依赖指纹变化时只更新依赖；完整安装默认仍导入演示包。跳过演示数据时结束提示 `python cli.py id`。完成后写入 `.ntq/setup-runtime.json`（`isReady`），与 UI 向导同一份状态。
 
+#### bind_install_progress_dir / read_import_progress
+
+`Setup.runtime.bind_install_progress_dir(userspace_root: str | Path) -> Path`  
+`Setup.runtime.read_import_progress() -> dict`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** UI 向导把进度目录绑到外置 userspace；安装页轮询导入阶段的 phase/ratio/表计数。内部仍用 `install_progress`，外部勿 deep-import
+
+#### set_package_fetcher
+
+`Setup.runtime.set_package_fetcher(fetcher) -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 注册数据包拉取回调（或由环境变量 `NTQ_SETUP_PACKAGE_FETCHER=module:callable` 懒加载）。缺本地包时调用；无 fetcher 则报错。官网实现由入口注入，setup **不**依赖 `ntq_external`
+
+#### set_data_session_provider
+
+`Setup.runtime.set_data_session_provider(provider) -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 注册导表会话（需实现 `open(*, is_verbose=False)` / `reset()`；或由环境变量 `NTQ_SETUP_DATA_SESSION=module:attr` 懒加载）。导入/导出缺 provider 则报错。实现由入口注入，setup **不**依赖 `data_manager`
+
 #### import_data_pack
 
 `Setup.runtime.import_data_pack(*, pack_kind="demo", force=False, remove_extract=True) -> int`
@@ -120,7 +148,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.4.4`（`import_data_pack`：同轨扩展）
-- **描述：** 导入演示/会员等数据包（`SetupDataInstaller`）。目录为 `userspace/.ntq/packages/{demo|member|…}/`；无 zip 时按 kind 下载；`force` 重新下载并全量重导；BFF `ImportDataLauncher` / CLI `id` 只留壳，勿 deep-import installer
+- **描述：** 导入演示/会员等数据包（`SetupDataInstaller`）。目录为 `userspace/.ntq/packages/{demo|member|…}/`；无 zip 时走已注入 fetcher；`force` 重新拉取并全量重导；BFF / CLI 只留壳，勿 deep-import installer
 
 #### install_ui / check_ui_prerequisites / launch_ui / set_ui_dev_mode
 
@@ -146,6 +174,24 @@
 - **引入版本：** `0.1.0`（`pipeline_ready` / `mark_cli_ready`：`0.1.1`）
 - **描述：** `pipeline_ready` 读取 `.ntq/setup-runtime.json` 的 `isReady`（CLI 与 UI 向导共用）。UI 向导完成后调用 `mark_cli_ready` 写入 CLI 指纹，避免两边状态分叉。
 
+#### session / wizard helpers（BFF）
+
+`Setup.runtime.session_state_path() -> Path`  
+`Setup.runtime.new_session_state(definition=None) -> dict`  
+`Setup.runtime.load_session_state(definition=None) -> dict`  
+`Setup.runtime.save_session_state(state) -> None`  
+`Setup.runtime.wants_skip_input(inputs) -> bool`  
+`Setup.runtime.failure_message(raw) -> str`  
+`Setup.runtime.write_database_install_config(userspace_root, inputs) -> None`  
+`Setup.runtime.build_import_plan() -> dict`  
+`Setup.runtime.describe_data_packages() -> dict`  
+`Setup.runtime.open_install` / `begin_install_step` / `finish_install_step` / `pause_install_step` / `close_install` / `fail_install`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`（本分支扩展，不升号）
+- **描述：** UI 向导会话与安装进度树；BFF 只经门面，勿深导入 `setup_session` / `install_progress` / `import_plan`
+
 ---
 
 ### artifacts
@@ -168,7 +214,27 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
-- **描述：** 导出安装/会员数据包到 `userspace/.ntq/packages/{demo|member|full}/`；`argv` 同 `python -m core.infra.setup.core.steps.import_data.export`（需 `--demo` / `--member` / `--full`；无参数只打印帮助）
+- **描述：** 导出安装/会员数据包到 `userspace/.ntq/packages/{demo|member|full}/`；`argv` 同 `python -m core.infra.setup.core.steps.import_data.export`（需 `--demo` / `--member` / `--full`；无参数只打印帮助；前导 `--` 会在内部去掉）
+
+#### clear_static_data_packages
+
+`Setup.artifacts.clear_static_data_packages() -> int`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 删除 `userspace/.ntq/packages/{demo,member,full}`；返回清理的目录数
+
+#### load_stock_universe / sample_stratified_stock_pool / log_sampling_report
+
+`Setup.artifacts.load_stock_universe(dm) -> list[StockUniverseRow]`  
+`Setup.artifacts.sample_stratified_stock_pool(universe, *, target_n, seed, min_per_stratum=MIN_PER_STRATUM) -> tuple[list[str], SamplingReport]`  
+`Setup.artifacts.log_sampling_report(report, *, status_labels=None) -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.1`
+- **描述：** 演示导出与 cli `sample_stock_list` 共用的分层抽样；类型与默认常量见 `contracts` / `Setup.types`
 
 ---
 
@@ -195,6 +261,31 @@
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
 - **描述：** 失败不影响安装。`install_complete` 可带 `elapsed_seconds` 与各步 `step_seconds`（如 `resolve_deps` / `resolve_ml_deps`）。`install_step_failed` 带稳定 `error_class`（含 `db_auth` / `db_connect` / `db_config`）与脱敏 `message_safe`（去掉 traceback 栈帧，保留末尾异常行）。CLI 侧 `app_start` 仅对策略/Tag 的 run 类命令上报，并可带 `command`（如 `cli.py sp --strategy …`）
+
+---
+
+### license
+
+**描述：** 使用条款同意（``.ntq/license_acceptance.json``，修订号变化须重问）
+
+#### is_accepted / ensure_accepted / entry_path / apply_trace_consent / status_payload / accept / exit_process_soon
+
+`Setup.license.is_accepted() -> bool`  
+`Setup.license.ensure_accepted(*, source: str, assume_accepted: bool = False) -> bool`  
+`Setup.license.entry_path() -> str`  
+`Setup.license.apply_trace_consent() -> None`  
+`Setup.license.status_payload() -> dict`  
+`Setup.license.accept(*, source: str) -> None`  
+`Setup.license.exit_process_soon() -> None`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.1.0`
+- **描述：** `install.py` / `cli.py` / `launcher.py` / BFF 入口使用；同意后可选同步 trace 采集偏好。官网 URL 由 BFF 合并进 `status_payload`，setup 不依赖 `ntq_external`。
+
+#### ensure_install_id（trace）
+
+`Setup.trace.ensure_install_id() -> None` — UI 向导开跑 / init_userspace 后确保安装 trace id。
 
 ---
 

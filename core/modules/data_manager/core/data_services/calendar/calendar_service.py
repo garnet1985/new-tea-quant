@@ -22,9 +22,10 @@ import threading
 import json
 
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
+from core.modules.data_manager.base_tables import BaseTableNames
 
 from .. import BaseDataService
-from core.infra.utils import Utils
 
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,9 @@ class CalendarService(BaseDataService):
     def __init__(self, data_manager):
         """初始化日历服务。"""
         super().__init__(data_manager)
-        self._trade_calendar = data_manager.get_table("sys_data_trade_calendar")
+        self._trade_calendar = data_manager.get_table(
+            BaseTableNames.TRADE_CALENDAR.value
+        )
 
     def get_latest_completed_trading_date(
         self,
@@ -315,7 +318,7 @@ class CalendarService(BaseDataService):
             Tuple[交易日（YYYYMMDD）, 更新时间（YYYYMMDD）]，如果缓存不存在或过期返回 None
         """
         try:
-            cache_model = self.data_manager.get_table("sys_cache_kv")
+            cache_model = self.data_manager.get_table(BaseTableNames.CACHE_KV.value)
             cache_data = cache_model.load_by_key("latest_completed_trading_date")
 
             if not cache_data:
@@ -371,7 +374,7 @@ class CalendarService(BaseDataService):
             provider: 数据来源（如 'akshare', 'guess'）
         """
         try:
-            cache_model = self.data_manager.get_table("sys_cache_kv")
+            cache_model = self.data_manager.get_table(BaseTableNames.CACHE_KV.value)
             cache_model.save_by_key(
                 "latest_completed_trading_date",
                 json={

@@ -417,22 +417,19 @@
 # ✅ 推荐：Facade + 根目录契约模块
 from core.modules.backtest_engine import BacktestEngine
 from core.modules.backtest_engine.contracts import JobContext, RunCallbacks
-from core.modules.backtest_engine.core.performance.worker_profile import (
-    WorkerProfiles,
-    resolve_entity_based_performance_for_profile,
-)
 
 result = BacktestEngine.entity_based.run(
     jobs,
-    execute_fn,
-    performance=resolve_entity_based_performance_for_profile(WorkerProfiles.TAG),
+    performance=BacktestEngine.Performance.resolve_entity_based_for_profile(
+        BacktestEngine.Performance.Profiles.TAG
+    ),
     task_name="tag:demo",
-    callbacks=RunCallbacks(on_result=handle_result),
+    callbacks=RunCallbacks(on_tick=handle_tick),
     enable_progress_display=True,
 )
 
-# ❌ 禁止：跨模块 import 内部路径
-from core.modules.backtest_engine.core.timeline_based.planner import TimelinePlanner
+# ❌ 禁止：跨模块 import 内部路径；禁止对外传 execute_fn=
+from core.modules.backtest_engine.core.timeline.timeline import Timeline
 
 # ❌ 禁止：用户 settings 传入 performance
 settings["performance"] = {"max_workers": 8}

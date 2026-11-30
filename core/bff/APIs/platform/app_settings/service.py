@@ -215,9 +215,9 @@ def run_cache_clear(payload: Dict[str, Any]) -> Dict[str, Any]:
     def _flag(key: str) -> bool:
         return bool(payload.get(key))
 
-    from core.modules.cli.dev.scripts.temp_cleanup import TempCleanup
+    from core.modules.cli import Cli
 
-    return TempCleanup.run(
+    return Cli.dev.run_temp_cleanup(
         clear_backtest_results=_flag("clear_backtest_results"),
         clear_scan_results=_flag("clear_scan_results"),
         clear_userspace_ntq=_flag("clear_userspace_ntq"),

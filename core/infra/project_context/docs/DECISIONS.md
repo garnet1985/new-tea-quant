@@ -1,6 +1,6 @@
 # Project Context — 设计与决策
 
-**模块：** `infra.project_context` · **版本：** `0.2.1`
+**模块：** `infra.project_context` · **版本：** `0.2.2`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -139,6 +139,26 @@
 **放弃了什么：**
 
 - **project_context 自带 find_in_tree：** 调用方少 import 一层 — 职责越界，长期会成为杂货铺
+
+---
+
+## DEC-07：数据包类型与会员文件名进 contracts
+
+**是什么：** `DATA_PACKAGE_KINDS`、`MEMBERSHIP_TOKEN_FILE_NAME` 放在 `contracts.py`（并挂 `ProjectContext.types`）；setup / membership 经 contracts 或 Facade 取用，生产代码不再深导入 `PathManager` 仅为常量。
+
+**为什么选它：** 消除「读一个元组就必须穿透 PathManager」；membership 已依赖 project_context，文件名可单真源。
+
+**影响：** 不在 `PathManager` 上留兼容别名；测试侧 PathManager mock 逐步改 Facade（backlog）。
+
+---
+
+## DEC-08：core_info 只读 system.json，不 import core.system
+
+**是什么：** `ProjectContext.meta.core_info` / `core_version` 直接解析 `core/system.json`；去掉已不存在的 `core_meta.json` 路径与对 `core.system` 的可选 import。
+
+**为什么选它：** `system.json` 已是 `core.system` 的单一事实来源；门面读同文件即可，避免 infra 为版本信息去 import 包根模块。0.x 不保留死文件名兼容。
+
+**放弃了什么：** `core_meta.json` 兜底、`system_meta.to_dict()` 回退。
 
 ---
 

@@ -837,7 +837,7 @@ def _write_report(case: Dict[str, Any], *, db_entry: dict) -> Path:
 
 
 def _install_perf_timeline_bounds(start: str, end: str):
-    from core.modules.backtest_engine.core.timeline.timeline import Timeline
+    from core.modules.backtest_engine.contracts import Timeline
 
     bound = (str(start), str(end))
 

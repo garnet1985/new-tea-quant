@@ -19,7 +19,7 @@ from .validation_report import ValidationReport
 from .settings_base import SettingsBase
 from .meta_settings import MetaSettings
 from .data_settings import DataSettings
-from .sampling_settings import SamplingSettings
+from .sampling_settings import KNOWN_SAMPLING_STRATEGIES, SamplingSettings
 from .goal_settings import ExpirationConfig, GoalSettings, GoalStage, SideLossConfig
 from .fees_settings import FeesSettings
 from .simulation_settings import (
@@ -44,6 +44,7 @@ from .portfolio_settings import (
     OpportunitySelectionRule,
     OutputConfig,
     PortfolioSettings,
+    VALID_ALLOCATION_MODES,
 )
 from .scanner_settings import ScannerSettings
 from .strategy_settings import StrategySettings
@@ -54,6 +55,7 @@ __all__ = [
     "MetaSettings",
     "DataSettings",
     "SamplingSettings",
+    "KNOWN_SAMPLING_STRATEGIES",
     "GoalSettings",
     "GoalStage",
     "SideLossConfig",
@@ -78,6 +80,7 @@ __all__ = [
     "OpportunitySelectionRule",
     "OutputConfig",
     "PortfolioSettings",
+    "VALID_ALLOCATION_MODES",
     "ScannerSettings",
     "StrategySettings",
 ]

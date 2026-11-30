@@ -1,6 +1,6 @@
 # NtqExternal API 文档
 
-**模块：** `modules.ntq_external` · **版本：** `0.1.1`
+**模块：** `modules.ntq_external` · **版本：** `0.2.1`
 
 **最低支持核心版本：** `>=0.6.0`
 
@@ -28,6 +28,7 @@
 | `disclaimer_url` | `str` | 免责声明 |
 | `license_url` | `str` | 许可协议 |
 | `contact_url` | `str` | 联系我们 |
+| `docs_url` | `str` | 文档首页 |
 | `register_url` | `str` | 注册 / 登录 |
 | `docs` | `dict` | 文档页：`strategy` / `opportunities` / `tag` / `datasource` / `contract` |
 
@@ -122,6 +123,45 @@ if profile["signed_in"]:
 ```
 
 ---
+
+### member_channel（AI）
+
+`from core.modules.ntq_external.ai import member_channel`  
+或 `from core.modules.ntq_external.ai.member_channel import complete, fetch_member_quota, fetch_member_usage`
+
+| 符号 | 签名 | 说明 |
+|------|------|------|
+| `complete` | `(messages, *, max_tokens=2048, temperature=0.2, ...) -> CompleteResult` | 官网会员补全；经 `infra.ai.AiChannel.complete_http` |
+| `fetch_member_quota` | `() -> dict \| None` | 猫粮额度快照（`balance` / `token_balance` / `usage` 等）；无凭证或失败为 `None`；**无**旧版 `limit`/`remaining`/`used` |
+| `fetch_member_usage` | `(limit=40) -> dict \| None` | 猫粮流水；无凭证或失败为 `None` |
+| `member_token` | `() -> str \| None` | 本机通用凭证 |
+| `track_prompt` | `(*, kind, question, ...) -> bool` | 上报 OOS 等问题；失败静默 |
+
+`complete` 无凭证时抛 `AiError`。
+
+---
+
+### install_member
+
+`from core.modules.ntq_external.install_member import download_install_member, resolve_install_member_meta_url`
+
+会员分卷安装包（需本机凭证）。齐套判定经 `Setup.runtime.member_parts_complete`；manifest 名见 `setup.contracts.MEMBER_MANIFEST_NAME`。
+
+| 符号 | 说明 |
+|------|------|
+| `download_install_member` | 拉 meta + 分卷写入本地；已齐套且非 force 则跳过 |
+| `InstallMemberError` | 下载/校验失败 |
+
+入口装配见 `setup_bridge`（向 `Setup.runtime.set_package_fetcher` 注入）。
+
+### member_mail_quota
+
+`from core.modules.ntq_external.member_mail_quota import member_mail_quota, POLICY_TEXT`
+
+| 符号 | 说明 |
+|------|------|
+| `member_mail_quota()` | 邮件代发额度；访客态含 `reason`；`policy` 恒返回 |
+| `POLICY_TEXT` | 展示用政策文案（post_process 等可引用） |
 
 ### resolve_agent_policy
 

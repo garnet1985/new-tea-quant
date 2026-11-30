@@ -1,5 +1,5 @@
 """
-stock_klines 表 Model
+sys_data_stock_klines 表 Model
 """
 from typing import List, Dict, Any, Optional, Sequence
 from core.infra.db.contracts import DbBaseModel

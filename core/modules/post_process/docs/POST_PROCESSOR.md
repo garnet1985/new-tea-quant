@@ -1,15 +1,17 @@
 # 后续处理（PostProcess）
 
-**模块：** `modules.post_process` · **版本：** `0.3.2`
+**模块：** `modules.post_process` · **版本：** `0.3.4`
 
 **最低支持核心版本：** `>=0.5.0`
 
-**状态：** 已落地（`modules.post_process` 0.3.2）  
+**状态：** 已落地（`modules.post_process` 0.3.4）  
 
-扫描结果经 adapter 规范化为 [`ScanSessionReport`](./PROTOCOL.md) 之后，交给用户声明的 **后续处理（PostProcess）**：一组**彼此独立**的 component，各自消费同一份标准协议。
+扫描结果经 adapter 规范化为 [`ScanSessionReport`](./PROTOCOL.md) 之后，交给用户声明的 **PostProcessor**：一组 **Adapter**，各自消费同一份标准协议。
 
-**不是 pipeline：** component 的 output **不会**自动变成下一个的协议 input；标准协议形状不因「串起来」而改变。  
-**执行时**可按依赖拓扑得到一个有序序列，逐个调用——那只是调度顺序，不是数据流水线。
+**不是协议流水线：** Adapter 的 return **不会**改写下一份 `ScanSessionReport`；协议形状不变。  
+**执行时**可按 `depends_on` 拓扑排序，并把上游 **return** 注入下游（调度依赖，非协议拼接）。
+
+Userspace 布局：`userspace/extensions/post_process/{adapters,post_processors}`；声明 JSON 键为 **`adapters`**（不再读旧键 `components`）。
 
 ---
 
@@ -19,11 +21,11 @@
 ScanSessionReport          # 标准协议（同一份，只读语义上共享）
         │
         ▼
- PostProcess（key / name）
+ PostProcessor（key / name）
         │
-        ├── component A
-        ├── component B     # 声明为无序集合
-        └── component C
+        ├── adapter A
+        ├── adapter B     # 声明为无序集合
+        └── adapter C
               │
               ▼
         执行：无 depends_on → 任意稳定顺序逐个跑
@@ -32,19 +34,19 @@ ScanSessionReport          # 标准协议（同一份，只读语义上共享）
 
 | 概念 | 说明 |
 |------|------|
-| **PostProcess** | 有 `key`（及可选展示名）的后续处理单元；声明用哪些 component |
-| **Component** | 真正干活的单元；input 见下节 |
+| **PostProcessor** | 有 `key`（及可选展示名）的后续处理方案；声明用哪些 Adapter |
+| **Adapter** | 真正干活的单元（userspace 子类化 `BaseAdapter`）；input 见下节 |
 | **标准协议** | 始终是 `ScanSessionReport`（见 [PROTOCOL.md](./PROTOCOL.md)） |
 | **依赖产出** | 仅当声明了 `depends_on` 时注入；与协议分开 |
 
 ---
 
-## Component 的 input
+## Adapter 的 input
 
-每个 component 的 input 固定为两路：
+每个 Adapter 的 input 固定为两路：
 
-1. **标准协议** — `ScanSessionReport`（全员同一份；不因其它 component 改写协议而替换）  
-2. **依赖产出** — 它所依赖的 N 个 component 的 return，以 **key → output** 注入（key = component 名）
+1. **标准协议** — `ScanSessionReport`（全员同一份；不因其它 Adapter 改写协议而替换）  
+2. **依赖产出** — 它所依赖的 N 个 Adapter 的 return，以 **key → output** 注入（key = adapter 名）
 
 无 `depends_on` 时，第 2 路为空映射。
 

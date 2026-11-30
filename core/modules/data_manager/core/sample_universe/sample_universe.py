@@ -17,6 +17,7 @@ from typing import Any, ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 from core.infra.cmd_layout import i
 from core.infra.project_context import ProjectContext
+from core.modules.data_manager.base_tables import BaseTableNames
 
 logger = logging.getLogger(__name__)
 
@@ -24,16 +25,16 @@ _STOCK_ID_FIELDS: Tuple[str, ...] = ("id", "stock_id")
 
 # (table_name, id_column)
 _PER_STOCK_PRUNE_TABLES: Tuple[Tuple[str, str], ...] = (
-    ("sys_data_stock_klines", "id"),
-    ("sys_data_stock_indicators", "id"),
-    ("sys_data_adj_factor_events", "id"),
-    ("sys_data_corporate_finance", "id"),
-    ("sys_data_stock_st_periods", "stock_id"),
-    ("sys_map_stock_board", "stock_id"),
-    ("sys_map_stock_market", "stock_id"),
-    ("sys_map_sw_stock_industry", "stock_id"),
-    ("sys_map_stock_area", "stock_id"),
-    ("sys_data_stock_list", "id"),
+    (BaseTableNames.STOCK_KLINES.value, "id"),
+    (BaseTableNames.STOCK_INDICATORS.value, "id"),
+    (BaseTableNames.ADJ_FACTOR_EVENTS.value, "id"),
+    (BaseTableNames.CORPORATE_FINANCE.value, "id"),
+    (BaseTableNames.STOCK_ST_PERIODS.value, "stock_id"),
+    (BaseTableNames.MAP_STOCK_BOARD.value, "stock_id"),
+    (BaseTableNames.MAP_STOCK_MARKET.value, "stock_id"),
+    (BaseTableNames.MAP_SW_STOCK_INDUSTRY.value, "stock_id"),
+    (BaseTableNames.MAP_STOCK_AREA.value, "stock_id"),
+    (BaseTableNames.STOCK_LIST.value, "id"),
 )
 
 

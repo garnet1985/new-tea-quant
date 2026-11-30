@@ -8,7 +8,6 @@ import pytest
 
 from core.infra.progress import Progress
 from core.infra.progress.contracts import ProgressNode
-from core.infra.progress.core import store
 
 pytestmark = pytest.mark.force_run
 
@@ -17,9 +16,9 @@ pytestmark = pytest.mark.force_run
 def progress_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("NTQ_PROGRESS_DIR", str(tmp_path))
     monkeypatch.setenv("NTQ_PROGRESS_FLUSH_DELAY", "0")
-    store.reset()
+    Progress.reset_for_tests()
     yield tmp_path
-    store.reset()
+    Progress.reset_for_tests()
 
 
 def test_package_exports_only_progress() -> None:
@@ -36,11 +35,40 @@ def test_package_exports_only_progress() -> None:
     assert callable(Progress.clear)
     assert callable(Progress.read)
     assert callable(Progress.latest)
+    assert callable(Progress.drain)
+    assert callable(Progress.reset_for_tests)
     assert Progress.types.Node is ProgressNode
     assert callable(Progress.channel.path)
     assert callable(Progress.channel.write)
     assert callable(Progress.channel.read)
     assert callable(Progress.channel.clear)
+    assert callable(Progress.tree.safe_id)
+    assert callable(Progress.tree.child_id)
+    assert callable(Progress.tree.deepest)
+
+
+def test_tree_safe_id_and_deepest() -> None:
+    assert Progress.tree.safe_id("a/b\\c\x00") == "a-b-c"
+    assert Progress.tree.child_id("import", "down/load") == "import:down-load"
+    snap = {
+        "id": "root",
+        "status": "running",
+        "steps": [
+            {"id": "root:a", "status": "completed", "steps": []},
+            {
+                "id": "root:b",
+                "status": "running",
+                "detail": "leaf",
+                "steps": [
+                    {"id": "root:b:c", "status": "running", "detail": "deep"},
+                ],
+            },
+        ],
+    }
+    leaf = Progress.tree.deepest(snap, frozenset({"running"}))
+    assert leaf is not None
+    assert leaf["id"] == "root:b:c"
+    assert leaf["detail"] == "deep"
 
 
 def test_channel_write_read_clear(progress_dir) -> None:
@@ -276,5 +304,5 @@ def test_read_sees_tick_before_delayed_flush(progress_dir, monkeypatch) -> None:
     Progress.tick("slow", 1, 2, detail="回测 1/2")
     assert not (progress_dir / "slow.json").exists()
     assert Progress.read("slow")["ratio"] == 0.5
-    store.drain()
+    Progress.drain()
     assert json.loads((progress_dir / "slow.json").read_text(encoding="utf-8"))["ratio"] == 0.5

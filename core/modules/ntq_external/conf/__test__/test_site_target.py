@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.project_context import ProjectContext
 from core.modules.ntq_external.conf import site_target
 
 pytestmark = pytest.mark.force_run
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.force_run
 @pytest.fixture
 def config_root(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
-        PathManager,
+        ProjectContext.path,
         "get_user_config_root",
         staticmethod(lambda: tmp_path),
     )

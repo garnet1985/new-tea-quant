@@ -14,6 +14,7 @@ MACRO_GDP_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "宏观 GDP",
         "unique_keys": ["quarter"],
+        "base_time_field": "quarter",
         "loader": MacroGdpLoader,
     },
     # runtime 在声明里不需要，运行时注入

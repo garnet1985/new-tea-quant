@@ -14,7 +14,9 @@ STOCK_MONEYFLOW_DAILY_DECLARATION: Dict[str, Any] = {
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
         "display_name": "个股日频资金流向",
-        "unique_keys": ["id", "date"],
+        "unique_keys": ["date"],
+        "entity_keys": ["id", "stock_id"],
+        "base_time_field": "date",
         "loader": StockMoneyflowDailyLoader,
     },
     # runtime 在声明里不需要，运行时注入

@@ -14,6 +14,7 @@ MACRO_CPI_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "宏观 CPI",
         "unique_keys": ["date"],
+        "base_time_field": "date",
         "loader": MacroCpiLoader,
     },
     # runtime 在声明里不需要，运行时注入

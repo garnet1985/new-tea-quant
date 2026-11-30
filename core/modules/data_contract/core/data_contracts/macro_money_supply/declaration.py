@@ -14,6 +14,7 @@ MACRO_MONEY_SUPPLY_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "货币供应量",
         "unique_keys": ["date"],
+        "base_time_field": "date",
         "loader": MacroMoneySupplyLoader,
     },
     "specific": {},

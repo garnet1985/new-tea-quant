@@ -1,6 +1,6 @@
 # Data Contract — 概念与运作
 
-**模块：** `modules.data_contract` · **版本：** `0.4.4`
+**模块：** `modules.data_contract` · **版本：** `0.5.0`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -58,8 +58,10 @@ flowchart TB
 
 1. **key**：userspace `USER_DATA_KEY`
 2. **declaration.py**：meta（type / scope / loader；PER_ENTITY 含 `list_data_key`）
-3. **loader.py**：继承 `BaseDataContractLoader`，实现 `load`（可选 `load_batch`）
-4. **contract.py**（可选）：自定义子类 + `meta.contract_class`
+3. **loader.py**：继承 `BaseDataContractLoader`，实现 `load` / `load_batch`；可选实现 `save` / `save_batch`
+4. **schema.py**（推荐）：松散 `schema.fields`（与 tables field 同构）；或内联 `meta.schema`
+5. **contract.py**（可选）：自定义子类 + `meta.contract_class`  
+   meta 还须：`unique_keys` 非空；TIME_SERIES 显式 `base_time_field`；PER_ENTITY 显式 `entity_keys`（load/save 会剥行内这些字段）；可选 `meta.saver`
 
 热更新：`ContractIssuer.reload()` 可重新发现系统与 userspace 契约。
 

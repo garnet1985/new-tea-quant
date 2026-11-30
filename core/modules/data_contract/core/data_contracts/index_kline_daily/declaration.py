@@ -14,7 +14,9 @@ INDEX_KLINE_DAILY_DECLARATION: Dict[str, Any] = {
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.INDEX_LIST,
         "display_name": "指数日 K 线",
-        "unique_keys": ["id", "term", "date"],
+        "unique_keys": ["term", "date"],
+        "entity_keys": ["id"],
+        "base_time_field": "date",
         "loader": IndexKlineDailyLoader,
     },
     # runtime 在声明里不需要，运行时注入

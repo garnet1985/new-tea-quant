@@ -16,7 +16,9 @@ STOCK_CORPORATE_FINANCE_DECLARATION: Dict[str, Any] = {
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
         "display_name": "公司财报（季频）",
         "description": "公司财务报表数据（季度序列）",
-        "unique_keys": ["id", "quarter"],
+        "unique_keys": ["quarter"],
+        "entity_keys": ["id", "stock_id"],
+        "base_time_field": "quarter",
         "loader": StockCorporateFinanceLoader,  # 或通过发现机制加载
     },
     # runtime 在声明里不需要，运行时注入：

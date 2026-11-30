@@ -1,5 +1,5 @@
 name: modules.data_contract
-version: "0.4.4"
+version: "0.5.0"
 compatible_core_versions: ">=0.5.0"
 package: core.modules
 description: "数据契约模块：提供一套可扩展的数据声明到数据加载的契约，主要目的是为了实现回测过程中的声明式数据注入。"
@@ -10,7 +10,13 @@ dependencies:
   - modules.data_manager
   - infra.project_context
   - infra.utils
+  - infra.db
 changelog:
+  - version: "0.5.0"
+    changes:
+      - 流通写回：save/save_batch 与 load 对称；validate_payload；meta.schema/saver/base_time_field
+      - discovery 合并同包 schema.py；userspace 模板与校验强化 unique_keys
+      - 行校验帮手 validate_row_dicts（infra.db fields）；系统 loader 默认不实现 save（DEC-07）
   - version: "0.4.4"
     changes:
       - 新增根目录 data_contract.py 作为 Facade 入口；ARCHITECTURE 补架构图 Mermaid

@@ -217,6 +217,8 @@ class TestContractIssuerRegisterCustomDeclaration:
                 "key": "custom.test",
                 "type": "time_series",
                 "scope": "global",
+                "unique_keys": ["date"],
+                "base_time_field": "date",
                 "loader": Mock(spec=BaseDataContractLoader),
             }
         }
@@ -242,6 +244,8 @@ class TestContractIssuerRegisterCustomDeclaration:
                 "key": "custom.test",
                 "type": "time_series",
                 "scope": "global",
+                "unique_keys": ["date"],
+                "base_time_field": "date",
                 "loader": Mock(spec=BaseDataContractLoader),
             }
         }

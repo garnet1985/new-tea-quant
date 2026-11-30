@@ -1,6 +1,6 @@
 # Data Contract API 文档
 
-**模块：** `modules.data_contract` · **版本：** `0.4.4`
+**模块：** `modules.data_contract` · **版本：** `0.5.0`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -69,13 +69,30 @@ kline = ContractIssuer.issue(
 #### scaffold_user_contract / write_user_contract_files / apply_user_data_key / validate_user_contract / describe_user_contract
 
 `ContractIssuer.scaffold_user_contract(*, key, data_key=None, const_name=None, contract_type="non_time_series", scope="global", list_data_key="", display_name="") -> dict`（staticmethod）  
-`ContractIssuer.write_user_contract_files(*, key, declaration_py="", loader_py="", contract_py="") -> dict`（staticmethod）  
+`ContractIssuer.write_user_contract_files(*, key, declaration_py="", loader_py="", contract_py="", schema_py="") -> dict`（staticmethod）  
 `ContractIssuer.apply_user_data_key(*, const_name, data_key) -> dict`（staticmethod）  
 `ContractIssuer.validate_user_contract(*, key, reload=True) -> dict`（staticmethod）  
 `ContractIssuer.describe_user_contract(*, data_key) -> dict`（staticmethod）
 
 - **状态：** `beta`
-- **描述：** Userspace 契约脚手架与校验（实现在 `user_contracts`）。`key` 为目录相对路径；`data_key` 为点分键；`apply_user_data_key` 写 `USER_DATA_KEY`。校验默认可 `reload` 生效。
+- **描述：** Userspace 契约脚手架与校验（实现在 `user_contracts`）。`key` 为目录相对路径；`data_key` 为点分键；`apply_user_data_key` 写 `USER_DATA_KEY`。校验默认可 `reload` 生效。可写同包 `schema.py`（松散 fields，与 tables 同构）。
+
+#### save / save_batch / validate_payload（Contract 实例）
+
+`contract.validate_payload(data) -> None`  
+`contract.save(data, **params) -> Any`  
+`contract.save_batch(data_by_entity, **params) -> Any`
+
+- **状态：** `beta`
+- **描述：** 与 `load` / `load_batch` 对称的显式写回。`save` 前校验松散 schema + `unique_keys`；语义 upsert，不删未出现行。静态配置读 `meta.saver`（经 params 传给 loader）。系统 loader 默认 `NotImplementedError`。不自动改 `contract.data`，与 `until`（PIT）无关。
+- **举例：**
+
+```python
+contract.save([{"id": "a", "value": 1.0}])
+# PER_ENTITY:
+contract.save([{"date": "20200101", "close": 10.0}], entity_id="600000.SH")
+contract.save_batch({"600000.SH": [{"date": "20200101", "close": 10.0}]})
+```
 
 #### reload
 

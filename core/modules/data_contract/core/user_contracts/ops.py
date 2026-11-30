@@ -125,7 +125,7 @@ class UserContractOps:
             "contract_type": ctype,
             "scope": sc,
             "list_data_key": list_key or None,
-            "files": ["declaration.py", "loader.py"],
+            "files": ["declaration.py", "loader.py", "schema.py"],
             "note": (
                 f"已生成空契约骨架（{const} = {dk!r}）。"
                 "接着 write_user_contract_files，"
@@ -142,6 +142,7 @@ class UserContractOps:
         declaration_py: str = "",
         loader_py: str = "",
         contract_py: str = "",
+        schema_py: str = "",
     ) -> Dict[str, Any]:
         parsed = cls._normalize_folder_key(key)
         if isinstance(parsed, dict):
@@ -160,14 +161,16 @@ class UserContractOps:
         decl_body = str(declaration_py or "")
         loader_body = str(loader_py or "")
         contract_body = str(contract_py or "")
+        schema_body = str(schema_py or "")
         if (
             not decl_body.strip()
             and not loader_body.strip()
             and not contract_body.strip()
+            and not schema_body.strip()
         ):
             return {
                 "ok": False,
-                "error": "至少提供 declaration_py、loader_py、contract_py 之一",
+                "error": "至少提供 declaration_py、loader_py、contract_py、schema_py 之一",
             }
 
         written: List[str] = []
@@ -219,6 +222,21 @@ class UserContractOps:
                     encoding="utf-8",
                 )
                 written.append("contract.py")
+            if schema_body.strip():
+                syntax = cls._syntax_error(schema_body, "schema.py")
+                if syntax:
+                    return {"ok": False, "key": parsed, "error": syntax}
+                if "schema" not in schema_body:
+                    return {
+                        "ok": False,
+                        "key": parsed,
+                        "error": "schema.py 须导出 schema 变量。文件没有被改。",
+                    }
+                (dest / "schema.py").write_text(
+                    schema_body if schema_body.endswith("\n") else schema_body + "\n",
+                    encoding="utf-8",
+                )
+                written.append("schema.py")
         except OSError:
             return {"ok": False, "error": f"无法写入 {relative} 下的契约文件"}
 
@@ -543,21 +561,35 @@ class UserContractOps:
             if scope == "per_entity" and list_data_key
             else ""
         )
+        # PER_ENTITY：分区内主键默认 date；GLOBAL：默认 id（用户可再改）
+        default_uk = '["date"]' if scope == "per_entity" else '["id"]'
+        time_line = (
+            '\n        "base_time_field": "date",'
+            if contract_type == "time_series"
+            else ""
+        )
+        entity_line = (
+            '\n        "entity_keys": ["entity_id"],'
+            if scope == "per_entity"
+            else ""
+        )
         decl.write_text(
             (
                 f'"""Userspace data contract: {display_name}.\n\n'
                 f"登记：apply_user_data_key(const_name={const_name!r}, data_key={data_key!r})\n"
+                f"写回：实现 loader.save / save_batch；静态配置放 meta.saver。\n"
                 f'"""\n\n'
                 f"{const_name}_DECLARATION = {{\n"
                 f'    "meta": {{\n'
                 f'        "key": {data_key!r},\n'
                 f'        "type": {contract_type!r},\n'
-                f'        "scope": {scope!r},{list_line}\n'
+                f'        "scope": {scope!r},{list_line}{time_line}{entity_line}\n'
                 f'        "display_name": {display_name!r},\n'
                 f'        "description": {display_name!r},\n'
+                f'        "unique_keys": {default_uk},\n'
                 f'        "loader": None,\n'
+                f'        "saver": {{"kind": "csv", "path": ""}},\n'
                 f"    }},\n"
-                f'    "params": {{}},\n'
                 f'    "specific": {{}},\n'
                 f"}}\n\n"
                 f"__all__ = ['{const_name}_DECLARATION']\n"
@@ -606,6 +638,41 @@ class UserContractOps:
                 errors.append(
                     "meta.scope=per_entity 时必须提供 meta.list_data_key"
                 )
+            ek = meta.get("entity_keys") or []
+            if not isinstance(ek, list) or not [x for x in ek if str(x).strip()]:
+                errors.append(
+                    "meta.scope=per_entity 时必须提供非空 meta.entity_keys"
+                )
+        uk = meta.get("unique_keys")
+        if not isinstance(uk, list) or not [x for x in uk if str(x).strip()]:
+            errors.append("meta.unique_keys 必须为非空 list（流通契约行级主键）")
+        if meta.get("type") == "time_series":
+            if not str(meta.get("base_time_field") or "").strip():
+                errors.append(
+                    "meta.type=time_series 时必须提供 meta.base_time_field"
+                )
+        if isinstance(uk, list) and isinstance(meta.get("entity_keys"), list):
+            overlap = sorted(
+                {str(x).strip() for x in uk if str(x).strip()}
+                & {
+                    str(x).strip()
+                    for x in (meta.get("entity_keys") or [])
+                    if str(x).strip()
+                }
+            )
+            if overlap:
+                errors.append(
+                    f"meta.unique_keys 与 meta.entity_keys 不得重叠: {overlap}"
+                )
+        schema = meta.get("schema")
+        if schema is not None:
+            if not isinstance(schema, dict):
+                errors.append("meta.schema 必须是 dict")
+            elif not isinstance(schema.get("fields"), list):
+                errors.append("meta.schema.fields 必须是 list（可与 tables field 同构）")
+        saver = meta.get("saver")
+        if saver is not None and not isinstance(saver, dict):
+            errors.append("meta.saver 必须是 dict 或省略")
         return errors
 
     @classmethod

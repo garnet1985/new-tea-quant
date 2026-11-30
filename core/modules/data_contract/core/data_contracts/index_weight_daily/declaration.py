@@ -14,7 +14,9 @@ INDEX_WEIGHT_DAILY_DECLARATION: Dict[str, Any] = {
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.INDEX_LIST,
         "display_name": "指数日频成分权重",
-        "unique_keys": ["id", "date", "stock_id"],
+        "unique_keys": ["date", "stock_id"],
+        "entity_keys": ["id"],
+        "base_time_field": "date",
         "loader": IndexWeightDailyLoader,
     },
     # runtime 在声明里不需要，运行时注入

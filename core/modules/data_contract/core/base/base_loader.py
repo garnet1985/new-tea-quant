@@ -53,6 +53,36 @@ class BaseDataContractLoader(ABC):
         """
         raise NotImplementedError("子类必须实现 load_batch() 以支持批量查询")
 
+    def save(self, data: Any, params: Mapping[str, Any]) -> Any:
+        """Persist one payload (GLOBAL list, or PER_ENTITY single-entity list).
+
+        Default: not implemented. Userspace loaders that support write-back must
+        override. Static saver config (paths, table names, …) comes from
+        declaration ``meta.saver`` and is passed in ``params["saver"]`` by the
+        contract when present.
+
+        Semantics: upsert the full ``data`` for this call; do not delete rows
+        absent from ``data``.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__}.save() 未实现（系统契约默认只读；"
+            "userspace 可覆盖以支持按 DATA_KEY 写回）"
+        )
+
+    def save_batch(
+        self,
+        data_by_entity: Mapping[str, Any],
+        params: Mapping[str, Any],
+    ) -> Any:
+        """Persist PER_ENTITY map ``{entity_id: list[dict]}`` (upsert, no sync-delete).
+
+        Default: not implemented. Mirror of ``load_batch``.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__}.save_batch() 未实现（系统契约默认只读；"
+            "userspace 可覆盖以支持按 DATA_KEY 写回）"
+        )
+
     @staticmethod
     def build_batch_load_params(
         entity_id: str,

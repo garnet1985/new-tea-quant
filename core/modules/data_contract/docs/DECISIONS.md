@@ -1,6 +1,6 @@
 # Data Contract — 设计与决策
 
-**模块：** `modules.data_contract` · **版本：** `0.4.4`
+**模块：** `modules.data_contract` · **版本：** `0.5.0`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -107,8 +107,32 @@
 
 ---
 
+## DEC-07：流通 IO — 可选 save/save_batch，与 load 对称
+
+**是什么：** Loader / Contract 增加与 `load` / `load_batch` 对称的 `save` / `save_batch`（无 `save_util`）。调用方显式传入本次要落盘的全部行，语义为 **upsert**（按 `unique_keys`；PER_ENTITY 外加外层 entity）；未出现在 payload 中的已存行默认不删。上层 API **只传 data**（+ 与 load 对称的运行 params）；静态写回配置放 declaration `meta.saver`。系统自带 loader **不实现** save。校验用松散 schema（tables 同构 `fields` / 同包 `schema.py`），多余字段放过；`fill_in_data` 与 `save` 均走 `validate_payload`。
+
+**PER_ENTITY 行形（硬切）：** `meta.entity_keys` 必填；`fill_in_data` / `save*` 剥掉行内这些字段；`unique_keys` 仅为**分区内**主键，且不得与 `entity_keys` 重叠。TIME_SERIES 强制 `base_time_field`。0.x **不**保留「行内仍带 stock_id」的旧形状。
+
+**松散 ≠ 省略硬消费字段：** schema 允许多字段，但 strategy/BE/可交易性按名读取的字段必须列入对应 `schema.py`（K 线：`open/high/low/close/pre_close/volume`；列表：`id/name/list_status/list_date`；日历：`date/is_open`；ST：`st_level/start_date` + 可选 `end_date`）。仅转发钩子的 key 可只定主键。
+
+**为什么选它：**
+
+- 补「按 DATA_KEY 写回」缺口，避免业务代码手搓 Model/路径
+- 与读对称，学习成本低；存储后端仍由扩展决定（文件 / 表 / 云）
+- 实体身份只在外层 key，减子进程内存冗余
+
+**放弃了什么：**
+
+- **save_util 分派器：** 多余一层，打破与 load 的一一对应
+- **框架自动 save / 按 until 窗口落盘：** 与显式调用、PIT 读滤镜职责冲突
+- **系统 key 实现 save / 抽独立 schema module：** 后置；fields 校验帮手放在 `infra.db` fields 邻近
+- **PER_ENTITY 行内重复实体 id 的兼容：** 直接剥掉，不留旧字段
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
+- 专题：[circulating_data_contract](../../../../docs/todo/circulating_data_contract/TODO.md)

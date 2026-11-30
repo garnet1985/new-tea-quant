@@ -14,6 +14,7 @@ TRADE_CALENDAR_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "交易日历",
         "unique_keys": ["date"],
+        "base_time_field": "date",
         "loader": TradeCalendarLoader,
     },
     # runtime 在声明里不需要，运行时注入

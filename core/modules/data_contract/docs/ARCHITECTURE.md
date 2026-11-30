@@ -1,6 +1,6 @@
 # Data Contract 架构文档
 
-**模块：** `modules.data_contract` · **版本：** `0.4.4`
+**模块：** `modules.data_contract` · **版本：** `0.5.0`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -62,8 +62,8 @@ flowchart LR
 
 ## 职责与边界（结论）
 
-**负责：** DATA_KEY 白名单、签发、loader 取数、时序 `until`、userspace 契约脚手架  
-**不负责：** DB schema/SQL（`data_manager`）；策略/标签编排与回测调度
+**负责：** DATA_KEY 白名单、签发、loader 取数、可选 `save`/`save_batch` 写回、松散 schema 边界校验、时序 `until`、userspace 契约脚手架  
+**不负责：** DB DDL/SQL 引擎（`infra.db` / `data_manager`）；策略/标签编排与回测调度；系统 key 的默认落库（仍走 data_source / Model）
 
 ---
 

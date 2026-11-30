@@ -14,6 +14,7 @@ MACRO_PMI_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "PMI（采购经理指数）",
         "unique_keys": ["date"],
+        "base_time_field": "date",
         "loader": MacroPmiLoader,
     },
     # runtime 在声明里不需要，运行时注入

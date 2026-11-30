@@ -14,6 +14,7 @@ MACRO_SHIBOR_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "宏观 Shibor",
         "unique_keys": ["date"],
+        "base_time_field": "date",
         "loader": MacroShiborLoader,
     },
     "specific": {},

@@ -14,6 +14,7 @@ MACRO_PPI_DECLARATION: Dict[str, Any] = {
         "scope": "global",
         "display_name": "宏观 PPI",
         "unique_keys": ["date"],
+        "base_time_field": "date",
         "loader": MacroPpiLoader,
     },
     # runtime 在声明里不需要，运行时注入

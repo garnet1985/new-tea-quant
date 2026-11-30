@@ -372,10 +372,42 @@ class ContractIssuer:
             # 记录 is_customized（不在 meta 里，而是 declaration 顶层）
             declaration_dict["_is_customized"] = is_customized
 
+            # 同包 schema.py（若有）合并进 meta.schema；declaration 已写 schema 则不覆盖
+            self._merge_schema_py(sub_dir, declaration_dict, is_customized=is_customized)
+
             # 添加到 pool
             self._declarations[key] = declaration_dict
             source = "用户自定义" if is_customized else "系统"
             logger.debug(f"发现有效 Declaration ({source}): {key} -> {attr_name}")
+
+    def _merge_schema_py(
+        self,
+        sub_dir: Path,
+        declaration_dict: Dict[str, Any],
+        *,
+        is_customized: bool,
+    ) -> None:
+        """Load optional ``schema.py`` (variable ``schema``) into ``meta.schema``."""
+        schema_file = sub_dir / "schema.py"
+        if not schema_file.is_file():
+            return
+        meta = declaration_dict.get("meta")
+        if not isinstance(meta, dict):
+            return
+        if isinstance(meta.get("schema"), dict):
+            return
+        try:
+            module = self._load_contract_py_module(
+                sub_dir, "schema", is_customized=is_customized
+            )
+        except Exception as exc:
+            logger.warning(f"{sub_dir.name}: 导入 schema.py 失败: {exc}")
+            return
+        schema_obj = getattr(module, "schema", None)
+        if not isinstance(schema_obj, dict):
+            logger.warning(f"{sub_dir.name}: schema.py 须导出 dict 变量 schema")
+            return
+        meta["schema"] = schema_obj
 
     def _check_key_usage_best_practice(self, key: str, declaration_file: Path, is_customized: bool) -> None:
         """检查 key 使用最佳实践（UX提示，不影响功能）。
@@ -486,6 +518,35 @@ class ContractIssuer:
                 errors.append(
                     "meta.scope=per_entity 时必须提供 meta.list_data_key"
                     "（指向 GLOBAL list 的 data_key，如 stock.list）"
+                )
+            ek = meta.get("entity_keys") or []
+            if not isinstance(ek, list) or not [x for x in ek if str(x).strip()]:
+                errors.append(
+                    "meta.scope=per_entity 时必须提供非空 meta.entity_keys"
+                )
+
+        uk = meta.get("unique_keys") or []
+        if not isinstance(uk, list) or not [x for x in uk if str(x).strip()]:
+            errors.append("meta.unique_keys 必须为非空 list")
+        if meta.get("type") == "time_series":
+            if not str(meta.get("base_time_field") or "").strip():
+                errors.append("meta.type=time_series 时必须提供 meta.base_time_field")
+        if isinstance(uk, list) and isinstance(meta.get("entity_keys"), list):
+            overlap = sorted(
+                {
+                    str(x).strip()
+                    for x in uk
+                    if str(x).strip()
+                }
+                & {
+                    str(x).strip()
+                    for x in (meta.get("entity_keys") or [])
+                    if str(x).strip()
+                }
+            )
+            if overlap:
+                errors.append(
+                    f"meta.unique_keys 与 meta.entity_keys 不得重叠: {overlap}"
                 )
 
         return errors
@@ -960,8 +1021,9 @@ class ContractIssuer:
         declaration_py: str = "",
         loader_py: str = "",
         contract_py: str = "",
+        schema_py: str = "",
     ) -> Dict[str, Any]:
-        """覆盖已有 userspace 契约的 declaration/loader/contract（至少一份）。"""
+        """覆盖已有 userspace 契约的 declaration/loader/contract/schema（至少一份）。"""
         from core.modules.data_contract.core.user_contracts import UserContractOps
 
         return UserContractOps.write_files(
@@ -969,6 +1031,7 @@ class ContractIssuer:
             declaration_py=declaration_py,
             loader_py=loader_py,
             contract_py=contract_py,
+            schema_py=schema_py,
         )
 
     @staticmethod

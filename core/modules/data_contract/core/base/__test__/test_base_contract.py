@@ -186,7 +186,7 @@ class TestBaseDataContractFillInData:
         # Mock loader class and instance
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"symbol": "600000.SH", "name": "浦发银行"}]
+        mock_loader_instance.load.return_value = [{"id": "600000.SH", "name": "浦发银行", "list_status": "L", "list_date": "19991110", "delist_date": None}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -210,7 +210,7 @@ class TestBaseDataContractFillInData:
         # Mock loader class and instance
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"date": "20200101", "close": 10.0}]
+        mock_loader_instance.load.return_value = [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -245,8 +245,8 @@ class TestBaseDataContractFillInData:
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
         mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
-            "600001.SH": [{"date": "20200101", "close": 20.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
+            "600001.SH": [{"date": "20200101", "open": 20.0, "high": 20.0, "low": 20.0, "close": 20.0, "pre_close": 20.0, "volume": 1000}],
         }
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
@@ -284,7 +284,7 @@ class TestBaseDataContractFillInData:
         # Mock loader class and instance
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"date": "20200101", "close": 10.0}]
+        mock_loader_instance.load.return_value = [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -310,7 +310,7 @@ class TestBaseDataContractFillInData:
         # Mock loader class and instance
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"date": "20200101", "close": 10.0}]
+        mock_loader_instance.load.return_value = [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -338,7 +338,7 @@ class TestBaseDataContractFillInData:
         # Mock loader class and instance
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"date": "20200101", "close": 10.0}]
+        mock_loader_instance.load.return_value = [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -677,13 +677,13 @@ class TestEdgeCases:
 
         # Mock 数据（per_entity 格式）
         contract.data = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
-            "600001.SH": [{"date": "20200101", "close": 20.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
+            "600001.SH": [{"date": "20200101", "open": 20.0, "high": 20.0, "low": 20.0, "close": 20.0, "pre_close": 20.0, "volume": 1000}],
         }
 
         # 获取特定 entity 数据
         data = contract.get_entity_data("600000.SH")
-        assert data == [{"date": "20200101", "close": 10.0}]
+        assert data == [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}]
 
         # 获取不存在的 entity
         data = contract.get_entity_data("nonexistent.SH")
@@ -716,8 +716,8 @@ class TestEdgeCases:
 
         # Mock 数据
         contract.data = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
-            "600001.SH": [{"date": "20200101", "close": 20.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
+            "600001.SH": [{"date": "20200101", "open": 20.0, "high": 20.0, "low": 20.0, "close": 20.0, "pre_close": 20.0, "volume": 1000}],
         }
 
         # 获取所有 entities 数据
@@ -784,7 +784,7 @@ class TestIntegration:
         # 3. 加载数据（global scope 不需要 runtime）
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"symbol": "600000.SH", "name": "浦发银行"}]
+        mock_loader_instance.load.return_value = [{"id": "600000.SH", "name": "浦发银行", "list_status": "L", "list_date": "19991110", "delist_date": None}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -804,7 +804,7 @@ class TestIntegration:
         # Mock loader class and instance
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [{"date": "20200101", "close": 10.0}]
+        mock_loader_instance.load.return_value = [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -879,8 +879,8 @@ class TestBaseTimeSeriesContractUntilAPI:
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
         mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
-            "600001.SH": [{"date": "20200115", "close": 20.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
+            "600001.SH": [{"date": "20200115", "open": 20.0, "high": 20.0, "low": 20.0, "close": 20.0, "pre_close": 20.0, "volume": 1000}],
         }
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
@@ -908,16 +908,16 @@ class TestBaseTimeSeriesContractUntilAPI:
         mock_loader_instance = Mock()
         # 单个 entity 时调用 load()
         mock_loader_instance.load.return_value = [
-            {"date": "20200101", "close": 10.0},
-            {"date": "20200201", "close": 11.0},
-            {"date": "20200301", "close": 12.0},
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+            {"date": "20200201", "open": 11.0, "high": 11.0, "low": 11.0, "close": 11.0, "pre_close": 11.0, "volume": 1000},
+            {"date": "20200301", "open": 12.0, "high": 12.0, "low": 12.0, "close": 12.0, "pre_close": 12.0, "volume": 1000},
         ]
         # 多个 entity 时调用 load_batch()
         mock_loader_instance.load_batch.return_value = {
             "600000.SH": [
-                {"date": "20200101", "close": 10.0},
-                {"date": "20200201", "close": 11.0},
-                {"date": "20200301", "close": 12.0},
+                {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+                {"date": "20200201", "open": 11.0, "high": 11.0, "low": 11.0, "close": 11.0, "pre_close": 11.0, "volume": 1000},
+                {"date": "20200301", "open": 12.0, "high": 12.0, "low": 12.0, "close": 12.0, "pre_close": 12.0, "volume": 1000},
             ],
         }
         mock_loader_class.return_value = mock_loader_instance
@@ -950,11 +950,11 @@ class TestBaseTimeSeriesContractUntilAPI:
         mock_loader_instance = Mock()
         # 单个 entity 时调用 load()
         mock_loader_instance.load.return_value = [
-            {"date": "20200101", "close": 10.0},
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
         ]
         # 多个 entity 时调用 load_batch()
         mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
         }
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
@@ -986,14 +986,14 @@ class TestBaseTimeSeriesContractUntilAPI:
         mock_loader_instance = Mock()
         # 单个 entity 时调用 load()
         mock_loader_instance.load.return_value = [
-            {"date": "20200101", "close": 10.0},
-            {"date": "20200201", "close": 11.0},
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+            {"date": "20200201", "open": 11.0, "high": 11.0, "low": 11.0, "close": 11.0, "pre_close": 11.0, "volume": 1000},
         ]
         # 多个 entity 时调用 load_batch()
         mock_loader_instance.load_batch.return_value = {
             "600000.SH": [
-                {"date": "20200101", "close": 10.0},
-                {"date": "20200201", "close": 11.0},
+                {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+                {"date": "20200201", "open": 11.0, "high": 11.0, "low": 11.0, "close": 11.0, "pre_close": 11.0, "volume": 1000},
             ],
         }
         mock_loader_class.return_value = mock_loader_instance
@@ -1025,11 +1025,11 @@ class TestBaseTimeSeriesContractUntilAPI:
         mock_loader_instance = Mock()
         # 单个 entity 时调用 load()
         mock_loader_instance.load.return_value = [
-            {"date": "20200101", "close": 10.0},
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
         ]
         # 多个 entity 时调用 load_batch()
         mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
         }
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
@@ -1057,11 +1057,11 @@ class TestBaseDataContractToDfAPI:
         mock_loader_instance = Mock()
         mock_loader_instance.load_batch.return_value = {
             "600000.SH": [
-                {"date": "20200101", "close": 10.0},
-                {"date": "20200201", "close": 11.0},
+                {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+                {"date": "20200201", "open": 11.0, "high": 11.0, "low": 11.0, "close": 11.0, "pre_close": 11.0, "volume": 1000},
             ],
             "600001.SH": [
-                {"date": "20200115", "close": 20.0},
+                {"date": "20200115", "open": 20.0, "high": 20.0, "low": 20.0, "close": 20.0, "pre_close": 20.0, "volume": 1000},
             ],
         }
         mock_loader_class.return_value = mock_loader_instance
@@ -1122,12 +1122,12 @@ class TestBaseDataContractToDfAPI:
 
         contract = issuer.get_contract("stock.kline.daily")
 
-        # Mock loader
+        # Mock loader（单实体走 load → list[dict]）
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
-        }
+        mock_loader_instance.load.return_value = [
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+        ]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -1159,11 +1159,11 @@ class TestBaseDataContractToDfAPI:
         mock_loader_instance = Mock()
         # 单个 entity 时调用 load()
         mock_loader_instance.load.return_value = [
-            {"date": "20200101", "close": 10.0},
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
         ]
         # 多个 entity 时调用 load_batch()
         mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
+            "600000.SH": [{"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000}],
         }
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
@@ -1190,12 +1190,12 @@ class TestBaseDataContractToDfAPI:
 
         contract = issuer.get_contract("stock.kline.daily")
 
-        # Mock loader
+        # Mock loader（单实体走 load → list[dict]）
         mock_loader_class = Mock(spec=BaseDataContractLoader)
         mock_loader_instance = Mock()
-        mock_loader_instance.load_batch.return_value = {
-            "600000.SH": [{"date": "20200101", "close": 10.0}],
-        }
+        mock_loader_instance.load.return_value = [
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000},
+        ]
         mock_loader_class.return_value = mock_loader_instance
         contract.meta.loader = mock_loader_class
 
@@ -1210,3 +1210,111 @@ class TestBaseDataContractToDfAPI:
         # 验证状态仍然正确
         assert contract.is_loaded is False
         assert contract.data is None
+
+
+class TestSaveAndValidatePayload:
+    """流通写回：save / save_batch / validate_payload。"""
+
+    def test_fill_in_data_strips_entity_keys(self):
+        issuer = ContractIssuer()
+        issuer.discover()
+        contract = issuer.get_contract("stock.kline.daily")
+        mock_loader_class = Mock(spec=BaseDataContractLoader)
+        mock_loader_instance = Mock()
+        mock_loader_instance.load.return_value = [
+            {"date": "20200101", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "pre_close": 9.5, "volume": 1000, "stock_id": "600000.SH", "id": "600000.SH"},
+        ]
+        mock_loader_class.return_value = mock_loader_instance
+        contract.meta.loader = mock_loader_class
+        contract.fill_in_data(runtime={"entity_ids": ["600000.SH"]})
+        row = contract.data["600000.SH"][0]
+        assert "stock_id" not in row
+        assert "id" not in row
+        assert row["date"] == "20200101"
+
+    def test_system_loader_save_not_implemented(self):
+        issuer = ContractIssuer()
+        issuer.discover()
+        contract = issuer.get_contract("stock.list")
+        contract.meta.unique_keys = ["id"]
+        contract.meta.schema = {
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "varchar",
+                    "isRequired": True,
+                    "nullable": False,
+                }
+            ]
+        }
+        with pytest.raises(NotImplementedError, match="save"):
+            contract.save([{"id": "x"}])
+
+    def test_save_validates_and_calls_loader(self):
+        issuer = ContractIssuer()
+        issuer.discover()
+        contract = issuer.get_contract("stock.list")
+        contract.meta.unique_keys = ["id"]
+        contract.meta.schema = {
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "varchar",
+                    "isRequired": True,
+                    "nullable": False,
+                }
+            ]
+        }
+        contract.meta.saver = {"kind": "memory"}
+
+        mock_loader_class = Mock(spec=BaseDataContractLoader)
+        mock_loader_instance = Mock()
+        mock_loader_instance.save.return_value = {"ok": True}
+        mock_loader_class.return_value = mock_loader_instance
+        contract.meta.loader = mock_loader_class
+
+        rows = [{"id": "a", "extra": 1}]
+        out = contract.save(rows)
+        assert out == {"ok": True}
+        mock_loader_instance.save.assert_called_once()
+        args, _kwargs = mock_loader_instance.save.call_args
+        assert args[0] == rows
+        assert args[1].get("saver") == {"kind": "memory"}
+
+    def test_save_rejects_missing_required_field(self):
+        issuer = ContractIssuer()
+        issuer.discover()
+        contract = issuer.get_contract("stock.list")
+        contract.meta.unique_keys = ["id"]
+        contract.meta.schema = {
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "varchar",
+                    "isRequired": True,
+                    "nullable": False,
+                }
+            ]
+        }
+        mock_loader_class = Mock(spec=BaseDataContractLoader)
+        mock_loader_class.return_value = Mock()
+        contract.meta.loader = mock_loader_class
+        with pytest.raises(Exception, match="必填字段|unique_keys"):
+            contract.save([{"value": 1}])
+
+    def test_validate_payload_extra_fields_ok(self):
+        issuer = ContractIssuer()
+        issuer.discover()
+        contract = issuer.get_contract("stock.list")
+        contract.meta.unique_keys = ["id"]
+        contract.meta.schema = {
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "varchar",
+                    "isRequired": True,
+                    "nullable": False,
+                }
+            ]
+        }
+        contract.validate_payload([{"id": "1", "anything": True}])

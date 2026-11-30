@@ -1,6 +1,6 @@
 # Circulating Data Contract — Todo
 
-**状态：** Phase 1 **已完成**（见 [PHASE1_PLAN.md](./PHASE1_PLAN.md)）  
+**状态：** Phase 1 **已完成**（见 [PHASE1_PLAN.md](./PHASE1_PLAN.md)）；Phase 2 **起草中**（见 [PHASE2_PLAN.md](./PHASE2_PLAN.md)）  
 **相关模块：** `data_contract`（主）、`data_manager`（去重）、`data_source` / `infra.db`（底层换物）
 
 ---
@@ -154,7 +154,9 @@
 - [x] 按 plan 实施 Phase 1 A→D（核心能力）  
 - [x] E：系统 key `schema.py` + 分区内 `unique_keys` + `entity_keys` 剥行 + 完整 `validate_payload`（0.x 硬切）  
 
-- [ ] Phase 1 落地后再单开 Phase 2 去重范围（DM domain → contract）
+- [x] Phase 2 去重范围起草 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)  
+- [ ] 拍板 Phase 2 首迁服务（建议 `stock.st_periods` 或 `macro.*`；或直接 `stock.kline`）  
+- [ ] 按波次实施：invert loader → DM shim → 消费者切契约
 
 ---
 

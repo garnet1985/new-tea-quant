@@ -94,7 +94,7 @@ argv
 
 - `infra.project_context` / `job_pipeline` / `db` / `trace` / `setup` / `updater` / `cmd_layout` / `utils`
 - 业务：`strategy` / `tag` / `data_*` / `indicator` / `series_relation` / `agent`
-- 开发侧：`infra.utils`（`Utils.process`）、`backtest_engine`（`be_perf`）；UI 端口经 `ProjectContext.config`（`ui.json`）
+- 开发侧：`infra.utils`（`Utils.process`）、`BacktestEngine.Bench`（`be_perf_*`）；UI 端口经 `ProjectContext.config`（`ui.json`）
 
 ---
 

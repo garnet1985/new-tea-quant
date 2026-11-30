@@ -200,6 +200,16 @@ slice_based 的权威算法独立成 [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_AL
 
 ---
 
+## DEC-11：开发基准经 `BacktestEngine.Bench`
+
+**是什么：** CLI ``be_perf_*`` 只调 `BacktestEngine.Bench`；``__performance__/scripts/cmd`` 的 path 插入收口在 `perf_bench.py`。
+
+**为什么选它：** CLI 不应 `sys.path` 进模块内部目录；基准脚本仍用兄弟 import，改相对包成本过高。
+
+**放弃了什么：** CLI 直接 `import run` / 永久把 cmd 改成正式子包。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

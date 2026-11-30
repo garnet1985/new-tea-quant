@@ -337,5 +337,26 @@ class BacktestEngine:
         ) -> Dict[str, Any]:
             return profile_calendar_slice_config(worker_id)
 
+    class Bench:
+        """``__performance__`` 开发基准（CLI ``be_perf_*``）；产品路径勿用。"""
+
+        @staticmethod
+        def seed_db(db: str, *, reuse: bool = True) -> None:
+            from core.modules.backtest_engine.perf_bench import seed_db
+
+            seed_db(db, reuse=reuse)
+
+        @staticmethod
+        def run(mode: str, *, db: str = "duckdb") -> int:
+            from core.modules.backtest_engine.perf_bench import run as run_bench
+
+            return run_bench(mode, db=db)
+
+        @staticmethod
+        def clear_all() -> int:
+            from core.modules.backtest_engine.perf_bench import clear_all
+
+            return clear_all()
+
 
 __all__ = ["BacktestEngine"]

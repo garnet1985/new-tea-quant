@@ -19,6 +19,7 @@ changelog:
       - 删除未使用的 ExecutionBackend、ExecuteMode、DispatchResult 类型
       - ARCHITECTURE 边界表对齐文档规范（负责/不负责）；修正进度权重描述（2/2/94/2）
       - 去掉未用 JobResult/JobStatus；DEC-04 对齐 RunCallbacks；perf/run 改 contracts.Timeline
+      - BacktestEngine.Bench：CLI be_perf 公开入口（本分支不升号）
   - version: "0.2.0"
     changes:
       - 对切片模块进行重构，进行了真正的读算分离，并且支持每个切片完成后对结果进行评估并用于计划的优化

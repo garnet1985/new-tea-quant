@@ -157,3 +157,23 @@ from core.modules.backtest_engine import BacktestEngine
 perf = BacktestEngine.Performance
 performance = perf.resolve_entity_based_for_profile(perf.Profiles.TAG)
 ```
+
+---
+
+## BacktestEngine.Bench
+
+**状态：** `beta`  
+**描述：** ``__performance__`` 开发基准（CLI ``be_perf_*``）。产品路径勿用；sys.path 插入仅发生在本模块内部。
+
+| 符号 | 说明 |
+|------|------|
+| `seed_db(db, *, reuse=True)` | 注入临时库（duckdb / mysql / postgresql） |
+| `run(mode, *, db="duckdb")` | 跑 ``entity_based`` / ``slice_based`` 分档基准 |
+| `clear_all()` | 清理 ``__performance__`` 生成物 |
+
+```python
+from core.modules.backtest_engine import BacktestEngine
+
+BacktestEngine.Bench.seed_db("duckdb", reuse=True)
+BacktestEngine.Bench.run("entity_based", db="duckdb")
+```

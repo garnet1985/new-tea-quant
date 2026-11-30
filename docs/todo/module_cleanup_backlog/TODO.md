@@ -45,10 +45,11 @@
 - **方向：** 收窄 `contracts` 或 Facade 加载助手；不做引擎重写级别一次到位。
 - **状态：** [ ]
 
-### modules.cli · be_perf / setup.core 深导入
+### modules.cli · setup.core 深导入（维护者脚本）
 
-- **仍可查：** `be_perf` 仍 sys.path 进 `__performance__`；dev 脚本对 setup.core 的维护者路径。
-- **状态：** [ ] be_perf 公开入口择机
+- **已修：** `be_perf` → `BacktestEngine.Bench`（sys.path 仅在 BE `perf_bench` 内）。
+- **仍可查：** dev 脚本对 setup.core 的维护者路径。
+- **状态：** [ ]
 
 ### data_manager · 表名 SSOT / god services / 边界
 
@@ -234,6 +235,7 @@
 | BFF 归因报告 deep-import persist | load_attribution_report + contracts 文件名 |
 | BFF decision OverallReport 穿透 | 改 Strategy.load_overall_report_ui |
 | BFF stock_detail strategy.core 类型 | contracts + load_entity_list_ui |
+| CLI be_perf sys.path 进 __performance__ | BacktestEngine.Bench |
 
 ---
 

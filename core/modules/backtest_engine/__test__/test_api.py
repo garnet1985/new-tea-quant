@@ -39,6 +39,10 @@ def test_facade_export() -> None:
     assert BacktestEngine.Performance.Profiles.TAG == "tag"
     assert callable(BacktestEngine.Performance.resolve_entity_based_for_profile)
     assert callable(BacktestEngine.Performance.calendar_slice_config)
+    assert hasattr(BacktestEngine, "Bench")
+    assert callable(BacktestEngine.Bench.seed_db)
+    assert callable(BacktestEngine.Bench.run)
+    assert callable(BacktestEngine.Bench.clear_all)
     assert ENGINE_PERF_KEY == "engine_perf"
     assert ENUM_PERF_KEY == "enum_perf"
     assert EntityMonitorStats is not None

@@ -161,8 +161,8 @@
 - [x] E：系统 key `schema.py` + 分区内 `unique_keys` + `entity_keys` 剥行 + 完整 `validate_payload`（0.x 硬切）  
 
 - [x] Phase 2 顺序拍板 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)（A → Prune → B）  
-- [ ] Track A：系统 contract loader 全部 invert（当前 A1：`stock.st_periods`）  
-- [ ] Prune：删已上交且无调用的 DM 业务 API  
+- [x] Track A：系统 contract loader 全部 invert（经 `get_table` / `_kline_qfq_io` / `_tag_io`）  
+- [ ] Prune：删已上交且无调用的 DM 业务 API（先扫全仓引用）  
 - [ ] Track B：按残留 DM 业务 API 清散落调用（strategy/tag/bff…）
 
 ---

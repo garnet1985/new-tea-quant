@@ -111,7 +111,7 @@ def run_python_snippet(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
     locals_dict: Dict[str, Any] = {}
 
     def _run() -> None:
-        exec(compile(tree, "<snippet>", "exec"), globals_dict, locals_dict)  # noqa: S102
+        exec(compile(tree, "<snippet>", "exec"), globals_dict, locals_dict)
 
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:

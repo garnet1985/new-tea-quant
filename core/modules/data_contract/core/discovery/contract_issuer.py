@@ -5,7 +5,7 @@ import importlib
 import importlib.util
 import logging
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import ClassVar, Dict, List, Any, Optional
 
 from core.infra.project_context import ProjectContext
 from core.modules.data_contract.core.base.base_contract import BaseDataContract
@@ -24,7 +24,7 @@ class ContractIssuer:
 
     # 类属性（用于issue静态方法）
     _discovered: bool = False
-    _declarations_cache: Dict[str, Dict[str, Any]] = {}
+    _declarations_cache: ClassVar[Dict[str, Dict[str, Any]]] = {}
 
     def __init__(self):
         """初始化 ContractIssuer。"""

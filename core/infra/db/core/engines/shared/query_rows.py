@@ -59,7 +59,7 @@ def tuples_to_dicts(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> Li
     if not columns or not rows:
         return []
     cols = list(columns)
-    return [dict(zip(cols, row)) for row in rows]
+    return [dict(zip(cols, row, strict=False)) for row in rows]
 
 
 def fetch_result_to_rows(result: Any) -> List[Dict[str, Any]]:

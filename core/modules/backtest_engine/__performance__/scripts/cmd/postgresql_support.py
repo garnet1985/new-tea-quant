@@ -116,12 +116,12 @@ def _connect_maintenance(pg: Dict[str, Any]):
 
 
 def probe_postgresql_server(cfg: Dict[str, Any]) -> None:
-    try:
-        import psycopg2  # noqa: F401
-    except ModuleNotFoundError as exc:
+    import importlib.util
+
+    if importlib.util.find_spec("psycopg2") is None:
         raise SystemExit(
             "无法连接 PostgreSQL：缺少 psycopg2 依赖，请先安装项目依赖。"
-        ) from exc
+        )
 
     pg = dict(cfg.get("postgresql") or {})
     try:

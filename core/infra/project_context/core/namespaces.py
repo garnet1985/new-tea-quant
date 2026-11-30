@@ -481,7 +481,7 @@ class ConfigNamespace:
         return ConfigManager.get_use_sample_stock_list()
 
     @staticmethod
-    def load_database_config(database_type: str = None) -> Dict[str, Any]:
+    def load_database_config(database_type: str | None = None) -> Dict[str, Any]:
         """
         加载数据库配置（自动合并 userspace 配置）
 
@@ -512,8 +512,8 @@ class ConfigNamespace:
     @staticmethod
     def load_core_config(
         config_name: str,
-        deep_merge_fields: Set[str] = None,
-        override_fields: Set[str] = None
+        deep_merge_fields: Set[str] | None = None,
+        override_fields: Set[str] | None = None
     ) -> Dict[str, Any]:
         """
         加载核心配置（自动合并 userspace 配置）

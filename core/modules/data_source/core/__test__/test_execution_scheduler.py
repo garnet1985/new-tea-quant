@@ -1,7 +1,7 @@
 """DataSourceExecutionScheduler 拓扑排序主线（无网络）。"""
 from __future__ import annotations
 
-from typing import List
+from typing import ClassVar, List
 
 import pytest
 
@@ -38,7 +38,7 @@ def test_topological_sort_missing_dependency_raises() -> None:
 
 def test_topological_sort_uses_mapping_weight() -> None:
     class _Mappings:
-        data_sources = {"a": {"weight": 1}, "b": {"weight": 20}}
+        data_sources: ClassVar[dict] = {"a": {"weight": 1}, "b": {"weight": 20}}
 
     sched = DataSourceExecutionScheduler()
     sched.mappings = _Mappings()

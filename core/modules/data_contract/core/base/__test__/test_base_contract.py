@@ -8,9 +8,9 @@ import pytest
 
 pytestmark = pytest.mark.force_run
 
-try:
-    import pandas as _pandas  # noqa: F401
-except ImportError:
+import importlib.util
+
+if importlib.util.find_spec("pandas") is None:
     import types
 
     sys.modules["pandas"] = types.ModuleType("pandas")

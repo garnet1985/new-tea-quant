@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from core.modules.cli.shared.abbrev import SharedNamespace
 
 
 class DevCommands:
     """Long names and short aliases for the developer CLI."""
 
-    SHORT_TO_LONG: dict[str, str] = {
+    SHORT_TO_LONG: ClassVar[dict[str, str]] = {
         "uk": "ui_kill",
         "ic": "check_import",
         "cgc": "clear_global_cache",

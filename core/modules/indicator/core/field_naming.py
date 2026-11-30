@@ -171,7 +171,7 @@ def apply_batch_to_rows(
     def write_series(field: str, values: List[Any]) -> None:
         if field in seen:
             raise ValueError(f"指标字段名重复: {field!r}")
-        for rec, val in zip(rows, values):
+        for rec, val in zip(rows, values, strict=False):
             rec[field] = val
         seen.add(field)
         written.append(field)

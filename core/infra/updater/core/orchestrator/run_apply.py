@@ -22,7 +22,7 @@ _UPDATER_DIR = Path(__file__).resolve().parent
 if str(_UPDATER_DIR) not in sys.path:
     sys.path.insert(0, str(_UPDATER_DIR))
 
-from upgrade_entry import main  # noqa: E402
+from upgrade_entry import main
 
 
 if __name__ == "__main__":

@@ -64,7 +64,7 @@ class AgentImplementer:
             outcome = self._Agent.run(text, session_id=sid, provider_id=pid)
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001 — surface unexpected failures to the dock
+        except Exception as exc:
             return None, str(exc) or "Agent 执行失败", 502
         if isinstance(outcome, dict):
             reply = str(outcome.get("reply") or "")
@@ -117,7 +117,7 @@ class AgentImplementer:
             outcome = self._Agent.session_history(sid, limit=limit)
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return None, str(exc) or "读取会话失败", 502
         messages = outcome.get("messages") if isinstance(outcome, dict) else []
         if not isinstance(messages, list):
@@ -141,7 +141,7 @@ class AgentImplementer:
             raw = self._Agent.get_settings()
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return None, str(exc) or "读取 Agent 设置失败", 502
         return self._settings_payload(raw), None, 200
 
@@ -176,7 +176,7 @@ class AgentImplementer:
             return None, str(exc), 400
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return None, str(exc) or "保存 Agent 设置失败", 502
         return self._settings_payload(raw), None, 200
 

@@ -319,7 +319,7 @@ def _worker(
                 prog.fail(str(summary.get("error") or f"{label}未成功"))
             else:
                 prog.complete(result=summary)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("%s failed key=%s task=%s", label, key, task_id)
         _fail(key, task_id, str(exc))
     finally:

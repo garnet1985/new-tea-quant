@@ -28,7 +28,7 @@ class CacheSystemModel(DbBaseModel):
         """根据 key 查询，返回整行（含 text/json、created_at、last_updated）。"""
         return self.load_one('"key" = %s', (key,))
 
-    def save_by_key(self, key: str, text: str = None, json: Optional[Dict[str, Any]] = None) -> int:
+    def save_by_key(self, key: str, text: str | None = None, json: Optional[Dict[str, Any]] = None) -> int:
         if not key:
             logger.warning("设置缓存值时，key 不能为空")
             return 0

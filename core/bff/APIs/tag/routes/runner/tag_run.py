@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
-from typing import Any, Dict, Optional
+from typing import ClassVar, Any, Dict, Optional
 
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
@@ -18,7 +18,7 @@ class TagRunLauncher:
     """UI 异步跑 tag：锁 / lease / 后台线程；计算仍走 ``Tag.execute``。"""
 
     _LOCK = threading.Lock()
-    _JOBS: Dict[str, Dict[str, Any]] = {}
+    _JOBS: ClassVar[Dict[str, Dict[str, Any]]] = {}
     _ACTIVE_TAG_JOB_ID: Optional[str] = None
 
     @classmethod

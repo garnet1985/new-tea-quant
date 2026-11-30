@@ -159,7 +159,7 @@ class DispatchPlanSnapshot:
                 ),
                 oom_adjusted=bool(getattr(plan, "oom_adjusted", False)),
                 probe=(
-                    dict(getattr(plan, "probe") or {})
+                    dict(plan.probe or {})
                     if isinstance(getattr(plan, "probe", None), dict)
                     else _ProfilerBlocks._probe_snapshot(getattr(plan, "probe", None))
                 ),

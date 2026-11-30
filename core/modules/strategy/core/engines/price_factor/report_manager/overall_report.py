@@ -328,13 +328,13 @@ class OverallReport:
                 ["分位", "ROI"],
                 [
                     [str(label), f"{float(value):+.2f}%"]
-                    for label, value in zip(labels, values)
+                    for label, value in zip(labels, values, strict=False)
                 ],
                 stream=out,
             )
             if roi.roi_bucket_labels and roi.roi_bucket_counts:
                 CmdLayout.bar_chart.print(
-                    list(zip(roi.roi_bucket_labels, roi.roi_bucket_counts)),
+                    list(zip(roi.roi_bucket_labels, roi.roi_bucket_counts, strict=False)),
                     title=f"{icon('bar_chart')} ROI 分桶",
                     width=24,
                     skip_empty=True,

@@ -345,7 +345,7 @@ def install_interrupt_force_exit() -> None:
         if _INTERRUPT_INSTALLED:
             return
 
-        def _handler(signum, frame) -> None:  # noqa: ARG001
+        def _handler(signum, frame) -> None:
             _force_exit_now(130)
 
         signal.signal(signal.SIGINT, _handler)

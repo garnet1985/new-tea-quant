@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from core.modules.cli.shared.abbrev import SharedNamespace
 
 
 class UserCommands:
     """Long names and short aliases for the user CLI."""
 
-    SHORT_TO_LONG: dict[str, str] = {
+    SHORT_TO_LONG: ClassVar[dict[str, str]] = {
         "c": "scan",
         "se": "strategy_enumerate",
         "sp": "strategy_price_factor",

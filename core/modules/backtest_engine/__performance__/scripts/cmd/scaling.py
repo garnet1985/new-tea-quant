@@ -35,7 +35,7 @@ def _fit_linear(ns: List[float], ts: List[float]) -> Tuple[Optional[float], Opti
     sum_n = sum(ns)
     sum_t = sum(ts)
     sum_nn = sum(x * x for x in ns)
-    sum_nt = sum(a * b for a, b in zip(ns, ts))
+    sum_nt = sum(a * b for a, b in zip(ns, ts, strict=False))
     den = n * sum_nn - sum_n * sum_n
     if abs(den) < 1e-12:
         return None, None

@@ -35,7 +35,9 @@ class UserRunner:
     def main(argv: list[str] | None = None) -> int:
         UserRunner._setup_warnings()
         try:
-            import core.modules.ntq_external  # noqa: F401 — registers trace ingest URL
+            import importlib
+
+            importlib.import_module("core.modules.ntq_external")
         except ImportError:
             pass
 

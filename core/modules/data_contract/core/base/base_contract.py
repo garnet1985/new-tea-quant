@@ -360,8 +360,8 @@ class BaseDataContract:
         # 检查 pandas 是否可用
         try:
             import pandas as pd
-        except ImportError:
-            raise ImportError("pandas 未安装，无法使用 to_df()。请安装 pandas：pip install pandas")
+        except ImportError as e:
+            raise ImportError("pandas 未安装，无法使用 to_df()。请安装 pandas：pip install pandas") from e
 
         # 检查 data 是否为 dict（per_entity scope 的标准格式）
         if not isinstance(self.data, dict):

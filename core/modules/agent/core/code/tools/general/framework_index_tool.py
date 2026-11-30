@@ -84,5 +84,5 @@ def _try_remote() -> Dict[str, Any] | None:
         return None
     try:
         return fetch_framework_index()
-    except Exception as exc:  # noqa: BLE001 — tool must not crash the agent
+    except Exception as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}

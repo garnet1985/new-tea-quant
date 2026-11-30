@@ -50,7 +50,7 @@ class UserHandlers:
         if upd_path not in sys.path:
             sys.path.insert(0, upd_path)
 
-        from upgrade_entry import run_interactive_upgrade  # noqa: E402
+        from upgrade_entry import run_interactive_upgrade
 
         assume_yes = CliEnv.is_truthy(CliEnv.UPDATE_ASSUME_YES)
         return run_interactive_upgrade(repo_root, assume_yes=assume_yes)
@@ -707,9 +707,9 @@ class UserHandlers:
 
         try:
             strategy_key = Strategy.resolve(spec)
-        except FileNotFoundError:
+        except FileNotFoundError as e:
             print(f"策略不存在: {spec}", flush=True)
-            raise SystemExit(1)
+            raise SystemExit(1) from e
         out = Strategy.delete_simulation_version(strategy_key, sid)
         if not out.get("ok"):
             print(out.get("error") or "删除失败", flush=True)
@@ -959,7 +959,7 @@ class UserHandlers:
                 return
 
             if getattr(args, "agent_set_context", None) is not None:
-                text = str(getattr(args, "agent_set_context") or "")
+                text = str(args.agent_set_context or "")
                 settings = Agent.update_settings(context_prompt=text)
                 saved = str(settings.get("context_prompt") or "").strip()
                 print("补充说明已更新。" if saved else "补充说明已清空。")

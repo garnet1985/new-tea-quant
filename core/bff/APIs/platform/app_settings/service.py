@@ -134,8 +134,8 @@ def normalize_positive_int(value: Any, field: str) -> int:
         raise ValueError(f"{field} 须为正整数")
     try:
         n = int(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{field} 须为正整数")
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{field} 须为正整数") from e
     if n < 1:
         raise ValueError(f"{field} 须大于 0")
     return n

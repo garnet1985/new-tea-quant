@@ -243,7 +243,7 @@ def normalize_date_field(
 def extract_mapped_records(
     apis_conf: Dict[str, ApiConfig],
     fetched_data: Dict[str, Any],
-    merge_by_key: str = None,
+    merge_by_key: str | None = None,
 ) -> List[Dict[str, Any]]:
     """
     从所有 API 的原始返回中，提取并映射出“已按 result_mapping 转换为标准字段”的记录列表。

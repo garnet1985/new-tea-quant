@@ -16,7 +16,7 @@ def normalize_points(
     values = [float(v) for _, v in points]
     norms = _norms(values, mode)
     out: List[Dict[str, object]] = []
-    for (date, raw), norm in zip(points, norms):
+    for (date, raw), norm in zip(points, norms, strict=False):
         out.append({"date": date, "raw": float(raw), "norm": float(norm)})
     return out
 

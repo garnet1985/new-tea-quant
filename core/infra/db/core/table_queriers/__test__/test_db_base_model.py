@@ -212,6 +212,6 @@ def test_latest_group_query_reads_only_the_group_key_and_date():
 def test_latest_group_query_requires_a_group_field():
     try:
         latest_group_query("t", "date", [])
-        assert False, "expected ValueError"
+        raise AssertionError("expected ValueError")
     except ValueError as error:
         assert "group_fields" in str(error)

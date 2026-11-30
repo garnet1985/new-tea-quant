@@ -141,7 +141,7 @@ class DbCacheService(BaseDataService):
             logger.warning(f"{self._cache_model.table_name} 不支持的字段名: {field}")
             return None
 
-    def save(self, key: str, text: str = None, json: Optional[Dict[str, Any]] = None) -> int:
+    def save(self, key: str, text: str | None = None, json: Optional[Dict[str, Any]] = None) -> int:
         """
         设置缓存值
         

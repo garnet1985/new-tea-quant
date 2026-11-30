@@ -92,7 +92,7 @@ class DecimalField(Field):
         length: Optional[str] = None,
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         nullable: bool = True,
     ):
         self.length = length  # 可以是 "10,2" 或 "10"

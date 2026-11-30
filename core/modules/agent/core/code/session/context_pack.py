@@ -250,7 +250,7 @@ def maybe_llm_compact(
         from core.modules.agent.core.code.executor.shared.prompt_loader import (
             load_prompt,
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("llm compact import failed")
         return False
 
@@ -274,7 +274,7 @@ def maybe_llm_compact(
             ntq_intent=None,
             billing=billing,
         )
-    except Exception:  # noqa: BLE001 — 压缩失败不挡主流程
+    except Exception:
         logger.exception("llm compact ask failed")
         return False
     text = str(summary or "").strip()

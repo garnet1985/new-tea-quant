@@ -194,7 +194,7 @@ class MysqlConnector:
         except Exception:
             self._discard_connection(conn)
     
-    def connect(self, config: Dict[str, Any] = None) -> None:
+    def connect(self, config: Dict[str, Any] | None = None) -> None:
         """建立 MySQL 连接池。
 
         Args:

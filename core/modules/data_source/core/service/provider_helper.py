@@ -1,6 +1,6 @@
 from core.infra.cmd_layout import i
 
-from typing import Any, Dict, Type, Optional
+from typing import ClassVar, Any, Dict, Type, Optional
 import threading
 import logging
 
@@ -21,9 +21,9 @@ class DataSourceProviderHelper:
     """
 
     # Provider 实例缓存（懒加载）
-    _provider_instances: Dict[str, BaseProvider] = {}
+    _provider_instances: ClassVar[Dict[str, BaseProvider]] = {}
     # Provider 类缓存
-    _provider_classes: Dict[str, Type[BaseProvider]] = {}
+    _provider_classes: ClassVar[Dict[str, Type[BaseProvider]]] = {}
     _classes_lock = threading.Lock()
 
     @staticmethod
@@ -44,7 +44,7 @@ class DataSourceProviderHelper:
             key_extractor=lambda cls: getattr(cls, "provider_name", None),
             class_filter=lambda cls: (
                 hasattr(cls, "provider_name")
-                and getattr(cls, "provider_name") is not None
+                and cls.provider_name is not None
             )
         )
 
@@ -65,7 +65,7 @@ class DataSourceProviderHelper:
             return None
 
     @classmethod
-    def get_provider(cls, provider_name: str, config: Dict[str, Any] = None) -> BaseProvider:
+    def get_provider(cls, provider_name: str, config: Dict[str, Any] | None = None) -> BaseProvider:
         """
         获取 Provider 实例（懒加载，全局单例缓存）。
 

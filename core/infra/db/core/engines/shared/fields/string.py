@@ -16,7 +16,7 @@ class StringField(Field):
         length: Optional[int] = None,
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         nullable: bool = True,
     ):
         self.length = length
@@ -51,7 +51,7 @@ class CharField(Field):
         length: Optional[int] = None,
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         nullable: bool = True,
     ):
         self.length = length or 1

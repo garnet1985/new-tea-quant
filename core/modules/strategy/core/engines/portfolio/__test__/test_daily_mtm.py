@@ -166,7 +166,7 @@ def test_open_position_final_equity_includes_unrealized():
         entry_price_hfq=10.0,
     )
     prices = [10.0, 11.0, 12.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 19.0]
-    hfq = {d: px for d, px in zip(DATES, prices)}
+    hfq = {d: px for d, px in zip(DATES, prices, strict=False)}
     sim = mark_portfolio_equity(
         PortfolioSimResult(
             account=Account(initial_cash=100_000.0, cash=90_000.0),
@@ -271,7 +271,7 @@ def test_overall_summary_uses_injected_shibor():
         start_date=DATES[0],
         end_date=DATES[9],
         load_open_dates=lambda *_: list(DATES),
-        load_hfq_closes=lambda *_: {d: px for d, px in zip(DATES, prices)},
+        load_hfq_closes=lambda *_: {d: px for d, px in zip(DATES, prices, strict=False)},
     )
     zero = OverallSummary.build_from_sim(sim, shibor_overnight={})
     with_rf = OverallSummary.build_from_sim(

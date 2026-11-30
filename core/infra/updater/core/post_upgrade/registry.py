@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, List, Optional
+from typing import ClassVar, Callable, Dict, List, Optional
 
 from core.infra.updater.contracts import PostUpgradeFn, RegisteredPostUpgradeAction
 
@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 class PostUpgradeRegistry:
     """升级收尾动作注册表（方法挂靠本类）。"""
 
-    _REGISTRY: Dict[str, RegisteredPostUpgradeAction] = {}
-    _ORDER: List[str] = []
+    _REGISTRY: ClassVar[Dict[str, RegisteredPostUpgradeAction]] = {}
+    _ORDER: ClassVar[List[str]] = []
 
     @staticmethod
     def register(

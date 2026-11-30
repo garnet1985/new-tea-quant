@@ -16,7 +16,7 @@ def daily_returns(equity_values: Sequence[float]) -> List[float]:
     """相邻净值的简单收益率；前一日净值须 > 0。"""
     out: List[float] = []
     vals = [float(v) for v in equity_values]
-    for prev, cur in zip(vals, vals[1:]):
+    for prev, cur in zip(vals, vals[1:], strict=False):
         if not math.isfinite(prev) or not math.isfinite(cur) or prev <= _VOL_EPS:
             continue
         out.append((cur - prev) / prev)
@@ -42,7 +42,7 @@ def annualized_risk_ratios(
     mar_steps = rf_steps if mar is None else _as_daily_series(mar, n_steps)
     excess: List[float] = []
     vs_mar: List[float] = []
-    for i, (prev, cur) in enumerate(zip(vals, vals[1:])):
+    for i, (prev, cur) in enumerate(zip(vals, vals[1:], strict=False)):
         if not math.isfinite(prev) or not math.isfinite(cur) or prev <= _VOL_EPS:
             continue
         ret = (cur - prev) / prev

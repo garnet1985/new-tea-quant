@@ -49,7 +49,7 @@ class PgsqlConnector:
         self._timeout_unsupported = False
         self._initialized = False
     
-    def connect(self, config: Dict[str, Any] = None) -> pool.ThreadedConnectionPool:
+    def connect(self, config: Dict[str, Any] | None = None) -> pool.ThreadedConnectionPool:
         """
         建立 PostgreSQL 连接池
         

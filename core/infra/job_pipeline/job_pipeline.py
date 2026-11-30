@@ -210,7 +210,7 @@ class JobPipeline:
             }
         try:
             return dict(handler(dict(spec)) or {})
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("JobPipeline.submit handler failed kind=%s", kind)
             return {"is_triggered": False, "queued": False, "reason": str(exc)}
 
@@ -288,7 +288,7 @@ class JobPipeline:
                 }
             try:
                 return dict(handler(dict(head)) or {})
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.exception(
                     "JobPipeline.advance handler failed kind=%s job_id=%s",
                     kind,

@@ -150,25 +150,25 @@ def load_info_table(
 
 
 def default_load_bars(entity_id: str, as_of: str, limit: int) -> List[Dict[str, Any]]:
-    """现场查库；失败返回空。"""
-    try:
-        from core.modules.data_manager import DataManager
+    """经 data_contract 现场取日 K（as_of 及以前最近 limit 根）；失败返回空。"""
+    from core.modules.strategy.core.helpers.kline_contract import load_kline_rows
 
-        dm = DataManager()
-        if not getattr(dm, "_initialized", True):
-            dm.initialize()
-        rows = dm.stock.kline.load_qfq(
-            entity_id,
-            term="daily",
-            end_date=str(as_of or "").strip() or None,
-        )
-    except Exception as exc:
-        logger.debug("决策者 K 线加载失败 %s %s: %s", entity_id, as_of, exc)
+    day = str(as_of or "").strip()
+    sid = str(entity_id or "").strip()
+    if not sid or not day:
         return []
-    out = list(rows or [])
+    n = int(limit) if limit else 0
+    if n <= 0:
+        return []
+    # stock.kline loader：start + amount + direction=-1 → 截止 start 的最近 N 根
+    out = load_kline_rows(
+        sid,
+        start=day,
+        amount=n,
+        direction=-1,
+        term="daily",
+    )
     out.sort(key=lambda row: str(row.get("date") or ""))
-    if limit > 0:
-        out = out[-int(limit) :]
     return out
 
 

@@ -138,16 +138,17 @@
 | 阶段 | 内容 | 性质 |
 |------|------|------|
 | **Phase 1** | 建立可流通数据契约：能读能写（补能力） | **缺口** |
-| **Phase 2** | **双轨：** (A) DM 重复业务逻辑上交 contract；(B) strategy/tag 等业务读改走 `DATA_KEY` | **去重 + 换币** |
+| **Phase 2** | **顺序：** (A) contract loader 离 DM domain → (Prune) 删无调用的已上交 API → (B) 按残留业务 API 清散落调用 | **上交 → 剪枝 → 换币** |
 
 **Phase 1 完成标志：** 用户只靠一个 `DATA_KEY` 即可完成「读 → 加工 → 写回」，不必在 strategy/tag 里手搓 Model/路径。
 
-**Phase 2 两大目标（同等重要）：**
+**Phase 2 总顺序（已拍板）：**
 
-1. **Track A 上交：** DM domain 与契约重复的业务分发逻辑迁入 contract loader（直连表/`infra.db`），DM 缩为非通货原语 + 可选 shim。  
-2. **Track B 换币：** strategy / tag（及同类）里用 DM 做业务数据处理的路径，改为 `ContractIssuer` / `DATA_KEY`；与用户声明数据同一套模式。`filter_ids`、日历推算等非行式原语可留 DM。
+1. **Track A：** 全部系统 contract loader 从「经 DM domain」改为直接操作表（`get_table` / Model）；领域加载逻辑上交 contract。  
+2. **Prune：** 清理已上交且全仓无调用的 DM 业务 API。  
+3. **Track B：** 以 DM **仍残留的业务数据 API** 为清单，逐个把 strategy/tag/bff 等直连改为 `ContractIssuer` / `DATA_KEY`。
 
-**Phase 2 迁移原则：** 双轨并行（B 可先于 A）；增量闭环、不打包；payload 以 Phase 1 schema 为准。细节与调用点清单见 [PHASE2_PLAN.md](./PHASE2_PLAN.md)。
+细节见 [PHASE2_PLAN.md](./PHASE2_PLAN.md)。
 
 ---
 
@@ -159,10 +160,10 @@
 - [x] 按 plan 实施 Phase 1 A→D（核心能力）  
 - [x] E：系统 key `schema.py` + 分区内 `unique_keys` + `entity_keys` 剥行 + 完整 `validate_payload`（0.x 硬切）  
 
-- [x] Phase 2 双轨范围 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)（A 上交 + B strategy/tag 换币）  
-- [ ] 拍板首刀：建议 **B1**（strategy K 线 → contract）和/或 **A1**（小 domain invert）  
-- [ ] Track B：strategy/tag 业务直连点按清单换币  
-- [ ] Track A：按 domain invert loader → shim → 删
+- [x] Phase 2 顺序拍板 → [PHASE2_PLAN.md](./PHASE2_PLAN.md)（A → Prune → B）  
+- [ ] Track A：系统 contract loader 全部 invert（当前 A1：`stock.st_periods`）  
+- [ ] Prune：删已上交且无调用的 DM 业务 API  
+- [ ] Track B：按残留 DM 业务 API 清散落调用（strategy/tag/bff…）
 
 ---
 

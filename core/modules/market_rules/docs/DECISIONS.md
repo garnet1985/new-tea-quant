@@ -22,3 +22,11 @@
 ## DEC-05 Strategy 只问、不解析规则
 
 - **决定：** 涨跌停/手数/T+/默认费率/年化天数/RF 键/日历键由本模块 JSON + getters 提供；strategy 生产路径 `mount` 后问 `current()`（或 `FeeCalculator.from_mounted_market_rules`）。费率唯一 SSOT 为本模块 `costs.fee_components`；策略 `settings.fees` 已删除（测试可 `FeeCalculator(...)` / `from_rates`）。
+
+## DEC-06 身份匹配统一 id_pattern
+
+- **决定：** 去掉 `start_with` 等分支；板块/标的身份一律 `matching.id_pattern` 正则（完整 `stock_id`，IGNORECASE）。可读性靠同级 `description`；排序靠 `priority` 或 pattern 长度。时段仍 `match_on: data_period`。
+
+## DEC-07 0.x 无双字段兼容读
+
+- **决定：** JSON 字段单 SSOT，不做旧名兜底。例如：`market_id`（不用 `meta.id`）；`trading.min_notional`；bands 仅 `max_price`/`tick` 或 `limit`；risk_tags 仅 `id` + `demo_periods`；时段 dict 仅 `start`/`end`。merge 同时认 `id`/`key` 是异质列表身份（tags vs fees/rules），不是旧字段兼容。

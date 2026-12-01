@@ -190,31 +190,27 @@ trading:
 
 ### Matching（boards / risk_tags 共用）
 
-配置里显式写 `match_on`，避免引擎猜。常用取值：
+身份统一 ``id_pattern`` 正则（对完整 `stock_id`，IGNORECASE）；人话写在 ``description``。时段用 ``match_on: data_period``。
 
-| `match_on` | 条件字段 | 用途 |
-|------------|----------|------|
-| `id` | `start_with` / `ids` / … | 完整标的 id（如 `688001.SH`） |
-| `code` | 同上 | 本地裸代码（如 `688001`） |
-| `name_prefix` | `start_with` | 名称前缀（ST / *ST） |
-| `data_period` | `data_key`（+ 可选字段约定） | **按数据时段命中**：停牌、halt、IPO 无涨跌停窗口等；当日/当前 bar 落在时段内才命中 |
+| 场景 | 字段 | 用途 |
+|------|------|------|
+| 身份 | `id_pattern` + `description`（可选 `priority`） | 板块前缀 / 后缀，如 `^688`、`\\.HK$` |
+| 时段 | `match_on: data_period` + `data_key`（可另加 `id_pattern` 限定标的） | 停牌、IPO 无涨跌停窗口等 |
 
-```yaml
-matching:
-  match_on: id
-  start_with: ["688"]
+```json
+"matching": {
+  "description": "科创板 688xxx",
+  "id_pattern": "^688"
+}
 
-matching:
-  match_on: name_prefix
-  start_with: ["ST", "*ST"]
-
-matching:
-  match_on: data_period
-  data_key: stock.halt_periods     # 或 stock.ipo_no_limit_periods 等契约键
-  # 引擎：用 (instrument_id, trade_date/time) 查表；命中则本条 tag/entry 生效
+"matching": {
+  "description": "时段：停牌",
+  "match_on": "data_period",
+  "data_key": "stock.halt_periods"
+}
 ```
 
-`data_period` 依赖 userspace 数据；无表时勿注入对应 tag（profile 可声明，引擎不硬编码自动加载）。
+约定：前缀用 `^…`，多前缀用 `^(a|b)`，后缀用 `\\.XX$`。`data_period` 依赖数据表 / userspace；无表时可用 `demo_periods`。
 
 ### 风险标记放哪？
 
@@ -281,8 +277,8 @@ boards:
     - id: ke_chuang_ban
       description: 科创板
       matching:
-        match_on: id
-        start_with: ["688"]
+        description: 科创板 688xxx
+        id_pattern: "^688"
       rules:
         - type: amplitude
           ratio: 0.20
@@ -292,8 +288,8 @@ boards:
     - id: chuang_ye_ban
       description: 创业板
       matching:
-        match_on: code
-        start_with: ["300"]
+        description: 创业板 300/301
+        id_pattern: "^(300|301)"
       rules:
         - type: amplitude
           ratio: 0.20
@@ -393,30 +389,19 @@ costs:
 
 ```yaml
 risk_tags:
+  # ST 现由 amplitude_limit.default_risk + 调用方 risk_tags 覆盖
   - id: st
     description: 风险警示股票
-    matching:
-      match_on: name_prefix
-      start_with: ["ST"]
-    rules:
-      - type: amplitude
-        description: ST 幅度 5%
-        ratio: 0.05
   - id: star_st
     description: "*ST 等"
-    matching:
-      match_on: name_prefix
-      start_with: ["*ST", "S*ST"]
-    rules:
-      - type: amplitude
-        description: "*ST 幅度 5%"
-        ratio: 0.05
   # IPO / 上市初期无涨跌停（科创/创业等前 N 日）— 依赖数据时段
   - id: ipo_no_limit
     description: 上市初期无涨跌停窗口
     matching:
+      description: 科创/创业 IPO 窗口
       match_on: data_period
       data_key: stock.ipo_no_limit_periods
+      id_pattern: "^(688|300|301)"
     rules:
       - type: amplitude
         description: 窗口内关闭涨跌停

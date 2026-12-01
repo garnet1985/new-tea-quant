@@ -16,3 +16,6 @@ changelog:
       - instrument_maps.lot（overrides / data→stock.list.board_lot 懒读，无硬依赖 data_manager）；本分支不升号
       - 内置目录扩至日/韩/澳/英/德（userspace 可覆盖）；默认仍 china_a_stock；本分支不升号
       - Layer-2：tick / tradable / IPO demo_periods / min_notional / absolute_bands；本分支不升号
+      - 默认 period_provider（IPO list_date 窗口；halt 占位）；本分支不升号
+      - matching 身份统一 id_pattern 正则（description/priority；无 start_with）；本分支不升号
+      - 去掉双字段兼容读（meta.id / up_to / periods / lot.min_notional 等）；本分支不升号

@@ -24,48 +24,34 @@
     "allow_enter_at_limit_up": false,
     "allow_exit_at_limit_down": false,
     "default_risk": {
-      "st": {
-        "ratio": 0.05
-      },
-      "star_st": {
-        "ratio": 0.05
-      }
+      "st": { "ratio": 0.05 },
+      "star_st": { "ratio": 0.05 }
     },
     "rules": [
       {
         "key": "ke_chuang_ban",
+        "description": "科创板：代码以 688 开头",
         "matching": {
-          "id": {
-            "start_with": [
-              "688"
-            ]
-          }
+          "description": "科创板 688xxx",
+          "id_pattern": "^688"
         },
         "ratio": 0.2
       },
       {
         "key": "chuang_ye_ban",
+        "description": "创业板：代码以 300/301 开头",
         "matching": {
-          "id": {
-            "start_with": [
-              "300"
-            ]
-          }
+          "description": "创业板 300/301",
+          "id_pattern": "^(300|301)"
         },
         "ratio": 0.2
       },
       {
         "key": "bei_jiao_suo",
+        "description": "北交所常见代码段",
         "matching": {
-          "id": {
-            "start_with": [
-              "43",
-              "83",
-              "87",
-              "88",
-              "92"
-            ]
-          }
+          "description": "北交所 43/83/87/88/92 开头",
+          "id_pattern": "^(43|83|87|88|92)"
         },
         "ratio": 0.3
       }
@@ -77,26 +63,20 @@
     "rules": [
       {
         "key": "ke_chuang_ban",
+        "description": "科创板最小 200 股、1 股步进",
         "matching": {
-          "id": {
-            "start_with": [
-              "688"
-            ]
-          }
+          "description": "科创板 688xxx",
+          "id_pattern": "^688"
         },
         "min_lot": 200,
         "lot_step": 1
       },
       {
         "key": "bei_jiao_suo",
+        "description": "北交所整手（含 8 开头等）",
         "matching": {
-          "id": {
-            "start_with": [
-              "8",
-              "43",
-              "92"
-            ]
-          }
+          "description": "北交所 8/43/92 开头",
+          "id_pattern": "^(8|43|92)"
         },
         "min_lot": 100,
         "lot_step": 1
@@ -144,22 +124,23 @@
     },
     {
       "id": "ipo_no_limit",
-      "description": "上市初期无涨跌停（演示窗口）",
+      "description": "科创/创业上市初期无涨跌停（list_date 起前 N 个开市日）",
       "matching": {
+        "description": "时段：IPO 无涨跌停窗口",
         "match_on": "data_period",
-        "data_key": "stock.ipo_no_limit_periods"
+        "data_key": "stock.ipo_no_limit_periods",
+        "id_pattern": "^(688|300|301)"
       },
+      "window_open_days": 5,
       "rules": [
-        {
-          "type": "amplitude",
-          "ratio": 0
-        }
+        { "type": "amplitude", "ratio": 0 }
       ]
     },
     {
       "id": "trading_halt",
-      "description": "停牌日不可交易（演示）",
+      "description": "停牌日不可交易（待 halt 数据表；可用 userspace demo_periods）",
       "matching": {
+        "description": "时段：停牌",
         "match_on": "data_period",
         "data_key": "stock.halt_periods"
       },

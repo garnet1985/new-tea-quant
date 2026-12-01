@@ -33,6 +33,7 @@ class MarketRules:
         ruleset = cls._load(market_id)
         cls._current = ruleset
         cls._ensure_default_lot_provider(ruleset)
+        cls._ensure_default_period_provider()
         return ruleset
 
     @classmethod
@@ -97,6 +98,17 @@ class MarketRules:
             return val
 
         cls._lot_field_provider = _from_stock_list
+
+    @classmethod
+    def _ensure_default_period_provider(cls) -> None:
+        """尚未注入时安装默认 IPO/halt 时段查询。"""
+        if cls._period_provider is not None:
+            return
+        from core.modules.market_rules.core.period_provider import (
+            build_default_period_provider,
+        )
+
+        cls._period_provider = build_default_period_provider()
 
     @classmethod
     def available_ids(cls) -> List[str]:

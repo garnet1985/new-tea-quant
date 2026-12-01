@@ -1,101 +1,81 @@
 #!/usr/bin/env python3
-"""股票代码匹配服务（Matching Service）。"""
+"""股票代码匹配服务：统一 ``id_pattern`` 正则（另可有 description / priority）。"""
 
-from typing import Any, Dict
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, Optional, Pattern
+
+# 进程内缓存已编译正则（统一 IGNORECASE）
+_COMPILED: Dict[str, Pattern[str]] = {}
+_FLAGS = re.IGNORECASE
 
 
 class MatchingService:
     """股票代码匹配服务。
 
-    为所有公有方法提供股票代码匹配功能。
+    身份匹配 SSOT：``matching.id_pattern``，对完整 ``stock_id`` 做 ``search``（IGNORECASE）。
+
+    约定写法（可读性靠 ``description``，不靠字段名）：
+    - 板块前缀：``^688``、``^(300|301)``
+    - 交易所后缀：``\\.HK$``
+    - 可选 ``priority``（越大越先）；缺省按 pattern 字符串长度
+
+    时段匹配仍用 ``match_on: data_period``，不走本服务。
     """
 
     @staticmethod
-    def extract_stock_code(stock_id: str) -> str:
-        """提取股票代码的数字部分。
-
-        Args:
-            stock_id: 股票ID（如 '000001.SZ', '688001.SH'）
-
-        Returns:
-            数字代码部分（如 '000001', '688001'）
-        """
-        raw = str(stock_id or "").strip().upper()
-        if not raw:
-            return ""
-        head = raw.split(".", 1)[0]
-        return "".join(ch for ch in head if ch.isdigit())
+    def normalize_stock_id(stock_id: str) -> str:
+        return str(stock_id or "").strip().upper()
 
     @staticmethod
-    def match_id_block(code: str, id_block: Dict[str, Any]) -> bool:
-        """匹配股票代码块。
+    def compile_pattern(pattern: str) -> Optional[Pattern[str]]:
+        text = str(pattern or "").strip()
+        if not text:
+            return None
+        cached = _COMPILED.get(text)
+        if cached is not None:
+            return cached
+        try:
+            compiled = re.compile(text, _FLAGS)
+        except re.error:
+            return None
+        _COMPILED[text] = compiled
+        return compiled
 
-        Args:
-            code: 股票数字代码
-            id_block: ID匹配配置（如 {"start_with": ["688"], "relation": "or"}）
-
-        Returns:
-            True表示匹配成功
-        """
-        prefixes_raw = id_block.get("start_with")
-        if not isinstance(prefixes_raw, list):
-            return False
-
-        prefixes = [str(p).strip() for p in prefixes_raw if str(p).strip()]
-        if not prefixes or not code:
-            return False
-
-        hits = [code.startswith(p) for p in prefixes]
-        relation = str(id_block.get("relation") or "or").strip().lower()
-
-        if relation == "and":
-            return all(hits)
-        return any(hits)
+    @staticmethod
+    def id_pattern_of(matching: Dict[str, Any]) -> str:
+        if not isinstance(matching, dict):
+            return ""
+        return str(matching.get("id_pattern") or "").strip()
 
     @staticmethod
     def match_stock_id(stock_id: str, matching: Dict[str, Any]) -> bool:
-        """判断股票ID是否匹配配置。
-
-        Args:
-            stock_id: 股票ID（如 '000001.SZ'）
-            matching: 匹配配置（如 {"id": {"start_with": ["688"]}}）
-
-        Returns:
-            True表示匹配成功
-        """
+        """``id_pattern`` 是否命中完整 ``stock_id``（大小写不敏感）。"""
         if not isinstance(matching, dict) or not matching:
             return False
-
-        id_block = matching.get("id")
-        if not isinstance(id_block, dict):
+        pattern = MatchingService.id_pattern_of(matching)
+        if not pattern:
             return False
-
-        code = MatchingService.extract_stock_code(stock_id)
-        return MatchingService.match_id_block(code, id_block)
+        compiled = MatchingService.compile_pattern(pattern)
+        if compiled is None:
+            return False
+        sid = MatchingService.normalize_stock_id(stock_id)
+        if not sid:
+            return False
+        return compiled.search(sid) is not None
 
     @staticmethod
-    def max_matching_prefix_len(matching: Dict[str, Any]) -> int:
-        """计算匹配配置的最长前缀长度（用于排序优先级）。
-
-        Args:
-            matching: 匹配配置
-
-        Returns:
-            最长前缀长度（越长优先级越高）
-        """
+    def matching_rank(matching: Dict[str, Any]) -> int:
+        """排序权重：显式 ``priority``，否则 ``id_pattern`` 长度（越长越优先）。"""
         if not isinstance(matching, dict):
             return 0
-
-        id_block = matching.get("id")
-        if not isinstance(id_block, dict):
-            return 0
-
-        prefixes = id_block.get("start_with")
-        if not isinstance(prefixes, list):
-            return 0
-
-        lengths = [len(str(p).strip()) for p in prefixes if str(p).strip()]
-        return max(lengths) if lengths else 0
+        if matching.get("priority") is not None:
+            try:
+                return int(matching.get("priority"))
+            except (TypeError, ValueError):
+                return 0
+        return len(MatchingService.id_pattern_of(matching))
 
 
 __all__ = ["MatchingService"]

@@ -43,8 +43,8 @@ boards:
     - id: ke_chuang_ban
       description: 科创板
       matching:
-        match_on: id
-        start_with: ["688"]
+        description: 科创板 688xxx
+        id_pattern: "^688"
       rules:
         - type: amplitude
           description: 科创板涨跌停 ±20%（IPO 窗口由 risk_tags 关停）
@@ -58,8 +58,8 @@ boards:
     - id: chuang_ye_ban
       description: 创业板
       matching:
-        match_on: id
-        start_with: ["300"]
+        description: 创业板 300/301
+        id_pattern: "^(300|301)"
       rules:
         - type: amplitude
           description: 创业板涨跌停 ±20%
@@ -69,8 +69,8 @@ boards:
     - id: bei_jiao_suo
       description: 北交所
       matching:
-        match_on: id
-        start_with: ["43", "83", "87", "88", "92"]
+        description: 北交所 43/83/87/88/92 开头
+        id_pattern: "^(43|83|87|88|92)"
       rules:
         - type: amplitude
           description: 北交所涨跌停 ±30%
@@ -105,28 +105,11 @@ costs:
 
 # 先板块，再 risk_tags 覆盖同 type
 risk_tags:
+  # ST 现由 amplitude_limit.default_risk + 调用方传入 risk_tags 覆盖，不靠名称正则
   - id: st
     description: 风险警示股票
-    matching:
-      match_on: name_prefix
-      start_with: ["ST"]
-    rules:
-      - type: amplitude
-        description: ST 涨跌停 ±5%（覆盖板块幅度）
-        ratio: 0.05
-        allow_enter_at_limit_up: false
-        allow_exit_at_limit_down: false
   - id: star_st
     description: "*ST 等严重警示"
-    matching:
-      match_on: name_prefix
-      start_with: ["*ST", "S*ST"]
-    rules:
-      - type: amplitude
-        description: "*ST 涨跌停 ±5%"
-        ratio: 0.05
-        allow_enter_at_limit_up: false
-        allow_exit_at_limit_down: false
   - id: ipo_no_limit
     description: 上市初期无涨跌停（科创/创业等前 N 日）
     matching:

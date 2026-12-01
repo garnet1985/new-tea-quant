@@ -57,8 +57,8 @@ class AmplitudeLimitService:
                 )
             )
 
-        # 按前缀长度排序
-        entries.sort(key=lambda e: MatchingService.max_matching_prefix_len(e.matching), reverse=True)
+        # 更具体的 id_pattern / priority 优先
+        entries.sort(key=lambda e: MatchingService.matching_rank(e.matching), reverse=True)
         return entries
 
     @staticmethod

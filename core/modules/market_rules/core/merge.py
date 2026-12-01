@@ -32,6 +32,7 @@ def _merge_dict(base: Dict[str, Any], overlay: Dict[str, Any]) -> Dict[str, Any]
 
 
 def _entry_id(item: Any) -> str:
+    """列表项身份：risk_tags 用 ``id``；fee_components / amplitude|lot rules 用 ``key``（异质 SSOT，非旧字段兼容）。"""
     if not isinstance(item, dict):
         return ""
     for k in ("id", "key"):

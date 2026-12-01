@@ -40,7 +40,8 @@
 `MarketRules.period_provider() -> callable | None`
 
 - **状态：** `beta`
-- **描述：** 发现 id；读 `data.json` 默认 id；解析 id/日历键（无 A 股/SSE 偷默认）；不切换 current 的一次性加载；CLI 目录行；注入标的级手数 / 停牌·IPO 时段查询
+- **描述：** 发现 id；读 `data.json` 默认 id；解析 id/日历键（无 A 股/SSE 偷默认）；不切换 current 的一次性加载；CLI 目录行  
+- **默认 period_provider（mount 时安装，可覆盖）：** `stock.ipo_no_limit_periods` 由 `list_date` + 开市日推导（A 股科创/创业前 N 日）；`stock.halt_periods` 暂无表（恒否，可用 userspace `demo_periods`）
 
 ---
 
@@ -58,3 +59,5 @@
 | `tick_size` / `resolve_tick` / `round_price_to_tick` | 最小报价单位 |
 | `is_tradable` / `tradable_gate` / `active_risk_tag_ids` | 停牌等可交易性 |
 | `is_allowed_to_sell` | 卖出限制（T+N 交易门闸） |
+
+规则 JSON 里身份匹配用 ``matching.id_pattern``（正则 + ``description``）；时段用 ``match_on: data_period``。详见 [USER_GUIDE](./docs/USER_GUIDE.md)。

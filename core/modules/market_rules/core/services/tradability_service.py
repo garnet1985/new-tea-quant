@@ -37,8 +37,8 @@ def parse_period_map(raw: Any) -> Dict[str, List[Tuple[str, str]]]:
             if isinstance(item, (list, tuple)) and len(item) >= 2:
                 a, b = _norm_ymd(item[0]), _norm_ymd(item[1])
             elif isinstance(item, dict):
-                a = _norm_ymd(item.get("start") or item.get("from"))
-                b = _norm_ymd(item.get("end") or item.get("to"))
+                a = _norm_ymd(item.get("start"))
+                b = _norm_ymd(item.get("end"))
             else:
                 continue
             if a and b and a <= b:
@@ -67,11 +67,11 @@ class TradabilityService:
         for tag in tags or []:
             if not isinstance(tag, dict):
                 continue
-            tid = str(tag.get("id") or tag.get("key") or "").strip()
+            tid = str(tag.get("id") or "").strip()
             if not tid:
                 continue
             rules = tag.get("rules") if isinstance(tag.get("rules"), list) else []
-            demo = parse_period_map(tag.get("demo_periods") or tag.get("periods"))
+            demo = parse_period_map(tag.get("demo_periods"))
             matching = tag.get("matching") if isinstance(tag.get("matching"), dict) else {}
             data_key = str(matching.get("data_key") or "").strip()
             match_on = str(matching.get("match_on") or "").strip().lower()

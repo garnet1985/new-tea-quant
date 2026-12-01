@@ -37,12 +37,13 @@ class TickService:
                 if not isinstance(item, dict):
                     continue
                 try:
-                    tick = float(item.get("tick") or item.get("size") or 0)
+                    tick = float(item.get("tick") or 0)
                 except (TypeError, ValueError):
                     continue
                 if tick <= 0:
                     continue
-                max_raw = item.get("max_price", item.get("up_to"))
+                # 仅 max_price；缺省 = 无上界
+                max_raw = item.get("max_price")
                 if max_raw is None:
                     max_price = float("inf")
                 else:

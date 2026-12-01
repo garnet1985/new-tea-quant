@@ -18,12 +18,13 @@ class AbsoluteLimitService:
             if not isinstance(item, dict):
                 continue
             try:
-                limit = float(item.get("limit") or item.get("band") or 0)
+                limit = float(item.get("limit") or 0)
             except (TypeError, ValueError):
                 continue
             if limit <= 0:
                 continue
-            max_raw = item.get("max_price", item.get("up_to"))
+            # 仅 max_price；缺省 = 无上界
+            max_raw = item.get("max_price")
             if max_raw is None:
                 max_price = float("inf")
             else:

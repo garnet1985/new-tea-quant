@@ -37,7 +37,7 @@ class MarketRuleset:
         )
         lot = settings.get("lot_size") if isinstance(settings.get("lot_size"), dict) else {}
 
-        self._market_id = str(settings.get("market_id") or meta.get("id") or "").strip()
+        self._market_id = str(settings.get("market_id") or "").strip()
         self._name = str(meta.get("name") or "").strip()
         self._description = str(meta.get("description") or "").strip()
         self._meta = dict(meta)
@@ -83,20 +83,15 @@ class MarketRuleset:
             key = str(sid or "").strip()
             if not key:
                 continue
-            if isinstance(raw, dict):
-                try:
-                    min_lot = max(int(raw.get("min_lot", self._default_min_lot)), 1)
-                except (TypeError, ValueError):
-                    min_lot = self._default_min_lot
-                try:
-                    lot_step = max(int(raw.get("lot_step", min_lot)), 1)
-                except (TypeError, ValueError):
-                    lot_step = min_lot
-            else:
-                try:
-                    min_lot = max(int(raw), 1)
-                except (TypeError, ValueError):
-                    continue
+            if not isinstance(raw, dict):
+                continue
+            try:
+                min_lot = max(int(raw.get("min_lot", self._default_min_lot)), 1)
+            except (TypeError, ValueError):
+                min_lot = self._default_min_lot
+            try:
+                lot_step = max(int(raw.get("lot_step", min_lot)), 1)
+            except (TypeError, ValueError):
                 lot_step = min_lot
             self._lot_overrides[key] = LotSizeResolved(
                 min_lot=min_lot,
@@ -108,9 +103,7 @@ class MarketRuleset:
         self._settlement_t_plus = int(trading.get("settlement_t_plus") or 0)
         self._allow_short = bool(trading.get("allow_short", False))
         try:
-            self._min_notional = float(
-                trading.get("min_notional", lot.get("min_notional", 0)) or 0
-            )
+            self._min_notional = float(trading.get("min_notional", 0) or 0)
         except (TypeError, ValueError):
             self._min_notional = 0.0
 
@@ -181,11 +174,9 @@ class MarketRuleset:
     def known_risk_tags(self) -> List[str]:
         ids: List[str] = []
         for tag in self._risk_tags:
-            tid = str(tag.get("id") or tag.get("key") or "").strip()
+            tid = str(tag.get("id") or "").strip()
             if tid:
                 ids.append(tid)
-        if not ids and self._default_risk_goals:
-            ids = sorted(self._default_risk_goals.keys())
         return ids
 
     def allow_short(self) -> bool:

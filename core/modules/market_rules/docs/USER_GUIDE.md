@@ -25,6 +25,17 @@
 
 **Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + `demo_periods`）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。引擎全量消费可另开。
 
+**身份匹配：** 统一 ``matching.id_pattern``（完整 `stock_id`，IGNORECASE）；``description`` 写人话；可选 ``priority``。时段仍用 ``match_on: data_period``。
+
+约定：前缀 `^688` / `^(300|301)`；后缀 `\\.HK$`。
+
+```json
+"matching": {
+  "description": "科创板 688xxx",
+  "id_pattern": "^688"
+}
+```
+
 ## 怎么配
 
 1. 代码：`MarketRules.mount("china_a_stock")`

@@ -67,3 +67,27 @@ def test_custom_period_provider_not_overwritten() -> None:
     MarketRules.set_period_provider(_custom)
     MarketRules.mount("us_stock")
     assert MarketRules.period_provider() is _custom
+
+
+def test_halt_from_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _HaltModel:
+        def load_by_stock(self, stock_id: str):
+            if stock_id == "600000.SH":
+                return [{"stock_id": stock_id, "start_date": "20240105", "end_date": "20240105"}]
+            return []
+
+    class _DM:
+        def __init__(self, *a, **k):
+            pass
+
+        def get_table(self, name: str):
+            assert name == "sys_data_stock_halt_periods"
+            return _HaltModel()
+
+    monkeypatch.setattr("core.modules.data_manager.DataManager", _DM)
+
+    MarketRules.mount("china_a_stock")
+    rules = MarketRules.current()
+    assert not rules.is_tradable("600000.SH", "20240105", side="enter")
+    assert rules.is_tradable("600000.SH", "20240106", side="enter")
+    assert rules.is_tradable("600001.SH", "20240105", side="enter")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""默认时段 provider：IPO 无涨跌停窗口（list_date + 开市日）；halt 有表再接。"""
+"""默认时段 provider：IPO 无涨跌停窗口（list_date + 开市日）；halt 读停牌表。"""
 
 from __future__ import annotations
 
@@ -94,9 +94,23 @@ def _in_ipo_no_limit_window(stock_id: str, day: str) -> bool:
 
 
 def _in_halt_period(stock_id: str, day: str) -> bool:
-    """停牌表尚未内置；有注入/表后再接。当前恒 False（仍可用 userspace demo_periods）。"""
-    _ = (stock_id, day)
-    return False
+    """``sys_data_stock_halt_periods``：任一时段覆盖 ``day`` 则 True。
+
+    无表/无行 → False；userspace ``demo_periods`` 仍可在 tradability 侧叠加。
+    """
+    try:
+        from core.modules.data_manager import DataManager
+        from core.modules.data_manager.base_tables import BaseTableNames
+        from core.tables.stock.stock_halt_periods.halt_period_rules import is_active_on
+
+        model = DataManager(is_verbose=False).get_table(
+            BaseTableNames.STOCK_HALT_PERIODS.value
+        )
+        rows = model.load_by_stock(stock_id) or []
+        return any(is_active_on(row, day) for row in rows)
+    except Exception as exc:
+        logger.debug("halt_periods 判定失败 %s %s: %s", stock_id, day, exc)
+        return False
 
 
 __all__ = ["build_default_period_provider"]

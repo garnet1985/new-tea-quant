@@ -11,6 +11,7 @@ changelog:
     changes:
       - 模型 docstring 与 schema.name（sys_*）对齐；adj_factor_events 导入顺序与 system_cache 小清理
       - 补齐模块文档（README、API、ARCHITECTURE、USER_GUIDE、TEST_CASES、test_api 契约检查）
+      - 新增 sys_data_stock_halt_periods（停牌区间；本分支不升号）
   - version: "0.4.2"
     changes:
       - 行业改为申万 2021，表定义放在 core/tables/industry（sw_meta / sw_stock_map / sw_kline）

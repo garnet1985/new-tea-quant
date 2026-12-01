@@ -17,6 +17,7 @@ DEFAULT_DISPLAY_NAMES: Dict[str, str] = {
     "stock_moneyflow": "个股资金流向",
     "corporate_finance": "公司财报",
     "stock_st_periods": "股票 ST 时段",
+    "stock_halt_periods": "股票停牌时段",
     "trade_calendar": "交易日历",
     "adj_factor_event": "复权因子事件",
     "sw_industry": "申万行业分类",

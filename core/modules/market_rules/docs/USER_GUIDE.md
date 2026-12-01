@@ -23,7 +23,7 @@
 
 费率/日历/手数等均可在 userspace 覆盖；也可新增自定义 `{id}.json`。
 
-**Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + `demo_periods`）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。引擎全量消费可另开。
+**Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + 表/demo 时段）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。停牌读 `stock.halt_periods` 表。
 
 **身份匹配：** 统一 ``matching.id_pattern``（完整 `stock_id`，IGNORECASE）；``description`` 写人话；可选 ``priority``。时段仍用 ``match_on: data_period``。
 

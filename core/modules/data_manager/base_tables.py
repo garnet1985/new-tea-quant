@@ -14,6 +14,7 @@ class BaseTableNames(Enum):
     STOCK_MONEYFLOW = "sys_data_stock_moneyflow"
     STOCK_LIST = "sys_data_stock_list"
     STOCK_ST_PERIODS = "sys_data_stock_st_periods"
+    STOCK_HALT_PERIODS = "sys_data_stock_halt_periods"
     ADJ_FACTOR_EVENTS = "sys_data_adj_factor_events"
     CORPORATE_FINANCE = "sys_data_corporate_finance"
     TRADE_CALENDAR = "sys_data_trade_calendar"

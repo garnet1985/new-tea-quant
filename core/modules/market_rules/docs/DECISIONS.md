@@ -30,3 +30,7 @@
 ## DEC-07 0.x 无双字段兼容读
 
 - **决定：** JSON 字段单 SSOT，不做旧名兜底。例如：`market_id`（不用 `meta.id`）；`trading.min_notional`；bands 仅 `max_price`/`tick` 或 `limit`；risk_tags 仅 `id` + `demo_periods`；时段 dict 仅 `start`/`end`。merge 同时认 `id`/`key` 是异质列表身份（tags vs fees/rules），不是旧字段兼容。
+
+## DEC-08 halt 走独立时段表
+
+- **决定：** `stock.halt_periods` → `sys_data_stock_halt_periods`（区间 PIT）。默认 `period_provider` 直读表；不与 `list_status=P`、ST 表混用。无行=未停牌；userspace `demo_periods` 可叠加演示。爬取填表另轨。

@@ -156,8 +156,8 @@
 - [x] `instrument_maps.lot` API + 港 JSON / demo overrides；`stock.list.board_lot` 列（nullable）  
 - [x] `tick_size` / 价位带；`is_tradable` + `demo_periods`；IPO `as_of_date` 关幅度；`min_notional`；日股 `absolute_bands`  
 - [x] 引擎日线消费 L2：Investment 开平仓 `is_tradable` + `as_of_date` 贴板 + tick 取整；贴板默认 settings 覆盖 MR；allocation `min_notional`；scanner/deferred_exit 跟 `as_of`  
-- [x] 默认 `period_provider`：IPO 由 `list_date`+开市日推导；halt 待数据表（userspace `demo_periods` 可用）  
-- [ ] 真实 `stock.halt_periods` 表/契约接入默认 provider  
+- [x] 默认 `period_provider`：IPO 由 `list_date`+开市日推导；halt 读 `sys_data_stock_halt_periods`（userspace `demo_periods` 可叠加）  
+- [x] 真实 `stock.halt_periods` 表/契约接入默认 provider（爬取/填表另轨）  
 - 期权期货不进本步。  
 - **第 3 层（亚日）另开。**
 

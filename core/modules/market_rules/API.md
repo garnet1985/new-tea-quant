@@ -41,7 +41,7 @@
 
 - **状态：** `beta`
 - **描述：** 发现 id；读 `data.json` 默认 id；解析 id/日历键（无 A 股/SSE 偷默认）；不切换 current 的一次性加载；CLI 目录行  
-- **默认 period_provider（mount 时安装，可覆盖）：** `stock.ipo_no_limit_periods` 由 `list_date` + 开市日推导（A 股科创/创业前 N 日）；`stock.halt_periods` 暂无表（恒否，可用 userspace `demo_periods`）
+- **默认 period_provider（mount 时安装，可覆盖）：** `stock.ipo_no_limit_periods` 由 `list_date` + 开市日推导（A 股科创/创业前 N 日）；`stock.halt_periods` 读 `sys_data_stock_halt_periods`（无行则否；可用 userspace `demo_periods` 叠加）
 
 ---
 

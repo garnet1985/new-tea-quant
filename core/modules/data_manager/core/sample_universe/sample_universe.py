@@ -30,6 +30,7 @@ _PER_STOCK_PRUNE_TABLES: Tuple[Tuple[str, str], ...] = (
     (BaseTableNames.ADJ_FACTOR_EVENTS.value, "id"),
     (BaseTableNames.CORPORATE_FINANCE.value, "id"),
     (BaseTableNames.STOCK_ST_PERIODS.value, "stock_id"),
+    (BaseTableNames.STOCK_HALT_PERIODS.value, "stock_id"),
     (BaseTableNames.MAP_STOCK_BOARD.value, "stock_id"),
     (BaseTableNames.MAP_STOCK_MARKET.value, "stock_id"),
     (BaseTableNames.MAP_SW_STOCK_INDUSTRY.value, "stock_id"),

@@ -37,6 +37,7 @@ class SYS_DATA_KEY:
     STOCK_ADJ_FACTOR_EVENTLOG = "stock.adj_factor.eventlog" # 复权因子（per_entity）
     STOCK_MONEYFLOW_DAILY = "stock.moneyflow.daily" # 资金流向（per_entity）
     STOCK_ST_PERIODS = "stock.st_periods"           # ST/*ST 警示时段（per_entity）
+    STOCK_HALT_PERIODS = "stock.halt_periods"       # 停牌/暂停交易时段（per_entity）
     STOCK_SW_INDUSTRY = "stock.sw_industry"         # 股票当前申万行业（per_entity）
 
     # 申万行业

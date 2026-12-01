@@ -138,7 +138,7 @@
     },
     {
       "id": "trading_halt",
-      "description": "停牌日不可交易（待 halt 数据表；可用 userspace demo_periods）",
+      "description": "停牌日不可交易（表 stock.halt_periods；可用 userspace demo_periods 叠加）",
       "matching": {
         "description": "时段：停牌",
         "match_on": "data_period",

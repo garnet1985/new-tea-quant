@@ -14,8 +14,7 @@
 | **2. 基本交易规则** | 整市场一层的交易约定 | `sell_restriction_t_plus`（**交易限制**，非交收）、`allow_short`；可选交收说明（不驱动卖出门闸） |
 | **3. 品种 / 板块限制** | 按票或按板块变化的执行边界 | `amplitude`、`lot`、`tick`、可选 `min_notional` |
 | **4. 费用与税费** | 税 + 佣金 + 征费 | `fee_components[]` |
-| **5. 风险标记** | 异常/警示状态 | `known_risk_tags`；与幅度联动（如 ST→5%） |
-
+| **5. 风险标记** | 异常/警示状态 | `risk_tags[]`：每条 `id` + `matching` + `rules`（命中后覆盖板块规则） |
 **不放进本表：** FillMatcher / 亚日 session、杠杆全模型、数据 pack。
 
 **切法要点：** 1 = 描述与计量上下文；2 = 整市场交易门闸；3 = 按标的匹配；4 = 成本；5 = 状态词表。
@@ -210,13 +209,13 @@ matching:
 
 ### 风险标记放哪？
 
-**放在第 5 类「风险标记」，不要塞进第 2 类「基本交易规则」。**
+**第 5 类：`risk_tags[]` 条目（id + matching + rules）**，不要塞进第 2 类，也不要只留字符串列表。
 
 | | |
 |--|--|
-| **第 2 类 basic trading** | 整市场门闸：T+卖出限制、是否允许做空——和「这只票是不是 ST」无关 |
-| **第 5 类 risk tags** | 本市场**有哪些**异常词表（`known_risk_tags`），以及标签从哪来（数据/名称解析） |
-| **和第 3 类的挂钩** | 见下「优先级」：ST 等应 **override 板块涨跌幅** |
+| **第 2 类** | 整市场门闸（T+、做空） |
+| **第 3 类 boards** | 按 id/code 的板块默认规则 |
+| **第 5 类 risk_tags** | 异常状态条目；命中后 **override** 板块同名字段（见下优先级） |
 
 ### 优先级：ST 等 vs 板块规则
 
@@ -226,21 +225,21 @@ matching:
 
 | 方案 | 做法 | 说明 |
 |------|------|------|
-| **A. 分层 overlay（推荐，贴近现网）** | 先按 id/code 命中板块 rule → 再查风险标签 overlay（`risk_overlays` / 现有 `default_risk`）**强制覆盖 amplitude** | 标签层永远高于板块层；实现简单、语义清楚 |
-| **B. 统一 rules 列表 + priority** | 所有 rule（含 `match_on: risk_tag`）带 `priority`；分数高者胜，或「先匹配风险再匹配板块」 | 更灵活，但要规定并列与继承 lot 时 amplitude 谁说了算 |
+| **A. 先板块后 risk_tags（推荐）** | 先 id/code 命中板块 → 再遍历 `risk_tags[]`，matching 命中则将其 `rules` **覆盖**同名字段 | 与「每条 tag 自带 rules」一致；ST→5% 自然成立 |
+| **B. 统一列表 + priority** | 板块与 risk 混在一个大 rules 里靠 priority | 更灵活，但和「5 单独一类」不如 A 干净 |
 
 **推荐 A：**
 
 ```text
 resolve(stock):
-  1) board_rule = match id/code rules → else default   # 得 lot、默认 amplitude…
-  2) if stock has risk_tag in risk_overlays:
-        board_rule.amplitude = overlay.amplitude       # ST 覆盖涨跌幅
-  3) return board_rule
+  1) board = match boards by id/code → else default
+  2) for tag in risk_tags:
+        if tag.matching hits stock:
+           apply tag.rules onto board   # 同名字段覆盖（如 amplitude）
+  3) return board
 ```
 
-lot / tick 通常仍跟板块；**只覆盖涨跌幅**（除非某 overlay 显式改 lot）。  
-第 5 类提供词表；第 3 类提供 `risk_overlays`（或 rules 里的 tag 条 + 明确高于 id 匹配）。
+lot / tick 默认跟板块；risk 的 `rules` 里写了才改。
 
 ### 「买入规则 / 卖出规则」建议具体成什么
 
@@ -385,10 +384,144 @@ costs:
 
 ---
 
-## Todo（Phase B）
+## 字段级草稿：5. 风险标记
 
-- [x] 定五大类  
-- [x] 元数据 / 基本交易规则 / 品种·板块字段草稿（板块先用这些，缺了再补）  
-- [ ] 确认 cost 字段（当前）  
-- [ ] 风险标记  
-- [ ] 汇总进 Phase C `MP_DESIGN.md`  
+**不要只给一个字符串列表。** 与板块类似：每条 risk tag = **身份 + matching + rules**。
+
+```yaml
+risk_tags:
+  - id: st                          # 或 name；机器主键
+    description: 风险警示股票         # 人读必填
+    matching:                       # 如何判定「这只票带此标签」
+      match_on: name_prefix         # 或 data_period / id / code …
+      start_with: ["ST", "*ST"]     # 示例；也可靠数据表时段
+      # data_key: stock.st_periods  # 可选：以数据契约为准
+    rules:                          # 命中后套用的执行规则（覆盖板块同名字段）
+      - key: amplitude
+        ratio: 0.05
+      # - key: lot ...              # 若某标签还改手数，再加
+  - id: star_st
+    description: "*ST 等"
+    matching:
+      match_on: name_prefix
+      start_with: ["*ST", "S*ST"]
+    rules:
+      - key: amplitude
+        ratio: 0.05
+```
+
+### 单条结构
+
+| 字段 | 要否 | description |
+|------|------|-------------|
+| `id`（或 `name`） | 要 | 标签主键，如 `st` |
+| `description` | 要 | 人读说明 |
+| `matching` | 要 | 如何命中：`match_on` + 条件（名称前缀、数据时段、id/code 等） |
+| `rules` | 要 | 命中后生效的规则列表（至少常有 amplitude）；结构与板块规则字段对齐，便于 override |
+
+### 与第 3 类板块的关系
+
+```text
+1) 按 id/code 命中板块 → lot、默认 amplitude…
+2) 再扫 risk_tags[]：matching 命中则 rules 覆盖同名字段（ST 幅度覆盖创业板 20%→5%）
+```
+
+港美：`risk_tags: []`。  
+可选 profile 级 `auto_inject`：是否自动加载 matching 所需数据；**禁止**引擎写死「有股票K就注入 ST」。
+
+---
+
+## 横切设计：统一 Rule + 标的级 Map
+
+### 1) Rule 通用格式（boards / risk_tags 共用）
+
+凡「命中后改执行约束」的地方，都用同一套 `rules[]`，不要板块一套、ST 一套字段名。
+
+**Matching / description 放哪：**
+
+| | matching | description |
+|--|----------|-------------|
+| **板块 / risk_tag 条目** | **要**（命中整桶） | **要** |
+| **单条 rule** | **不要**（避免每条重复 matching） | 建议有，不强制 |
+
+```yaml
+# 单条 rule：用 type 区分；无 matching；description 建议有
+- type: amplitude          # 涨跌停
+  description: ST 覆盖为 5%
+  ratio: 0.05
+  # enabled: true
+
+- type: lot                # 手数
+  description: 主板整手 100
+  min_lot: 100
+  lot_step: 100
+
+- type: tick               # 价位
+  description: ...
+  size: 0.01
+  # 或 table_id: hk_spread
+
+- type: sell_odd_lot       # 零股卖出
+  description: ...
+  mode: must_clear_remainder
+
+- type: min_notional       # 最低名义金额
+  description: ...
+  amount: 500
+```
+
+| 约定 | 说明 |
+|------|------|
+| 共用处 | `boards[].rules`、`boards.default.rules`、`risk_tags[].rules` |
+| 合并 | 后层覆盖同 `type`（risk 盖 board） |
+| 不塞进这套 | **cost** 仍用 `fee_components`（side/charge 形态不同，硬揉会别扭） |
+| 扩展 | 新约束 = 新 `type` + 字段，调用方按 type 解释 |
+
+`trading`（T+、做空）仍是整市场标量，不必改成 rules 列表。
+
+### 2) 标的级 Map（如每只港股不同 lot）
+
+板块 matching **盖不住**「每票一个 board lot」时，需要 **map / 数据源**，不要把几千行写进 profile。
+
+**推荐解析顺序：**
+
+```text
+1) instrument_maps 或数据字段（最具体）
+2) boards / risk_tags 命中的 rules
+3) boards.default
+```
+
+**配置形态（profile 只声明「怎么取」，不内嵌全表）：**
+
+```yaml
+instrument_maps:
+  lot:
+    description: 每股整手；港股以数据为准
+    # 主路径：从数据读
+    source: data              # data | inline | rules_only
+    data_key: stock.list      # 或独立 map 表契约
+    field: board_lot          # 列名；也可 { min_lot, lot_step }
+    # 稀疏覆盖（例外几只才写进 profile）
+    overrides:
+      "0700.HK":
+        min_lot: 100
+        lot_step: 100
+```
+
+| `source` | 含义 |
+|----------|------|
+| `data` | 从 list/旁表读该标的 lot（**港股主路径**） |
+| `inline` | 仅用 `overrides` 小 map（标的少时） |
+| `rules_only` | 不用 map，只靠板块 rules（**A 股 / 美股主路径**） |
+
+同理可加 `instrument_maps.tick` 等，结构相同。  
+**数据表：** list 加列或 `cust_*` map 表；属 userspace pack，MP 只挂 `data_key`/`field`。
+
+---
+
+## Todo（Phase B / C）
+
+- [x] 定五大类与字段草稿  
+- [x] 统一 Rule 格式 + instrument_maps（标的级 lot 等）  
+- [ ] Phase C `MP_DESIGN.md`（对照现有 MP：抽/扩 + settings 总结构）  
+- [ ] 回头更新上级 [TODO.md](../TODO.md) 第 1/2 层清单  

@@ -5,6 +5,17 @@
 回测引擎通过引入不同的 **market profile** 及其交易 rule，适应不同 market。  
 框架：给我数据 + 规则 → 按规则回测；不内置某市场行情。
 
+## 当前详细计划：先规则调研，再定 MP（仅股票）
+
+**范围：股票类 only（A / 港 / 美）。** 期货、期权、基金等合约/产品类 **另轨，不揉进本轮 MP。**
+
+**在改 MP 代码前**（详见 [market_rules_research/README.md](./market_rules_research/README.md)）：
+
+1. **收集** 股票三市规则 → 分文档（Phase A 初稿已有）  
+2. **抽取股票共性** → 配置维度（Phase B → `COMMON_RULES.md`）  
+3. **再决定** 股票 market_profile 怎么改（Phase C → `MP_DESIGN.md`）
+
+未完成 A+B 前，不落地第 1/2 层实现。
 ## 四层改造
 
 | 层 | 内容 | 和前后层的差别 |

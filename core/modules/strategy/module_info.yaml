@@ -37,6 +37,7 @@ changelog:
       - "simulation.execution.bar_interval → from_session_bars 建轴；与 data.base 解耦（DEC-35；本分支不升号）"
       - "AsOfSlice.ready_date 认 bar_time / contract base_time_field（本分支不升号）"
       - "决策者事件轴跟 bar_interval：asof_stats/info/持仓点价用事件戳（本分支不升号）"
+      - "price merge_gap：亚日戳无轴不回退 diff_days；holding_days 投影 trade_date（本分支不升号）"
   - version: "0.12.2"
     changes:
       - "Facade 增加进度轮询/登记（get/seed/bind pipeline & scan）与 load_hooks_class，供 agent 等跨模块调用"

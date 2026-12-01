@@ -514,6 +514,24 @@ def _goal_date(goal: Dict[str, Any]) -> str:
     return str(goal.get("date") or goal.get("exit_date") or "").strip()
 
 
+def _calendar_holding_days(enter_date: str, exit_date: str) -> Optional[int]:
+    """自然日持有跨度；亚日戳先 ``trade_date_of`` 再算。解析失败 → None。"""
+    from datetime import datetime
+
+    from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+    a = trade_date_of(enter_date)
+    b = trade_date_of(exit_date)
+    if not a or not b:
+        return None
+    try:
+        d0 = datetime.strptime(a, "%Y%m%d")
+        d1 = datetime.strptime(b, "%Y%m%d")
+    except ValueError:
+        return None
+    return max(0, (d1 - d0).days)
+
+
 def _processed_goals_to_rows(
     *,
     investment_id: str,
@@ -646,15 +664,10 @@ def _to_price_row(
         result = ""
 
     holding_days = int(row.holding_days or 0)
-    if closed and exit_date and enter_date and len(enter_date) == 8 and len(exit_date) == 8:
-        try:
-            from datetime import datetime
-
-            d0 = datetime.strptime(enter_date, "%Y%m%d")
-            d1 = datetime.strptime(exit_date, "%Y%m%d")
-            holding_days = max(0, (d1 - d0).days)
-        except ValueError:
-            pass
+    if closed and exit_date and enter_date:
+        computed = _calendar_holding_days(enter_date, exit_date)
+        if computed is not None:
+            holding_days = computed
 
     return PriceInvestmentRow(
         opportunity_id=str(row.investment_id or "").strip(),

@@ -31,12 +31,20 @@ def axis_from_klines(klines: Sequence[Dict[str, Any]]) -> List[str]:
     return out
 
 
+def _stamp_digits(raw: str) -> str:
+    return "".join(ch for ch in str(raw or "") if ch.isdigit())
+
+
 def opportunity_axis_gap(
     previous: str,
     current: str,
     axis: Sequence[str],
 ) -> Optional[int]:
-    """current 相对 previous 的 base 步数；相邻为 1。算不出返回 None。"""
+    """current 相对 previous 的 base 步数；相邻为 1。算不出返回 None。
+
+    优先在 ``axis``（K 线事件戳）上定位。轴外仅当两端都是 **8 位交易日**
+    才回退 ``diff_days``；12 位亚日戳无轴则返回 None（勿当日历日差）。
+    """
     prev = str(previous or "").strip()
     curr = str(current or "").strip()
     if not prev or not curr:
@@ -46,8 +54,15 @@ def opportunity_axis_gap(
     index = {stamp: i for i, stamp in enumerate(axis) if str(stamp or "").strip()}
     if prev in index and curr in index:
         return max(0, int(index[curr]) - int(index[prev]))
+    prev_d = _stamp_digits(prev)
+    curr_d = _stamp_digits(curr)
+    # 亚日戳：没有轴就不知道 bar 步数，禁止用日历差冒充
+    if len(prev_d) > 8 or len(curr_d) > 8:
+        return None
+    if len(prev_d) < 8 or len(curr_d) < 8:
+        return None
     try:
-        return max(0, int(Utils.date.diff_days(prev, curr)))
+        return max(0, int(Utils.date.diff_days(prev_d[:8], curr_d[:8])))
     except (TypeError, ValueError):
         return None
 

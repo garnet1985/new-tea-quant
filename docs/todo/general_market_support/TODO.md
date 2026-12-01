@@ -249,14 +249,14 @@
 - [x] 单策略 `sd` 在 clock 轴上的 smoke（`random_3pct` v2 8h；首停已是 `…HHMM`）  
 - [ ] **UI audit（后置细节）**：日历事件展示、推进按钮文案（「下一日」→「下一事件」等）、as-of 标签、持仓点价文案等——亚日事件轴落地后再扫 BFF/前端  
 
-### 3.3c 价格层去噪 / 持有日数 audit（后置）
+### 3.3c 价格层去噪 / 持有日数
 
-口径上 `opportunity_merge_gap` 已是 **base 轴步数**（见 `PRICE_REPLAY.md`），亚日不该改成日历日；但默认 `N=1` 在 8h 上 =「隔一根 bar 就去近邻」，墙钟语义比日频更紧，需产品确认。另扫：
+口径：`opportunity_merge_gap` = **base 轴 bar 步**（默认 N=1；8h 上墙钟更紧，属预期；见 `PRICE_REPLAY.md`）。
 
-- [ ] `opportunity_axis_gap` 轴外回退 `Utils.date.diff_days`：12 位戳是否炸 / 应否禁回退或改 `trade_date_of`  
-- [ ] 默认 `opportunity_merge_gap`：是否按 `bar_interval` 给不同建议值（或文档写清「N=bar 步，不是日」）  
-- [ ] `holding_days` 仅在 `len(date)==8` 重算：12 位 entry/exit 应投影交易日或数 bar  
-- [ ] 相关单测补 8h 轴（相邻 0930/1500、跨日两根）  
+- [x] `opportunity_axis_gap`：12 位戳无轴 → `None`（禁 `diff_days` 冒充）；仅双端 8 位日才日历回退  
+- [x] 文档写清 N=bar 步、默认不按 `bar_interval` 改默认值  
+- [x] `holding_days`：`trade_date_of` 投影后再算自然日跨度  
+- [x] 单测：8h 轴相邻合并 / 无轴双留 / holding 投影  
 
 
 ### 3.4 第三步明确不做（除非另开）

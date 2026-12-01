@@ -305,9 +305,9 @@ class EnumeratorPipeline:
             effective_settings=effective_settings_obj,
             settings_diff=settings_diff,
             execution_mode=strategy_info.get_execution_mode(),
-            market_profile=str(
-                effective_settings_obj.raw_settings.get("market_profile")
-                or ProjectContext.config.get_default_market_profile_key()
+            market_id=str(
+                effective_settings_obj.raw_settings.get("market_id")
+                or ProjectContext.config.get_default_market_id()
             ),
             version_id=version_id,
         )

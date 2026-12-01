@@ -258,3 +258,13 @@ terms:
     avoid:
       - "deep-import core.data_contracts.stock_st_periods.issued"
       - "从 contracts 导入已更名的 StockStPeriodsContract（实现类不对外导出）"
+
+  StockHaltPeriodsIssued:
+    definition: |
+      stock.halt_periods 的专用时序句柄：``is_halted_on(entity_id, trade_date)``。
+      经 contracts 导出；默认 MarketRules period_provider 也可直读表。
+    in_code: "contracts 导出的 StockHaltPeriodsIssued"
+    aliases:
+      - "停牌区间契约"
+    avoid:
+      - "deep-import core.data_contracts.stock_halt_periods.issued"

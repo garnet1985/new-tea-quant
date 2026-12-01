@@ -120,7 +120,7 @@ class ScannerJobExecutor:
                 "scan_date": scan_date,
                 "settings": settings,
                 "hook_runtime": hook_runtime,
-                "market_profile": str(meta.get("market_profile") or "").strip(),
+                "market_id": str(meta.get("market_id") or "").strip(),
                 "stock_info": stock_info,
                 "ctx": ctx,
                 "opportunities": [],
@@ -152,7 +152,7 @@ class ScannerJobExecutor:
             if settings is not None
             else DATA_KEY.STOCK_KLINE_DAILY
         )
-        market_profile = str(runtime.get("market_profile") or "").strip()
+        market_id = str(runtime.get("market_id") or "").strip()
         st_provider = entity_contracts.get(DATA_KEY.STOCK_ST_PERIODS)
 
         # —— 切数据 ——
@@ -193,7 +193,7 @@ class ScannerJobExecutor:
                     stock_id=eid,
                     stock_info=stock_info,
                     trigger_date=as_of,
-                    market_profile=market_profile or None,
+                    market_id=market_id or None,
                 )
                 opportunity.stamp_status_at_trigger(
                     status_tags_provider=st_provider,
@@ -210,7 +210,7 @@ class ScannerJobExecutor:
                         klines = []
                     annotate_enter_at_limit(
                         opportunity,
-                        market_profile=market_profile,
+                        market_id=market_id,
                         klines=klines,
                         scan_date=as_of,
                     )

@@ -75,7 +75,7 @@ _OUTCOME_HIGHER_IS_BETTER = {
     "cv": False,
 }
 
-# 系统级旋钮（goal / portfolio / fees / simulation 等）才翻译。
+# 系统级旋钮（goal / portfolio / simulation 等）才翻译。
 # settings.core 里是用户自定义名，一律原样显示。
 _SYSTEM_KNOB_LABELS = {
     "stop_loss": "止损",

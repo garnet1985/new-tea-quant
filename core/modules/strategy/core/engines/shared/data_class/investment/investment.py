@@ -57,13 +57,13 @@ class Investment(Opportunity):
       → ``try_exit``（``PENDING_TO_EXIT``）
       → ``COMPLETE`` / ``settle``
 
-    配置直接挂 ``settings``；另附 run 级 ``market_rules`` / ``open_dates`` /
-    ``status_tags_provider``（非 settings 切片投影）。
+    配置直接挂 ``settings``；市场规则问 ``MarketRules.current()``（创建时 mount）。
+    ``market_rules`` 字段仅测试后门覆盖；生产应保持 None。
     """
 
     runtime_state: InvestmentState = field(default_factory=InvestmentState)
     settings: Optional["StrategySettings"] = None
-    market_rules: Any = None
+    market_rules: Any = None  # 测试覆盖；None → MarketRules.current()
     open_dates: Tuple[str, ...] = field(default_factory=tuple)
     status_tags_provider: Any = None
     hook_runtime: Any = None
@@ -145,16 +145,15 @@ class Investment(Opportunity):
         hook_runtime: Any = None,
     ) -> "Investment":
         """从机会创建 Investment，初始 ``PENDING_TO_ENTER``（尚未成交）。"""
-        from core.infra.project_context import ProjectContext
-        from core.modules.market_profile import MarketRulesProxy
+        from core.modules.market_rules import MarketRules
 
         profile = str(
-            opportunity.market_profile or ProjectContext.config.get_default_market_profile_key()
+            MarketRules.resolve_market_id(opportunity.market_id)
         ).strip()
-        opportunity.market_profile = profile
+        opportunity.market_id = profile
         opportunity.stamp_status_at_trigger(status_tags_provider=status_tags_provider)
         settings.apply_defaults()
-        market_rules = MarketRulesProxy.for_market(profile)
+        MarketRules.mount(profile)
         holding = HoldingState()
         expiration = settings.goal.expiration
         if expiration is not None:
@@ -167,13 +166,13 @@ class Investment(Opportunity):
             trigger_price=float(opportunity.trigger_price or 0.0),
             trigger_price_raw=float(opportunity.trigger_price_raw or 0.0),
             trigger_price_hfq=float(opportunity.trigger_price_hfq or 0.0),
-            market_profile=profile,
+            market_id=profile,
             meta=cls._copy_dataclass(opportunity.meta, OpportunityMeta),
             contributor=cls._copy_dataclass(opportunity.contributor, OpportunityContributor),
             signal_snapshot=dict(opportunity.signal_snapshot),
             metadata=dict(opportunity.metadata),
             settings=settings,
-            market_rules=market_rules,
+            market_rules=None,
             open_dates=tuple(open_dates),
             status_tags_provider=status_tags_provider,
             hook_runtime=hook_runtime,
@@ -182,6 +181,14 @@ class Investment(Opportunity):
                 holding=holding,
             ),
         )
+
+    def _rules(self) -> Any:
+        """生产走挂载规则；测试可注入 ``market_rules``。"""
+        if self.market_rules is not None:
+            return self.market_rules
+        from core.modules.market_rules import MarketRules
+
+        return MarketRules.current()
 
     def to_dict(self) -> Dict[str, Any]:
         """JSON/CSV-safe export（省略 settings / market_rules 等非序列化依赖）。"""
@@ -523,7 +530,7 @@ class Investment(Opportunity):
         if not entry_date:
             return True
         held = self._settlement_days_held(entry_date, as_of, self.open_dates)
-        return self.market_rules.is_allowed_to_sell(held)
+        return self._rules().is_allowed_to_sell(held)
 
     def _monitor_px(self, bar: Dict[str, Any], *, use_hfq: bool = False) -> float:
         model = str(self.settings.simulation.monitor_price or "close").strip().lower() or "close"
@@ -1026,14 +1033,15 @@ class Investment(Opportunity):
         # 裸价 / 后复权成交层仍要求 > 0；qfq（含 0/负）一律可用
         if (use_raw or use_hfq) and price <= 0:
             return None
-        if (
-            check_tradability
-            and not use_raw
-            and not use_hfq
-            and self._is_enter_blocked_by_limit_up(price, bar)
-        ):
-            return None
-        return self.settings.simulation.tradability.slippage.apply_enter(price)
+        if check_tradability and not use_raw and not use_hfq:
+            if self._is_enter_blocked_by_halt(bar):
+                return None
+            if self._is_enter_blocked_by_limit_up(price, bar):
+                return None
+        slipped = self.settings.simulation.tradability.slippage.apply_enter(price)
+        if use_raw or use_hfq:
+            return slipped
+        return self._round_to_tick(slipped)
 
     def _is_able_to_exit(
         self,
@@ -1218,14 +1226,15 @@ class Investment(Opportunity):
         # 裸价 / 后复权成交层仍要求 > 0；qfq（含 0/负）一律可用
         if (use_raw or use_hfq) and exit_price <= 0:
             return None
-        if (
-            check_tradability
-            and not use_raw
-            and not use_hfq
-            and self._is_exit_blocked_by_limit_down(exit_price, bar)
-        ):
-            return None
-        return self.settings.simulation.tradability.slippage.apply_exit(exit_price)
+        if check_tradability and not use_raw and not use_hfq:
+            if self._is_exit_blocked_by_halt(bar):
+                return None
+            if self._is_exit_blocked_by_limit_down(exit_price, bar):
+                return None
+        slipped = self.settings.simulation.tradability.slippage.apply_exit(exit_price)
+        if use_raw or use_hfq:
+            return slipped
+        return self._round_to_tick(slipped)
 
     def settle(
         self,
@@ -1290,7 +1299,9 @@ class Investment(Opportunity):
         ).strip()
         price = SafeBarValue.price_for_model(signal_bar, "close", use_raw=False)
         at_limit_up, prev_close = self._eval_limit_up(price, signal_bar)
-        price = self.settings.simulation.tradability.slippage.apply_enter(price)
+        price = self._round_to_tick(
+            self.settings.simulation.tradability.slippage.apply_enter(price)
+        )
         raw_price = SafeBarValue.price_for_model(signal_bar, "close", use_raw=True)
         if raw_price > 0:
             raw_price = self.settings.simulation.tradability.slippage.apply_enter(raw_price)
@@ -1337,6 +1348,9 @@ class Investment(Opportunity):
             return ()
         return tuple(str(t) for t in tags)
 
+    def _as_of_from_bar(self, bar: Dict[str, Any]) -> str:
+        return str((bar or {}).get("date") or "").strip()
+
     def _eval_limit_up(
         self, price: float, bar: Dict[str, Any]
     ) -> Tuple[Optional[bool], Optional[float]]:
@@ -1348,11 +1362,12 @@ class Investment(Opportunity):
             return None, (prev if prev not in (None, 0) else None)
         return (
             bool(
-                self.market_rules.is_at_limit_up(
+                self._rules().is_at_limit_up(
                     price,
                     prev,
                     entity_id,
                     status_tags=self._status_tags(bar),
+                    as_of_date=self._as_of_from_bar(bar),
                 )
             ),
             float(prev),
@@ -1369,26 +1384,73 @@ class Investment(Opportunity):
             return None, (prev if prev not in (None, 0) else None)
         return (
             bool(
-                self.market_rules.is_at_limit_down(
+                self._rules().is_at_limit_down(
                     price,
                     prev,
                     entity_id,
                     status_tags=self._status_tags(bar),
+                    as_of_date=self._as_of_from_bar(bar),
                 )
             ),
             float(prev),
         )
 
+    def _effective_allow_enter_at_limit_up(self) -> bool:
+        override = self.settings.simulation.edges_allow_enter_at_limit_up_override()
+        if override is not None:
+            return bool(override)
+        try:
+            return bool(self._rules().allow_enter_at_limit_up())
+        except Exception:
+            return False
+
+    def _effective_allow_exit_at_limit_down(self) -> bool:
+        override = self.settings.simulation.edges_allow_exit_at_limit_down_override()
+        if override is not None:
+            return bool(override)
+        try:
+            return bool(self._rules().allow_exit_at_limit_down())
+        except Exception:
+            return False
+
+    def _is_enter_blocked_by_halt(self, bar: Dict[str, Any]) -> bool:
+        entity_id = self._entity_id()
+        as_of = self._as_of_from_bar(bar)
+        if not entity_id or not as_of:
+            return False
+        try:
+            return not bool(
+                self._rules().is_tradable(entity_id, as_of, side="enter")
+            )
+        except Exception:
+            return False
+
+    def _is_exit_blocked_by_halt(self, bar: Dict[str, Any]) -> bool:
+        entity_id = self._entity_id()
+        as_of = self._as_of_from_bar(bar)
+        if not entity_id or not as_of:
+            return False
+        try:
+            return not bool(self._rules().is_tradable(entity_id, as_of, side="exit"))
+        except Exception:
+            return False
+
+    def _round_to_tick(self, price: float) -> float:
+        try:
+            return float(self._rules().round_price_to_tick(price))
+        except Exception:
+            return float(price)
+
     def _is_enter_blocked_by_limit_up(self, price: float, bar: Dict[str, Any]) -> bool:
-        """贴涨停且 settings 不允许进场 → True（本 tick 不成交）。"""
-        if self.settings.simulation.allow_enter_at_limit_up:
+        """贴涨停且不允许进场 → True（本 tick 不成交）。"""
+        if self._effective_allow_enter_at_limit_up():
             return False
         at_limit, _ = self._eval_limit_up(price, bar)
         return bool(at_limit)
 
     def _is_exit_blocked_by_limit_down(self, price: float, bar: Dict[str, Any]) -> bool:
-        """贴跌停且 settings 不允许出场 → True（本 tick 不成交）。"""
-        if self.settings.simulation.allow_exit_at_limit_down:
+        """贴跌停且不允许出场 → True（本 tick 不成交）。"""
+        if self._effective_allow_exit_at_limit_down():
             return False
         at_limit, _ = self._eval_limit_down(price, bar)
         return bool(at_limit)
@@ -1486,7 +1548,7 @@ class Investment(Opportunity):
             trigger_price=float(self.trigger_price or 0.0),
             trigger_price_raw=float(self.trigger_price_raw or 0.0),
             trigger_price_hfq=float(self.trigger_price_hfq or 0.0),
-            market_profile=str(self.market_profile or ""),
+            market_id=str(self.market_id or ""),
             meta=self._copy_dataclass(self.meta, OpportunityMeta),
             contributor=self._copy_dataclass(self.contributor, OpportunityContributor),
             signal_snapshot=dict(self.signal_snapshot or {}),

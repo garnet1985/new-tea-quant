@@ -62,7 +62,7 @@ function _assumedFromMessage(m) {
 }
 
 /**
- * @returns {Promise<{ default_start_date: string, assumed_latest_completed_trading_date: string|null, simulation_results_max_stale_envs: number|null, config_path: string }>}
+ * @returns {Promise<{ default_start_date: string, default_market_id: string, assumed_latest_completed_trading_date: string|null, simulation_results_max_stale_envs: number|null, config_path: string }>}
  */
 export async function fetchDataSettings() {
   const json = await request.getJson(API_SETTINGS_DATA);
@@ -70,6 +70,7 @@ export async function fetchDataSettings() {
   const retentionMax = m.simulation_results_max_stale_envs;
   return {
     default_start_date: normalizeYyyymmdd(m.default_start_date),
+    default_market_id: String(m.default_market_id || '').trim(),
     assumed_latest_completed_trading_date: _assumedFromMessage(m),
     simulation_results_max_stale_envs:
       retentionMax != null && retentionMax !== '' ? Number(retentionMax) : null,
@@ -78,12 +79,13 @@ export async function fetchDataSettings() {
 }
 
 /**
- * @param {{ default_start_date: string, assumed_latest_completed_trading_date?: string, simulation_results_max_stale_envs?: string|number }} body
+ * @param {{ default_start_date: string, default_market_id: string, assumed_latest_completed_trading_date?: string, simulation_results_max_stale_envs?: string|number }} body
  */
 export async function saveDataSettings(body) {
   const json = await request.postJson(API_SETTINGS_DATA, {
     body: {
       default_start_date: normalizeYyyymmdd(body.default_start_date),
+      default_market_id: String(body.default_market_id || '').trim(),
       assumed_latest_completed_trading_date: normalizeOptionalYyyymmdd(
         body.assumed_latest_completed_trading_date,
       ),
@@ -95,6 +97,7 @@ export async function saveDataSettings(body) {
   const retentionMax = m.simulation_results_max_stale_envs;
   return {
     default_start_date: normalizeYyyymmdd(m.default_start_date),
+    default_market_id: String(m.default_market_id || '').trim(),
     assumed_latest_completed_trading_date: _assumedFromMessage(m),
     simulation_results_max_stale_envs:
       retentionMax != null && retentionMax !== '' ? Number(retentionMax) : null,

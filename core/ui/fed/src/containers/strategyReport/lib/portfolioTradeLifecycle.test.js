@@ -122,7 +122,7 @@ describe('pairTradeLifecycles', () => {
 
 describe('buildPortfolioTradeLifecycleChartOption', () => {
   const metrics = {
-    marketProfile: 'china_a_stock',
+    marketId: 'china_a_stock',
     eventCurveLabels: ['20240103', '20240110', '20240117'],
     eventCurveValues: [1000000, 980000, 1100000],
     tradeEvents: [
@@ -324,7 +324,7 @@ describe('buildPortfolioTradeOverviewChartOption', () => {
     const option = buildPortfolioTradeOverviewChartOption({
       equityCurveLabels: labels,
       equityCurveValues: values,
-      marketProfile: 'china_a_stock',
+      marketId: 'china_a_stock',
       tradeEvents: [
         {
           date: '20240103',

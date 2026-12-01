@@ -32,6 +32,9 @@ from core.modules.data_contract.core.base.base_key_contract import (
     BaseContract,
 )
 from core.modules.data_contract.core.data_contracts.data_keys import SYS_DATA_KEY
+from core.modules.data_contract.core.data_contracts.stock_halt_periods.issued import (
+    StockHaltPeriodsIssued,
+)
 from core.modules.data_contract.core.data_contracts.stock_st_periods.issued import (
     StockStPeriodsIssued,
 )
@@ -53,6 +56,7 @@ class DATA_KEY:
     STOCK_ADJ_FACTOR_EVENTLOG = SYS_DATA_KEY.STOCK_ADJ_FACTOR_EVENTLOG
     STOCK_MONEYFLOW_DAILY = SYS_DATA_KEY.STOCK_MONEYFLOW_DAILY
     STOCK_ST_PERIODS = SYS_DATA_KEY.STOCK_ST_PERIODS
+    STOCK_HALT_PERIODS = SYS_DATA_KEY.STOCK_HALT_PERIODS
     STOCK_SW_INDUSTRY = SYS_DATA_KEY.STOCK_SW_INDUSTRY
 
     SW_INDUSTRY = SYS_DATA_KEY.SW_INDUSTRY
@@ -102,4 +106,5 @@ __all__ = [
 
     # Specialized issued handle (optional issued.py under a key package)
     "StockStPeriodsIssued",
+    "StockHaltPeriodsIssued",
 ]

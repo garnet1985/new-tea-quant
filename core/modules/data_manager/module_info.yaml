@@ -12,6 +12,7 @@ dependencies:
   - infra.discovery
   - infra.utils
   - infra.cmd_layout
+  - modules.market_rules
 changelog:
   - version: "0.2.4"
     changes:
@@ -21,6 +22,8 @@ changelog:
       - BaseTableNames 迁入 contracts；indicators/moneyflow 共用 DateRangedTableService
       - setup_bridge：向 Setup 注入 DataSessionProvider（本分支不升号）
       - "Prune 二轮：删 macro/sw service、corp_fin/st、index 行读 API；业务读走 data_contract（本分支不升号）"
+      - CalendarService 空 market → MarketRules.resolve_calendar_market_id（本分支不升号）
+      - BaseTableNames / sample_universe 纳入 sys_data_stock_halt_periods（本分支不升号）
   - version: "0.2.3"
     changes:
       - ListService.filter_ids：多维度 include/exclude 股票池过滤（策略 data.stock_list_filter）

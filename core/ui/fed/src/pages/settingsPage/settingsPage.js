@@ -10,6 +10,7 @@ import {
   saveDatabaseSettings,
   saveDataSettings,
 } from '../../api/settingsApi';
+import { fetchMarketRulesOptions } from '../../api/strategyApi';
 import {
   SettingsAgentPanel,
   SettingsAssistantPanel,
@@ -21,6 +22,10 @@ import {
   SettingsSystemPanel,
 } from './settingsPanels';
 import './settingsPage.scss';
+
+const FALLBACK_MARKET_RULES_OPTIONS = [
+  { value: 'china_a_stock', label: '中国A股市场规则' },
+];
 
 const SETTINGS_TABS = [
   { id: 'membership', label: '会员', path: 'membership' },
@@ -60,6 +65,8 @@ function SettingsPage() {
   const [dataSaveOk, setDataSaveOk] = React.useState('');
   const [dataSaving, setDataSaving] = React.useState(false);
   const [defaultStartDate, setDefaultStartDate] = React.useState('');
+  const [defaultMarketId, setDefaultMarketId] = React.useState('china_a_stock');
+  const [marketRulesOptions, setMarketRulesOptions] = React.useState(FALLBACK_MARKET_RULES_OPTIONS);
   const [assumedLatestCompletedDate, setAssumedLatestCompletedDate] = React.useState('');
   const [simulationResultsMaxStaleEnvs, setSimulationResultsMaxStaleEnvs] = React.useState('');
 
@@ -90,14 +97,20 @@ function SettingsPage() {
   const loadDataSettings = useCallback(() => {
     setDataLoading(true);
     setDataLoadError('');
-    fetchDataSettings()
-      .then((r) => {
+    Promise.all([fetchDataSettings(), fetchMarketRulesOptions()])
+      .then(([r, marketOpts]) => {
         setDefaultStartDate(r.default_start_date || '');
+        setDefaultMarketId(r.default_market_id || 'china_a_stock');
         setAssumedLatestCompletedDate(r.assumed_latest_completed_trading_date || '');
         setSimulationResultsMaxStaleEnvs(
           r.simulation_results_max_stale_envs != null
             ? String(r.simulation_results_max_stale_envs)
             : '',
+        );
+        setMarketRulesOptions(
+          Array.isArray(marketOpts) && marketOpts.length > 0
+            ? marketOpts
+            : FALLBACK_MARKET_RULES_OPTIONS,
         );
       })
       .catch((e) => {
@@ -134,11 +147,13 @@ function SettingsPage() {
     setDataSaving(true);
     saveDataSettings({
       default_start_date: defaultStartDate.trim(),
+      default_market_id: defaultMarketId.trim(),
       assumed_latest_completed_trading_date: assumedLatestCompletedDate.trim(),
       simulation_results_max_stale_envs: simulationResultsMaxStaleEnvs.trim(),
     })
       .then((r) => {
         setDefaultStartDate(r.default_start_date || '');
+        setDefaultMarketId(r.default_market_id || 'china_a_stock');
         setAssumedLatestCompletedDate(r.assumed_latest_completed_trading_date || '');
         setSimulationResultsMaxStaleEnvs(
           r.simulation_results_max_stale_envs != null
@@ -224,9 +239,12 @@ function SettingsPage() {
                   saveOk={dataSaveOk}
                   saving={dataSaving}
                   defaultStartDate={defaultStartDate}
+                  defaultMarketId={defaultMarketId}
+                  marketRulesOptions={marketRulesOptions}
                   assumedLatestCompletedDate={assumedLatestCompletedDate}
                   simulationResultsMaxStaleEnvs={simulationResultsMaxStaleEnvs}
                   onDefaultStartDateChange={setDefaultStartDate}
+                  onDefaultMarketIdChange={setDefaultMarketId}
                   onAssumedLatestCompletedDateChange={setAssumedLatestCompletedDate}
                   onSimulationResultsMaxStaleEnvsChange={setSimulationResultsMaxStaleEnvs}
                   onSave={handleSaveData}

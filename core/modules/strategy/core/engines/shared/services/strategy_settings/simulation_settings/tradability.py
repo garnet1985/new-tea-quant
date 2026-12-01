@@ -14,18 +14,23 @@ _KNOWN_EXIT_PRICES = frozenset({"next_open", "open", "close", "high", "low"})
 
 @dataclass(frozen=True)
 class EdgesConfig:
-    """贴板是否允许成交（仿真假设，非市场硬规则）。"""
+    """贴板是否允许成交（仿真假设）。
 
-    allow_enter_at_limit_up: bool = False
-    allow_exit_at_limit_down: bool = False
+    ``None`` = 未在 settings 声明，成交时回落到 ``MarketRules.allow_*()``；
+    显式 ``True``/``False`` = 覆盖市场默认。
+    """
+
+    allow_enter_at_limit_up: Optional[bool] = None
+    allow_exit_at_limit_down: Optional[bool] = None
     no_next_tick: str = "skip_trade"
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
-            "no_next_tick": self.no_next_tick,
-            "allow_enter_at_limit_up": self.allow_enter_at_limit_up,
-            "allow_exit_at_limit_down": self.allow_exit_at_limit_down,
-        }
+        out: Dict[str, Any] = {"no_next_tick": self.no_next_tick}
+        if self.allow_enter_at_limit_up is not None:
+            out["allow_enter_at_limit_up"] = bool(self.allow_enter_at_limit_up)
+        if self.allow_exit_at_limit_down is not None:
+            out["allow_exit_at_limit_down"] = bool(self.allow_exit_at_limit_down)
+        return out
 
 
 @dataclass(frozen=True)
@@ -236,11 +241,15 @@ class TradabilityConfig:
                 exit_bps=float(slip_raw.get("exit_bps") or 0.0),
             ),
             edges=EdgesConfig(
-                allow_enter_at_limit_up=bool(
-                    edges_raw.get("allow_enter_at_limit_up", False)
+                allow_enter_at_limit_up=(
+                    bool(edges_raw["allow_enter_at_limit_up"])
+                    if "allow_enter_at_limit_up" in edges_raw
+                    else None
                 ),
-                allow_exit_at_limit_down=bool(
-                    edges_raw.get("allow_exit_at_limit_down", False)
+                allow_exit_at_limit_down=(
+                    bool(edges_raw["allow_exit_at_limit_down"])
+                    if "allow_exit_at_limit_down" in edges_raw
+                    else None
                 ),
                 no_next_tick=no_next,
             ),

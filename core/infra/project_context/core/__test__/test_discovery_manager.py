@@ -7,7 +7,7 @@ import pytest
 from core.infra.project_context import ProjectContext
 from core.infra.project_context.contracts import OverridableConfigNotFoundError
 
-merge_market_profile_dicts = ProjectContext.config.merge_market_profile_dicts
+merge_market_rules_dicts = ProjectContext.config.merge_market_rules_dicts
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ class TestDiscoveryManager:
         (core_dir / "p.json").write_text(json.dumps(core), encoding="utf-8")
         (user_dir / "p.json").write_text(json.dumps(user), encoding="utf-8")
         out = ProjectContext.discovery.load_overridable_config(
-            "markets", "p", merge_fn=merge_market_profile_dicts
+            "markets", "p", merge_fn=merge_market_rules_dicts
         )
         assert out["rules"]["x"]["default_ratio"] == 0.11
         assert out["rules"]["x"]["rules"][0]["ratio"] == 0.2
@@ -53,7 +53,7 @@ class TestDiscoveryManager:
     def test_missing_raises(self, discovery_dirs):
         with pytest.raises(OverridableConfigNotFoundError):
             ProjectContext.discovery.load_overridable_config(
-                "markets", "missing", merge_fn=merge_market_profile_dicts
+                "markets", "missing", merge_fn=merge_market_rules_dicts
             )
 
     def test_root_domain_load(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

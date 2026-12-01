@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.backtest_engine.contracts import RunCallbacks
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.shared.enum_result_contract import (
     EnumResult,
     EnumResultsManager,
@@ -36,9 +36,6 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings import
 )
 
 logger = logging.getLogger(__name__)
-
-_DEFAULT_MARKET_PROFILE = "china_a_stock"
-
 
 class PriceFactorJobExecutor:
     """价格回测唯一对外钩子面（生命周期 + 日历推进）。
@@ -183,16 +180,15 @@ class PriceFactorJobExecutor:
         )
         settings_dict = dict(settings_raw) if isinstance(settings_raw, dict) else {}
         strategy = StrategySettings.from_dict(settings_dict)
-        market_profile = (
-            str(settings_dict.get("market_profile") or "").strip()
-            or _DEFAULT_MARKET_PROFILE
-        )
         try:
-            market_rules = MarketRulesProxy.for_market(market_profile)
+            market_id = MarketRules.resolve_market_id(
+                str(settings_dict.get("market_id") or "").strip()
+            )
+            MarketRules.mount(market_id)
+            market_rules = MarketRules.current()
         except Exception as exc:
             logger.warning(
-                "MarketRulesProxy.for_market(%s) 失败，跌停重试仅信 enum 标记: %s",
-                market_profile,
+                "MarketRules.mount 失败，跌停重试仅信 enum 标记: %s",
                 exc,
             )
             market_rules = None

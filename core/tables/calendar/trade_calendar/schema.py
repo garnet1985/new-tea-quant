@@ -1,10 +1,11 @@
 """
-A 股交易日历（sys_data_trade_calendar）。
+交易日历（sys_data_trade_calendar）。
 
 全量自然日：每个 cal_date 一行，is_open 表示是否交易（0 休市 / 1 交易）。
-沪深 A 股共用上交所日历，默认 market=SSE（与 Tushare trade_cal 一致）。
-
-数据来源：Tushare trade_cal（建议仅同步 SSE）。
+多市场共用一张表；``market`` 为日历键（如 SSE / HKEX / NYSE），与
+``MarketRules`` ``meta.calendar`` 对齐。A 股 pack 入库默认写 SSE
+（与 Tushare trade_cal 一致）；查询侧空 market 不在此表偷默认，由
+CalendarService / MarketRules.resolve_calendar_market_id 解析。
 """
 schema = {
     "storage_domain": "data",  # 市场/宏观/股票主数据等（data 域）
@@ -20,7 +21,7 @@ schema = {
             "isRequired": True,
             "nullable": False,
             "default": "SSE",
-            "description": "交易所 SSE=上交所（A 股统一交易日历）",
+            "description": "日历键（SSE/HKEX/NYSE…）；列默认仅服务 A 股 pack 入库",
         },
         {
             "name": "cal_date",

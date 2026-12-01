@@ -103,10 +103,11 @@
 - **P2：** 指标路由三份知识（frozenset / if 链 / 便捷方法）与 AVAILABLE_INDICATORS 漂移风险；`ALIAS_KEY` 等可上 contracts；`warmup`/`get_indicator_help` 无生产调用方。
 - **状态：** [ ]
 
-### modules.market_profile
+### modules.market_rules（原 market_profile 已删）
 
-- **P2：** userspace `merge_market_profile_dicts` 未接入本模块（见 general_market_support）；`settings["key"]` vs `profile_id`；`is_within_price_limit*` 生产少用。
-- **状态：** [ ]
+- **P2：** forex/crypto/commodity stub 另轨；港股逐股手数等 Layer-2 能力扩展。
+- **已完成（本分支）：** `market_id` 硬切；费率 SSOT=`costs.fee_components`；PC merge 委托 MR；生产去 `china_a_stock`/`SSE`/252/shibor 偷默认；`pnl_color_rule` 唯一；feesOverride / settings.fees 删除。
+- **状态：** [x]（本轮抽取/硬切；Layer-2 另开）
 
 ### modules.post_process
 

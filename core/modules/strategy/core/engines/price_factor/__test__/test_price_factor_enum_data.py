@@ -29,7 +29,7 @@ def _write_runtime(
             "strategy_key": "demo",
             "version_id": 1,
             "execution_mode": "entity_based",
-            "market_profile": "china_a_stock",
+            "market_id": "china_a_stock",
             "period": {"start_date": start, "end_date": end},
         },
     )

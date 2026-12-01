@@ -114,7 +114,12 @@ def _refresh_coverage_ok(
         if not effective_end:
             return False
         try:
-            db_completed = model.load_db_latest_completed_trading_date(as_of_date=effective_end)
+            from core.modules.market_rules import MarketRules
+
+            cal_market = MarketRules.resolve_calendar_market_id()
+            db_completed = model.load_db_latest_completed_trading_date(
+                as_of_date=effective_end, market=cal_market
+            )
         except Exception:
             return False
         return bool(db_completed) and str(db_completed) == effective_end

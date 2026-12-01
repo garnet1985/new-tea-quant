@@ -180,7 +180,6 @@ function StrategyDesignMetaBar() {
           </div>
 
           <MetaFlash status="error">{wb.settingsError}</MetaFlash>
-          <MetaFlash status="warning">{wb.marketProfileOptionsError}</MetaFlash>
           <MetaFlash status="error">{wb.saveError}</MetaFlash>
           <MetaFlash status="success">{wb.restoreOk}</MetaFlash>
           <MetaFlash status="error">{wb.packageExportError}</MetaFlash>

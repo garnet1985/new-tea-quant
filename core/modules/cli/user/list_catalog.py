@@ -28,6 +28,8 @@ _STATIC_ALIASES: Dict[str, str] = {
     "strategy": "strategies",
     "indicator": "indicators",
     "table": "tables",
+    "markets": "market_rules",
+    "market_rule": "market_rules",
 }
 
 
@@ -41,6 +43,7 @@ def _register_static() -> None:
             "strategies": _load_strategies,
             "indicators": _load_indicators,
             "tables": _load_tables,
+            "market_rules": _load_market_rules,
         }
     )
 
@@ -89,11 +92,13 @@ def resource_help_lines() -> List[str]:
             "  strategies             → 已发现策略（key / is_enabled / name / id）",
             "  indicators             → 可用技术指标名",
             "  tables                 → 已注册逻辑表名",
+            "  market_rules           → 市场交易规则（market_id / name / source / mounted）",
             "",
             "例: python cli.py list datakeys --json",
             "    python cli.py list tags",
             "    python cli.py list tag.market_cap_tier",
             "    python cli.py list strategies",
+            "    python cli.py ls market_rules",
         ]
     )
     return lines
@@ -151,6 +156,12 @@ def _load_datakeys() -> List[Dict[str, Any]]:
     from core.modules.data_contract import ContractIssuer
 
     return ContractIssuer.list_catalog_entries()
+
+
+def _load_market_rules() -> List[Dict[str, Any]]:
+    from core.modules.market_rules import MarketRules
+
+    return MarketRules.list_catalog_entries()
 
 
 def _load_tags() -> List[Dict[str, Any]]:
@@ -274,6 +285,19 @@ def _format_item(row: Dict[str, Any]) -> str:
         if name:
             parts.append(name)
         parts.append(f"id={sid}")
+        return " ".join(parts)
+
+    if "market_id" in row:
+        mid = str(row.get("market_id") or row.get("key") or "").strip() or "-"
+        name = str(row.get("name") or "").strip()
+        source = str(row.get("source") or "").strip()
+        mounted = bool(row.get("mounted"))
+        parts = [f"{mid:<24}"]
+        if name:
+            parts.append(name)
+        if source:
+            parts.append(f"source={source}")
+        parts.append(f"mounted={mounted}")
         return " ".join(parts)
 
     value = str(

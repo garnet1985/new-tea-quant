@@ -9,8 +9,8 @@ import {
   statusChipClassName,
 } from './decisionFormat';
 
-/** 决策者默认按 A 股习惯：涨红跌绿（可用 market profile polarity 覆盖）。 */
-const DECISION_PNL_PALETTE = resolveMarketPnlPalette('cn');
+/** 决策者默认红涨绿跌；有 market pnl_color_rule 时再覆盖。 */
+const DECISION_PNL_PALETTE = resolveMarketPnlPalette('red_up');
 
 export function prefersReducedMotion() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -122,24 +122,15 @@ export function opportunityStockLabel(row) {
   return name || ticker || '—';
 }
 
-export function inferAShareLot(ticker) {
-  // 与 china_a_stock 手数表对齐：现场 lot_step 未到时也能步进。
-  const id = String(ticker || '').split('.')[0];
-  if (/^688/.test(id)) return { minLot: 200, lotStep: 1 };
-  if (/^(8|43|92)/.test(id)) return { minLot: 100, lotStep: 1 };
-  return { minLot: 100, lotStep: 100 };
-}
-
+/** 手数只信 BFF/引擎下发的 lotSize/lotStep（来自 MarketRules）；缺省按 1 股。 */
 export function lotRule(row) {
-  const inferred = inferAShareLot(row?.ticker);
-  const minLot = Number(row?.lotSize) > 0 ? Number(row.lotSize) : inferred.minLot;
-  const lotStep = Number(row?.lotStep) > 0 ? Number(row.lotStep) : inferred.lotStep;
+  const minLot = Number(row?.lotSize) > 0 ? Number(row.lotSize) : 1;
+  const lotStep = Number(row?.lotStep) > 0 ? Number(row.lotStep) : minLot;
   return { minLot, lotStep };
 }
 
 export function shareStepJump(lotStep) {
-  const step = Math.max(1, Number(lotStep) || 1);
-  return step >= 100 ? step : 100;
+  return Math.max(1, Number(lotStep) || 1);
 }
 
 export function stepShares(current, direction, minLot, lotStep) {

@@ -1,0 +1,50 @@
+# Market Rules 用户指南
+
+**模块：** `modules.market_rules` · **版本：** `0.1.0`
+
+## 能干嘛
+
+- 挂载某市场交易规则，供回测询问涨跌停、手数、能否卖出等
+- 用 userspace JSON 改默认费率/日历键等，或加自定义市场
+- 用 CLI 查看有哪些规则、当前挂了谁
+
+## 内置市场（core `markets/*.json`）
+
+| id | 区域 | 说明 |
+|----|------|------|
+| `china_a_stock` | 中国 | **系统默认**（`data.json` → `default_market_id`） |
+| `hong_kong` | 亚洲 | 港股 |
+| `japan_stock` | 亚洲 | 东证；手数 100；绝对价位涨跌限暂未建模 |
+| `korea_stock` | 亚洲 | 韩交所；±30%；卖方交易税示意 |
+| `us_stock` | 美洲 | 美股 |
+| `australia_stock` | 大洋洲 | ASX |
+| `uk_stock` | 欧洲 | LSE；买方 SDRT 示意 |
+| `germany_stock` | 欧洲 | Xetra |
+
+费率/日历/手数等均可在 userspace 覆盖；也可新增自定义 `{id}.json`。
+
+**Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + 表/demo 时段）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。停牌读 `stock.halt_periods` 表。
+
+**身份匹配：** 统一 ``matching.id_pattern``（完整 `stock_id`，IGNORECASE）；``description`` 写人话；可选 ``priority``。时段仍用 ``match_on: data_period``。
+
+约定：前缀 `^688` / `^(300|301)`；后缀 `\\.HK$`。
+
+```json
+"matching": {
+  "description": "科创板 688xxx",
+  "id_pattern": "^688"
+}
+```
+
+## 怎么配
+
+1. 代码：`MarketRules.mount("china_a_stock")`
+2. 覆盖：编辑 `userspace/system/config/markets/china_a_stock.json`（只需写要改的字段）
+3. 新增：在同目录放新的 `{my_market}.json`（需含可用的 amplitude_limit / lot_size / meta 等）
+4. 列表：`python cli.py ls market_rules`
+
+## 常见坑
+
+- 未 `mount` 就 `current()` → RuntimeError
+- 改了 userspace JSON 需重新 `mount`（或重启进程）才生效
+- 卖出限制是 `trading.sell_restriction_t_plus`，不要和交收天数混用

@@ -134,7 +134,7 @@ class ReportManager(BaseReportManager):
             env_fp=str(ctx.env_fp or ""),
             period={"start_date": start, "end_date": end},
             entity_ids=entity_ids,
-            market_profile=str(data.runtime.market_profile or "").strip(),
+            market_id=str(data.runtime.market_id or "").strip(),
         )
         runtime.save(output_dir)
         store.ensure_entities_dir()

@@ -221,8 +221,12 @@ class Timeline:
         cls._window = None
 
     @classmethod
-    def system_bounds(cls, *, market: str = "SSE") -> Tuple[str, str]:
-        """data.json 系统合法窗：default_start_date → latest completed。"""
+    def system_bounds(cls, *, market: str = "") -> Tuple[str, str]:
+        """data.json 系统合法窗：default_start_date → latest completed。
+
+        ``market`` 保留给调用方显式传入；空则日历读路径走
+        ``MarketRules.resolve_calendar_market_id()``。
+        """
         from core.infra.project_context import ProjectContext
         from core.modules.data_manager import DataManager
 
@@ -261,19 +265,24 @@ class Timeline:
         start: str,
         end: str,
         *,
-        market: str = "SSE",
+        market: str = "",
     ) -> "Timeline":
-        """按 window 从 CalendarService 建开市日轴（先校验 data.json 范围）。"""
+        """按 window 从 CalendarService 建开市日轴（先校验 data.json 范围）。
+
+        空 ``market`` → ``MarketRules.resolve_calendar_market_id()``。
+        """
         from core.modules.data_manager import DataManager
+        from core.modules.market_rules import MarketRules
 
         s, e = cls.validate_window(start, end)
+        cal_market = str(market or "").strip() or MarketRules.resolve_calendar_market_id()
         data_mgr = DataManager(is_verbose=False)
         points = list(
-            data_mgr.service.calendar.load_open_dates(s, e, market=market) or []
+            data_mgr.service.calendar.load_open_dates(s, e, market=cal_market) or []
         )
         if not points:
             raise ValueError(
-                f"CalendarService 未返回开市日：start={s} end={e} market={market}"
+                f"CalendarService 未返回开市日：start={s} end={e} market={cal_market}"
             )
         return cls.from_points(
             points,

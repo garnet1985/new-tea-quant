@@ -23,7 +23,7 @@ def _write_runtime(output_dir: Path, *, start: str, end: str) -> None:
         "strategy_key": "demo",
         "version_id": 1,
         "execution_mode": "entity_based",
-        "market_profile": "china_a_stock",
+        "market_id": "china_a_stock",
         "period": {"start_date": start, "end_date": end},
     }
     (output_dir / RUNTIME_ENV_FILE).write_text(

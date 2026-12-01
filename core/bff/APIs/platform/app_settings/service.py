@@ -156,6 +156,7 @@ def data_settings_response(cfg: Dict[str, Any]) -> Dict[str, Any]:
             sim_max = None
     return {
         "default_start_date": str(cfg.get("default_start_date") or "").strip(),
+        "default_market_id": str(cfg.get("default_market_id") or "").strip(),
         "assumed_latest_completed_trading_date": _get_assumed_latest_completed_trading_date(),
         "simulation_results_max_stale_envs": sim_max,
         "config_path": str(ProjectContext.path.get_user_config_root() / "data.json"),
@@ -178,6 +179,16 @@ def save_data_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]
             payload.get("assumed_latest_completed_trading_date"),
             "assumed_latest_completed_trading_date",
         )
+        default_market_id = str(payload.get("default_market_id") or "").strip()
+        if not default_market_id:
+            raise ValueError("default_market_id 不能为空")
+        from core.modules.market_rules import MarketRules
+
+        known = set(MarketRules.available_ids())
+        if default_market_id not in known:
+            raise ValueError(
+                f"未知 default_market_id: {default_market_id!r}；可选: {', '.join(sorted(known))}"
+            )
         sim_max = None
         if "simulation_results_max_stale_envs" in payload:
             sim_max = normalize_positive_int(
@@ -197,6 +208,7 @@ def save_data_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]
             existing = dict(loaded)
 
     existing["default_start_date"] = default_start
+    existing["default_market_id"] = default_market_id
     existing["assumed_latest_completed_trading_date"] = assumed
     # 不读写 use_sample_stock_list：设置页保存不得写入/清空该开发配置。
     if sim_max is not None:

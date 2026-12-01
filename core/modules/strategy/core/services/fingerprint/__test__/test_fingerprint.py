@@ -38,7 +38,7 @@ def _disk() -> dict:
         "enumerator": {"max_workers": 4},
         "price_simulator": {"lookback": 20},
         "portfolio": {"initial_capital": 1_000_000},
-        "market_profile": "china_a_stock",
+        "market_id": "china_a_stock",
     }
 
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Heading,
@@ -6,8 +6,35 @@ import {
   Message,
   Button,
   Section,
+  Select as UiSelect,
+  TextArea as UiTextArea,
   TextField as UiTextField,
 } from 'ui';
+
+function formatFeeRate(rate) {
+  const n = Number(rate);
+  if (!Number.isFinite(n)) return '—';
+  if (n === 0) return '0';
+  return String(n);
+}
+
+function formatFeeComponents(components) {
+  if (!Array.isArray(components) || components.length === 0) {
+    return '当前规则包未声明费用项。';
+  }
+  return components.map((c) => {
+    const key = String(c?.key || '').trim() || 'fee';
+    const desc = String(c?.description || '').trim();
+    const side = String(c?.side || '').trim();
+    const rate = formatFeeRate(c?.rate);
+    const min = c?.min_amount != null && c?.min_amount !== ''
+      ? `，最低 ${c.min_amount}`
+      : '';
+    const sideText = side ? `（${side}）` : '';
+    const head = desc || key;
+    return `${head}${sideText}：费率 ${rate}${min}`;
+  }).join('\n');
+}
 
 export function SettingsDataPanel({
   loading,
@@ -16,15 +43,24 @@ export function SettingsDataPanel({
   saveOk,
   saving,
   defaultStartDate,
+  defaultMarketId,
+  marketRulesOptions,
   assumedLatestCompletedDate,
   simulationResultsMaxStaleEnvs,
   onDefaultStartDateChange,
+  onDefaultMarketIdChange,
   onAssumedLatestCompletedDateChange,
   onSimulationResultsMaxStaleEnvsChange,
   onSave,
   onReload,
 }) {
   const location = useLocation();
+
+  const selectedFeesText = useMemo(() => {
+    const mid = String(defaultMarketId || '').trim();
+    const row = (marketRulesOptions || []).find((o) => String(o.value) === mid);
+    return formatFeeComponents(row?.fee_components);
+  }, [defaultMarketId, marketRulesOptions]);
 
   useEffect(() => {
     if (loading) return undefined;
@@ -53,6 +89,27 @@ export function SettingsDataPanel({
             建议将您的数据区间配置成和数据库一致的区间。如果您是使用演示数据，那么默认起点是2023年1月1日，截止日期（假定最新已经完结的交易日）是2025年12月31日。
           </div>
         </Message>
+      </Section>
+
+      <Section className="settings-data__fields" gap="md">
+        <Heading level="h3" gap="none">市场规则</Heading>
+        <UiSelect
+          label="默认市场规则"
+          value={defaultMarketId || 'china_a_stock'}
+          onChange={(e) => onDefaultMarketIdChange(e.target.value)}
+          options={marketRulesOptions}
+          required
+          displayEmpty={false}
+          hint="策略未单独指定 market_id 时使用；费率 / 涨跌停 / T+N 等均由此规则包提供。"
+        />
+        <UiTextArea
+          label="当前规则费用（只读）"
+          value={selectedFeesText}
+          onChange={() => {}}
+          rows={4}
+          disabled
+          hint="费用只在 market_rules 的 costs.fee_components 管理；这里只展示，策略 settings 不再配置费率。"
+        />
       </Section>
 
       <Section className="settings-data__fields" gap="md">

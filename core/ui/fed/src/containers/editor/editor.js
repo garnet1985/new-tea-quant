@@ -7,7 +7,6 @@ import {
   DividerField,
   FieldCollectionField,
   FieldGroupField,
-  FeesOverrideField,
   InputField,
   SectionField,
   SelectField,
@@ -61,10 +60,6 @@ function renderNode(node, value, onChange, errors, emitChangeMeta, context) {
         context={context}
       />
     );
-  }
-
-  if (node.type === 'feesOverride') {
-    return <FeesOverrideField field={node} value={value} onChange={onChange} errors={errors} emitChangeMeta={emitChangeMeta} />;
   }
 
   if (node.type === 'switch') {

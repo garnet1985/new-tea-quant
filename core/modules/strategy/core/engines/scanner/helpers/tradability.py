@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
 from core.modules.strategy.core.engines.shared.data_class.opportunity import Opportunity
 
@@ -19,7 +19,7 @@ ENTER_AT_LIMIT_KEY = "enter_at_limit"
 def annotate_enter_at_limit(
     opportunity: Opportunity,
     *,
-    market_profile: str,
+    market_id: str,
     klines: List[Dict[str, Any]],
     scan_date: Optional[str] = None,
 ) -> None:
@@ -48,10 +48,11 @@ def annotate_enter_at_limit(
     if prev is None or prev == 0:
         return
 
-    profile = str(market_profile or "").strip() or "china_a_stock"
     try:
-        rules = MarketRulesProxy.for_market(profile)
-        at_up = bool(rules.is_at_limit_up(ref, prev, entity_id))
+        rules = MarketRules.mount(MarketRules.resolve_market_id(market_id))
+        at_up = bool(
+            rules.is_at_limit_up(ref, prev, entity_id, as_of_date=day)
+        )
     except Exception:
         at_up = False
 

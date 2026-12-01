@@ -34,7 +34,7 @@
 **配置加载与发现：**
 
 - `load_core_config` 委托 `DiscoveryManager.load_overridable_config("", name)`，缺文件返回空 dict；`load_database_config` 合并 `database/common` + `database/{type}` + userspace + `DB_*` env；`load_data_config` 及访问器读合并后的 `data.json` 字段。
-- `discover_configs(domain)` 取 core ∪ userspace 下 id 并集排序；`load_overridable_config` 默认 `ConfigManager.load_with_defaults`，可注入自定义 `merge_fn`（如 `merge_market_profile_dicts` 做市场 profile 规则深度合并）。
+- `discover_configs(domain)` 取 core ∪ userspace 下 id 并集排序；`load_overridable_config` 默认 `ConfigManager.load_with_defaults`，可注入自定义 `merge_fn`（如 `merge_market_rules_dicts` 做市场规则深度合并）。
 - 配置缺失按"可选 / 强依赖"分级处理（见下文 DEC-03）。
 
 **测试策略：** `__test__/test_api.py` 做公开 Facade / contracts 契约 smoke（`force_run`）；`core/__test__/` 测内部 Manager 行为。

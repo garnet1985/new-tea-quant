@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.contracts import (
     AssumptionTemplate,
     KNOWN_SAMPLING_STRATEGIES,
@@ -90,18 +90,21 @@ class StrategySettingsOptions:
 
     @classmethod
     def items_market_rules(cls) -> List[Dict[str, Any]]:
-        """根级 ``market_profile`` 可选值。"""
+        """根级 ``market_id`` 可选值。"""
         out: List[Dict[str, Any]] = []
-        for pid in MarketRulesProxy.available_ids():
+        for pid in MarketRules.available_ids():
             try:
-                polarity = MarketRulesProxy.for_market(pid).pnl_polarity()
+                rules = MarketRules.for_market(pid)
+                color = rules.pnl_color_rule()
+                fee_components = rules.fee_components()
             except Exception:
-                polarity = "cn" if pid == "china_a_stock" else "intl"
+                continue
             out.append(
                 {
                     "value": pid,
                     "label": MARKET_RULES_LABELS.get(pid, pid),
-                    "pnl_polarity": polarity,
+                    "pnl_color_rule": color,
+                    "fee_components": fee_components,
                 }
             )
         return out

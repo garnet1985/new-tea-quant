@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.decision_maker.broker import DecisionBroker
 from core.modules.strategy.core.engines.decision_maker.engine import (
     PHASE_CONFIRMING,
@@ -68,12 +68,6 @@ def _settings(
             },
             "output": {"save_trades": True, "save_equity_curve": True},
         },
-        "fees": {
-            "commission_rate": 0.0,
-            "min_commission": 0.0,
-            "stamp_duty_rate": 0.0,
-            "transfer_fee_rate": 0.0,
-        },
         "goal": {
             "take_profit": {
                 "stages": [{"ratio": 0.1, "name": "win10%", "close_invest": True}]
@@ -96,9 +90,9 @@ def _settings(
 
 def _allocation(**kwargs) -> AllocationStrategy:
     settings = _settings(**kwargs)
+    MarketRules.mount("china_a_stock")
     return AllocationStrategy.create(
         settings=settings,
-        market_rules=MarketRulesProxy.for_market("china_a_stock"),
         fee_calculator=FeeCalculator(
             commission_rate=0.0,
             min_commission=0.0,
@@ -191,7 +185,7 @@ def _engine(
         load_close=load_close if load_close is not None else (lambda *a, **k: 11.0),
         load_open_dates=lambda *a, **k: list(open_dates or []),
         load_hfq_closes=lambda *a, **k: {},
-        load_shibor_overnight=lambda *a, **k: {},
+        load_risk_free_overnight=lambda *a, **k: {},
     )
 
 

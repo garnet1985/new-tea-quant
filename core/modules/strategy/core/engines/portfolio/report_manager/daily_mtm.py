@@ -22,7 +22,6 @@ from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
 logger = logging.getLogger(__name__)
 
 _BATCH_SIZE = 15
-_CALENDAR_MARKET = "SSE"
 
 LoadOpenDates = Callable[[str, str], Sequence[str]]
 LoadHfqCloses = Callable[[str, str, str], Dict[str, float]]
@@ -42,21 +41,36 @@ def mark_portfolio_equity(
     *,
     start_date: str = "",
     end_date: str = "",
-    market_profile: str = "",
+    market_id: str = "",
     load_open_dates: Optional[LoadOpenDates] = None,
     load_hfq_closes: Optional[LoadHfqCloses] = None,
     batch_size: int = _BATCH_SIZE,
 ) -> PortfolioSimResult:
     """用日频盯市曲线替换 ``sim.equity_curve``。日历/K 线失败则原样返回。"""
-    _ = market_profile
     if sim is None or getattr(sim, "equity_marked_to_market", False):
         return sim
+    if load_open_dates is None:
+        try:
+            from core.modules.market_rules import MarketRules
+
+            calendar = MarketRules.resolve_calendar_market_id(market_id)
+        except Exception:
+            logger.warning(
+                "盯市无法解析日历市场（market_id=%r），保留成本曲线",
+                market_id,
+                exc_info=True,
+            )
+            return sim
+
+        def load_open_dates(start: str, end: str, *, _cal: str = calendar) -> List[str]:
+            return _default_load_open_dates(start, end, market=_cal)
+
     try:
         points = build_daily_equity(
             sim,
             start_date=start_date,
             end_date=end_date,
-            load_open_dates=load_open_dates or _default_load_open_dates,
+            load_open_dates=load_open_dates,
             load_hfq_closes=load_hfq_closes or _default_load_hfq_closes,
             batch_size=batch_size,
         )
@@ -347,15 +361,19 @@ def _positive_float(value: Any) -> Optional[float]:
     return out
 
 
-def _default_load_open_dates(start: str, end: str) -> List[str]:
+def _default_load_open_dates(start: str, end: str, *, market: str) -> List[str]:
+    cal = str(market or "").strip()
+    if not cal:
+        logger.warning("盯市读交易日历缺少 market %s..%s", start, end)
+        return []
     try:
         from core.modules.data_manager import DataManager
 
         rows = DataManager().service.calendar.load_open_dates(
-            start, end, market=_CALENDAR_MARKET
+            start, end, market=cal
         )
     except Exception:
-        logger.warning("盯市读交易日历失败 %s..%s", start, end, exc_info=True)
+        logger.warning("盯市读交易日历失败 %s..%s market=%s", start, end, cal, exc_info=True)
         return []
     return [_norm_date(d) for d in (rows or []) if _norm_date(d)]
 

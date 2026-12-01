@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.decision_maker.broker import DecisionBroker
 from core.modules.strategy.core.engines.decision_maker.data_class import (
     AdvanceResult,
@@ -120,13 +120,13 @@ class DecisionEngine:
         strategy_key: str = "",
         version_id: str = "",
         enum_output_dir: str = "",
-        market_profile: str = "",
+        market_id: str = "",
         name_lookup: Optional[NameLookup] = None,
         load_bars: Optional[LoadBars] = None,
         load_close: Optional[LoadClose] = None,
         load_open_dates: Optional[ReportLoader] = None,
         load_hfq_closes: Optional[ReportLoader] = None,
-        load_shibor_overnight: Optional[ReportLoader] = None,
+        load_risk_free_overnight: Optional[ReportLoader] = None,
     ) -> None:
         self.store = store
         self.dm_id = str(dm_id)
@@ -140,13 +140,13 @@ class DecisionEngine:
         self.strategy_key = str(strategy_key or "").strip()
         self.version_id = str(version_id or "").strip()
         self.enum_output_dir = str(enum_output_dir or "").strip()
-        self.market_profile = str(market_profile or "").strip() or "china_a_stock"
+        self.market_id = MarketRules.resolve_market_id(market_id)
         self._name_lookup = name_lookup or _default_name
         self._load_bars = load_bars or default_load_bars
         self._load_close = load_close
         self._load_open_dates = load_open_dates
         self._load_hfq_closes = load_hfq_closes
-        self._load_shibor_overnight = load_shibor_overnight
+        self._load_risk_free_overnight = load_risk_free_overnight
         self.account = Account(
             initial_cash=float(settings.portfolio.initial_capital),
             cash=float(settings.portfolio.initial_capital),
@@ -194,7 +194,7 @@ class DecisionEngine:
             strategy_key=bundle["strategy_key"],
             version_id=bundle["version_id"],
             enum_output_dir=bundle["enum_output_dir"],
-            market_profile=bundle["market_profile"],
+            market_id=bundle["market_id"],
             name_lookup=name_lookup,
             load_bars=load_bars,
             load_close=load_close,
@@ -211,7 +211,7 @@ class DecisionEngine:
             enum_output_dir=engine.enum_output_dir,
             start_date=engine.timeline.start_date,
             end_date=engine.timeline.end_date,
-            market_profile=engine.market_profile,
+            market_id=engine.market_id,
         )
         engine._walk_to_next_decision(after_date="", include_sells_on_after=False)
         engine.save()
@@ -358,13 +358,13 @@ class DecisionEngine:
             start_date=enum_store.start_date,
             end_date=enum_store.end_date,
         )
-        market = (
-            str(enum_store.runtime.market_profile or "").strip() or "china_a_stock"
+        market = MarketRules.resolve_market_id(
+            str(enum_store.runtime.market_id or "").strip()
         )
-        fees = FeeCalculator.from_fees(settings)
+        MarketRules.mount(market)
+        fees = FeeCalculator.from_mounted_market_rules()
         allocation = AllocationStrategy.create(
             settings=settings,
-            market_rules=MarketRulesProxy.for_market(market),
             fee_calculator=fees,
         )
         strategy_key = str(getattr(info, "key", "") or key_or_id).strip()
@@ -383,7 +383,7 @@ class DecisionEngine:
             "version_id": vid,
             "version_dir": version_dir,
             "enum_output_dir": str(enum_store.output_dir),
-            "market_profile": market,
+            "market_id": market,
         }
 
     # ------------------------------------------------------------------ 存档
@@ -822,8 +822,8 @@ class DecisionEngine:
             extra["load_open_dates"] = self._load_open_dates
         if self._load_hfq_closes is not None and "load_hfq_closes" not in extra:
             extra["load_hfq_closes"] = self._load_hfq_closes
-        if self._load_shibor_overnight is not None and "load_shibor_overnight" not in extra:
-            extra["load_shibor_overnight"] = self._load_shibor_overnight
+        if self._load_risk_free_overnight is not None and "load_risk_free_overnight" not in extra:
+            extra["load_risk_free_overnight"] = self._load_risk_free_overnight
         return finalize_decision_report(
             self.store.session_dir(self.dm_id),
             self.sim_result(),
@@ -831,7 +831,7 @@ class DecisionEngine:
             start_date=self.timeline.start_date,
             end_date=self.timeline.end_date,
             strategy_key=self.strategy_key,
-            market_profile=self.market_profile,
+            market_id=self.market_id,
             **extra,
         )
 
@@ -1214,7 +1214,12 @@ def _default_load_open_dates(start: str, end: str) -> List[str]:
         cal = getattr(getattr(dm, "service", None), "calendar", None)
         if cal is None or not callable(getattr(cal, "load_open_dates", None)):
             return []
-        return list(cal.load_open_dates(start, end, market="SSE") or [])
+        try:
+            market = MarketRules.resolve_calendar_market_id()
+        except Exception:
+            logger.debug("无法解析日历市场，跳过开市日加载", exc_info=True)
+            return []
+        return list(cal.load_open_dates(start, end, market=market) or [])
     except Exception as exc:
         logger.debug("交易日历加载失败 %s–%s: %s", start, end, exc)
         return []

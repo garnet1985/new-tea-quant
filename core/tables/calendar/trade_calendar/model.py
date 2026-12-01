@@ -1,5 +1,8 @@
 """
 sys_data_trade_calendar 表 Model
+
+``DEFAULT_MARKET`` 仅作表层缺省（A 股 pack / 直调 Model）；业务查询请经
+CalendarService，由 ``MarketRules.resolve_calendar_market_id`` 解析日历键。
 """
 from typing import Any, Dict, List, Optional
 
@@ -11,7 +14,7 @@ DEFAULT_MARKET = "SSE"
 
 
 class TradeCalendarModel(DbBaseModel):
-    """A 股交易日历 Model"""
+    """交易日历 Model（多 market 主键）。"""
 
     def __init__(self, db=None):
         super().__init__(_schema["name"], db)

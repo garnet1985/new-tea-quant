@@ -9,13 +9,19 @@
 
 **范围：股票类 only（A / 港 / 美）。** 期货、期权、基金等合约/产品类 **另轨，不揉进本轮 MP。**
 
-**在改 MP 代码前**（详见 [market_rules_research/README.md](./market_rules_research/README.md)）：
+**规则调研（A/B/C）已完成草稿**（详见 [market_rules_research/README.md](./market_rules_research/README.md)）：
 
-1. **收集** 股票三市规则 → 分文档（Phase A 初稿已有）  
-2. **抽取股票共性** → 配置维度（Phase B → `COMMON_RULES.md`）  
-3. **再决定** 股票 market_profile 怎么改（Phase C → `MP_DESIGN.md`）
+1. **收集** 股票三市规则 → Phase A 文档  
+2. **抽取股票共性** → [COMMON_RULES.md](./market_rules_research/COMMON_RULES.md) + [examples/](./market_rules_research/examples/)  
+3. **MP 怎么改** → [MP_DESIGN.md](./market_rules_research/MP_DESIGN.md)
 
-未完成 A+B 前，不落地第 1/2 层实现。
+**Wave 1–3 + 硬切收口完成：** [`modules.market_rules`](../../core/modules/market_rules/) 取代并删除 `market_profile`；strategy / BFF 走 `MarketRules.mount` + `current()` / `resolve_*`。  
+**规则消费：** 费率 / 年化天数 / RF 键 / 日历键 / 盈亏色均问 MR；生产路径禁止偷 `china_a_stock`/`SSE`/`252`/`macro.shibor` 静默默认。  
+**日历读路径：** CalendarService / trade.calendar / Timeline / agent `trading_calendar` 空 market → `MarketRules.resolve_calendar_market_id()`（表列 default=SSE 仅 A 股 pack 入库）。  
+**手数 Layer-2 起步：** `instrument_maps.lot`（overrides + `source=data`→`stock.list.board_lot`）；港股 JSON 已挂；pack 填 `board_lot` 后逐票生效，未填回退 default 100。  
+**内置目录：** `china_a_stock`（默认）/ `hong_kong` / `japan_stock` / `korea_stock` / `us_stock` / `australia_stock` / `uk_stock` / `germany_stock`；userspace 可覆盖或新增。  
+**UI：** 策略页无市场规则与费用编辑；系统「设置 → 数据范围」选 `default_market_id` + 只读 `fee_components`。  
+**合并 SSOT：** PC `merge_market_rules_dicts` 委托 `market_rules.core.merge`。
 ## 四层改造
 
 | 层 | 内容 | 和前后层的差别 |
@@ -77,38 +83,41 @@
 | API 能力 | A 股 | 美股 | 港股 | 说明 |
 |----------|:----:|:----:|:----:|------|
 | 涨跌幅 / 涨跌停价 / 贴板判断 | ✅ | ✅（ratio=0 关闭） | ✅（关闭） | 美/港用「无涨跌停」覆写即可 |
-| 手数 min/step、按票 matching | ✅ | ✅（1 股） | △ | 港股真实是**每股不同 board lot**，现 stub 写死 100，不够 |
+| 手数 min/step、按票 matching | ✅ | ✅（1 股） | △ | 港已接 `instrument_maps.lot`；缺 `board_lot` 数据时仍回退 100 |
 | 卖出零股一次清完 | ✅ | ✅ | △ | 同上，依赖 lot 解析 |
-| T+N / `is_allowed_to_sell` | ✅ T+1 | △ stub=T+0 | △ stub=T+0 | 现金股常见美 T+1、港 T+2；stub 偏「回测当日可卖」需产品定 |
-| `pnl_polarity` | ✅ cn | ✅ intl | ✅ intl | UI |
+| 卖出限制 / `is_allowed_to_sell` | ✅ T+1 | △ stub 当日可卖 | △ stub 当日可卖 | 应对齐 `sell_restriction_t_plus`（非交收） |
+| `pnl_color_rule` | △ 现 `pnl_polarity` cn | △ intl | △ intl | 迁 `red_up` / `green_up` |
 
-### B. 第一步必补（硬编码在 strategy/BE，挡住切 profile）
+### B. 第 1 层必补（抽取；详见 [MP_DESIGN.md](./market_rules_research/MP_DESIGN.md)）
 
-| 缺失 API（建议名，可改） | A 股 | 美股 | 港股 | 现状 |
-|--------------------------|:----:|:----:|:----:|------|
-| `calendar_market_id()` | SSE | NYSE/NASDAQ 日历源 | HKEX | 调用方写死 `SSE` |
-| `fee_defaults()` / fee schema | 佣金+最低+印花税卖出+过户 | 佣金 / SEC 等（无 A 股印花税） | 佣金+印花税+交易费等 | `FeeCalculator` A 股默认 |
-| `risk_free_key()` | SHIBOR | SOFR/T-bill 等 | HIBOR 等 | 写死 SHIBOR |
-| `trading_days_per_year()` | 242～252 | ~252 | ~247 | 写死 `252` |
-| `known_risk_tags()` | `st` / `star_st` | 空或另套 | 空或另套 | risk_control 写死 ST |
-| 引擎勿偷默认 `china_a_stock` 分支 | ✅ | ✅ | ✅ | 多处 fallback |
+| API | A | 美 | 港 | 配置 |
+|-----|---|----|----|------|
+| `calendar_market_id()` | SSE | NYSE | HKEX | `meta.calendar` |
+| `fee_components()` / fee schema | 佣金+卖印花税… | 可配佣金/SEC | 双边印花税+… | `costs.fee_components` |
+| `risk_free_key()` | SHIBOR | SOFR… | HIBOR… | `meta.risk_free_key` |
+| `trading_days_per_year()` | ~242 | ~252 | ~247 | meta |
+| `known_risk_tags()` | st / star_st / … | halt 等或空 | halt 等或空 | `risk_tags[].id` |
+| `pnl_color_rule()` | red_up | green_up | green_up | meta |
+| 卖出限制语义澄清 | 1 | 0 | 0 | `trading.sell_restriction_t_plus` |
+| 引擎勿偷默认 `china_a_stock` | ✅ | ✅ | ✅ | — |
 
-日线成交（`next_open` 等）三市可先共用；**第一步不扩 fill API**。
+日线成交三市可先共用；**第 1 层不扩 fill API**。Settings 迁 `boards` + `risk_tags`（A 零回归）。
 
-### C. 第二步候选（权益日线「跑得可信」时再按探针扩）
+### C. 第 2 层扩展（港/美日线可信；MP_DESIGN §第 2 层）
 
-| 缺失 / 不足 API | A 股 | 美股 | 港股 | 为何可能需要 |
-|-----------------|:----:|:----:|:----:|-------------|
-| `currency()` | CNY | USD | HKD | 费用地板、报表单位、多市场组合前置 |
-| `tick_size(price)` / 价位表 | 通常 0.01 | 通常 0.01 | **按价格带跳档** | 港股申报价；影响限价/涨跌停价取整 |
-| 每股 board lot 解析（数据驱动） | 前缀规则够用 | 1 股 | **每票不同手数** | 现 lot matching 不够表达港股 |
-| `short_selling_allowed` / 持仓方向 | 融券受限，现偏多头 | 常允许 | 常允许 | 不做空则美/港策略空间被砍 |
-| 停牌 / 不可交易状态 | 有 ST 等，停牌多在数据层 | halt | halt/停牌 | 可交易性门闸；可与 risk tags 合流 |
-| 涨跌停可否成交（策略里已有开关） | 重要 | — | — | 宜升到 MP 默认 + 策略可覆写 |
-| 交收 T+N 与「日历日 vs 交易日」语义 | 交易日 | 定准 T+1 | 定准 T+2 | stub 与真实制度对齐 |
-| 最低成交金额 / 申报约束 | 少用 | 少用 | 偶发 | 低优先级 |
+| API | A | 美 | 港 | 配置 |
+|-----|---|----|----|------|
+| `currency()` | CNY | USD | HKD | meta |
+| `allow_short()` | false | true | true | trading |
+| 每股 lot / `instrument_maps` | rules_only | 可选 | **data 必须** | instrument_maps.lot |
+| `tick_size(price)` / `table_id` | size 0.01 | size 0.01 | **hk_spread** | tick rule |
+| 贴板开平默认 | 要 | — | — | amplitude 门闸字段 |
+| `is_tradable` / halt | 停牌 | halt | 停牌 | risk_tags + tradable |
+| IPO 无涨跌停窗口 | 要 | — | — | ipo_no_limit + data_period |
+| 可选交收说明 | — | T+1 | T+2 | settlement_t_plus（不驱动卖出） |
+| `min_notional` | 少用 | 少用 | 偶发 | 低优先 |
 
-不做开放式「全世界规则」；用 1～2 个美/港日线回测当探针，上表有痛再实现。
+杠杆/保证金仍为候选，不升格本层必做。
 
 ### D. 期权 / 期货？（目标先放入、实现另轨）
 
@@ -129,22 +138,28 @@
 
 ---
 
-## 第一步 Todo
+## 第 1 层 Todo（代码；API 已由 MP_DESIGN 定稿）
 
-- [ ] **定第一步可交易性 API**（上表 B）：日历、费用、RF/年化、风险标签  
-- [ ] **填齐 profile**：`china_a_stock` 零回归；`us_stock` / `hong_kong` 补全 B  
-- [ ] **改 strategy / BE 调用方**：去 SSE / 印花税默认 / SHIBOR·252 / ST whitelist 硬编码  
-- [ ] **A 股日线零回归**；切 us/hk 时规则路径正确（可无真实行情）
+- [x] **定第 1 层可交易性 API**（上表 B + MP_DESIGN）  
+- [x] **填齐 profile settings**（现 JSON 形状：meta/trading/amplitude_limit/lot_size/costs/risk_tags；内置多市场）  
+- [x] **改 strategy / BE 调用方**：去 SSE / 印花税默认 / SHIBOR·252 等偷默认  
+- [x] **规则路径可切 market_id**（A 股行为对齐；港美等可无真实行情）
 
-## 验收（第一步）
+## 验收（第 1 层）
 
 1. A 股日线行为与改前一致。  
-2. 只切 `market_profile`，日历 id / 费用 / RF / 风险标签跟随，无市场 if。
+2. 只切 `market_id`，日历 id / 费用 / RF / 风险标签 / pnl_color_rule 跟随，无市场 if。
 
-## 第二步 Todo（第一步后）
+## 第 2 层 Todo（第 1 层后）
 
-- [ ] 按美/港日线探针，按需实现上表 C（currency、tick、board lot、做空、停牌、T+N 对齐等）  
-- 期权期货不进本步。
+- [x] `currency` / `allow_short`（已在 MarketRuleset）  
+- [x] `instrument_maps.lot` API + 港 JSON / demo overrides；`stock.list.board_lot` 列（nullable）  
+- [x] `tick_size` / 价位带；`is_tradable` + `demo_periods`；IPO `as_of_date` 关幅度；`min_notional`；日股 `absolute_bands`  
+- [x] 引擎日线消费 L2：Investment 开平仓 `is_tradable` + `as_of_date` 贴板 + tick 取整；贴板默认 settings 覆盖 MR；allocation `min_notional`；scanner/deferred_exit 跟 `as_of`  
+- [x] 默认 `period_provider`：IPO 由 `list_date`+开市日推导；halt 读 `sys_data_stock_halt_periods`（userspace `demo_periods` 可叠加）  
+- [x] 真实 `stock.halt_periods` 表/契约接入默认 provider（爬取/填表另轨）  
+- 期权期货不进本步。  
+- **第 3 层（亚日）另开。**
 
 ---
 
@@ -162,7 +177,7 @@
 
 - MP 或 Calendar 侧提供 session 模板（开收盘、午休；半日市）。
 - 由 session + bar 周期（1m/5m…）生成 **tick 点列**；开市日列表仍走现有 `load_open_dates`。
-- 关键：`calendar_service.py`、`market_profile` session 面、`Timeline.from_calendar_window` 旁增 `from_session_bars`（或等价）。
+- 关键：`calendar_service.py`、`market_id` session 面、`Timeline.from_calendar_window` 旁增 `from_session_bars`（或等价）。
 
 **2) BE Timeline 循环**
 
@@ -232,7 +247,7 @@
 ```text
 userspace  Provider/Handler/mapping  →  写入 sys_* / cust_*
 core       tables + DataManager + data_contract loader  →  策略 issue(key)
-market_profile  只管交易规则，不负责拉行情
+market_id  只管交易规则，不负责拉行情
 ```
 
 每个市场 = 一个 **userspace data pack**（handlers + 填哪些表 + 可选 config），不是改 core 内置一套美股 SDK。
@@ -258,9 +273,9 @@ market_profile  只管交易规则，不负责拉行情
 ## 参考路径
 
 
-- `core/modules/market_profile/`
-- `core/modules/market_profile/core/base/market_base_rules.py`
-- `core/modules/market_profile/core/services/matching_service.py`（仅 ID matching，非撮合）
+- `core/modules/market_rules/`
+- `core/modules/market_rules/core/market_ruleset.py`
+- `core/modules/market_rules/markets/*.json`
 - `core/modules/strategy/.../investment/investment.py`（现成交逻辑）
 - `core/modules/backtest_engine/core/timeline/timeline.py`
 - `core/tables/stock/stock_klines/schema.py`

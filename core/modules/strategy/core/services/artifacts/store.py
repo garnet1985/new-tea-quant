@@ -137,7 +137,7 @@ class ArtifactRuntime:
 
     strategy_key: str = ""
     strategy_path: str = ""
-    market_profile: str = ""
+    market_id: str = ""
     settings_snapshot: _SettingsView = field(default_factory=_SettingsView)
 
 
@@ -352,7 +352,7 @@ class ArtifactStore:
         end_date: str = "",
         strategy_key: str = "",
         strategy_path: str = "",
-        market_profile: str = "",
+        market_id: str = "",
         effective_settings: Optional[Dict[str, Any]] = None,
     ) -> "ArtifactStore":
         """测试用：不读盘，填 identity。"""
@@ -364,7 +364,7 @@ class ArtifactStore:
         store.runtime = ArtifactRuntime(
             strategy_key=key,
             strategy_path=str(strategy_path or key).strip(),
-            market_profile=str(market_profile or "").strip(),
+            market_id=str(market_id or "").strip(),
             settings_snapshot=_SettingsView(
                 effective_settings=dict(effective_settings or {}),
             ),
@@ -742,7 +742,7 @@ class ArtifactStore:
         self.runtime = ArtifactRuntime(
             strategy_key=key,
             strategy_path=str(raw.get("strategy_path") or key).strip(),
-            market_profile=str(raw.get("market_profile") or "").strip(),
+            market_id=str(raw.get("market_id") or "").strip(),
             settings_snapshot=_SettingsView(
                 effective_settings=effective,
             ),

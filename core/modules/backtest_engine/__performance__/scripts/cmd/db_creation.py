@@ -115,6 +115,7 @@ def _seed_tables(dm, *, meta: Dict[str, Any]) -> Dict[str, int]:
     prog.finish()
     counts["sys_data_stock_klines"] = n_kline
     counts["sys_data_stock_st_periods"] = 0  # skipped; empty table is fine
+    counts["sys_data_stock_halt_periods"] = 0  # skipped; empty table is fine
     return counts
 
 

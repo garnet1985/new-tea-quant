@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import {
   applyStrategySettingsToUserspace,
   downloadStrategyPackage,
-  fetchMarketProfileOptions,
   fetchStrategySettings,
   fetchStrategySettingsCurrent,
   fetchStrategyVersionDetail,
@@ -149,9 +148,6 @@ export function useStrategyDesignWorkbench() {
   const [appliedSettings, setAppliedSettings] = useState(() => buildMergeBaseSettings());
   const [selectedConfigVersion, setSelectedConfigVersion] = useState('');
   const [appliedVersionId, setAppliedVersionId] = useState('');
-  const [marketProfileOptions, setMarketProfileOptions] = useState([]);
-  const [marketProfileOptionsError, setMarketProfileOptionsError] = useState('');
-
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingVersionId, setPendingVersionId] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -221,27 +217,6 @@ export function useStrategyDesignWorkbench() {
   const adoptPersistedRev = useCallback((settingsRev, draft = draftSettingsRef.current) => {
     loadedRevRef.current = String(settingsRev || '');
     loadedSettingsRef.current = persistComparable(draft);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchMarketProfileOptions()
-      .then((rows) => {
-        if (!cancelled) {
-          setMarketProfileOptions(Array.isArray(rows) ? rows : []);
-          setMarketProfileOptionsError('');
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setMarketProfileOptions([]);
-          setMarketProfileOptionsError(err?.message || '市场配置选项加载失败');
-          logClientError('design.marketProfileOptions', err);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
@@ -474,12 +449,6 @@ export function useStrategyDesignWorkbench() {
     if (!applied) return 'settings文件';
     return applied;
   }, [appliedVersionId]);
-
-  const marketProfileLabel = useMemo(() => {
-    const mp = draftSettings?.market_profile || initialSettings?.market_profile || '';
-    const row = marketProfileOptions.find((o) => o.value === mp);
-    return row?.label || mp || '—';
-  }, [draftSettings, initialSettings, marketProfileOptions]);
 
   const getDraftSettingsForSubmit = useCallback(
     () => stripRuntimeStrategySettings(deepClone(draftSettings)),
@@ -927,8 +896,6 @@ export function useStrategyDesignWorkbench() {
     strategyKey,
     strategyDescription,
     strategyEntryConditions,
-    marketProfileLabel,
-    marketProfileOptionsError,
     isEnabled: Boolean(draftSettings?.is_enabled ?? initialSettings?.is_enabled),
     enabledToggling,
     handleSetEnabled,

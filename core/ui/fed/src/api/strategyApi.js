@@ -892,13 +892,18 @@ export async function fetchSkipInvestmentWhenOptions() {
 }
 
 /**
- * SWB：市场规则 profile（根级 `market_profile`）
+ * 市场规则可选 id（系统默认 / 策略 settings.market_id）
  * @returns {Promise<StrategySettingOption[]>}
  */
-export async function fetchMarketProfileOptions() {
+export async function fetchMarketRulesOptions() {
   const json = await request.getJson(API_SETTINGS_MARKET_RULES);
   const items = json?.message?.items ?? [];
-  return items.map((row) => ({ value: row.value, label: row.label }));
+  return items.map((row) => ({
+    value: row.value,
+    label: row.label,
+    pnl_color_rule: row.pnl_color_rule || '',
+    fee_components: Array.isArray(row.fee_components) ? row.fee_components : [],
+  }));
 }
 
 const API_STRATEGY_PACKAGE_IMPORT = `${API_VERSION_PREFIX}/strategy/package/import`;

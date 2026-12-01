@@ -6,7 +6,7 @@ import pytest
 
 pytestmark = pytest.mark.force_run
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.portfolio.allocation_strategy import (
     AllocationStrategy,
 )
@@ -114,9 +114,9 @@ def _allocation(liquidity: LiquidityConfig) -> AllocationStrategy:
         }
     )
     settings.apply_defaults()
+    MarketRules.mount("china_a_stock")
     return AllocationStrategy.create(
         settings=settings,
-        market_rules=MarketRulesProxy.for_market("china_a_stock"),
         fee_calculator=FeeCalculator(
             commission_rate=0.0,
             min_commission=0.0,

@@ -1,0 +1,156 @@
+{
+  "market_id": "china_a_stock",
+  "meta": {
+    "name": "中国A股市场",
+    "description": "沪深京 A 股现货；涨跌停与整手按板块/ST 区分",
+    "location": "CN",
+    "currency": "CNY",
+    "calendar": "SSE",
+    "timezone": "Asia/Shanghai",
+    "pnl_color_rule": "red_up",
+    "trading_days_per_year": 242,
+    "risk_free_key": "macro.shibor"
+  },
+  "trading": {
+    "sell_restriction_t_plus": 1,
+    "settlement_t_plus": 1,
+    "allow_short": false,
+    "min_notional": 0
+  },
+  "amplitude_limit": {
+    "mode": "ratio",
+    "default_ratio": 0.1,
+    "price_round_decimals": 2,
+    "allow_enter_at_limit_up": false,
+    "allow_exit_at_limit_down": false,
+    "default_risk": {
+      "st": { "ratio": 0.05 },
+      "star_st": { "ratio": 0.05 }
+    },
+    "rules": [
+      {
+        "key": "ke_chuang_ban",
+        "description": "科创板：代码以 688 开头",
+        "matching": {
+          "description": "科创板 688xxx",
+          "id_pattern": "^688"
+        },
+        "ratio": 0.2
+      },
+      {
+        "key": "chuang_ye_ban",
+        "description": "创业板：代码以 300/301 开头",
+        "matching": {
+          "description": "创业板 300/301",
+          "id_pattern": "^(300|301)"
+        },
+        "ratio": 0.2
+      },
+      {
+        "key": "bei_jiao_suo",
+        "description": "北交所常见代码段",
+        "matching": {
+          "description": "北交所 43/83/87/88/92 开头",
+          "id_pattern": "^(43|83|87|88|92)"
+        },
+        "ratio": 0.3
+      }
+    ]
+  },
+  "lot_size": {
+    "default_min_lot": 100,
+    "default_lot_step": 100,
+    "rules": [
+      {
+        "key": "ke_chuang_ban",
+        "description": "科创板最小 200 股、1 股步进",
+        "matching": {
+          "description": "科创板 688xxx",
+          "id_pattern": "^688"
+        },
+        "min_lot": 200,
+        "lot_step": 1
+      },
+      {
+        "key": "bei_jiao_suo",
+        "description": "北交所整手（含 8 开头等）",
+        "matching": {
+          "description": "北交所 8/43/92 开头",
+          "id_pattern": "^(8|43|92)"
+        },
+        "min_lot": 100,
+        "lot_step": 1
+      }
+    ]
+  },
+  "tick": {
+    "size": 0.01
+  },
+  "instrument_maps": {
+    "lot": {
+      "description": "A 股以板块 rules 为主",
+      "source": "rules_only"
+    }
+  },
+  "costs": {
+    "fee_components": [
+      {
+        "key": "commission",
+        "description": "券商佣金，买卖双边",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.00025,
+        "min_amount": 5,
+        "is_tax": false
+      },
+      {
+        "key": "stamp_duty",
+        "description": "印花税，仅卖出",
+        "side": "sell",
+        "charge": "dynamic",
+        "rate": 0.0005,
+        "is_tax": true
+      }
+    ]
+  },
+  "risk_tags": [
+    {
+      "id": "st",
+      "description": "风险警示股票"
+    },
+    {
+      "id": "star_st",
+      "description": "*ST 等严重警示"
+    },
+    {
+      "id": "ipo_no_limit",
+      "description": "科创/创业上市初期无涨跌停（list_date 起前 N 个开市日）",
+      "matching": {
+        "description": "时段：IPO 无涨跌停窗口",
+        "match_on": "data_period",
+        "data_key": "stock.ipo_no_limit_periods",
+        "id_pattern": "^(688|300|301)"
+      },
+      "window_open_days": 5,
+      "rules": [
+        { "type": "amplitude", "ratio": 0 }
+      ]
+    },
+    {
+      "id": "trading_halt",
+      "description": "停牌日不可交易（表 stock.halt_periods；可用 userspace demo_periods 叠加）",
+      "matching": {
+        "description": "时段：停牌",
+        "match_on": "data_period",
+        "data_key": "stock.halt_periods"
+      },
+      "rules": [
+        {
+          "type": "tradable",
+          "allow_enter": false,
+          "allow_exit": false
+        }
+      ]
+    }
+  ]
+}

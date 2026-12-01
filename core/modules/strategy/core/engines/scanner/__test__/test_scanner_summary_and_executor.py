@@ -66,7 +66,7 @@ def test_annotate_enter_at_limit_sets_metadata() -> None:
     ]
     annotate_enter_at_limit(
         opp,
-        market_profile="china_a_stock",
+        market_id="china_a_stock",
         klines=klines,
         scan_date="20240110",
     )

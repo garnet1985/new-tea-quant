@@ -17,6 +17,14 @@
     "allow_short": false,
     "min_notional": 0
   },
+  "session": {
+    "description": "A 股常规连续竞价（不含集合竞价细化；lab 8h 对齐 0930/1500）",
+    "timezone": "Asia/Shanghai",
+    "segments": [
+      { "start": "09:30", "end": "11:30" },
+      { "start": "13:00", "end": "15:00" }
+    ]
+  },
   "amplitude_limit": {
     "mode": "ratio",
     "default_ratio": 0.1,

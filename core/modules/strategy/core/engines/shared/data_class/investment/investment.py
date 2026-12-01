@@ -21,6 +21,10 @@ from core.modules.strategy.core.engines.shared.data_class.opportunity import (
     OpportunityMeta,
     StockInfo,
 )
+from core.modules.strategy.core.helpers.trade_date import (
+    trade_date_from_bar,
+    trade_date_of,
+)
 from core.modules.strategy.core.engines.shared.data_class.investment import (
     DEFAULT_TARGET_CHECK_ORDER,
     EnterState,
@@ -38,10 +42,15 @@ from core.modules.strategy.core.engines.shared.data_class.investment import (
     TargetCheckStep,
     TradeSide,
 )
+from core.modules.strategy.core.engines.shared.services.fill_matcher import (
+    DEFAULT_FILL_MATCHER,
+    DefaultFillMatcher,
+)
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
 
 if TYPE_CHECKING:
+    from core.modules.strategy.core.engines.shared.services.fill_matcher import FillMatcher
     from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
         StrategySettings,
     )
@@ -67,6 +76,7 @@ class Investment(Opportunity):
     open_dates: Tuple[str, ...] = field(default_factory=tuple)
     status_tags_provider: Any = None
     hook_runtime: Any = None
+    fill_matcher: Any = None  # None → DefaultFillMatcher；测试/策略可挂自定义
 
     _TARGET_CHECK_HANDLERS: ClassVar[Dict[TargetCheckStep, str]] = {
         TargetCheckStep.CHECK_STOP_LOSS: "_check_stop_loss",
@@ -814,15 +824,16 @@ class Investment(Opportunity):
             )
         return False
 
+    def _matcher(self) -> "FillMatcher":
+        return self.fill_matcher or DEFAULT_FILL_MATCHER
+
     def _should_defer_exit(self, as_of: str, bar: Dict[str, Any]) -> bool:
         """True when ``exit_price`` requires a later tick to fill (MVP: ``next_open`` only)."""
         _ = (as_of, bar)
         pending = self.pending_exit
-        # 已是贴板重试：不再按 next_open 延期逻辑处理
-        if pending is not None and str(pending.kind or "") == PendingExitKind.FILL_RETRY.value:
-            return False
+        kind = str(pending.kind or "") if pending is not None else None
         model = str(self.settings.simulation.exit_price or "close").strip().lower()
-        return model == "next_open"
+        return self._matcher().defer_exit(exit_price_model=model, pending_kind=kind)
 
     def _pending_exit_fill_model(self) -> str:
         """PENDING_TO_EXIT 成交价模型：next_open_defer → open；否则用配置的 exit_price。"""
@@ -884,15 +895,15 @@ class Investment(Opportunity):
 
     def _pending_wait_open_days(self, as_of: str) -> int:
         """自 trigger 次一开市日起，到 as_of（含）已经历的交易日数。"""
-        trigger = str(self.trigger_date or "").strip()
-        as_of = str(as_of or "").strip()
-        if not trigger or not as_of or as_of <= trigger:
+        trigger = trade_date_of(self.trigger_date)
+        day = trade_date_of(as_of)
+        if not trigger or not day or day <= trigger:
             return 0
-        dates = [str(d).strip() for d in (self.open_dates or ()) if str(d).strip()]
+        dates = [trade_date_of(d) for d in (self.open_dates or ()) if trade_date_of(d)]
         if not dates:
             # 无日历时：至少算 1 个可成交日（as_of > trigger）
             return 1
-        return sum(1 for d in dates if trigger < d <= as_of)
+        return sum(1 for d in dates if trigger < d <= day)
 
     def _pending_wait_exhausted(self, as_of: str) -> bool:
         if self.settings is None:
@@ -928,10 +939,7 @@ class Investment(Opportunity):
         return "pending_enter:max_entry_drift"
 
     def _touch_limit_hit(self, bar: Dict[str, Any]) -> bool:
-        limit = float(self.trigger_price or 0.0)
-        low = SafeBarValue.float(bar, "low")
-        high = SafeBarValue.float(bar, "high")
-        return low <= limit <= high
+        return DefaultFillMatcher.touch_limit_hit(bar, float(self.trigger_price or 0.0))
 
     def _stock_meta_dict(self) -> Dict[str, Any]:
         stock = self.stock
@@ -992,46 +1000,20 @@ class Investment(Opportunity):
         ``enter_price``: ``next_open`` | ``touch`` | ``open`` | ``close``。
         ``touch``：限价=``trigger_price``，当日 high/low 触及则成交。
         """
-        if use_raw and use_hfq:
-            raise ValueError("use_raw and use_hfq are mutually exclusive")
         if self.lifecycle != Lifecycle.PENDING_TO_ENTER:
             return None
-
-        trigger = str(self.trigger_date or "").strip()
-        as_of = str(as_of or "").strip()
-        if not trigger or not as_of:
-            return None
-
         model = str(self.settings.simulation.enter_price or "touch").strip().lower()
-        if model == "next_open":
-            if as_of <= trigger:
-                return None
-            price = SafeBarValue.price_for_model(
-                bar, "open", use_raw=use_raw, use_hfq=use_hfq
-            )
-        elif model == "touch":
-            if as_of <= trigger:
-                return None
-            if not self._touch_limit_hit(bar):
-                return None
-            if use_hfq:
-                price = float(self.trigger_price_hfq or 0.0)
-            elif use_raw:
-                # 无独立 raw trigger 时用同一限价
-                price = float(self.trigger_price or 0.0)
-            else:
-                price = float(self.trigger_price or 0.0)
-        elif model in {"close", "open"}:
-            if as_of != trigger:
-                return None
-            price = SafeBarValue.price_for_model(
-                bar, model, use_raw=use_raw, use_hfq=use_hfq
-            )
-        else:
-            raise ValueError(f"unsupported enter_price: {model!r}")
-
-        # 裸价 / 后复权成交层仍要求 > 0；qfq（含 0/负）一律可用
-        if (use_raw or use_hfq) and price <= 0:
+        price = self._matcher().quote_enter(
+            model=model,
+            as_of=str(as_of or "").strip(),
+            trigger_date=str(self.trigger_date or "").strip(),
+            bar=bar,
+            trigger_price=float(self.trigger_price or 0.0),
+            trigger_price_hfq=float(self.trigger_price_hfq or 0.0),
+            use_raw=use_raw,
+            use_hfq=use_hfq,
+        )
+        if price is None:
             return None
         if check_tradability and not use_raw and not use_hfq:
             if self._is_enter_blocked_by_halt(bar):
@@ -1198,21 +1180,12 @@ class Investment(Opportunity):
         check_tradability: bool = True,
     ) -> Optional[float]:
         """Exit fill price for this tick, or ``None`` if not ready / blocked."""
-        if use_raw and use_hfq:
-            raise ValueError("use_raw and use_hfq are mutually exclusive")
         if self.pending_exit is None:
             return None
         if self.lifecycle not in (Lifecycle.OPEN, Lifecycle.PENDING_TO_EXIT):
             return None
 
         pending = self.pending_exit
-        kind = str(pending.kind or "").strip().lower()
-        if kind == PendingExitKind.NEXT_OPEN_DEFER.value:
-            armed = str(pending.armed_as_of or "").strip()
-            day = str(as_of or "").strip()
-            if armed and day and day <= armed:
-                return None
-
         if price_model is not None:
             model = str(price_model).strip().lower()
         elif self.lifecycle == Lifecycle.PENDING_TO_EXIT:
@@ -1220,11 +1193,19 @@ class Investment(Opportunity):
         else:
             model = str(self.settings.simulation.exit_price or "close").strip().lower()
 
-        exit_price = SafeBarValue.price_for_model(
-            bar, model, use_raw=use_raw, use_hfq=use_hfq
+        defer_armed = None
+        if str(pending.kind or "").strip().lower() == PendingExitKind.NEXT_OPEN_DEFER.value:
+            defer_armed = str(pending.armed_as_of or "").strip() or None
+
+        exit_price = self._matcher().quote_exit(
+            model=model,
+            as_of=str(as_of or "").strip(),
+            bar=bar,
+            defer_armed_as_of=defer_armed,
+            use_raw=use_raw,
+            use_hfq=use_hfq,
         )
-        # 裸价 / 后复权成交层仍要求 > 0；qfq（含 0/负）一律可用
-        if (use_raw or use_hfq) and exit_price <= 0:
+        if exit_price is None:
             return None
         if check_tradability and not use_raw and not use_hfq:
             if self._is_exit_blocked_by_halt(bar):
@@ -1339,7 +1320,7 @@ class Investment(Opportunity):
         provider = self.status_tags_provider
         if provider is None:
             return ()
-        trade_date = str(bar.get("date") or "").strip()
+        trade_date = trade_date_from_bar(bar)
         entity_id = self._entity_id()
         if not trade_date or not entity_id:
             return ()
@@ -1349,7 +1330,7 @@ class Investment(Opportunity):
         return tuple(str(t) for t in tags)
 
     def _as_of_from_bar(self, bar: Dict[str, Any]) -> str:
-        return str((bar or {}).get("date") or "").strip()
+        return trade_date_from_bar(bar)
 
     def _eval_limit_up(
         self, price: float, bar: Dict[str, Any]
@@ -1499,17 +1480,18 @@ class Investment(Opportunity):
 
     @staticmethod
     def _open_days_inclusive(start_date: str, end_date: str, open_dates: Sequence[str]) -> int:
-        start = str(start_date).strip()
-        end = str(end_date).strip()
-        if not start or not end or not open_dates:
+        start = trade_date_of(start_date)
+        end = trade_date_of(end_date)
+        dates = [trade_date_of(d) for d in open_dates if trade_date_of(d)]
+        if not start or not end or not dates:
             return 0
         if start > end:
             return 0
-        start_idx = bisect_left(open_dates, start)
-        end_idx = bisect_left(open_dates, end)
-        if start_idx >= len(open_dates) or open_dates[start_idx] != start:
+        start_idx = bisect_left(dates, start)
+        end_idx = bisect_left(dates, end)
+        if start_idx >= len(dates) or dates[start_idx] != start:
             return 0
-        if end_idx >= len(open_dates) or open_dates[end_idx] != end:
+        if end_idx >= len(dates) or dates[end_idx] != end:
             return 0
         return end_idx - start_idx + 1
 
@@ -1530,8 +1512,8 @@ class Investment(Opportunity):
         if mode in (ExpirationMode.OPEN_DAY, ExpirationMode.TRADING_DAY):
             return cls._open_days_inclusive(entry_date, as_of, open_dates)
         try:
-            start_dt = datetime.strptime(str(entry_date).strip(), "%Y%m%d")
-            end_dt = datetime.strptime(str(as_of).strip(), "%Y%m%d")
+            start_dt = datetime.strptime(trade_date_of(entry_date), "%Y%m%d")
+            end_dt = datetime.strptime(trade_date_of(as_of), "%Y%m%d")
             return max((end_dt - start_dt).days, 0)
         except ValueError:
             return 0

@@ -32,6 +32,7 @@ class SYS_DATA_KEY:
     STOCK_KLINE_DAILY = "stock.kline.daily"     # 日K线（per_entity）
     STOCK_KLINE_WEEKLY = "stock.kline.weekly"   # 周K线（per_entity）
     STOCK_KLINE_MONTHLY = "stock.kline.monthly" # 月K线（per_entity）
+    STOCK_KLINE_8H = "stock.kline.8h"           # 8 小时 K（per_entity，亚日表）
     STOCK_FINANCE_QUARTERLY = "stock.finance.quarterly" # 季度财务数据（per_entity）
     STOCK_INDICATORS_DAILY = "stock.indicators.daily" # 日指标数据（per_entity）
     STOCK_ADJ_FACTOR_EVENTLOG = "stock.adj_factor.eventlog" # 复权因子（per_entity）

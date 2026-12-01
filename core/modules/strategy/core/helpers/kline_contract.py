@@ -28,7 +28,54 @@ def kline_data_key(term: str = "daily") -> str:
         return DATA_KEY.STOCK_KLINE_WEEKLY
     if t == "monthly":
         return DATA_KEY.STOCK_KLINE_MONTHLY
+    if t == "8h":
+        return DATA_KEY.STOCK_KLINE_8H
     return DATA_KEY.STOCK_KLINE_DAILY
+
+
+def kline_term_from_settings(settings: Any) -> str:
+    """从 settings 推断 K 线 term：优先 bar_interval，再看 data.base 后缀。"""
+    try:
+        interval = str(getattr(settings.simulation, "bar_interval", "") or "").strip().lower()
+    except Exception:
+        interval = ""
+    if interval in ("8h",):
+        return "8h"
+    if interval in ("1d", "d", "day", "daily", ""):
+        pass
+    else:
+        # 未知 interval：仍看 base
+        pass
+    try:
+        base = str(getattr(settings.data, "base_data_key", "") or "").strip().lower()
+    except Exception:
+        base = ""
+    if base.endswith(".8h"):
+        return "8h"
+    if base.endswith(".weekly"):
+        return "weekly"
+    if base.endswith(".monthly"):
+        return "monthly"
+    return "daily"
+
+
+def _bound_for_term(value: Optional[str], *, term: str, end: bool = False) -> str:
+    """日频投影到 ``YYYYMMDD``；``8h`` 保留戳（12 位）或日界扩到 0000/2359。"""
+    from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    t = str(term or "daily").strip().lower() or "daily"
+    if t == "8h":
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        if len(digits) >= 12:
+            return digits[:12]
+        day = trade_date_of(raw)
+        if not day:
+            return raw
+        return day + ("2359" if end else "0000")
+    return trade_date_of(raw) or raw
 
 
 def load_kline_rows(
@@ -44,11 +91,14 @@ def load_kline_rows(
     sid = str(stock_id or "").strip()
     if not sid:
         return []
-    runtime: Dict[str, Any] = {"entity_ids": [sid], "term": str(term or "daily")}
-    if start is not None and str(start).strip():
-        runtime["start"] = str(start).strip()
-    if end is not None and str(end).strip():
-        runtime["end"] = str(end).strip()
+    term_s = str(term or "daily").strip() or "daily"
+    runtime: Dict[str, Any] = {"entity_ids": [sid], "term": term_s}
+    start_b = _bound_for_term(start, term=term_s, end=False)
+    end_b = _bound_for_term(end, term=term_s, end=True)
+    if start_b:
+        runtime["start"] = start_b
+    if end_b:
+        runtime["end"] = end_b
     if amount is not None:
         runtime["amount"] = int(amount)
         runtime["direction"] = int(direction)
@@ -152,6 +202,7 @@ def stock_ids_with_kline_on(date: str, *, term: str = "daily") -> List[str]:
 
 __all__ = [
     "kline_data_key",
+    "kline_term_from_settings",
     "load_kline_batch",
     "load_kline_latest_date",
     "load_kline_rows",

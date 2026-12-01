@@ -611,10 +611,18 @@ class ScannerPipeline:
         performance = BacktestEngine.Performance.resolve_entity_based_for_profile(
             BacktestEngine.Performance.Profiles.SCANNER
         )
+        from core.modules.strategy.core.helpers.run_timeline import resolve_run_timeline
+
+        timeline = resolve_run_timeline(
+            scan_date,
+            scan_date,
+            bar_interval=settings.simulation.bar_interval,
+        )
         run_result = BacktestEngine.entity_based.run(
             jobs=jobs,
             start=scan_date,
             end=scan_date,
+            timeline=timeline,
             performance=performance,
             callbacks=ScannerJobExecutor.build_run_callbacks(),
             task_name=f"scanner_{strategy_info.key or 'run'}",

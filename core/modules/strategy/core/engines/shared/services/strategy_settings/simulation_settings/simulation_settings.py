@@ -70,6 +70,10 @@ class SimulationSettings(SettingsBase):
         return self.execution.mode
 
     @property
+    def bar_interval(self) -> str:
+        return self.execution.bar_interval
+
+    @property
     def target_check_order(self) -> List[str]:
         return self.assumption.target_check_order
 

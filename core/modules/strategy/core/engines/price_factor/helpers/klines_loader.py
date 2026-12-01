@@ -1,7 +1,7 @@
-"""价格回测：按需加载单股日 K 线。
+"""价格回测：按需加载单股 K 线（日 / 8h）。
 
 本文件:
-- load_stock_klines: 经 data_contract ``stock.kline.*`` 取前复权行
+- load_stock_klines: 经 data_contract ``stock.kline.*`` 取行
   边界: 负责 K 线 IO；不负责 slippage 或成交回放
 """
 
@@ -22,7 +22,7 @@ def load_stock_klines(
     end_date: str,
     term: str = "daily",
 ) -> List[Dict[str, Any]]:
-    """经 ContractIssuer 拉日 K（顶层 qfq，嵌套 raw/hfq）；失败返回空列表。"""
+    """经 ContractIssuer 拉 K 线；失败返回空列表。"""
     sid = str(stock_id or "").strip()
     start = str(start_date or "").strip()
     end = str(end_date or "").strip()
@@ -31,10 +31,11 @@ def load_stock_klines(
     rows = load_kline_rows(sid, start=start, end=end, term=term)
     if not rows:
         logger.debug(
-            "load_stock_klines 空结果: stock_id=%s %s..%s",
+            "load_stock_klines 空结果: stock_id=%s %s..%s term=%s",
             sid,
             start,
             end,
+            term,
         )
     return rows
 

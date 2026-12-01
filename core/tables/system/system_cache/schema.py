@@ -11,6 +11,10 @@ schema = {
     "kind": "cache",
     "name": "sys_cache_kv",
     "primaryKey": "key",
+    # 旧 lab 库可能无 PK；补 UNIQUE 索引以便 ON CONFLICT
+    "indexes": [
+        {"name": "uk_key", "fields": ["key"], "unique": True},
+    ],
     "fields": [
         {
             "name": "key",

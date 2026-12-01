@@ -50,7 +50,7 @@
 | 方法 | 说明 |
 |------|------|
 | `market_id` / `name` / `description` | 身份 |
-| `calendar_market_id` / `currency` / `trading_days_per_year` / `risk_free_key` / `pnl_color_rule` | 元数据 |
+| `calendar_market_id` / `timezone` / `session` / `currency` / `trading_days_per_year` / `risk_free_key` / `pnl_color_rule` | 元数据；`session` 为日内时段模板 |
 | `fee_components` / `known_risk_tags` / `allow_short` / `sell_restriction_t_plus` / `settlement_t_plus` | 费用与交易/交收说明 |
 | `min_notional` / `is_notional_sufficient` | 最低名义（澳等） |
 | `allow_enter_at_limit_up` / `allow_exit_at_limit_down` | 市场默认贴板门闸 |

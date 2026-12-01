@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_N = 60
 MAX_N = 252
-OHLCV = ("date", "open", "high", "low", "close", "volume")
+OHLCV = ("date", "bar_time", "open", "high", "low", "close", "volume")
 # K 线行里常带、但不是策略指标的字段（勿当 overlay 画上主图）
 _BAR_META_KEYS = frozenset(
     {
@@ -105,6 +105,12 @@ def _discover_indicator_columns(
     return ordered
 
 
+def _bar_stamp(row: Any) -> str:
+    if not isinstance(row, dict):
+        return ""
+    return str(row.get("bar_time") or row.get("date") or "").strip()
+
+
 def load_info_table(
     *,
     entity_id: str,
@@ -114,32 +120,43 @@ def load_info_table(
     indicators_cfg: Optional[Dict[str, Any]],
     load_bars: LoadBars,
 ) -> Tuple[List[str], List[Dict[str, Any]]]:
-    """返回 (columns, rows)。rows 按日期升序，右端为 D。"""
+    """返回 (columns, rows)。rows 按事件戳升序，右端为 as-of。"""
     eid = str(entity_id or "").strip()
     cutoff = str(as_of or "").strip()
     width = max(1, min(int(n), MAX_N))
     warmup = 252
     bars = list(load_bars(eid, cutoff, width + warmup) or [])
-    bars = [row for row in bars if str(row.get("date") or "").strip() <= cutoff]
-    bars.sort(key=lambda row: str(row.get("date") or ""))
+    bars = [row for row in bars if _bar_stamp(row) and _bar_stamp(row) <= cutoff]
+    bars.sort(key=_bar_stamp)
     written: List[str] = []
     if indicators_cfg:
         written = _apply_indicators(bars, dict(indicators_cfg))
     window = bars[-width:] if len(bars) > width else bars
     declared = declared_indicator_fields(indicators_cfg)
+    time_col = (
+        "bar_time"
+        if any(str(row.get("bar_time") or "").strip() for row in window)
+        else "date"
+    )
     if keep:
-        cols = ["date"]
+        cols = [time_col]
         for col in keep:
             key = str(col).strip()
-            if key == "date":
+            if key in {time_col, "date", "bar_time"} and key != time_col:
+                continue
+            if key == time_col:
                 continue
             if key not in cols:
                 cols.append(key)
     else:
         ind_cols = _discover_indicator_columns(window, declared, written)
-        cols = [c for c in OHLCV if c == "date" or any(c in row for row in window)]
-        if "date" not in cols:
-            cols.insert(0, "date")
+        cols = [
+            c
+            for c in OHLCV
+            if c == time_col or (c not in {"date", "bar_time"} and any(c in row for row in window))
+        ]
+        if time_col not in cols:
+            cols.insert(0, time_col)
         for col in ind_cols:
             if col not in cols:
                 cols.append(col)
@@ -149,26 +166,33 @@ def load_info_table(
     return cols, slim
 
 
-def default_load_bars(entity_id: str, as_of: str, limit: int) -> List[Dict[str, Any]]:
-    """经 data_contract 现场取日 K（as_of 及以前最近 limit 根）；失败返回空。"""
+def default_load_bars(
+    entity_id: str,
+    as_of: str,
+    limit: int,
+    *,
+    term: str = "daily",
+) -> List[Dict[str, Any]]:
+    """经 data_contract 取 K（as_of 及以前最近 limit 根）；``term`` 跟 bar_interval。"""
     from core.modules.strategy.core.helpers.kline_contract import load_kline_rows
 
-    day = str(as_of or "").strip()
+    stamp = str(as_of or "").strip()
     sid = str(entity_id or "").strip()
-    if not sid or not day:
+    if not sid or not stamp:
         return []
     n = int(limit) if limit else 0
     if n <= 0:
         return []
+    term_s = str(term or "daily").strip() or "daily"
     # stock.kline loader：start + amount + direction=-1 → 截止 start 的最近 N 根
     out = load_kline_rows(
         sid,
-        start=day,
+        start=stamp,
         amount=n,
         direction=-1,
-        term="daily",
+        term=term_s,
     )
-    out.sort(key=lambda row: str(row.get("date") or ""))
+    out.sort(key=_bar_stamp)
     return out
 
 

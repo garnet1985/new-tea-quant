@@ -29,6 +29,8 @@
 
 约定：前缀 `^688` / `^(300|301)`；后缀 `\\.HK$`。
 
+**Session（亚日）：** `session.segments` 写开收盘；BE `Timeline.from_session_bars(..., bar_interval="8h")` 生成 tick；`1d` 仍等于开市日轴。
+
 ```json
 "matching": {
   "description": "科创板 688xxx",

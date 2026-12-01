@@ -216,12 +216,19 @@ class SliceProbe:
             raise RuntimeError(
                 "slice memory probe 需要已发布的 Timeline（BacktestEngine.run 须先 stamp）"
             )
+        from core.modules.backtest_engine.core.schedule.slice_based.window_split import (
+            split_windows_by_open_days,
+        )
+
         points = list(timeline.clipped().points or [])
         if not points:
             raise RuntimeError("slice memory probe: timeline 无开市日")
         width = max(1, int(min_required))
-        end_idx = min(width - 1, len(points) - 1)
-        return str(points[0]), str(points[end_idx]), end_idx + 1
+        windows = split_windows_by_open_days(points, width)
+        if not windows:
+            raise RuntimeError("slice memory probe: 无法按开市日切窗")
+        start_idx, end_idx = windows[0]
+        return str(points[start_idx]), str(points[end_idx]), end_idx - start_idx + 1
 
     @staticmethod
     def _process_rss_mb() -> float:
@@ -298,11 +305,14 @@ class SliceProbe:
         *,
         slice_open_days: int,
     ) -> List[List[str]]:
-        days = max(1, int(slice_open_days))
-        windows: List[List[str]] = []
-        for start in range(0, len(points), days):
-            windows.append(list(points[start : start + days]))
-        return windows
+        from core.modules.backtest_engine.core.schedule.slice_based.window_split import (
+            split_windows_by_open_days,
+        )
+
+        out: List[List[str]] = []
+        for start_idx, end_idx in split_windows_by_open_days(points, slice_open_days):
+            out.append(list(points[start_idx : end_idx + 1]))
+        return out
 
     @staticmethod
     def result_from_execute_report(

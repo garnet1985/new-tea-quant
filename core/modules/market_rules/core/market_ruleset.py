@@ -42,6 +42,9 @@ class MarketRuleset:
         self._description = str(meta.get("description") or "").strip()
         self._meta = dict(meta)
         self._trading = dict(trading)
+        from core.modules.market_rules.core.session_bars import parse_session
+
+        self._session = parse_session(settings.get("session"))
 
         self._default_ratio = float(amplitude.get("default_ratio", 0.0) or 0.0)
         self._price_decimals = int(amplitude.get("price_round_decimals", 2) or 2)
@@ -139,6 +142,17 @@ class MarketRuleset:
 
     def calendar_market_id(self) -> str:
         return str(self._meta.get("calendar") or "").strip()
+
+    def timezone(self) -> str:
+        """优先 ``session.timezone``，否则 ``meta.timezone``。"""
+        tz = str(self._session.get("timezone") or "").strip()
+        if tz:
+            return tz
+        return str(self._meta.get("timezone") or "").strip()
+
+    def session(self) -> Dict[str, Any]:
+        """日内时段模板（``segments``: ``[{start,end},…]`` HHMM）；无配置则空 dict。"""
+        return dict(self._session)
 
     def currency(self) -> str:
         return str(self._meta.get("currency") or "").strip()

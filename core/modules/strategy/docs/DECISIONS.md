@@ -304,6 +304,22 @@ UI：失效 version 标「环境已更新 / 仅供查阅」——指 **这份产
 **采用：** `Strategy.load_sim_series_points` + `contracts.StrategySimLoadError`；实现在 `core/services/sim_series.py`。  
 **理由：** 跨模块勿 deep-import `ArtifactStore` / artifacts consts；0.x 不留兼容深路径。
 
+## DEC-33：双轴时钟（trade_date vs point）
+
+**采用：** `helpers.trade_date.trade_date_of`；Investment 的 T+N / holding / pending 只认交易日；executor `open_dates` 来自 Calendar，**不是** `timeline.points`。  
+**理由：** 亚日 tick 不能把分钟点数当成持有天数。AsOfSlice 时间戳与 session 生成轴另波。见 general_market_support TODO §3.0。
+
+## DEC-34：FillMatcher；暂缓 TickContext
+
+**采用：** `services.fill_matcher.FillMatcher` / `DefaultFillMatcher`；Investment 经 `fill_matcher` 取报价，滑点与涨跌停仍在 Investment。`next_open` = 下一根 timeline bar open。  
+**不采用（本波）：** 另造 `TickContext` 载荷；BE `TickFn(ctx, point, index)` 保留。需要更多 tick 元数据时再扩 `JobContext.init` / hooks，而非先堆 Context 类型。  
+**理由：** 成交可覆写与驱动壳解耦；Context 过早抽象收益低。
+
+## DEC-35：三旋钮 — bar_interval 建轴，base 读 bar
+
+**采用：** `simulation.execution.bar_interval`（默认 `1d`）经 `helpers.run_timeline.resolve_run_timeline` → `Timeline.from_session_bars`；enum/scanner/price 跑 BE 时传入 `timeline=`。`data.base.data_key` 只决定读哪路 K（如 `stock.kline.8h`），**不**推导推进轴。  
+**理由：** 同频是惯例但可错配（警告）；避免 base 偷时钟。
+
 ---
 
 ## 相关文档

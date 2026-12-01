@@ -34,3 +34,7 @@
 ## DEC-08 halt 走独立时段表
 
 - **决定：** `stock.halt_periods` → `sys_data_stock_halt_periods`（区间 PIT）。默认 `period_provider` 直读表；不与 `list_status=P`、ST 表混用。无行=未停牌；userspace `demo_periods` 可叠加演示。爬取填表另轨。
+
+## DEC-09 亚日：session 挂 MR，轴在 BE/strategy
+
+- **决定：** 开收盘/午休等 **session 模板** 属 MarketRules（与 `meta.timezone` 同层）；**哪天开市**仍 CalendarService。Tick 轴生成与双轴（`trade_date` vs `point`）在 BE Timeline / strategy；MR 不拥有回测循环。详见 `docs/todo/general_market_support/TODO.md` §3.0。

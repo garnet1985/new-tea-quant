@@ -18,8 +18,34 @@ logger = logging.getLogger(__name__)
 class CacheSystemModel(DbBaseModel):
     """系统缓存表 Model（表名 sys_cache_kv）"""
 
+    _unique_ready: bool = False
+
     def __init__(self, db=None):
         super().__init__(_schema["name"], db)
+
+    def ensure_unique_key(self) -> None:
+        """旧库可能无 PK/UNIQUE；去重后补索引，供 ON CONFLICT。"""
+        if CacheSystemModel._unique_ready:
+            return
+        try:
+            self.execute_raw_update(
+                f"""
+                DELETE FROM "{self.table_name}"
+                WHERE rowid NOT IN (
+                  SELECT MAX(rowid) FROM "{self.table_name}" GROUP BY key
+                )
+                """
+            )
+        except Exception as exc:
+            logger.debug("sys_cache_kv 去重跳过: %s", exc)
+        try:
+            self.execute_raw_update(
+                f'CREATE UNIQUE INDEX IF NOT EXISTS '
+                f'"{self.table_name}__uk_key" ON "{self.table_name}" ("key")'
+            )
+            CacheSystemModel._unique_ready = True
+        except Exception as exc:
+            logger.warning("sys_cache_kv 补 UNIQUE(key) 失败: %s", exc)
 
     def is_exists(self, key: str) -> bool:
         return self.load_one('"key" = %s', (key,)) is not None
@@ -50,6 +76,7 @@ class CacheSystemModel(DbBaseModel):
         if not self.is_exists(key):
             params["created_at"] = now
 
+        self.ensure_unique_key()
         # 使用 upsert_one 同步落库，避免走写入队列导致进程退出前未 flush
         return self.upsert_one(params, unique_keys=["key"])
 

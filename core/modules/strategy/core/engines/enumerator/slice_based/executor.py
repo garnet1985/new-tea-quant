@@ -136,7 +136,9 @@ class SliceTaskState:
     def begin(self, timeline: Timeline) -> None:
         if self.perf is not None:
             self.perf.begin("enumerate")
-        self._open_dates = list(timeline.points)
+        from core.modules.strategy.core.helpers.trade_date import open_dates_from_timeline
+
+        self._open_dates = open_dates_from_timeline(timeline)
         self._ctx = open_context(
             strategy_key=self.strategy_name,
             settings=self.settings,

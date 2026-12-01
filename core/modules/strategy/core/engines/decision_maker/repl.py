@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 _HELP = """命令:
   <编号>:<股数>   选择当日机会（同一编号再输入则覆盖）
   done            看账单
-  next            提交当天并推进到下一事件日（须先 done）
+  next            提交当前事件点并推进到下一事件（须先 done）
   reset           清空草稿，留在当天
   holdings        持仓（status / holding 同义）
   info <编号|代码> [N] [字段,...]

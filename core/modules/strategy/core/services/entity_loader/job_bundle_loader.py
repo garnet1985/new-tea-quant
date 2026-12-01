@@ -183,6 +183,9 @@ class JobBundleLoader:
                 end = (
                     end_override if end_override is not None else params_dict.get("end")
                 )
+                start, end = cls._window_bounds_for_data_key(
+                    str(data_key_str), start, end
+                )
                 params = params_dict.get("params", {})
                 runtime = {"entity_ids": entity_ids, **params}
                 if start:
@@ -223,6 +226,34 @@ class JobBundleLoader:
                     exc_info=True,
                 )
         return entity_contracts
+
+    @staticmethod
+    def _is_intraday_data_key(data_key: str) -> bool:
+        key = str(data_key or "").strip().lower()
+        if not key:
+            return False
+        if key.endswith(".8h") or ".intraday" in key:
+            return True
+        # stock.kline.1m / 5m …（随后扩）
+        tail = key.rsplit(".", 1)[-1]
+        return bool(tail) and tail[-1] == "m" and tail[:-1].isdigit()
+
+    @classmethod
+    def _window_bounds_for_data_key(
+        cls,
+        data_key: str,
+        start: Any,
+        end: Any,
+    ) -> tuple:
+        """clock 窗下：亚日契约保留戳；日频契约投影到 ``YYYYMMDD``。"""
+        if cls._is_intraday_data_key(data_key):
+            return start, end
+        from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+        s = trade_date_of(start) if start is not None else None
+        e = trade_date_of(end) if end is not None else None
+        # 投影失败则原样（兼容已是日戳 / 空）
+        return (s or start), (e or end)
 
     @classmethod
     def _load_global_data_from_shm(

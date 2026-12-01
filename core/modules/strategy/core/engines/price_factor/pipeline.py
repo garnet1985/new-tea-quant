@@ -95,10 +95,21 @@ class PriceFactorPipeline:
             return None
 
         strategy_key = str(data.runtime.strategy_key or data.version_id).strip()
+        from core.modules.strategy.core.helpers.run_timeline import resolve_run_timeline
+
+        # price 层沿用 enum 窗与落盘 bar_interval（缺省 1d）
+        snap = getattr(data.runtime, "settings_snapshot", None)
+        raw = dict(getattr(snap, "effective_settings", None) or {}) if snap else {}
+        sim = raw.get("simulation") if isinstance(raw.get("simulation"), dict) else {}
+        execution = sim.get("execution") if isinstance(sim.get("execution"), dict) else {}
+        timeline = resolve_run_timeline(
+            start, end, bar_interval=str(execution.get("bar_interval") or "1d")
+        )
         return BacktestEngine.entity_based.run(
             jobs=jobs,
             start=start,
             end=end,
+            timeline=timeline,
             callbacks=PriceFactorJobExecutor.build_run_callbacks(),
             task_name=f"price_factor_{strategy_key}",
         )

@@ -17,13 +17,13 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.simula
 
 
 def axis_from_klines(klines: Sequence[Dict[str, Any]]) -> List[str]:
-    """K 线 ``date`` 去重保序，作 base 轴。"""
+    """K 线时间去重保序（``bar_time`` 优先，否则 ``date``）。"""
     out: List[str] = []
     seen = set()
     for row in klines or ():
         if not isinstance(row, dict):
             continue
-        stamp = str(row.get("date") or "").strip()
+        stamp = str(row.get("bar_time") or row.get("date") or "").strip()
         if not stamp or stamp in seen:
             continue
         seen.add(stamp)

@@ -278,8 +278,31 @@ class StrategySettings:
             if not sub_report.is_valid:
                 report.is_valid = False
 
+        self._warn_bar_interval_vs_base(report)
+
         self._validated = report.is_usable()
         return report
+
+    def _warn_bar_interval_vs_base(self, report: ValidationReport) -> None:
+        """base 与推进轴可错配，但常见组合给警告（base 不偷驱动轴）。"""
+        from .settings_base import SettingsBase
+
+        interval = self.simulation.bar_interval
+        base_key = str(self.data.base_data_key or "").strip()
+        if interval == "8h" and base_key.endswith(".daily"):
+            SettingsBase.add_warning(
+                report,
+                "simulation.execution.bar_interval",
+                f"bar_interval=8h 但 data.base={base_key!r}；轴与 bar 源通常应同频",
+                suggested_fix='设 data.base.data_key 为 "stock.kline.8h"',
+            )
+        if interval == "1d" and base_key.endswith(".8h"):
+            SettingsBase.add_warning(
+                report,
+                "data.base.data_key",
+                f"data.base={base_key!r} 但 bar_interval=1d；轴与 bar 源通常应同频",
+                suggested_fix='设 simulation.execution.bar_interval 为 "8h"',
+            )
 
     def is_valid(self) -> bool:
         return bool(self._validated)

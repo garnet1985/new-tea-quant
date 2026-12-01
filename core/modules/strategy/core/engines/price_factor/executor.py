@@ -273,7 +273,18 @@ class PriceFactorJobExecutor:
         allow_enter_at_limit_up = bool(sim.allow_enter_at_limit_up)
         allow_exit_at_limit_down = bool(sim.allow_exit_at_limit_down)
         merge_gap = int(sim.price.opportunity_merge_gap)
-        kline_loader = load_klines or load_stock_klines
+        from core.modules.strategy.core.helpers.kline_contract import (
+            kline_term_from_settings,
+        )
+
+        term = kline_term_from_settings(strategy)
+        base_loader = load_klines or load_stock_klines
+
+        def kline_loader(stock_id: str, *, start_date: str, end_date: str):
+            return base_loader(
+                stock_id, start_date=start_date, end_date=end_date, term=term
+            )
+
         sid = str(entity_id or "").strip()
         enum_rows = [
             item.with_entity_id(sid) if sid and not item.entity_id else item

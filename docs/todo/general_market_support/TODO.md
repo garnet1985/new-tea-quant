@@ -218,19 +218,53 @@
 - MP 的 lot / 涨跌停 / T+N **API 形状**（输入改为交易日计数即可）。
 - 日线作为 `bar_interval=1d` 的特例：同一套 Timeline + 默认 FillMatcher，回归路径清晰。
 
-### 3.3 第三步 Todo（草稿，实施前再拆）
+### 3.0 设计拍板（五问）
 
-- [ ] Session 规格 + 由 session 生成 tick 轴；交易日轴与 tick 轴拆开传入 Investment  
-- [ ] Timeline `from_session_bars`（或等价）；slice 按交易日/时长切窗  
-- [ ] 抽出 `FillMatcher`，默认 = 现日线成交；策略/MP 可覆写  
-- [ ] K 线时间字段 + minute contract + AsOfSlice 对齐  
-- [ ] 日线回归：`interval=1d` 行为与改前一致；再加分钟 smoke  
+- **亚日 K 存储：** 日/周/月仍 `sys_data_stock_klines`；亚日独立表 `sys_data_stock_intraday_klines`（`bar_time` YYYYMMDDHHMM）+ 契约如 `stock.kline.8h`  
+- **三旋钮：** Calendar→交易日轴；`bar_interval`+session→tick 轴；`settings.data.base`→读哪路 bar（base 不偷驱动轴）  
+- **Job 切分：** 仍按开市日（`slice_open_days`），不按分钟根数  
+- **状态：** 不拆两套 Investment；日级字段 + tick 级 `point`  
+- **Callbacks：** Wave-1/2 保持 `TickFn(ctx,point,index)`；`open_dates` 进 init / 助手  
+- **Lab 数据：** 独立/可重建 DuckDB（约 50 股×1 年×合成 8h）；不覆盖生产语义；脚本 `scripts/rebuild_intraday_lab_db.py`  
+- **分支：** `feature/intraday-support`（不与 MR 收口长期混堆）
+
+### 3.3 第三步 Todo
+
+- [x] Lab：50 股 × 2025 × 日 K + 合成 8h（`sys_data_stock_intraday_klines`）；可选灌 MySQL `ntq-intraday`  
+- [x] Wave-1：`trade_date_of`；Investment 日计数投影；executor `open_dates`←日历（≠`timeline.points`）  
+- [x] Wave-1b：`session` JSON + `session_bars` + `Timeline.from_session_bars`（`1d`/`8h`；A 股对齐 lab 0930/1500）  
+- [x] slice 在 clock 轴上按开市日切窗（确认 planner 不按分钟点数当「天数」）  
+- [x] 亚日契约 `stock.kline.8h` + AsOfSlice 时间戳  
+- [x] 抽出 `FillMatcher`；评估 TickContext（暂缓，保留 TickFn；见 DEC-34） 
+- [x] 日线回归 + 8h smoke  
+- [x] `bar_interval` 建轴 + `data.base` 读 bar（三旋钮接线；DEC-35）  
+- [x] lab 8h 装载 smoke（`scripts/smoke_intraday_8h.py` / 可选 pytest）  
+- [x] lab 策略 `lab/random_3pct`：se / sim 整链；price 层认 8h term + bar_time 轴  
+- [x] `sys_cache_kv` 旧库补 UNIQUE(key)（ON CONFLICT 噪音）  
+
+### 3.3b 决策者模式（另开一轮，勿顺手糊）
+
+- [x] **停顿口径拍板**：仍「有事件才停」；事件最小间隔 = 该 version 的 `bar_interval`（可为 8h），不锁死 ≥1 日（见 `DECISION_MAKER.md` §3.3）  
+- [x] **落地（引擎）**：`asof_stats` / `info` / 持仓点价 / 持有跨度跟事件戳；`default_load_bars` 认 `bar_interval`；`format_date` 支持 12 位  
+- [x] 单策略 `sd` 在 clock 轴上的 smoke（`random_3pct` v2 8h；首停已是 `…HHMM`）  
+- [ ] **UI audit（后置细节）**：日历事件展示、推进按钮文案（「下一日」→「下一事件」等）、as-of 标签、持仓点价文案等——亚日事件轴落地后再扫 BFF/前端  
+
+### 3.3c 价格层去噪 / 持有日数 audit（后置）
+
+口径上 `opportunity_merge_gap` 已是 **base 轴步数**（见 `PRICE_REPLAY.md`），亚日不该改成日历日；但默认 `N=1` 在 8h 上 =「隔一根 bar 就去近邻」，墙钟语义比日频更紧，需产品确认。另扫：
+
+- [ ] `opportunity_axis_gap` 轴外回退 `Utils.date.diff_days`：12 位戳是否炸 / 应否禁回退或改 `trade_date_of`  
+- [ ] 默认 `opportunity_merge_gap`：是否按 `bar_interval` 给不同建议值（或文档写清「N=bar 步，不是日」）  
+- [ ] `holding_days` 仅在 `len(date)==8` 重算：12 位 entry/exit 应投影交易日或数 bar  
+- [ ] 相关单测补 8h 轴（相邻 0930/1500、跨日两根）  
+
 
 ### 3.4 第三步明确不做（除非另开）
 
 - Tick/L2 真实队列撮合、集合竞价精细模拟  
 - 期权期货合约生命周期  
-- Agent/UI timeframe 全量（可后置最小 timeframe 选择）
+- Agent/UI timeframe 全量（可后置最小 timeframe 选择）  
+- 用 lab 覆盖默认生产库长期策略；真实行情爬分钟线  
 
 ---
 

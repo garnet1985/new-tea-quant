@@ -8,13 +8,17 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.backtest_engine.core.schedule.slice_based.reader_pool import (
     SliceReaderPool,
 )
 from core.modules.backtest_engine.core.schedule.slice_based.slice_width import (
     SliceMemoryPlanner,
+)
+from core.modules.backtest_engine.core.schedule.slice_based.window_split import (
+    end_index_for_open_days,
+    split_windows_by_open_days,
 )
 from core.modules.backtest_engine.core.shared.progress import RunProgressReporter
 from core.modules.backtest_engine.core.shared.types import JobContext, RunCallbacks
@@ -84,7 +88,7 @@ class SliceOrchestrator:
                 return cls._finish(job_context, clipped, sched, result)
 
             RunProgressReporter.report_from_payload(job_context.payload, 0)
-            windows = cls.split_windows(len(points), sched.slice_open_days)
+            windows = cls.split_windows(points, sched.slice_open_days)
             on_tick = callbacks.on_tick
             on_task_start = callbacks.on_task_start
             on_task_complete = callbacks.on_task_complete
@@ -141,19 +145,10 @@ class SliceOrchestrator:
 
     @classmethod
     def split_windows(
-        cls, point_count: int, slice_open_days: int
+        cls, points: Sequence[str], slice_open_days: int
     ) -> List[Tuple[int, int]]:
-        """Return inclusive ``(start_idx, end_idx)`` windows over ``[0, point_count)``."""
-        if point_count <= 0:
-            return []
-        width = max(1, int(slice_open_days))
-        windows: List[Tuple[int, int]] = []
-        start = 0
-        while start < point_count:
-            end = min(start + width - 1, point_count - 1)
-            windows.append((start, end))
-            start = end + 1
-        return windows
+        """按开市日切 inclusive ``(start_idx, end_idx)``（clock 多 tick/日仍按日计宽）。"""
+        return split_windows_by_open_days(points, slice_open_days)
 
     @classmethod
     def lookback_start_index(cls, window_start_idx: int, min_required: int) -> int:
@@ -215,7 +210,11 @@ class SliceOrchestrator:
         cursor = max(0, int(after_end_idx) + 1)
         submitted = 0
         while cursor <= last and submitted < pool.queue_depth:
-            nwe = min(cursor + sched.slice_open_days - 1, last)
+            nwe = end_index_for_open_days(
+                sched.points, cursor, sched.slice_open_days
+            )
+            if nwe < cursor:
+                break
             load_start = cls.lookback_start_index(cursor, sched.min_required)
             ok = pool.prefetch(
                 job_context.payload or {},

@@ -14,6 +14,8 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.valida
 )
 
 _KNOWN_MODES = frozenset({"entity_based", "slice_based"})
+# Wave：1d / 8h；其它 interval 随后扩（与 Timeline.from_session_bars 对齐）
+_KNOWN_BAR_INTERVALS = frozenset({"1d", "8h"})
 
 
 
@@ -66,6 +68,13 @@ class ExecutionSettings(SettingsBase):
     def mode(self) -> str:
         return str(self.execution.get("mode") or "").strip().lower()
 
+    @property
+    def bar_interval(self) -> str:
+        """推进轴粒度（``1d`` / ``8h``…）；与 ``data.base`` 解耦。"""
+        from core.modules.strategy.core.helpers.run_timeline import normalize_bar_interval
+
+        return normalize_bar_interval(self.execution.get("bar_interval"))
+
     def apply_defaults(self) -> None:
         sim = self.raw_settings.setdefault("simulation", {})
         if not isinstance(sim, dict):
@@ -78,6 +87,7 @@ class ExecutionSettings(SettingsBase):
         execution.setdefault("start_date", "")
         execution.setdefault("end_date", "")
         execution.setdefault("mode", "entity_based")
+        execution.setdefault("bar_interval", "1d")
         # 历史误放的 steps 不再使用；避免残留误导
         execution.pop("steps", None)
 
@@ -102,6 +112,7 @@ class ExecutionSettings(SettingsBase):
         self.apply_defaults()
         self._validate_period(report)
         self._validate_mode(report)
+        self._validate_bar_interval(report)
         return report
 
     def _validate_period(self, report: ValidationReport) -> None:
@@ -148,6 +159,16 @@ class ExecutionSettings(SettingsBase):
                 suggested_fix=f"Use one of {sorted(_KNOWN_MODES)}",
             )
 
+    def _validate_bar_interval(self, report: ValidationReport) -> None:
+        interval = self.bar_interval
+        if interval not in _KNOWN_BAR_INTERVALS:
+            SettingsBase.add_critical(
+                report,
+                "simulation.execution.bar_interval",
+                f"unsupported bar_interval {interval!r}",
+                suggested_fix=f"Use one of {sorted(_KNOWN_BAR_INTERVALS)}",
+            )
+
     @staticmethod
     def _is_yyyymmdd(value: str) -> bool:
         if len(value) != 8 or not value.isdigit():
@@ -180,6 +201,7 @@ class ExecutionSettings(SettingsBase):
             "start_date": self.start_date,
             "end_date": self.end_date,
             "mode": self.mode or "entity_based",
+            "bar_interval": self.bar_interval or "1d",
         }
 
 

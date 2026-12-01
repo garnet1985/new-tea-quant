@@ -6,13 +6,11 @@ import {
   SamplingSettingsEditor,
   SettingsSchemaEditor,
   SimulationSettingsEditor,
-  buildStrategyMetaSchema,
   buildStrategyPortfolioSchema,
   buildStrategySamplingSchema,
   buildStrategySimulationSchema,
   strategyCoreSchema,
   strategyDataSchema,
-  strategyFeesSchema,
   strategyPriceSimulatorSchema,
 } from 'containers/strategySettings';
 import {
@@ -22,19 +20,6 @@ import {
 } from '../constants/strategyDesignSettingsLayout';
 import StrategyDesignPeerStrategies from '../peerStrategies';
 import './style.scss';
-
-function buildMarketProfileOnlySchema(marketProfileOptions) {
-  const meta = buildStrategyMetaSchema(marketProfileOptions);
-  const marketProfileField = (meta.children || []).find((child) => child.name === 'market_profile');
-  return {
-    name: 'strategyMarketProfile',
-    label: '',
-    type: 'fieldGroup',
-    children: marketProfileField
-      ? [{ ...marketProfileField, label: '' }]
-      : [],
-  };
-}
 
 function CoreSettingsBlock({ showHint, coreEditorContext, settings }) {
   return (
@@ -64,7 +49,6 @@ function StrategyDesignSettingsPanel({
   coreEditor,
   onGoalChange,
   onSamplingChange,
-  onFeesChange,
   onSimulationChange,
   onPriceSimulatorChange,
   onPortfolioChange,
@@ -73,14 +57,9 @@ function StrategyDesignSettingsPanel({
   simulationTemplateOptions,
   simulationTemplateProfiles,
   skipInvestmentWhenOptions,
-  marketProfileOptions,
 }) {
   const [simulationEditorErrors, setSimulationEditorErrors] = useState({});
 
-  const marketProfileSchema = useMemo(
-    () => buildMarketProfileOnlySchema(marketProfileOptions),
-    [marketProfileOptions],
-  );
   const portfolioSchema = useMemo(
     () => buildStrategyPortfolioSchema(allocationModeOptions),
     [allocationModeOptions],
@@ -165,14 +144,6 @@ function StrategyDesignSettingsPanel({
               context={editorContext}
             />
           </Accordion>
-          <Accordion title="交易费用" variant="nested">
-            <SettingsSchemaEditor
-              schema={strategyFeesSchema}
-              value={settings?.fees}
-              onChange={onFeesChange}
-              context={editorContext}
-            />
-          </Accordion>
           <CoreSettingsBlock
             showHint={showCoreHint}
             coreEditorContext={coreEditorContext}
@@ -189,7 +160,6 @@ function StrategyDesignSettingsPanel({
     coreEditorContext,
     editorContext,
     onPortfolioChange,
-    onFeesChange,
     onGoalChange,
     onPriceSimulatorChange,
     settings,
@@ -215,14 +185,6 @@ function StrategyDesignSettingsPanel({
         data-ntq-help="design-settings-global"
       >
         <div className="ntq-design-settings-panel__stack">
-          <Accordion title="市场规则" variant="nested">
-            <SettingsSchemaEditor
-              schema={marketProfileSchema}
-              value={settings}
-              onChange={onSettingsChange}
-              context={editorContext}
-            />
-          </Accordion>
           <Accordion title="数据设置" variant="nested">
             <SettingsSchemaEditor
               schema={strategyDataSchema}

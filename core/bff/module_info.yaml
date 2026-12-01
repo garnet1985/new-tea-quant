@@ -14,7 +14,7 @@ dependencies:
   - modules.data_source
   - modules.data_contract
   - modules.indicator
-  - modules.market_profile
+  - modules.market_rules
   - infra.project_context
   - infra.membership
   - modules.ntq_external

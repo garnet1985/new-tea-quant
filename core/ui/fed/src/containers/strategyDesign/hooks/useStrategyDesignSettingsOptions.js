@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   fetchCapitalAllocationModeConfig,
-  fetchMarketProfileOptions,
   fetchSamplingStrategyConfig,
   fetchSimulationTemplateConfig,
   fetchSkipInvestmentWhenOptions,
@@ -14,7 +13,6 @@ export function useStrategyDesignSettingsOptions() {
   const [simulationTemplateOptions, setSimulationTemplateOptions] = useState([]);
   const [simulationTemplateProfiles, setSimulationTemplateProfiles] = useState({});
   const [skipInvestmentWhenOptions, setSkipInvestmentWhenOptions] = useState([]);
-  const [marketProfileOptions, setMarketProfileOptions] = useState([]);
   const [optionsError, setOptionsError] = useState('');
 
   useEffect(() => {
@@ -24,16 +22,14 @@ export function useStrategyDesignSettingsOptions() {
       fetchSamplingStrategyConfig(),
       fetchSimulationTemplateConfig(),
       fetchSkipInvestmentWhenOptions(),
-      fetchMarketProfileOptions(),
     ])
-      .then(([allocationConfig, samplingConfig, simulationConfig, skipWhenOptions, marketProfiles]) => {
+      .then(([allocationConfig, samplingConfig, simulationConfig, skipWhenOptions]) => {
         if (cancelled) return;
         setAllocationModeOptions(allocationConfig?.options || []);
         setSamplingStrategyOptions(samplingConfig?.options || []);
         setSimulationTemplateOptions(simulationConfig?.options || []);
         setSimulationTemplateProfiles(simulationConfig?.profiles || {});
         setSkipInvestmentWhenOptions(skipWhenOptions || []);
-        setMarketProfileOptions(Array.isArray(marketProfiles) ? marketProfiles : []);
         setOptionsError('');
       })
       .catch((err) => {
@@ -44,7 +40,6 @@ export function useStrategyDesignSettingsOptions() {
         setSimulationTemplateOptions([]);
         setSimulationTemplateProfiles({});
         setSkipInvestmentWhenOptions([]);
-        setMarketProfileOptions([]);
       });
     return () => {
       cancelled = true;
@@ -57,7 +52,6 @@ export function useStrategyDesignSettingsOptions() {
     simulationTemplateOptions,
     simulationTemplateProfiles,
     skipInvestmentWhenOptions,
-    marketProfileOptions,
     optionsError,
   };
 }

@@ -34,9 +34,7 @@
 | `simulation.execution.start_date` / `end_date` | settings.py `simulation.execution` | 空=用全量数据范围 | 回测区间（YYYYMMDD） |
 | `simulation.execution.mode` | settings.py `simulation.execution` | `entity_based` | 逐股跑还是按日历切片跑 |
 | `goal.stop_loss` / `goal.take_profit` / `goal.expiration` | settings.py `goal` | 无 | 止损 / 止盈 / 最长持有天数 |
-| `fees.commission_rate` | settings.py `fees` | `0.00025` | 佣金率（万 2.5） |
-| `fees.min_commission` | settings.py `fees` | `5.0` | 单笔最低佣金 |
-| `fees.stamp_duty_rate` | settings.py `fees` | `0.001` | 印花税（卖出收） |
+| `market_id`（费率随之） | settings.py 可选；缺省用 `data.json` `default_market_id` | `china_a_stock` | 费率在 market_rules `costs.fee_components`，不在策略 settings |
 | `simulation.assumption.tradability.slippage` | settings.py `simulation.assumption.tradability` | 进出场各 `5.0` bps | 进出场滑点 |
 | `portfolio.initial_capital` | settings.py `portfolio` | `1_000_000` | 初始资金（100 万） |
 | `portfolio.allocation.max_portfolio_size` | settings.py `portfolio.allocation` | `10` | 同时最多持几只 |

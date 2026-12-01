@@ -96,12 +96,6 @@ settings = {
         "stop_loss": {"stages": [{"ratio": -0.10, "close_invest": True}]},
         "take_profit": {"stages": [{"ratio": 0.30, "close_invest": True}]},
     },
-    "fees": {
-        "commission_rate": 0.00025,
-        "min_commission": 5.0,
-        "stamp_duty_rate": 0.001,
-        "transfer_fee_rate": 0.0,
-    },
     "simulation": {
         "execution": {"start_date": "", "end_date": "", "mode": "entity_based"},
         "assumption": {"template": "standard"},

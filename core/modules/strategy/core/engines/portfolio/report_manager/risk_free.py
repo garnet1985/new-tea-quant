@@ -1,8 +1,7 @@
-"""资金层无风险利率：隔夜 SHIBOR → 日利率。
+"""资金层无风险利率：按 MarketRules.risk_free_key() 读序列 → 日利率。
 
-表内 ``one_night`` 为年化百分数（与 Tushare / sys_data_shibor 一致）。
-日利率 = pct / 100 / 252。缺日沿用最近已有；整段皆无则按 0。
-不回退 LPR。
+表内利率字段默认 ``one_night``（年化百分数，与 Tushare / sys_data_shibor 一致）。
+日利率 = pct / 100 / trading_days_per_year()。缺日沿用最近已有；整段皆无则按 0。
 """
 from __future__ import annotations
 
@@ -11,10 +10,12 @@ import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from core.modules.strategy.core.engines.portfolio.report_manager.capital_metrics import (
-    TRADING_DAYS_PER_YEAR,
+    trading_days_per_year,
 )
 
 logger = logging.getLogger(__name__)
+
+_DEFAULT_RF_FIELD = "one_night"
 
 
 def annual_pct_to_daily(annual_pct: float) -> float:
@@ -25,7 +26,7 @@ def annual_pct_to_daily(annual_pct: float) -> float:
         return 0.0
     if not math.isfinite(pct) or pct <= 0:
         return 0.0
-    return pct / 100.0 / TRADING_DAYS_PER_YEAR
+    return pct / 100.0 / trading_days_per_year()
 
 
 def fill_overnight_pct(
@@ -54,7 +55,7 @@ def overnight_daily_rf(
     equity_dates: Sequence[str],
     annual_pct_by_date: Mapping[str, float],
 ) -> List[float]:
-    """与日收益段对齐：第 i 段（date[i]→date[i+1]）用期末日的隔夜 SHIBOR。"""
+    """与日收益段对齐：第 i 段（date[i]→date[i+1]）用期末日的隔夜利率。"""
     dates = [_norm_date(d) for d in equity_dates]
     if len(dates) < 2:
         return []
@@ -62,18 +63,37 @@ def overnight_daily_rf(
     return [annual_pct_to_daily(pct[i + 1]) for i in range(len(dates) - 1)]
 
 
-def load_overnight_shibor(start_date: str = "", end_date: str = "") -> Dict[str, float]:
-    """读 ``macro.shibor`` 的 ``one_night``。失败返回空 dict。"""
+def resolve_risk_free_key() -> str:
+    """当前市场 RF 数据键（须已 mount；空则报错）。"""
+    from core.modules.market_rules import MarketRules
+
+    key = str(MarketRules.current().risk_free_key() or "").strip()
+    if not key:
+        raise ValueError(
+            f"market {MarketRules.market_id()!r} meta.risk_free_key 未配置"
+        )
+    return key
+
+
+def load_overnight_risk_free(
+    start_date: str = "",
+    end_date: str = "",
+    *,
+    data_key: str = "",
+    rate_field: str = _DEFAULT_RF_FIELD,
+) -> Dict[str, float]:
+    """按 data_key（默认 MarketRules.risk_free_key）读隔夜年化百分数。失败返回空 dict。"""
     start = _norm_date(start_date)
     end = _norm_date(end_date)
+    key = str(data_key or "").strip() or resolve_risk_free_key()
+    field = str(rate_field or _DEFAULT_RF_FIELD).strip() or _DEFAULT_RF_FIELD
     try:
         from core.modules.data_contract import ContractIssuer
-        from core.modules.data_contract.contracts import DATA_KEY
 
-        contract = ContractIssuer.issue(DATA_KEY.MACRO_SHIBOR, fill_in_data=True)
+        contract = ContractIssuer.issue(key, fill_in_data=True)
         rows = contract.get_data() if contract.is_loaded else None
     except Exception:
-        logger.warning("读 macro.shibor 失败，夏普按 rf=0", exc_info=True)
+        logger.warning("读风险自由利率 %s 失败，夏普按 rf=0", key, exc_info=True)
         return {}
     out: Dict[str, float] = {}
     for row in rows or []:
@@ -84,11 +104,11 @@ def load_overnight_shibor(start_date: str = "", end_date: str = "") -> Dict[str,
             continue
         if end and day and day > end:
             continue
-        pct = _positive_pct(row.get("one_night"))
+        pct = _positive_pct(row.get(field))
         if day and pct is not None:
             out[day] = pct
     if not out:
-        logger.warning("macro.shibor 无隔夜数据 %s..%s，夏普按 rf=0", start, end)
+        logger.warning("%s 无字段 %s 数据 %s..%s，夏普按 rf=0", key, field, start, end)
     return out
 
 
@@ -115,5 +135,6 @@ __all__ = [
     "annual_pct_to_daily",
     "fill_overnight_pct",
     "overnight_daily_rf",
-    "load_overnight_shibor",
+    "resolve_risk_free_key",
+    "load_overnight_risk_free",
 ]

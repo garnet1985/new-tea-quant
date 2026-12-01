@@ -17,12 +17,14 @@ dependencies:
   - modules.data_manager
   - modules.data_source
   - modules.data_contract
+  - modules.market_rules
   - modules.series_relation
   - modules.post_process
 changelog:
   - version: "0.1.2"
     changes:
       - web_search 会员知识简报改经 member_channel.complete（对齐 infra.ai 出站）
+      - trading_calendar 默认日历键走 MarketRules（本分支不升号）
       - 补 complete_result 路由单测；ARCHITECTURE 架构图与文档版本对齐
       - 去掉 prompts_root / present 兼容垫片；route_from_kinds 公开；依赖声明对齐工具 Facade
       - "Track B：preview_data_rows kline 经 ContractIssuer（本分支不升号）"

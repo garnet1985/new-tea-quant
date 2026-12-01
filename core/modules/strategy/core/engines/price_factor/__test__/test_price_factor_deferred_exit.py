@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.price_factor.executor import PriceFactorJobExecutor
 from core.modules.strategy.core.engines.shared.enum_result_contract import EnumResult
 from core.modules.strategy.core.engines.price_factor.helpers.deferred_exit import (
@@ -94,7 +94,7 @@ def _settings(**edge_overrides) -> StrategySettings:
 
 
 def test_retry_deferred_fills_on_next_non_limit_bar() -> None:
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
     skipped = [
         {
             "date": "20240110",
@@ -197,7 +197,7 @@ def test_replay_stuck_at_limit_keeps_later_episode() -> None:
         _bar("20240111", o=8.1, h=8.1, low=8.1, c=8.1, pre=9.0),
         _bar("20240120", o=7.29, h=7.29, low=7.29, c=7.29, pre=8.1),
     ]
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
 
     def _loader(_sid: str, *, start_date: str, end_date: str, **_kw) -> List[Dict[str, Any]]:
         _ = (start_date, end_date)
@@ -273,7 +273,7 @@ def test_replay_skips_buy_at_limit_up() -> None:
 
 def test_deferred_exit_roi_uses_hfq_not_qfq_split() -> None:
     """跌停顺延后的成交日若 10 送 10：qfq 腰斩，hfq 持平附近 → ROI 不能是 −50%。"""
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
     skipped = [
         {
             "date": "20240110",
@@ -358,7 +358,7 @@ def test_deferred_exit_roi_uses_hfq_not_qfq_split() -> None:
 
 
 def test_deferred_exit_missing_hfq_goal_roi_is_zero() -> None:
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
     skipped = [
         {
             "date": "20240110",

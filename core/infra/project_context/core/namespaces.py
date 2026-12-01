@@ -462,12 +462,12 @@ class ConfigNamespace:
         return ConfigManager.get_default_start_date()
 
     @staticmethod
-    def get_default_market_profile_key() -> str:
+    def get_default_market_id() -> str:
         """
-        ``data.json`` → ``default_market_profile_key``（全系统默认市场 profile id）。
+        ``data.json`` → ``default_market_id``（全系统默认市场 id）。
         """
         from .config_manager import ConfigManager
-        return ConfigManager.get_default_market_profile_key()
+        return ConfigManager.get_default_market_id()
 
     @staticmethod
     def get_use_sample_stock_list() -> Optional[int]:
@@ -625,13 +625,13 @@ class ConfigNamespace:
         return ConfigManager.get_ui_listen_ports()
 
     @staticmethod
-    def merge_market_profile_dicts(
+    def merge_market_rules_dicts(
         core: Dict[str, Any],
         user: Dict[str, Any],
     ) -> Dict[str, Any]:
-        """合并市场 profile 配置（供 discovery.load_overridable_config 的 merge_fn）。"""
+        """合并市场规则配置（供 discovery.load_overridable_config 的 merge_fn）。"""
         from .config_merge_policies import ConfigMergePolicies
-        return ConfigMergePolicies.merge_market_profile_dicts(core, user)
+        return ConfigMergePolicies.merge_market_rules_dicts(core, user)
 
 
 class DiscoveryNamespace:

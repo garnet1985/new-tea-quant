@@ -1,6 +1,6 @@
 # Market Rules Research — 改造前置计划
 
-> **目的：** 在改 `market_profile` 代码之前，先把规则说清楚，再抽共性，最后才定接口怎么做。  
+> **目的：** 在改 `market_id` 代码之前，先把规则说清楚，再抽共性，最后才定接口怎么做。  
 > **本阶段范围：仅股票类（equity）。** A 股 / 港股 / 美股。  
 > **不揉进来：** 期货、期权、以及更接近「合约/产品」的基金等——另开资产大类，不进本轮共性与 MP 主线。
 
@@ -91,7 +91,7 @@ Phase C  对照现有 MarketBaseRules → 决定股票 MP 怎么改（抽哪些 
 
 ---
 
-## Phase C — 再决定怎么做 market_profile（股票）
+## Phase C — 再决定怎么做 market_id（股票）
 
 用 Phase B 的表回答：
 

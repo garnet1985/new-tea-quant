@@ -842,7 +842,7 @@ def _install_perf_timeline_bounds(start: str, end: str):
     bound = (str(start), str(end))
 
     @classmethod  # type: ignore[misc]
-    def _perf_system_bounds(cls, *, market: str = "SSE"):
+    def _perf_system_bounds(cls, *, market: str = ""):
         _ = market
         return bound
 

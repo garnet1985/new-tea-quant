@@ -154,7 +154,7 @@ def _inv(
     status_tags_provider=None,
     hook_runtime=None,
 ) -> Investment:
-    opp.market_profile = "china_a_stock"
+    opp.market_id = "china_a_stock"
     return Investment.create_from_opportunity(
         opp,
         settings=settings,

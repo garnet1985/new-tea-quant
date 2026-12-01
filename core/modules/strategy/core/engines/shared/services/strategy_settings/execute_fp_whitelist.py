@@ -14,10 +14,9 @@ EXECUTE_SETTINGS_FIELDS: FrozenSet[str] = frozenset(
         "data",
         "goal",
         "sampling",
-        "fees",
         "simulation",
         "portfolio",
-        "market_profile",
+        "market_id",
     }
 )
 
@@ -29,6 +28,7 @@ NON_EXECUTE_SETTINGS_FIELDS: FrozenSet[str] = frozenset(
         "scanner",
         "enumerator",
         "analysis",  # 已退役；旧 settings 残留不进指纹
+        "fees",  # 费率 SSOT 在 market_rules；旧 settings.fees 忽略
         "price_simulator",
     }
 )

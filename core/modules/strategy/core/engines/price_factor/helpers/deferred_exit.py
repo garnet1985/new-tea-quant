@@ -94,7 +94,14 @@ def _is_blocked_at_limit_down(
     if prev is None or prev <= 0 or not entity_id:
         return False
     try:
-        return bool(market_rules.is_at_limit_down(price, prev, entity_id))
+        as_of = str((bar or {}).get("date") or "").strip()
+        if not market_rules.is_tradable(entity_id, as_of, side="exit"):
+            return True
+        return bool(
+            market_rules.is_at_limit_down(
+                price, prev, entity_id, as_of_date=as_of
+            )
+        )
     except Exception:
         return False
 

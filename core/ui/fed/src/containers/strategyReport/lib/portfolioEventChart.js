@@ -20,7 +20,7 @@ const DRAWDOWN_LINE = '#EF5350';
 const DRAWDOWN_AREA = 'rgba(239, 83, 80, 0.10)';
 
 function equityPalette(metrics) {
-  return resolveMarketPnlPalette(metrics?.marketProfile || metrics?.market_profile);
+  return resolveMarketPnlPalette(metrics?.pnlColorRule || metrics?.pnl_color_rule);
 }
 
 export function equityResultIsPositive(metrics) {

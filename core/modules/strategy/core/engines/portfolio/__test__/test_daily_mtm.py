@@ -8,10 +8,18 @@ import pytest
 
 pytestmark = pytest.mark.force_run
 
+from core.modules.market_rules import MarketRules
+
+@pytest.fixture(autouse=True)
+def _mount_china_a_market_rules():
+    MarketRules.mount("china_a_stock")
+    yield
+    MarketRules.reset()
+
 from core.modules.strategy.core.engines.portfolio.data_class import Account, Trade
 from core.modules.strategy.core.engines.portfolio.report_manager.capital_metrics import (
-    TRADING_DAYS_PER_YEAR,
     annualized_risk_ratios,
+    trading_days_per_year,
 )
 from core.modules.strategy.core.engines.portfolio.report_manager.daily_mtm import (
     hfq_close_from_bar,
@@ -181,7 +189,7 @@ def test_open_position_final_equity_includes_unrealized():
     # 期末 hfq = 10 + 9 = 19 → 90_000 + 1000×10×1.9
     assert last["equity"] == pytest.approx(109_000.0)
     assert last["open_positions"] == 1
-    summary = OverallSummary.build_from_sim(sim, shibor_overnight={})
+    summary = OverallSummary.build_from_sim(sim, risk_free_overnight={})
     assert summary.final_total_equity == pytest.approx(109_000.0)
     assert summary.total_return == pytest.approx(0.09)
     assert summary.sharpe_ratio is not None
@@ -202,7 +210,7 @@ def test_empty_calendar_keeps_cost_curve():
     )
     assert out.equity_marked_to_market is False
     assert len(out.equity_curve) == 1
-    summary = OverallSummary.build_from_sim(out, shibor_overnight={})
+    summary = OverallSummary.build_from_sim(out, risk_free_overnight={})
     assert summary.sharpe_ratio is None
     assert summary.sortino_ratio is None
 
@@ -218,7 +226,8 @@ def test_annualized_risk_ratios_formula_and_insufficient_samples():
     var = sum((x - mean) ** 2 for x in r) / 2.0
     std = math.sqrt(var)
     down = math.sqrt(sum(min(x, 0.0) ** 2 for x in r) / 3.0)
-    scale = math.sqrt(TRADING_DAYS_PER_YEAR)
+    MarketRules.mount("china_a_stock")
+    scale = math.sqrt(trading_days_per_year())
     sharpe, sortino = annualized_risk_ratios(values)
     assert sharpe == pytest.approx(mean / std * scale)
     assert sortino == pytest.approx(mean / down * scale)
@@ -273,9 +282,9 @@ def test_overall_summary_uses_injected_shibor():
         load_open_dates=lambda *_: list(DATES),
         load_hfq_closes=lambda *_: {d: px for d, px in zip(DATES, prices, strict=False)},
     )
-    zero = OverallSummary.build_from_sim(sim, shibor_overnight={})
+    zero = OverallSummary.build_from_sim(sim, risk_free_overnight={})
     with_rf = OverallSummary.build_from_sim(
-        sim, shibor_overnight={d: 1.5 for d in DATES}
+        sim, risk_free_overnight={d: 1.5 for d in DATES}
     )
     assert zero.sharpe_ratio is not None and with_rf.sharpe_ratio is not None
     assert with_rf.sharpe_ratio < zero.sharpe_ratio
@@ -297,7 +306,7 @@ def test_report_manager_finalize_writes_daily_mtm_curve(tmp_path):
         period={"start_date": DATES[0], "end_date": DATES[9]},
         load_open_dates=lambda *_: list(DATES),
         load_hfq_closes=lambda *_: dict(hfq),
-        load_shibor_overnight=lambda *_: {},
+        load_risk_free_overnight=lambda *_: {},
     )
     assert len(report["summary"]["equity_curve_labels"]) >= 2
     assert report["summary"]["final_total_equity"] == pytest.approx(100_000.0)

@@ -186,7 +186,7 @@ userspace = ProjectContext.path.get_userspace_root()
 - **引入版本：** `0.2.2`（本分支扩展，不升号）
 - **描述：** `ui.json`（`core/default_config` ⊕ userspace）：开发 FED 端口与 BFF 端口；launcher / setup / BFF / cli `uk` 共用。勿再经 `core.ui.ports`。
 
-#### get_default_start_date / get_assumed_latest_completed_trading_date / get_use_sample_stock_list / get_default_market_profile_key / get_decimal_places / get_adj_factor_event_decimal_places / get_database_type / get_simulation_results_max_stale_envs / get_workbench_db_max_versions / get_scan_results_max_versions
+#### get_default_start_date / get_assumed_latest_completed_trading_date / get_use_sample_stock_list / get_default_market_id / get_decimal_places / get_adj_factor_event_decimal_places / get_database_type / get_simulation_results_max_stale_envs / get_workbench_db_max_versions / get_scan_results_max_versions
 
 - **类型：** `static`
 - **状态：** `beta`
@@ -202,14 +202,14 @@ userspace = ProjectContext.path.get_userspace_root()
 - **引入版本：** `0.4.0`
 - **描述：** 全局基准股票指数列表
 
-#### merge_market_profile_dicts
+#### merge_market_rules_dicts
 
-`ProjectContext.config.merge_market_profile_dicts(core: dict, user: dict) -> dict`
+`ProjectContext.config.merge_market_rules_dicts(core: dict, user: dict) -> dict`
 
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.5.0`
-- **描述：** 市场 profile 专用合并；可作 `discovery.load_overridable_config(..., merge_fn=ProjectContext.config.merge_market_profile_dicts)`
+- **描述：** 市场规则 JSON 专用合并；可作 `discovery.load_overridable_config(..., merge_fn=ProjectContext.config.merge_market_rules_dicts)`
 
 ### meta
 
@@ -263,7 +263,7 @@ from core.infra.project_context.contracts import OverridableConfigNotFoundError
 cfg = ProjectContext.discovery.load_overridable_config(
     "markets",
     "china_a_stock",
-    merge_fn=ProjectContext.config.merge_market_profile_dicts,
+    merge_fn=ProjectContext.config.merge_market_rules_dicts,
 )
 ```
 

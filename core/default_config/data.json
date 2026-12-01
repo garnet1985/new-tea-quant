@@ -1,6 +1,6 @@
 {
   "_comment": "userspace/system/config/data.json 可覆盖同名键。键职责见 core/infra/project_context/docs/DATA_JSON.md。",
-  "default_market_profile_key": "china_a_stock",
+  "default_market_id": "china_a_stock",
   "default_start_date": "20080101",
   "_comment_default_start_date": "全局历史地板：空表/force renew 起点、回测/Tag 未写 start 时的默认起点、Timeline 合法窗下界、无界查询下界、复权 CSV 对齐。",
   "assumed_latest_completed_trading_date": null,

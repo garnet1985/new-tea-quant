@@ -593,9 +593,7 @@ export function stockKlinePayloadToMarketChartModel(payload) {
   if (!payload || !Array.isArray(payload.candles) || payload.candles.length === 0) {
     return null;
   }
-  const palette = resolveMarketPnlPalette(
-    payload.pnl_polarity || payload.market_profile,
-  );
+  const palette = resolveMarketPnlPalette(payload.pnl_color_rule);
   const {
     dates,
     candleData,

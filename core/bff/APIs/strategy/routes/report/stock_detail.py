@@ -141,7 +141,8 @@ class WorkbenchStockDetail:
         )
         markers = cls._enum_markers(investments, candles)
         enum_metrics = cls._enum_metrics_for_stock(investments)
-        market_profile = cls._market_profile_id(settings)
+        market_id = cls._market_id_from_settings(settings)
+        pnl_color_rule = cls._pnl_color_rule(market_id)
 
         return {
             **common,
@@ -149,7 +150,8 @@ class WorkbenchStockDetail:
             "detail_available": bool(candles),
             "message": "" if candles else "K 线数据为空，请检查数据导入与回测区间",
             "stock_name": stock_name,
-            "market_profile": market_profile,
+            "market_id": market_id,
+            "pnl_color_rule": pnl_color_rule,
             "backtest_period": backtest_period,
             "kline_params": kline_params,
             "candles": candles,
@@ -215,7 +217,8 @@ class WorkbenchStockDetail:
         markers = cls._price_markers(
             investments, candles, goal_rows=goal_rows, settings=settings
         )
-        market_profile = cls._market_profile_id(settings)
+        market_id = cls._market_id_from_settings(settings)
+        pnl_color_rule = cls._pnl_color_rule(market_id)
 
         return {
             **common,
@@ -223,7 +226,8 @@ class WorkbenchStockDetail:
             "detail_available": bool(candles),
             "message": "" if candles else "K 线数据为空，请检查数据导入与回测区间",
             "stock_name": stock_name,
-            "market_profile": market_profile,
+            "market_id": market_id,
+            "pnl_color_rule": pnl_color_rule,
             "backtest_period": backtest_period,
             "kline_params": kline_params,
             "candles": candles,
@@ -335,12 +339,20 @@ class WorkbenchStockDetail:
             return None
 
     @staticmethod
-    def _market_profile_id(settings: Optional[StrategySettings]) -> str:
+    def _market_id_from_settings(settings: Optional[StrategySettings]) -> str:
+        from core.modules.market_rules import MarketRules
+
         if settings is None:
-            return "china_a_stock"
+            return MarketRules.default_market_id()
         raw = settings.raw_settings if isinstance(settings.raw_settings, dict) else {}
-        key = str(raw.get("market_profile") or "").strip()
-        return key or "china_a_stock"
+        return MarketRules.resolve_market_id(str(raw.get("market_id") or "").strip())
+
+    @staticmethod
+    def _pnl_color_rule(market_id: str) -> str:
+        from core.modules.market_rules import MarketRules
+
+        mid = MarketRules.resolve_market_id(market_id)
+        return MarketRules.for_market(mid).pnl_color_rule()
 
     @classmethod
     def _planned_goal_levels(

@@ -98,7 +98,7 @@ new-tea-quant/
 | [`strategy`](../core/modules/strategy/) | 策略发现与模拟（scan / enumerate / price_factor / portfolio / decision） | [README](../core/modules/strategy/README.md) |
 | [`analysis`](../core/modules/analysis/) | 回测后解释 inputs 与 outputs 的关系（骨架） | [README](../core/modules/analysis/README.md) |
 | [`backtest_engine`](../core/modules/backtest_engine/) | 回测时间轴与执行引擎 | [README](../core/modules/backtest_engine/README.md) |
-| [`market_profile`](../core/modules/market_profile/) | 市场画像相关 | [README](../core/modules/market_profile/README.md) |
+| [`market_rules`](../core/modules/market_rules/) | 市场交易规则（JSON + mount） | [README](../core/modules/market_rules/README.md) |
 | [`post_process`](../core/modules/post_process/) | `Strategy.scan` 机会协议规范化 + PostProcessor / Adapter | [README](../core/modules/post_process/README.md) |
 | [`agent`](../core/modules/agent/) | AI 助手：多轮对话、工具调度、写策略/读报告/跑扫描 | [README](../core/modules/agent/README.md) |
 | [`ntq_external`](../core/modules/ntq_external/) | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全走此通道） | [README](../core/modules/ntq_external/README.md) |

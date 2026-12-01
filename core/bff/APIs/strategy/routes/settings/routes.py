@@ -78,7 +78,7 @@ def get_settings_risk_control():
     methods=["GET"],
 )
 def get_settings_market_rules():
-    """GET /api/v1/strategy/settings/market-rules → 根级 ``market_profile`` 选项。"""
+    """GET /api/v1/strategy/settings/market-rules → 根级 ``market_id`` 选项。"""
     settings = impl.lazy_load()
     return ok({"items": settings.items_market_rules()})
 

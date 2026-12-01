@@ -8,8 +8,14 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-TRADING_DAYS_PER_YEAR = 252.0
 _VOL_EPS = 1e-12
+
+
+def trading_days_per_year() -> float:
+    """年化用交易日数：问已 mount 的 MarketRules（无静默默认）。"""
+    from core.modules.market_rules import MarketRules
+
+    return float(MarketRules.current().trading_days_per_year())
 
 
 def daily_returns(equity_values: Sequence[float]) -> List[float]:
@@ -28,13 +34,14 @@ def annualized_risk_ratios(
     *,
     rf_daily: float | Sequence[float] = 0.0,
     mar: float | Sequence[float] | None = None,
-    periods_per_year: float = TRADING_DAYS_PER_YEAR,
+    periods_per_year: float | None = None,
 ) -> Tuple[Optional[float], Optional[float]]:
     """日频净值 → 年化夏普 / Sortino。
 
     ``rf_daily``：每个收益段的无风险日利率（标量或与段数等长的序列）。
     默认 ``MAR = rf``（Sortino 与夏普同一条现金成本）。段数不足 2 或波动≈0 时返回 ``None``。
     Sortino 分母用全部交易日的 ``min(r − MAR, 0)²`` 均值（上涨日贡献 0）。
+    ``periods_per_year`` 默认问 MarketRules.trading_days_per_year()。
     """
     vals = [float(v) for v in equity_values]
     n_steps = max(0, len(vals) - 1)
@@ -56,7 +63,12 @@ def annualized_risk_ratios(
     mean_vs_mar = sum(vs_mar) / float(len(vs_mar))
     std = _sample_std(excess)
     down = _downside_deviation(vs_mar)
-    scale = math.sqrt(float(periods_per_year or TRADING_DAYS_PER_YEAR))
+    ppy = (
+        float(periods_per_year)
+        if periods_per_year is not None
+        else trading_days_per_year()
+    )
+    scale = math.sqrt(float(ppy))
     sharpe = (mean_excess / std * scale) if std is not None else None
     sortino = (mean_vs_mar / down * scale) if down is not None else None
     return sharpe, sortino
@@ -457,5 +469,5 @@ __all__ = [
     "SkipMetrics",
     "annualized_risk_ratios",
     "daily_returns",
-    "TRADING_DAYS_PER_YEAR",
+    "trading_days_per_year",
 ]

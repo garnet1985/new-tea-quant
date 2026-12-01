@@ -1,0 +1,72 @@
+{
+  "market_id": "germany_stock",
+  "meta": {
+    "name": "德国股市",
+    "description": "法兰克福/Xetra 现货；通常 1 股；欧元区代表日历；无 A 式涨跌停",
+    "location": "DE",
+    "currency": "EUR",
+    "calendar": "XETR",
+    "timezone": "Europe/Berlin",
+    "pnl_color_rule": "green_up",
+    "trading_days_per_year": 252,
+    "risk_free_key": "macro.ester"
+  },
+  "trading": {
+    "sell_restriction_t_plus": 0,
+    "settlement_t_plus": 2,
+    "allow_short": true,
+    "min_notional": 0
+  },
+  "amplitude_limit": {
+    "mode": "ratio",
+    "default_ratio": 0.0,
+    "price_round_decimals": 3,
+    "allow_enter_at_limit_up": true,
+    "allow_exit_at_limit_down": true,
+    "default_risk": {},
+    "rules": []
+  },
+  "lot_size": {
+    "default_min_lot": 1,
+    "default_lot_step": 1,
+    "rules": []
+  },
+  "tick": {
+    "size": 0.01
+  },
+  "instrument_maps": {
+    "lot": {
+      "source": "rules_only"
+    }
+  },
+  "costs": {
+    "fee_components": [
+      {
+        "key": "commission",
+        "description": "券商佣金，买卖双边（示意）",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.0001,
+        "min_amount": 0,
+        "is_tax": false
+      }
+    ]
+  },
+  "risk_tags": [
+    {
+      "id": "trading_halt",
+      "description": "停牌（演示）",
+      "matching": {
+        "match_on": "data_period",
+        "data_key": "stock.halt_periods"
+      },
+      "rules": [
+        {
+          "type": "tradable",
+          "allow_enter": false,
+          "allow_exit": false
+        }
+      ]
+    }
+  ]
+}

@@ -146,7 +146,7 @@ class InvestmentTracker:
             trigger_price_raw=trigger_price_raw,
             trigger_price_hfq=trigger_price_hfq,
             opportunity_index=self._investment_index,
-            market_profile=ProjectContext.config.get_default_market_profile_key(),
+            market_id=ProjectContext.config.get_default_market_id(),
         )
         investment = Investment.create_from_opportunity(
             opportunity,

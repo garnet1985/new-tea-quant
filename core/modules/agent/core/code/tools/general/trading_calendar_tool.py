@@ -1,4 +1,4 @@
-"""trading_calendar：查询本机 A 股交易日历（sys_data_trade_calendar）。"""
+"""trading_calendar：查询本机交易日历（sys_data_trade_calendar）。"""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 
 from core.modules.agent.core.code.conf.conf import TRADING_CALENDAR_RANGE_MAX_DAYS
 from core.modules.data_manager import DataManager
+from core.modules.market_rules import MarketRules
 
 
 def trading_calendar(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
@@ -14,13 +15,17 @@ def trading_calendar(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
 
     - 给 ``start``+``end``：返回区间内开市日列表。
     - 否则按 ``date``（默认今天）返回是否开市、上一/下一开市日、最新已完成交易日。
+    - 空 ``market`` → ``MarketRules.resolve_calendar_market_id()``。
     """
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"date", "start", "end", "market"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
 
-    market = str(args.get("market") or "SSE").strip() or "SSE"
+    try:
+        market = str(args.get("market") or "").strip() or MarketRules.resolve_calendar_market_id()
+    except Exception as exc:
+        return {"ok": False, "error": f"无法解析日历市场: {exc}"}
     start = _norm_ymd(args.get("start"))
     end = _norm_ymd(args.get("end"))
     if (start and not end) or (end and not start):
@@ -72,7 +77,8 @@ def _lookup(date: str, *, market: str) -> Dict[str, Any]:
         "latest_completed": latest_completed or None,
         "market": market,
         "note": (
-            "基于本机 sys_data_trade_calendar（默认 market=SSE）。"
+            "基于本机 sys_data_trade_calendar；"
+            "未传 market 时用 MarketRules.resolve_calendar_market_id()。"
             "latest_completed 是计算侧最新已完成交易日，不是实时盘口。"
         ),
     }

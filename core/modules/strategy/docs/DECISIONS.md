@@ -181,7 +181,7 @@ Strategy 主业：把用户策略钩子经 BacktestEngine `RunCallbacks` 挂进�
 
 ## DEC-12：D19: 按功能块拆
 
-**按功能块拆**（`core` / `data` / `goal` / `sampling` / `fees` / `simulation` / `portfolio` / `market_profile` …），**不按步骤拆**。
+**按功能块拆**（`core` / `data` / `goal` / `sampling` / `simulation` / `portfolio` / `market_id` …），**不按步骤拆**。费率不在策略功能块：SSOT 为 `market_rules`。
 
 ---
 

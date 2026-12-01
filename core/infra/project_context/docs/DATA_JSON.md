@@ -60,7 +60,7 @@
 
 | 键 | 说明 |
 |----|------|
-| `default_market_profile_key` | 默认市场 profile |
+| `default_market_id` | 默认市场 id（``MarketRules.mount``） |
 | `use_sample_stock_list` | 开发样本股数量（后门） |
 | `retention.*` | 仿真/scan 产物保留 |
 | `decimal_places.*` | 展示/复权小数位 |

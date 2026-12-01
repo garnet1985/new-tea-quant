@@ -5,12 +5,14 @@
 
 建模::
 
-    meta, data, sampling, goal, fees, simulation, portfolio, scanner
+    meta, data, sampling, goal, simulation, portfolio, scanner
 
 不建模（留 raw）::
 
-    is_enabled, core, market_profile
+    is_enabled, core, market_id
     enumerator / price_simulator（暂缓）
+
+费率不在策略 settings：SSOT 为 ``market_rules.costs.fee_components``。
 
 整块 keep：不拆根/叶到各引擎。
 """
@@ -21,7 +23,6 @@ from .meta_settings import MetaSettings
 from .data_settings import DataSettings
 from .sampling_settings import KNOWN_SAMPLING_STRATEGIES, SamplingSettings
 from .goal_settings import ExpirationConfig, GoalSettings, GoalStage, SideLossConfig
-from .fees_settings import FeesSettings
 from .simulation_settings import (
     AssumptionSettings,
     AssumptionTemplate,
@@ -60,7 +61,6 @@ __all__ = [
     "GoalStage",
     "SideLossConfig",
     "ExpirationConfig",
-    "FeesSettings",
     "AssumptionSettings",
     "AssumptionTemplate",
     "BacktestPeriod",

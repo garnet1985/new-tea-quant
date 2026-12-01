@@ -4,8 +4,9 @@
 其它: hooks, core.services
 
 本文件:
-- StrategySettings: meta/data/sampling/goal/fees/simulation/portfolio/scanner 子配置 + merge/指纹字段
+- StrategySettings: meta/data/sampling/goal/simulation/portfolio/scanner 子配置 + merge/指纹字段
   边界: 负责 settings 对象化与 effective merge；不负责磁盘 discovery 或引擎执行
+  费率不在此：SSOT 为 market_rules.costs.fee_components
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ from core.modules.backtest_engine.contracts import BacktestMode
 
 from .execute_fp_whitelist import EXECUTE_NESTED_DROP_KEYS, EXECUTE_SETTINGS_FIELDS
 from .data_settings import DataSettings
-from .fees_settings import FeesSettings
 from .goal_settings import GoalSettings
 from .meta_settings import MetaSettings
 from .portfolio_settings import PortfolioSettings
@@ -45,7 +45,6 @@ class StrategySettings:
         object.__setattr__(self, "data", DataSettings(raw_settings=self.raw_settings))
         object.__setattr__(self, "sampling", SamplingSettings(raw_settings=self.raw_settings))
         object.__setattr__(self, "goal", GoalSettings(raw_settings=self.raw_settings))
-        object.__setattr__(self, "fees", FeesSettings(raw_settings=self.raw_settings))
         object.__setattr__(
             self, "simulation", SimulationSettings(raw_settings=self.raw_settings)
         )
@@ -244,11 +243,11 @@ class StrategySettings:
         self.data.apply_defaults()
         self.sampling.apply_defaults()
         self.goal.apply_defaults()
-        self.fees.apply_defaults()
         self.simulation.apply_defaults()
         self.portfolio.apply_defaults()
         self.scanner.apply_defaults()
         self.raw_settings.pop("analysis", None)
+        self.raw_settings.pop("fees", None)
 
     def validate(self) -> ValidationReport:
         report = ValidationReport(is_valid=True)
@@ -269,7 +268,6 @@ class StrategySettings:
             self.data,
             self.sampling,
             self.goal,
-            self.fees,
             self.simulation,
             self.portfolio,
             self.scanner,
@@ -300,8 +298,7 @@ class StrategySettings:
         if sampling:
             out["sampling"] = sampling
         out["goal"] = clone.goal.to_dict()
-        if clone.fees.fees:
-            out["fees"] = clone.fees.to_dict()
+        out.pop("fees", None)
         out["simulation"] = {
             **(clone.raw_settings.get("simulation") or {}),
             **clone.simulation.to_dict(),

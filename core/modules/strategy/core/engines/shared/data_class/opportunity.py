@@ -71,7 +71,7 @@ class Opportunity:
     trigger_price: float = 0.0
     trigger_price_raw: float = 0.0
     trigger_price_hfq: float = 0.0
-    market_profile: str = ""
+    market_id: str = ""
     meta: OpportunityMeta = field(default_factory=OpportunityMeta)
     contributor: OpportunityContributor = field(default_factory=OpportunityContributor)
     signal_snapshot: Dict[str, Any] = field(default_factory=dict)
@@ -126,7 +126,7 @@ class Opportunity:
         trigger_price_raw: Optional[float] = None,
         trigger_price_hfq: Optional[float] = None,
         opportunity_index: Optional[int] = None,
-        market_profile: Optional[str] = None,
+        market_id: Optional[str] = None,
     ) -> "Opportunity":
         """补全枚举/scan 运行时上下文（策略 hook 只产出信号，引擎填入 meta/stock/trigger）。"""
         if trigger_price is not None:
@@ -141,8 +141,8 @@ class Opportunity:
             self.meta.scan_date = str(trigger_date)
         if opportunity_index is not None:
             self.meta.opportunity_id = str(opportunity_index)
-        if market_profile is not None:
-            self.market_profile = str(market_profile).strip()
+        if market_id is not None:
+            self.market_id = str(market_id).strip()
         self.contributor.strategy_name = strategy_name
 
         merged = dict(stock_info or {})
@@ -214,7 +214,7 @@ class Opportunity:
             trigger_price=trigger_price,
             trigger_price_raw=trigger_price_raw,
             trigger_price_hfq=trigger_price_hfq,
-            market_profile=str(raw.get("market_profile") or ""),
+            market_id=str(raw.get("market_id") or ""),
             meta=meta,
             contributor=contributor,
             signal_snapshot=dict(raw.get("signal_snapshot") or {}),

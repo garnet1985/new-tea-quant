@@ -15,7 +15,13 @@
 2. **抽取股票共性** → [COMMON_RULES.md](./market_rules_research/COMMON_RULES.md) + [examples/](./market_rules_research/examples/)  
 3. **MP 怎么改** → [MP_DESIGN.md](./market_rules_research/MP_DESIGN.md)
 
-**下一步才落地第 1/2 层代码**（以 MP_DESIGN 为准）。
+**Wave 1–3 + 硬切收口完成：** [`modules.market_rules`](../../core/modules/market_rules/) 取代并删除 `market_profile`；strategy / BFF 走 `MarketRules.mount` + `current()` / `resolve_*`。  
+**规则消费：** 费率 / 年化天数 / RF 键 / 日历键 / 盈亏色均问 MR；生产路径禁止偷 `china_a_stock`/`SSE`/`252`/`macro.shibor` 静默默认。  
+**日历读路径：** CalendarService / trade.calendar / Timeline / agent `trading_calendar` 空 market → `MarketRules.resolve_calendar_market_id()`（表列 default=SSE 仅 A 股 pack 入库）。  
+**手数 Layer-2 起步：** `instrument_maps.lot`（overrides + `source=data`→`stock.list.board_lot`）；港股 JSON 已挂；pack 填 `board_lot` 后逐票生效，未填回退 default 100。  
+**内置目录：** `china_a_stock`（默认）/ `hong_kong` / `japan_stock` / `korea_stock` / `us_stock` / `australia_stock` / `uk_stock` / `germany_stock`；userspace 可覆盖或新增。  
+**UI：** 策略页无市场规则与费用编辑；系统「设置 → 数据范围」选 `default_market_id` + 只读 `fee_components`。  
+**合并 SSOT：** PC `merge_market_rules_dicts` 委托 `market_rules.core.merge`。
 ## 四层改造
 
 | 层 | 内容 | 和前后层的差别 |
@@ -77,7 +83,7 @@
 | API 能力 | A 股 | 美股 | 港股 | 说明 |
 |----------|:----:|:----:|:----:|------|
 | 涨跌幅 / 涨跌停价 / 贴板判断 | ✅ | ✅（ratio=0 关闭） | ✅（关闭） | 美/港用「无涨跌停」覆写即可 |
-| 手数 min/step、按票 matching | ✅ | ✅（1 股） | △ | 港股真实是**每股不同 board lot**，现 stub 写死 100，不够 |
+| 手数 min/step、按票 matching | ✅ | ✅（1 股） | △ | 港已接 `instrument_maps.lot`；缺 `board_lot` 数据时仍回退 100 |
 | 卖出零股一次清完 | ✅ | ✅ | △ | 同上，依赖 lot 解析 |
 | 卖出限制 / `is_allowed_to_sell` | ✅ T+1 | △ stub 当日可卖 | △ stub 当日可卖 | 应对齐 `sell_restriction_t_plus`（非交收） |
 | `pnl_color_rule` | △ 现 `pnl_polarity` cn | △ intl | △ intl | 迁 `red_up` / `green_up` |
@@ -135,19 +141,24 @@
 ## 第 1 层 Todo（代码；API 已由 MP_DESIGN 定稿）
 
 - [x] **定第 1 层可交易性 API**（上表 B + MP_DESIGN）  
-- [ ] **填齐 profile settings**：迁 meta/trading/boards/costs/risk_tags；A 零回归；us/hk 填 B  
-- [ ] **改 strategy / BE 调用方**：去 SSE / 印花税默认 / SHIBOR·252 / ST whitelist 硬编码  
-- [ ] **A 股日线零回归**；切 us/hk 时规则路径正确（可无真实行情）
+- [x] **填齐 profile settings**（现 JSON 形状：meta/trading/amplitude_limit/lot_size/costs/risk_tags；内置多市场）  
+- [x] **改 strategy / BE 调用方**：去 SSE / 印花税默认 / SHIBOR·252 等偷默认  
+- [x] **规则路径可切 market_id**（A 股行为对齐；港美等可无真实行情）
 
 ## 验收（第 1 层）
 
 1. A 股日线行为与改前一致。  
-2. 只切 `market_profile`，日历 id / 费用 / RF / 风险标签 / pnl_color_rule 跟随，无市场 if。
+2. 只切 `market_id`，日历 id / 费用 / RF / 风险标签 / pnl_color_rule 跟随，无市场 if。
 
 ## 第 2 层 Todo（第 1 层后）
 
-- [ ] 按 MP_DESIGN §第 2 层实现上表 C（currency、tick 表、board lot map、做空、tradable、IPO 窗口等）  
-- 期权期货不进本步。
+- [x] `currency` / `allow_short`（已在 MarketRuleset）  
+- [x] `instrument_maps.lot` API + 港 JSON / demo overrides；`stock.list.board_lot` 列（nullable）  
+- [x] `tick_size` / 价位带；`is_tradable` + `demo_periods`；IPO `as_of_date` 关幅度；`min_notional`；日股 `absolute_bands`  
+- [x] 引擎日线消费 L2：Investment 开平仓 `is_tradable` + `as_of_date` 贴板 + tick 取整；贴板默认 settings 覆盖 MR；allocation `min_notional`；scanner/deferred_exit 跟 `as_of`  
+- [ ] 真实 pack / `set_period_provider` 接 halt·IPO 表（core JSON 不内置 demo_periods，避免污染回测）  
+- 期权期货不进本步。  
+- **第 3 层（亚日）另开。**
 
 ---
 
@@ -165,7 +176,7 @@
 
 - MP 或 Calendar 侧提供 session 模板（开收盘、午休；半日市）。
 - 由 session + bar 周期（1m/5m…）生成 **tick 点列**；开市日列表仍走现有 `load_open_dates`。
-- 关键：`calendar_service.py`、`market_profile` session 面、`Timeline.from_calendar_window` 旁增 `from_session_bars`（或等价）。
+- 关键：`calendar_service.py`、`market_id` session 面、`Timeline.from_calendar_window` 旁增 `from_session_bars`（或等价）。
 
 **2) BE Timeline 循环**
 
@@ -235,7 +246,7 @@
 ```text
 userspace  Provider/Handler/mapping  →  写入 sys_* / cust_*
 core       tables + DataManager + data_contract loader  →  策略 issue(key)
-market_profile  只管交易规则，不负责拉行情
+market_id  只管交易规则，不负责拉行情
 ```
 
 每个市场 = 一个 **userspace data pack**（handlers + 填哪些表 + 可选 config），不是改 core 内置一套美股 SDK。
@@ -261,9 +272,9 @@ market_profile  只管交易规则，不负责拉行情
 ## 参考路径
 
 
-- `core/modules/market_profile/`
-- `core/modules/market_profile/core/base/market_base_rules.py`
-- `core/modules/market_profile/core/services/matching_service.py`（仅 ID matching，非撮合）
+- `core/modules/market_rules/`
+- `core/modules/market_rules/core/market_ruleset.py`
+- `core/modules/market_rules/markets/*.json`
 - `core/modules/strategy/.../investment/investment.py`（现成交逻辑）
 - `core/modules/backtest_engine/core/timeline/timeline.py`
 - `core/tables/stock/stock_klines/schema.py`

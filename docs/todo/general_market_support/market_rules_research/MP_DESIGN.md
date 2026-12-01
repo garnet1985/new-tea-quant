@@ -21,7 +21,7 @@
 | `default_risk` ST 比例 | 嵌在 amplitude | 升为 `risk_tags[]`（matching + rules） |
 | 无 fee / calendar / tick / tradable / short | — | 第 1～2 层补 |
 
-公开门面保持：`MarketRulesProxy` + `contracts` 导出类型；包根不深导内部。
+公开门面：新模块 `modules.market_rules` 的 `MarketRules`（`mount` / `current`）+ `contracts`；**不再扩展** `market_id`。
 
 ---
 

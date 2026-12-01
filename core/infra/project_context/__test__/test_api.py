@@ -83,7 +83,7 @@ class TestApi(unittest.TestCase):
             "get_use_sample_stock_list",
             "get_decimal_places",
             "get_database_type",
-            "merge_market_profile_dicts",
+            "merge_market_rules_dicts",
         ]
         for method_name in methods:
             method = getattr(ProjectContext.config, method_name)
@@ -231,8 +231,8 @@ class TestContracts(unittest.TestCase):
         self.assertTrue(DUCKDB_DOMAIN_FILES)
         self.assertIn("duckdb", SUPPORTED_DB_TYPES)
 
-    def test_merge_market_profile_dicts_on_facade(self):
-        self.assertTrue(callable(ProjectContext.config.merge_market_profile_dicts))
+    def test_merge_market_rules_dicts_on_facade(self):
+        self.assertTrue(callable(ProjectContext.config.merge_market_rules_dicts))
 
 
 class TestEdgeCases(unittest.TestCase):

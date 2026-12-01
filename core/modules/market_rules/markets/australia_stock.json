@@ -1,0 +1,86 @@
+{
+  "market_id": "australia_stock",
+  "meta": {
+    "name": "澳大利亚股市",
+    "description": "澳交所（ASX）现货；通常 1 股；无 A 式涨跌停；含 marketable parcel 示意",
+    "location": "AU",
+    "currency": "AUD",
+    "calendar": "ASX",
+    "timezone": "Australia/Sydney",
+    "pnl_color_rule": "green_up",
+    "trading_days_per_year": 252,
+    "risk_free_key": "macro.rba_cash"
+  },
+  "trading": {
+    "sell_restriction_t_plus": 0,
+    "settlement_t_plus": 2,
+    "allow_short": true,
+    "min_notional": 500
+  },
+  "amplitude_limit": {
+    "mode": "ratio",
+    "default_ratio": 0.0,
+    "price_round_decimals": 3,
+    "allow_enter_at_limit_up": true,
+    "allow_exit_at_limit_down": true,
+    "default_risk": {},
+    "rules": []
+  },
+  "lot_size": {
+    "default_min_lot": 1,
+    "default_lot_step": 1,
+    "rules": []
+  },
+  "tick": {
+    "description": "ASX 价位表示意（简化）",
+    "size": 0.01,
+    "bands": [
+      {
+        "max_price": 0.1,
+        "tick": 0.001
+      },
+      {
+        "max_price": 2,
+        "tick": 0.005
+      },
+      {
+        "tick": 0.01
+      }
+    ]
+  },
+  "instrument_maps": {
+    "lot": {
+      "source": "rules_only"
+    }
+  },
+  "costs": {
+    "fee_components": [
+      {
+        "key": "commission",
+        "description": "券商佣金，买卖双边（示意）",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.0001,
+        "min_amount": 0,
+        "is_tax": false
+      }
+    ]
+  },
+  "risk_tags": [
+    {
+      "id": "trading_halt",
+      "description": "停牌（演示）",
+      "matching": {
+        "match_on": "data_period",
+        "data_key": "stock.halt_periods"
+      },
+      "rules": [
+        {
+          "type": "tradable",
+          "allow_enter": false,
+          "allow_exit": false
+        }
+      ]
+    }
+  ]
+}

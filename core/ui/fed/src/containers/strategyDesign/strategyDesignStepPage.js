@@ -50,7 +50,6 @@ function StrategyDesignStepPage() {
           coreEditor,
           onGoalChange,
           onSamplingChange,
-          onFeesChange,
           onSimulationChange,
           onPriceSimulatorChange,
           onPortfolioChange,
@@ -80,7 +79,6 @@ function StrategyDesignStepPage() {
                   coreEditor={coreEditor}
                   onGoalChange={onGoalChange}
                   onSamplingChange={onSamplingChange}
-                  onFeesChange={onFeesChange}
                   onSimulationChange={onSimulationChange}
                   onPriceSimulatorChange={onPriceSimulatorChange}
                   onPortfolioChange={onPortfolioChange}
@@ -89,7 +87,6 @@ function StrategyDesignStepPage() {
                   simulationTemplateOptions={options.simulationTemplateOptions}
                   simulationTemplateProfiles={options.simulationTemplateProfiles}
                   skipInvestmentWhenOptions={options.skipInvestmentWhenOptions}
-                  marketProfileOptions={options.marketProfileOptions}
                 />
               </div>
               <div className="ntq-design-step-page__right">

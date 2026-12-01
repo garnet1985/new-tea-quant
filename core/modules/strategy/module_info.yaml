@@ -13,7 +13,7 @@ dependencies:
   - modules.backtest_engine
   - modules.post_process
   - modules.analysis
-  - modules.market_profile
+  - modules.market_rules
   - modules.data_source
   - infra.db
   - infra.project_context
@@ -125,7 +125,7 @@ changelog:
       - 引入资金回测交易量限制，因为太多交易量会直接导致市场流动性不足，从而让模拟失真。
   - version: "0.3.2"
     changes:
-      - simulation 模板与 market_profile 集成；
+      - simulation 模板与 market_id 集成；
       - 工作台进度与版本指纹改进
   - version: "0.3.1"
     changes:

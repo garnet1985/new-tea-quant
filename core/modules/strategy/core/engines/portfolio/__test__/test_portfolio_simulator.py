@@ -8,7 +8,7 @@ import pytest
 
 pytestmark = pytest.mark.force_run
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.portfolio.allocation_strategy import (
     AllocationStrategy,
 )
@@ -52,9 +52,9 @@ def _strategy_settings(**overrides) -> StrategySettings:
 
 def _allocation(**kwargs) -> AllocationStrategy:
     settings = _strategy_settings(**kwargs)
+    MarketRules.mount("china_a_stock")
     return AllocationStrategy.create(
         settings=settings,
-        market_rules=MarketRulesProxy.for_market("china_a_stock"),
         fee_calculator=FeeCalculator(
             commission_rate=0.0,
             min_commission=0.0,
@@ -81,6 +81,7 @@ def test_equal_capital_skips_when_cash_below_slot():
 
 def test_equal_capital_suggestion_is_budget_over_price():
     """建议买入 = 每笔预算 ÷ 买价再折手，不因佣金变成 —。"""
+    MarketRules.mount("china_a_stock")
     alloc = AllocationStrategy.create(
         settings=_strategy_settings(
             allocation={
@@ -88,7 +89,6 @@ def test_equal_capital_suggestion_is_budget_over_price():
                 "skip_trade_when_insufficient": True,
             }
         ),
-        market_rules=MarketRulesProxy.for_market("china_a_stock"),
         fee_calculator=FeeCalculator(
             commission_rate=0.00025,
             min_commission=5.0,
@@ -463,7 +463,7 @@ def test_report_manager_finalize_writes_files(tmp_path: Path):
         period={"start_date": "20240101", "end_date": "20240131"},
         # 空日历 → 盯市跳过，本测只断言成交落盘与成本曲线期末
         load_open_dates=lambda *_args, **_kwargs: [],
-        load_shibor_overnight=lambda *_args, **_kwargs: {},
+        load_risk_free_overnight=lambda *_args, **_kwargs: {},
     )
     assert report["success"] is True
     assert report["version_id"] == "1"

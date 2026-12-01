@@ -75,7 +75,7 @@ def _inv(settings: StrategySettings, *, trigger: str = "20240102", close: float 
         trigger_date=trigger,
         trigger_price=close,
     )
-    opp.market_profile = "china_a_stock"
+    opp.market_id = "china_a_stock"
     return Investment.create_from_opportunity(
         opp, settings=settings, open_dates=OPEN_DATES
     )

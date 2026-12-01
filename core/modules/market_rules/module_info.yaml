@@ -1,0 +1,18 @@
+name: modules.market_rules
+version: "0.1.0"
+compatible_core_versions: ">=0.5.0"
+package: core.modules
+description: "市场交易规则：JSON 配置 + 进程挂载；涨跌停/手数/卖出限制/费用元数据等，供 strategy 询问。"
+site_title: "市场规则 (Market Rules)"
+site_display_title: "按市场挂载交易规则 - Market Rules 模块"
+dependencies:
+  - infra.project_context
+changelog:
+  - version: "0.1.0"
+    changes:
+      - 新建模块，取代 market_profile（硬切，无兼容垫片）
+      - 门面 MarketRules：mount / current；配置为 JSON；支持 userspace 覆盖与新增
+      - 内置 china_a_stock / hong_kong / us_stock
+      - instrument_maps.lot（overrides / data→stock.list.board_lot 懒读，无硬依赖 data_manager）；本分支不升号
+      - 内置目录扩至日/韩/澳/英/德（userspace 可覆盖）；默认仍 china_a_stock；本分支不升号
+      - Layer-2：tick / tradable / IPO demo_periods / min_notional / absolute_bands；本分支不升号

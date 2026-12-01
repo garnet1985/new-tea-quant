@@ -200,15 +200,16 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="trading_calendar",
         description=(
-            "查询本机 A 股交易日历：某日是否开市、上一/下一开市日、最新已完成交易日；"
-            "或 start+end 列出区间开市日。默认 market=SSE。不是实时行情。"
+            "查询本机交易日历：某日是否开市、上一/下一开市日、最新已完成交易日；"
+            "或 start+end 列出区间开市日。"
+            "未传 market 时用 data.json default_market_id 对应日历键。不是实时行情。"
         ),
         parameters=_object(
             {
                 "date": _string("要查的自然日 YYYYMMDD；省略则用今天"),
                 "start": _string("区间起始 YYYYMMDD（与 end 同用）"),
                 "end": _string("区间结束 YYYYMMDD（与 start 同用）"),
-                "market": _string("市场代码，默认 SSE"),
+                "market": _string("日历 market 键（如 SSE/HKEX/NYSE）；省略则走 MarketRules"),
             },
             [],
         ),

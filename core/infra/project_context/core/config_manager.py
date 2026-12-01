@@ -606,13 +606,13 @@ class ConfigManager:
         return s
 
     @staticmethod
-    def get_default_market_profile_key() -> str:
-        """``data.json`` → ``default_market_profile_key``（缺键/空则报错）。"""
-        raw = ConfigManager._require_data_key("default_market_profile_key")
+    def get_default_market_id() -> str:
+        """``data.json`` → ``default_market_id``（缺键/空则报错）。"""
+        raw = ConfigManager._require_data_key("default_market_id")
         key = str(raw or "").strip()
         if not key:
             raise ValueError(
-                f"data.json default_market_profile_key 不能为空，收到: {raw!r}"
+                f"data.json default_market_id 不能为空，收到: {raw!r}"
             )
         return key
 

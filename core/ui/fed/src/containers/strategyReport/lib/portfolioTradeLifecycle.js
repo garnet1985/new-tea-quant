@@ -360,7 +360,9 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
   const full = pickCurve(metrics);
   if (full.labels.length < 2) return null;
 
-  const palette = resolveMarketPnlPalette(metrics?.marketProfile || metrics?.market_profile);
+  const palette = resolveMarketPnlPalette(
+    metrics?.pnlColorRule || metrics?.pnl_color_rule,
+  );
   const lifecycles = pairTradeLifecycles(metrics?.tradeEvents);
   if (!lifecycles.length) return null;
 
@@ -739,7 +741,9 @@ export function buildPortfolioTradeOverviewChartOption(metrics) {
   const { labels, values } = pickCurve(metrics);
   if (labels.length < 2) return null;
 
-  const palette = resolveMarketPnlPalette(metrics?.marketProfile || metrics?.market_profile);
+  const palette = resolveMarketPnlPalette(
+    metrics?.pnlColorRule || metrics?.pnl_color_rule,
+  );
   const lifecycles = pairTradeLifecycles(metrics?.tradeEvents);
   if (!lifecycles.length) return null;
 

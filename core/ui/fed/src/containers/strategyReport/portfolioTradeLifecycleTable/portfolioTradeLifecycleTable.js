@@ -52,7 +52,7 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
   const [chartOpen, setChartOpen] = useState(false);
 
   const palette = useMemo(
-    () => resolveMarketPnlPalette(metrics?.marketProfile || metrics?.market_profile),
+    () => resolveMarketPnlPalette(metrics?.pnlColorRule || metrics?.pnl_color_rule),
     [metrics],
   );
 

@@ -83,34 +83,6 @@
   gap: var(--ui-space-md, 0.75rem);
 }
 
-.ntq-editor-fees-override {
-  border: 1px solid var(--ui-divider-color, var(--ui-white-12));
-  border-radius: 0.3125rem;
-  padding: 0.75rem;
-  background: var(--ui-surface-glass);
-}
-
-.ntq-editor-fees-override__title {
-  margin: 0 0 var(--ui-space-sm, 0.5rem);
-  font-size: var(--ui-font-sm, 0.875rem);
-  font-weight: 600;
-  color: var(--ntq-text, rgba(255, 255, 255, 0.92));
-}
-
-.ntq-editor-fees-override__switch {
-  margin-bottom: 0;
-
-  &--open {
-    margin-bottom: var(--ui-space-sm, 0.5rem);
-  }
-}
-
-.ntq-editor-fees-override__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-sm, 0.5rem);
-}
-
 .ntq-editor-columns {
   display: grid;
   grid-template-columns: 1fr;

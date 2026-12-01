@@ -8,6 +8,7 @@ site_title: "数据源模块 (Data Source)"
 site_display_title: "外部数据获取与入库 - Data source 模块"
 dependencies:
   - modules.data_manager
+  - modules.market_rules
   - infra.project_context
   - infra.discovery
   - infra.db
@@ -18,6 +19,7 @@ changelog:
     changes:
       - Facade 暴露 clear_finished_runs、文档补齐 task_catalog / sources_needing_renew
       - contracts 导出 ProviderError；CLI renew --clear-logs 改走 DataSourceManager
+      - date_range 日历就绪检查跟 MarketRules 日历键（本分支不升号）
   - version: "0.4.0"
     changes:
       - 每次运行写入 status.json 任务栏，失败详情另存，页面只读这份状态

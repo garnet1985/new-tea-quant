@@ -23,7 +23,7 @@ from core.modules.strategy.core.engines.portfolio.report_manager.daily_mtm impor
     mark_portfolio_equity,
 )
 from core.modules.strategy.core.engines.portfolio.report_manager.risk_free import (
-    load_overnight_shibor,
+    load_overnight_risk_free,
 )
 from core.modules.strategy.core.engines.portfolio.report_manager.entity_list_report import (
     EntityListReport,
@@ -57,9 +57,6 @@ if TYPE_CHECKING:
         SimulateSession,
     )
 
-_DEFAULT_MARKET_PROFILE = "china_a_stock"
-
-
 @dataclass
 class SavedRunArtifacts:
     overall_report_path: Path
@@ -75,7 +72,7 @@ class ReportManager(BaseReportManager):
     strategy_path: str = ""
     version_id: Any = ""
     enum_version_id: str = ""
-    market_profile: str = _DEFAULT_MARKET_PROFILE
+    market_id: str = ""
     # feature.run action：资金层 ``strategy.portfolio``；决策模拟 ``strategy.decision``
     feature_action: str = "strategy.portfolio"
     overall: OverallReportHandle = field(init=False, repr=False)
@@ -86,7 +83,7 @@ class ReportManager(BaseReportManager):
     _save_trades: bool = field(default=True, init=False, repr=False)
     _save_equity_curve: bool = field(default=True, init=False, repr=False)
     _elapsed_seconds: float = field(default=0.0, init=False, repr=False)
-    _shibor_overnight: Optional[Dict[str, float]] = field(
+    _risk_free_overnight: Optional[Dict[str, float]] = field(
         default=None, init=False, repr=False
     )
     _saved_artifacts: Optional[SavedRunArtifacts] = field(
@@ -133,8 +130,10 @@ class ReportManager(BaseReportManager):
         )
         output_dir = store.output_dir
         version_id = str(store.version_id)
-        market_profile = (
-            str(data.runtime.market_profile or "").strip() or _DEFAULT_MARKET_PROFILE
+        from core.modules.market_rules import MarketRules
+
+        market_id = MarketRules.resolve_market_id(
+            str(data.runtime.market_id or "").strip()
         )
         runtime = PortfolioRuntimeEnv(
             strategy_key=strategy_key or strategy_path,
@@ -149,7 +148,7 @@ class ReportManager(BaseReportManager):
                 "end_date": data.end_date,
             },
             entity_ids=list(data.entity_ids),
-            market_profile=market_profile,
+            market_id=market_id,
         )
         runtime.save(output_dir)
         return cls(
@@ -158,7 +157,7 @@ class ReportManager(BaseReportManager):
             strategy_path=strategy_path,
             version_id=str(version_id or "").strip(),
             enum_version_id=str(data.version_id),
-            market_profile=market_profile,
+            market_id=market_id,
         )
 
     @classmethod
@@ -170,7 +169,7 @@ class ReportManager(BaseReportManager):
             strategy_path=runtime.strategy_path or runtime.strategy_key,
             version_id=str(runtime.version_id or "").strip(),
             enum_version_id=str(runtime.enum_version_id),
-            market_profile=str(runtime.market_profile or _DEFAULT_MARKET_PROFILE),
+            market_id=_resolve_market_id(runtime.market_id),
         )
         mgr._period = dict(runtime.period or {})
         return mgr
@@ -274,22 +273,22 @@ class ReportManager(BaseReportManager):
             sim,
             start_date=str(period_map.get("start_date") or ""),
             end_date=str(period_map.get("end_date") or ""),
-            market_profile=self.market_profile,
+            market_id=self.market_id,
             load_open_dates=kwargs.pop("load_open_dates", None),
             load_hfq_closes=kwargs.pop("load_hfq_closes", None),
         )
-        shibor_src = kwargs.pop("load_shibor_overnight", None)
+        rf_src = kwargs.pop("load_risk_free_overnight", None)
         start = str(period_map.get("start_date") or "")
         end = str(period_map.get("end_date") or "")
-        if shibor_src is None:
-            self._shibor_overnight = load_overnight_shibor(start, end)
-        elif callable(shibor_src):
+        if rf_src is None:
+            self._risk_free_overnight = load_overnight_risk_free(start, end)
+        elif callable(rf_src):
             try:
-                self._shibor_overnight = dict(shibor_src(start, end) or {})
+                self._risk_free_overnight = dict(rf_src(start, end) or {})
             except Exception:
-                self._shibor_overnight = {}
+                self._risk_free_overnight = {}
         else:
-            self._shibor_overnight = dict(shibor_src or {})
+            self._risk_free_overnight = dict(rf_src or {})
         _ = kwargs
         self._sim = sim
         self._period = period_map
@@ -361,6 +360,12 @@ class ReportManager(BaseReportManager):
             f"reports: {OVERALL_REPORT_FILE}, {ENTITY_LIST_FILE}, {PERFORMANCE_FILE}",
             stream=out,
         )
+
+
+def _resolve_market_id(raw: Any) -> str:
+    from core.modules.market_rules import MarketRules
+
+    return MarketRules.resolve_market_id(str(raw or "").strip())
 
 
 __all__ = ["ReportManager", "SavedRunArtifacts"]

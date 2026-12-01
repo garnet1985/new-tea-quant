@@ -44,6 +44,9 @@ def test_data_settings_response_includes_retention(monkeypatch):
         "ProjectContext",
         type("PC", (), {"config": _Cfg, "path": _Path}),
     )
-    out = data_settings_response({"default_start_date": "20080101"})
+    out = data_settings_response(
+        {"default_start_date": "20080101", "default_market_id": "china_a_stock"}
+    )
     assert out["simulation_results_max_stale_envs"] == 5
     assert out["default_start_date"] == "20080101"
+    assert out["default_market_id"] == "china_a_stock"

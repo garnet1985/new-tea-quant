@@ -1,0 +1,110 @@
+{
+  "market_id": "korea_stock",
+  "meta": {
+    "name": "韩国股市",
+    "description": "韩交所（KRX KOSPI/KOSDAQ）现货；1 股；日涨跌幅约 ±30%；卖方证券交易税示意",
+    "location": "KR",
+    "currency": "KRW",
+    "calendar": "KRX",
+    "timezone": "Asia/Seoul",
+    "pnl_color_rule": "red_up",
+    "trading_days_per_year": 245,
+    "risk_free_key": "macro.kr_cd"
+  },
+  "trading": {
+    "sell_restriction_t_plus": 0,
+    "settlement_t_plus": 2,
+    "allow_short": true,
+    "min_notional": 0
+  },
+  "amplitude_limit": {
+    "mode": "ratio",
+    "default_ratio": 0.3,
+    "price_round_decimals": 0,
+    "allow_enter_at_limit_up": false,
+    "allow_exit_at_limit_down": false,
+    "default_risk": {},
+    "rules": []
+  },
+  "lot_size": {
+    "default_min_lot": 1,
+    "default_lot_step": 1,
+    "rules": []
+  },
+  "tick": {
+    "description": "KRX 价位表示意（简化）",
+    "size": 1,
+    "bands": [
+      {
+        "max_price": 2000,
+        "tick": 1
+      },
+      {
+        "max_price": 5000,
+        "tick": 5
+      },
+      {
+        "max_price": 20000,
+        "tick": 10
+      },
+      {
+        "max_price": 50000,
+        "tick": 50
+      },
+      {
+        "max_price": 200000,
+        "tick": 100
+      },
+      {
+        "max_price": 500000,
+        "tick": 500
+      },
+      {
+        "tick": 1000
+      }
+    ]
+  },
+  "instrument_maps": {
+    "lot": {
+      "source": "rules_only"
+    }
+  },
+  "costs": {
+    "fee_components": [
+      {
+        "key": "commission",
+        "description": "券商佣金，买卖双边（示意）",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.00015,
+        "min_amount": 0,
+        "is_tax": false
+      },
+      {
+        "key": "securities_transaction_tax",
+        "description": "证券交易税（卖方；示意约 0.18%）",
+        "side": "sell",
+        "charge": "dynamic",
+        "rate": 0.0018,
+        "is_tax": true
+      }
+    ]
+  },
+  "risk_tags": [
+    {
+      "id": "trading_halt",
+      "description": "停牌（演示）",
+      "matching": {
+        "match_on": "data_period",
+        "data_key": "stock.halt_periods"
+      },
+      "rules": [
+        {
+          "type": "tradable",
+          "allow_enter": false,
+          "allow_exit": false
+        }
+      ]
+    }
+  ]
+}

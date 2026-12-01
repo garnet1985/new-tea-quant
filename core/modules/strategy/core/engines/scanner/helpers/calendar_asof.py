@@ -133,7 +133,14 @@ class ScannerCalendarAsof:
         start = f"{year - 1}0101"
         end = f"{year + 1}1231"
         try:
-            rows = cal_svc.load_open_dates(start, end, market="SSE")
+            from core.modules.market_rules import MarketRules
+
+            try:
+                market = MarketRules.resolve_calendar_market_id()
+            except Exception as exc:
+                logger.debug("resolve calendar market failed: %s", exc)
+                return []
+            rows = cal_svc.load_open_dates(start, end, market=market)
         except Exception as exc:
             logger.debug("load_open_dates failed: %s", exc)
             return []

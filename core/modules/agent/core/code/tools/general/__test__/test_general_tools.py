@@ -214,12 +214,16 @@ def test_trading_calendar_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
         calendar = _Cal()
 
     monkeypatch.setattr(cal_mod, "DataManager", lambda: _DM())
+    monkeypatch.setattr(
+        cal_mod.MarketRules, "resolve_calendar_market_id", staticmethod(lambda: "SSE")
+    )
     out = trading_calendar({"date": "20240102"})
     assert out.get("ok") is True, out
     assert out.get("is_open") is True
     assert out.get("next_open") == "20240103"
     assert out.get("prev_open") == "20231229"
     assert out.get("latest_completed") == "20240102"
+    assert out.get("market") == "SSE"
 
 
 def test_trading_calendar_range(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -237,10 +241,14 @@ def test_trading_calendar_range(monkeypatch: pytest.MonkeyPatch) -> None:
         calendar = _Cal()
 
     monkeypatch.setattr(cal_mod, "DataManager", lambda: _DM())
+    monkeypatch.setattr(
+        cal_mod.MarketRules, "resolve_calendar_market_id", staticmethod(lambda: "SSE")
+    )
     out = trading_calendar({"start": "20240101", "end": "20240105"})
     assert out.get("ok") is True, out
     assert out.get("count") == 2
     assert out.get("open_dates") == ["20240102", "20240103"]
+    assert out.get("market") == "SSE"
 
 
 def test_run_python_snippet_stats() -> None:

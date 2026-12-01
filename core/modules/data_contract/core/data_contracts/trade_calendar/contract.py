@@ -24,7 +24,11 @@ class TradeCalendarContract(BaseContract):
         end = params.get("end")
         if not start or not end:
             raise ValueError("trade.calendar loader params 须含 start、end（YYYYMMDD）")
-        market = str(params.get("market") or "SSE").strip() or "SSE"
+        market = str(params.get("market") or "").strip()
+        if not market:
+            from core.modules.market_rules import MarketRules
+
+            market = MarketRules.resolve_calendar_market_id()
         period_start = str(start).strip()
         period_end = str(end).strip()
 

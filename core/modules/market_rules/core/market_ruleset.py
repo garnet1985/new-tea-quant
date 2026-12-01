@@ -174,6 +174,24 @@ class MarketRuleset:
     def risk_free_key(self) -> str:
         return str(self._meta.get("risk_free_key") or "").strip()
 
+    def auto_inject_contract_keys(self) -> Tuple[str, ...]:
+        """策略旁路自动注入的 ``data_key`` 列表（如 A 股 ``stock.st_periods``）。
+
+        读 JSON ``data.auto_inject_contract_keys``；缺省空元组（港/美不注入 ST）。
+        """
+        block = self._raw.get("data") if isinstance(self._raw.get("data"), dict) else {}
+        raw = block.get("auto_inject_contract_keys")
+        if not isinstance(raw, (list, tuple)):
+            return ()
+        out: List[str] = []
+        seen = set()
+        for item in raw:
+            key = str(item or "").strip()
+            if key and key not in seen:
+                seen.add(key)
+                out.append(key)
+        return tuple(out)
+
     def pnl_color_rule(self) -> str:
         raw = str(self._meta.get("pnl_color_rule") or "").strip().lower()
         if raw not in ("red_up", "green_up"):

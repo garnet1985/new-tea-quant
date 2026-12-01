@@ -75,6 +75,9 @@ class TestStockStPeriodsIssuedAPI:
 
 class TestStrategyDataResolverAutoInject:
     def test_auto_injects_st_periods_for_stock_kline_base(self) -> None:
+        from core.modules.market_rules import MarketRules
+
+        MarketRules.mount("china_a_stock")
         resolver = StrategyDataResolver(
             {
                 "data": {
@@ -88,6 +91,9 @@ class TestStrategyDataResolverAutoInject:
         assert keys[0] == "stock.kline.daily"
 
     def test_does_not_duplicate_when_user_declared(self) -> None:
+        from core.modules.market_rules import MarketRules
+
+        MarketRules.mount("china_a_stock")
         resolver = StrategyDataResolver(
             {
                 "data": {
@@ -102,10 +108,28 @@ class TestStrategyDataResolverAutoInject:
         assert keys.count(DATA_KEY.STOCK_ST_PERIODS) == 1
 
     def test_skips_when_base_not_stock_kline(self) -> None:
+        from core.modules.market_rules import MarketRules
+
+        MarketRules.mount("china_a_stock")
         resolver = StrategyDataResolver(
             {
                 "data": {
                     "base": {"data_key": "index.kline.daily", "params": {}},
+                    "required": [],
+                }
+            }
+        )
+        keys = [item["data_key"] for item in resolver.issue_declarations()]
+        assert DATA_KEY.STOCK_ST_PERIODS not in keys
+
+    def test_skips_st_periods_on_hong_kong_mount(self) -> None:
+        from core.modules.market_rules import MarketRules
+
+        MarketRules.mount("hong_kong")
+        resolver = StrategyDataResolver(
+            {
+                "data": {
+                    "base": {"data_key": "stock.kline.daily", "params": {}},
                     "required": [],
                 }
             }

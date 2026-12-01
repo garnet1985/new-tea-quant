@@ -296,9 +296,18 @@ market_id  只管交易规则，不负责拉行情
 **框架侧只需变「薄」的几件事（否则 pack 填了也跑歪）：**
 
 1. **MP ↔ 数据声明**：profile 带 `calendar_market_id` + 最小 `required_contract_keys` / 可选 keys（A 才 auto-inject `stock.st_periods`）。  
+   - [x] JSON `data.required_contract_keys` / `data.auto_inject_contract_keys`；`MarketRuleset.auto_inject_contract_keys()`；resolver 跟 mount（港/美不注入 ST）  
 2. **ID 约定**：同一库多市场 → 代码命名空间不撞（如 `xxx.SZ` / `xxxx.HK` / `AAPL.US`）；策略 universe 按 profile/list 过滤，勿默认全表当 A 股。  
+   - [x] lab 假 pack 用 `.HK` / `.US` 共存同一 DuckDB；本地策略 `userspace/strategies/lab/hk_smoke`（userspace 不进 git）用 `sampling.pool` 钉宇宙  
+   - [ ] 全局扫描默认宇宙仍不按 `market_id` 自动滤后缀（**明天继续**）  
 3. **读路径跟 profile**：日历 `market=`、列表 filter、复权模式（美/港未必 `load_qfq_split`）不要写死 SSE/A 股。  
-4. **Pack 注册留在 userspace**：`mapping.py` 增 handlers 即可；core 不内置 vendor。
+   - [x] 日历读路径已跟 `resolve_calendar_market_id`；假 pack 写 `HKEX`/`NYSE`  
+   - [ ] K 线「无复权 / raw」显式分支（港美 lab 暂靠无 adj 事件 ≈ 原价）（**明天继续**）  
+4. **Pack 注册留在 userspace**：`mapping.py` 增 handlers 即可；core 不内置 vendor。  
+   - [x] 实验路径：`scripts/seed_lab_multi_market_pack.py` + `smoke_multi_market_pack.py`（真 handler 后置）  
+
+**今日收工记录（2026-12-01）：** 亚日第三步 + DM 事件戳 + price merge 边角已推；多市场假 pack 灌库/冒烟/ST 注入门控已落地。明日优先：宇宙按 `market_id` 过滤、K 线复权策略、（可选）UI audit。  
+
 
 **框架不要做的：** 内置港美数据、vendor token、每市场复制一套 SW/宏观表。
 

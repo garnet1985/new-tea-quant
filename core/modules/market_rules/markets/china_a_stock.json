@@ -17,6 +17,14 @@
     "allow_short": false,
     "min_notional": 0
   },
+  "data": {
+    "required_contract_keys": [
+      "stock.list",
+      "stock.kline.daily",
+      "trade.calendar"
+    ],
+    "auto_inject_contract_keys": ["stock.st_periods"]
+  },
   "session": {
     "description": "A 股常规连续竞价（不含集合竞价细化；lab 8h 对齐 0930/1500）",
     "timezone": "Asia/Shanghai",

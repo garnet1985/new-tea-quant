@@ -36,7 +36,11 @@ Phase C  对照现有 MarketBaseRules → 决定股票 MP 怎么改（抽哪些 
 | [hong_kong.md](./hong_kong.md) | 港股 | 初稿 · **本轮** |
 | [us_stock.md](./us_stock.md) | 美股 | 初稿 · **本轮** |
 | [futures.md](./futures.md) | 期货备忘 | 另轨，不进 B |
-| [COMMON_RULES.md](./COMMON_RULES.md) | 股票共性抽取（Phase B） | 待写 |
+| [COMMON_RULES.md](./COMMON_RULES.md) | 股票共性抽取（Phase B） | **定稿草稿** |
+| [MP_DESIGN.md](./MP_DESIGN.md) | 股票 MP 抽/扩设计（Phase C） | **有** |
+| [examples/china_a_stock.md](./examples/china_a_stock.md) | A 股完整配置示例 | 有 |
+| [examples/hong_kong.md](./examples/hong_kong.md) | 港股完整配置示例 | 有 |
+| [examples/us_stock.md](./examples/us_stock.md) | 美股完整配置示例 | 有 |
 
 每份市场文档统一用同一套章节（便于横比）：
 
@@ -81,7 +85,7 @@ Phase C  对照现有 MarketBaseRules → 决定股票 MP 怎么改（抽哪些 
 | 价位 | `tick_size` 或价位表 |
 | 费用 | `fee_components[]`（佣金/税/交易所费…） |
 | 方向 | `allow_short` |
-| UI | `pnl_polarity` |
+| UI | `pnl_color_rule` |
 
 4. 标出：**现有 MP 已覆盖 / 第 1 层应抽取 / 第 2 层再扩展**。（期货/期权不进本表）
 
@@ -96,17 +100,17 @@ Phase C  对照现有 MarketBaseRules → 决定股票 MP 怎么改（抽哪些 
 3. 股票融资融券/杠杆：仍主线外候选，还是并进第 2 层某子集？  
 4. 期货/期权/基金：确认 **另开资产大类与文档**，不塞进本轮股票 `MarketBaseRules`。
 
-产出：短文 `MP_DESIGN.md`（股票接口草图 + 与四层改造的映射）——**本阶段结束后再写**。
+产出：短文 [`MP_DESIGN.md`](./MP_DESIGN.md)（股票接口草图 + 与四层改造的映射）——**已写**。
 ---
 
 ## Todo
 
 - [x] 建研究目录与本计划  
 - [x] Phase A 股票三市规则初稿（+ 期货另轨备忘）  
-- [ ] Review / 补全 Phase A 股票三市  
-- [ ] Phase B：股票 `COMMON_RULES.md`（不含期货）  
-- [ ] Phase C：股票 `MP_DESIGN.md`  
-- [ ] 回头更新上级 [TODO.md](../TODO.md) 第 1/2 层 API 清单（以 B/C 为准）
+- [x] Review / 覆盖性核对（见 COMMON_RULES 覆盖性 review）  
+- [x] Phase B：股票 `COMMON_RULES.md` + examples（不含期货）  
+- [x] Phase C：股票 `MP_DESIGN.md`  
+- [x] 回头更新上级 [TODO.md](../TODO.md) 第 1/2 层 API 清单（以 B/C 为准）
 ## 与上级四层改造的关系
 
 本目录 = **第 1、2 层开工前的规则调研**。  

@@ -10,7 +10,7 @@
 
 | 大类 | 管什么 | 典型配置项（语义草稿） |
 |------|--------|------------------------|
-| **1. 元数据** | 市场身份、日历、报表/UI 上下文 | `id`/`name`/`description`/`location`/`currency`/`calendar`/`timezone`；`pnl_polarity`（UI 红绿）；`trading_days_per_year`（年化）；`risk_free_key`（无风险利率数据键） |
+| **1. 元数据** | 市场身份、日历、报表/UI 上下文 | `id`/`name`/`description`/`location`/`currency`/`calendar`/`timezone`；`pnl_color_rule`（UI 涨跌色）；`trading_days_per_year`（年化）；`risk_free_key`（无风险利率数据键） |
 | **2. 基本交易规则** | 整市场一层的交易约定 | `sell_restriction_t_plus`（**交易限制**，非交收）、`allow_short`；可选交收说明（不驱动卖出门闸） |
 | **3. 品种 / 板块限制** | 按票或按板块变化的执行边界 | `amplitude`、`lot`、`tick`、可选 `min_notional` |
 | **4. 费用与税费** | 税 + 佣金 + 征费 | `fee_components[]` |
@@ -29,7 +29,7 @@
 |----|---|----|----|
 | currency | CNY | HKD | USD |
 | calendar | SSE（实践） | HKEX | NYSE 等 |
-| pnl_polarity（UI 红绿） | cn | intl | intl |
+| pnl_color_rule（UI 涨跌色） | red_up | green_up | green_up |
 | trading_days_per_year（年化） | ~242–252 | ~247 | ~252 |
 | risk_free_key（RF 数据键） | SHIBOR 等 | HIBOR 等 | SOFR 等 |
 
@@ -74,7 +74,7 @@
 
 | 大类 | 现有 MP | 第 1 层（抽取） | 第 2 层（扩展） |
 |------|---------|-----------------|-----------------|
-| 1 元数据 | `pnl_polarity`、meta 名 | `calendar_market_id`、currency、年化/RF | — |
+| 1 元数据 | `pnl_color_rule`、meta 名 | `calendar_market_id`、currency、年化/RF | — |
 | 2 基本交易规则 | T+N / `is_allowed_to_sell` | 澄清交易限制 vs 交收 | `allow_short` |
 | 3 品种限制 | amplitude、lot | 调用方去硬编码 | per-id lot、tick 表、`min_notional` |
 | 4 费用 | FeeCalculator | **抽进 MP** | 更细征费 |
@@ -104,7 +104,7 @@
 |------|------|------|
 | `calendar` | **要** | 加载哪套开市日表的键（SSE / HKEX / NYSE…）。对应 `sys_data_trade_calendar.market`；表已是多 market 主键，缺的是数据行与调用方别写死 SSE |
 | `timezone` | 建议有 | 该市场常用时区；日线弱依赖，亚日/展示用 |
-| `pnl_polarity` | **要** | UI 涨跌/盈亏颜色习惯：`cn`=红涨绿跌（红赚绿亏），`intl`=绿涨红跌 |
+| `pnl_color_rule` | **要** | UI 涨跌/盈亏配色：`red_up`=红涨绿跌（红赚绿亏），`green_up`=绿涨红跌 |
 | `trading_days_per_year` | **要** | 一年按多少交易日做风险指标**年化**（如夏普 √N）；常见 ~252，随市场略不同 |
 | `risk_free_key` | 建议有 | 无风险利率序列的数据契约键（算超额收益/夏普用），如 A 股隔夜 SHIBOR、美股 SOFR 类；指向数据而非内嵌数值 |
 | `asset_class` | 可选 | 固定 `equity`，方便以后和其他资产大类并存 |
@@ -122,7 +122,7 @@ meta:
   currency: CNY                # 计价货币
   calendar: SSE                # 用哪套开市日数据（≠ location 别名）
   timezone: Asia/Shanghai      # 市场时区
-  pnl_polarity: cn             # UI：cn 红涨绿跌 / intl 绿涨红跌
+  pnl_color_rule: red_up       # UI：red_up 红涨绿跌 / green_up 绿涨红跌
   trading_days_per_year: 242   # 年化用的一年交易日数
   risk_free_key: macro.shibor  # 无风险利率数据键（报表/夏普）；可后接真实序列
   # asset_class: equity        # 可选
@@ -188,24 +188,33 @@ trading:
 | **可选** | `min_notional` | 最低名义金额（澳 parcel）；多数板块空 |
 | **可选** | `max_order_qty` | 单笔上限；日线可后置 |
 
-### Matching：`id` vs `code`
+### Matching（boards / risk_tags 共用）
 
-| 模式 | 匹配字段 | 用途 |
-|------|----------|------|
-| **id matching** | 完整标的 id（如 `688001.SH`） | 带交易所后缀的宇宙；前缀/列表/正则都可 |
-| **code matching** | 本地代码 / 裸代码（如 `688001`） | 不关心后缀、或 list 上另有 `code` 列时 |
+配置里显式写 `match_on`，避免引擎猜。常用取值：
 
-配置里显式写 `match_on: id | code`，避免引擎猜。风险标签命中是第三条路径：`match_on: risk_tag`（或 `status_tags`），用于 ST 等。
+| `match_on` | 条件字段 | 用途 |
+|------------|----------|------|
+| `id` | `start_with` / `ids` / … | 完整标的 id（如 `688001.SH`） |
+| `code` | 同上 | 本地裸代码（如 `688001`） |
+| `name_prefix` | `start_with` | 名称前缀（ST / *ST） |
+| `data_period` | `data_key`（+ 可选字段约定） | **按数据时段命中**：停牌、halt、IPO 无涨跌停窗口等；当日/当前 bar 落在时段内才命中 |
 
 ```yaml
 matching:
-  match_on: id          # 或 code / risk_tag
-  start_with: ["688"]   # 示例：id/code 前缀
-# 或
+  match_on: id
+  start_with: ["688"]
+
 matching:
-  match_on: risk_tag
-  tags: ["st", "star_st"]
+  match_on: name_prefix
+  start_with: ["ST", "*ST"]
+
+matching:
+  match_on: data_period
+  data_key: stock.halt_periods     # 或 stock.ipo_no_limit_periods 等契约键
+  # 引擎：用 (instrument_id, trade_date/time) 查表；命中则本条 tag/entry 生效
 ```
+
+`data_period` 依赖 userspace 数据；无表时勿注入对应 tag（profile 可声明，引擎不硬编码自动加载）。
 
 ### 风险标记放哪？
 
@@ -249,54 +258,48 @@ lot / tick 默认跟板块；risk 的 `rules` 里写了才改。
 |------|----------|------|
 | 买入数量约束 | `min_lot` + `lot_step`（买入必须满足） | 主板买 100 的倍数；科创 ≥200 且可 1 股步进 |
 | 卖出数量约束 | `sell_odd_lot_mode`：如 `must_clear_remainder`（不足一手须一次卖完） | A 股零股 |
-| 涨跌停能否成交 | 可放策略开关；MP 可给默认 `allow_enter_at_limit_up` / `allow_exit_at_limit_down` | A 股重要；港美可忽略 |
-| 无涨跌停 | `amplitude.ratio: 0` 或 `enabled: false` | 港美 |
+| 涨跌停能否成交 | 写入 `amplitude`：`allow_enter_at_limit_up` / `allow_exit_at_limit_down`（MP 默认；策略可再覆写） | A 股重要；港美可忽略 |
+| 无涨跌停 | `amplitude.ratio: 0`（含 IPO 初期用 risk_tag 覆盖为 0） | 港美；A 新股窗口 |
 
 **和「5. 风险标记」的关系：** ST/*ST 可以是独立标签，命中后 **覆盖** 某条 amplitude（5%），不一定单开「ST 板块」；现有 `default_risk` 就是这思路。
 
 **默认层 + 规则列表（与现 MP 接近）：**
 
+命名：`default` = 未命中时的兜底；`entries` = 科创/创业等**专项板块列表**（勿再叫 `boards.rules`，以免和条目内的执行 `rules[]` 撞名）。
+
 ```yaml
-boards:  # 或 instrument_rules
+boards:
   default:
-    amplitude:
-      ratio: 0.10              # 默认涨跌停；港美写 0 表示关闭
-      # enabled: true
-    lot:
-      min_lot: 100
-      lot_step: 100
-    sell_odd_lot_mode: must_clear_remainder
-    tick: 0.01
-    # min_notional: null
-  rules:
-    - key: ke_chuang_ban
+    description: 默认板块
+    rules:                      # 执行约束（统一 rule 格式）
+      - type: amplitude
+        ratio: 0.10
+      - type: lot
+        min_lot: 100
+        lot_step: 100
+  entries:                      # 专项板块（ke_chuang 等），不是又一层「rules」
+    - id: ke_chuang_ban
       description: 科创板
       matching:
-        match_on: id          # 或 code
+        match_on: id
         start_with: ["688"]
-      amplitude:
-        ratio: 0.20
-      lot:
-        min_lot: 200
-        lot_step: 1
-    - key: chuang_ye_ban
+      rules:
+        - type: amplitude
+          ratio: 0.20
+        - type: lot
+          min_lot: 200
+          lot_step: 1
+    - id: chuang_ye_ban
       description: 创业板
       matching:
         match_on: code
         start_with: ["300"]
-      amplitude:
-        ratio: 0.20
-      # lot 继承 default
-    - key: st_limit
-      description: ST 涨跌幅覆盖
-      matching:
-        match_on: risk_tag
-        tags: ["st", "star_st"]
-      amplitude:
-        ratio: 0.05
+      rules:
+        - type: amplitude
+          ratio: 0.20
 ```
 
-港美：`rules: []`，`default.amplitude.ratio: 0`，`default.lot.min_lot/step: 1`；港股 lot 再走 per-id 数据。
+港美：`entries: []`，`default` 里 amplitude ratio=0、lot 1/1；港股 lot 再走 per-id 数据。
 
 **现有 MP 已有：** amplitude + lot + matching。  
 **本轮要补清的：** tick / sell_odd_lot 显式化、港股 per-id lot、涨跌停开关语义；`min_notional` 可选。
@@ -390,43 +393,66 @@ costs:
 
 ```yaml
 risk_tags:
-  - id: st                          # 或 name；机器主键
-    description: 风险警示股票         # 人读必填
-    matching:                       # 如何判定「这只票带此标签」
-      match_on: name_prefix         # 或 data_period / id / code …
-      start_with: ["ST", "*ST"]     # 示例；也可靠数据表时段
-      # data_key: stock.st_periods  # 可选：以数据契约为准
-    rules:                          # 命中后套用的执行规则（覆盖板块同名字段）
-      - key: amplitude
+  - id: st
+    description: 风险警示股票
+    matching:
+      match_on: name_prefix
+      start_with: ["ST"]
+    rules:
+      - type: amplitude
+        description: ST 幅度 5%
         ratio: 0.05
-      # - key: lot ...              # 若某标签还改手数，再加
   - id: star_st
     description: "*ST 等"
     matching:
       match_on: name_prefix
       start_with: ["*ST", "S*ST"]
     rules:
-      - key: amplitude
+      - type: amplitude
+        description: "*ST 幅度 5%"
         ratio: 0.05
+  # IPO / 上市初期无涨跌停（科创/创业等前 N 日）— 依赖数据时段
+  - id: ipo_no_limit
+    description: 上市初期无涨跌停窗口
+    matching:
+      match_on: data_period
+      data_key: stock.ipo_no_limit_periods
+    rules:
+      - type: amplitude
+        description: 窗口内关闭涨跌停
+        ratio: 0
+  # 停牌 / 个股暂停
+  - id: trading_halt
+    description: 停牌或暂停交易日
+    matching:
+      match_on: data_period
+      data_key: stock.halt_periods
+    rules:
+      - type: tradable
+        allow_enter: false
+        allow_exit: false
 ```
+
+**优先级提醒：** 同一标的若同时命中多个 tag，后扫覆盖先扫（实现时固定顺序；ST 与 IPO 窗口不应长期重叠）。`ipo_no_limit` 用 `ratio: 0` 盖掉板块 20%。
 
 ### 单条结构
 
 | 字段 | 要否 | description |
 |------|------|-------------|
-| `id`（或 `name`） | 要 | 标签主键，如 `st` |
+| `id`（或 `name`） | 要 | 标签主键，如 `st`、`trading_halt` |
 | `description` | 要 | 人读说明 |
 | `matching` | 要 | 如何命中：`match_on` + 条件（名称前缀、数据时段、id/code 等） |
-| `rules` | 要 | 命中后生效的规则列表（至少常有 amplitude）；结构与板块规则字段对齐，便于 override |
+| `rules` | 要 | 命中后生效的统一 Rule 列表；ST 常用 `amplitude`，halt 常用 `tradable` |
 
 ### 与第 3 类板块的关系
 
 ```text
 1) 按 id/code 命中板块 → lot、默认 amplitude…
-2) 再扫 risk_tags[]：matching 命中则 rules 覆盖同名字段（ST 幅度覆盖创业板 20%→5%）
+2) 再扫 risk_tags[]：matching 命中则 rules 覆盖同 type（ST 幅度覆盖创业板 20%→5%）
 ```
 
-港美：`risk_tags: []`。  
+A 股常用 `st` / `star_st`；美股可用 `trading_halt`（依赖 halt 数据，无数据则空列表）。  
+**全市场熔断**（指数跌幅触发暂停）不塞进个股 risk_tags；日线可简化为数据/日历标记，盘中完整模型属引擎后置。  
 可选 profile 级 `auto_inject`：是否自动加载 matching 所需数据；**禁止**引擎写死「有股票K就注入 ST」。
 
 ---
@@ -446,36 +472,56 @@ risk_tags:
 
 ```yaml
 # 单条 rule：用 type 区分；无 matching；description 建议有
-- type: amplitude          # 涨跌停
-  description: ST 覆盖为 5%
-  ratio: 0.05
-  # enabled: true
+- type: amplitude
+  description: 默认涨跌停 ±10%；贴板开平门闸
+  ratio: 0.10                 # 0 = 关闭涨跌停（港美 / IPO 窗口）
+  price_round_decimals: 2     # 可选；涨跌停价取整
+  allow_enter_at_limit_up: false    # 涨停是否允许买入（A 股常用 false）
+  allow_exit_at_limit_down: false   # 跌停是否允许卖出（A 股常用 false）
 
-- type: lot                # 手数
+- type: lot
   description: 主板整手 100
   min_lot: 100
   lot_step: 100
 
-- type: tick               # 价位
-  description: ...
-  size: 0.01
-  # 或 table_id: hk_spread
+- type: tick
+  description: 固定最小变动 或 价位表（二选一）
+  size: 0.01                  # 与 table_id 互斥：有 size 则固定 tick
+  # table_id: hk_spread       # 港/澳：指向价位表（MP 或 pack 注册的表 id）
 
-- type: sell_odd_lot       # 零股卖出
+- type: sell_odd_lot
   description: ...
   mode: must_clear_remainder
 
-- type: min_notional       # 最低名义金额
+- type: min_notional
   description: ...
   amount: 500
+
+- type: tradable
+  description: 停牌日不可开平
+  allow_enter: false
+  allow_exit: false
 ```
+
+| `type: amplitude` 字段 | 说明 |
+|------------------------|------|
+| `ratio` | 相对前收幅度；`0` = 无涨跌停 |
+| `price_round_decimals` | 可选，涨跌停价小数位 |
+| `allow_enter_at_limit_up` | 贴涨停是否允许开多/买入；默认策略可覆写 |
+| `allow_exit_at_limit_down` | 贴跌停是否允许平多/卖出 |
+
+| `type: tick` 字段 | 说明 |
+|-------------------|------|
+| `size` | 固定 tick；与 `table_id` **二选一** |
+| `table_id` | 价位表 id（按价格带查 tick）；港股主路径 |
 
 | 约定 | 说明 |
 |------|------|
-| 共用处 | `boards[].rules`、`boards.default.rules`、`risk_tags[].rules` |
+| 共用处 | `boards.default.rules`、`boards.entries[].rules`、`risk_tags[].rules` |
 | 合并 | 后层覆盖同 `type`（risk 盖 board） |
-| 不塞进这套 | **cost** 仍用 `fee_components`（side/charge 形态不同，硬揉会别扭） |
-| 扩展 | 新约束 = 新 `type` + 字段，调用方按 type 解释 |
+| 不塞进这套 | **cost** 仍用 `fee_components` |
+| 扩展 | 新约束 = 新 `type` + 字段 |
+| 熔断 vs 涨跌停 | 涨跌停 = `amplitude`；个股 halt = `tradable` + `data_period`；**全市场熔断**不进个股 Rule（日线用数据/日历标记；盘中属第 3 层） |
 
 `trading`（T+、做空）仍是整市场标量，不必改成 rules 列表。
 
@@ -510,12 +556,73 @@ instrument_maps:
 
 | `source` | 含义 |
 |----------|------|
-| `data` | 从 list/旁表读该标的 lot（**港股主路径**） |
-| `inline` | 仅用 `overrides` 小 map（标的少时） |
-| `rules_only` | 不用 map，只靠板块 rules（**A 股 / 美股主路径**） |
+| `data` | 从 list/旁表读该标的 lot（**港股主路径**；见 [examples/hong_kong.md](examples/hong_kong.md)） |
+| `inline` | 仅用 `overrides` 小 map（标的少时；美股示意见 [examples/us_stock.md](examples/us_stock.md)） |
+| `rules_only` | 不用 map，只靠板块 rules（**A 股主路径**；美股也可） |
 
 同理可加 `instrument_maps.tick` 等，结构相同。  
 **数据表：** list 加列或 `cust_*` map 表；属 userspace pack，MP 只挂 `data_key`/`field`。
+
+---
+
+## 覆盖性 review（相对 A/港/美调研「必须 / 后置」）
+
+**结论（日线股票回测）：骨架能 cover 三市「必须进规则」主轴；不能自称 cover 调研里所有 event。**  
+缺的分三类：**应补进 schema 的缺口**、**示例未写齐**、**有意后置**。
+
+### Rule `type` 一览（当前）
+
+| type | 用途 | 三市 |
+|------|------|------|
+| `amplitude` | 涨跌停；0=关 | A 必须；港美关 |
+| `lot` | min/step | 三市；港靠 map |
+| `tick` | 固定 size 或价位表 | 三市；港表后置可简化 |
+| `sell_odd_lot` | 零股一次清 | A |
+| `min_notional` | 最低名义 | 澳校验；A/港/美可空 |
+| `tradable` | 开平门闸 | 停牌/halt |
+
+横切：`instrument_maps`、`fee_components`、`trading.*`、`meta.*`、`risk_tags`。
+
+### 对照调研：已 cover
+
+| 调研项 | 挂法 |
+|--------|------|
+| 日历 / 货币 / 时区 / UI 色 / 年化 / RF | `meta` |
+| 当日可否卖 vs 交收 | `sell_restriction_t_plus` + 可选 `settlement_t_plus` |
+| 做空开关 | `allow_short`（借券模型后置） |
+| A 板块涨跌幅 + 手数 + 零股 + tick | `boards` + rules |
+| ST→5% | `risk_tags` + `amplitude` |
+| 港每股 lot / 美特例 | `instrument_maps` |
+| 印花税买卖侧 / 佣金 / 英买方税形态 | `fee_components.side` |
+| 个股停牌 / halt | `risk_tags` + `tradable` |
+| 欧/澳轴校验（买方税、tick 表、`min_notional`） | 字段已留 |
+
+### Schema 缺口（已补）
+
+| 缺口 | 落点 |
+|------|------|
+| IPO / 上市初期无涨跌停 | `risk_tags.ipo_no_limit` + `match_on: data_period` + `amplitude.ratio: 0` |
+| 涨跌停触及开平门闸 | `amplitude.allow_enter_at_limit_up` / `allow_exit_at_limit_down` |
+| `tick` 价位表 | `size` **或** `table_id` 二选一 |
+| `match_on: data_period` | matching 正文已定；halt / IPO 共用 |
+| 全市场熔断 | 不进个股 Rule；日线数据/日历；盘中第 3 层 |
+
+### 示例
+
+| 项 | 状态 |
+|----|------|
+| `examples/hong_kong.md` | 见同目录（双边印花税 + lot `data` + tick `table_id`） |
+| A 股停牌 / IPO 窗口 | `examples/china_a_stock.md` 已含 |
+| 过户费 / SEC fee | 可当 `fee_components` 行；示例可省略 |
+
+### 有意不 cover（保持后置）
+
+集合竞价与盘中申报带、单笔上限、融资融券/保证金/PDT、借券、碎股独立盘精细价、盘前盘后、交收资金占用细节、公司行为（分红拆股属数据层）、ETF 专属费率、人民币柜台等。
+
+### Event 种类怎么理解
+
+本骨架 cover 的是 **交易约束 event/状态**（板块规则、ST、停牌、halt、费用侧），不是行情/公司行为事件总线。  
+「种类」= 市场大类 equity 下的 **市场 profile + boards + risk_tags**，不是另开期货/期权种类。
 
 ---
 
@@ -523,5 +630,9 @@ instrument_maps:
 
 - [x] 定五大类与字段草稿  
 - [x] 统一 Rule 格式 + instrument_maps（标的级 lot 等）  
-- [ ] Phase C `MP_DESIGN.md`（对照现有 MP：抽/扩 + settings 总结构）  
-- [ ] 回头更新上级 [TODO.md](../TODO.md) 第 1/2 层清单  
+- [x] 覆盖性 review（上节）  
+- [x] 补 schema 缺口：IPO 无幅度、amplitude 门闸字段、tick `table_id`、`data_period` matching  
+- [x] 补 `examples/hong_kong.md`（+ A 停牌 / IPO 条）  
+- [x] Phase C `MP_DESIGN.md`（对照现有 MP：抽/扩 + settings 总结构）  
+- [x] 回头更新上级 [TODO.md](../TODO.md) 第 1/2 层清单（与 MP_DESIGN 同步）
+

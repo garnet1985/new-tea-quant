@@ -1,11 +1,22 @@
-"""StockSampler 关键边界（空列表 / 未知策略 / 可复现随机 / 权重兜底）。"""
+"""StockSampler 关键边界（空列表 / 未知策略 / 可复现随机 / 权重兜底 / strata）。"""
 from __future__ import annotations
 
 import pytest
 
+from core.modules.market_rules import MarketRules
+from core.modules.strategy.core.engines.shared.services.strategy_settings.sampling_settings import (
+    SamplingSettings,
+)
 from core.modules.strategy.core.services.entity_loader.stock_sampling import StockSampler
 
 pytestmark = pytest.mark.force_run
+
+
+@pytest.fixture(autouse=True)
+def _reset_mr():
+    MarketRules.reset()
+    yield
+    MarketRules.reset()
 
 
 def test_sample_empty_list() -> None:
@@ -48,3 +59,47 @@ def test_sample_weighted_all_zero_falls_back_to_uniform() -> None:
     )
     # uniform fallback with amount=2 on len=4 → step=2 → [a, c]
     assert out == ["a", "c"]
+
+
+def test_stratified_uses_market_rules_strata() -> None:
+    MarketRules.mount("china_a_stock")
+    stocks = [
+        "688001.SH",
+        "688002.SH",
+        "600000.SH",
+        "600001.SH",
+        "000001.SZ",
+        "000002.SZ",
+        "300001.SZ",
+        "300002.SZ",
+    ]
+    out = StockSampler.sample(
+        stocks,
+        {"strategy": "stratified", "sampling_amount": 4, "stratified": {"seed": 7}},
+    )
+    assert len(out) == 4
+    assert set(out).issubset(set(stocks))
+
+
+def test_stratified_without_strata_raises() -> None:
+    MarketRules.mount("us_stock")
+    with pytest.raises(ValueError, match="sampling.strata"):
+        StockSampler.sample(
+            ["AAPL.US", "MSFT.US"],
+            {"strategy": "stratified", "sampling_amount": 1},
+        )
+
+
+def test_settings_stratified_rejected_when_market_has_no_strata() -> None:
+    MarketRules.mount("us_stock")
+    report = SamplingSettings(
+        raw_settings={
+            "sampling": {
+                "use_sampling": True,
+                "strategy": "stratified",
+                "sampling_amount": 10,
+            }
+        }
+    ).validate()
+    assert not report.is_usable()
+    assert any("sampling.strata" in str(e) for e in report.errors)

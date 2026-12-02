@@ -33,6 +33,8 @@
 
 **Session（亚日）：** `session.segments` 写开收盘；BE `Timeline.from_session_bars(..., bar_interval="1h")` 生成 tick；`1d` 仍等于开市日轴。
 
+**采样分层：** 可选 ``sampling.strata``（`[{id, matching.id_pattern}, …]`）。策略 `sampling.strategy=stratified` 只读当前挂载市场的 strata；A 股已内置科创/创业/北交/主板等；未配置 strata 的市场选 stratified 会校验失败（禁止静默退化）。行业/板块元数据分层不在此（要靠 `stock.list` 字段另议）。
+
 ```json
 "matching": {
   "description": "科创板 688xxx",

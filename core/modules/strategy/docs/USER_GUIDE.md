@@ -30,7 +30,7 @@
 | `data.base.indicators` | settings.py `data.base` | `{}` | 要顺带算的技术指标（rsi / sma / macd 等） |
 | `data.min_required_records` | settings.py `data` | `100` | 至少多少根历史 K 线才参与回测 |
 | `data.stock_list_filter` | settings.py `data` | 无 | 按地域 / 行业 / 板块 / 交易所 / 上市状态过滤股票池 |
-| `sampling` | settings.py `sampling` | 不采样 | 想先在小样本上快跑时开启 |
+| `sampling` | settings.py `sampling` | 不采样 | 想先在小样本上快跑时开启；`stratified` 分层键来自当前市场 `sampling.strata`（未配置则校验失败） |
 | `simulation.execution.start_date` / `end_date` | settings.py `simulation.execution` | 空=用全量数据范围 | 回测区间（YYYYMMDD） |
 | `simulation.execution.bar_interval` | settings.py `simulation.execution` | `1d` | 推进轴粒度（形态 `Nm\|Nh\|Nd`，如 `1d`/`1h`/`5m`）；与 `data.base` 解耦，不反推契约 |
 | `simulation.execution.mode` | settings.py `simulation.execution` | `entity_based` | 逐股跑还是按日历切片跑 |

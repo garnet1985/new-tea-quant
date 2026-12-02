@@ -103,11 +103,13 @@
 
 - Win 用全机 `PhysicalDisk.MediaType`，忽略 `path`（DEC-03）。产品要按数据目录选盘时再补卷→磁盘映射。
 
-### market_rules · Layer-2 扩展（另轨）
+### market_rules · 长期扩展（专题已收口）
 
-- forex/crypto/commodity stub；港股逐股手数等能力扩展。（本轮硬切已完，扩展另开。）
+- forex / crypto / commodity stub；港股逐股手数等能力扩展  
+- stratified 可选按 `stock.list` 行业等元数据字段分层（现仅 `sampling.strata` + `id_pattern`）  
+- 调研底稿只读：[`../general_market_support/market_rules_research/`](../general_market_support/market_rules_research/)
 
-### strategy / 亚日 · 日内收口后余项（自 general_market_support）
+### strategy / 亚日 · 框架抛光（非阻塞）
 
 - bar 标签约定 DEC（段起点 vs 段末；开任意 `Nm` 前钉死）  
 - Agent / UI 最小 timeframe 选择（暴露通用 `bar_interval`）  
@@ -127,5 +129,5 @@
 ## 相关
 
 - [`CORE_MODULE_STANDARDS.md`](../../../CORE_MODULE_STANDARDS.md)、[`CODE_STYLE.md`](../../../CODE_STYLE.md) §13  
-- 市场专题（已收口）：[`../general_market_support/TODO.md`](../general_market_support/TODO.md)  
+- 市场 / 原 market_profile（归档）：[`../general_market_support/TODO.md`](../general_market_support/TODO.md)  
 - 契约另册：[`../circulating_data_contract/TODO.md`](../circulating_data_contract/TODO.md)

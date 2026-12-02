@@ -39,4 +39,4 @@
 
 ## DEC-09 亚日：session 挂 MR，轴在 BE/strategy
 
-- **决定：** 开收盘/午休等 **session 模板** 属 MarketRules（与 `meta.timezone` 同层）；**哪天开市**仍 CalendarService。Tick 轴生成与双轴（`trade_date` vs `point`）在 BE Timeline / strategy；MR 不拥有回测循环。详见 `docs/todo/general_market_support/TODO.md` §3.0。
+- **决定：** 开收盘/午休等 **session 模板** 属 MarketRules（与 `meta.timezone` 同层）；**哪天开市**仍 CalendarService。Tick 轴生成与双轴（`trade_date` vs `point`）在 BE Timeline / strategy；MR 不拥有回测循环。详见 [USER_GUIDE](./USER_GUIDE.md) session 节；调研底稿已归档于 `docs/todo/general_market_support/market_rules_research/`。

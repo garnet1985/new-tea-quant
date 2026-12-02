@@ -119,7 +119,33 @@ class SamplingSettings(SettingsBase):
                         suggested_fix='{"stock_ids": ["000001.SZ"]} or {"file": "..."}',
                     )
 
+        if self.strategy == "stratified":
+            self._validate_stratified_against_market(report)
+
         return report
+
+    @staticmethod
+    def _validate_stratified_against_market(report: ValidationReport) -> None:
+        """已 mount 时：市场无 ``sampling.strata`` → 拒绝 stratified。"""
+        try:
+            from core.modules.market_rules import MarketRules
+
+            rules = MarketRules.current()
+        except RuntimeError:
+            return
+        if rules.sampling_strata():
+            return
+        SettingsBase.add_critical(
+            report,
+            "sampling.strategy",
+            (
+                f"strategy='stratified' 但 market {rules.market_id!r} "
+                "未配置 sampling.strata"
+            ),
+            suggested_fix=(
+                "改用 uniform/random，或在该市场 JSON 声明 sampling.strata"
+            ),
+        )
 
     def to_dict(self) -> Dict[str, Any]:
         self.apply_defaults()

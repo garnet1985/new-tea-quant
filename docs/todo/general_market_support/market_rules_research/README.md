@@ -1,148 +1,21 @@
-# Market Rules Research — 改造前置计划
+# Market Rules Research — 归档（只读）
 
-> **目的：** 在改 `market_id` 代码之前，先把规则说清楚，再抽共性，最后才定接口怎么做。  
-> **本阶段范围：仅股票类（equity）。** A 股 / 港股 / 美股。  
-> **不揉进来：** 期货、期权、以及更接近「合约/产品」的基金等——另开资产大类，不进本轮共性与 MP 主线。
+> **状态：归档。** 股票市场规则调研与设计草稿；落地实现见 `core/modules/market_rules/`。  
+> 原名语境里的「MP / market_profile」已改名为 **MarketRules**，勿再按改造计划推进本目录。
 
-## 资产大类（先分清）
+本阶段历史范围：仅股票 equity（A / 港 / 美等）；期货等另轨见 [futures.md](./futures.md)。
 
-| 大类 | 例子 | 本轮 |
-|------|------|------|
-| **股票（equity）** | A / 港 / 美 现货股票 | **聚焦** |
-| **合约 / 衍生品等** | 期货、期权；（场内）基金若规则形态更接近合约产品也归此类讨论 | **另轨，不揉进股票 MP** |
+## 文档索引
 
-期货/期权有到期、乘数、保证金、盯市等，和股票现金账户不是同一套配置形状；硬揉会把 `MarketBaseRules` 撑变形。
+| 文档 | 说明 |
+|------|------|
+| [china_a_stock.md](./china_a_stock.md) | A 股规则收集 |
+| [hong_kong.md](./hong_kong.md) | 港股 |
+| [us_stock.md](./us_stock.md) | 美股 |
+| [COMMON_RULES.md](./COMMON_RULES.md) | 股票共性维度 |
+| [MP_DESIGN.md](./MP_DESIGN.md) | 设计草稿（历史名 MP；实现为 MarketRules） |
+| [futures.md](./futures.md) | 期货备忘（另轨） |
+| [examples/](./examples/) | 配置示例草稿 |
 
-## 工作顺序（今天起）
-
-```text
-Phase A  收集股票市场交易规则 → A/港/美 分文档
-    ↓
-Phase B  从三市文档抽共性 → 股票通用规则配置维度表
-    ↓
-Phase C  对照现有 MarketBaseRules → 决定股票 MP 怎么改（抽哪些 / 扩哪些）
-```
-
-**未完成 A+B 前，不落地第 1/2 层代码改造。**  
-`futures.md` 仅作另轨备忘，**不参与** Phase B 股票共性定稿。
-
----
-
-## Phase A — 收集规则（本目录文档）
-
-| 文档 | 市场 | 状态 |
-|------|------|------|
-| [china_a_stock.md](./china_a_stock.md) | 中国 A 股 | 初稿 · **本轮** |
-| [hong_kong.md](./hong_kong.md) | 港股 | 初稿 · **本轮** |
-| [us_stock.md](./us_stock.md) | 美股 | 初稿 · **本轮** |
-| [futures.md](./futures.md) | 期货备忘 | 另轨，不进 B |
-| [COMMON_RULES.md](./COMMON_RULES.md) | 股票共性抽取（Phase B） | **定稿草稿** |
-| [MP_DESIGN.md](./MP_DESIGN.md) | 股票 MP 抽/扩设计（Phase C） | **有** |
-| [examples/china_a_stock.md](./examples/china_a_stock.md) | A 股完整配置示例 | 有 |
-| [examples/hong_kong.md](./examples/hong_kong.md) | 港股完整配置示例 | 有 |
-| [examples/us_stock.md](./examples/us_stock.md) | 美股完整配置示例 | 有 |
-
-每份市场文档统一用同一套章节（便于横比）：
-
-1. 定位与货币  
-2. 交易日历 / 时段（日线回测关心到哪一层）  
-3. 交收 vs 当日可否卖出（务必拆开写）  
-4. 涨跌停 / 价格限制  
-5. 数量规则（手数 / board lot / 零股）  
-6. 最小变动价位（tick）  
-7. 费用与税费  
-8. 持仓方向 / 做空 / 杠杆（点到为止）  
-9. 特殊状态（ST、停牌、限仓等）  
-10. 对 NTQ 回测的含义（哪些必须进规则、哪些可忽略）  
-11. 参考来源  
-
-**写作原则：**
-
-- 服务 **日线回测可交易性**，不是交易所规则全书。  
-- **交收周期**（资金/券交收 T+N）与 **交易限制**（买了当天能不能卖）分开写——A 股常把后者也叫「T+1」，易混。  
-- 费率会变；文档记「结构 + 典型数量级」，并注明查阅日期。  
-- 期货与股票差异大的点标成 **股票 API 可能撑不住**，供 Phase C 决定是否分轨。
-
----
-
-## Phase B — 抽共性 → 通用规则配置
-
-产出：`COMMON_RULES.md`
-
-做法：
-
-1. 把各市场文档同一章节做成对比表。  
-2. 标每一行：`common`（所有/多数市场都有） / `equity_only` / `futures_only` / `market_specific`。  
-3. 对 `common` 给出 **股票向配置字段草稿**（名字可改，先定语义），例如：
-
-| 维度 | 配置语义（草稿） |
-|------|------------------|
-| 货币 | `currency` |
-| 日历 | `calendar_market_id` |
-| 卖出限制 | `sell_restriction_t_plus`（交易限制，非交收） |
-| 涨跌幅 | `amplitude` 规则表（可关闭） |
-| 数量 | `lot`（min/step 或 per-instrument） |
-| 价位 | `tick_size` 或价位表 |
-| 费用 | `fee_components[]`（佣金/税/交易所费…） |
-| 方向 | `allow_short` |
-| UI | `pnl_color_rule` |
-
-4. 标出：**现有 MP 已覆盖 / 第 1 层应抽取 / 第 2 层再扩展**。（期货/期权不进本表）
-
----
-
-## Phase C — 再决定怎么做 market_id（股票）
-
-用 Phase B 的表回答：
-
-1. 第 1 层：从 strategy/BE **抽出**哪些已有硬编码，接到哪些配置维？  
-2. 第 2 层：哪些是 **新 API**（港美股票可信所需）？  
-3. 股票融资融券/杠杆：仍主线外候选，还是并进第 2 层某子集？  
-4. 期货/期权/基金：确认 **另开资产大类与文档**，不塞进本轮股票 `MarketBaseRules`。
-
-产出：短文 [`MP_DESIGN.md`](./MP_DESIGN.md)（股票接口草图 + 与四层改造的映射）——**已写**。
----
-
-## Todo
-
-- [x] 建研究目录与本计划  
-- [x] Phase A 股票三市规则初稿（+ 期货另轨备忘）  
-- [x] Review / 覆盖性核对（见 COMMON_RULES 覆盖性 review）  
-- [x] Phase B：股票 `COMMON_RULES.md` + examples（不含期货）  
-- [x] Phase C：股票 `MP_DESIGN.md`  
-- [x] 回头更新上级 [TODO.md](../TODO.md) 第 1/2 层 API 清单（以 B/C 为准）
-## 与上级四层改造的关系
-
-本目录 = **第 1、2 层开工前的规则调研**。  
-第 3 层（亚日/撮合）、第 4 层（UI）、userspace 数据 pack **不在本目录展开**。
-
----
-
-## 未收录但有代表性的规则差异（拓展视野）
-
-Phase A 本轮只定稿 **A / 港 / 美股票**。下面用于校验共性轴是否够用——**不必写专文**，除非产品马上要上该市场。
-
-### 欧股 / 英股、澳股要不要补？
-
-**结论：不必开 Phase A 专文。** 规则形态落在已有轴上；Phase B 把下列点写进配置维即可。
-
-| 市场 | 要点 | 对共性配置的补充 |
-|------|------|------------------|
-| **欧股 / 英股** | 无 A 式涨跌停；一般可日内买卖；交收现多为 **T+2**（英/欧计划 **2027-10-11** 起 **T+1**）；手数多为 1 股；多货币（EUR/GBP…）多交易所日历 | `currency` + `calendar_market_id` 已够。**英国 SDRT** 常为 **买方** 约 **0.5%**（AIM 等豁免）→ `fee_components` 必须能挂买/卖侧税，不能只建模 A 股卖方印花税 |
-| **澳股 ASX** | 交收 T+2、可日内买卖；通常 **1 股**；无 A 式涨跌停；**按价格带 tick 表**（类似港股） | tick 价位表轴已有。额外：新持仓 **marketable parcel**（常见约 **AUD 500** 名义）→ 建议可选 **`min_notional`**，A/港/美可空 |
-
-交收 T+2/T+1 仍与「当日可否卖」拆开——欧/澳与港美一样，回测卖出限制一般是当日可卖。
-
-### 其他类型（仍不进本轮股票 MP）
-
-| 类型 | 代表性不同点 |
-|------|--------------|
-| 加密 / FX | 7×24、funding、点差等——另类资产 |
-| 期权 / 期货 / 基金 | 合约类另轨 |
-| 日股 / 印度等 | 涨跌限制或特殊税——股票变体，需要时再加样本 |
-
-### 建议
-
-- **Phase B 仍只用 A/港/美** 定共性；欧/澳只做覆盖校验。  
-- 配置维务必能表达：买方侧税、tick 价位表、可选 `min_notional`。  
-- 不为衍生品预埋乘数/盯市进股票表。
+正式配置 SSOT：`core/modules/market_rules/markets/*.json`。  
+长期扩展（forex/crypto、按 list 字段分层等）→ [`../../module_cleanup_backlog/TODO.md`](../../module_cleanup_backlog/TODO.md)。

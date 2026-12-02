@@ -120,6 +120,7 @@ class MarketRuleset:
         self._risk_tags: List[Dict[str, Any]] = (
             [dict(x) for x in tags if isinstance(x, dict)] if isinstance(tags, list) else []
         )
+        self._sampling_strata = self._parse_sampling_strata(settings.get("sampling"))
         self._parsed_risk_tags = TradabilityService.parse_tags(self._risk_tags)
 
     @property
@@ -199,6 +200,55 @@ class MarketRuleset:
     def _data_block(self) -> Dict[str, Any]:
         block = self._raw.get("data")
         return block if isinstance(block, dict) else {}
+
+    @staticmethod
+    def _parse_sampling_strata(raw: Any) -> Tuple[Dict[str, Any], ...]:
+        """``sampling.strata`` → 按 matching.priority / pattern 长度降序。"""
+        from core.modules.market_rules.core.services.matching_service import (
+            MatchingService,
+        )
+
+        block = raw if isinstance(raw, dict) else {}
+        items = block.get("strata")
+        if not isinstance(items, list):
+            return ()
+        parsed: List[Dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            sid = str(item.get("id") or "").strip()
+            matching = item.get("matching")
+            if not sid or not isinstance(matching, dict):
+                continue
+            if not MatchingService.id_pattern_of(matching):
+                continue
+            parsed.append(
+                {
+                    "id": sid,
+                    "description": str(item.get("description") or "").strip(),
+                    "matching": dict(matching),
+                }
+            )
+        parsed.sort(
+            key=lambda row: MatchingService.matching_rank(row["matching"]),
+            reverse=True,
+        )
+        return tuple(parsed)
+
+    def sampling_strata(self) -> List[Dict[str, Any]]:
+        """分层采样键 ``[{id, description, matching}, ...]``；空 = 不支持 stratified。"""
+        return [dict(x) for x in self._sampling_strata]
+
+    def classify_sampling_stratum(self, stock_id: str) -> str:
+        """按 ``sampling.strata`` 分类；未命中 → ``other``。"""
+        from core.modules.market_rules.core.services.matching_service import (
+            MatchingService,
+        )
+
+        for row in self._sampling_strata:
+            if MatchingService.match_stock_id(stock_id, row["matching"]):
+                return str(row["id"])
+        return "other"
 
     def pnl_color_rule(self) -> str:
         raw = str(self._meta.get("pnl_color_rule") or "").strip().lower()

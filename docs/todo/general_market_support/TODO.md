@@ -247,7 +247,7 @@
 - [x] **停顿口径拍板**：仍「有事件才停」；事件最小间隔 = 该 version 的 `bar_interval`（可为 8h），不锁死 ≥1 日（见 `DECISION_MAKER.md` §3.3）  
 - [x] **落地（引擎）**：`asof_stats` / `info` / 持仓点价 / 持有跨度跟事件戳；`default_load_bars` 认 `bar_interval`；`format_date` 支持 12 位  
 - [x] 单策略 `sd` 在 clock 轴上的 smoke（`random_3pct` v2 8h；首停已是 `…HHMM`）  
-- [ ] **UI audit（后置细节）**：日历事件展示、推进按钮文案（「下一日」→「下一事件」等）、as-of 标签、持仓点价文案等——亚日事件轴落地后再扫 BFF/前端  
+- [x] **UI audit（后置细节）**：日历事件展示、推进按钮文案（「下一日」→「下一事件」等）、as-of 标签、持仓点价文案等——亚日事件轴落地后再扫 BFF/前端（`formatCalendarDate`/`calendarDayKey` 认 12 位；月历按日历日合并；BFF candles 认 `bar_time`；ST date 下取整）  
 
 ### 3.3c 价格层去噪 / 持有日数
 
@@ -299,14 +299,16 @@ market_id  只管交易规则，不负责拉行情
    - [x] JSON `data.required_contract_keys` / `data.auto_inject_contract_keys`；`MarketRuleset.auto_inject_contract_keys()`；resolver 跟 mount（港/美不注入 ST）  
 2. **ID 约定**：同一库多市场 → 代码命名空间不撞（如 `xxx.SZ` / `xxxx.HK` / `AAPL.US`）；策略 universe 按 profile/list 过滤，勿默认全表当 A 股。  
    - [x] lab 假 pack 用 `.HK` / `.US` 共存同一 DuckDB；本地策略 `userspace/strategies/lab/hk_smoke`（userspace 不进 git）用 `sampling.pool` 钉宇宙  
-   - [ ] 全局扫描默认宇宙仍不按 `market_id` 自动滤后缀（**明天继续**）  
-3. **读路径跟 profile**：日历 `market=`、列表 filter、复权模式（美/港未必 `load_qfq_split`）不要写死 SSE/A 股。  
+   - [x] 默认宇宙按 `data.universe_id_pattern` 过滤（`SampleListResolver` / scanner / enumerator 兜底；A=`\.(SH|SZ|BJ)$`，港=`\.HK$`，美=`\.US$`）  
+3. **读路径跟 profile**：日历 `market=`、列表 filter；复权 **算法统一、schema 走 data_contract**，源字段差异只在 data_source/pack 入库映射。  
    - [x] 日历读路径已跟 `resolve_calendar_market_id`；假 pack 写 `HKEX`/`NYSE`  
-   - [ ] K 线「无复权 / raw」显式分支（港美 lab 暂靠无 adj 事件 ≈ 原价）（**明天继续**）  
+   - [x] lab 假 pack 灌统一 `sys_data_adj_factor_events`（0700 假 2:1、AAPL 假派息因子；smoke 验 raw/qfq/hfq；不必为港美另开读路径）  
 4. **Pack 注册留在 userspace**：`mapping.py` 增 handlers 即可；core 不内置 vendor。  
    - [x] 实验路径：`scripts/seed_lab_multi_market_pack.py` + `smoke_multi_market_pack.py`（真 handler 后置）  
 
-**今日收工记录（2026-12-01）：** 亚日第三步 + DM 事件戳 + price merge 边角已推；多市场假 pack 灌库/冒烟/ST 注入门控已落地。明日优先：宇宙按 `market_id` 过滤、K 线复权策略、（可选）UI audit。  
+**进度（2026-12-02）：** 宇宙过滤 + 假港美 adj + DM UI audit（事件点文案 / 12 位戳展示 / candles·ST 容错）已落地。真 pack handler 仍后置 userspace。  
+
+**收工记录（2026-12-01）：** 亚日第三步 + DM 事件戳 + price merge 边角已推；多市场假 pack 灌库/冒烟/ST 注入门控已落地。
 
 
 **框架不要做的：** 内置港美数据、vendor token、每市场复制一套 SW/宏观表。

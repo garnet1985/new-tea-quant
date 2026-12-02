@@ -39,6 +39,7 @@ changelog:
       - "决策者事件轴跟 bar_interval：asof_stats/info/持仓点价用事件戳（本分支不升号）"
       - "price merge_gap：亚日戳无轴不回退 diff_days；holding_days 投影 trade_date（本分支不升号）"
       - "StrategyDataResolver 旁路注入跟 MarketRules.auto_inject_contract_keys（本分支不升号）"
+      - "默认宇宙按 market_id → universe_id_pattern 过滤（SampleListResolver/scan/enum 兜底；本分支不升号）"
   - version: "0.12.2"
     changes:
       - "Facade 增加进度轮询/登记（get/seed/bind pipeline & scan）与 load_hooks_class，供 agent 等跨模块调用"

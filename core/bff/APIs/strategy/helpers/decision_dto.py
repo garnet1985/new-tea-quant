@@ -51,14 +51,24 @@ def _sanitize_row(row: Any) -> Dict[str, Any]:
 
 
 def _normalize_ymd(raw: Any) -> str:
-    text = str(raw or "").strip().replace("-", "")
-    if len(text) >= 8 and text[:8].isdigit():
+    text = "".join(ch for ch in str(raw or "").strip() if ch.isdigit())
+    if len(text) >= 8:
+        return text[:8]
+    return ""
+
+
+def _normalize_bar_stamp(raw: Any) -> str:
+    """K 线类别轴：优先完整事件戳 ``YYYYMMDDHHMM``，否则日历日 ``YYYYMMDD``。"""
+    text = "".join(ch for ch in str(raw or "").strip() if ch.isdigit())
+    if len(text) >= 12:
+        return text[:12]
+    if len(text) >= 8:
         return text[:8]
     return ""
 
 
 def _candle_from_row(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    date = _normalize_ymd(row.get("date"))
+    date = _normalize_bar_stamp(row.get("bar_time") or row.get("date"))
     open_ = _round_price(row.get("open"))
     close = _round_price(row.get("close"))
     if not date or open_ is None or close is None:
@@ -403,7 +413,7 @@ def session_snapshot(
     *,
     exits: Optional[Sequence[Any]] = None,
 ) -> Dict[str, Any]:
-    """一局现场：现金 / 机会 / 草稿。holdings 与 info 另接口，避免每次查收盘。"""
+    """一局现场：现金 / 机会 / 草稿。holdings 与 info 另接口，避免每次查点位价。"""
     account = getattr(engine, "account", None)
     cash = float(getattr(account, "cash", 0.0) or 0.0) if account is not None else 0.0
     initial = (

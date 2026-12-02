@@ -23,7 +23,8 @@
       "stock.kline.daily",
       "trade.calendar"
     ],
-    "auto_inject_contract_keys": ["stock.st_periods"]
+    "auto_inject_contract_keys": ["stock.st_periods"],
+    "universe_id_pattern": "\\.(SH|SZ|BJ)$"
   },
   "session": {
     "description": "A 股常规连续竞价（不含集合竞价细化；lab 8h 对齐 0930/1500）",

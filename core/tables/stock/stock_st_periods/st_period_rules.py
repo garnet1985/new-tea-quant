@@ -63,8 +63,9 @@ def bare_stock_name(name: str) -> str:
 
 
 def normalize_yyyymmdd(value: Any) -> str:
-    text = str(value or "").strip().replace("-", "")
-    return text if len(text) == 8 and text.isdigit() else ""
+    """接受 ``YYYYMMDD`` / ``YYYY-MM-DD`` / 更长事件戳；日历粒度只取前 8 位。"""
+    text = "".join(ch for ch in str(value or "").strip() if ch.isdigit())
+    return text[:8] if len(text) >= 8 else ""
 
 
 def is_active_on(

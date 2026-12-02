@@ -519,6 +519,14 @@ class ScannerPipeline:
         scan_date, stock_ids, date_meta = resolver.resolve_scan_date_with_meta(
             use_strict=use_strict
         )
+        from core.modules.strategy.core.services.entity_loader.market_universe_filter import (
+            filter_entity_ids_for_market,
+            market_id_from_settings,
+        )
+
+        stock_ids = filter_entity_ids_for_market(
+            stock_ids, market_id=market_id_from_settings(settings)
+        )
 
         scan_max = ProjectContext.config.get_scan_results_max_versions()
         ArtifactStore.prune_scan(strategy_folder, max_versions=scan_max)

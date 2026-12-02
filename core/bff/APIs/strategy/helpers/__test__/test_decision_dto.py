@@ -395,6 +395,37 @@ def test_session_list_and_holdings_and_info():
     assert info["chart_layers"] == []
     json.dumps(info)
 
+    intraday = info_message(
+        {
+            "entity_id": "000001.SZ",
+            "name": "平安银行",
+            "as_of": "202501021500",
+            "stats": None,
+            "ticker_stats": None,
+            "columns": ["bar_time", "open", "high", "low", "close"],
+            "rows": [
+                {
+                    "bar_time": "202501020930",
+                    "open": 10.0,
+                    "high": 10.5,
+                    "low": 9.8,
+                    "close": 10.2,
+                },
+                {
+                    "bar_time": "202501021500",
+                    "open": 10.2,
+                    "high": 10.8,
+                    "low": 10.0,
+                    "close": 10.6,
+                },
+            ],
+        }
+    )
+    assert [row["date"] for row in intraday["candles"]] == [
+        "202501020930",
+        "202501021500",
+    ]
+
 
 def test_session_snapshot_calendar_journal():
     engine = SimpleNamespace(

@@ -5,6 +5,7 @@ import {
   calendarActionDetail,
   calendarActionLabel,
   calendarActionNote,
+  calendarDayKey,
   formatMoney,
   monthTitle,
 } from './decisionFormat';
@@ -73,7 +74,7 @@ export function CalendarEventChip({ className, label, detail, note, onClick }) {
 export function MonthGrid({ year, month, clockDate, days, rangeStart, rangeEnd, onActionClick }) {
   const cells = buildMonthCells(year, month);
   return (
-    <div className="decision-month-grid" role="grid" aria-label={`${monthTitle(year, month)} 交易日历`}>
+    <div className="decision-month-grid" role="grid" aria-label={`${monthTitle(year, month)} 事件日历`}>
       {WEEKDAY_HEADS.map((label) => (
         <div key={label} className="decision-month-head">
           {label}
@@ -83,8 +84,12 @@ export function MonthGrid({ year, month, clockDate, days, rangeStart, rangeEnd, 
         if (!date) {
           return <div key={`empty-${index}`} className="decision-month-cell is-pad" />;
         }
-        const outOfRange = (rangeStart && date < rangeStart) || (rangeEnd && date > rangeEnd);
-        const future = date > clockDate;
+        const clockDay = calendarDayKey(clockDate);
+        const rangeStartDay = calendarDayKey(rangeStart);
+        const rangeEndDay = calendarDayKey(rangeEnd);
+        const outOfRange = (rangeStartDay && date < rangeStartDay)
+          || (rangeEndDay && date > rangeEndDay);
+        const future = Boolean(clockDay && date > clockDay);
         const day = !outOfRange && !future ? days[date] : null;
         const oppCount = Number(day?.oppCount) || 0;
         const actions = Array.isArray(day?.actions) ? day.actions : [];
@@ -92,7 +97,7 @@ export function MonthGrid({ year, month, clockDate, days, rangeStart, rangeEnd, 
         return (
           <div key={date} className={[
               'decision-month-cell',
-              date === clockDate ? 'is-now' : '',
+              clockDay && date === clockDay ? 'is-now' : '',
               outOfRange ? 'is-out' : '',
               future ? 'is-future' : '',
               hasEvents ? 'has-events' : '',

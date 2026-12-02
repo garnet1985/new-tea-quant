@@ -9,8 +9,11 @@ describe('marketChart date helpers', () => {
   it('normalizes YYYYMMDD and dashed dates', () => {
     expect(normalizeMarketChartDateToken('20241023')).toBe('20241023');
     expect(normalizeMarketChartDateToken('2024-10-23')).toBe('20241023');
+    expect(normalizeMarketChartDateToken('202501021500')).toBe('202501021500');
+    expect(normalizeMarketChartDateToken('2025-01-02 15:00')).toBe('202501021500');
     expect(normalizeMarketChartDateToken(434)).toBe('');
     expect(formatMarketChartDateLabel('20241023')).toBe('2024-10-23');
+    expect(formatMarketChartDateLabel('202501021500')).toBe('2025-01-02 15:00');
   });
 
   it('maps axis-pointer category index to date', () => {

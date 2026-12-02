@@ -245,7 +245,7 @@ class DecisionRepl:
             self._writeln(
                 f"  {row.entity_id} {label}  {format_shares(row.shares)} 股  "
                 f"买入 {format_date(row.buy_date)} @ {row.buy_price:.2f}  "
-                f"持有 {_hold_span_text(row)}  收盘 {close}  浮动 {pnl}"
+                f"持有 {_hold_span_text(row)}  点位价 {close}  浮动 {pnl}"
             )
             for goal in row.goals:
                 self._writeln(f"    {goal}")

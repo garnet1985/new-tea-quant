@@ -177,7 +177,7 @@ def post_strategy_decision_done(strategy_key_or_name: str, dm_id: str):
     methods=["POST"],
 )
 def post_strategy_decision_reset(strategy_key_or_name: str, dm_id: str):
-    """POST …/reset — D1-07：清空当天草稿。"""
+    """POST …/reset — D1-07：清空当前事件点草稿。"""
     decision = decision_impl.lazy_load()
     body = json_payload()
     try:
@@ -199,7 +199,7 @@ def post_strategy_decision_reset(strategy_key_or_name: str, dm_id: str):
     methods=["POST"],
 )
 def post_strategy_decision_next(strategy_key_or_name: str, dm_id: str):
-    """POST …/next — D1-08：提交当天并推进；``exits`` 为沿途只读出场。"""
+    """POST …/next — D1-08：提交当前事件点并推进；``exits`` 为沿途只读出场。"""
     decision = decision_impl.lazy_load()
     body = json_payload()
     try:
@@ -220,7 +220,7 @@ def post_strategy_decision_next(strategy_key_or_name: str, dm_id: str):
     methods=["GET"],
 )
 def get_strategy_decision_holdings(strategy_key_or_name: str, dm_id: str):
-    """GET …/holdings — D1-09：持仓快照（含这一停的收盘 / 浮动）。"""
+    """GET …/holdings — D1-09：持仓快照（含这一停的点位价 / 浮动）。"""
     decision = decision_impl.lazy_load()
     try:
         msg = decision.holdings(
@@ -243,7 +243,7 @@ def get_strategy_decision_info(strategy_key_or_name: str, dm_id: str):
     """
     GET …/info?target=&n=&columns=&buy_date=
 
-    D1-10：截至 D 的最近 N 根（默认 60）。``target`` 为当天编号或代码。
+    D1-10：截至当前事件点的最近 N 根（默认 60）。``target`` 为编号或代码。
     """
     decision = decision_impl.lazy_load()
     target = str(request.args.get("target") or "").strip()

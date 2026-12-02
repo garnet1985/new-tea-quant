@@ -179,7 +179,7 @@ class MarketRuleset:
 
         读 JSON ``data.auto_inject_contract_keys``；缺省空元组（港/美不注入 ST）。
         """
-        block = self._raw.get("data") if isinstance(self._raw.get("data"), dict) else {}
+        block = self._data_block()
         raw = block.get("auto_inject_contract_keys")
         if not isinstance(raw, (list, tuple)):
             return ()
@@ -191,6 +191,14 @@ class MarketRuleset:
                 seen.add(key)
                 out.append(key)
         return tuple(out)
+
+    def universe_id_pattern(self) -> str:
+        """默认宇宙 id 正则（完整 ``stock_id``，如 ``\\.HK$``）；空 = 不过滤。"""
+        return str(self._data_block().get("universe_id_pattern") or "").strip()
+
+    def _data_block(self) -> Dict[str, Any]:
+        block = self._raw.get("data")
+        return block if isinstance(block, dict) else {}
 
     def pnl_color_rule(self) -> str:
         raw = str(self._meta.get("pnl_color_rule") or "").strip().lower()

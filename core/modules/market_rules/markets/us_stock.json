@@ -23,7 +23,8 @@
       "stock.kline.daily",
       "trade.calendar"
     ],
-    "auto_inject_contract_keys": []
+    "auto_inject_contract_keys": [],
+    "universe_id_pattern": "\\.US$"
   },
   "amplitude_limit": {
     "mode": "ratio",

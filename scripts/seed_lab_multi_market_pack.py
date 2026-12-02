@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""向 lab DuckDB 灌入假港/美 pack（list + calendar + daily kline）。
+"""向 lab DuckDB 灌入假港/美 pack（list + calendar + daily kline + adj 事件）。
 
 与 A 股 lab 共存同一库：``.HK`` / ``.US`` 命名空间不撞；日历 ``HKEX`` / ``NYSE``。
+复权写入统一表 ``sys_data_adj_factor_events``（与 A 股同 schema；源字段差异只在真 pack 映射）。
 
 用法（仓库根）::
 
@@ -130,10 +131,19 @@ def seed(
         print(f"  stock_list: {len(HK_STOCKS) + len(US_STOCKS)} fake names")
 
         # --- daily klines ---
+        # 0700.HK：中段模拟 2:1 拆股（报价腰斩 + factor 1→2，契约 qfq 应连续）
+        hk_split = hk_opens[len(hk_opens) // 2] if hk_opens else ""
+        # AAPL.US：中段模拟小幅派息累计因子 1→1.05（报价不变）
+        us_div = us_opens[len(us_opens) // 2] if us_opens else ""
+
         def _write_klines(
-            stocks: Sequence[tuple], dates: Sequence[str], *, base: float
+            stocks: Sequence[tuple],
+            dates: Sequence[str],
+            *,
+            base: float,
+            split_date: str = "",
+            split_ratio: float = 1.0,
         ) -> int:
-            n = 0
             ids = [s[0] for s in stocks]
             if ids:
                 placeholders = ",".join(["?"] * len(ids))
@@ -146,6 +156,22 @@ def seed(
             for sid, _name, _lot in stocks:
                 for i, dt in enumerate(dates):
                     px = _ohlc(i, base=base)
+                    if (
+                        split_date
+                        and split_ratio > 1.0
+                        and str(dt) >= str(split_date)
+                        and sid == stocks[0][0]
+                    ):
+                        # 仅第一只演示票做拆股报价调整
+                        for key in ("open", "close", "high", "low", "pre_close"):
+                            px[key] = round(float(px[key]) / split_ratio, 4)
+                        px["price_change_delta"] = round(
+                            float(px["close"]) - float(px["pre_close"]), 4
+                        )
+                        pre = float(px["pre_close"]) or 1.0
+                        px["price_change_rate_delta"] = round(
+                            (float(px["close"]) / pre - 1.0) * 100.0, 6
+                        )
                     vol = 50_000 + (i % 40) * 500
                     rows.append(
                         (
@@ -172,12 +198,91 @@ def seed(
                 """,
                 rows,
             )
-            n = len(rows)
-            return n
+            return len(rows)
 
-        n_hk = _write_klines(HK_STOCKS, hk_opens, base=300.0)
+        n_hk = _write_klines(
+            HK_STOCKS, hk_opens, base=300.0, split_date=hk_split, split_ratio=2.0
+        )
         n_us = _write_klines(US_STOCKS, us_opens, base=150.0)
-        print(f"  klines daily: HK={n_hk} US={n_us}")
+        print(f"  klines daily: HK={n_hk} US={n_us} (0700 split@{hk_split or '—'})")
+
+        # --- adj_factor_events（统一表；绝对累计因子，与 A 股契约同算法）---
+        fake_ids = [s[0] for s in list(HK_STOCKS) + list(US_STOCKS)]
+        if fake_ids:
+            ph = ",".join(["?"] * len(fake_ids))
+            con.execute(
+                f"DELETE FROM sys_data_adj_factor_events WHERE id IN ({ph})",
+                fake_ids,
+            )
+
+        def _ins_event(
+            sid: str,
+            event_date: str,
+            factor: float,
+            *,
+            raw_anchor: float,
+            qfq_anchor: float,
+        ) -> None:
+            con.execute(
+                """
+                INSERT INTO sys_data_adj_factor_events
+                  (id, event_date, factor, qfq_anchor, raw_anchor, qfq_diff, last_update)
+                VALUES (?, ?, ?, ?, ?, 0, ?)
+                """,
+                [
+                    sid,
+                    event_date,
+                    float(factor),
+                    float(qfq_anchor),
+                    float(raw_anchor),
+                    now,
+                ],
+            )
+
+        adj_n = 0
+        if hk_opens:
+            # 全港假票先挂起点 factor=1；0700 再挂拆股日 factor=2
+            for sid, _n, _lot in HK_STOCKS:
+                _ins_event(
+                    sid,
+                    hk_opens[0],
+                    1.0,
+                    raw_anchor=300.0,
+                    qfq_anchor=300.0,
+                )
+                adj_n += 1
+            if hk_split:
+                _ins_event(
+                    "0700.HK",
+                    hk_split,
+                    2.0,
+                    raw_anchor=150.0,
+                    qfq_anchor=300.0,
+                )
+                adj_n += 1
+        if us_opens:
+            for sid, _n, _lot in US_STOCKS:
+                _ins_event(
+                    sid,
+                    us_opens[0],
+                    1.0,
+                    raw_anchor=150.0,
+                    qfq_anchor=150.0,
+                )
+                adj_n += 1
+            if us_div:
+                _ins_event(
+                    "AAPL.US",
+                    us_div,
+                    1.05,
+                    raw_anchor=150.0,
+                    qfq_anchor=150.0 / 1.05,
+                )
+                adj_n += 1
+        print(
+            f"  adj_factor_events: {adj_n} "
+            f"(0700 2:1 @{hk_split or '—'}; AAPL div-factor @{us_div or '—'})"
+        )
     finally:
         con.close()
     print(f"OK seeded → {db_path}")

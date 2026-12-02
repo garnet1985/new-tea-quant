@@ -237,16 +237,22 @@ class StrategyDecisionImplementer:
         ]
         if not lots:
             return []
-        prefer = str(buy_date or "").replace("-", "").strip()
+        prefer = "".join(ch for ch in str(buy_date or "") if ch.isdigit())
         lots.sort(key=lambda item: str(getattr(item, "buy_date", "") or ""))
         lot = lots[0]
         if prefer:
             for item in lots:
-                day = str(getattr(item, "buy_date", "") or "").replace("-", "").strip()
-                if day == prefer:
+                day = "".join(
+                    ch for ch in str(getattr(item, "buy_date", "") or "") if ch.isdigit()
+                )
+                if day == prefer or (
+                    len(day) >= 8 and len(prefer) >= 8 and day[:8] == prefer[:8]
+                ):
                     lot = item
                     break
-        buy_day = str(getattr(lot, "buy_date", "") or "").replace("-", "").strip()
+        buy_day = "".join(
+            ch for ch in str(getattr(lot, "buy_date", "") or "") if ch.isdigit()
+        )
         basis = StrategyDecisionImplementer._qfq_basis_for_buy(
             engine, sid=sid, buy_day=buy_day, candles=candles
         )
@@ -273,13 +279,22 @@ class StrategyDecisionImplementer:
         candles: List[Any],
     ) -> Optional[float]:
         """止盈/止损基准必须与主图前复权同尺度；不用打印价兜底（会偏轴看不见）。"""
-        day = str(buy_day or "").replace("-", "").strip()
+        day = "".join(ch for ch in str(buy_day or "") if ch.isdigit())
         if not day:
             return None
+
+        def _match(stamp: str) -> bool:
+            digits = "".join(ch for ch in str(stamp or "") if ch.isdigit())
+            if not digits:
+                return False
+            if digits == day:
+                return True
+            return digits[:8] == day[:8] and (len(digits) == 8 or len(day) == 8)
+
         for row in candles or []:
             if not isinstance(row, dict):
                 continue
-            if str(row.get("date") or "").replace("-", "").strip() != day:
+            if not _match(str(row.get("date") or "")):
                 continue
             try:
                 close = float(row.get("close"))
@@ -355,7 +370,7 @@ class StrategyDecisionImplementer:
 
         day = normalize_yyyymmdd(date)
         if not day:
-            raise ValueError("date 须为 YYYYMMDD 或 YYYY-MM-DD")
+            raise ValueError("date 须为 YYYYMMDD、YYYY-MM-DD 或 YYYYMMDDHHMM")
         ids = [str(x or "").strip() for x in (stock_ids or []) if str(x or "").strip()]
         periods_by_id: Dict[str, List[Dict[str, Any]]] = {sid: [] for sid in ids}
         delist_by_id: Dict[str, Any] = {}

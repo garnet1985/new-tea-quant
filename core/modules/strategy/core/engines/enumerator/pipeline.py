@@ -100,8 +100,17 @@ class EnumeratorPipeline:
         )
 
         if not stock_ids:
-            # 未走 Strategy.simulate 指纹前解析时的兜底：全宇宙 + sampling
+            # 未走 Strategy.simulate 指纹前解析时的兜底：市场宇宙 + sampling
+            from core.modules.strategy.core.services.entity_loader.market_universe_filter import (
+                filter_entity_ids_for_market,
+                market_id_from_settings,
+            )
+
             stock_ids = cls.global_entity_cache.get_stock_ids()
+            stock_ids = filter_entity_ids_for_market(
+                stock_ids,
+                market_id=market_id_from_settings(effective_settings_obj),
+            )
             stock_ids = cls._resolve_entity_ids(
                 stock_ids,
                 effective_settings_obj,

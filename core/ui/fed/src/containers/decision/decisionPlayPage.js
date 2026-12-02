@@ -376,7 +376,7 @@ export function DecisionPlaySession({
       markers.push({ type: 'buy', date: buyYmd, label: '买入' });
     }
     if (clockYmd && clockYmd !== buyYmd) {
-      markers.push({ type: 'current_day', date: clockYmd, label: '当前日' });
+      markers.push({ type: 'current_day', date: clockYmd, label: '当前事件点' });
     }
     const fromApi = Array.isArray(infoPayload.plannedLevels) && infoPayload.plannedLevels.length
       ? infoPayload.plannedLevels
@@ -592,7 +592,7 @@ export function DecisionPlaySession({
       width: 108,
       renderHeader: headerWithTooltip(
         '模拟胜率',
-        '该标的在当前日之前已经完成的机会盘点记录胜率（exit_date < 当天）。无样本为 —。',
+        '该标的在当前事件点之前已经完成的机会盘点记录胜率（exit_stamp < 当前事件点）。无样本为 —。',
       ),
     },
     {
@@ -600,7 +600,7 @@ export function DecisionPlaySession({
       width: 108,
       renderHeader: headerWithTooltip(
         '模拟 ROI',
-        '该标的在当前日之前已经完成的机会盘点记录平均 ROI。无样本为 —。',
+        '该标的在当前事件点之前已经完成的机会盘点记录平均 ROI。无样本为 —。',
       ),
     },
     {
@@ -716,7 +716,7 @@ export function DecisionPlaySession({
       setAdvancing(false);
       showToast({
         status: nextSnap.completed ? 'success' : 'info',
-        content: nextSnap.completed ? '本次模拟回测已走完' : '已提交当天，停在下一事件日',
+        content: nextSnap.completed ? '本次模拟回测已走完' : '已提交当前事件点，停在下一事件',
       });
     } catch (err) {
       setClockMotion('is-landed');
@@ -838,7 +838,7 @@ export function DecisionPlaySession({
       <div className="decision-hud-main">
         <div className="decision-calendar-block" data-ntq-help="decision-clock">
           <h2 className="decision-calendar-title">
-            交易日历
+            事件时钟
           </h2>
           <div className={`decision-clock ${clockMotion}`}>
             <span className="decision-clock__date">{shownClockDate || '—'}</span>
@@ -1070,7 +1070,7 @@ export function DecisionPlaySession({
         <div className="decision-right">
           <div data-ntq-help="decision-events" className="decision-card">
             <div className="decision-card__content">
-              <span className="ntq-decision-subtitle ntq-decision-strong">今日事件</span>
+              <span className="ntq-decision-subtitle ntq-decision-strong">本事件点出场</span>
               {events.length ? (
                 <div className="ntq-decision-stack">
                   {events.map((row) => (
@@ -1082,7 +1082,7 @@ export function DecisionPlaySession({
                 </div>
               ) : (
                 <span className="ntq-muted">
-                  今日无出场结算。
+                  本事件点无出场结算。
                 </span>
               )}
             </div>
@@ -1092,7 +1092,7 @@ export function DecisionPlaySession({
             <div className="decision-card__content">
               <div className="decision-opp-head">
                 <h2 className={`decision-opp-title ${hasOpps ? 'is-hot' : 'is-empty'}`}>
-                  {hasOpps ? '发现了新的可交易机会' : '今日没有可交易的机会'}
+                  {hasOpps ? '发现了新的可交易机会' : '本事件点没有可交易的机会'}
                 </h2>
                 {hasOpps ? (
                   <span className="decision-opp-meta">
@@ -1208,7 +1208,7 @@ export function DecisionPlaySession({
       <Dialog
         open={confirmOpen}
         onClose={cancelConfirm}
-        title="确认当天选择"
+        title="确认当前事件点选择"
         size="sm"
         actions={(
           <>
@@ -1224,7 +1224,7 @@ export function DecisionPlaySession({
         )}
       >
         <p className="ntq-muted">
-          提交后不可改当日选择。空选择等于本日不买。空格确认后，日历会按交易日走到下一事件。
+          提交后不可改本次选择。空选择等于本事件点不买。空格确认后，时钟推进到下一事件。
         </p>
         {bill.length ? (
           bill.map((row) => (
@@ -1243,7 +1243,7 @@ export function DecisionPlaySession({
             </div>
           ))
         ) : (
-          <span>当前选择：（空，本日不买）</span>
+          <span>当前选择：（空，本事件点不买）</span>
         )}
         <div className="ntq-decision-stack ntq-decision-stack--row ntq-decision-stack--ruled">
           <span className="ntq-muted">可用资金</span>
@@ -1302,7 +1302,7 @@ export function DecisionPlaySession({
         {infoOpp ? (
           <div className="ntq-decision-stack ntq-decision-stack--gap-md ntq-decision-stack--min0">
             <span className="ntq-muted">
-              截至 {clockDate} · 前复权数据停在当前日，不含未来
+              截至 {clockDate} · 前复权数据停在当前事件点，不含未来
               {(() => {
                 const panels = new Set(
                   (infoPayload?.indicatorSeries || [])
@@ -1322,14 +1322,14 @@ export function DecisionPlaySession({
             </span>
             <div className="ntq-decision-stack ntq-decision-stack--gap-sm">
               <div className="ntq-decision-stack ntq-decision-stack--row">
-                <span className="ntq-muted">策略截至当日</span>
+                <span className="ntq-muted">策略截至当前事件点</span>
                 <span>
                   胜率 {strategyWin}  平均ROI {strategyRoi}
                   {asof?.sampleSize != null ? `  n=${asof.sampleSize}` : ''}
                 </span>
               </div>
               <div className="ntq-decision-stack ntq-decision-stack--row">
-                <span className="ntq-muted">本标的截至当日</span>
+                <span className="ntq-muted">本标的截至当前事件点</span>
                 <span>
                   胜率 {infoPayload?.tickerStats?.winRateLabel || infoOpp.wr}
                   {' '}
@@ -1350,7 +1350,7 @@ export function DecisionPlaySession({
                     onEvents={infoChartEvents}
                     note={infoPayload?.candles?.length
                       ? '主图：K线（前复权）与策略声明指标 / 分层数据。悬停查看财报 PIT。使用底部滑块调整可见区间。'
-                      : '没有截至当前日的市场数据。'}
+                      : '没有截至当前事件点的市场数据。'}
                   />
                 </div>
                 <FinancePitCard
@@ -1386,7 +1386,7 @@ export function DecisionPlaySession({
       breadcrumbsItems={[{ label: '制定策略', to: designHref }]}
       breadcrumbsCurrent={`模拟回测 #${snapshot.dmId}`}
       bannerTitle={`决策模拟回测 · #${snapshot.dmId}`}
-      bannerDescription="按交易日推进，手动选择买入机会，并与系统自动结果对照。"
+      bannerDescription="按事件点推进，手动选择买入机会，并与系统自动结果对照。"
       bannerRightSlot={(
         <Button component={RouterLink} to={designHref} variant="outlined" size="small">
           返回制定策略

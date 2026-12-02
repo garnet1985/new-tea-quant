@@ -6,8 +6,9 @@ from typing import Any, Dict
 
 
 def normalize_yyyymmdd(value: Any) -> str:
-    text = str(value or "").strip().replace("-", "").replace("/", "")
-    return text if len(text) == 8 and text.isdigit() else ""
+    """接受 ``YYYYMMDD`` / 分隔日 / 更长事件戳；日历粒度只取前 8 位。"""
+    text = "".join(ch for ch in str(value or "").strip() if ch.isdigit())
+    return text[:8] if len(text) >= 8 else ""
 
 
 def is_active_on(period: Dict[str, Any], trade_date: str) -> bool:

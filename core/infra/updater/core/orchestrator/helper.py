@@ -281,11 +281,33 @@ class UpgradeBusyError(RuntimeError):
     """已有升级进程持有锁。"""
 
 
+_active_upgrade_lock = None
+
+
+def resolve_userspace_root(repo_root: Path) -> Path:
+    """
+    解析 userspace 根：外置路径（env / userspace-path.json）或 ``<repo>/userspace``。
+
+    仅当 ``repo_root`` 为当前 ProjectContext 项目根时走 ProjectContext；
+    异根（沙盒）回退 ``repo_root/userspace``。
+    """
+    root = repo_root.resolve()
+    try:
+        from core.infra.project_context import ProjectContext
+
+        if ProjectContext.path.get_project_root().resolve() == root:
+            return ProjectContext.path.get_userspace_root().resolve()
+    except Exception:
+        pass
+    return (root / "userspace").resolve()
+
+
 def acquire_upgrade_lock(repo_root: Path):
     """
     独占 ``userspace/.ntq/update/upgrade.lock``。
     返回带 ``release()`` 的句柄；非阻塞，冲突抛 ``UpgradeBusyError``。
     """
+    global _active_upgrade_lock
     lock_path = update_bundle_dir(repo_root) / "upgrade.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fh = open(lock_path, "a+", encoding="utf-8")
@@ -304,6 +326,7 @@ def acquire_upgrade_lock(repo_root: Path):
 
     class _Lock:
         def release(self) -> None:
+            global _active_upgrade_lock
             try:
                 if os.name == "nt":
                     import msvcrt
@@ -320,8 +343,21 @@ def acquire_upgrade_lock(repo_root: Path):
                 fh.close()
             except OSError:
                 pass
+            if _active_upgrade_lock is self:
+                _active_upgrade_lock = None
 
-    return _Lock()
+    lock = _Lock()
+    _active_upgrade_lock = lock
+    return lock
+
+
+def release_active_upgrade_lock() -> None:
+    """handoff re-exec（尤其 Windows 同步子进程）前释放当前进程持有的锁。"""
+    global _active_upgrade_lock
+    lock = _active_upgrade_lock
+    if lock is not None:
+        lock.release()
+        _active_upgrade_lock = None
 
 
 def file_sha256_hex(path: Path) -> str:

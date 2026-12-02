@@ -47,7 +47,7 @@ slow:
 - Slow 默认可 coalesce：**仅**幂等终态重算（整表/整源 force renew）；含字段搬迁/转换必须 `non_coalesce: true`（硬规则）
 - Slow 幂等 id 带**本次升级目标版本**（跨次升级同一 data_key 仍可再 renew）
 - `plan_ids` 在 Fast+Slow 都成功后才落盘（中途崩溃可重跑剩余 Slow）
-- settings 键迁移仅支持 `settings = {字面量}`；改写前备份到 `.ntq/update/backup/settings/`，保留赋值前后文
+- settings 键迁移仅支持 `settings = {字面量}`；路径相对**真实 userspace 根**（可外置）；改写前备份；非字面量文件跳过并提示人工，不连坐整次 plan
 - 大版本抬高 `min_upgrade_from` 后，删掉窗口外旧 plan 文件
 - 未知 `op` → 升级失败（不静默跳过）
 - 要求具备「跳级 coalesce 后的 key 集合 ≡ 逐级」对比测试（见 `test_upgrade_plan.py`）

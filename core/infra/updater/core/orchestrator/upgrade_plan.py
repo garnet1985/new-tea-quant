@@ -12,6 +12,7 @@ import ast
 import importlib
 import json
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -274,18 +275,14 @@ def run_plans(
         all_slow.extend(plan.slow)
         pending_plan_ids.append(plan.id)
 
-    if helper._env_truthy("NTQ_UPDATE_SKIP_SLOW_RENEW"):
+    skip_slow = helper._env_truthy("NTQ_UPDATE_SKIP_SLOW_RENEW")
+    if skip_slow:
         helper.pipeline_step_note("跳过 Slow renew（NTQ_UPDATE_SKIP_SLOW_RENEW）")
     else:
         merged = coalesce_slow_ops(all_slow)
         for idx, op in enumerate(merged):
             # 作用域 = 本次升级目标版本；跨次升级同一 key 仍可再 renew
-            op_id = (
-                f"slow::{new_version}::{op.coalesce_key()}::{op.op}::"
-                f"{'nc' if op.non_coalesce else 'c'}"
-            )
-            if op.non_coalesce:
-                op_id = f"{op_id}::{idx}"
+            op_id = slow_op_idempotency_id(new_version, op, idx=idx)
             if op_id in applied_ops:
                 continue
             _run_slow_op(repo_root, op)
@@ -294,7 +291,15 @@ def run_plans(
             log["op_ids"] = sorted(applied_ops)
             save_applied_log(repo_root, log)
 
+    # 跳过 Slow 时：仅把「无 slow 的 plan」标为已应用，避免以后永远丢 Slow
+    pending_by_id = {p.id: p for p in plans if p.id in pending_plan_ids}
     for pid in pending_plan_ids:
+        plan = pending_by_id.get(pid)
+        if skip_slow and plan is not None and plan.slow:
+            helper.pipeline_step_note(
+                f"plan {pid} 含 Slow 且已 SKIP_SLOW_RENEW，不写入 plan_ids（可稍后重跑）"
+            )
+            continue
         applied_plans.add(pid)
         result.plans_applied.append(pid)
     log["plan_ids"] = sorted(applied_plans)
@@ -302,6 +307,17 @@ def run_plans(
     save_applied_log(repo_root, log)
 
     return result
+
+
+def slow_op_idempotency_id(new_version: str, op: PlanOp, *, idx: int = 0) -> str:
+    """Slow 幂等键：含本次升级目标版本。"""
+    base = (
+        f"slow::{new_version}::{op.coalesce_key()}::{op.op}::"
+        f"{'nc' if op.non_coalesce else 'c'}"
+    )
+    if op.non_coalesce:
+        return f"{base}::{idx}"
+    return base
 
 
 def _run_fast_op(repo_root: Path, op: PlanOp) -> None:
@@ -395,32 +411,65 @@ def _settings_globs(globs: Any) -> List[str]:
     ]
 
 
-def _rewrite_settings_files(repo_root: Path, *, globs: Any, mutator) -> None:
-    files: List[Path] = []
+def _glob_settings_files(repo_root: Path, globs: Any) -> List[Path]:
+    """在真实 userspace 根下展开 glob（支持外置 userspace）。"""
+    us_root = helper.resolve_userspace_root(repo_root)
+    out: List[Path] = []
     for pattern in _settings_globs(globs):
-        files.extend(sorted(repo_root.glob(pattern)))
+        pat = pattern.replace("\\", "/")
+        if pat.startswith("userspace/"):
+            out.extend(sorted(us_root.glob(pat[len("userspace/") :])))
+        else:
+            out.extend(sorted(repo_root.glob(pat)))
+    return out
+
+
+def _rewrite_settings_files(repo_root: Path, *, globs: Any, mutator) -> None:
+    """
+    改写 settings。
+
+    - 无 ``settings =``：跳过
+    - 非字面量 / 语法错误：跳过并记 note（不连坐整次 plan）；汇总「需人工」
+    - 可改写：备份后写入，保留赋值前后文
+    """
+    manual: List[str] = []
     seen = set()
-    for path in files:
+    for path in _glob_settings_files(repo_root, globs):
         rp = path.resolve()
         if rp in seen or not rp.is_file():
             continue
         seen.add(rp)
-        # 无 settings 赋值 → 跳过；非字面量 / 语法错误 → UpgradePlanError
-        _rewrite_one_settings_file(repo_root, rp, mutator)
+        try:
+            _rewrite_one_settings_file(repo_root, rp, mutator)
+        except UpgradePlanError as exc:
+            helper.pipeline_step_note(f"settings 需人工迁移（已跳过）: {exc}")
+            manual.append(str(rp))
+    if manual:
+        helper.pipeline_step_note(
+            f"共 {len(manual)} 个 settings 未自动改写，请人工处理"
+        )
 
 
 def _backup_settings_file(repo_root: Path, path: Path) -> Path:
     bundle = helper.update_bundle_dir(repo_root) / "backup" / "settings"
     bundle.mkdir(parents=True, exist_ok=True)
-    rel = path.resolve().relative_to(repo_root.resolve())
-    dest = bundle / rel.as_posix().replace("/", "__")
-    shutil_copy = __import__("shutil").copy2
-    shutil_copy(path, dest)
+    us_root = helper.resolve_userspace_root(repo_root)
+    try:
+        rel = path.resolve().relative_to(us_root)
+        label = f"userspace__{rel.as_posix()}"
+    except ValueError:
+        try:
+            rel = path.resolve().relative_to(repo_root.resolve())
+            label = rel.as_posix()
+        except ValueError:
+            label = path.name
+    dest = bundle / label.replace("/", "__")
+    shutil.copy2(path, dest)
     return dest
 
 
 def _rewrite_one_settings_file(repo_root: Path, path: Path, mutator) -> bool:
-    """成功改写返回 True；文件无 settings 赋值则 False；不可解析则抛错。"""
+    """成功改写返回 True；无 settings 赋值返回 False；不可自动改写抛 UpgradePlanError。"""
     src = path.read_text(encoding="utf-8")
     data, prefix, suffix = _extract_settings_dict(src, path=path)
     if data is None:
@@ -456,10 +505,10 @@ def _extract_settings_dict(
             data = ast.literal_eval(node.value)
         except (ValueError, TypeError) as exc:
             raise UpgradePlanError(
-                f"{label} 的 settings 不是纯字面量 dict，拒绝自动改写（{exc}）"
+                f"{label} 的 settings 不是纯字面量 dict（{exc}）"
             ) from exc
         if not isinstance(data, dict):
-            raise UpgradePlanError(f"{label} 的 settings 不是 dict，拒绝自动改写")
+            raise UpgradePlanError(f"{label} 的 settings 不是 dict")
         lines = src.splitlines(keepends=True)
         start_i = (node.lineno - 1) if getattr(node, "lineno", None) else None
         end_i = getattr(node, "end_lineno", None)

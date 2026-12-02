@@ -203,6 +203,7 @@ Coalesce 成立当且仅当该步骤是**幂等的终态重算**（例如：按�
 | 2026-12-02 | 明确升级路径不接入 AI（§6 / 方案对照） |
 | 2026-12-02 | 明确不做 Fast 键操作 fold；合并仅 Slow 终态（renew 等）与流水线级依赖重装 |
 | 2026-12-02 | Review 修补：Slow op_id 带目标版本；plan_ids 待 Slow 成功再写；settings 保后缀+备份+非字面量失败；sha256/包版本校验；upgrade.lock；runtime_manifest SSOT；run_apply 注入 PYTHONPATH |
+| 2026-12-02 | Review2：sync_userspace 以 repo_root 优先；SKIP_SLOW 不标含 Slow 的 plan；Windows re-exec 前释锁；FORCE_* 跳过包版本校验；settings 走外置 userspace + 非字面量跳过不连坐 |
 
 ---
 

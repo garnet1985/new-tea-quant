@@ -25,7 +25,8 @@
 **依赖方向**
 
 - 允许：`infra.utils`（重装依赖等）
-- 禁止：本模块不 import `core.modules`
+- 禁止（常态）：包根 / Facade / 注册表路径不 import `core.modules`
+- **升级期豁免：** userspace 内 `orchestrator/upgrade_plan.py` 的 Slow `renew_*` 可 `import DataSourceManager`（须 `PYTHONPATH=repo_root`；日后可改子进程化以收回豁免）
 
 ---
 

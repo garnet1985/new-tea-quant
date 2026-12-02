@@ -139,32 +139,54 @@ def test_settings_key_delete_and_rename(tmp_path: Path):
     assert ns["helper"]() == 1
 
 
-def test_settings_non_literal_raises(tmp_path: Path):
+def test_settings_non_literal_skipped_not_fatal(tmp_path: Path):
+    """非字面量 settings：跳过该文件，不连坐；字面量文件仍改写。"""
     up = _load()
-    strat = tmp_path / "userspace" / "strategies" / "demo"
-    strat.mkdir(parents=True)
-    settings = strat / "settings.py"
-    settings.write_text(
-        "X = 1\nsettings = {'fees': X}\n",
-        encoding="utf-8",
+    bad = tmp_path / "userspace" / "strategies" / "bad"
+    good = tmp_path / "userspace" / "strategies" / "good"
+    bad.mkdir(parents=True)
+    good.mkdir(parents=True)
+    (bad / "settings.py").write_text("X = 1\nsettings = {'fees': X}\n", encoding="utf-8")
+    (good / "settings.py").write_text("settings = {'fees': 1, 'keep': 2}\n", encoding="utf-8")
+
+    up._rewrite_settings_files(
+        tmp_path,
+        globs=["userspace/strategies/**/settings.py"],
+        mutator=lambda d: up._dict_delete(d, "fees"),
     )
-    try:
-        up._rewrite_settings_files(
-            tmp_path,
-            globs=["userspace/strategies/**/settings.py"],
-            mutator=lambda d: up._dict_delete(d, "fees"),
-        )
-        assert False, "expected UpgradePlanError"
-    except up.UpgradePlanError as exc:
-        assert "字面量" in str(exc)
+    assert "fees" in (bad / "settings.py").read_text(encoding="utf-8")
+    ns: dict = {}
+    exec((good / "settings.py").read_text(encoding="utf-8"), ns, ns)
+    assert "fees" not in ns["settings"]
+    assert ns["settings"]["keep"] == 2
 
 
 def test_slow_op_id_scoped_by_new_version():
-    """跨升级目标版本时，同一 coalesce_key 不得共用 op_id。"""
     up = _load()
-    a = f"slow::0.6.1::kline::renew_data_key::c"
-    b = f"slow::0.7.0::kline::renew_data_key::c"
+    op = up.PlanOp("renew_data_key", {"op": "renew_data_key", "data_key": "kline"})
+    a = up.slow_op_idempotency_id("0.6.1", op)
+    b = up.slow_op_idempotency_id("0.7.0", op)
     assert a != b
+    assert a.startswith("slow::0.6.1::kline::")
+    assert b.startswith("slow::0.7.0::kline::")
+
+
+def test_skip_slow_renew_does_not_mark_plans_with_slow(tmp_path: Path, monkeypatch):
+    up = _load()
+    plans_dir = tmp_path / "core" / "infra" / "updater" / "upgrade_plans"
+    plans_dir.mkdir(parents=True)
+    (plans_dir / "0.6.1__x.yaml").write_text(
+        "id: p1\nto_version: '0.6.1'\nfast: []\nslow:\n  - op: renew_data_key\n    data_key: k\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("NTQ_UPDATE_SKIP_SLOW_RENEW", "1")
+    monkeypatch.setattr(up.helper, "update_bundle_dir", lambda _r: tmp_path / "upd")
+    # renew 不应被调用
+    monkeypatch.setattr(up, "_run_slow_op", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no slow")))
+    result = up.run_plans(tmp_path, old_version="0.6.0", new_version="0.6.1")
+    assert "p1" not in result.plans_applied
+    log = up.load_applied_log(tmp_path)
+    assert "p1" not in log["plan_ids"]
 
 
 def test_unknown_op_rejected():

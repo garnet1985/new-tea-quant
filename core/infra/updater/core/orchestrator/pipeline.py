@@ -578,8 +578,16 @@ def _load_update_plan(ctx: UpgradeContext) -> None:
 
 def _assert_staging_version_matches_target(ctx: UpgradeContext) -> None:
     """解压后校验包内 version == 探测目标，防止 CDN 串包。"""
+    import os
+
     target = (ctx.target_version or "").strip()
     if not target or ctx.staging_dir is None:
+        return
+    # 开发绕过：FORCE_* 时 target 可能是 "dev"/伪造版本，与包内真实 version 不一致
+    if helper._env_truthy("NTQ_UPDATE_FORCE_RUN") or (
+        os.environ.get("NTQ_UPDATE_FORCE_NEWER_VERSION") or ""
+    ).strip():
+        helper.pipeline_step_note("跳过包版本一致性校验（NTQ_UPDATE_FORCE_*）")
         return
     payload = helper.read_json_dict(ctx.staging_dir / helper.VERSION_FILE)
     if not payload:

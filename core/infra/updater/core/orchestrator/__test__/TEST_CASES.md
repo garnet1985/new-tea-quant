@@ -23,3 +23,4 @@
 | `test_site_release.py` | 官网探测契约 / min_upgrade_from |
 | `test_handoff.py` | marker 续跑、updater 备份覆盖回滚 |
 | `test_upgrade_plan.py` | 语意 plan 过滤 / coalesce / settings 改写 |
+| `test_sandbox_upgrade_smoke.py` | 隔离假包 0.6.1→0.6.2 与跳级 0.6.0→0.6.2（记号 + Fast 键） |

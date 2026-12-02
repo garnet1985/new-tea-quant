@@ -256,3 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(probe_update_payload(repo), ensure_ascii=False), flush=True)
         return 0
     return run_interactive_upgrade(repo, assume_yes=args.yes)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

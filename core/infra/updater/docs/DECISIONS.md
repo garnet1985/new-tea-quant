@@ -1,6 +1,6 @@
 # infra.updater — 设计与决策
 
-**模块：** `infra.updater` · **版本：** `0.1.1`
+**模块：** `infra.updater` · **版本：** `0.1.2`（本分支含 P0+P1 实现）
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -51,25 +51,25 @@
 
 ## DEC-03：自动升级主路径与 updater handoff
 
-**是什么：** 生产升级以**官网**版本探测 + zip 为准；写盘编排仍在 `userspace/system/updater`。下载解压后，**先**用新包中的 orchestrator 覆盖该目录并 **re-exec**，再停服、镜像 `managed_scope`、装依赖、跑升级 plan，**最后**再启动 app。提供应用级 `min_upgrade_from`；过旧安装拒绝自动升级。
+**是什么：** 生产升级以**官网**版本探测 + zip 为准；探测响应含 `version`、zip、**`min_upgrade_from`**（下载前拒绝）、可选校验和。写盘编排仍在 `userspace/system/updater`。顺序：**下载/解压 + marker → 旧进程停服 → 备份 updater → 覆盖新 updater → re-exec（按 marker 续跑）→ 镜像 → 依赖 → plan → 启动**。re-exec 失败可回滚到备份 updater。
 
-**为什么这样：** 与官方 Release 一致；升级算法本身会变，不能整段只用旧 updater；迁移必须在对外服务前完成。
+**为什么这样：** 与官方 Release 一致；升级算法会变；停服钩子不承诺跨版本，须由旧进程在替换 updater 前停服；覆盖前无备份会陷入死态；`min_upgrade_from` 只在 zip 内会导致白下载。
 
-**放弃了什么：** 以 git raw/zip 为生产主路径；先启动 app 再跑迁移；运行时旧 API/settings 双读垫片。
+**放弃了什么：** git raw/zip 生产主路径；re-exec 后再停服；无备份覆盖 updater；仅包内携带 `min_upgrade_from` 做下载前判断；**对用户开放业务 UI 之前**未跑完 plan（升级**进度面**可在新 BFF+core ready 后挂载，见 DEC-06）；运行时旧 API/settings 双读垫片。
 
-**影响：** 改 `orchestrator` 流水线顺序与下载源；`system.json`（或等价）增加 `min_upgrade_from`；infra 只依赖薄官网契约，不 import `ntq_external` 实现。细节见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
+**影响：** 改 orchestrator 顺序与下载源；官网契约与 `system.json` 对齐 `min_upgrade_from`；infra 不 import `ntq_external` 实现。P0 仅保证同契约骨架；跨破坏性版本见 DEC-04 / P1。细节见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
 
 ---
 
 ## DEC-04：跨级脚本双车道（Fast 排队 / Slow 合并）
 
-**是什么：** 每个破坏性版本带升级变更记录。跳级时：**Fast**（settings/代码/快步骤）按版本**排队**执行、不 merge；**Slow**（补数/refetch）只声明意图，按 `coalesce_key`（`update_key` 或 `data_key`）去重后，对**最新** schema/handler **各跑一次**。官方 handler 表以 dirty 对齐新 schema（必要时重建）+ renew 为主，不以 Drupal 式长 `update_N` 链为主路径。大版本可不自动跨升；窗口外 plan 剪枝。
+**是什么：** 每个破坏性版本带升级变更记录。跳级时：**Fast** 按版本**排队**、不 merge；**Slow** 仅对**幂等终态重算**（系统/官方 data_key 的 renew）按 `coalesce_key` 去重后各跑一次；库内搬迁/转换必须 `non_coalesce`。自动 renew **不碰**用户 data_key / userspace 自定义表。官方表 dirty + renew 为主路径。要求「跳级 ≡ 逐级」对比测试。大版本可不自动跨升；窗口外 plan 剪枝。
 
-**为什么这样：** 键搬家等有序副作用不能猜、不能乱 merge；整表补数跳级不应线性叠加耗时。运行时保持单契约，兼容只发生在升级期。
+**为什么这样：** Fast 有副作用不能乱 merge；终态 renew 可合并省时间，但误标 coalesce 会在跳级静默坏数据；共享 handler ≠ 可扫用户键。
 
-**放弃了什么：** 跳级时对 Fast 做 smart-merge；用终态 settings/schema 推断全部历史；以 AI 无人值守保证改写正确。
+**放弃了什么：** Fast smart-merge / 纯键 fold；对非终态变换做 coalesce；自动 renew 用户数据；用终态猜测全部历史；升级路径接入 AI（含 strategy diff）。合并只用于 Slow 终态（如 renew）与流水线级一次性步骤（如依赖重装）。
 
-**影响：** 引入语意化 upgrade plan 与幂等日志；Slow 对接数据 renew 入口；发版成本 = 破了就写一条 plan。见 design note §3–§5。
+**影响：** 语意 plan + 幂等日志；发版审核 slow 标注；见 design note §4。
 
 ---
 
@@ -81,7 +81,19 @@
 
 **放弃了什么：** 强制每版只手写大段过程式代码作为唯一形式。
 
-**影响：** plan 格式与执行器落在 updater；构建期 fold 纯键操作仅可选优化，语义仍等于顺序折叠。
+**影响：** plan 格式与执行器落在 updater；不做 Fast 键操作 fold。
+
+---
+
+## DEC-06：自动升级产品 UX（P2）
+
+**是什么：** Header / 设置入口提示新版本 → 用户 confirm（须说明会中断运行中任务）→ 记 session（userspace，勿只靠 localStorage）→ 触发 userspace updater。停服/handoff 为短黑窗，不硬撑旧 SPA。**新 BFF + 新 core ready 之后**挂载对齐安装的分步进度页，专门盖住依赖安装、DB/语意 plan 等长步骤；全功能业务 UI 仍须 plan 成功后再开放。完成后回 session + 完成提示。BFF 只做探测 / 触发 / 读进度；编排不进半截 core。
+
+**为什么这样：** 长步骤无可见进度易被用户当故障杀掉；进度面须由新进程提供，旧 SPA 扛不过 kill；session 跨重启才能回到工作位置。
+
+**放弃了什么：** 静默后台升完再弹结果；仅 localStorage 记导航；业务面与进度面同时开放半新 core；升级期挂 AI 辅助改写。
+
+**影响：** BFF `update` API + FED Header/设置/更新页；流水线须在新 BFF 可服务后把长步骤进度写出供轮询。细节见 design note §10。
 
 ---
 

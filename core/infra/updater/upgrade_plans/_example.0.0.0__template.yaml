@@ -1,0 +1,7 @@
+# 模板（文件名以 _ 开头，不会被加载）。复制并去掉前缀 _ 后按需修改。
+id: "0.0.0__template"
+to_version: "0.0.0"
+from_version: "0.0.0"
+
+fast: []
+slow: []

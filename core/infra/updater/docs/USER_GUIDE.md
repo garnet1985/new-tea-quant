@@ -1,6 +1,6 @@
 # Updater — 用户指南
 
-**模块：** `infra.updater` · **版本：** `0.1.1`
+**模块：** `infra.updater` · **版本：** `0.1.2`
 
 **最低支持核心版本：** `>=0.5.0`
 
@@ -37,7 +37,8 @@ NTQ 升级流程编排——原地升级：替换源码、跑数据库迁移、�
 
 - **升级中途断电：** 升级器会先拷贝到 userspace 再执行，避免执行到一半被替换掉；但断电仍可能让数据库迁移停在中间。重新跑一遍升级即可，迁移脚本是幂等的。
 - **不要在升级过程中启动 NTQ：** 替换源码期间启动会读到不一致的代码。等升级跑完再启动。
-- **不会自动检查新版本：** 当前实现仍偏「拿到包后怎么装」；官网探测与跨级 plan 的目标形态见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
+- **版本探测：** CLI `u` 会请求官网 `/api/v1/ntq-release/latest`（含 `min_upgrade_from`）；开发可用 `NTQ_UPDATE_LOCAL_ZIP` / `NTQ_UPDATE_FORCE_PROBE_JSON`。
+- **跨版本变更：** 发版把 YAML 放进 `core/infra/updater/upgrade_plans/`（见该目录 README）；升级在镜像与 DB 迁移后执行 Fast/Slow。设计见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
 
 ## 相关文档
 

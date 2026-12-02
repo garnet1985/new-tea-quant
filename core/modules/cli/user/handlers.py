@@ -35,7 +35,10 @@ class UserHandlers:
 
     @staticmethod
     def run_app_update() -> int:
+        import os
+
         from core.infra.project_context import ProjectContext
+        from core.infra.updater.core.upgrade_ux import prepare_upgrade_child_env
 
         repo_root = ProjectContext.path.get_project_root()
         updater_dir = ProjectContext.path.get_updater_directory()
@@ -45,6 +48,10 @@ class UserHandlers:
                 "请先完成安装（init userspace）。\n"
             )
             return 1
+
+        # 与 UI 触发对齐：默认停服 / 进度 launcher 钩子（不覆盖已有 env）
+        for key, value in prepare_upgrade_child_env(repo_root).items():
+            os.environ.setdefault(key, value)
 
         upd_path = str(updater_dir.resolve())
         if upd_path not in sys.path:

@@ -15,6 +15,9 @@ RUNTIME_FILES: Sequence[str] = (
     "helper.py",
     "run_apply.py",
     "upgrade_entry.py",
+    "site_release.py",
+    "handoff.py",
+    "upgrade_plan.py",
     "README.md",
 )
 

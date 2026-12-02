@@ -44,7 +44,8 @@ except ValueError:
 if ZIP_DOWNLOAD_TIMEOUT_SEC <= 0:
     ZIP_DOWNLOAD_TIMEOUT_SEC = 300.0
 
-PIPELINE_STEP_TOTAL = 12
+# … → progress_ui → deps → migrate → semantic plans → post → cleanup
+PIPELINE_STEP_TOTAL = 15
 
 
 def pipeline_step_begin(step: int, message: str) -> None:
@@ -510,6 +511,14 @@ def semver_gt(a: str, b: str) -> bool:
     return ta > tb
 
 
+def semver_ge(a: str, b: str) -> bool:
+    """若 ``a`` 不低于 ``b`` 则 True；解析失败则 False。"""
+    ta, tb = semver_tuple(a), semver_tuple(b)
+    if ta is None or tb is None:
+        return False
+    return ta >= tb
+
+
 def semver_tuple(version: str) -> Optional[tuple[int, ...]]:
     s = version.strip().lstrip("vV")
     if not s:
@@ -785,6 +794,28 @@ def kill_main_app_hooks(repo_root: Path) -> None:
             if pid > 0:
                 _terminate_pid(pid, max(w, 0.5))
         return
+
+
+def start_progress_ui_hooks(repo_root: Path) -> None:
+    """
+    镜像后可选拉起升级进度 UI（新 BFF + ``/update``）。
+
+    ``NTQ_UPDATE_START_PROGRESS_UI_CMD``：``shlex.split`` 后在 ``repo_root`` 下
+    ``Popen``（不等待结束）。未配置则 no-op。
+    """
+    cmd = os.environ.get("NTQ_UPDATE_START_PROGRESS_UI_CMD", "").strip()
+    if not cmd:
+        pipeline_step_note("未配置 NTQ_UPDATE_START_PROGRESS_UI_CMD，跳过拉起进度 UI")
+        return
+    try:
+        subprocess.Popen(
+            shlex.split(cmd),
+            cwd=str(repo_root.resolve()),
+            start_new_session=True,
+        )
+        pipeline_step_note(f"已启动进度 UI 钩子：{cmd}")
+    except OSError as exc:
+        pipeline_step_note(f"进度 UI 钩子启动失败：{exc}")
 
 
 def _norm_rel_posix(s: str) -> str:

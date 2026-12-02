@@ -1,0 +1,526 @@
+"""语意化 upgrade plan：加载、过滤、Fast 排队、Slow 合并、幂等日志。
+
+Plan 文件（YAML/JSON）放在镜像后的::
+
+    <repo>/core/infra/updater/upgrade_plans/*.yaml
+
+每份至少含 ``id``、``to_version``；可选 ``from_version``、``fast``、``slow``。
+"""
+from __future__ import annotations
+
+import ast
+import importlib
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import helper
+
+PLANS_REL = Path("core") / "infra" / "updater" / "upgrade_plans"
+LOG_FILE = "upgrade_plan_log.json"
+
+KNOWN_FAST_OPS = frozenset(
+    {
+        "settings_key_rename",
+        "settings_key_move",
+        "settings_key_delete",
+        "run_python",
+    }
+)
+KNOWN_SLOW_OPS = frozenset(
+    {
+        "renew_data_key",
+        "renew_table",
+    }
+)
+
+
+class UpgradePlanError(RuntimeError):
+    """语意 plan 解析或执行失败。"""
+
+
+@dataclass
+class PlanOp:
+    op: str
+    raw: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def non_coalesce(self) -> bool:
+        return bool(self.raw.get("non_coalesce"))
+
+    def coalesce_key(self) -> str:
+        if self.op == "renew_data_key":
+            return str(self.raw.get("coalesce_key") or self.raw.get("data_key") or "").strip()
+        if self.op == "renew_table":
+            return str(
+                self.raw.get("coalesce_key")
+                or self.raw.get("update_key")
+                or self.raw.get("table")
+                or ""
+            ).strip()
+        return str(self.raw.get("coalesce_key") or self.op).strip()
+
+
+@dataclass
+class UpgradePlanDoc:
+    id: str
+    to_version: str
+    from_version: Optional[str] = None
+    fast: List[PlanOp] = field(default_factory=list)
+    slow: List[PlanOp] = field(default_factory=list)
+    source_path: Optional[str] = None
+
+
+@dataclass
+class PlanRunResult:
+    plans_applied: List[str] = field(default_factory=list)
+    fast_ops: int = 0
+    slow_ops: int = 0
+    skipped_plan_ids: List[str] = field(default_factory=list)
+
+
+def plans_dir(repo_root: Path) -> Path:
+    return (repo_root / PLANS_REL).resolve()
+
+
+def log_path(repo_root: Path) -> Path:
+    return helper.update_bundle_dir(repo_root) / "cache" / LOG_FILE
+
+
+def load_applied_log(repo_root: Path) -> Dict[str, Any]:
+    raw = helper.read_json_dict(log_path(repo_root))
+    if not isinstance(raw, dict):
+        return {"plan_ids": [], "op_ids": []}
+    return {
+        "plan_ids": list(raw.get("plan_ids") or []),
+        "op_ids": list(raw.get("op_ids") or []),
+    }
+
+
+def save_applied_log(repo_root: Path, log: Dict[str, Any]) -> None:
+    path = log_path(repo_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(log, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def load_all_plans(repo_root: Path) -> List[UpgradePlanDoc]:
+    root = plans_dir(repo_root)
+    if not root.is_dir():
+        return []
+    out: List[UpgradePlanDoc] = []
+    for path in sorted(root.iterdir()):
+        if path.suffix.lower() not in (".yaml", ".yml", ".json"):
+            continue
+        if path.name.startswith("_"):
+            continue
+        out.append(parse_plan_file(path))
+    return out
+
+
+def parse_plan_file(path: Path) -> UpgradePlanDoc:
+    text = path.read_text(encoding="utf-8")
+    if path.suffix.lower() == ".json":
+        data = json.loads(text)
+    else:
+        import yaml
+
+        data = yaml.safe_load(text)
+    if not isinstance(data, dict):
+        raise UpgradePlanError(f"plan 不是对象: {path}")
+    return parse_plan_dict(data, source_path=str(path))
+
+
+def parse_plan_dict(data: Dict[str, Any], *, source_path: Optional[str] = None) -> UpgradePlanDoc:
+    pid = str(data.get("id") or "").strip()
+    to_ver = str(data.get("to_version") or "").strip()
+    if not pid or not to_ver:
+        raise UpgradePlanError(f"plan 缺少 id/to_version: {source_path or data!r}")
+    from_raw = data.get("from_version")
+    from_ver = str(from_raw).strip() if isinstance(from_raw, str) and from_raw.strip() else None
+
+    fast: List[PlanOp] = []
+    for i, item in enumerate(data.get("fast") or []):
+        if not isinstance(item, dict):
+            raise UpgradePlanError(f"{pid} fast[{i}] 不是对象")
+        op = str(item.get("op") or "").strip()
+        if op not in KNOWN_FAST_OPS:
+            raise UpgradePlanError(f"{pid} 未知 fast op: {op!r}")
+        fast.append(PlanOp(op=op, raw=dict(item)))
+
+    slow: List[PlanOp] = []
+    for i, item in enumerate(data.get("slow") or []):
+        if not isinstance(item, dict):
+            raise UpgradePlanError(f"{pid} slow[{i}] 不是对象")
+        op = str(item.get("op") or "").strip()
+        if op not in KNOWN_SLOW_OPS:
+            raise UpgradePlanError(f"{pid} 未知 slow op: {op!r}")
+        slow.append(PlanOp(op=op, raw=dict(item)))
+
+    return UpgradePlanDoc(
+        id=pid,
+        to_version=to_ver,
+        from_version=from_ver,
+        fast=fast,
+        slow=slow,
+        source_path=source_path,
+    )
+
+
+def filter_plans_for_upgrade(
+    plans: Sequence[UpgradePlanDoc],
+    *,
+    old_version: str,
+    new_version: str,
+) -> List[UpgradePlanDoc]:
+    """
+    选取 ``to_version`` 落在 ``(old_version, new_version]`` 的 plan。
+    若 plan 带 ``from_version``，还要求 ``old_version >= from_version``。
+    """
+    selected: List[UpgradePlanDoc] = []
+    for p in plans:
+        if not helper.semver_gt(p.to_version, old_version):
+            continue
+        if helper.semver_gt(p.to_version, new_version):
+            continue
+        if p.from_version and not helper.semver_ge(old_version, p.from_version):
+            continue
+        selected.append(p)
+    selected.sort(key=lambda x: helper.semver_tuple(x.to_version) or (0,))
+    return selected
+
+
+def coalesce_slow_ops(ops: Sequence[PlanOp]) -> List[PlanOp]:
+    """
+    可合并的 slow（默认）按 coalesce_key 去重，保留最后一次声明。
+    ``non_coalesce: true`` 的保持原序、不去重合并进桶。
+    """
+    out: List[PlanOp] = []
+    buckets: Dict[str, PlanOp] = {}
+    bucket_order: List[str] = []
+
+    for op in ops:
+        if op.non_coalesce:
+            # flush pending coalesce first to preserve relative order roughly
+            for key in bucket_order:
+                out.append(buckets[key])
+            buckets.clear()
+            bucket_order.clear()
+            out.append(op)
+            continue
+        key = op.coalesce_key()
+        if not key:
+            raise UpgradePlanError(f"slow op 缺少 coalesce_key: {op.raw!r}")
+        if key not in buckets:
+            bucket_order.append(key)
+        buckets[key] = op
+
+    for key in bucket_order:
+        out.append(buckets[key])
+    return out
+
+
+def run_plans(
+    repo_root: Path,
+    *,
+    old_version: str,
+    new_version: str,
+) -> PlanRunResult:
+    """加载、过滤并执行窗口内 plan（Fast 排队 + Slow 合并）。"""
+    result = PlanRunResult()
+    plans = filter_plans_for_upgrade(
+        load_all_plans(repo_root), old_version=old_version, new_version=new_version
+    )
+    if not plans:
+        helper.pipeline_step_note("无匹配的语意 upgrade plan")
+        return result
+
+    log = load_applied_log(repo_root)
+    applied_plans = set(log["plan_ids"])
+    applied_ops = set(log["op_ids"])
+
+    all_slow: List[PlanOp] = []
+
+    for plan in plans:
+        if plan.id in applied_plans:
+            result.skipped_plan_ids.append(plan.id)
+            helper.pipeline_step_note(f"跳过已应用 plan: {plan.id}")
+            continue
+
+        helper.pipeline_step_note(f"执行 plan {plan.id}（→ {plan.to_version}）fast×{len(plan.fast)}")
+        for idx, op in enumerate(plan.fast):
+            op_id = f"{plan.id}::fast::{idx}::{op.op}"
+            if op_id in applied_ops:
+                continue
+            _run_fast_op(repo_root, op)
+            applied_ops.add(op_id)
+            result.fast_ops += 1
+            log["op_ids"] = sorted(applied_ops)
+            save_applied_log(repo_root, log)
+
+        all_slow.extend(plan.slow)
+        applied_plans.add(plan.id)
+        result.plans_applied.append(plan.id)
+        log["plan_ids"] = sorted(applied_plans)
+        save_applied_log(repo_root, log)
+
+    if helper._env_truthy("NTQ_UPDATE_SKIP_SLOW_RENEW"):
+        helper.pipeline_step_note("跳过 Slow renew（NTQ_UPDATE_SKIP_SLOW_RENEW）")
+        return result
+
+    merged = coalesce_slow_ops(all_slow)
+    for idx, op in enumerate(merged):
+        op_id = f"slow::{op.coalesce_key()}::{op.op}::{'nc' if op.non_coalesce else 'c'}"
+        # non_coalesce keep index uniqueness
+        if op.non_coalesce:
+            op_id = f"{op_id}::{idx}"
+        if op_id in applied_ops:
+            continue
+        _run_slow_op(repo_root, op)
+        applied_ops.add(op_id)
+        result.slow_ops += 1
+        log["op_ids"] = sorted(applied_ops)
+        save_applied_log(repo_root, log)
+
+    return result
+
+
+def _run_fast_op(repo_root: Path, op: PlanOp) -> None:
+    if op.op in ("settings_key_rename", "settings_key_move"):
+        src = str(op.raw.get("from") or "").strip()
+        dst = str(op.raw.get("to") or "").strip()
+        if not src or not dst:
+            raise UpgradePlanError(f"{op.op} 需要 from/to")
+        _rewrite_settings_files(
+            repo_root,
+            globs=op.raw.get("globs"),
+            mutator=lambda d: _dict_move(d, src, dst, delete_src=(op.op == "settings_key_move" or op.op == "settings_key_rename")),
+        )
+        return
+    if op.op == "settings_key_delete":
+        path = str(op.raw.get("path") or op.raw.get("key") or "").strip()
+        if not path:
+            raise UpgradePlanError("settings_key_delete 需要 path")
+        _rewrite_settings_files(
+            repo_root,
+            globs=op.raw.get("globs"),
+            mutator=lambda d: _dict_delete(d, path),
+        )
+        return
+    if op.op == "run_python":
+        callable_ref = str(op.raw.get("callable") or "").strip()
+        if not callable_ref or ":" not in callable_ref:
+            raise UpgradePlanError("run_python 需要 callable: 'module.path:func'")
+        mod_name, func_name = callable_ref.split(":", 1)
+        mod = importlib.import_module(mod_name.strip())
+        fn = getattr(mod, func_name.strip())
+        fn(repo_root, dict(op.raw.get("context") or {}))
+        return
+    raise UpgradePlanError(f"未实现 fast op: {op.op}")
+
+
+def _run_slow_op(repo_root: Path, op: PlanOp) -> None:
+    """终态 renew；拒绝 userspace handler。"""
+    from core.modules.data_source import DataSourceManager
+
+    dsm = DataSourceManager()
+    if op.op == "renew_data_key":
+        key = str(op.raw.get("data_key") or "").strip()
+        if not key:
+            raise UpgradePlanError("renew_data_key 需要 data_key")
+        _assert_not_userspace_source(dsm, key)
+        helper.pipeline_step_note(f"Slow renew data_key={key}")
+        dsm.renew(table_name=key, force=True)
+        return
+    if op.op == "renew_table":
+        table = str(op.raw.get("update_key") or op.raw.get("table") or "").strip()
+        if not table:
+            raise UpgradePlanError("renew_table 需要 update_key 或 table")
+        _assert_not_userspace_source(dsm, table)
+        helper.pipeline_step_note(f"Slow renew table={table}")
+        dsm.renew(table_name=table, force=True)
+        return
+    raise UpgradePlanError(f"未实现 slow op: {op.op}")
+
+
+def _assert_not_userspace_source(dsm: Any, target: str) -> None:
+    """若 mapping / 模块路径落在 userspace，则拒绝自动 renew。"""
+    try:
+        key = dsm.resolve_renew_target(target)
+    except Exception:
+        return
+    try:
+        mappings = dsm._discover_mappings()  # noqa: SLF001 — 升级期守卫
+        info = mappings.get_handler_info(key) if mappings else None
+        blob = json.dumps(info, ensure_ascii=False, default=str) if info is not None else ""
+        if "userspace" in blob.replace("\\", "/"):
+            raise UpgradePlanError(f"拒绝 renew 用户空间数据源: {target!r}")
+        handler_cls = dsm._discover_handler(key, mappings)  # noqa: SLF001
+        mod = getattr(handler_cls, "__module__", "") or ""
+        if "userspace" in mod.replace(".", "/"):
+            raise UpgradePlanError(
+                f"拒绝 renew 用户空间数据源: {target!r} (module={mod})"
+            )
+    except UpgradePlanError:
+        raise
+    except Exception:
+        return
+
+
+def _settings_globs(globs: Any) -> List[str]:
+    if isinstance(globs, list) and globs:
+        return [str(g) for g in globs]
+    return [
+        "userspace/strategies/**/settings.py",
+        "userspace/extensions/**/settings.py",
+    ]
+
+
+def _rewrite_settings_files(repo_root: Path, *, globs: Any, mutator) -> None:
+    files: List[Path] = []
+    for pattern in _settings_globs(globs):
+        files.extend(sorted(repo_root.glob(pattern)))
+    # de-dupe
+    seen = set()
+    for path in files:
+        rp = path.resolve()
+        if rp in seen or not rp.is_file():
+            continue
+        seen.add(rp)
+        _rewrite_one_settings_file(rp, mutator)
+
+
+def _rewrite_one_settings_file(path: Path, mutator) -> None:
+    src = path.read_text(encoding="utf-8")
+    data, prefix, suffix = _extract_settings_dict(src)
+    if data is None:
+        return
+    before = json.dumps(data, sort_keys=True, default=str)
+    mutator(data)
+    after = json.dumps(data, sort_keys=True, default=str)
+    if before == after:
+        return
+    body = "settings = " + _format_python_dict(data) + "\n"
+    path.write_text(prefix + body + suffix, encoding="utf-8")
+
+
+def _extract_settings_dict(src: str) -> Tuple[Optional[dict], str, str]:
+    """返回 (dict|None, prefix, suffix)。仅支持 ``settings = {字面量}``。"""
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return None, src, ""
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
+            continue
+        if node.targets[0].id != "settings":
+            continue
+        try:
+            data = ast.literal_eval(node.value)
+        except (ValueError, TypeError):
+            return None, src, ""
+        if not isinstance(data, dict):
+            return None, src, ""
+        # split source around assignment for rewrite
+        lines = src.splitlines(keepends=True)
+        # approximate: find line starting with settings
+        start_i = None
+        for i, line in enumerate(lines):
+            if re.match(r"^settings\s*=", line):
+                start_i = i
+                break
+        if start_i is None:
+            return data, "", ""
+        # from start_i to end of file as assignment (simple files)
+        prefix = "".join(lines[:start_i])
+        suffix = ""
+        return data, prefix, suffix
+    return None, src, ""
+
+
+def _format_python_dict(data: dict) -> str:
+    """可读的 Python dict 字面量（True/False/None）。"""
+    return pprint_python(data)
+
+
+def pprint_python(obj: Any, indent: int = 0) -> str:
+    sp = "    " * indent
+    sp1 = "    " * (indent + 1)
+    if isinstance(obj, dict):
+        if not obj:
+            return "{}"
+        parts = ["{\n"]
+        for k, v in obj.items():
+            parts.append(f"{sp1}{repr(k)}: {pprint_python(v, indent + 1)},\n")
+        parts.append(f"{sp}}}")
+        return "".join(parts)
+    if isinstance(obj, list):
+        if not obj:
+            return "[]"
+        parts = ["[\n"]
+        for v in obj:
+            parts.append(f"{sp1}{pprint_python(v, indent + 1)},\n")
+        parts.append(f"{sp}]")
+        return "".join(parts)
+    if obj is True:
+        return "True"
+    if obj is False:
+        return "False"
+    if obj is None:
+        return "None"
+    return repr(obj)
+
+
+def _dict_delete(data: dict, dotted: str) -> None:
+    keys = dotted.split(".")
+    cur: Any = data
+    for k in keys[:-1]:
+        if not isinstance(cur, dict) or k not in cur:
+            return
+        cur = cur[k]
+    if isinstance(cur, dict):
+        cur.pop(keys[-1], None)
+
+
+def _dict_move(data: dict, src: str, dst: str, *, delete_src: bool) -> None:
+    val = _dict_get(data, src)
+    if val is None and not _dict_has(data, src):
+        return
+    _dict_set(data, dst, val)
+    if delete_src:
+        _dict_delete(data, src)
+
+
+def _dict_has(data: dict, dotted: str) -> bool:
+    cur: Any = data
+    for k in dotted.split("."):
+        if not isinstance(cur, dict) or k not in cur:
+            return False
+        cur = cur[k]
+    return True
+
+
+def _dict_get(data: dict, dotted: str) -> Any:
+    cur: Any = data
+    for k in dotted.split("."):
+        if not isinstance(cur, dict) or k not in cur:
+            return None
+        cur = cur[k]
+    return cur
+
+
+def _dict_set(data: dict, dotted: str, value: Any) -> None:
+    keys = dotted.split(".")
+    cur: Any = data
+    for k in keys[:-1]:
+        nxt = cur.get(k)
+        if not isinstance(nxt, dict):
+            nxt = {}
+            cur[k] = nxt
+        cur = nxt
+    cur[keys[-1]] = value

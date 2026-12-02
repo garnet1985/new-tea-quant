@@ -110,20 +110,24 @@ zip 下载 URL：Release 固定命名或由版本号推导；可选后续再加�
 
 ## 8. 流水线顺序（`run_upgrade_pipeline`，与代码一致）
 
+探测与下载以**官网**为准（`site_release.py`：`version` / `min_upgrade_from` / `zip_url`）。续跑见 `handoff.py` marker。
+
 | 顺序 | 步骤 | 说明 |
 |------|------|------|
-| 1 | `_download_latest_version_package` | 分支源码 zip → `userspace/.ntq/update/inbox/` |
-| 2 | `_extract_zip_to_staging` | 解压至 `staging/current`，`ctx.staging_dir` |
-| 3 | `_load_update_plan` | `update_plan.json` 或 staging 内 `core/system.json` |
-| 4 | `_kill_running_app` | 环境变量钩子（`NTQ_UPDATE_KILL_CMD` 等），未配置则 no-op |
-| 5 | `_backup_exceptions` | lift-out → `lift-out/<UTC>/` + manifest |
-| 6 | `_snapshot_core_table_schemas_before_managed_scope` | **在镜像 `managed_scope` 之前** 将当前 `core/tables` 全量 schema 写入 `userspace/.ntq/update/cache/pre_mirror_core_table_schemas.json`，供 DB 迁移 diff 对照「升级前代码期望」（否则 `_update_managed_scope` 后磁盘上的旧版 `schema.py` 可能已不存在）。可选跳过：`NTQ_UPDATE_SKIP_SCHEMA_SNAPSHOT=1` |
-| 7 | `_update_managed_scope` | 删 obsolete 顶层项 + 从 staging 安装新 map |
-| 8 | `_restore_exceptions` | 按 manifest 还原 lift-out |
-| 9 | `_reinstall_dependencies` | **CLI** `reinstall_runtime_dependencies_cli`（见 §6） |
-| 10 | `_run_database_migrations` | 子进程 ``python -m core.infra.db.core.migrate_manager apply``；日志 ``userspace/.ntq/update/logs/migrate-<UTC>.log``；摘要 ``cache/last_migration_result.json`` → ``ctx.database_migration``。无快照默认 **失败**；``NTQ_UPDATE_ALLOW_MISSING_SCHEMA_SNAPSHOT=1`` 可跳过；``NTQ_UPDATE_SKIP_DB_MIGRATION=1`` 跳过整步 |
-| 11 | `_trigger_core_extra_actions` | 子进程 ``python -m core.infra.updater.core.post_upgrade run``；``core/infra/updater/core/post_upgrade`` 注册表 **为空则跳过**；日志 ``logs/post-upgrade-<UTC>.log`` → ``ctx.post_upgrade``；``NTQ_UPDATE_SKIP_POST_UPGRADE=1`` 可跳过整步 |
-| 12 | `_cleanup_staging` | ``helper.cleanup_after_upgrade``：删 ``staging/``、``inbox`` zip、已还原的 ``lift-out/``、``pre_mirror`` 快照；**保留** ``logs/`` 与 ``last_*_result.json``；``NTQ_UPDATE_SKIP_CLEANUP=1`` 可跳过 |
+| 1 | `_download_latest_version_package` | 官网 zip（或 `NTQ_UPDATE_LOCAL_ZIP`）→ `inbox/` |
+| 2 | `_extract_zip_to_staging` | 解压至 `staging/current` |
+| 3 | `_load_update_plan` | 读 plan；包内 `min_upgrade_from` 二次校验 |
+| 4 | `_kill_running_app` | **旧进程**停服（钩子不承诺跨版本） |
+| 5 | handoff | 备份 `userspace/system/updater` → 从 staging 覆盖 → **re-exec**（`NTQ_UPDATE_SKIP_REEXEC=1` 可同进程） |
+| 6 | `_backup_exceptions` | lift-out |
+| 7 | `_snapshot_core_table_schemas_before_managed_scope` | 镜像前 schema 快照 |
+| 8 | `_update_managed_scope` | 镜像 managed_scope |
+| 9 | `_restore_exceptions` | 还原 lift-out |
+| 10 | `_reinstall_dependencies` | CLI 依赖重装 |
+| 11 | `_run_database_migrations` | migrate_manager 子进程 |
+| 12 | 语意 upgrade plan | Fast 排队 + Slow coalesce（`upgrade_plans/`）；`NTQ_UPDATE_SKIP_SEMANTIC_PLANS` / `NTQ_UPDATE_SKIP_SLOW_RENEW` |
+| 13 | `_trigger_core_extra_actions` | post_upgrade 子进程 |
+| 14 | `_cleanup_staging` | 清理临时文件并清除 marker |
 
 **禁止**：在 zip 内执行未校验脚本承担 schema 迁移；迁移与 DDL 在 **`core/infra/db`**（及受信任的子进程）内完成。
 

@@ -20,3 +20,6 @@ changelog:
       - matching 身份统一 id_pattern 正则（description/priority；无 start_with）；本分支不升号
       - 去掉双字段兼容读（meta.id / up_to / periods / lot.min_notional 等）；本分支不升号
       - 默认 period_provider 读 sys_data_stock_halt_periods；本分支不升号
+      - session 模板 + session_bars（本分支不升号）
+      - data.auto_inject_contract_keys / required_contract_keys（A 才注入 ST；本分支不升号）
+      - data.universe_id_pattern（默认宇宙按市场后缀过滤；本分支不升号）

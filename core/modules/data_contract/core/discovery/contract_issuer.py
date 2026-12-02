@@ -8,7 +8,11 @@ from pathlib import Path
 from typing import ClassVar, Dict, List, Any, Optional
 
 from core.infra.project_context import ProjectContext
-from core.modules.data_contract.core.base.base_contract import BaseDataContract
+from core.modules.data_contract.core.base.base_contract import (
+    BaseDataContract,
+    ContractScope,
+    ContractType,
+)
 from core.modules.data_contract.core.base.base_time_series_contract import BaseTimeSeriesContract
 from core.modules.data_contract.core.base.base_non_time_series_contract import BaseNonTimeSeriesContract
 from core.modules.data_contract.core.base.base_key_contract import BaseContract
@@ -507,18 +511,18 @@ class ContractIssuer:
 
         # 检查 type 值
         if "type" in meta:
-            valid_types = ["time_series", "non_time_series"]
+            valid_types = [ContractType.TIME_SERIES, ContractType.NON_TIME_SERIES]
             if meta["type"] not in valid_types:
                 errors.append(f"meta.type 值无效: {meta['type']}，必须是 {valid_types}")
 
         # 检查 scope 值
         if "scope" in meta:
-            valid_scopes = ["global", "per_entity"]
+            valid_scopes = [ContractScope.GLOBAL, ContractScope.PER_ENTITY]
             if meta["scope"] not in valid_scopes:
                 errors.append(f"meta.scope 值无效: {meta['scope']}，必须是 {valid_scopes}")
 
         # per_entity 必须声明所属实体 list 的 data_key
-        if meta.get("scope") == "per_entity":
+        if meta.get("scope") == ContractScope.PER_ENTITY:
             list_data_key = str(meta.get("list_data_key") or "").strip()
             if not list_data_key:
                 errors.append(
@@ -534,7 +538,7 @@ class ContractIssuer:
         uk = meta.get("unique_keys") or []
         if not isinstance(uk, list) or not [x for x in uk if str(x).strip()]:
             errors.append("meta.unique_keys 必须为非空 list")
-        if meta.get("type") == "time_series":
+        if meta.get("type") == ContractType.TIME_SERIES:
             if not str(meta.get("base_time_field") or "").strip():
                 errors.append("meta.type=time_series 时必须提供 meta.base_time_field")
         if isinstance(uk, list) and isinstance(meta.get("entity_keys"), list):
@@ -784,7 +788,7 @@ class ContractIssuer:
         meta = declaration.get("meta", {})
         
         # 判断scope
-        return meta.get("scope") == "global"
+        return meta.get("scope") == ContractScope.GLOBAL
 
     @classmethod
     def get_list_data_key(cls, data_key: str) -> str:
@@ -811,7 +815,7 @@ class ContractIssuer:
             raise ValueError(f"contract {key} 缺少 meta")
 
         scope = str(meta.get("scope") or "").strip().lower()
-        if scope != "per_entity":
+        if scope != ContractScope.PER_ENTITY:
             raise ValueError(
                 f"contract {key} 的 scope={scope!r}，仅 per_entity 有 list_data_key"
             )
@@ -883,8 +887,8 @@ class ContractIssuer:
 
         # 如果用户没有指定 issued_class，根据 type 选择基类
         if issued_class is None:
-            contract_type = meta.get("type", "time_series")
-            if contract_type == "time_series":
+            contract_type = meta.get("type", ContractType.TIME_SERIES)
+            if contract_type == ContractType.TIME_SERIES:
                 issued_class = BaseTimeSeriesContract
             else:
                 issued_class = BaseNonTimeSeriesContract
@@ -927,8 +931,8 @@ class ContractIssuer:
                     "key": data_key,
                     "type": ctype,
                     "scope": scope,
-                    "time_series": ctype == "time_series",
-                    "per_entity": scope == "per_entity",
+                    "time_series": ctype == ContractType.TIME_SERIES,
+                    "per_entity": scope == ContractScope.PER_ENTITY,
                     "display_name": str(meta.get("display_name") or "").strip(),
                 }
             )
@@ -1002,8 +1006,8 @@ class ContractIssuer:
         key: str,
         data_key: Optional[str] = None,
         const_name: Optional[str] = None,
-        contract_type: str = "non_time_series",
-        scope: str = "global",
+        contract_type: str = ContractType.NON_TIME_SERIES,
+        scope: str = ContractScope.GLOBAL,
         list_data_key: str = "",
         display_name: str = "",
     ) -> Dict[str, Any]:

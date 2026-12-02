@@ -17,6 +17,23 @@
     "allow_short": false,
     "min_notional": 0
   },
+  "data": {
+    "required_contract_keys": [
+      "stock.list",
+      "stock.kline.daily",
+      "trade.calendar"
+    ],
+    "auto_inject_contract_keys": ["stock.st_periods"],
+    "universe_id_pattern": "\\.(SH|SZ|BJ)$"
+  },
+  "session": {
+    "description": "A 股常规连续竞价（不含集合竞价细化；session 供 1h 等亚日轴）",
+    "timezone": "Asia/Shanghai",
+    "segments": [
+      { "start": "09:30", "end": "11:30" },
+      { "start": "13:00", "end": "15:00" }
+    ]
+  },
   "amplitude_limit": {
     "mode": "ratio",
     "default_ratio": 0.1,

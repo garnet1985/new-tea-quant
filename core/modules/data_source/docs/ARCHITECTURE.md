@@ -19,7 +19,7 @@ modules.data_source/
 │   ├── enums.py / reserved_dependencies.py
 │   ├── base_class / data_class / catalog / service /
 │   └── **/__test__/            # 实现测就近
-├── docs/
+├── docs/                       # ARCHITECTURE 等；notes/BUFFER_PIPELINE.md
 └── __test__/                   # 公开 API 契约测
 ```
 

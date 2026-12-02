@@ -17,6 +17,15 @@
     "allow_short": true,
     "min_notional": 0
   },
+  "data": {
+    "required_contract_keys": [
+      "stock.list",
+      "stock.kline.daily",
+      "trade.calendar"
+    ],
+    "auto_inject_contract_keys": [],
+    "universe_id_pattern": "\\.US$"
+  },
   "amplitude_limit": {
     "mode": "ratio",
     "default_ratio": 0.0,

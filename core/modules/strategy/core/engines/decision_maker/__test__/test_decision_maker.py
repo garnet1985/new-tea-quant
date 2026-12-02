@@ -911,3 +911,54 @@ def test_broker_sell_floors_to_lot_until_last():
     assert trade2 is not None
     assert trade2.shares == 43_900
     assert "000488.SZ" not in account.positions
+
+
+def test_pauses_twice_same_calendar_day_on_8h_stamps(tmp_path: Path):
+    """同开市日两个事件点（0930 / 1500）各停一次。"""
+    engine = _engine(
+        tmp_path,
+        [
+            _buy("202501020930", "600000.SH", "a", 10.0),
+            _buy("202501021500", "000001.SZ", "b", 20.0),
+            _sell("202501031500", "600000.SH", "a"),
+        ],
+    )
+    assert engine.current_date == "202501020930"
+    assert [o.entity_id for o in engine.opportunities()] == ["600000.SH"]
+    engine.done()
+    advanced = engine.next()
+    assert advanced.completed is False
+    assert advanced.current_date == "202501021500"
+    assert [o.entity_id for o in engine.opportunities()] == ["000001.SZ"]
+
+
+def test_asof_stats_use_event_stamp_not_floored_day(tmp_path: Path):
+    """同日历日：早盘出场计入午盘 as-of；午盘出场不计入早盘 as-of。"""
+    rows = [
+        _row("600000.SH", "a", "202501020930", "202501021500", 0.1),
+        _row("000001.SZ", "b", "202501010930", "202501020930", 0.2),
+    ]
+    engine = _engine(
+        tmp_path,
+        [
+            _buy("202501010930", "000001.SZ", "b", 20.0),
+            _sell("202501020930", "000001.SZ", "b"),
+            _buy("202501020930", "600000.SH", "a", 10.0),
+            _sell("202501021500", "600000.SH", "a"),
+        ],
+        rows=rows,
+    )
+    morning = engine.timeline.asof_stats("202501020930")
+    assert morning.sample_size == 0
+    midday = engine.timeline.asof_stats("202501021500")
+    assert midday.sample_size == 1
+    assert midday.wins == 1
+    after = engine.timeline.asof_stats("202501030930")
+    assert after.sample_size == 2
+
+
+def test_format_date_12_digit_stamp():
+    from core.modules.strategy.core.engines.decision_maker.display import format_date
+
+    assert format_date("202501021500") == "2025-01-02 15:00"
+    assert format_date("20250102") == "2025-01-02"

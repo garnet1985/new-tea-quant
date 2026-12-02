@@ -79,17 +79,3 @@
 
 - **状态：** `beta`
 - **描述：** 列举当前环境 pandas-ta-classic 公开指标名
-
-### get_indicator_help
-
-`Indicator.get_indicator_help(indicator_name: str) -> str`
-
-- **状态：** `beta`
-- **描述：** 返回指标 docstring（或「无文档」）
-
-### warmup
-
-`Indicator.warmup() -> None`
-
-- **状态：** `beta`
-- **描述：** 预热 TA 库导入（进程内只加载一次）

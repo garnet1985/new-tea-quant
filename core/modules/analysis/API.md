@@ -20,18 +20,7 @@
 
 ### Classical
 
-**描述：** 经典统计原语（列画像、分桶、相关、多元回归、两次 run 摘要对照）。
-
-#### summarize_column
-
-`Analysis.Classical.summarize_column(values: Sequence[Any]) -> dict[str, Any]`
-
-- **类型：** `classmethod`（经 `ColumnProfiler.summarize`）
-- **状态：** `beta`
-- **引入版本：** `0.1.0`
-- **描述：** 判断列是空/常量/变长及数值或文本概要
-- **参数：** `values` — 已对齐长度的原始值序列
-- **返回值：** `dict` — `role`、`dtype`、`count` 等
+**描述：** 经典统计原语（分桶、相关、多元回归、两次 run 摘要对照；标量 `coerce_float`）。
 
 #### coerce_float
 

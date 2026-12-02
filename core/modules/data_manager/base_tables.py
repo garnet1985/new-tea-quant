@@ -10,6 +10,7 @@ class BaseTableNames(Enum):
 
     # data
     STOCK_KLINES = "sys_data_stock_klines"
+    STOCK_INTRADAY_KLINES = "sys_data_stock_intraday_klines"
     STOCK_INDICATORS = "sys_data_stock_indicators"
     STOCK_MONEYFLOW = "sys_data_stock_moneyflow"
     STOCK_LIST = "sys_data_stock_list"

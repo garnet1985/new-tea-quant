@@ -124,6 +124,8 @@ class TestStrategyApi(unittest.TestCase):
         self.assertTrue(Investment is not None)
         self.assertTrue(hasattr(AsOfSlice, "ready_date_by_entity"))
         self.assertTrue(hasattr(AsOfSlice, "slice_contracts"))
+        self.assertTrue(hasattr(AsOfSlice, "base_bar"))
+        self.assertTrue(hasattr(AsOfSlice, "bar_time_key"))
         self.assertTrue(hasattr(JobBundleLoader, "load"))
         self.assertIs(WorkbenchVersionId, strategy_contracts.WorkbenchVersionId)
         self.assertEqual(WorkbenchVersionId.parse("v3"), 3)

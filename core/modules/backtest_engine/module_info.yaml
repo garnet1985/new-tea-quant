@@ -16,6 +16,8 @@ dependencies:
 changelog:
   - version: "0.2.1"
     changes:
+      - Timeline.from_session_bars + clock 按日 clipped（本分支不升号）
+      - slice 切窗按开市日（clock 多 tick/日，不按 point 数当天数；本分支不升号）
       - contracts 导出进度挂接（attach_round / phase_steps / phase_probe_percent_range）与 SharedMemory  helpers，消除 strategy 穿透 import
       - 删除未使用的 ExecutionBackend、ExecuteMode、DispatchResult 类型
       - ARCHITECTURE 边界表对齐文档规范（负责/不负责）；修正进度权重描述（2/2/94/2）

@@ -2,7 +2,8 @@
 
 本文件:
 - DecisionEngine: start / pick / done / reset / next / holdings / info / 终局 finalize
-  边界: 人只改选谁和股数；时钟在事件日暂停（机会或仓位变化）；不把日净值写入存档
+  边界: 人只改选谁和股数；时钟在事件点暂停（机会或仓位变化；轴=bar_interval）；
+  不把盯市曲线写入存档
 """
 
 from __future__ import annotations
@@ -142,7 +143,21 @@ class DecisionEngine:
         self.enum_output_dir = str(enum_output_dir or "").strip()
         self.market_id = MarketRules.resolve_market_id(market_id)
         self._name_lookup = name_lookup or _default_name
-        self._load_bars = load_bars or default_load_bars
+        if load_bars is None:
+            from core.modules.strategy.core.helpers.kline_contract import (
+                base_data_key_from_settings,
+            )
+
+            data_key = base_data_key_from_settings(settings)
+
+            def _bars_for_settings(
+                entity_id: str, as_of: str, limit: int
+            ) -> List[Dict[str, Any]]:
+                return default_load_bars(entity_id, as_of, limit, data_key=data_key)
+
+            self._load_bars = _bars_for_settings
+        else:
+            self._load_bars = load_bars
         self._load_close = load_close
         self._load_open_dates = load_open_dates
         self._load_hfq_closes = load_hfq_closes
@@ -926,7 +941,7 @@ class DecisionEngine:
         after_date: str,
         include_sells_on_after: bool,
     ) -> List[ExitNotice]:
-        """推进到下一事件日：仓位变化（成交的卖出）或新的可交易机会。"""
+        """推进到下一事件点：仓位变化（成交的卖出）或新的可交易机会。"""
         logs: List[ExitNotice] = []
         if include_sells_on_after and after_date:
             logs.extend(self._apply_sells(after_date))
@@ -1055,17 +1070,23 @@ class DecisionEngine:
 
     def _held_span(self, buy_date: str, current: str) -> Tuple[int, str]:
         """持有时长与到期用同一把尺子；日历不可用时退回自然日。"""
+        from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
         exp = self.settings.goal.expiration
         mode = str(getattr(exp, "mode", "") or "").strip().lower()
+        buy_day = trade_date_of(buy_date) or str(buy_date or "").strip()
+        cur_day = trade_date_of(current) or str(current or "").strip()
         if mode in {"trading_day", "open_day"}:
-            counted = self._inclusive_open_days(buy_date, current)
+            counted = self._inclusive_open_days(buy_day, cur_day)
             if counted > 0:
                 return counted, mode
-        return _hold_days(buy_date, current), "natural_day"
+        return _hold_days(buy_day, cur_day), "natural_day"
 
     def _inclusive_open_days(self, start: str, end: str) -> int:
-        begin = str(start or "").strip()
-        stop = str(end or "").strip()
+        from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+        begin = trade_date_of(start) or str(start or "").strip()
+        stop = trade_date_of(end) or str(end or "").strip()
         if not begin or not stop or begin > stop:
             return 0
         loader = self._load_open_dates or _default_load_open_dates
@@ -1074,7 +1095,13 @@ class DecisionEngine:
         except Exception as exc:
             logger.debug("开市日不可用 %s–%s: %s", begin, stop, exc)
             return 0
-        dates = sorted({str(item or "").strip() for item in rows if str(item or "").strip()})
+        dates = sorted(
+            {
+                trade_date_of(item) or str(item or "").strip()
+                for item in rows
+                if str(item or "").strip()
+            }
+        )
         if begin not in dates or stop not in dates:
             return 0
         return sum(1 for item in dates if begin <= item <= stop)
@@ -1100,18 +1127,28 @@ class DecisionEngine:
         )
 
     def _bar_on(self, entity_id: str, date: str) -> Optional[Dict[str, Any]]:
+        from core.modules.strategy.core.engines.shared.services.as_of_slice import (
+            AsOfSlice,
+        )
+
         try:
             rows = self._load_bars(entity_id, date, 8)
         except Exception as exc:
             logger.debug("持仓 K 线失败 %s %s: %s", entity_id, date, exc)
             return None
+        cutoff = str(date or "").strip()
         chosen: Optional[Dict[str, Any]] = None
         for row in rows or []:
-            if str(row.get("date") or "") <= str(date or ""):
+            key = AsOfSlice.bar_time_key(row)
+            if key and key <= cutoff:
                 chosen = row
         return chosen
 
     def _close_on(self, entity_id: str, date: str) -> Optional[float]:
+        from core.modules.strategy.core.engines.shared.services.as_of_slice import (
+            AsOfSlice,
+        )
+
         if self._load_close is not None:
             try:
                 value = self._load_close(entity_id, date)
@@ -1127,13 +1164,16 @@ class DecisionEngine:
         except Exception as exc:
             logger.debug("收盘价 K 线失败 %s %s: %s", entity_id, date, exc)
             return None
+        cutoff = str(date or "").strip()
         close = None
         for row in rows or []:
-            if str(row.get("date") or "") <= str(date or ""):
-                try:
-                    close = float(row.get("close"))
-                except (TypeError, ValueError):
-                    continue
+            key = AsOfSlice.bar_time_key(row)
+            if not key or key > cutoff:
+                continue
+            try:
+                close = float(row.get("close"))
+            except (TypeError, ValueError):
+                continue
         return close
 
     def _name(self, entity_id: str, investment_id: str = "") -> str:
@@ -1188,8 +1228,10 @@ def _stage_line(kind: str, stage: Any) -> str:
 
 
 def _hold_days(buy_date: str, current: str) -> int:
-    a = _parse_ymd(buy_date)
-    b = _parse_ymd(current)
+    from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+    a = _parse_ymd(trade_date_of(buy_date) or buy_date)
+    b = _parse_ymd(trade_date_of(current) or current)
     if a is None or b is None:
         return 0
     return max(0, (b - a).days)
@@ -1205,28 +1247,19 @@ def _hold_unit_label(unit: str) -> str:
 
 
 def _default_load_open_dates(start: str, end: str) -> List[str]:
-    try:
-        from core.modules.data_manager import DataManager
+    from core.modules.strategy.core.helpers.trade_date import load_trade_open_dates
 
-        dm = DataManager()
-        if getattr(dm, "_data_service", None) is None:
-            dm.initialize()
-        cal = getattr(getattr(dm, "service", None), "calendar", None)
-        if cal is None or not callable(getattr(cal, "load_open_dates", None)):
-            return []
-        try:
-            market = MarketRules.resolve_calendar_market_id()
-        except Exception:
-            logger.debug("无法解析日历市场，跳过开市日加载", exc_info=True)
-            return []
-        return list(cal.load_open_dates(start, end, market=market) or [])
+    try:
+        return load_trade_open_dates(start, end)
     except Exception as exc:
         logger.debug("交易日历加载失败 %s–%s: %s", start, end, exc)
         return []
 
 
 def _parse_ymd(value: str) -> Optional[datetime]:
-    raw = str(value or "").strip()
+    from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+    raw = trade_date_of(value) or str(value or "").strip()
     if len(raw) != 8 or not raw.isdigit():
         return None
     try:

@@ -26,12 +26,13 @@
 | `is_enabled` | settings.py 根级 | `False` | 是否被框架发现；忘了开列表里看不到 |
 | `meta.key` | settings.py `meta` | 必填 | CLI `--strategy` 用的短名 |
 | `core` | settings.py `core` | `{}` | 策略私有参数（阈值、窗口等），键名自定 |
-| `data.base.data_key` | settings.py `data.base` | `stock.kline.daily` | 主时间轴数据（默认日 K） |
+| `data.base.data_key` | settings.py `data.base` | `stock.kline.daily` | 读哪路 bar（回放/DM 唯一取数身份；演示 1h 用 `stock.kline.1h`，表可空） |
 | `data.base.indicators` | settings.py `data.base` | `{}` | 要顺带算的技术指标（rsi / sma / macd 等） |
 | `data.min_required_records` | settings.py `data` | `100` | 至少多少根历史 K 线才参与回测 |
 | `data.stock_list_filter` | settings.py `data` | 无 | 按地域 / 行业 / 板块 / 交易所 / 上市状态过滤股票池 |
 | `sampling` | settings.py `sampling` | 不采样 | 想先在小样本上快跑时开启 |
 | `simulation.execution.start_date` / `end_date` | settings.py `simulation.execution` | 空=用全量数据范围 | 回测区间（YYYYMMDD） |
+| `simulation.execution.bar_interval` | settings.py `simulation.execution` | `1d` | 推进轴粒度（形态 `Nm\|Nh\|Nd`，如 `1d`/`1h`/`5m`）；与 `data.base` 解耦，不反推契约 |
 | `simulation.execution.mode` | settings.py `simulation.execution` | `entity_based` | 逐股跑还是按日历切片跑 |
 | `goal.stop_loss` / `goal.take_profit` / `goal.expiration` | settings.py `goal` | 无 | 止损 / 止盈 / 最长持有天数 |
 | `market_id`（费率随之） | settings.py 可选；缺省用 `data.json` `default_market_id` | `china_a_stock` | 费率在 market_rules `costs.fee_components`，不在策略 settings |

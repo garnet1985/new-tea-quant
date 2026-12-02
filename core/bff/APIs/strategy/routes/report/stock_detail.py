@@ -429,7 +429,7 @@ class WorkbenchStockDetail:
 
         try:
             rows = cls._load_kline_contract_rows(
-                stock_id, start=start, end=end, term=term
+                stock_id, start=start, end=end, data_key=data_key
             )
         except Exception:
             logger.exception("加载单股 K 线失败: %s", stock_id)
@@ -544,9 +544,8 @@ class WorkbenchStockDetail:
         label = layer_label(data_key)
 
         if role == VIZ_LINKED_OHLCV:
-            term = data_key.rsplit(".", 1)[-1] or "weekly"
             rows = cls._load_kline_contract_rows(
-                stock_id, start=start, end=end, term=term
+                stock_id, start=start, end=end, data_key=data_key
             )
             points = []
             for row in rows:
@@ -1081,15 +1080,6 @@ class WorkbenchStockDetail:
                 out[key] = row
         return out
 
-    @staticmethod
-    def _kline_data_key(term: str) -> str:
-        t = str(term or "daily").strip().lower()
-        if t == "weekly":
-            return DATA_KEY.STOCK_KLINE_WEEKLY
-        if t == "monthly":
-            return DATA_KEY.STOCK_KLINE_MONTHLY
-        return DATA_KEY.STOCK_KLINE_DAILY
-
     @classmethod
     def _load_kline_contract_rows(
         cls,
@@ -1097,30 +1087,12 @@ class WorkbenchStockDetail:
         *,
         start: str,
         end: str,
-        term: str,
+        data_key: str,
     ) -> List[Dict[str, Any]]:
-        sid = str(stock_id or "").strip()
-        if not sid:
-            return []
-        runtime: Dict[str, Any] = {
-            "entity_ids": [sid],
-            "term": str(term or "daily"),
-            "start": str(start).strip(),
-            "end": str(end).strip(),
-        }
-        contract = ContractIssuer.issue(
-            cls._kline_data_key(term),
-            entity_ids=[sid],
-            runtime=runtime,
-            fill_in_data=True,
-        )
-        data = contract.get_data() if contract.is_loaded else None
-        if isinstance(data, dict):
-            rows = data.get(sid) or []
-            return list(rows) if isinstance(rows, list) else []
-        if isinstance(data, list):
-            return list(data)
-        return []
+        from core.modules.strategy.core.helpers.kline_contract import load_kline_rows
+
+        key = str(data_key or "").strip() or DATA_KEY.STOCK_KLINE_DAILY
+        return load_kline_rows(stock_id, data_key=key, start=start, end=end)
 
     @classmethod
     def _load_st_period_rows(

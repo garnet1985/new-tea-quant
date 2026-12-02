@@ -53,7 +53,7 @@ function unwrapMessage(json) {
   return json?.message && typeof json.message === 'object' ? json.message : {};
 }
 
-/** BFF 日历日 → 页面 ``YYYY-MM-DD``。 */
+/** BFF 日历日 / 事件戳 → 页面 ``YYYY-MM-DD`` 或 ``YYYY-MM-DD HH:MM``。 */
 export function formatDecisionDate(raw) {
   return formatCalendarDate(raw);
 }
@@ -314,12 +314,13 @@ export function holdingsMarketValue(holdings) {
 
 export function infoRowsToCandles(rows) {
   return (Array.isArray(rows) ? rows : []).map((row) => {
-    const date = String(row?.date || '').replace(/-/g, '');
+    const stamp = String(row?.bar_time || row?.date || '').replace(/\D/g, '');
     const open = Number(row.open);
     const close = Number(row.close);
     const high = Number(row.high);
     const low = Number(row.low);
-    if (!/^\d{8}$/.test(date) || ![open, close].every(Number.isFinite)) return null;
+    const date = stamp.length >= 12 ? stamp.slice(0, 12) : stamp.slice(0, 8);
+    if (!/^\d{8}$|^\d{12}$/.test(date) || ![open, close].every(Number.isFinite)) return null;
     let hi = Number.isFinite(high) ? high : close;
     let lo = Number.isFinite(low) ? low : close;
     if (hi < lo) {

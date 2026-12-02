@@ -49,16 +49,13 @@ class TestIndicatorApi(unittest.TestCase):
             "adx",
             "obv",
             "list_indicators",
-            "get_indicator_help",
-            "warmup",
         ):
             self.assertTrue(callable(getattr(Indicator, name)), name)
 
     def test_contracts_symbol(self) -> None:
         self.assertTrue(BatchIndicatorResult is not None)
 
-    def test_warmup_and_list_indicators(self) -> None:
-        Indicator.warmup()
+    def test_list_indicators(self) -> None:
         names = Indicator.list_indicators()
         self.assertIsInstance(names, list)
         self.assertGreater(len(names), 10)

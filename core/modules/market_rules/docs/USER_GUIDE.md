@@ -2,6 +2,8 @@
 
 **模块：** `modules.market_rules` · **版本：** `0.1.0`
 
+**最低支持核心版本：** `>=0.5.0`
+
 ## 能干嘛
 
 - 挂载某市场交易规则，供回测询问涨跌停、手数、能否卖出等
@@ -28,6 +30,8 @@
 **身份匹配：** 统一 ``matching.id_pattern``（完整 `stock_id`，IGNORECASE）；``description`` 写人话；可选 ``priority``。时段仍用 ``match_on: data_period``。
 
 约定：前缀 `^688` / `^(300|301)`；后缀 `\\.HK$`。
+
+**Session（亚日）：** `session.segments` 写开收盘；BE `Timeline.from_session_bars(..., bar_interval="1h")` 生成 tick；`1d` 仍等于开市日轴。
 
 ```json
 "matching": {

@@ -42,6 +42,9 @@ class MarketRuleset:
         self._description = str(meta.get("description") or "").strip()
         self._meta = dict(meta)
         self._trading = dict(trading)
+        from core.modules.market_rules.core.session_bars import parse_session
+
+        self._session = parse_session(settings.get("session"))
 
         self._default_ratio = float(amplitude.get("default_ratio", 0.0) or 0.0)
         self._price_decimals = int(amplitude.get("price_round_decimals", 2) or 2)
@@ -140,6 +143,17 @@ class MarketRuleset:
     def calendar_market_id(self) -> str:
         return str(self._meta.get("calendar") or "").strip()
 
+    def timezone(self) -> str:
+        """优先 ``session.timezone``，否则 ``meta.timezone``。"""
+        tz = str(self._session.get("timezone") or "").strip()
+        if tz:
+            return tz
+        return str(self._meta.get("timezone") or "").strip()
+
+    def session(self) -> Dict[str, Any]:
+        """日内时段模板（``segments``: ``[{start,end},…]`` HHMM）；无配置则空 dict。"""
+        return dict(self._session)
+
     def currency(self) -> str:
         return str(self._meta.get("currency") or "").strip()
 
@@ -159,6 +173,32 @@ class MarketRuleset:
 
     def risk_free_key(self) -> str:
         return str(self._meta.get("risk_free_key") or "").strip()
+
+    def auto_inject_contract_keys(self) -> Tuple[str, ...]:
+        """策略旁路自动注入的 ``data_key`` 列表（如 A 股 ``stock.st_periods``）。
+
+        读 JSON ``data.auto_inject_contract_keys``；缺省空元组（港/美不注入 ST）。
+        """
+        block = self._data_block()
+        raw = block.get("auto_inject_contract_keys")
+        if not isinstance(raw, (list, tuple)):
+            return ()
+        out: List[str] = []
+        seen = set()
+        for item in raw:
+            key = str(item or "").strip()
+            if key and key not in seen:
+                seen.add(key)
+                out.append(key)
+        return tuple(out)
+
+    def universe_id_pattern(self) -> str:
+        """默认宇宙 id 正则（完整 ``stock_id``，如 ``\\.HK$``）；空 = 不过滤。"""
+        return str(self._data_block().get("universe_id_pattern") or "").strip()
+
+    def _data_block(self) -> Dict[str, Any]:
+        block = self._raw.get("data")
+        return block if isinstance(block, dict) else {}
 
     def pnl_color_rule(self) -> str:
         raw = str(self._meta.get("pnl_color_rule") or "").strip().lower()

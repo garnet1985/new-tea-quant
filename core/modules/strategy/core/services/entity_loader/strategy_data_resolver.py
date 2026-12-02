@@ -152,12 +152,25 @@ class StrategyDataResolver:
     def _should_auto_inject(self, data_key: str) -> bool:
         """是否默认注入旁路 contract。
 
-        ``stock.st_periods``：base 为股票 K 线族时注入（A 股回测主路径）。
+        由当前 ``MarketRules`` 的 ``data.auto_inject_contract_keys`` 决定
+        （A 股含 ``stock.st_periods``；港/美为空）。未 mount 时：仅对
+        ``stock.kline.*`` base 保持旧行为（单测兼容）。
         """
-        if data_key == DATA_KEY.STOCK_ST_PERIODS:
-            base_key = str(self.base.get("data_key") or "").strip()
-            return base_key.startswith("stock.kline.")
-        return False
+        key = str(data_key or "").strip()
+        if not key:
+            return False
+        base_key = str(self.base.get("data_key") or "").strip()
+        if key == DATA_KEY.STOCK_ST_PERIODS and not base_key.startswith("stock.kline."):
+            return False
+        try:
+            from core.modules.market_rules import MarketRules
+
+            allowed = MarketRules.current().auto_inject_contract_keys()
+            return key in allowed
+        except RuntimeError:
+            if key == DATA_KEY.STOCK_ST_PERIODS:
+                return base_key.startswith("stock.kline.")
+            return False
 
     @staticmethod
     def normalize_indicators(raw: Any) -> Dict[str, Any]:

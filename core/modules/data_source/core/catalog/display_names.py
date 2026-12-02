@@ -13,6 +13,7 @@ DEFAULT_DISPLAY_NAMES: Dict[str, str] = {
     "stock_market": "股票-交易所映射",
     "stock_area": "股票-地域映射",
     "stock_klines": "股票 K 线",
+    "stock_intraday_klines": "股票亚日 K 线（演示 1h，默认可空）",
     "stock_indicators": "股票日频指标",
     "stock_moneyflow": "个股资金流向",
     "corporate_finance": "公司财报",

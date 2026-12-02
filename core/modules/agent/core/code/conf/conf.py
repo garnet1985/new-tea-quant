@@ -11,7 +11,9 @@ OWN_KEYS_ENV = "NTQ_AGENT_OWN_KEYS"
 NAVIGATOR_MODE_ENV = "NTQ_AGENT_NAVIGATOR_MODE"
 
 # --- Pipeline / executor 步数 ---
-PIPELINE_MAX_STEPS = 14
+# Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
+# 防死循环的后续手段见 docs/backlog/agent_worker_limits/TODO.md。
+PIPELINE_MAX_STEPS = 64
 GUIDER_MAX_STEPS = 6
 
 # --- 补全 ---

@@ -46,6 +46,10 @@
 - [模块文档模板](doc_templates/module/)（与真实模块同结构；整棵 copy + 填 `<xxx>`）
 - 模块文档就近：`core/infra/*`、`core/modules/*` 等各模块根目录 `README.md` / `API.md` 与 `docs/`
 
+## Backlog
+
+- [docs/backlog/](./backlog/README.md) — 未完成 / 有意推迟（cleanup、Agent 步数、专题归档等）
+
 ## 归档
 
 - 历史根 README 归档已移除（请以仓库根 `README.md` 与模块文档为准）

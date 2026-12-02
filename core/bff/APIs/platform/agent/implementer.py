@@ -34,17 +34,20 @@ class AgentImplementer:
         return self
 
     def ntq_quota(self) -> Dict[str, Any]:
-        """会员猫粮余额快照（产品 NTQ dock 用）。"""
-        from core.modules.ntq_external.ai.member_channel import fetch_member_quota
-
+        """会员猫粮余额快照（产品 NTQ dock 用）。无官网层时 available=False。"""
+        unavailable = {
+            "available": False,
+            "balance": None,
+            "token_balance": None,
+            "currency": "猫粮",
+        }
+        try:
+            from core.modules.ntq_external.ai.member_channel import fetch_member_quota
+        except ImportError:
+            return unavailable
         snap = fetch_member_quota()
         if not snap:
-            return {
-                "available": False,
-                "balance": None,
-                "token_balance": None,
-                "currency": "猫粮",
-            }
+            return unavailable
         return {"available": True, **snap}
 
     def run(

@@ -42,12 +42,15 @@ def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
 
         register_trace_endpoint()
     except ImportError:
-        pass
+        # 无官网层时仍登记假地址，避免 consent/track 用例因缺 target_url 整段 noop。
+        from core.infra.trace import Trace
+
+        Trace.register_endpoint(
+            "https://pytest.invalid/api/v1/traces",
+            setup_without_consent=True,
+        )
     # Import concrete modules first: dotted-path setattr fails when the
     # ``services`` package is not yet loaded under ``core.infra.trace.core``.
-    from core.modules.ntq_external.feedback.core.services import (
-        client_service as feedback_client,
-    )
     from core.infra.trace.core.services import client_service as trace_client
 
     monkeypatch.setattr(
@@ -55,6 +58,12 @@ def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
         "post",
         staticmethod(TraceHttpBlock.post),
     )
+    try:
+        from core.modules.ntq_external.feedback.core.services import (
+            client_service as feedback_client,
+        )
+    except ImportError:
+        return
     monkeypatch.setattr(
         feedback_client.FeedbackClientService,
         "post",

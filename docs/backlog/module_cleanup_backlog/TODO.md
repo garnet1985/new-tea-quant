@@ -53,7 +53,7 @@
 
 ### data_source
 
-- `freshness_probe` 懒导入 `ntq_external.member_profile` — 可选 Port。
+- `freshness_probe` 懒导入 `ntq_external.member_profile` — 已软失败；可选再收成 Port（非阻塞）。
 
 ### modules.indicator
 

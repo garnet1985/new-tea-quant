@@ -27,8 +27,12 @@ def complete_result(
     pid = str(provider_id or "").strip()
     try:
         if pid == PRODUCT_PROVIDER_ID:
-            from core.modules.ntq_external.ai import member_channel
-
+            try:
+                from core.modules.ntq_external.ai import member_channel
+            except ImportError:
+                raise AgentError(
+                    "官网会员 AI 通道不可用，请改用自备 Provider"
+                ) from None
             return member_channel.complete(
                 messages,
                 max_tokens=max_tokens,

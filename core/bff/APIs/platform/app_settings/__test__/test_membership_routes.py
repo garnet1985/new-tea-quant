@@ -47,17 +47,20 @@ def test_membership_roundtrip_hides_token(token_file, monkeypatch):
         assert guest.status_code == 200
         profile = guest.get_json()["message"]
         assert profile["signed_in"] is False
-        assert profile["reason"] == "missing"
-        assert profile["register_url"].endswith("/zh-hans/user/register")
+        # missing=有官网层未登录；unavailable=无 ntq_external 软降级
+        assert profile["reason"] in {"missing", "unavailable"}
+        if profile["reason"] == "missing":
+            assert profile["register_url"].endswith("/zh-hans/user/register")
         assert TOKEN not in guest.get_data(as_text=True)
 
         mail = client.get("/api/v1/membership/mail-quota")
         assert mail.status_code == 200
         quota = mail.get_json()["message"]
         assert quota["available"] is False
-        assert quota["reason"] == "missing"
-        assert "共可发" in quota["policy"]
-        assert "注册邮箱" in quota["policy"]
+        assert quota["reason"] in {"missing", "unavailable"}
+        if quota["reason"] == "missing":
+            assert "共可发" in quota["policy"]
+            assert "注册邮箱" in quota["policy"]
         assert TOKEN not in mail.get_data(as_text=True)
 
         bad = client.put("/api/v1/settings/membership", json={"token": "sk-vendor"})

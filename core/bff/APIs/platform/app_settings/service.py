@@ -302,10 +302,26 @@ def clear_membership_settings() -> Dict[str, Any]:
     return Membership.status()
 
 
+def _feedback_facade():
+    """官网反馈门面；无 ``ntq_external`` 时返回 None（本机仍可用）。"""
+    try:
+        from core.modules.ntq_external.feedback import Feedback
+
+        return Feedback
+    except ImportError:
+        return None
+
+
 def get_feedback_settings() -> Dict[str, Any]:
     """Soft-prompt prefs (independent of Trace.consent)."""
-    from core.modules.ntq_external.feedback import Feedback
-
+    Feedback = _feedback_facade()
+    if Feedback is None:
+        return {
+            "prompts_disabled": True,
+            "decided_at": "",
+            "source": "",
+            "contact_url": "",
+        }
     prefs = Feedback.get_prefs()
     return {
         "prompts_disabled": bool(prefs.get("prompts_disabled")),
@@ -322,8 +338,9 @@ def save_feedback_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
     if not isinstance(disabled, bool):
         return None, "prompts_disabled 须为布尔值"
 
-    from core.modules.ntq_external.feedback import Feedback
-
+    Feedback = _feedback_facade()
+    if Feedback is None:
+        return None, "官网反馈通道不可用"
     source = str(payload.get("source") or "settings_ui").strip()[:32] or "settings_ui"
     ok_set = Feedback.set_prompts_disabled(disabled, source=source)
     if not ok_set:
@@ -332,8 +349,9 @@ def save_feedback_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
 
 
 def note_feedback_task_success(payload: Dict[str, Any]) -> Dict[str, Any]:
-    from core.modules.ntq_external.feedback import Feedback
-
+    Feedback = _feedback_facade()
+    if Feedback is None:
+        return {"should_prompt": False}
     source = str((payload or {}).get("source") or "").strip()[:32]
     return Feedback.note_task_success(source=source)
 
@@ -343,8 +361,9 @@ def submit_feedback(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], 
     if rating not in {"up", "down"}:
         return None, "rating 须为 up 或 down"
 
-    from core.modules.ntq_external.feedback import Feedback
-
+    Feedback = _feedback_facade()
+    if Feedback is None:
+        return None, "官网反馈通道不可用"
     text = str((payload or {}).get("text") or "")
     source = str((payload or {}).get("source") or "popup").strip()[:32] or "popup"
     ok_send = Feedback.submit(rating=rating, text=text, source=source)
@@ -355,7 +374,9 @@ def submit_feedback(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], 
 
 def feedback_prompt_action(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     action = str((payload or {}).get("action") or "").strip().lower()
-    from core.modules.ntq_external.feedback import Feedback
+    Feedback = _feedback_facade()
+    if Feedback is None:
+        return None, "官网反馈通道不可用"
 
     if action == "snooze":
         Feedback.snooze_prompt()

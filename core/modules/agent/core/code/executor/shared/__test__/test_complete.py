@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import Any, Mapping, Sequence
 
 import pytest
@@ -32,8 +33,7 @@ def test_complete_result_ntq_uses_member_channel(monkeypatch: pytest.MonkeyPatch
             ntq={"catfood_spent": 0.1},
         )
 
-    import core.modules.ntq_external.ai.member_channel as mc
-
+    mc = pytest.importorskip("core.modules.ntq_external.ai.member_channel")
     monkeypatch.setattr(mc, "complete", fake_complete)
 
     out = complete_mod.complete_result(
@@ -43,6 +43,20 @@ def test_complete_result_ntq_uses_member_channel(monkeypatch: pytest.MonkeyPatch
     )
     assert out.reply == "ok"
     assert seen["extra_body"] == {"ntq": {"phase": "navigate"}}
+
+
+def test_complete_result_ntq_soft_fails_without_external(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # sys.modules[...] = None → 后续 import 抛 ImportError（模拟无官网层）
+    monkeypatch.setitem(sys.modules, "core.modules.ntq_external.ai", None)
+    monkeypatch.setitem(sys.modules, "core.modules.ntq_external.ai.member_channel", None)
+
+    with pytest.raises(AgentError, match="官网会员 AI 通道不可用"):
+        complete_mod.complete_result(
+            [{"role": "user", "content": "hi"}],
+            provider_id=PRODUCT_PROVIDER_ID,
+        )
 
 
 def test_complete_result_own_uses_ai_channel(monkeypatch: pytest.MonkeyPatch) -> None:

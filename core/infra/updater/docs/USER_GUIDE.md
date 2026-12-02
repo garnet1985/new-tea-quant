@@ -37,12 +37,14 @@ NTQ 升级流程编排——原地升级：替换源码、跑数据库迁移、�
 
 - **升级中途断电：** 升级器会先拷贝到 userspace 再执行，避免执行到一半被替换掉；但断电仍可能让数据库迁移停在中间。重新跑一遍升级即可，迁移脚本是幂等的。
 - **不要在升级过程中启动 NTQ：** 替换源码期间启动会读到不一致的代码。等升级跑完再启动。
-- **不会自动检查新版本：** 这个模块只负责"拿到新包后怎么装"，不负责"网上有没有新包"。
+- **不会自动检查新版本：** 当前实现仍偏「拿到包后怎么装」；官网探测与跨级 plan 的目标形态见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
 
 ## 相关文档
 
 - [概览 README](../README.md)
 - [公开 API](../API.md)
 - [架构](./ARCHITECTURE.md)
+- [决策](./DECISIONS.md)
+- [自动升级设计说明](./notes/auto_upgrade_design.md)
 - [术语表](../glossary.yaml)
 - [快速上手](../QUICKSTART.md)

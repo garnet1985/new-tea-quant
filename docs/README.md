@@ -48,7 +48,8 @@
 
 ## Backlog
 
-- [docs/backlog/](./backlog/README.md) — 未完成 / 有意推迟（cleanup、Agent 步数、专题归档等）
+- [docs/backlog/](./backlog/README.md) — 未完成 / 有意推迟（cleanup、Agent 步数、自动升级、专题归档等）
+- 自动升级设计：[updater notes](../core/infra/updater/docs/notes/auto_upgrade_design.md) · [实施 TODO](./backlog/auto_upgrade/TODO.md)
 
 ## 归档
 

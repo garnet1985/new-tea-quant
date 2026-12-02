@@ -5,7 +5,9 @@ description: "数据表定义：统一 schema.py 发现与注册，按领域（s
 # 站点文档（可选；Drupal title / display title）
 site_title: ""
 site_display_title: ""
-dependencies: []
+dependencies:
+  - infra.db
+  - infra.utils
 changelog:
   - version: "0.4.3"
     changes:

@@ -274,15 +274,18 @@ class PriceFactorJobExecutor:
         allow_exit_at_limit_down = bool(sim.allow_exit_at_limit_down)
         merge_gap = int(sim.price.opportunity_merge_gap)
         from core.modules.strategy.core.helpers.kline_contract import (
-            kline_term_from_settings,
+            base_data_key_from_settings,
         )
 
-        term = kline_term_from_settings(strategy)
+        data_key = base_data_key_from_settings(strategy)
         base_loader = load_klines or load_stock_klines
 
         def kline_loader(stock_id: str, *, start_date: str, end_date: str):
             return base_loader(
-                stock_id, start_date=start_date, end_date=end_date, term=term
+                stock_id,
+                start_date=start_date,
+                end_date=end_date,
+                data_key=data_key,
             )
 
         sid = str(entity_id or "").strip()

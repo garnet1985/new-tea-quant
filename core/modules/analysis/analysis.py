@@ -18,7 +18,6 @@ from core.modules.analysis.core.ml.xgb_regressor import xgb_feature_importance
 class Classical:
     """Classical statistics attribution primitives."""
 
-    summarize_column = staticmethod(ColumnProfiler.summarize)
     coerce_float = staticmethod(ColumnProfiler.coerce_float)
     quantile_buckets = staticmethod(quantile_buckets)
     spearman_correlation = staticmethod(spearman_correlation)

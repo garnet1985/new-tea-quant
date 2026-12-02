@@ -45,7 +45,7 @@ def test_base_bar_daily_date() -> None:
 
 def test_base_bar_intraday_bar_time() -> None:
     slice_map = {
-        "stock.kline.8h": [
+        "stock.kline.1h": [
             {
                 "bar_time": "202501020930",
                 "open": 1,
@@ -64,7 +64,7 @@ def test_base_bar_intraday_bar_time() -> None:
     }
     bar = AsOfSlice.base_bar(
         slice_map,
-        base_data_key="stock.kline.8h",
+        base_data_key="stock.kline.1h",
         as_of="202501021500",
         min_required=2,
     )
@@ -73,7 +73,7 @@ def test_base_bar_intraday_bar_time() -> None:
     assert (
         AsOfSlice.base_bar(
             slice_map,
-            base_data_key="stock.kline.8h",
+            base_data_key="stock.kline.1h",
             as_of="202501020930",
             min_required=1,
         )
@@ -83,7 +83,7 @@ def test_base_bar_intraday_bar_time() -> None:
 
 def test_base_bar_min_required() -> None:
     slice_map = {
-        "stock.kline.8h": [
+        "stock.kline.1h": [
             {
                 "bar_time": "202501021500",
                 "open": 1,
@@ -96,7 +96,7 @@ def test_base_bar_min_required() -> None:
     assert (
         AsOfSlice.base_bar(
             slice_map,
-            base_data_key="stock.kline.8h",
+            base_data_key="stock.kline.1h",
             as_of="202501021500",
             min_required=2,
         )

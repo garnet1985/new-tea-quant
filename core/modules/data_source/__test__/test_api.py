@@ -58,9 +58,11 @@ class TestDataSourceApi(unittest.TestCase):
             BaseHandler,
             BaseProvider,
             DataSourceConfig,
+            DataSourceConfigError,
             DataSourceHooks,
             NormalizationHelper,
             ProviderError,
+            RESERVED_DEPENDENCY_KEYS,
             UpdateMode,
             map_columns,
         )
@@ -76,6 +78,8 @@ class TestDataSourceApi(unittest.TestCase):
         self.assertTrue(hasattr(NormalizationHelper, "apply_field_mapping"))
         self.assertEqual(UpdateMode.INCREMENTAL.value, "incremental")
         self.assertTrue(issubclass(ProviderError, Exception))
+        self.assertTrue(issubclass(DataSourceConfigError, Exception))
+        self.assertIn("latest_completed_trading_date", RESERVED_DEPENDENCY_KEYS)
 
     def test_clear_finished_runs_delegates(self):
         from core.modules.data_source import DataSourceManager

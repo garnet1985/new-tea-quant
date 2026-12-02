@@ -171,9 +171,10 @@ def default_load_bars(
     as_of: str,
     limit: int,
     *,
-    term: str = "daily",
+    data_key: str = "",
 ) -> List[Dict[str, Any]]:
-    """经 data_contract 取 K（as_of 及以前最近 limit 根）；``term`` 跟 bar_interval。"""
+    """经 data_contract 取 K（as_of 及以前最近 limit 根）；``data_key`` 通常为 base。"""
+    from core.modules.data_contract.contracts import DATA_KEY
     from core.modules.strategy.core.helpers.kline_contract import load_kline_rows
 
     stamp = str(as_of or "").strip()
@@ -183,14 +184,14 @@ def default_load_bars(
     n = int(limit) if limit else 0
     if n <= 0:
         return []
-    term_s = str(term or "daily").strip() or "daily"
-    # stock.kline loader：start + amount + direction=-1 → 截止 start 的最近 N 根
+    key = str(data_key or "").strip() or DATA_KEY.STOCK_KLINE_DAILY
+    # loader：start + amount + direction=-1 → 截止 start 的最近 N 根
     out = load_kline_rows(
         sid,
+        data_key=key,
         start=stamp,
         amount=n,
         direction=-1,
-        term=term_s,
     )
     out.sort(key=_bar_stamp)
     return out

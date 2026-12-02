@@ -17,7 +17,7 @@ class StockIntradayKlinesModel(DbBaseModel):
         self,
         stock_id: str,
         *,
-        term: str = "8h",
+        term: str = "1h",
         start: Optional[str] = None,
         end: Optional[str] = None,
     ) -> List[Dict[str, Any]]:

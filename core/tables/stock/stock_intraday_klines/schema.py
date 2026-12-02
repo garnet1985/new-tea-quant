@@ -1,7 +1,9 @@
 """
 股票亚日 K 线表（sys_data_stock_intraday_klines）。
 
-与日/周/月表分离：时间主键为 bar_time（YYYYMMDDHHMM），供 8h/1m 等实验与回测。
+与日/周/月表分离：时间主键为 bar_time（YYYYMMDDHHMM）。
+框架演示契约 ``stock.kline.1h`` 读 ``term=1h``；**默认可空**，不内置行情。
+用户也可自建契约指向本表或其它表。
 """
 schema = {
     "storage_domain": "data",
@@ -32,7 +34,7 @@ schema = {
             "length": 16,
             "isRequired": True,
             "nullable": False,
-            "description": "周期：8h / 1m / 5m 等",
+            "description": "周期：演示 1h；亦可 5m / 1m 等（须有对应契约）",
         },
         {
             "name": "open",

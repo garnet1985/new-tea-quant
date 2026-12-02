@@ -2,7 +2,7 @@
 """由开市日 × session × bar_interval 生成 tick 时间戳。
 
 - ``1d``：points = 开市日 ``YYYYMMDD``（与今日日历轴一致）
-- ``8h`` 等粗粒度：每 segment 一根（首段用 start，其后用 end）→ A 股可对齐 lab ``0930/1500``
+- 粗粒度 ``Nh``（段长 ≥ 半日量级）：每 segment 一根（首段用 start，其后用 end）
 - ``1m`` / ``5m`` / ``Nm``：在各 segment 内按步长展开 ``YYYYMMDDHHMM``
 """
 
@@ -107,7 +107,7 @@ def expand_session_bar_times(
         raise ValueError("亚日 bar_interval 需要 session.segments（HH:MM 开收）")
 
     if unit == "h" and step >= 4:
-        # 粗粒度：首段 start + 后续段 end（A 股 8h → 0930/1500）
+        # 粗粒度 Nh：首段 start + 后续段 end（两段 session → 两根）
         stamps = [segments[0][0]] + [seg[1] for seg in segments[1:]]
         if len(segments) == 1:
             stamps = [segments[0][0], segments[0][1]]

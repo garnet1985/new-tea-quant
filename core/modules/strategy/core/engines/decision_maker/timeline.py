@@ -3,7 +3,7 @@
 本文件:
 - DecisionTimeline: buy/sell 按事件戳、机会展示投影、截止 as-of 的策略胜率
   边界: 引擎可用完整 EnumResult 排程；展示字段不含本笔未来；
-  事件轴跟 version 的 ``bar_interval``（日=8 位，8h=12 位），不锁死 ≥1 日
+  事件轴跟 version 的 ``bar_interval``（日=8 位，亚日=12 位），不锁死 ≥1 日
 """
 
 from __future__ import annotations
@@ -239,7 +239,7 @@ class DecisionTimeline:
     def asof_stats(self, as_of: str, *, entity_id: str = "") -> AsOfStats:
         """该标的（或全策略）在 as-of 之前已完成进场的枚举：``exit_stamp < as_of``。
 
-        未卖完（持仓未归零）不计胜率 / ROI。比较用完整事件戳（可为 8h）。
+        未卖完（持仓未归零）不计胜率 / ROI。比较用完整事件戳（可为亚日 12 位）。
         """
         cutoff = _event_stamp(as_of)
         eid = str(entity_id or "").strip()

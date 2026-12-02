@@ -239,20 +239,20 @@ def test_replay_hook_can_keep_adjacent() -> None:
     assert [r.opportunity_id for r in out] == ["1", "2"]
 
 
-def _8h_settings(gap: int = 1) -> StrategySettings:
+def _1h_settings(gap: int = 1) -> StrategySettings:
     return StrategySettings.from_dict(
         {
             "simulation": {
-                "execution": {"mode": "entity_based", "bar_interval": "8h"},
+                "execution": {"mode": "entity_based", "bar_interval": "1h"},
                 "price": {"opportunity_merge_gap": gap},
             },
-            "data": {"base": {"data_key": "stock.kline.8h"}},
+            "data": {"base": {"data_key": "stock.kline.1h"}},
         }
     )
 
 
-def _8h_klines(stock_id: str, *, start_date: str, end_date: str, term: str = "daily"):
-    _ = (stock_id, start_date, end_date, term)
+def _1h_klines(stock_id: str, *, start_date: str, end_date: str, data_key: str = ""):
+    _ = (stock_id, start_date, end_date, data_key)
     return [
         {"bar_time": "202501020930", "date": "20250102", "close": 10.0},
         {"bar_time": "202501021500", "date": "20250102", "close": 10.5},
@@ -260,7 +260,7 @@ def _8h_klines(stock_id: str, *, start_date: str, end_date: str, term: str = "da
     ]
 
 
-def test_replay_8h_adjacent_bars_merge_when_axis_present() -> None:
+def test_replay_1h_adjacent_bars_merge_when_axis_present() -> None:
     rows = [
         _row(
             investment_id="1",
@@ -280,14 +280,14 @@ def test_replay_8h_adjacent_bars_merge_when_axis_present() -> None:
     out, _ = PriceFactorJobExecutor._replay_entity_investments(
         rows,
         entity_id="600000.SH",
-        settings=_8h_settings(1),
-        load_klines=_8h_klines,
+        settings=_1h_settings(1),
+        load_klines=_1h_klines,
     )
     assert [r.opportunity_id for r in out] == ["1"]
     assert out[0].holding_days == 3
 
 
-def test_replay_8h_without_axis_keeps_both_as_unknown_gap() -> None:
+def test_replay_1h_without_axis_keeps_both_as_unknown_gap() -> None:
     """无 K 线轴时 12 位戳不算日历差 → gap 未知 → 默认开新段。"""
     rows = [
         _row(
@@ -304,7 +304,7 @@ def test_replay_8h_without_axis_keeps_both_as_unknown_gap() -> None:
         ),
     ]
     out, _ = PriceFactorJobExecutor._replay_entity_investments(
-        rows, entity_id="600000.SH", settings=_8h_settings(1), load_klines=lambda *a, **k: []
+        rows, entity_id="600000.SH", settings=_1h_settings(1), load_klines=lambda *a, **k: []
     )
     assert [r.opportunity_id for r in out] == ["1", "2"]
 

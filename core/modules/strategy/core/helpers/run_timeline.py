@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from core.modules.backtest_engine.contracts import Timeline
 
-# Wave：先认日线与 lab 8h；其它 interval 随后扩
-_KNOWN_BAR_INTERVALS = frozenset({"1d", "d", "day", "daily", "8h"})
+# ``Nm`` / ``Nh`` / ``Nd``（正整数）；``daily`` 等别名归一为 ``1d``
+_INTERVAL_SHAPE = re.compile(r"^(\d+)(m|h|d)$", re.IGNORECASE)
 
 
 def normalize_bar_interval(raw: Any) -> str:
@@ -18,7 +19,12 @@ def normalize_bar_interval(raw: Any) -> str:
 
 
 def is_known_bar_interval(interval: str) -> bool:
-    return normalize_bar_interval(interval) in _KNOWN_BAR_INTERVALS
+    """形态合法即可：正整数 + m|h|d。轴能否生成取决于 market_rules session。"""
+    t = normalize_bar_interval(interval)
+    m = _INTERVAL_SHAPE.match(t)
+    if not m:
+        return False
+    return int(m.group(1)) > 0
 
 
 def resolve_run_timeline(

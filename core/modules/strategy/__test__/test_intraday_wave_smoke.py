@@ -1,4 +1,4 @@
-"""日线回归 + 8h smoke：轴 / 切窗 / AsOf / FillMatcher 串起来。"""
+"""日线回归 + 1h 演示契约 smoke：轴 / 切窗 / AsOf / FillMatcher 串起来。"""
 
 from __future__ import annotations
 
@@ -65,30 +65,33 @@ def test_daily_regression_window_asof_fill() -> None:
     assert kline_data_key("daily") == DATA_KEY.STOCK_KLINE_DAILY
 
 
-def test_eight_hour_smoke_axis_slice_asof_contract() -> None:
+def test_one_hour_demo_axis_slice_asof_contract() -> None:
     MarketRules.mount("china_a_stock")
     open_days = ["20250102", "20250103", "20250106"]
     sess = MarketRules.current().session()
-    points = expand_session_bar_times(open_days, sess, "8h")
-    assert len(points) == 6
-    assert all(len(p) == 12 for p in points)
+    hourly = expand_session_bar_times(open_days, sess, "1h")
+    assert len(hourly) > 6
+    assert all(len(p) == 12 for p in hourly)
 
+    # 切窗按开市日：用 session 粗粒度 2 根/日轴验证 planner（不绑死 1h 根数）
+    dual = expand_session_bar_times(open_days, sess, "8h")
+    assert len(dual) == 6
     tl = Timeline.from_points(
-        points,
+        dual,
         start=open_days[0],
         end=open_days[-1],
         kind="clock",
-        meta={"bar_interval": "8h", "open_date_count": len(open_days)},
+        meta={"bar_interval": "1h", "open_date_count": len(open_days)},
     )
     assert tl.kind == "clock"
     assert trade_date_of(tl.points[0]) == "20250102"
-
-    # 片宽按开市日：2 日 → 前 4 tick；余 1 日 → 2 tick
     windows = SliceOrchestrator.split_windows(list(tl.points), 2)
     assert windows == [(0, 3), (4, 5)]
 
-    key = DATA_KEY.STOCK_KLINE_8H
-    assert kline_data_key("8h") == key
+    key = DATA_KEY.STOCK_KLINE_1H
+    assert kline_data_key("1h") == key
+    with pytest.raises(ValueError, match="未知内置 K 线 term"):
+        kline_data_key("5m")
     ContractIssuer._discovered = False
     ContractIssuer._declarations_cache = {}
     issued = ContractIssuer.issue(key, entity_ids=["600000.SH"], fill_in_data=False)

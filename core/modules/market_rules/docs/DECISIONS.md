@@ -2,6 +2,8 @@
 
 **模块：** `modules.market_rules` · **版本：** `0.1.0`
 
+**最低支持核心版本：** `>=0.5.0`
+
 ## DEC-01 取代 market_profile 并改名
 
 - **背景：** `market_profile` 与 TA「Market Profile」撞名；规则应用挂载式配置更合适。

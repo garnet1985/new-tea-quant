@@ -227,17 +227,6 @@ class JobBundleLoader:
                 )
         return entity_contracts
 
-    @staticmethod
-    def _is_intraday_data_key(data_key: str) -> bool:
-        key = str(data_key or "").strip().lower()
-        if not key:
-            return False
-        if key.endswith(".8h") or ".intraday" in key:
-            return True
-        # stock.kline.1m / 5m …（随后扩）
-        tail = key.rsplit(".", 1)[-1]
-        return bool(tail) and tail[-1] == "m" and tail[:-1].isdigit()
-
     @classmethod
     def _window_bounds_for_data_key(
         cls,
@@ -245,14 +234,19 @@ class JobBundleLoader:
         start: Any,
         end: Any,
     ) -> tuple:
-        """clock 窗下：亚日契约保留戳；日频契约投影到 ``YYYYMMDD``。"""
-        if cls._is_intraday_data_key(data_key):
-            return start, end
+        """clock 窗下：亚日契约保留戳；日历契约投影到 ``YYYYMMDD``。
+
+        轴类型读契约 ``base_time_field``，不靠 key 后缀。
+        """
+        from core.modules.strategy.core.helpers.kline_contract import (
+            is_calendar_kline_data_key,
+        )
         from core.modules.strategy.core.helpers.trade_date import trade_date_of
 
+        if not is_calendar_kline_data_key(str(data_key or "")):
+            return start, end
         s = trade_date_of(start) if start is not None else None
         e = trade_date_of(end) if end is not None else None
-        # 投影失败则原样（兼容已是日戳 / 空）
         return (s or start), (e or end)
 
     @classmethod

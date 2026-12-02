@@ -129,13 +129,12 @@ save_batch(data_by_entity, **params)  # 与 load_batch 对称
 
 - [x] `docs/DECISIONS.md`：DEC-07。  
 - [x] `docs/CONCEPTS.md` / `ARCHITECTURE.md` / `API.md` / `USER_GUIDE.md`。  
-- [ ] glossary 词条（可选精修）。  
-- [x] 根专题 TODO 状态。
+- [x] 根专题 TODO 状态。（可选 glossary / API 枚举测 → 见 [TODO.md](./TODO.md)）
 
 ### 5.5 测试
 
 - [x] 基类 save / validate 测 + row_validate + 回归绿。  
-- [ ] 公开 API 面是否枚举实例方法（可选；当前测 Facade）。  
+
 
 ---
 

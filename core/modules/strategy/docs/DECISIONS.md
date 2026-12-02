@@ -317,8 +317,12 @@ UI：失效 version 标「环境已更新 / 仅供查阅」——指 **这份产
 
 ## DEC-35：三旋钮 — bar_interval 建轴，base 读 bar
 
-**采用：** `simulation.execution.bar_interval`（默认 `1d`）经 `helpers.run_timeline.resolve_run_timeline` → `Timeline.from_session_bars`；enum/scanner/price 跑 BE 时传入 `timeline=`。`data.base.data_key` 只决定读哪路 K（如 `stock.kline.8h`），**不**推导推进轴。  
+**采用：** `simulation.execution.bar_interval`（默认 `1d`）经 `helpers.run_timeline.resolve_run_timeline` → `Timeline.from_session_bars`；enum/scanner/price 跑 BE 时传入 `timeline=`。`data.base.data_key` 只决定读哪路 K（演示如 `stock.kline.1h`，表可空），**不**推导推进轴。  
 **理由：** 同频是惯例但可错配（警告）；避免 base 偷时钟。
+
+**补（取数）：** 成交回放 / DM `default_load_bars` **只**按 `data.base.data_key` 发契约；禁止 `bar_interval` → 内置 `DATA_KEY` 反推（曾导致未知亚日静默落日 K）。`bar_interval` 校验改为形态 `Nm|Nh|Nd`（正整数），不再白名单锁死 `1h`。自定义周期：用户契约 + 同频 `data.base` + 合法 interval；系统仅保留演示 `stock.kline.1h`。
+
+**补（轴类型）：** 日历 vs 亚日窗界读契约 `meta.base_time_field`（`date` → 日历；`bar_time` → 亚日戳），**禁止**靠 key 后缀（`.daily` / `.1h`）猜测——`user.foo.daily` 仍可声明 `bar_time`。
 
 ---
 

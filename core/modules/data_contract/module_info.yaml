@@ -19,8 +19,8 @@ changelog:
       - 专用句柄实现迁入 issued.py（meta.issued_class）；userspace/agent 写回参数对齐
       - trade.calendar 空 market → MarketRules.resolve_calendar_market_id（本分支不升号）
       - 新增 stock.halt_periods 契约（sys_data_stock_halt_periods；本分支不升号）
-      - 新增 stock.kline.8h（sys_data_stock_intraday_klines / bar_time；本分支不升号）
-      - stock.kline.8h 出口贴 identity raw/hfq（adj_factor=1；本分支不升号）
+      - 亚日演示改为 stock.kline.1h（sys_data_stock_intraday_klines / bar_time；默认可空；本分支不升号）
+      - stock.kline.1h 出口贴 identity raw/hfq（adj_factor=1；本分支不升号）
   - version: "0.5.0"
     changes:
       - 流通写回：save/save_batch 与 load 对称；validate_payload；meta.schema/saver/base_time_field

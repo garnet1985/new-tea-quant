@@ -14,9 +14,6 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.valida
 )
 
 _KNOWN_MODES = frozenset({"entity_based", "slice_based"})
-# Wave：1d / 8h；其它 interval 随后扩（与 Timeline.from_session_bars 对齐）
-_KNOWN_BAR_INTERVALS = frozenset({"1d", "8h"})
-
 
 
 @dataclass(frozen=True)
@@ -70,7 +67,7 @@ class ExecutionSettings(SettingsBase):
 
     @property
     def bar_interval(self) -> str:
-        """推进轴粒度（``1d`` / ``8h``…）；与 ``data.base`` 解耦。"""
+        """推进轴粒度（``Nm|Nh|Nd``）；与 ``data.base`` 解耦。"""
         from core.modules.strategy.core.helpers.run_timeline import normalize_bar_interval
 
         return normalize_bar_interval(self.execution.get("bar_interval"))
@@ -160,13 +157,15 @@ class ExecutionSettings(SettingsBase):
             )
 
     def _validate_bar_interval(self, report: ValidationReport) -> None:
+        from core.modules.strategy.core.helpers.run_timeline import is_known_bar_interval
+
         interval = self.bar_interval
-        if interval not in _KNOWN_BAR_INTERVALS:
+        if not is_known_bar_interval(interval):
             SettingsBase.add_critical(
                 report,
                 "simulation.execution.bar_interval",
                 f"unsupported bar_interval {interval!r}",
-                suggested_fix=f"Use one of {sorted(_KNOWN_BAR_INTERVALS)}",
+                suggested_fix='Use shape Nm|Nh|Nd, e.g. "1d", "1h", "5m"',
             )
 
     @staticmethod

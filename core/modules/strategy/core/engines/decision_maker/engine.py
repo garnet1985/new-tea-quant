@@ -145,15 +145,15 @@ class DecisionEngine:
         self._name_lookup = name_lookup or _default_name
         if load_bars is None:
             from core.modules.strategy.core.helpers.kline_contract import (
-                kline_term_from_settings,
+                base_data_key_from_settings,
             )
 
-            term = kline_term_from_settings(settings)
+            data_key = base_data_key_from_settings(settings)
 
             def _bars_for_settings(
                 entity_id: str, as_of: str, limit: int
             ) -> List[Dict[str, Any]]:
-                return default_load_bars(entity_id, as_of, limit, term=term)
+                return default_load_bars(entity_id, as_of, limit, data_key=data_key)
 
             self._load_bars = _bars_for_settings
         else:

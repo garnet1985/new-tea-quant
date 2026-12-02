@@ -1,4 +1,4 @@
-"""resolve_run_timeline：1d / 8h。"""
+"""resolve_run_timeline：1d / 形态合法的 Nm|Nh。"""
 
 from __future__ import annotations
 
@@ -23,12 +23,16 @@ def _reset_mr():
 
 def test_normalize_bar_interval() -> None:
     assert normalize_bar_interval("daily") == "1d"
-    assert normalize_bar_interval("8h") == "8h"
+    assert normalize_bar_interval("1h") == "1h"
+    assert is_known_bar_interval("1h")
     assert is_known_bar_interval("8h")
-    assert not is_known_bar_interval("1m")
+    assert is_known_bar_interval("1m")
+    assert is_known_bar_interval("5m")
+    assert not is_known_bar_interval("hourly")
+    assert not is_known_bar_interval("0h")
 
 
-def test_resolve_1d_and_8h(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resolve_1d_and_1h(monkeypatch: pytest.MonkeyPatch) -> None:
     MarketRules.mount("china_a_stock")
 
     class _Cal:
@@ -55,8 +59,9 @@ def test_resolve_1d_and_8h(monkeypatch: pytest.MonkeyPatch) -> None:
     assert d.kind == "calendar"
     assert list(d.points) == ["20250102", "20250103"]
 
-    c = resolve_run_timeline("20250102", "20250103", bar_interval="8h")
+    c = resolve_run_timeline("20250102", "20250103", bar_interval="1h")
     assert c.kind == "clock"
-    assert c.meta.get("bar_interval") == "8h"
-    assert len(c.points) == 4
-    assert c.points[0] == "202501020930"
+    assert c.meta.get("bar_interval") == "1h"
+    assert len(c.points) > 4
+    assert all(len(p) == 12 for p in c.points)
+    assert c.points[0].startswith("20250102")

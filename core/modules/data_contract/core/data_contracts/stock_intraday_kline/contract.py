@@ -1,6 +1,6 @@
 """Stock intraday K-line Contract — ``sys_data_stock_intraday_klines``。
 
-表内存未复权 OHLC；出口贴 identity ``raw`` / ``hfq``（``adj_factor=1``），
+演示默认 ``term=1h``；表可为空。出口贴 identity ``raw`` / ``hfq``（``adj_factor=1``），
 与日 K 同行形，供 SafeBarValue / price 层统一取价。
 """
 
@@ -15,6 +15,8 @@ from core.modules.data_contract.core.data_contracts._kline_qfq_io import (
 )
 from core.modules.data_contract.core.data_contracts._table_io import system_table
 from core.modules.data_manager.base_tables import BaseTableNames
+
+_DEFAULT_TERM = "1h"
 
 
 def _norm_bar_bound(value: Any, *, end: bool = False) -> str:
@@ -39,7 +41,7 @@ def _attach_identity_adj(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 class StockIntradayKlineContract(BaseContract):
-    """亚日 K 线（lab / 8h 等）；params 含 entity_id，可选 start/end/term。"""
+    """亚日 K 线演示（默认 1h）；params 含 entity_id，可选 start/end/term。"""
 
     @staticmethod
     def _model() -> Any:
@@ -73,8 +75,8 @@ class StockIntradayKlineContract(BaseContract):
             or params.get("id")
         )
         if entity_id is None or not str(entity_id).strip():
-            raise ValueError("加载 stock.kline.8h 失败：缺少 entity_id")
-        term = str(params.get("term") or "8h").strip() or "8h"
+            raise ValueError("加载 stock.kline.1h 失败：缺少 entity_id")
+        term = str(params.get("term") or _DEFAULT_TERM).strip() or _DEFAULT_TERM
         start = _norm_bar_bound(params.get("start"), end=False) or None
         end = _norm_bar_bound(params.get("end"), end=True) or None
         return self._load_range(
@@ -89,7 +91,7 @@ class StockIntradayKlineContract(BaseContract):
         ids = [str(x).strip() for x in entity_ids if str(x).strip()]
         if not ids:
             return {}
-        term = str(params.get("term") or "8h").strip() or "8h"
+        term = str(params.get("term") or _DEFAULT_TERM).strip() or _DEFAULT_TERM
         start = _norm_bar_bound(params.get("start"), end=False) or None
         end = _norm_bar_bound(params.get("end"), end=True) or None
         out: Dict[str, List[Dict[str, Any]]] = {}

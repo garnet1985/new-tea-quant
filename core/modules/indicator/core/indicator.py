@@ -319,11 +319,6 @@ class Indicator:
     # =========================================================================
     
     @classmethod
-    def warmup(cls) -> None:
-        """预加载 pandas-ta-classic（每个进程调用一次即可，重复调用无副作用）。"""
-        cls._init_ta()
-
-    @classmethod
     def compute(
         cls,
         indicator_name: str,
@@ -747,27 +742,3 @@ class Indicator:
             return None
         return sorted(str(name) for name in _INDICATOR_TO_CATEGORY if name)
 
-    @classmethod
-    def get_indicator_help(cls, indicator_name: str) -> str:
-        """
-        获取指标的帮助信息
-        
-        Args:
-            indicator_name: 指标名称
-        
-        Returns:
-            str: 帮助文档
-        """
-        if cls._ta is None:
-            cls._init_ta()
-
-        name = str(indicator_name or "").strip()
-        if not name:
-            return "指标不存在: "
-        try:
-            indicator_func = getattr(cls._ta, name)
-        except (AttributeError, ImportError, ModuleNotFoundError):
-            return f"指标不存在: {name}"
-        if not callable(indicator_func):
-            return f"指标不存在: {name}"
-        return indicator_func.__doc__ or "无文档"

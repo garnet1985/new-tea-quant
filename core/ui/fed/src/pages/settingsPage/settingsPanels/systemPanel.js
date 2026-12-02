@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Dialog,
   Heading,
@@ -18,11 +18,19 @@ import {
   installMlExtras,
   resetSetupStatus,
 } from '../../../api/setupApi';
+import { probeAppUpdate, startAppUpdate } from '../../../api/updateApi';
 import { useFakeProgress } from 'service/progress/useFakeProgress';
 import { subscribePipelineSnapshot } from 'service/jobPipelineBus';
 
 export function SettingsSystemPanel() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [updateProbe, setUpdateProbe] = useState(null);
+  const [updateProbeError, setUpdateProbeError] = useState('');
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
+  const [updateStarting, setUpdateStarting] = useState(false);
+  const [updateStartError, setUpdateStartError] = useState('');
   const [mlStatus, setMlStatus] = useState(null);
   const [mlLoadError, setMlLoadError] = useState('');
   const [mlOk, setMlOk] = useState('');
@@ -189,8 +197,119 @@ export function SettingsSystemPanel() {
     || '数据包中的表会被清空后重写，可能覆盖已有行情。';
   const confirmActionLabel = importPlan?.confirmActionLabel || '开始导入';
 
+  const handleCheckUpdate = async () => {
+    setUpdateChecking(true);
+    setUpdateProbeError('');
+    try {
+      const probe = await probeAppUpdate();
+      setUpdateProbe(probe);
+      if (!probe?.ok && !probe?.update_available) {
+        setUpdateProbeError(probe?.detail || '检查更新失败');
+      }
+    } catch (err) {
+      setUpdateProbe(null);
+      setUpdateProbeError(err?.message || '检查更新失败');
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const handleConfirmUpdate = async () => {
+    setUpdateStarting(true);
+    setUpdateStartError('');
+    try {
+      await startAppUpdate({
+        session: {
+          route: `${location.pathname}${location.search || ''}`,
+          target_version: updateProbe?.remote_version || '',
+        },
+      });
+      setUpdateConfirmOpen(false);
+      navigate('/update');
+    } catch (err) {
+      setUpdateStartError(err?.message || '无法开始升级');
+    } finally {
+      setUpdateStarting(false);
+    }
+  };
+
   return (
     <Section className="settings-system" gap="lg">
+      <Section className="settings-system__update" gap="md">
+        <Heading level="h3" gap="none">检查更新</Heading>
+        <p className="ntq-muted">
+          查看官网是否有新版本。开始更新会中断正在运行的任务，并进入专用更新进度页。
+        </p>
+        {updateProbeError ? <Message status="error">{updateProbeError}</Message> : null}
+        {updateProbe?.update_available ? (
+          <Message status="info">
+            发现新版本
+            {' '}
+            {updateProbe.remote_version || ''}
+            （当前
+            {' '}
+            {updateProbe.local_version || '未知'}
+            ）
+          </Message>
+        ) : null}
+        {updateProbe && updateProbe.ok && !updateProbe.update_available ? (
+          <Message status="success">已是最新版本（{updateProbe.local_version || '当前'}）</Message>
+        ) : null}
+        <div className="settings-system__actions">
+          <Button
+            variant="ghost"
+            disabled={updateChecking || importBusy}
+            onClick={handleCheckUpdate}
+          >
+            {updateChecking ? '正在检查…' : '检查更新'}
+          </Button>
+          {updateProbe?.update_available ? (
+            <Button
+              variant="primary"
+              disabled={importBusy || updateStarting}
+              onClick={() => {
+                setUpdateStartError('');
+                setUpdateConfirmOpen(true);
+              }}
+            >
+              更新到
+              {' '}
+              {updateProbe.remote_version || '新版本'}
+            </Button>
+          ) : null}
+        </div>
+        <Dialog
+          open={updateConfirmOpen}
+          onClose={() => !updateStarting && setUpdateConfirmOpen(false)}
+          title={updateProbe?.remote_version ? `更新到 ${updateProbe.remote_version}？` : '开始更新？'}
+          size="md"
+          actions={(
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => setUpdateConfirmOpen(false)}
+                disabled={updateStarting}
+              >
+                取消
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleConfirmUpdate}
+                disabled={updateStarting}
+              >
+                {updateStarting ? '正在开始…' : '确认更新'}
+              </Button>
+            </>
+          )}
+        >
+          <div className="settings-system__dialog-body">
+            <p>开始更新后，正在运行的任务（回测、作业、连接等）将被中断。</p>
+            <p className="ntq-muted">请确认已保存需要保留的工作，再继续。</p>
+            {updateStartError ? <Message status="error">{updateStartError}</Message> : null}
+          </div>
+        </Dialog>
+      </Section>
+
       <Section className="settings-system__reinstall" gap="md">
         <Heading level="h3" gap="none">重新安装</Heading>
         <p className="ntq-muted">

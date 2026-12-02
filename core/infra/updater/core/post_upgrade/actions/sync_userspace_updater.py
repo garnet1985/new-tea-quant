@@ -12,10 +12,20 @@ from core.infra.updater.core.post_upgrade.registry import PostUpgradeRegistry
     description="将 core/infra/updater/core/orchestrator 同步到 userspace/system/updater",
 )
 def sync_userspace_updater(repo_root: Path, context: dict) -> None:
+    """
+    写入目标：``repo_root`` 优先。
+
+    仅当 ``repo_root`` 就是当前 ProjectContext 项目根时，才用
+    ``get_updater_directory()``（覆盖外置 userspace）；异根（单测 / 沙盒）
+    一律写 ``<repo_root>/userspace/system/updater``，避免污染真实仓库。
+    """
+    root = repo_root.resolve()
+    dest = root / "userspace" / "system" / "updater"
     try:
         from core.infra.project_context import ProjectContext
 
-        dest = ProjectContext.path.get_updater_directory()
+        if ProjectContext.path.get_project_root().resolve() == root:
+            dest = ProjectContext.path.get_updater_directory().resolve()
     except Exception:
-        dest = repo_root.resolve() / "userspace" / "system" / "updater"
+        pass
     sync_orchestrator(dest)

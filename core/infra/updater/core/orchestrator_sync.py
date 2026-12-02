@@ -10,13 +10,18 @@ from pathlib import Path
 from typing import List, Sequence
 
 ORCHESTRATOR_SRC = Path(__file__).resolve().parent / "orchestrator"
-RUNTIME_FILES: Sequence[str] = (
-    "pipeline.py",
-    "helper.py",
-    "run_apply.py",
-    "upgrade_entry.py",
-    "README.md",
-)
+
+
+def _runtime_files() -> Sequence[str]:
+    # 与 orchestrator/runtime_manifest.py 共用，避免 handoff / sync 清单漂移
+    from core.infra.updater.core.orchestrator.runtime_manifest import (
+        ORCHESTRATOR_RUNTIME_FILES,
+    )
+
+    return ORCHESTRATOR_RUNTIME_FILES
+
+
+RUNTIME_FILES: Sequence[str] = _runtime_files()
 
 
 def sync_orchestrator(dest: Path) -> List[str]:

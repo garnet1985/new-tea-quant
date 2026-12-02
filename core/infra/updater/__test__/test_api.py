@@ -33,6 +33,7 @@ class TestUpdateApi(unittest.TestCase):
         self.assertTrue(hasattr(Updater, "data_scripts"))
         self.assertTrue(hasattr(Updater, "post_upgrade"))
         self.assertTrue(hasattr(Updater, "runtime"))
+        self.assertTrue(hasattr(Updater, "ux"))
         self.assertTrue(hasattr(Updater, "types"))
 
     def test_data_scripts_methods(self):

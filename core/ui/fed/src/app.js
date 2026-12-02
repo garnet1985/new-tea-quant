@@ -21,7 +21,9 @@ import SeriesRelationListPage, {
 } from './pages/seriesRelationPage';
 import PostProcessPage from './pages/postProcessPage';
 import SettingsPage from './pages/settingsPage';
+import UpdatePage from './pages/updatePage';
 import WhatWeWillTrackPage from './pages/whatWeWillTrackPage';
+import UpdateCompletion from 'containers/updateCompletion';
 import {
   UiPrototypeCatalogShell,
   UiPrototypeCategoryPage,
@@ -40,12 +42,15 @@ function App() {
             path="/setup"
             element={<SetupPage />}
           />
+          <Route path="/update" element={<UpdatePage />} />
           <Route path="/what-we-will-track" element={<WhatWeWillTrackPage />} />
           <Route
             element={(
               <SetupGuard>
                 <FeedbackPromptGuard>
-                  <AppShell />
+                  <UpdateCompletion>
+                    <AppShell />
+                  </UpdateCompletion>
                 </FeedbackPromptGuard>
               </SetupGuard>
             )}

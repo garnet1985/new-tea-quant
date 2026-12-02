@@ -1,0 +1,40 @@
+.ntq-update-page {
+  min-height: 60vh;
+  padding: 2rem 0 3rem;
+}
+
+.ntq-update-page__inner {
+  max-width: 36rem;
+}
+
+.ntq-update-page__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ntq-update-page__stage {
+  margin: 0;
+}
+
+.ntq-update-page__phases {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ntq-update-page__phase {
+  color: var(--ntq-muted, #6b7280);
+}
+
+.ntq-update-page__phase--active {
+  color: inherit;
+  font-weight: 600;
+}
+
+.ntq-update-page__phase--done {
+  color: inherit;
+  opacity: 0.85;
+}

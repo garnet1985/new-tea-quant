@@ -1,5 +1,5 @@
 name: infra.updater
-version: 0.1.1
+version: 0.1.2
 compatible_core_versions: ">=0.5.0"
 package: core.infra
 description: "应用升级：编排源码、数据迁移脚本注册表、post-upgrade 收尾、同步 userspace updater。"
@@ -9,6 +9,12 @@ site_display_title: "自动升级 - Updater 模块"
 dependencies:
   - infra.utils
 changelog:
+  - version: "0.1.2"
+    changes:
+      - P0：官网发版探测（含 min_upgrade_from）+ zip 下载主路径
+      - P0：停服后 updater 备份/覆盖/re-exec handoff；upgrade marker 续跑与回滚
+      - P1：语意 upgrade_plans（Fast 排队 / Slow coalesce）+ 幂等日志；挂接镜像后流水线
+      - P2：Updater.ux + progress_ui 阶段；BFF/FED 探测、确认、进度页与 session 恢复
   - version: "0.1.1"
     changes:
       - ARCHITECTURE 补全职责边界、模块结构图与 Mermaid；DECISIONS 增加 DEC-02（预生产 / 后续重做范围）

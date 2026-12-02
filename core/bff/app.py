@@ -10,6 +10,7 @@ from .APIs.platform import (
     health_api_bp,
     runtime_api_bp,
     setup_api_bp,
+    update_api_bp,
     settings_api_bp,
     ai_api_bp,
     agent_api_bp,
@@ -52,6 +53,7 @@ def create_app():
 
     app.register_blueprint(health_api_bp, url_prefix="/api")
     app.register_blueprint(setup_api_bp, url_prefix="/api")
+    app.register_blueprint(update_api_bp, url_prefix="/api")
     app.register_blueprint(strategy_api_bp, url_prefix="/api")
     app.register_blueprint(settings_api_bp, url_prefix="/api")
     app.register_blueprint(runtime_api_bp, url_prefix="/api")

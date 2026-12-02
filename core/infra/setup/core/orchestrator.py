@@ -815,7 +815,13 @@ def _shutdown_ui_stack_procs(
 def _ui_entry_path() -> str:
     from core.infra.setup.core.shared.license_acceptance import entry_path
 
-    return entry_path()
+    fallback = entry_path()
+    try:
+        from core.infra.updater import Updater
+
+        return Updater.ux.preferred_ui_entry_path(fallback=fallback)
+    except Exception:
+        return fallback
 
 
 def _wait_any_child(*procs: subprocess.Popen | None) -> int:

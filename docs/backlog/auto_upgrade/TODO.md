@@ -2,6 +2,8 @@
 
 **主线（P0–P2）已完成。** 设计见 [`core/infra/updater/docs/notes/auto_upgrade_design.md`](../../../core/infra/updater/docs/notes/auto_upgrade_design.md)；决策见 [`DECISIONS.md`](../../../core/infra/updater/docs/DECISIONS.md) DEC-03～06。
 
+**自动升级地板：** `min_upgrade_from = 0.6.1`（本地须 ≥ 0.6.1）；从 **0.6.2** 起可用官网探测自动升。更旧安装需人工中间版或重装。
+
 | 阶段 | 能力 |
 |------|------|
 | **P0** | 官网探测 + zip + handoff（marker / 备份回滚 / re-exec） |

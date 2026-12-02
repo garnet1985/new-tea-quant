@@ -29,14 +29,14 @@ def test_parse_release_probe_accepts_zip_alias():
     sr = _load("site_release", "site_release.py")
     probe = sr.parse_release_probe(
         {
-            "version": "0.6.1",
-            "min_upgrade_from": "0.5.0",
+            "version": "0.6.2",
+            "min_upgrade_from": "0.6.1",
             "zip": "https://example.test/ntq.zip",
             "sha256": "abc",
         }
     )
-    assert probe.version == "0.6.1"
-    assert probe.min_upgrade_from == "0.5.0"
+    assert probe.version == "0.6.2"
+    assert probe.min_upgrade_from == "0.6.1"
     assert probe.zip_url == "https://example.test/ntq.zip"
     assert probe.sha256 == "abc"
 
@@ -45,16 +45,16 @@ def test_parse_release_probe_requires_min_upgrade_from():
     sr = _load("site_release", "site_release.py")
     with pytest.raises(sr.ReleaseProbeError):
         sr.parse_release_probe(
-            {"version": "0.6.1", "zip_url": "https://example.test/ntq.zip"}
+            {"version": "0.6.2", "zip_url": "https://example.test/ntq.zip"}
         )
 
 
 def test_assert_min_upgrade_from_rejects_too_old():
     sr = _load("site_release", "site_release.py")
     with pytest.raises(sr.MinUpgradeFromError):
-        sr.assert_local_meets_min_upgrade_from("0.4.9", "0.5.0")
-    sr.assert_local_meets_min_upgrade_from("0.5.0", "0.5.0")
-    sr.assert_local_meets_min_upgrade_from("0.6.0", "0.5.0")
+        sr.assert_local_meets_min_upgrade_from("0.6.0", "0.6.1")
+    sr.assert_local_meets_min_upgrade_from("0.6.1", "0.6.1")
+    sr.assert_local_meets_min_upgrade_from("0.6.2", "0.6.1")
 
 
 def test_fetch_release_probe_from_fixture(tmp_path: Path, monkeypatch):

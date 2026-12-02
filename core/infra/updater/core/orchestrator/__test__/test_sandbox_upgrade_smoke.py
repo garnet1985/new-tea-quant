@@ -1,4 +1,4 @@
-"""隔离沙盒：假版本包 0.6.1 / 0.6.2，单级与跳级冒烟。
+"""隔离沙盒：假版本包 0.6.1+，单级 / 跳级 / 低于地板拒绝。
 
 不碰真实工作树的 core/；依赖环境变量 SKIP_* 跳过 DB/依赖/re-exec。
 比手工临时目录更稳：可重复、可进 CI。
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.force_run
 def _system_json(version: str) -> dict:
     return {
         "version": version,
-        "min_upgrade_from": "0.5.0",
+        "min_upgrade_from": "0.6.1",
         "update_plan": {
             "managed_scope": ["core"],
             "update_ignored_paths": ["userspace"],
@@ -173,7 +173,7 @@ def test_single_step_0_6_1_to_0_6_2(tmp_path: Path):
         probe,
         {
             "version": "0.6.2",
-            "min_upgrade_from": "0.5.0",
+            "min_upgrade_from": "0.6.1",
             "zip_url": f"file://{zip_062.resolve()}",
         },
     )
@@ -200,43 +200,84 @@ def test_single_step_0_6_1_to_0_6_2(tmp_path: Path):
     assert "sandbox_mid" not in settings
 
 
-def test_skip_level_0_6_0_to_0_6_2(tmp_path: Path):
-    """跳级 0.6.0 → 0.6.2：0.6.1+0.6.2 Fast 都跑，终态 sandbox_new。"""
+PLAN_063 = """\
+id: "0.6.3__sandbox_rename"
+to_version: "0.6.3"
+fast:
+  - op: settings_key_rename
+    from: "sandbox_mid"
+    to: "sandbox_new"
+slow: []
+"""
+
+
+def test_reject_below_min_upgrade_from(tmp_path: Path):
+    """低于地板 0.6.1 的安装不可自动升。"""
     root = tmp_path / "sandbox"
     pkgs = root / "pkgs"
-    _build_package(
-        pkgs,
-        version="0.6.2",
-        plans={
-            "0.6.1__sandbox_rename.yaml": PLAN_061,
-            "0.6.2__sandbox_rename.yaml": PLAN_062,
-        },
-    )
+    _build_package(pkgs, version="0.6.2")
     zip_062 = _zip_package(pkgs, "0.6.2", root / "cache" / "ntq-0.6.2.zip")
     probe = root / "cache" / "probe.json"
     _write_json(
         probe,
         {
             "version": "0.6.2",
-            "min_upgrade_from": "0.5.0",
+            "min_upgrade_from": "0.6.1",
             "zip_url": f"file://{zip_062.resolve()}",
         },
     )
-
     install = root / "install_060"
     _seed_install(
         install,
         version="0.6.0",
         settings_body='settings = {"sandbox_old": 1}\n',
     )
-
     proc = _run_upgrade(install, probe=probe, zip_path=zip_062)
+    assert proc.returncode != 0
+    assert json.loads((install / "core" / "system.json").read_text(encoding="utf-8"))[
+        "version"
+    ] == "0.6.0"
+
+
+def test_skip_level_0_6_1_to_0_6_3(tmp_path: Path):
+    """跳级 0.6.1 → 0.6.3：0.6.2+0.6.3 Fast 都跑，终态 sandbox_new。"""
+    root = tmp_path / "sandbox"
+    pkgs = root / "pkgs"
+    _build_package(
+        pkgs,
+        version="0.6.3",
+        plans={
+            "0.6.2__sandbox_rename.yaml": PLAN_062.replace(
+                'from: "sandbox_mid"', 'from: "sandbox_old"'
+            ).replace('to: "sandbox_new"', 'to: "sandbox_mid"'),
+            "0.6.3__sandbox_rename.yaml": PLAN_063,
+        },
+    )
+    zip_063 = _zip_package(pkgs, "0.6.3", root / "cache" / "ntq-0.6.3.zip")
+    probe = root / "cache" / "probe.json"
+    _write_json(
+        probe,
+        {
+            "version": "0.6.3",
+            "min_upgrade_from": "0.6.1",
+            "zip_url": f"file://{zip_063.resolve()}",
+        },
+    )
+
+    install = root / "install_061"
+    _seed_install(
+        install,
+        version="0.6.1",
+        settings_body='settings = {"sandbox_old": 1}\n',
+    )
+
+    proc = _run_upgrade(install, probe=probe, zip_path=zip_063)
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
 
     ver = json.loads((install / "core" / "system.json").read_text(encoding="utf-8"))
-    assert ver["version"] == "0.6.2"
+    assert ver["version"] == "0.6.3"
     assert (install / "core" / "SANDBOX_MARKER.txt").read_text(encoding="utf-8").strip() == (
-        "package-0.6.2"
+        "package-0.6.3"
     )
     settings = (install / "userspace" / "strategies" / "sandbox_demo" / "settings.py").read_text(
         encoding="utf-8"

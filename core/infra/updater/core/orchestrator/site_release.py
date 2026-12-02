@@ -3,9 +3,9 @@
 探测响应 JSON（约定）::
 
     {
-      "version": "0.6.1",
-      "min_upgrade_from": "0.5.0",
-      "zip_url": "https://www.new-tea.cn/.../ntq-0.6.1.zip",
+      "version": "0.6.2",
+      "min_upgrade_from": "0.6.1",
+      "zip_url": "https://www.new-tea.cn/.../ntq-0.6.2.zip",
       "sha256": "可选"
     }
 

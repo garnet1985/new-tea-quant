@@ -1,10 +1,10 @@
 # 自动升级：设计初衷与方案选择
 
-**状态：** 已讨论定稿（实施清单见仓库 [`docs/backlog/auto_upgrade/TODO.md`](../../../../../docs/backlog/auto_upgrade/TODO.md)）  
-**正式拍板摘要：** 写入同模块 [`../DECISIONS.md`](../DECISIONS.md) DEC-03 起  
+**状态：** P0–P2 已实施；推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../../../docs/backlog/auto_upgrade/TODO.md)  
+**正式拍板摘要：** [`../DECISIONS.md`](../DECISIONS.md) DEC-03 起  
 **相关：** [`../ARCHITECTURE.md`](../ARCHITECTURE.md)、[`../../core/orchestrator/README.md`](../../core/orchestrator/README.md)
 
-本文只记「为什么、选了什么、故意不选什么」。具体工程拆步见 backlog TODO，不在此重复成任务列表。
+本文只记「为什么、选了什么、故意不选什么」，不是任务列表。
 
 **分期能力边界（勿混淆）：**
 
@@ -12,9 +12,9 @@
 |------|------|
 | **P0** | 官网探测 + 下载 + handoff + 镜像骨架；**同契约 / 无破坏性 userspace 变更**时可自动升完并启动 |
 | **P1** | 语意 plan + 双车道；**跨破坏性版本**（settings/hooks/补数）才算主矛盾收口 |
-| **P2** | 产品 UX（探测 / 确认 / 进度页 / session）；不挡 P0–P1 |
+| **P2** | 产品 UX（探测 / 确认 / 进度页 / session） |
 
-P0 做完 ≠「任意跨版本自动升级已可用」。
+P0 alone ≠「任意跨版本自动升级已可用」——跨破坏性变更依赖发版写入的 `upgrade_plans/`。
 
 ---
 
@@ -27,7 +27,7 @@ P0 做完 ≠「任意跨版本自动升级已可用」。
 3. 把库表与 userspace 里依赖 core 契约的配置/代码，调整到新版本可运行的状态；
 4. 再启动应用。
 
-已有能力（0.3.1 起）：`userspace/system/updater` 编排、`managed_scope` 镜像、CLI `u`、DB diff 骨架。缺口主要在：**官网分发主路径**、**updater 自举顺序**、**跨版本时 userspace/DB 怎么变**、以及（后置）UI。
+已落地：官网分发、updater handoff、语意 plan、产品 UX；编排仍在 `userspace/system/updater`，镜像 / DB migrate / plan 顺序见 §2。
 
 约束（与仓库 0.x 纪律一致）：
 
@@ -63,7 +63,7 @@ P0 做完 ≠「任意跨版本自动升级已可用」。
 | updater 世代 | 停服后备份 → 覆盖 → re-exec → 再镜像 | 升级算法会变；且覆盖失败可回滚 |
 | 续跑 | staging / update 目录下 **marker**（或 install-state 字段） | 新进程识别「升级中途」，不重新下载 |
 | 迁移时机 | **对用户开放业务 UI 之前**跑完 plan | 避免半新 core 对外服务；升级进度面例外见 §10 |
-| UX / session 恢复 | P2；契约见 §10 | 不挡 P0–P1 编排 |
+| UX / session 恢复 | 契约见 §10 | 进度面 ≠ 业务面 |
 
 ### 2.1 Handoff：备份、回滚、续跑
 
@@ -204,6 +204,7 @@ Coalesce 成立当且仅当该步骤是**幂等的终态重算**（例如：按�
 | 2026-12-02 | 明确不做 Fast 键操作 fold；合并仅 Slow 终态（renew 等）与流水线级依赖重装 |
 | 2026-12-02 | Review 修补：Slow op_id 带目标版本；plan_ids 待 Slow 成功再写；settings 保后缀+备份+非字面量失败；sha256/包版本校验；upgrade.lock；runtime_manifest SSOT；run_apply 注入 PYTHONPATH |
 | 2026-12-02 | Review2：sync_userspace 以 repo_root 优先；SKIP_SLOW 不标含 Slow 的 plan；Windows re-exec 前释锁；FORCE_* 跳过包版本校验；settings 走外置 userspace + 非字面量跳过不连坐 |
+| 2026-12-02 | Review3：lock.release 幂等；POSIX 不预释锁；状态改为已实施 |
 
 ---
 

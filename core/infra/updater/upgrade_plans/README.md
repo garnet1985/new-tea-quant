@@ -52,4 +52,4 @@ slow:
 - 未知 `op` → 升级失败（不静默跳过）
 - 要求具备「跳级 coalesce 后的 key 集合 ≡ 逐级」对比测试（见 `test_upgrade_plan.py`）
 
-详见 `docs/notes/auto_upgrade_design.md` 与 backlog `auto_upgrade/TODO.md`。
+详见 [`docs/notes/auto_upgrade_design.md`](../docs/notes/auto_upgrade_design.md)；推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../docs/backlog/auto_upgrade/TODO.md)。

@@ -123,7 +123,8 @@
 
 ### updater
 
-- 未正式启用；重设计时再清 `core/orchestrator` 等。待产品排期。
+- 自动升级主线（P0–P2）已落地；剩余推迟项见 [`../auto_upgrade/TODO.md`](../auto_upgrade/TODO.md)。
+- 择机：Slow renew 子进程化、orchestrator 文档再瘦、cleanup review 按文件夹扫一遍。
 
 ---
 

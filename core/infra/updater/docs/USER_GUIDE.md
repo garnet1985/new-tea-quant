@@ -21,24 +21,23 @@ NTQ 升级流程编排——原地升级：替换源码、跑数据库迁移、�
 
 ## 常见使用方式
 
-### 场景 1：CLI 触发升级
+### 场景 1：产品面触发
 
-1. 拿到新版本的 NTQ 源码（git pull 或解压新包）
-2. 在项目根跑 `python cli.py u`
-3. 系统会先把升级器拷到 userspace，再从那里执行替换源码、跑迁移、收尾
-4. 看到完成提示就可以正常启动了
+1. Header / 设置「检查更新」→ confirm（会中断运行中任务）
+2. 编排在 userspace updater 子进程跑；切换期短黑窗后进 `/update` 进度页
+3. 完成后回到原 session，并有完成提示
 
-### 场景 2：从 userspace 里的升级器启动
+### 场景 2：CLI 触发
 
-1. 直接跑 `python userspace/system/updater/run_apply.py`
-2. 效果等同 CLI，常用于脚本化部署
+1. 项目根跑 `python cli.py u`（或 `python userspace/system/updater/upgrade_entry.py`）
+2. 官网探测 → 下载 → handoff → 镜像 / 依赖 / DB / 语意 plan → 收尾
+3. 开发可用 `NTQ_UPDATE_LOCAL_ZIP` / `NTQ_UPDATE_FORCE_PROBE_JSON` / `NTQ_UPDATE_SKIP_REEXEC=1`
 
 ## 常见坑与注意事项
 
-- **升级中途断电：** 升级器会先拷贝到 userspace 再执行，避免执行到一半被替换掉；但断电仍可能让数据库迁移停在中间。重新跑一遍升级即可，迁移脚本是幂等的。
-- **不要在升级过程中启动 NTQ：** 替换源码期间启动会读到不一致的代码。等升级跑完再启动。
-- **版本探测：** CLI `u` 会请求官网 `/api/v1/ntq-release/latest`（含 `min_upgrade_from`）；开发可用 `NTQ_UPDATE_LOCAL_ZIP` / `NTQ_UPDATE_FORCE_PROBE_JSON`。
-- **跨版本变更：** 发版把 YAML 放进 `core/infra/updater/upgrade_plans/`（见该目录 README）；升级在镜像与 DB 迁移后执行 Fast/Slow。设计见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
+- **升级中途失败：** marker + 阶段幂等可续跑（`NTQ_UPDATE_CONTINUE=1`）；handoff 失败可回滚 updater 备份。勿手动清空 `staging/` 后再 resume。
+- **不要在升级过程中开业务 UI：** 进度面 ≠ 业务面；等 plan 成功后再干活。
+- **跨版本变更：** 发版把 YAML 放进 `core/infra/updater/upgrade_plans/`；设计见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
 
 ## 相关文档
 

@@ -50,6 +50,15 @@ ROAD MAPs
 
 ---
 
+目标：用户自我扩展（非 CMS）
+### later（考虑 0.8.0）
+- 官方 hooks 扩展点清单 + 跨类型发现/启用清单 + UI 固定槽位  
+  边界备忘：[`docs/backlog/user_extensibility/BOUNDARY.md`](docs/backlog/user_extensibility/BOUNDARY.md)
+
+---
+
+---
+
 目标：增加决策者模式
 ### releases (0.5.x) ✅ 已完成
 - 增加常用统计/金融/分析工具箱

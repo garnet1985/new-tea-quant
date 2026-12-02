@@ -97,7 +97,8 @@
 
 - `_strategy_key` / `_tag_key` 近重复；`tool_runner` 巨型 import map；`read_reports` 过大。  
 - 单测深导入 strategy.core；`conf/__init__` 再导出可缩。  
-- `read_url` / `web_search` User-Agent 与 module 版本漂移。
+- `read_url` / `web_search` User-Agent 与 module 版本漂移。  
+- 步数 / 防死循环后续（trace、重复工具停、无进展预算、设置项、软停可续）：见 [`../agent_worker_limits/TODO.md`](../agent_worker_limits/TODO.md)（默认硬顶已抬至 64）。
 
 ### machine_capacity · Windows `get_disk_type`
 

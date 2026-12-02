@@ -505,6 +505,8 @@ def _download_latest_version_package(ctx: UpgradeContext) -> None:
             zip_url, dest, helper.ZIP_DOWNLOAD_TIMEOUT_SEC
         )
         if ok:
+            if ctx.probe_sha256:
+                helper.verify_file_sha256(dest, ctx.probe_sha256)
             ctx.zip_path = dest
             return
         helper.pipeline_step_note(f"官网 zip 下载失败：{reason}")
@@ -571,6 +573,24 @@ def _load_update_plan(ctx: UpgradeContext) -> None:
     if ctx.staging_dir is None or not ctx.staging_dir.is_dir():
         raise RuntimeError("NTQ updater: staging_dir is missing before load_update_plan")
     ctx.update_plan = helper.load_update_plan_from_staging(ctx.staging_dir)
+    _assert_staging_version_matches_target(ctx)
+
+
+def _assert_staging_version_matches_target(ctx: UpgradeContext) -> None:
+    """解压后校验包内 version == 探测目标，防止 CDN 串包。"""
+    target = (ctx.target_version or "").strip()
+    if not target or ctx.staging_dir is None:
+        return
+    payload = helper.read_json_dict(ctx.staging_dir / helper.VERSION_FILE)
+    if not payload:
+        raise RuntimeError(
+            f"NTQ updater: staging 缺少 {helper.VERSION_FILE}，无法校验版本"
+        )
+    got = str(payload.get("version") or "").strip()
+    if got != target:
+        raise RuntimeError(
+            f"NTQ updater: 更新包版本 {got or '?'} 与目标 {target} 不一致（疑似串包）"
+        )
 
 
 def _snapshot_core_table_schemas_before_managed_scope(ctx: UpgradeContext) -> None:

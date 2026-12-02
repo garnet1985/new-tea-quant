@@ -172,11 +172,20 @@ def run_interactive_upgrade(
                 ctx.zip_path = Path(marker.zip_path)
             if marker.staging_dir:
                 ctx.staging_dir = Path(marker.staging_dir)
+        lock = None
+        try:
+            lock = helper.acquire_upgrade_lock(repo_root)
+        except helper.UpgradeBusyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         try:
             run_upgrade_pipeline(ctx)
         except Exception as exc:
             print(f"升级失败: {exc}", file=sys.stderr)
             return 1
+        finally:
+            if lock is not None:
+                lock.release()
         print("升级完成。")
         return 0
 
@@ -222,11 +231,20 @@ def run_interactive_upgrade(
         ctx.zip_url = probe.zip_url or None
         ctx.probe_min_upgrade_from = probe.min_upgrade_from
         ctx.probe_sha256 = probe.sha256
+    lock = None
+    try:
+        lock = helper.acquire_upgrade_lock(repo_root)
+    except helper.UpgradeBusyError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     try:
         run_upgrade_pipeline(ctx)
     except Exception as exc:
         print(f"升级失败: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if lock is not None:
+            lock.release()
 
     print(f"升级完成。当前版本请查看 core/system.json（目标版本 {target}）。")
     return 0

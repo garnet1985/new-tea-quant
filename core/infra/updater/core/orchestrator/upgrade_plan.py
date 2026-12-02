@@ -187,6 +187,9 @@ def filter_plans_for_upgrade(
         if helper.semver_gt(p.to_version, new_version):
             continue
         if p.from_version and not helper.semver_ge(old_version, p.from_version):
+            helper.pipeline_step_note(
+                f"跳过 plan {p.id}：本地 {old_version} < from_version {p.from_version}"
+            )
             continue
         selected.append(p)
     selected.sort(key=lambda x: helper.semver_tuple(x.to_version) or (0,))
@@ -229,7 +232,13 @@ def run_plans(
     old_version: str,
     new_version: str,
 ) -> PlanRunResult:
-    """加载、过滤并执行窗口内 plan（Fast 排队 + Slow 合并）。"""
+    """加载、过滤并执行窗口内 plan（Fast 排队 + Slow 合并）。
+
+    幂等约定：
+    - Fast ``op_id`` 含 ``plan.id``（天然带版本语义）
+    - Slow ``op_id`` 含本次升级 ``new_version``，避免跨大版本「同一 data_key 永不再 renew」
+    - ``plan_ids`` 仅在 Fast+Slow 全部成功后写入，避免 Slow 中途崩溃后重跑丢剩余 Slow
+    """
     result = PlanRunResult()
     plans = filter_plans_for_upgrade(
         load_all_plans(repo_root), old_version=old_version, new_version=new_version
@@ -243,6 +252,7 @@ def run_plans(
     applied_ops = set(log["op_ids"])
 
     all_slow: List[PlanOp] = []
+    pending_plan_ids: List[str] = []
 
     for plan in plans:
         if plan.id in applied_plans:
@@ -262,28 +272,34 @@ def run_plans(
             save_applied_log(repo_root, log)
 
         all_slow.extend(plan.slow)
-        applied_plans.add(plan.id)
-        result.plans_applied.append(plan.id)
-        log["plan_ids"] = sorted(applied_plans)
-        save_applied_log(repo_root, log)
+        pending_plan_ids.append(plan.id)
 
     if helper._env_truthy("NTQ_UPDATE_SKIP_SLOW_RENEW"):
         helper.pipeline_step_note("跳过 Slow renew（NTQ_UPDATE_SKIP_SLOW_RENEW）")
-        return result
+    else:
+        merged = coalesce_slow_ops(all_slow)
+        for idx, op in enumerate(merged):
+            # 作用域 = 本次升级目标版本；跨次升级同一 key 仍可再 renew
+            op_id = (
+                f"slow::{new_version}::{op.coalesce_key()}::{op.op}::"
+                f"{'nc' if op.non_coalesce else 'c'}"
+            )
+            if op.non_coalesce:
+                op_id = f"{op_id}::{idx}"
+            if op_id in applied_ops:
+                continue
+            _run_slow_op(repo_root, op)
+            applied_ops.add(op_id)
+            result.slow_ops += 1
+            log["op_ids"] = sorted(applied_ops)
+            save_applied_log(repo_root, log)
 
-    merged = coalesce_slow_ops(all_slow)
-    for idx, op in enumerate(merged):
-        op_id = f"slow::{op.coalesce_key()}::{op.op}::{'nc' if op.non_coalesce else 'c'}"
-        # non_coalesce keep index uniqueness
-        if op.non_coalesce:
-            op_id = f"{op_id}::{idx}"
-        if op_id in applied_ops:
-            continue
-        _run_slow_op(repo_root, op)
-        applied_ops.add(op_id)
-        result.slow_ops += 1
-        log["op_ids"] = sorted(applied_ops)
-        save_applied_log(repo_root, log)
+    for pid in pending_plan_ids:
+        applied_plans.add(pid)
+        result.plans_applied.append(pid)
+    log["plan_ids"] = sorted(applied_plans)
+    log["op_ids"] = sorted(applied_ops)
+    save_applied_log(repo_root, log)
 
     return result
 
@@ -383,36 +399,52 @@ def _rewrite_settings_files(repo_root: Path, *, globs: Any, mutator) -> None:
     files: List[Path] = []
     for pattern in _settings_globs(globs):
         files.extend(sorted(repo_root.glob(pattern)))
-    # de-dupe
     seen = set()
     for path in files:
         rp = path.resolve()
         if rp in seen or not rp.is_file():
             continue
         seen.add(rp)
-        _rewrite_one_settings_file(rp, mutator)
+        # 无 settings 赋值 → 跳过；非字面量 / 语法错误 → UpgradePlanError
+        _rewrite_one_settings_file(repo_root, rp, mutator)
 
 
-def _rewrite_one_settings_file(path: Path, mutator) -> None:
+def _backup_settings_file(repo_root: Path, path: Path) -> Path:
+    bundle = helper.update_bundle_dir(repo_root) / "backup" / "settings"
+    bundle.mkdir(parents=True, exist_ok=True)
+    rel = path.resolve().relative_to(repo_root.resolve())
+    dest = bundle / rel.as_posix().replace("/", "__")
+    shutil_copy = __import__("shutil").copy2
+    shutil_copy(path, dest)
+    return dest
+
+
+def _rewrite_one_settings_file(repo_root: Path, path: Path, mutator) -> bool:
+    """成功改写返回 True；文件无 settings 赋值则 False；不可解析则抛错。"""
     src = path.read_text(encoding="utf-8")
-    data, prefix, suffix = _extract_settings_dict(src)
+    data, prefix, suffix = _extract_settings_dict(src, path=path)
     if data is None:
-        return
+        return False
     before = json.dumps(data, sort_keys=True, default=str)
     mutator(data)
     after = json.dumps(data, sort_keys=True, default=str)
     if before == after:
-        return
+        return False
+    _backup_settings_file(repo_root, path)
     body = "settings = " + _format_python_dict(data) + "\n"
     path.write_text(prefix + body + suffix, encoding="utf-8")
+    return True
 
 
-def _extract_settings_dict(src: str) -> Tuple[Optional[dict], str, str]:
-    """返回 (dict|None, prefix, suffix)。仅支持 ``settings = {字面量}``。"""
+def _extract_settings_dict(
+    src: str, *, path: Optional[Path] = None
+) -> Tuple[Optional[dict], str, str]:
+    """返回 (dict|None, prefix, suffix)。仅支持 ``settings = {字面量}``；保留赋值前后文。"""
+    label = str(path) if path else "<settings>"
     try:
         tree = ast.parse(src)
-    except SyntaxError:
-        return None, src, ""
+    except SyntaxError as exc:
+        raise UpgradePlanError(f"无法解析 {label}: {exc}") from exc
     for node in tree.body:
         if not isinstance(node, ast.Assign):
             continue
@@ -422,23 +454,26 @@ def _extract_settings_dict(src: str) -> Tuple[Optional[dict], str, str]:
             continue
         try:
             data = ast.literal_eval(node.value)
-        except (ValueError, TypeError):
-            return None, src, ""
+        except (ValueError, TypeError) as exc:
+            raise UpgradePlanError(
+                f"{label} 的 settings 不是纯字面量 dict，拒绝自动改写（{exc}）"
+            ) from exc
         if not isinstance(data, dict):
-            return None, src, ""
-        # split source around assignment for rewrite
+            raise UpgradePlanError(f"{label} 的 settings 不是 dict，拒绝自动改写")
         lines = src.splitlines(keepends=True)
-        # approximate: find line starting with settings
-        start_i = None
-        for i, line in enumerate(lines):
-            if re.match(r"^settings\s*=", line):
-                start_i = i
-                break
+        start_i = (node.lineno - 1) if getattr(node, "lineno", None) else None
+        end_i = getattr(node, "end_lineno", None)
         if start_i is None:
-            return data, "", ""
-        # from start_i to end of file as assignment (simple files)
+            for i, line in enumerate(lines):
+                if re.match(r"^settings\s*=", line):
+                    start_i = i
+                    break
+        if start_i is None:
+            raise UpgradePlanError(f"{label} 找不到 settings 赋值行")
+        if end_i is None:
+            end_i = start_i + 1
         prefix = "".join(lines[:start_i])
-        suffix = ""
+        suffix = "".join(lines[end_i:])
         return data, prefix, suffix
     return None, src, ""
 

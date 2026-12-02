@@ -414,19 +414,31 @@ def start_upgrade(
     env = prepare_upgrade_child_env(root)
     log_path = _update_cache_dir(root) / "upgrade_ui_spawn.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_f = open(log_path, "a", encoding="utf-8")  # noqa: SIM115 — 交给子进程生命周期
+    log_f = open(log_path, "a", encoding="utf-8")
     try:
-        proc = subprocess.Popen(
-            [sys.executable, str(updater / "upgrade_entry.py"), "-y", "--repo-root", str(root)],
-            cwd=str(updater),
-            stdout=log_f,
-            stderr=subprocess.STDOUT,
-            env=env,
-            start_new_session=True,
-        )
-    except OSError as exc:
-        log_f.close()
-        return {"started": False, "detail": str(exc)}
+        try:
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    str(updater / "upgrade_entry.py"),
+                    "-y",
+                    "--repo-root",
+                    str(root),
+                ],
+                cwd=str(updater),
+                stdout=log_f,
+                stderr=subprocess.STDOUT,
+                env=env,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            return {"started": False, "detail": str(exc)}
+    finally:
+        # 父进程关闭自己的句柄；子进程仍持有 dup 的 fd
+        try:
+            log_f.close()
+        except OSError:
+            pass
 
     return {
         "started": True,

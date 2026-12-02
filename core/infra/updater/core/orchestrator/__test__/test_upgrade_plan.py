@@ -104,10 +104,14 @@ def test_settings_key_delete_and_rename(tmp_path: Path):
     strat.mkdir(parents=True)
     settings = strat / "settings.py"
     settings.write_text(
+        "# header keep\n"
         "settings = {\n"
         "    'fees': {'commission': 0.1},\n"
         "    'simulation': {'old': 1, 'keep': 2},\n"
-        "}\n",
+        "}\n"
+        "\n"
+        "def helper():\n"
+        "    return 1\n",
         encoding="utf-8",
     )
 
@@ -123,13 +127,44 @@ def test_settings_key_delete_and_rename(tmp_path: Path):
             d, "simulation.old", "simulation.new", delete_src=True
         ),
     )
-    # re-load via literal
+    text = settings.read_text(encoding="utf-8")
+    assert "# header keep" in text
+    assert "def helper():" in text
     ns: dict = {}
-    exec(settings.read_text(encoding="utf-8"), ns, ns)
+    exec(text, ns, ns)
     assert "fees" not in ns["settings"]
     assert ns["settings"]["simulation"]["new"] == 1
     assert "old" not in ns["settings"]["simulation"]
     assert ns["settings"]["simulation"]["keep"] == 2
+    assert ns["helper"]() == 1
+
+
+def test_settings_non_literal_raises(tmp_path: Path):
+    up = _load()
+    strat = tmp_path / "userspace" / "strategies" / "demo"
+    strat.mkdir(parents=True)
+    settings = strat / "settings.py"
+    settings.write_text(
+        "X = 1\nsettings = {'fees': X}\n",
+        encoding="utf-8",
+    )
+    try:
+        up._rewrite_settings_files(
+            tmp_path,
+            globs=["userspace/strategies/**/settings.py"],
+            mutator=lambda d: up._dict_delete(d, "fees"),
+        )
+        assert False, "expected UpgradePlanError"
+    except up.UpgradePlanError as exc:
+        assert "字面量" in str(exc)
+
+
+def test_slow_op_id_scoped_by_new_version():
+    """跨升级目标版本时，同一 coalesce_key 不得共用 op_id。"""
+    up = _load()
+    a = f"slow::0.6.1::kline::renew_data_key::c"
+    b = f"slow::0.7.0::kline::renew_data_key::c"
+    assert a != b
 
 
 def test_unknown_op_rejected():

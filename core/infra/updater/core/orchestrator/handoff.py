@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import helper
+from runtime_manifest import ORCHESTRATOR_RUNTIME_FILES
 
 MARKER_FILE = "upgrade_marker.json"
 
@@ -34,17 +35,6 @@ STAGE_ORDER = (
     "post_upgrade",
     "cleaned",
     "done",
-)
-
-ORCHESTRATOR_RUNTIME_FILES = (
-    "pipeline.py",
-    "helper.py",
-    "run_apply.py",
-    "upgrade_entry.py",
-    "site_release.py",
-    "handoff.py",
-    "upgrade_plan.py",
-    "README.md",
 )
 
 
@@ -217,17 +207,21 @@ def reexec_userspace_updater(repo_root: Path) -> None:
     用新 updater 的 ``run_apply.py`` 替换当前进程（``NTQ_UPDATE_CONTINUE=1``）。
     成功则不返回；失败抛错供调用方回滚。
     """
+    import subprocess
+
     run_apply = userspace_updater_dir(repo_root) / "run_apply.py"
     if not run_apply.is_file():
         raise HandoffError(f"缺少 run_apply.py: {run_apply}")
     py = helper.python_for_repo_commands(repo_root)
     env = os.environ.copy()
     env["NTQ_UPDATE_CONTINUE"] = "1"
-    os.execve(
-        str(py),
-        [str(py), str(run_apply), "--repo-root", str(repo_root), "-y"],
-        env,
-    )
+    env.setdefault("PYTHONPATH", str(repo_root.resolve()))
+    argv = [str(py), str(run_apply), "--repo-root", str(repo_root), "-y"]
+    if os.name == "nt":
+        # Windows 无可靠 execve 替换；子进程跑完后以相同码退出
+        completed = subprocess.run(argv, env=env, check=False)
+        raise SystemExit(int(completed.returncode))
+    os.execve(str(py), argv, env)
 
 
 def _utc_now() -> str:

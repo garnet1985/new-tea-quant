@@ -48,6 +48,7 @@ def _copy_orchestrator(dest: Path) -> None:
         "site_release.py",
         "handoff.py",
         "upgrade_plan.py",
+        "runtime_manifest.py",
         "README.md",
     ):
         src = _ORCH / name

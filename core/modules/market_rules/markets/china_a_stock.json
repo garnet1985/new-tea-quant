@@ -26,6 +26,41 @@
     "auto_inject_contract_keys": ["stock.st_periods"],
     "universe_id_pattern": "\\.(SH|SZ|BJ)$"
   },
+  "sampling": {
+    "description": "stratified 采样分层（id_pattern）；未命中归 other。其他市场不配或 strata=[] 则不可用 stratified",
+    "strata": [
+      {
+        "id": "ke_chuang_ban",
+        "description": "科创板",
+        "matching": { "id_pattern": "^688", "priority": 100 }
+      },
+      {
+        "id": "chuang_ye_ban",
+        "description": "创业板",
+        "matching": { "id_pattern": "^(300|301)", "priority": 90 }
+      },
+      {
+        "id": "bei_jiao_suo",
+        "description": "北交所",
+        "matching": { "id_pattern": "^(43|83|87|88|92)", "priority": 80 }
+      },
+      {
+        "id": "zhong_xiao_ban",
+        "description": "中小板",
+        "matching": { "id_pattern": "^002", "priority": 70 }
+      },
+      {
+        "id": "shenzhen_main",
+        "description": "深市主板",
+        "matching": { "id_pattern": "^000", "priority": 60 }
+      },
+      {
+        "id": "shanghai_main",
+        "description": "沪市主板",
+        "matching": { "id_pattern": "^60", "priority": 50 }
+      }
+    ]
+  },
   "session": {
     "description": "A 股常规连续竞价（不含集合竞价细化；session 供 1h 等亚日轴）",
     "timezone": "Asia/Shanghai",

@@ -59,5 +59,6 @@
 | `tick_size` / `resolve_tick` / `round_price_to_tick` | 最小报价单位 |
 | `is_tradable` / `tradable_gate` / `active_risk_tag_ids` | 停牌等可交易性 |
 | `is_allowed_to_sell` | 卖出限制（T+N 交易门闸） |
+| `sampling_strata` / `classify_sampling_stratum` | 分层采样键（`sampling.strata`；空=不支持 stratified） |
 
 规则 JSON 里身份匹配用 ``matching.id_pattern``（正则 + ``description``）；时段用 ``match_on: data_period``。详见 [USER_GUIDE](./docs/USER_GUIDE.md)。

@@ -217,10 +217,10 @@ def reexec_userspace_updater(repo_root: Path) -> None:
     env["NTQ_UPDATE_CONTINUE"] = "1"
     env.setdefault("PYTHONPATH", str(repo_root.resolve()))
     argv = [str(py), str(run_apply), "--repo-root", str(repo_root), "-y"]
-    # 子进程会重新抢 upgrade.lock；Windows 同步 wait 前必须先释放，否则互锁
-    helper.release_active_upgrade_lock()
     if os.name == "nt":
-        # Windows 无可靠 execve 替换；子进程跑完后以相同码退出
+        # 子进程会重新抢 lock；同步 wait 前必须先释放，否则互锁。
+        # POSIX 走 execve，fd/锁随进程替换，不必提前释放（缩小无锁窗口）。
+        helper.release_active_upgrade_lock()
         completed = subprocess.run(argv, env=env, check=False)
         raise SystemExit(int(completed.returncode))
     os.execve(str(py), argv, env)

@@ -326,7 +326,12 @@ def acquire_upgrade_lock(repo_root: Path):
 
     class _Lock:
         def release(self) -> None:
+            """幂等：handoff 已释锁后，upgrade_entry.finally 再调也安全。"""
             global _active_upgrade_lock
+            if fh.closed:
+                if _active_upgrade_lock is self:
+                    _active_upgrade_lock = None
+                return
             try:
                 if os.name == "nt":
                     import msvcrt
@@ -337,7 +342,7 @@ def acquire_upgrade_lock(repo_root: Path):
                     import fcntl
 
                     fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-            except OSError:
+            except (OSError, ValueError):
                 pass
             try:
                 fh.close()
@@ -352,7 +357,7 @@ def acquire_upgrade_lock(repo_root: Path):
 
 
 def release_active_upgrade_lock() -> None:
-    """handoff re-exec（尤其 Windows 同步子进程）前释放当前进程持有的锁。"""
+    """handoff re-exec 前释放锁（主要为 Windows 同步子进程）。"""
     global _active_upgrade_lock
     lock = _active_upgrade_lock
     if lock is not None:

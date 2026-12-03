@@ -1,5 +1,6 @@
-# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+# 内部 tunables（不进设置页）。可选覆盖：userspace/system/config/modules/infra.trace.yaml
 timeout_sec: 2.0
+
 queue_max: 100
 extreme_depth: 20
 max_attempts: 10

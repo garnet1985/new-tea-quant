@@ -1,8 +1,8 @@
 # infra.trace — 设计与决策
 
-**模块：** `infra.trace` · **版本：** `0.1.4`
+**模块：** `infra.trace` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 本文记录 infra.trace 模块的设计目标、方案思路与拍板决策。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)

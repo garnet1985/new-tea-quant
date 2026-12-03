@@ -1,8 +1,8 @@
 # 测试用例 — `modules.post_process`
 
-**模块：** `modules.post_process` · **版本：** `0.3.4`
+**模块：** `modules.post_process` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 ## Scope
 

@@ -32,7 +32,7 @@ export const STRATEGY_DESIGN_STEPS = [
   },
 ];
 
-/** Meta 顶栏：当前步说明（标题 + 一句摘要） */
+/** Meta 顶栏：当前步说明（标题 + 一句摘要）；中文为 fallback。 */
 export const STRATEGY_DESIGN_STEP_INTRO = {
   enum: {
     title: '机会盘点',
@@ -51,6 +51,54 @@ export const STRATEGY_DESIGN_STEP_INTRO = {
     summary: '我在使用策略的时候能做出更好的决策吗？',
   },
 };
+
+function applyT(t, key, fallback, vars) {
+  if (typeof t === 'function') return t(key, fallback, vars);
+  return fallback;
+}
+
+/** 步骤短名（步进条 / 管道任务名）。 */
+export function strategyStepLabel(stepKey, t) {
+  const key = String(stepKey || '').trim();
+  const step = STRATEGY_DESIGN_STEPS.find((row) => row.key === key);
+  const fallback = step?.label || key;
+  if (!key) return fallback;
+  return applyT(t, `ui.strategy.step.${key}.label`, fallback);
+}
+
+/** 执行面板标题（步骤说明句）。 */
+export function strategyStepExecutionTitle(stepKey, t) {
+  const key = String(stepKey || '').trim();
+  const step = STRATEGY_DESIGN_STEPS.find((row) => row.key === key);
+  const fallback = step?.executionPanelTitle || step?.label || key;
+  if (!key) return fallback;
+  return applyT(t, `ui.strategy.step.${key}.execution_title`, fallback);
+}
+
+/** Meta 顶栏 intro（title + summary）。 */
+export function strategyStepIntro(stepKey, t) {
+  const key = String(stepKey || '').trim();
+  const intro = STRATEGY_DESIGN_STEP_INTRO[key];
+  if (!intro) {
+    return {
+      title: applyT(t, 'ui.strategy.design.meta.fallback_title', '制定策略'),
+      summary: '',
+    };
+  }
+  return {
+    title: applyT(t, `ui.strategy.step.${key}.intro_title`, intro.title),
+    summary: applyT(t, `ui.strategy.step.${key}.intro_summary`, intro.summary),
+  };
+}
+
+/** 带已译文案的步骤表（结构字段仍来自常量）。 */
+export function localizeStrategyDesignSteps(t) {
+  return STRATEGY_DESIGN_STEPS.map((step) => ({
+    ...step,
+    label: strategyStepLabel(step.key, t),
+    executionPanelTitle: strategyStepExecutionTitle(step.key, t),
+  }));
+}
 
 export const STRATEGY_DESIGN_RUN_STEP_KEYS = new Set(
   STRATEGY_DESIGN_STEPS.filter((step) => !step.interactive).map((step) => step.key),

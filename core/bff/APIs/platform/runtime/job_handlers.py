@@ -24,6 +24,10 @@ def register_job_pipeline_handlers() -> None:
         from core.infra.setup import Setup
 
         JobPipeline.set_import_progress_reader(Setup.runtime.read_import_progress)
+        # BFF 冷启动：管道里已无 import_data，但 progress/import.json 可能仍卡在 running。
+        running = JobPipeline.get_running_job()
+        live = bool(running and str(running.get("kind") or "") == "import_data")
+        Setup.runtime.reconcile_orphan_import_progress(live=live)
     except Exception:
         logger.debug("import progress reader not wired", exc_info=True)
 

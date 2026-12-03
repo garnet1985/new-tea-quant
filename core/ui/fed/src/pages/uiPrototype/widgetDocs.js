@@ -27,6 +27,7 @@ import toastDoc from 'ui/message/toast/doc';
 import helpTooltipDoc from 'ui/message/helpTooltip/doc';
 import fieldDoc from 'ui/input/field/doc';
 import textFieldDoc from 'ui/input/textField/doc';
+import numberFieldDoc from 'ui/input/numberField/doc';
 import textAreaDoc from 'ui/input/textArea/doc';
 import checkboxDoc from 'ui/input/checkbox/doc';
 import radioDoc from 'ui/input/radio/doc';
@@ -104,6 +105,7 @@ const DOCS = {
   input: {
     field: fieldDoc,
     textField: textFieldDoc,
+    numberField: numberFieldDoc,
     textArea: textAreaDoc,
     checkbox: checkboxDoc,
     radio: radioDoc,

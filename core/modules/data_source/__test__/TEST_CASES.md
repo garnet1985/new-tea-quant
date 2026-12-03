@@ -1,8 +1,8 @@
 # 测试用例 — `modules.data_source`
 
-**模块：** `modules.data_source` · **版本：** `0.4.1`
+**模块：** `modules.data_source` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 ## Scope
 

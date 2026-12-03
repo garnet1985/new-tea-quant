@@ -1,8 +1,8 @@
 # Setup 公开 API 用例（与 test_api.py 对齐）
 
-**模块：** `infra.setup` · **版本：** `0.2.1`
+**模块：** `infra.setup` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 - 包根仅导出 `Setup`
 - `env.repo_root()` 指向含 `core/system.json` 的仓库根

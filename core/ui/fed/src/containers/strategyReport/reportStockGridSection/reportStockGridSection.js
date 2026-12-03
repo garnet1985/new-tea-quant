@@ -1,24 +1,32 @@
 import React from 'react';
 import { Loading } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import ReportStockSampleGrid from '../reportStockSampleGrid';
-import ReportUnavailableHint, {
+import ReportUnavailableHint from '../reportUnavailableHint';
+import {
+  REPORT_EMPTY_MATCH_KEY,
   REPORT_EMPTY_MATCH_ZH,
-} from '../reportUnavailableHint';
+} from '../reportMetrics/strategyReportMetricsNormalize';
 
 /** 逐股表：加载 / 遮罩 / 空态包一层，列与排序仍由调用方传入。 */
 function ReportStockGridSection({
   loading = false,
   overlay = null,
   filteredRows,
-  loadingMessage = '正在加载逐股数据…',
+  loadingMessage,
   hideWhenEmpty = true,
   emptyFallback,
   ...gridProps
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const resolvedLoading = loadingMessage != null && loadingMessage !== ''
+    ? loadingMessage
+    : t('ui.strategy.report.stock_loading', '正在加载逐股数据…');
+
   if (loading) {
     return (
       <div className="ntq-report-stock-grid-section">
-        <Loading variant="inline" message={loadingMessage} className="is-block" />
+        <Loading variant="inline" message={resolvedLoading} className="is-block" />
       </div>
     );
   }
@@ -27,7 +35,11 @@ function ReportStockGridSection({
   const showTable = Boolean(overlay || hasRows || !hideWhenEmpty);
   if (!showTable) {
     return emptyFallback === undefined
-      ? <ReportUnavailableHint message={REPORT_EMPTY_MATCH_ZH} />
+      ? (
+        <ReportUnavailableHint
+          message={t(REPORT_EMPTY_MATCH_KEY, REPORT_EMPTY_MATCH_ZH)}
+        />
+      )
       : emptyFallback;
   }
 

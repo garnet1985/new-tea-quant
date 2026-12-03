@@ -71,7 +71,7 @@ function AppNavView({
   const rootClass = ['ntq-nav', className].filter(Boolean).join(' ');
 
   return (
-    <nav className={rootClass} aria-label="主导航" {...rest}>
+    <nav className={rootClass} aria-label="Main navigation" {...rest}>
       {items.map((item, index) => {
         const id = item.id || item.to || item.href || item.label || String(index);
         const children = Array.isArray(item.children) ? item.children : null;

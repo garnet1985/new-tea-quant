@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Message } from 'ui';
 import { FALLBACK_REGISTER_URL, fetchSiteUrls, resolveRegisterUrl } from 'api/siteApi';
-import { SETUP_CHOICE_COPY } from './setup.helpers';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { buildSetupChoiceCopy } from './setup.helpers';
 import './setupChoiceCard.scss';
+
+const LOCALE_PREFIX = 'ui.setup.';
 
 function SetupChoiceCard({
   stepId,
@@ -12,12 +15,14 @@ function SetupChoiceCard({
   onConfirm,
   onSkip,
 }) {
-  const copy = SETUP_CHOICE_COPY[stepId] || {
-    title: '继续？',
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const choiceCopy = useMemo(() => buildSetupChoiceCopy(t), [t]);
+  const copy = choiceCopy[stepId] || {
+    title: t('ui.setup.choice.continue_title', '继续？'),
     layout: 'buttons',
     body: '',
-    confirmLabel: '继续',
-    skipLabel: '跳过',
+    confirmLabel: t('ui.setup.choice.continue', '继续'),
+    skipLabel: t('ui.setup.choice.skip', '跳过'),
   };
   const [registerUrl, setRegisterUrl] = useState(FALLBACK_REGISTER_URL);
 

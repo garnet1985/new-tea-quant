@@ -4,6 +4,18 @@ import Avatar from 'ui/avatar/avatar';
 import ProBadge from 'ntq-ui/proBadge';
 import './style.scss';
 
+const DEFAULT_LABELS = {
+  catfoodDetailTitle: '查看猫粮明细',
+  catfoodBefore: '还有',
+  catfoodAfter: '猫粮',
+  pointsSuffix: '点数',
+  guestUnreachable: '暂时连不上官网',
+  guestRejected: '凭证无效，请到设置重新装载',
+  guestMissing: '注册可以获得更多功能',
+  settingsLink: '会员设置',
+  registerLink: '成为会员',
+};
+
 /**
  * 顶栏会员条展示壳（挂角 chip）。
  * 资料拉取留在 containers/memberStrip。
@@ -28,10 +40,12 @@ function MemberStrip({
   guestReason = '',
   registerUrl = '',
   membershipTo = '/settings/membership',
+  labels: labelsProp = null,
   linkComponent: Link = RouterLink,
   className = '',
   ...rest
 }) {
+  const labels = { ...DEFAULT_LABELS, ...(labelsProp || {}) };
   const rootClass = ['ntq-member-strip', className].filter(Boolean).join(' ');
 
   if (signedIn) {
@@ -51,18 +65,18 @@ function MemberStrip({
             <Link
               to={membershipTo}
               className="ntq-member-strip__points ntq-member-strip__points--link"
-              title="查看猫粮明细"
+              title={labels.catfoodDetailTitle}
             >
-              还有
+              {labels.catfoodBefore}
               {' '}
               <span className="ntq-member-strip__points-value">{catfoodText}</span>
               {' '}
-              猫粮
+              {labels.catfoodAfter}
             </Link>
           ) : (
             <span className="ntq-member-strip__points">
               <span className="ntq-member-strip__points-value">{points}</span>
-              点数
+              {labels.pointsSuffix}
             </span>
           )}
         </div>
@@ -75,10 +89,10 @@ function MemberStrip({
   }
 
   const hint = guestReason === 'unreachable'
-    ? '暂时连不上官网'
+    ? labels.guestUnreachable
     : guestReason === 'rejected'
-      ? '凭证无效，请到设置重新装载'
-      : '注册可以获得更多功能';
+      ? labels.guestRejected
+      : labels.guestMissing;
 
   const showSettingsLink = guestReason === 'unreachable' || guestReason === 'rejected';
 
@@ -88,7 +102,7 @@ function MemberStrip({
         <span className="ntq-member-strip__hint">{hint}</span>
         {showSettingsLink ? (
           <Link className="ntq-member-strip__link" to={membershipTo}>
-            会员设置
+            {labels.settingsLink}
           </Link>
         ) : (
           <a
@@ -97,7 +111,7 @@ function MemberStrip({
             target="_blank"
             rel="noopener noreferrer"
           >
-            成为会员
+            {labels.registerLink}
           </a>
         )}
       </div>

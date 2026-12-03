@@ -1,8 +1,8 @@
 # Updater 架构文档
 
-**模块：** `infra.updater` · **版本：** `0.1.2`
+**模块：** `infra.updater` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 应用升级编排源码、DB 数据脚本注册表、post-upgrade 收尾、产品 UX；运行时从 `userspace/system/updater` 执行。
 

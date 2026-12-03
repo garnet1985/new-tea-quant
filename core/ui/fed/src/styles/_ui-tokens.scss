@@ -36,6 +36,14 @@ body {
   --ui-space-lg: 1.5rem;
   --ui-space-xl: 2rem;
 
+  // --- 字体 · 英文 IBM Plex Sans（专业冷静）+ 中文系统黑体；代码 IBM Plex Mono ---
+  --ui-font-sans:
+    'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC',
+    'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --ui-font-mono:
+    'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
+
   // --- 字号 · props: xs | sm | normal | md | lg | xl ---
   --ui-font-xs: 0.75rem;
   --ui-font-sm: 0.875rem;
@@ -43,7 +51,6 @@ body {
   --ui-font-md: 1rem;
   --ui-font-lg: 1.5rem;
   --ui-font-xl: 1.75rem;
-  --ui-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 
   --ui-font-weight-regular: 400;
   --ui-font-weight-medium: 600;

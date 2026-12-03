@@ -20,6 +20,7 @@ import {
 } from '../lib/stockKlineMemoryCache';
 import { normalizeEnumMetricsFromSummary } from '../reportMetrics/strategyReportMetricsNormalize';
 import StockEnumDetailReport from '../stockEnumDetailReport';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 /**
  * 逐股 K 线审阅：全屏弹窗，尽量占满视口以便看清主图 / 附图。
@@ -33,6 +34,7 @@ function ReportStockDetailView({
   stepStatus = {},
   onClose,
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [payload, setPayload] = useState(null);
@@ -125,7 +127,7 @@ function ReportStockDetailView({
       }
     } catch (e) {
       setPayload(null);
-      setError(e?.message || '加载单股详情失败');
+      setError(e?.message || t('ui.strategy.report.detail.load_fail', '加载单股详情失败'));
     } finally {
       setLoading(false);
     }
@@ -203,7 +205,7 @@ function ReportStockDetailView({
     const series = [];
     if (candle) {
       series.push({
-        name: candle.name || 'K线',
+        name: candle.name || t('ui.strategy.report.detail.candle', 'K线'),
         type: 'candlestick',
         markLine: candle.markLine || { symbol: 'none', data: [] },
       });
@@ -365,9 +367,9 @@ function ReportStockDetailView({
     );
     const names = [];
     if (panels.has('macd')) names.push('MACD');
-    if (panels.has('oscillator')) names.push('振荡指标');
+    if (panels.has('oscillator')) names.push(t('ui.strategy.report.detail.osc', '振荡指标'));
     if ([...panels].some((p) => p !== 'macd' && p !== 'oscillator' && p !== 'volume')) {
-      names.push('其它副图');
+      names.push(t('ui.strategy.report.detail.other_panel', '其它副图'));
     }
     return names.join(' / ');
   })();
@@ -389,9 +391,9 @@ function ReportStockDetailView({
           <span className="ntq-report-dialog-title__main">
             {stockCode}
             {stockName && stockName !== stockCode ? ` · ${stockName}` : ''}
-            <span className="ntq-report-dialog-title__sub ntq-muted">逐股审阅</span>
+            <span className="ntq-report-dialog-title__sub ntq-muted">{t('ui.strategy.report.detail.review', '逐股审阅')}</span>
           </span>
-          <Button variant="ghost" icon="close" aria-label="关闭" onClick={onClose} />
+          <Button variant="ghost" icon="close" aria-label={t('ui.strategy.report.close', '关闭')} onClick={onClose} />
         </span>
       )}
     >
@@ -399,19 +401,19 @@ function ReportStockDetailView({
         {payload?.candles?.length ? (
           <div className="ntq-report-stock-detail__hints ntq-muted">
             <p>
-              主图：K线（前复权）
-              {hasVolume ? ' · 成交量' : ''}
-              {layerHints ? ` · 分层：${layerHints}` : ''}
+              {t('ui.strategy.report.detail.main_k', '主图：K线（前复权）')}
+              {hasVolume ? t('ui.strategy.report.detail.vol_suffix', ' · 成交量') : ''}
+              {layerHints ? t('ui.strategy.report.detail.layer_suffix', ' · 分层：{layers}', { layers: layerHints }) : ''}
             </p>
             <p>
-              {subPanelSummary ? `副图：${subPanelSummary} · ` : ''}
-              拖动底部滑块缩放；Y 轴随可见区间自适应
+              {subPanelSummary ? t('ui.strategy.report.detail.sub_prefix', '副图：{summary} · ', { summary: subPanelSummary }) : ''}
+              {t('ui.strategy.report.detail.zoom_hint', '拖动底部滑块缩放；Y 轴随可见区间自适应')}
             </p>
           </div>
         ) : null}
 
         {loading ? (
-          <Loading variant="inline" message="正在加载 K 线与标注…" className="is-block" />
+          <Loading variant="inline" message={t('ui.strategy.report.detail.loading', '正在加载 K 线与标注…')} className="is-block" />
         ) : (
           <>
             {error ? (
@@ -428,7 +430,7 @@ function ReportStockDetailView({
                   onEvents={chartEvents}
                 />
               ) : (
-                <p className="ntq-muted">暂无 K 线数据</p>
+                <p className="ntq-muted">{t('ui.strategy.report.detail.no_kline', '暂无 K 线数据')}</p>
               )}
             </div>
             {hasFinanceLayer ? (
@@ -441,13 +443,18 @@ function ReportStockDetailView({
             ) : null}
             {hasChart && activeLayer === 'enum' ? (
               <p className="ntq-caption ntq-muted">
-                标注：青 pin 为机会触发日；淡紫虚竖线为财报公告日（详情见下方 PIT 卡）。
+                {t(
+                  'ui.strategy.report.detail.enum_marks',
+                  '标注：青 pin 为机会触发日；淡紫虚竖线为财报公告日（详情见下方 PIT 卡）。',
+                )}
               </p>
             ) : null}
             {hasChart && activeLayer === 'price' ? (
               <p className="ntq-caption ntq-muted">
-                标注：青 pin 买入；中间止盈/止损/保护/动态分色；交易完成按盈亏红绿（随 market profile）；
-                到期/回测结束为中性。十字线停在买入日时显示计划止盈/止损虚线；淡紫竖线为财报日。
+                {t(
+                  'ui.strategy.report.detail.price_marks',
+                  '标注：青 pin 买入；中间止盈/止损/保护/动态分色；交易完成按盈亏红绿（随 market profile）；到期/回测结束为中性。十字线停在买入日时显示计划止盈/止损虚线；淡紫竖线为财报日。',
+                )}
               </p>
             ) : null}
           </>
@@ -457,9 +464,9 @@ function ReportStockDetailView({
           <StockEnumDetailReport metrics={enumMetrics} />
         ) : (
           <div className="ntq-report-stock-detail__report-placeholder">
-            <h3 className="ntq-report-stock-detail__report-title">单股报告</h3>
+            <h3 className="ntq-report-stock-detail__report-title">{t('ui.strategy.report.detail.stock_report', '单股报告')}</h3>
             <p className="ntq-muted">
-              {payload?.report?.message || '该步骤单股报告尚未开放'}
+              {payload?.report?.message || t('ui.strategy.report.detail.report_na', '该步骤单股报告尚未开放')}
             </p>
           </div>
         )}

@@ -8,3 +8,4 @@ export { SettingsFeedbackAndTracePanel } from './feedbackAndTracePanel';
 export { SettingsMembershipPanel } from './membershipPanel';
 export { SettingsAssistantPanel } from './assistantPanel';
 export { SettingsAgentPanel } from './agentPanel';
+export { SettingsModuleSlotPanel } from './moduleSlotPanel';

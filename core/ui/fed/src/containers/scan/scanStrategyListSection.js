@@ -12,6 +12,9 @@ import {
   SearchField,
   Section,
 } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const LOCALE_PREFIX = 'ui.scan.';
 
 /** 策略搜索 / 归类 / 表格列表。 */
 export default function ScanStrategyListSection({
@@ -40,16 +43,20 @@ export default function ScanStrategyListSection({
   groupedRows,
   columns,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+
   return (
     <Section className="scan-section scan-section--list" gap="md">
-      <Heading level="h3" gap="none">选择一个策略来扫描机会</Heading>
+      <Heading level="h3" gap="none">
+        {t('ui.scan.list.title', '选择一个策略来扫描机会')}
+      </Heading>
       <ListToolbar
         search={(
           <SearchField
             fluid
             surface="glass"
-            placeholder="输入策略名称搜索"
-            label="按策略名搜索"
+            placeholder={t('ui.scan.list.search_ph', '输入策略名称搜索')}
+            label={t('ui.scan.list.search_label', '按策略名搜索')}
             value={nameQuery}
             onChange={onNameQueryChange}
           />
@@ -61,7 +68,7 @@ export default function ScanStrategyListSection({
             disabled={running || loading}
             onClick={onRefresh}
           >
-            刷新策略列表
+            {t('ui.scan.list.refresh', '刷新策略列表')}
           </Button>
         )}
       />
@@ -69,7 +76,7 @@ export default function ScanStrategyListSection({
       {catalogGroups.length > 0 ? (
         <CategoryChipStrip
           all={{
-            label: '全部',
+            label: t('ui.scan.list.all', '全部'),
             count: rows.length,
             selected: !categoryQuery,
             onClick: () => setCategoryQuery(''),
@@ -95,7 +102,10 @@ export default function ScanStrategyListSection({
       {mode === 'demo' ? (
         <Message status="warning" className="scan-demo-mode-alert">
           {contextLoading ? (
-            <Loading variant="inlineRow" message="正在确认假定最新完成交易日…" />
+            <Loading
+              variant="inlineRow"
+              message={t('ui.scan.list.loading_cutoff', '正在确认假定最新完成交易日…')}
+            />
           ) : (
             demoModeHint
           )}
@@ -124,12 +134,19 @@ export default function ScanStrategyListSection({
       ].filter(Boolean).join(' ')}
       >
         {loading && rows.length === 0 ? (
-          <Loading variant="inline" message="正在加载策略列表…" />
+          <Loading
+            variant="inline"
+            message={t('ui.scan.list.loading', '正在加载策略列表…')}
+          />
         ) : !loading && categoryQuery && !catalogHasSelectedCategory ? (
-          <p className="ntq-muted scan-category-empty">没有该归类的策略</p>
+          <p className="ntq-muted scan-category-empty">
+            {t('ui.scan.list.empty_category', '没有该归类的策略')}
+          </p>
         ) : groupedRows.length === 0 ? (
           <p className="ntq-muted scan-category-empty">
-            {nameQuery.trim() ? '没有匹配的策略' : '暂无策略'}
+            {nameQuery.trim()
+              ? t('ui.scan.list.empty_match', '没有匹配的策略')
+              : t('ui.scan.list.empty', '暂无策略')}
           </p>
         ) : (
           <div className="scan-category-stack">
@@ -145,12 +162,18 @@ export default function ScanStrategyListSection({
                     className="scan-category-header-btn"
                     onClick={() => toggleCategoryQuery(queryValue)}
                     aria-pressed={categoryQuery === queryValue}
-                    title={categoryQuery === queryValue ? '显示全部归类' : `只看${category}`}
+                    title={categoryQuery === queryValue
+                      ? t('ui.scan.list.show_all', '显示全部归类')
+                      : t('ui.scan.list.show_only', '只看{category}', { category })}
                   >
                     <span className="scan-category-header-label">{category}</span>
                     <CountBadge
                       count={categoryRows.length}
-                      label={`${categoryRows.length} 个策略`}
+                      label={t(
+                        'ui.scan.list.count',
+                        '{count} 个策略',
+                        { count: categoryRows.length },
+                      )}
                     />
                   </button>
                 </div>

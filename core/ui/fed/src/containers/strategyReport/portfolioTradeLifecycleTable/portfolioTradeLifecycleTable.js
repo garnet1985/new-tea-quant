@@ -4,7 +4,7 @@ import { Button, Dialog } from 'ui';
 import ReportStockSampleGrid from '../reportStockSampleGrid';
 import ReportBlock from 'ntq-ui/reportBlock';
 import { resolveMarketPnlPalette } from 'styles/marketPnlColors';
-import { CAPITAL_CHART_TIPS } from '../reportMetricTips';
+import { buildCapitalChartTips } from '../reportMetricTips';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { formatReportChartDateLabel } from '../lib/reportDateFormat';
@@ -12,6 +12,7 @@ import {
   buildPortfolioTradeOverviewChartOption,
   buildTradeLifecycleTableRows,
 } from '../lib/portfolioTradeLifecycle';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
 function outcomeColor(row, palette) {
@@ -29,14 +30,15 @@ function emptyLastComparator(a, b) {
   return String(a).localeCompare(String(b));
 }
 
-function TradeChartOpenButton({ onClick, disabled = false }) {
+function TradeChartOpenButton({ onClick, disabled = false, t }) {
+  const label = t('ui.strategy.report.trade.open_chart', '打开逐笔事件图');
   return (
     <Button
       variant="glass"
       icon="monitoring"
       disabled={disabled}
-      aria-label="打开逐笔事件图"
-      tooltip="打开逐笔事件图"
+      aria-label={label}
+      tooltip={label}
       className="ntq-report-trade-chart-btn"
       data-ntq-help="strategy-report-portfolio-chart"
       onClick={onClick}
@@ -48,6 +50,9 @@ function TradeChartOpenButton({ onClick, disabled = false }) {
  * 逐笔投资表；主报告可打开整表事件图（对比窗不显示入口）。
  */
 function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const chartTips = useMemo(() => buildCapitalChartTips(t), [t]);
+  const openLabel = t('ui.strategy.report.trade.open', '未平仓');
   const [search, setSearch] = useState('');
   const [chartOpen, setChartOpen] = useState(false);
 
@@ -73,13 +78,13 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
 
   const overviewOption = useMemo(() => {
     if (!chartOpen || !metrics) return null;
-    return buildPortfolioTradeOverviewChartOption(metrics);
-  }, [chartOpen, metrics]);
+    return buildPortfolioTradeOverviewChartOption(metrics, t);
+  }, [chartOpen, metrics, t]);
 
   const columns = useMemo(() => [
     {
       field: 'stock',
-      headerName: '股票',
+      headerName: t('ui.strategy.report.trade.col_stock', '股票'),
       width: 168,
       valueGetter: (params) => {
         const name = params.row.stockName || '';
@@ -103,19 +108,19 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
     },
     {
       field: 'startDate',
-      headerName: '买入时间',
+      headerName: t('ui.strategy.report.trade.col_buy', '买入时间'),
       width: 112,
       valueFormatter: (params) => formatReportChartDateLabel(params.value) || '—',
     },
     {
       field: 'endDate',
-      headerName: '卖出时间',
+      headerName: t('ui.strategy.report.trade.col_sell', '卖出时间'),
       width: 112,
       valueGetter: (params) => params.row.endDate || '',
       sortComparator: emptyLastComparator,
       renderCell: (params) => {
         if (params.row.open || !params.row.endDate) {
-          return <span className="ntq-report-trade-cell ntq-muted">未平仓</span>;
+          return <span className="ntq-report-trade-cell ntq-muted">{openLabel}</span>;
         }
         return (
           <span className="ntq-report-trade-cell">
@@ -126,7 +131,7 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
     },
     {
       field: 'holdingDays',
-      headerName: '持有天数',
+      headerName: t('ui.strategy.report.trade.col_hold', '持有天数'),
       width: 96,
       sortComparator: emptyLastComparator,
       renderCell: (params) => {
@@ -134,12 +139,16 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
         if (!Number.isFinite(Number(days))) {
           return <span className="ntq-report-trade-cell ntq-muted">—</span>;
         }
-        return <span className="ntq-report-trade-cell">{`${days}天`}</span>;
+        return (
+          <span className="ntq-report-trade-cell">
+            {t('ui.strategy.report.trade.days_unit', '{n}天', { n: days })}
+          </span>
+        );
       },
     },
     {
       field: 'cost',
-      headerName: '投资',
+      headerName: t('ui.strategy.report.trade.col_cost', '投资'),
       width: 148,
       valueGetter: (params) => {
         const n = Number(params.row.cost);
@@ -150,18 +159,22 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
         const shares = Number(params.row.shares);
         const cost = params.row.cost;
         const costText = Number.isFinite(Number(cost)) ? formatReportMoney(cost) : '—';
-        const shareText = Number.isFinite(shares) ? `${shares.toLocaleString()}股` : '—股';
+        const shareText = Number.isFinite(shares)
+          ? t('ui.strategy.report.trade.shares', '{n}股', { n: shares.toLocaleString() })
+          : t('ui.strategy.report.trade.shares_na', '—股');
         return (
           <span className="ntq-report-trade-cell">
             {costText}
-            <span className="ntq-muted">{` （${shareText}）`}</span>
+            <span className="ntq-muted">
+              {t('ui.strategy.report.trade.shares_wrap', ' （{text}）', { text: shareText })}
+            </span>
           </span>
         );
       },
     },
     {
       field: 'buyPrice',
-      headerName: '买入价',
+      headerName: t('ui.strategy.report.trade.col_buy_price', '买入价'),
       width: 92,
       valueFormatter: (params) => (
         Number.isFinite(Number(params.value)) ? formatReportMoney(params.value) : '—'
@@ -174,7 +187,7 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
       sortComparator: emptyLastComparator,
       renderCell: (params) => {
         if (params.row.open) {
-          return <span className="ntq-report-trade-cell ntq-muted">未平仓</span>;
+          return <span className="ntq-report-trade-cell ntq-muted">{openLabel}</span>;
         }
         const pct = Number(params.row.returnPct);
         if (!Number.isFinite(pct)) {
@@ -190,12 +203,12 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
     },
     {
       field: 'profit',
-      headerName: '盈亏',
+      headerName: t('ui.strategy.report.trade.col_pnl', '盈亏'),
       width: 112,
       sortComparator: emptyLastComparator,
       renderCell: (params) => {
         if (params.row.open) {
-          return <span className="ntq-report-trade-cell ntq-muted">未平仓</span>;
+          return <span className="ntq-report-trade-cell ntq-muted">{openLabel}</span>;
         }
         const profit = Number(params.row.profit);
         if (!Number.isFinite(profit)) {
@@ -209,11 +222,12 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
         );
       },
     },
-  ], [palette]);
+  ], [openLabel, palette, t]);
 
   const chartAction = showChartAction
     ? (
       <TradeChartOpenButton
+        t={t}
         disabled={!rows.length}
         onClick={() => setChartOpen(true)}
       />
@@ -229,23 +243,28 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
       title={(
         <span className="ntq-report-dialog-title">
           <span className="ntq-report-dialog-title__main">
-            逐笔投资事件图
+            {t('ui.strategy.report.trade.chart_title', '逐笔投资事件图')}
             <span className="ntq-report-dialog-title__sub ntq-muted">
-              净值曲线 · 仅标开仓起点（同日合并 · 赚红亏绿 · 按金额分三档大小）
+              {t(
+                'ui.strategy.report.trade.chart_sub',
+                '净值曲线 · 仅标开仓起点（同日合并 · 赚红亏绿 · 按金额分三档大小）',
+              )}
             </span>
           </span>
           <Button
             variant="ghost"
             icon="close"
-            aria-label="关闭"
+            aria-label={t('ui.strategy.report.close', '关闭')}
             onClick={() => setChartOpen(false)}
           />
         </span>
       )}
     >
       <p className="ntq-caption ntq-muted">
-        与表格同源。同日多笔开仓合并为一点：总盈亏金额为正红、为负绿；点大小按 |金额| 分小/中/大。
-        悬停看当日明细。底部滑条缩放。
+        {t(
+          'ui.strategy.report.trade.chart_help',
+          '与表格同源。同日多笔开仓合并为一点：总盈亏金额为正红、为负绿；点大小按 |金额| 分小/中/大。悬停看当日明细。底部滑条缩放。',
+        )}
       </p>
       {overviewOption ? (
         <ReactECharts
@@ -255,21 +274,27 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
           lazyUpdate
         />
       ) : (
-        <p className="ntq-muted">暂无曲线或成交数据，无法绘制事件图。</p>
+        <p className="ntq-muted">
+          {t('ui.strategy.report.trade.chart_empty', '暂无曲线或成交数据，无法绘制事件图。')}
+        </p>
       )}
     </Dialog>
   ) : null;
+
+  const blockTitle = t('ui.strategy.report.trade.title', '逐笔投资');
 
   if (!rows.length) {
     return (
       <>
         <ReportBlock
-          title="逐笔投资"
-          tip={CAPITAL_CHART_TIPS.tradeLifecycle}
+          title={blockTitle}
+          tip={chartTips.tradeLifecycle}
           action={chartAction}
         >
           <div className="ntq-report-trade-empty">
-            <ReportUnavailableHint message="暂无成交记录" />
+            <ReportUnavailableHint
+              message={t('ui.strategy.report.trade.no_fills', '暂无成交记录')}
+            />
           </div>
         </ReportBlock>
         {chartDialog}
@@ -280,12 +305,11 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
   return (
     <>
       <ReportStockSampleGrid
-        title="逐笔投资"
-        tip={CAPITAL_CHART_TIPS.tradeLifecycle}
+        title={blockTitle}
+        tip={chartTips.tradeLifecycle}
         headerAction={chartAction}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="搜索代码或名称..."
         rows={filteredRows}
         columns={columns}
         gridHeight={360}

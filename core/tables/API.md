@@ -1,8 +1,8 @@
 # Tables — 公开约定
 
-**模块：** `tables` · **版本：** `0.4.3`
+**模块：** `tables` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 本模块**无 Facade**。对外契约是：每张表的 `schema.py` 声明 + 首个 `DbBaseModel` 子类（`model.py`），由 `DataManager` 发现并注册。调用方应使用 `core.modules.data_manager.DataManager.get_table(<schema['name']>)`，勿直接依赖未文档化的内部路径。
 

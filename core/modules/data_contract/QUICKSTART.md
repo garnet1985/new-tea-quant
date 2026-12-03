@@ -1,8 +1,8 @@
 # Data Contract — 快速开始
 
-**模块：** `modules.data_contract` · **版本：** `0.5.1`
+**模块：** `modules.data_contract` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 ```python
 from core.modules.data_contract import ContractIssuer

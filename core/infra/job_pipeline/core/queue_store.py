@@ -10,10 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from filelock import FileLock, Timeout
 
-from core.infra.job_pipeline.core.defaults import (
-    DEFAULT_MAX_PENDING,
-    FILE_LOCK_TIMEOUT_SEC,
-)
+from core.infra.job_pipeline.core import defaults as jp_defaults
 from core.infra.job_pipeline.core.store_io import atomic_write_json, iso_now, runtime_dir
 
 logger = logging.getLogger(__name__)
@@ -48,7 +45,7 @@ def _read_unlocked(path: Path) -> Dict[str, Any]:
 def _with_locks(fn):
     """进程内锁 + filelock，保证跨进程串行改队列。"""
     with _LOCK:
-        lock = FileLock(str(queue_lock_path()), timeout=FILE_LOCK_TIMEOUT_SEC)
+        lock = FileLock(str(queue_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
         try:
             with lock:
                 return fn()
@@ -77,7 +74,7 @@ def get_pending(job_id: str) -> Optional[Dict[str, Any]]:
 def enqueue(
     row: Dict[str, Any],
     *,
-    max_pending: int = DEFAULT_MAX_PENDING,
+    max_pending: Optional[int] = None,
 ) -> Dict[str, Any]:
     """追加 pending。满员或同 kind+resource 已在队则返回拒绝结果。"""
     kind = str(row.get("kind") or "").strip()
@@ -85,15 +82,16 @@ def enqueue(
     jid = str(row.get("job_id") or "").strip()
     if not kind or not resource or not jid:
         return {"ok": False, "reason": "enqueue 需要 kind / resource_key / job_id"}
+    limit = int(jp_defaults.max_pending() if max_pending is None else max_pending)
 
     def _inner() -> Dict[str, Any]:
         path = queue_path()
         doc = _read_unlocked(path)
         pending: List[Dict[str, Any]] = list(doc.get("pending") or [])
-        if len(pending) >= int(max_pending):
+        if len(pending) >= limit:
             return {
                 "ok": False,
-                "reason": f"管道队列已满（最多 {max_pending} 条），请稍后再试",
+                "reason": f"管道队列已满（最多 {limit} 条），请稍后再试",
             }
         for old in pending:
             if (

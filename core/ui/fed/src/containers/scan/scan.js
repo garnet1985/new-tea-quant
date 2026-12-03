@@ -35,16 +35,20 @@ import {
   formatStrategyVersionLabel,
   readOpportunityCount,
   readWorkbenchVersion,
-  SCAN_VERSION_STALE_TIP,
-  SCAN_SETTINGS_STALE_TIP,
+  scanVersionStaleTip,
+  scanSettingsStaleTip,
 } from './scanHelpers';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import ScanSettingsSection from './scanSettingsSection';
 import ScanStrategyListSection from './scanStrategyListSection';
 import ScanReportSection from './scanReportSection';
 import ScanDetailDialog from './scanDetailDialog';
 import './style.scss';
 
+const LOCALE_PREFIX = 'ui.scan.';
+
 function Scan() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState('demo');
   const [dataEnd, setDataEnd] = useState({});
@@ -177,7 +181,7 @@ function Scan() {
       })
       .catch((e) => {
         setRows([]);
-        setLoadError(e?.message || '加载策略列表失败');
+        setLoadError(e?.message || t('ui.scan.load_failed', '加载策略列表失败'));
       })
       .finally(() => {
         setLoading(false);
@@ -204,7 +208,7 @@ function Scan() {
       .catch(() => {
         setPostProcessors([]);
       });
-  }, []);
+  }, [t]);
 
   const enabledPostProcessors = useMemo(
     () => postProcessors.filter((row) => row.is_enabled),
@@ -298,13 +302,13 @@ function Scan() {
         setScanPrimaryById({});
         setScanGateById({});
         setStrictBlockReason('');
-        setReadinessError('无法读取扫描就绪状态，部分操作可能不可用。');
+        setReadinessError(t('ui.scan.readiness_failed', '无法读取扫描就绪状态，部分操作可能不可用。'));
       })
       .finally(() => {
         if (readinessReqRef.current !== reqId) return;
         if (!silent) setReadinessLoading(false);
       });
-  }, [rows, mode]);
+  }, [rows, mode, t]);
 
   useEffect(() => {
     load();
@@ -343,7 +347,7 @@ function Scan() {
   const columns = useMemo(() => ([
     {
       field: 'display_name',
-      headerName: '策略',
+      headerName: t('ui.scan.col.strategy', '策略'),
       minWidth: 200,
       flex: 0.6,
       valueGetter: (params) => getStrategyDisplayLabel(params.row),
@@ -362,7 +366,7 @@ function Scan() {
                 <HelpTooltip
                   title={description}
                   shine
-                  ariaLabel={`${label} 简介`}
+                  ariaLabel={t('ui.scan.col.desc_aria', '{name} 简介', { name: label })}
                 />
               </span>
             ) : null}
@@ -372,21 +376,21 @@ function Scan() {
     },
     {
       field: 'is_enabled',
-      headerName: '可用',
+      headerName: t('ui.scan.col.enabled', '可用'),
       width: 100,
       renderCell: (params) => (
         <Tag
           status={params.value ? 'success' : 'error'}
           variant="solid"
-          tooltip="可在「制定策略」列表页或策略调试页中修改可用状态"
+          tooltip={t('ui.scan.enabled_tip', '可在「制定策略」列表页或策略调试页中修改可用状态')}
         >
-          {params.value ? '可用' : '不可用'}
+          {params.value ? t('ui.scan.enabled', '可用') : t('ui.scan.disabled', '不可用')}
         </Tag>
       ),
     },
     {
       field: 'opportunities',
-      headerName: '机会数量',
+      headerName: t('ui.scan.col.opportunities', '机会数量'),
       width: 140,
       sortable: false,
       filterable: false,
@@ -412,9 +416,9 @@ function Scan() {
         const versionStale = Boolean(gate.versionStale);
         const settingsStale = Boolean(gate.settingsStale);
         const staleTip = versionStale
-          ? SCAN_VERSION_STALE_TIP
+          ? scanVersionStaleTip(t)
           : settingsStale
-            ? SCAN_SETTINGS_STALE_TIP
+            ? scanSettingsStaleTip(t)
             : '';
         return (
           <div className="scan-opp-cell">
@@ -448,7 +452,7 @@ function Scan() {
     },
     {
       field: 'actions',
-      headerName: '操作',
+      headerName: t('ui.scan.col.actions', '操作'),
       width: 260,
       sortable: false,
       filterable: false,
@@ -467,22 +471,25 @@ function Scan() {
         const disableRun = pending || !enabled || running || blocked;
         const scannedLabel = formatStrategyVersionLabel(gate.scannedVersion);
         const currentLabel = formatStrategyVersionLabel(gate.currentVersion);
-        let runTooltip = '在当前最新数据中用该策略扫描机会';
+        let runTooltip = t('ui.scan.run.tip', '在当前最新数据中用该策略扫描机会');
         if (blocked) {
-          runTooltip = gate.blockReason || '严格模式数据未就绪，无法扫描';
+          runTooltip = gate.blockReason || t('ui.scan.run.blocked', '严格模式数据未就绪，无法扫描');
         } else if (versionStale) {
           runTooltip = scannedLabel && currentLabel
-            ? `扫描结果对应 ${scannedLabel}，工作台已是 ${currentLabel}，请重新扫描`
-            : '策略已有更新的工作台版本，当前扫描结果可能过时，请重新扫描';
+            ? t('ui.scan.run.version_mismatch', '扫描结果对应 {scanned}，工作台已是 {current}，请重新扫描', {
+              scanned: scannedLabel,
+              current: currentLabel,
+            })
+            : t('ui.scan.run.version_stale', '策略已有更新的工作台版本，当前扫描结果可能过时，请重新扫描');
         } else if (settingsStale) {
-          runTooltip = '策略设置或环境已变更，当前结果可能过时，请重新扫描';
+          runTooltip = t('ui.scan.run.settings_stale', '策略设置或环境已变更，当前结果可能过时，请重新扫描');
         } else if (isRerun) {
-          runTooltip = '已有扫描结果，点击将重新全量扫描';
+          runTooltip = t('ui.scan.run.rerun_tip', '已有扫描结果，点击将重新全量扫描');
         }
         return (
           <div className="scan-cell-actions" data-ntq-help="scan-start">
             {pending ? (
-              <Loading variant="inlineRow" message="校验中…" className="scan-cell-actions__loading" />
+              <Loading variant="inlineRow" message={t('ui.scan.run.checking', '校验中…')} className="scan-cell-actions__loading" />
             ) : (
               <Button
                 variant="primary"
@@ -497,7 +504,7 @@ function Scan() {
                   setReportVisible(false);
                   setReportStrategyId('');
                   setScanTriggeredAt(formatDateTime(new Date(), { style: 'absolute' }));
-                  setProgress({ pct: 0, label: '准备扫描…' });
+                  setProgress({ pct: 0, label: t('ui.scan.progress.prepare', '准备扫描…') });
                   setResults((prev) => {
                     const next = { ...(prev || {}) };
                     delete next[id];
@@ -510,13 +517,13 @@ function Scan() {
                   })
                     .then((res) => {
                       const jobId = String(res?.job_id || '').trim();
-                      if (!jobId) throw new Error('启动失败：未返回 job_id');
+                      if (!jobId) throw new Error(t('ui.scan.start_no_job', '启动失败：未返回 job_id'));
                       setRunningStrategyId(id);
                       setRunningJobId(jobId);
                       setReportDemo(Boolean(res?.demo));
                     })
                     .catch((err) => {
-                      const msg = err?.message || '启动扫描失败';
+                      const msg = err?.message || t('ui.scan.start_failed', '启动扫描失败');
                       if (mode === 'strict' && (gate.blockReason || msg.includes('严格模式'))) {
                         if (msg.includes('严格模式')) setStrictBlockReason(msg);
                         setRunError('');
@@ -526,7 +533,7 @@ function Scan() {
                     });
                 }}
               >
-                {isRerun ? '重新扫描' : '开始扫描'}
+                {isRerun ? t('ui.scan.run.rerun', '重新扫描') : t('ui.scan.run.start', '开始扫描')}
               </Button>
             )}
             <Button
@@ -540,7 +547,7 @@ function Scan() {
               onClick={(e) => e.stopPropagation()}
               className="scan-design-btn"
             >
-              调试策略
+              {t('ui.scan.run.debug', '调试策略')}
             </Button>
             {isThisRunning ? (
               <span className="ntq-muted scan-cell-actions__pct">
@@ -551,7 +558,7 @@ function Scan() {
         );
       },
     },
-  ]), [mode, openDetail, progress.pct, readinessLoading, results, runPostProcess, running, runningStrategyId, scanGateById, scanPrimaryById]);
+  ]), [mode, openDetail, progress.pct, readinessLoading, results, runPostProcess, running, runningStrategyId, scanGateById, scanPrimaryById, t]);
 
   useEffect(() => {
     if (!running) return undefined;
@@ -571,8 +578,10 @@ function Scan() {
           const total = p?.total_jobs != null ? Number(p.total_jobs) : null;
           const done = p?.done_jobs != null ? Number(p.done_jobs) : null;
           const label = total != null && done != null
-            ? `扫描中…（${done}/${total}）`
-            : status === 'completed' ? '写入报告…' : '扫描中…';
+            ? t('ui.scan.progress.scanning_count', '扫描中…（{done}/{total}）', { done, total })
+            : status === 'completed'
+              ? t('ui.scan.progress.writing', '写入报告…')
+              : t('ui.scan.progress.scanning', '扫描中…');
           setProgress({ pct: Number.isFinite(pct) ? pct : 0, label });
 
           if (status === 'completed') {
@@ -594,7 +603,7 @@ function Scan() {
             return;
           }
           if (status === 'failed') {
-            setRunError(String(p?.reason || '扫描失败'));
+            setRunError(String(p?.reason || t('ui.scan.failed', '扫描失败')));
             setRunningStrategyId('');
             setRunningJobId('');
             return;
@@ -604,7 +613,7 @@ function Scan() {
         })
         .catch((err) => {
           if (cancelled) return;
-          setRunError(err?.message || '轮询扫描进度失败');
+          setRunError(err?.message || t('ui.scan.poll_failed', '轮询扫描进度失败'));
           setRunningStrategyId('');
           setRunningJobId('');
         });
@@ -615,40 +624,47 @@ function Scan() {
       cancelled = true;
       if (pollSlot.timeoutId) window.clearTimeout(pollSlot.timeoutId);
     };
-  }, [mode, rows, running, runningJobId, runningStrategyId, refreshScanPrimaryActions]);
+  }, [mode, rows, running, runningJobId, runningStrategyId, refreshScanPrimaryActions, t]);
 
   const statusTag = running
-    ? { label: '扫描中…', status: 'warning', variant: 'solid' }
+    ? { label: t('ui.scan.status.scanning', '扫描中…'), status: 'warning', variant: 'solid' }
     : loading
-      ? { label: '加载中…', status: 'neutral', variant: 'outline' }
+      ? { label: t('ui.scan.status.loading', '加载中…'), status: 'neutral', variant: 'outline' }
       : readinessLoading
-        ? { label: '校验就绪…', status: 'neutral', variant: 'outline' }
-        : { label: '就绪', status: 'success', variant: 'solid' };
+        ? { label: t('ui.scan.status.checking', '校验就绪…'), status: 'neutral', variant: 'outline' }
+        : { label: t('ui.scan.status.ready', '就绪'), status: 'success', variant: 'solid' };
 
   const demoDesc = contextLoading
-    ? '检测假定最新完成交易日中...'
-    : `假定最新完成交易日： ${demoCutoffLabel}`;
+    ? t('ui.scan.demo.cutoff_checking', '检测假定最新完成交易日中...')
+    : t('ui.scan.demo.cutoff_label', '假定最新完成交易日： {date}', { date: demoCutoffLabel });
 
   const demoModeHint = contextLoading
     ? ''
-    : `您当前使用的是演示模式，最新完成的交易日是假设的（${demoCutoffLabel}）。如果您的数据源已经接入，请使用严格模式在最新市场数据中扫描机会。`;
+    : t(
+      'ui.scan.demo.mode_hint',
+      '您当前使用的是演示模式，最新完成的交易日是假设的（{date}）。如果您的数据源已经接入，请使用严格模式在最新市场数据中扫描机会。',
+      { date: demoCutoffLabel },
+    );
 
   const reportCount = readOpportunityCount(reportPayload);
 
   return (
     <PageLayout
       className="scan-page"
-      breadcrumbsItems={[{ label: '制定策略', to: '/strategy-design' }]}
-      breadcrumbsCurrent="策略选股"
-      bannerTitle="策略选股"
-      bannerDescription="用您的策略在市场中扫描投资机会。"
+      breadcrumbsItems={[{
+        label: t('ui.scan.page.breadcrumb_strategy', '制定策略'),
+        to: '/strategy-design',
+      }]}
+      breadcrumbsCurrent={t('ui.scan.page.breadcrumb_current', '策略选股')}
+      bannerTitle={t('ui.scan.page.banner_title', '策略选股')}
+      bannerDescription={t('ui.scan.page.banner_description', '用您的策略在市场中扫描投资机会。')}
       bannerRightSlot={(
         <Tag status={statusTag.status} variant={statusTag.variant}>
           {statusTag.label}
         </Tag>
       )}
       loading={!pageReady}
-      loadingMessage="正在加载策略选股…"
+      loadingMessage={t('ui.scan.page.loading', '正在加载策略选股…')}
     >
       <Section className="scan-page__stack" gap="md">
         <ScanSettingsSection
@@ -675,7 +691,7 @@ function Scan() {
               })
               .catch(() => {
                 setRunPostProcess(prev);
-                setRunError('无法保存「执行扫描后处理」偏好');
+                setRunError(t('ui.scan.post_pref_failed', '无法保存「执行扫描后处理」偏好'));
               });
           }}
         />

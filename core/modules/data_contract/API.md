@@ -1,8 +1,8 @@
 # Data Contract API 文档
 
-**模块：** `modules.data_contract` · **版本：** `0.5.1`
+**模块：** `modules.data_contract` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  

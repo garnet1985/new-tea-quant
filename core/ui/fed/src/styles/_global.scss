@@ -22,11 +22,10 @@ html {
 body {
   margin: 0;
   min-width: var(--ntq-body-min-width);
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  font-family: var(--ntq-font-sans);
   // 默认正文 14px；p / span / strong 等继承于此
   font-size: var(--ntq-font-normal); // 0.875rem
+  letter-spacing: 0;
   color: var(--ntq-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -177,8 +176,7 @@ body {
 }
 
 code {
-  font-family:
-    source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: var(--ntq-font-mono);
 }
 
 #root {

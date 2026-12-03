@@ -12,3 +12,6 @@ changelog:
 - version: 0.6.0
   changes:
   - 抽取 complete 默认 conf 与消息上限 const，代码改从 conf/const 读
+  - 设置页 slots 贡献（section=ai，补全默认值）
+  - conf 合并 userspace；UI 可写 timeout/max_tokens/temperature
+  - slots 文案改 locale key（en / zh-Hans）

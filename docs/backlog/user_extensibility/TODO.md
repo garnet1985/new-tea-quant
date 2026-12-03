@@ -12,14 +12,36 @@
 - [x] D1/D3：`module_info` 为字段 SSOT；core/system version 一致 = 发行 core；文档文首对齐
 - [x] Hooks：协议基类可继承 + 扩展点清单文档；info 仅轻量声明
 - [x] 回写 `CORE_MODULE_STANDARDS` 指标 4/11 + `module_info` 模板 + 文档规范文首字段名
-- [ ] 官方扩展点清单空表（可很短）
+- [x] 官方扩展点清单：[`EXTENSION_POINTS.md`](./EXTENSION_POINTS.md)
 - [x] 存量 core `module_info` 对齐 0.6.0 新 schema；旧 changelog → `docs/changelog_history.yaml`
 - [x] 各模块脚手架：`locale/en/messages.json`、`conf/defaults.yaml`、`constants/`（勿用 `const/` 包名）
 - [x] **分批抽取 conf/constants**：必要可调项 → `conf/defaults.yaml`（模块内薄加载）；内部常量 → `constants/`；跨模块常量/枚举 → 根 `const.py`
 - [ ] 余下深层字面量 / agent·BE·setup 大块：择机续抽（见 module_cleanup backlog）
-- [ ] **locale 文案抽取**：等 Locale 运行时；FED 壳文案等 BFF 协议
-- [ ] `devcli.py p` 按新字段校验
-- [ ] 实施：Manager + Locale 运行时 → conf override → BFF/UI
+- [x] **locale 文案抽取**（产品主路径 FED 已收口；help/高级页等后置；setup 步骤名 FED 按 id 映射，BE `meta.json` 仍作 fallback）
+- [x] FED 壳续扩：`useLocaleMessages` + 设置页标题/面包屑/槽位 chrome（`ui.settings.page.*` / `ui.settings.slot.*`）
+- [x] 设置面板正文：`feedback` / `membership` / `system` / `ai` / `agent` / `database` / `data` / `cache`（en/zh-Hans）
+- [x] 顶栏主导航：`useAppNavItems` + `ui.nav.*`（含高级功能子菜单 / 文档 / 反馈 / 设置）
+- [x] 次要壳：`ui.shell.*`（AppBrand / 语言切换 / 版本更新提示 / UpdateCompletion / MemberStrip / JobPipeline dock+watch）
+- [x] 策略设计首批：`ui.strategy.step.*` / `ui.strategy.list.*` / `ui.strategy.design.*`（列表页 + layout/meta/stepper/执行面板壳）
+- [x] 策略选股：`ui.scan.*`（设置/列表/报告/明细/presenter 列；en/zh-Hans）
+- [x] 决策模拟：`ui.decision.*`（会话 / 报告 / 持仓·投资 / play 全文 / decisionStep / format·calendarWidgets）
+- [x] 策略 workbench：`ui.strategy.meta.*` / `ui.strategy.wb.*` / `ui.strategy.report.*`（toast·冲突对话框·报告壳/对比）
+- [x] 策略设置壳 + 导入 + 免责：`ui.strategy.settings.*` / `import.*` / `disclaimer.*`（accordion 标题）
+- [x] 策略 editorSchemas：`ui.strategy.schema.*`（core/data/meta/portfolio/sampling/simulation/goal + summary；builders 接 `t`）
+- [x] 策略报告：`ui.strategy.report.*`（可见标签 + tip builders + 生命周期表/图 + 单股审阅）
+- [x] 欢迎页 + 安装向导：`ui.welcome.*` / `ui.setup.*`（含步骤 name/description 按 id 映射；BFF meta 作 fallback）
+- [x] `devcli.py p` 按新字段校验（`package`/`group`/`min_core_version`/`locale/en`；弃用 `compatible_core_versions`）
+- [x] BFF↔FED 协议稿：[`PROTOCOL.md`](./PROTOCOL.md)（v0.1；扩容=按 core 模块按需）
+- [x] FED：NumberField + 薄 `moduleProtocol` 解析器（种子 type）
+- [x] FED：设置页挂 `settings_nav` + `settings_content`
+- [x] BFF：`/api/v1/modules/slots/*` + 薄 catalog；`infra.ai` 首个真实 content 贡献（挂官方 AI 页）
+- [x] conf GET/PUT + `conf_bind`（`infra.ai` 已通；写 `userspace/system/config/modules/infra.ai.yaml`）
+- [x] conf/槽位：**默认不暴露**内部 tunables；仅产品确有必要再挂（现仅 `infra.ai` complete 默认）
+- [x] Module Manager 薄运行时（扫描 + catalog + custom enabled）；BFF catalog/enabled 已接
+- [x] Locale 运行时（`infra.locale` + BFF slots `t()`）；`infra.ai` 首批文案
+- [x] 去掉 FED demo 回退
+- [x] 语言切换：`GET/PUT /api/v1/locale` + header 最右切换器（产品仅 en / zh-Hans）
+- [x] FED 壳首批：`GET /api/v1/locale/messages?prefix=` + 设置页官方导航文案（`ui.settings.nav.*`；en/zh-Hans）
 
 ---
 

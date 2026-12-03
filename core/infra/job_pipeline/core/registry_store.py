@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 from filelock import FileLock, Timeout
 
 from core.infra.job_pipeline.contracts import JobRunningBusyError, JobStatus, VALID_KINDS
-from core.infra.job_pipeline.core.defaults import FILE_LOCK_TIMEOUT_SEC
+from core.infra.job_pipeline.core import defaults as jp_defaults
 from core.infra.job_pipeline.core.store_io import atomic_write_json, iso_now, runtime_dir
 
 logger = logging.getLogger(__name__)
@@ -77,7 +77,7 @@ def clear_dead_holder() -> Optional[Dict[str, Any]]:
     """若 running 槽 pid 已死则删除；返回被清掉的快照，否则 ``None``。"""
     with _THREAD_LOCK:
         try:
-            lock = FileLock(str(registry_lock_path()), timeout=FILE_LOCK_TIMEOUT_SEC)
+            lock = FileLock(str(registry_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
             with lock:
                 path = registry_path()
                 raw = _read_json(path)
@@ -121,7 +121,7 @@ def read_running() -> Optional[Dict[str, Any]]:
     """读自管 running 槽。"""
     with _THREAD_LOCK:
         try:
-            lock = FileLock(str(registry_lock_path()), timeout=FILE_LOCK_TIMEOUT_SEC)
+            lock = FileLock(str(registry_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
             with lock:
                 live = _live_payload(registry_path())
                 return _to_public_snapshot(live) if live is not None else None
@@ -154,7 +154,7 @@ def acquire_running(row: Dict[str, Any]) -> Dict[str, Any]:
 
     with _THREAD_LOCK:
         try:
-            lock = FileLock(str(registry_lock_path()), timeout=FILE_LOCK_TIMEOUT_SEC)
+            lock = FileLock(str(registry_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
             with lock:
                 existing = _live_payload(registry_path())
                 if existing is not None:
@@ -173,7 +173,7 @@ def release_running(job_id: str) -> bool:
 
     with _THREAD_LOCK:
         try:
-            lock = FileLock(str(registry_lock_path()), timeout=FILE_LOCK_TIMEOUT_SEC)
+            lock = FileLock(str(registry_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
             with lock:
                 path = registry_path()
                 raw = _read_json(path)
@@ -194,7 +194,7 @@ def request_cancel(job_id: str) -> Dict[str, Any]:
 
     with _THREAD_LOCK:
         try:
-            lock = FileLock(str(registry_lock_path()), timeout=FILE_LOCK_TIMEOUT_SEC)
+            lock = FileLock(str(registry_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
             with lock:
                 path = registry_path()
                 live = _live_payload(path)

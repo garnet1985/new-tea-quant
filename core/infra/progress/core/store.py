@@ -18,8 +18,6 @@ from core.infra.progress.constants import (
 )
 from core.infra.progress.core.paths import resolve_progress_directory
 
-_PROGRESS_CONF = progress_conf_defaults()
-
 _LOCK = threading.Lock()
 _BY_ROOT: Dict[str, Dict[str, Any]] = {}
 _ROOT_OF: Dict[str, str] = {}
@@ -419,8 +417,9 @@ def _prune(*, job: str, keep_root: str) -> None:
         finished.append((_count_loose(root.get("updated_at")), root_id))
     finished.sort(reverse=True)
     for index, (updated_at, root_id) in enumerate(finished):
-        keep_days = int(_PROGRESS_CONF["keep_finished_days"])
-        keep_roots = int(_PROGRESS_CONF["keep_finished_roots"])
+        conf = progress_conf_defaults()
+        keep_days = int(conf["keep_finished_days"])
+        keep_roots = int(conf["keep_finished_roots"])
         age_days = (now - updated_at) / 86400 if updated_at else keep_days + 1
         if index < keep_roots and age_days <= keep_days:
             continue
@@ -496,7 +495,7 @@ def _directory() -> Path:
 
 
 def _flush_delay() -> float:
-    default = float(_PROGRESS_CONF["flush_delay_sec"])
+    default = float(progress_conf_defaults()["flush_delay_sec"])
     raw = os.environ.get(ENV_FLUSH_DELAY, "").strip()
     if not raw:
         return default

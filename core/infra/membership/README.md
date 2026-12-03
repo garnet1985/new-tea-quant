@@ -1,8 +1,8 @@
 # Membership（`infra.membership`）
 
-**模块：** `infra.membership` · **版本：** `0.1.1`
+**模块：** `infra.membership` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.3`
+**最低支持核心版本：** `0.6.0`
 
 ## 简介
 

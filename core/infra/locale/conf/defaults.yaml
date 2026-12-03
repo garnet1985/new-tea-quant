@@ -1,0 +1,2 @@
+# 无 userspace prefs 时的当前语言（缺 key 仍回落到 en）
+default_lang: zh-Hans

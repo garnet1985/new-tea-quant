@@ -14,11 +14,6 @@ from core.infra.ai.contracts import AiError, CompleteResult, ProviderInfo
 from core.infra.ai.core.openai_compatible_client import OpenAICompatibleClient
 from core.infra.ai.core.provider_catalog import ProviderCatalog
 
-_AI_CONF = ai_conf_defaults()
-_DEFAULT_MAX_TOKENS = int(_AI_CONF["max_tokens"])
-_DEFAULT_TEMPERATURE = float(_AI_CONF["temperature"])
-
-
 def _completion_messages(messages: Sequence[Mapping[str, str]]) -> List[Dict[str, str]]:
     if not isinstance(messages, Sequence) or isinstance(messages, (str, bytes)):
         raise AiError("消息必须是列表")
@@ -121,8 +116,8 @@ class AiChannelManager:
         messages: Sequence[Mapping[str, str]],
         *,
         provider_id: Optional[str] = None,
-        max_tokens: int = _DEFAULT_MAX_TOKENS,
-        temperature: float = _DEFAULT_TEMPERATURE,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -153,8 +148,8 @@ class AiChannelManager:
         api_key: str,
         model: str,
         provider_id: str,
-        max_tokens: int = _DEFAULT_MAX_TOKENS,
-        temperature: float = _DEFAULT_TEMPERATURE,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -165,6 +160,11 @@ class AiChannelManager:
         model_name = str(model or "").strip()
         if not url or not key or not model_name:
             raise AiError("补全端点参数不完整")
+        conf = ai_conf_defaults()
+        if max_tokens is None:
+            max_tokens = int(conf["max_tokens"])
+        if temperature is None:
+            temperature = float(conf["temperature"])
         kwargs: Dict[str, Any] = {
             "base_url": url,
             "api_key": key,
@@ -176,6 +176,8 @@ class AiChannelManager:
         }
         if timeout_seconds is not None:
             kwargs["timeout_seconds"] = float(timeout_seconds)
+        else:
+            kwargs["timeout_seconds"] = float(conf["timeout_seconds"])
         reply, meta = self._client.complete_with_meta(**kwargs)
         resolved_model = str(meta.get("model") or model_name or "").strip()
         ntq = meta.get("ntq") if isinstance(meta.get("ntq"), dict) else None

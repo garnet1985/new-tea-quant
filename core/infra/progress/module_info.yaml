@@ -11,4 +11,4 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
-  - progress_constants 并入 conf/const；写盘与清理阈值改读 defaults.yaml
+  - progress_constants 并入 conf/const；写盘与清理策略改读 defaults.yaml（不进设置页）

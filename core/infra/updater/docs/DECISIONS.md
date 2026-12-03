@@ -1,8 +1,8 @@
 # infra.updater — 设计与决策
 
-**模块：** `infra.updater` · **版本：** `0.1.2`（含自动升级 P0–P2）
+**模块：** `infra.updater` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 本文记录 infra.updater 模块的设计目标、方案思路与拍板决策。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)

@@ -1,8 +1,8 @@
 # Analysis（`modules.analysis`）
 
-**模块：** `modules.analysis` · **版本：** `0.1.1`
+**模块：** `modules.analysis` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 ## 简介
 

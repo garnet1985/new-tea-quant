@@ -36,8 +36,7 @@ const theme = createTheme({
     // CssBaseline 仍会把 body 设成 body1（默认 1rem=16px），必须显式改 body1。
     htmlFontSize: 16,
     fontSize: 14,
-    fontFamily:
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif",
+    fontFamily: 'var(--ntq-font-sans)',
     body1: {
       fontSize: '0.875rem', // 14px：覆盖 MUI 默认 1rem，与 --ntq-font-normal 一致
       lineHeight: 1.68,
@@ -54,6 +53,7 @@ const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: {
+          fontFamily: 'var(--ntq-font-sans)',
           fontSize: 'var(--ntq-font-normal, 0.875rem)',
           lineHeight: 1.68,
         },

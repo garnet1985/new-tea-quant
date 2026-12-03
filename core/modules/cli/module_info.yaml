@@ -28,3 +28,4 @@ changelog:
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 抽取依赖风险清单与 minimal import venv 路径至 conf/constants
+  - pack/p：module_info 校验切到 package/group/min_core_version/locale

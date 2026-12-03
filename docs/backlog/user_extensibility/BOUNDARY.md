@@ -77,7 +77,7 @@
 
 | 已有 | 缺口 |
 |------|------|
-| userspace 多类扩展 + 部分 `is_enabled` + 协议 hooks | 官方扩展点清单；与 Manager 关系（DESIGN C*/H*） |
+| userspace 多类扩展 + 部分 `is_enabled` + 协议 hooks | 官方扩展点清单已建：[EXTENSION_POINTS.md](./EXTENSION_POINTS.md)；与 Manager 关系见 DESIGN |
 | Facade 调用 core | 稳定 API 边界写清 |
 | 列表式 UI | 槽位模型 + DTO 协议 |
 | `ntq_external` 软依赖 | 现阶段 core 不可关；日后迁 `custom` 才可关；**先澄清再迁** |

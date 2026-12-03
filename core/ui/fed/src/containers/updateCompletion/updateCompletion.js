@@ -1,13 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { consumeUpdateCompletion, fetchUpdateStatus } from 'api/updateApi';
 import { showToast } from 'ui/message/toast';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const SHELL_PREFIX = 'ui.shell.';
 
 /**
  * 壳层：升级进行中则送去 /update；成功后恢复 session 并 toast。
  */
 function UpdateCompletion({ children }) {
   const navigate = useNavigate();
+  const { t } = useLocaleMessages(SHELL_PREFIX);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   useEffect(() => {
     let alive = true;
@@ -26,11 +32,13 @@ function UpdateCompletion({ children }) {
       .then((completion) => {
         if (!alive || !completion?.has_message || !completion.session) return;
         const route = String(completion.session.route || '').trim() || '/welcome';
+        const version = completion.session.target_version;
+        const tr = tRef.current;
         showToast({
           status: 'success',
-          content: completion.session.target_version
-            ? `已更新到 ${completion.session.target_version}`
-            : '更新完成',
+          content: version
+            ? tr('ui.shell.update.done_version', '已更新到 {version}', { version })
+            : tr('ui.shell.update.done', '更新完成'),
         });
         if (!window.location.pathname.startsWith(route.split('?')[0])) {
           navigate(route, { replace: true });

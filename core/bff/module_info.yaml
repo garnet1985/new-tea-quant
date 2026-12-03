@@ -20,6 +20,8 @@ dependencies:
 - modules.series_relation
 - infra.job_pipeline
 - infra.discovery
+- infra.module_manager
+- infra.locale
 - infra.trace
 - infra.db
 - infra.setup
@@ -29,3 +31,9 @@ changelog:
 - version: 0.6.0
   changes:
   - BFF 运行参数入 conf/defaults；HTTP 与作业 resource_key 入 constants/
+  - /api/v1/modules catalog 与 settings 槽位聚合
+  - /api/v1/modules/<name>/conf GET/PUT
+  - catalog/enabled 改走 ModuleManager
+  - slots 出站文案走 Locale.t
+  - GET/PUT /api/v1/locale 语言切换
+  - slots 登记 infra.trace / job_pipeline / progress

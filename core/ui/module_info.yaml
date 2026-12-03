@@ -11,3 +11,7 @@ changelog:
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 补 NumberField；模块 UI 协议薄解析器（moduleProtocol）
+  - 设置页挂 settings_nav / settings_content 槽（demo 回退）
+  - AI 设置页嵌入 settings_content（section=ai）
+  - conf_bind 保存接到 modules conf API

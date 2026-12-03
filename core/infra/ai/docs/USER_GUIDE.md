@@ -1,8 +1,8 @@
 # AI 通道 — 用户指南
 
-**模块：** `infra.ai` · **版本：** `0.2.0`
+**模块：** `infra.ai` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.6.0`
+**最低支持核心版本：** `0.6.0`
 
 本机 AI 通道——发现供应商、存 API Key、对本机供应商发请求。官网会员 AI 不在这里。  
 相关：[README.md](../README.md) · [API.md](../API.md) · [ARCHITECTURE.md](./ARCHITECTURE.md)

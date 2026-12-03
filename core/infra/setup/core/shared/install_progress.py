@@ -27,6 +27,12 @@ try:
     )
 except (TypeError, ValueError):
     _DOWNLOAD_TICK_MIN_INTERVAL_SEC = 0.25
+try:
+    _STALE_RUNNING_SEC = int(_prog.get("stale_running_sec", 7200))
+except (TypeError, ValueError):
+    _STALE_RUNNING_SEC = 7200
+if _STALE_RUNNING_SEC < 1:
+    _STALE_RUNNING_SEC = 7200
 _last_download_tick_at = 0.0
 _last_download_parts_done = -1
 
@@ -258,6 +264,10 @@ def read_import_progress() -> dict:
         return _empty_import_progress()
     status = str(snap.get("status") or "")
     running = status in _ACTIVE
+    if running and _is_stale_running(snap):
+        fail_import("导入进度超时未更新（可能进程已退出）")
+        clear_import_progress()
+        return _empty_import_progress()
     current = Progress.tree.deepest(snap, _ACTIVE) if running else None
     leaf = current if current and current.get("id") != snap.get("id") else None
     source = str((leaf or {}).get("source") or "") if running else ""
@@ -304,6 +314,35 @@ def read_import_progress() -> dict:
         "downloadedBytes": 0,
         "totalBytes": 0,
     }
+
+
+def _is_stale_running(snap: dict) -> bool:
+    """running 树长时间无 updated_at 写入 → 视为僵死残留。"""
+    try:
+        updated = int(snap.get("updated_at") or 0)
+    except (TypeError, ValueError):
+        updated = 0
+    if updated <= 0:
+        return False
+    return (int(time.time()) - updated) >= _STALE_RUNNING_SEC
+
+
+def reconcile_orphan_import_progress(*, live: bool) -> bool:
+    """BFF 启动等场景：无活导入任务时清掉残留 running 进度。
+
+    ``live=True`` 表示 JobPipeline / launcher 仍认有 import_data，勿清。
+    返回是否执行了清理。
+    """
+    snap = Progress.latest("import")
+    if not isinstance(snap, dict):
+        return False
+    if str(snap.get("status") or "") not in _ACTIVE:
+        return False
+    if live:
+        return False
+    fail_import("导入任务已不存在，清理残留进度")
+    clear_import_progress()
+    return True
 
 
 def _empty_import_progress() -> dict:

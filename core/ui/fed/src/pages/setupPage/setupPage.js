@@ -12,6 +12,7 @@ import {
   startSetupWorkflow,
   submitInteractiveStep,
 } from '../../api/setupApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
   applyDbTypeDefaults,
   DEFAULT_STEP_ID,
@@ -20,6 +21,8 @@ import {
   getFieldDisplayValue,
   getFieldInputId,
   isChoicePauseStep,
+  SETUP_ROW_STATE,
+  setupRowStateLabel,
   setupStatusSignature,
   shouldShowDbConnectionField,
   shouldShowUserspaceConflictPolicy,
@@ -31,6 +34,7 @@ import SetupDialogs from './setupDialogs';
 import SetupExecutionPanel from './setupExecutionPanel';
 import SetupProgressBar from './setupProgressBar';
 import SetupStepper from './setupStepper';
+import { setupStepDescription, setupStepName } from './setupStepLocale';
 import logClientError from '../../service/logClientError';
 import './setupPage.scss';
 
@@ -41,7 +45,10 @@ const SETUP_FIELD_COMMON = {
   fullWidth: true,
 };
 
+const LOCALE_PREFIX = 'ui.setup.';
+
 function SetupPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const navigate = useNavigate();
   const location = useLocation();
   const [reinstallAutoStart] = useState(() => Boolean(location.state?.autoStart));
@@ -50,7 +57,7 @@ function SetupPage() {
   const [status, setStatus] = useState(null);
   const [flowStage, setFlowStage] = useState('input');
   const [runningStep, setRunningStep] = useState('');
-  const [progressText, setProgressText] = useState('等待开始');
+  const [progressText, setProgressText] = useState(() => t('ui.setup.progress.idle', '等待开始'));
   const [errorMessage, setErrorMessage] = useState('');
   const [failedStep, setFailedStep] = useState('');
   const [pausedStep, setPausedStep] = useState('');
@@ -76,7 +83,7 @@ function SetupPage() {
 
     if (allSuccess || current?.isReady) {
       setFlowStage('success');
-      setProgressText('安装完成');
+      setProgressText(t('ui.setup.progress.done', '安装完成'));
       setFailedStep('');
       setPausedStep('');
       return;
@@ -84,7 +91,7 @@ function SetupPage() {
 
     // 未完成时始终回到“开始安装”入口，避免用户刚进入页面就被自动恢复到中间步骤而产生困惑。
     setFlowStage('input');
-    setProgressText('点击“开始安装”将从第一步重新执行');
+    setProgressText(t('ui.setup.progress.restart_hint', '点击“开始安装”将从第一步重新执行'));
     setRunningStep('');
     setFailedStep('');
     setPausedStep('');
@@ -115,14 +122,14 @@ function SetupPage() {
         return undefined;
       })
       .catch((err) => {
-        setBootstrapError(err?.message || '加载安装向导失败，请检查网络后重试。');
+        setBootstrapError(err?.message || t('ui.setup.err.bootstrap', '加载安装向导失败，请检查网络后重试。'));
         setDefinition([]);
         setStatus(null);
       })
       .finally(() => {
         setBootstrapping(false);
       });
-  }, [navigate, reinstallAutoStart]);
+  }, [navigate, reinstallAutoStart, t]);
 
   useEffect(() => {
     loadBootstrap();
@@ -143,20 +150,20 @@ function SetupPage() {
     const stateById = new Map((status.stepStates || []).map((item) => [item.stepId, item]));
     return definition.map((step, idx) => {
       const state = stateById.get(step.id);
-      let displayState = '待完成';
-      if (flowStage === 'input') displayState = '待开始';
-      if (state?.status === STEP_STATUS.SUCCESS) displayState = '已完成';
-      if (state?.status === STEP_STATUS.FAILED) displayState = '失败';
-      if (state?.status === STEP_STATUS.WAITING_INPUT) displayState = '待输入';
+      let displayState = SETUP_ROW_STATE.PENDING;
+      if (flowStage === 'input') displayState = SETUP_ROW_STATE.READY;
+      if (state?.status === STEP_STATUS.SUCCESS) displayState = SETUP_ROW_STATE.SUCCESS;
+      if (state?.status === STEP_STATUS.FAILED) displayState = SETUP_ROW_STATE.FAILED;
+      if (state?.status === STEP_STATUS.WAITING_INPUT) displayState = SETUP_ROW_STATE.WAITING_INPUT;
       return {
         id: step.id,
         stepId: step.id,
         order: idx + 1,
-        name: step.name,
+        name: setupStepName(step, t),
         state: displayState,
       };
     });
-  }, [definition, flowStage, status]);
+  }, [definition, flowStage, status, t]);
 
   const runningWithProgress = (runner) => {
     setPollWarning('');
@@ -166,8 +173,9 @@ function SetupPage() {
       }
       if (progressStatus === 'running' && stepId) {
         setRunningStep(stepId);
-        const label = definition.find((step) => step.id === stepId)?.name || stepId;
-        setProgressText(`正在执行: ${label}`);
+        const stepDef = definition.find((step) => step.id === stepId);
+        const label = stepDef ? setupStepName(stepDef, t) : stepId;
+        setProgressText(t('ui.setup.progress.running', '正在执行: {label}', { label }));
       }
       if (snapshot) {
         setStatus((prev) => (
@@ -182,7 +190,7 @@ function SetupPage() {
     if (result.ok) {
       setStatus(result.status);
       setFlowStage('success');
-      setProgressText('安装完成');
+      setProgressText(t('ui.setup.progress.done', '安装完成'));
       setFailedStep('');
       setPausedStep('');
       navigate('/welcome', { replace: true });
@@ -202,7 +210,7 @@ function SetupPage() {
       setFormValues(nextForm);
       setUserspacePathEditable(false);
       setUserspacePathExists(false);
-      setProgressText('等待用户输入...');
+      setProgressText(t('ui.setup.progress.wait_input', '等待用户输入...'));
       setErrorMessage('');
       return;
     }
@@ -210,61 +218,61 @@ function SetupPage() {
     setFlowStage('fail');
     setFailedStep(result.failedStepId || defaultFailedStep);
     setPausedStep('');
-    setErrorMessage(result.message || '安装失败，请检查配置后重试。');
+    setErrorMessage(result.message || t('ui.setup.err.install_failed', '安装失败，请检查配置后重试。'));
   };
 
-  const renderStepStateCell = useCallback((params, pendingLabel = '待完成') => {
+  const renderStepStateCell = useCallback((params, pendingState = SETUP_ROW_STATE.PENDING) => {
     const rowClass = 'setup-step-state';
     if (runningStep && params.row.id === runningStep) {
       return (
         <div className={rowClass}>
           <Icon name="refresh" size="md" spin />
-          <span>执行中...</span>
+          <span>{t('ui.setup.state.running', '执行中...')}</span>
         </div>
       );
     }
-    if (params.value === '已完成') {
+    if (params.value === SETUP_ROW_STATE.SUCCESS) {
       return (
         <div className={rowClass}>
           <Icon name="success" size="md" tone="success" />
-          <span>已完成</span>
+          <span>{setupRowStateLabel(params.value, t)}</span>
         </div>
       );
     }
-    if (params.value === '失败') {
+    if (params.value === SETUP_ROW_STATE.FAILED) {
       return (
         <div className={rowClass}>
           <Icon name="cancel" size="md" tone="error" />
-          <span>失败</span>
+          <span>{setupRowStateLabel(params.value, t)}</span>
         </div>
       );
     }
-    if (params.value === '待输入') {
+    if (params.value === SETUP_ROW_STATE.WAITING_INPUT) {
       return (
         <div className={rowClass}>
           <Icon name="timer" size="md" tone="warning" />
-          <span>待输入</span>
+          <span>{setupRowStateLabel(params.value, t)}</span>
         </div>
       );
     }
     return (
       <div className={rowClass}>
         <Icon name="timer" size="md" tone="disabled" />
-        <span>{pendingLabel}</span>
+        <span>{setupRowStateLabel(pendingState, t)}</span>
       </div>
     );
-  }, [runningStep]);
+  }, [runningStep, t]);
 
   const failColumns = useMemo(() => ([
     { field: 'order', headerName: '#', width: 80 },
-    { field: 'name', headerName: '步骤', flex: 1 },
+    { field: 'name', headerName: t('ui.setup.grid.step', '步骤'), flex: 1 },
     {
       field: 'state',
-      headerName: '状态',
+      headerName: t('ui.setup.grid.state', '状态'),
       width: 180,
-      renderCell: (params) => renderStepStateCell(params, '未开始'),
+      renderCell: (params) => renderStepStateCell(params, 'not_started'),
     },
-  ]), [renderStepStateCell]);
+  ]), [renderStepStateCell, t]);
 
   const handleInputChange = (key, value) => {
     const next = applyDbTypeDefaults(formValues, key, value);
@@ -294,7 +302,7 @@ function SetupPage() {
     } catch (error) {
       logClientError('setup.userspacePrecheck', error);
       setUserspacePathExists(false);
-      setUserspacePrecheckError('路径检查失败，请检查网络后重试。');
+      setUserspacePrecheckError(t('ui.setup.err.path_check', '路径检查失败，请检查网络后重试。'));
     } finally {
       setCheckingUserspacePath(false);
     }
@@ -303,7 +311,7 @@ function SetupPage() {
   const handleStartSetup = async () => {
     if (!status || definition.length === 0) {
       setErrorMessage(
-        bootstrapError || '安装步骤未加载，请点击下方「重新加载」或刷新页面后重试。',
+        bootstrapError || t('ui.setup.err.steps_missing', '安装步骤未加载，请点击下方「重新加载」或刷新页面后重试。'),
       );
       return;
     }
@@ -312,7 +320,7 @@ function SetupPage() {
     setFailedStep('');
     setPausedStep('');
     setImportProgress(EMPTY_IMPORT_PROGRESS);
-    setProgressText('准备执行安装步骤...');
+    setProgressText(t('ui.setup.progress.preparing', '准备执行安装步骤...'));
     try {
       const result = await runningWithProgress((onProgress) => startSetupWorkflow(onProgress));
       consumePipelineResult(result, definition[0]?.id || DEFAULT_STEP_ID);
@@ -320,7 +328,7 @@ function SetupPage() {
       setRunningStep('');
       setFlowStage('fail');
       setFailedStep(definition[0]?.id || DEFAULT_STEP_ID);
-      setErrorMessage(err?.message || '安装请求失败，请检查网络后重试。');
+      setErrorMessage(err?.message || t('ui.setup.err.start', '安装请求失败，请检查网络后重试。'));
     }
   };
 
@@ -366,7 +374,7 @@ function SetupPage() {
       submitValues.skip = skip;
     }
     if (pausedStep === 'db_connection') {
-      const validationError = validateDbConnectionSubmit(submitValues);
+      const validationError = validateDbConnectionSubmit(submitValues, t);
       if (validationError) {
         setErrorMessage(validationError);
         return;
@@ -376,7 +384,7 @@ function SetupPage() {
         try {
           dbCheck = await precheckDbConnection(submitValues);
         } catch (err) {
-          setErrorMessage(err?.message || '数据库连接预检失败，请检查网络后重试。');
+          setErrorMessage(err?.message || t('ui.setup.err.db_precheck', '数据库连接预检失败，请检查网络后重试。'));
           return;
         }
         if (dbCheck.dbExists) {
@@ -391,7 +399,7 @@ function SetupPage() {
       }
     }
     setFlowStage('executing');
-    setProgressText('提交输入并继续执行...');
+    setProgressText(t('ui.setup.progress.submitting', '提交输入并继续执行...'));
     setErrorMessage('');
     setFailedStep('');
     try {
@@ -403,13 +411,13 @@ function SetupPage() {
       setRunningStep('');
       setFlowStage('fail');
       setFailedStep(pausedStep);
-      setErrorMessage(err?.message || '提交失败，请检查网络后重试。');
+      setErrorMessage(err?.message || t('ui.setup.err.submit', '提交失败，请检查网络后重试。'));
     }
   };
 
   const handleRetryFailedStep = async () => {
     setFlowStage('executing');
-    setProgressText('重试失败步骤并继续执行...');
+    setProgressText(t('ui.setup.progress.retrying', '重试失败步骤并继续执行...'));
     setErrorMessage('');
     const stepId = failedStep || definition[0]?.id || DEFAULT_STEP_ID;
     try {
@@ -419,7 +427,7 @@ function SetupPage() {
       setRunningStep('');
       setFlowStage('fail');
       setFailedStep(stepId);
-      setErrorMessage(err?.message || '重试失败，请检查网络后重试。');
+      setErrorMessage(err?.message || t('ui.setup.err.retry', '重试失败，请检查网络后重试。'));
     }
   };
 
@@ -437,11 +445,11 @@ function SetupPage() {
       setUserspacePathExists(false);
       setImportProgress(EMPTY_IMPORT_PROGRESS);
       setFlowStage('executing');
-      setProgressText('准备执行安装步骤...');
+      setProgressText(t('ui.setup.progress.preparing', '准备执行安装步骤...'));
       const result = await runningWithProgress((onProgress) => startSetupWorkflow(onProgress));
       consumePipelineResult(result, definition[0]?.id || DEFAULT_STEP_ID);
     } catch (err) {
-      setRestartError(err?.message || '重置安装状态失败，请检查网络后重试。');
+      setRestartError(err?.message || t('ui.setup.err.reset', '重置安装状态失败，请检查网络后重试。'));
       setFlowStage('input');
     }
   };
@@ -471,7 +479,7 @@ function SetupPage() {
         logClientError('setup.importProgressPoll', error);
         failCount += 1;
         if (!stopped && failCount >= 3) {
-          setImportPollWarning('导入进度暂时无法更新，安装可能仍在进行…');
+          setImportPollWarning(t('ui.setup.err.import_poll', '导入进度暂时无法更新，安装可能仍在进行…'));
         }
       }
     };
@@ -485,13 +493,13 @@ function SetupPage() {
     };
   }, [flowStage, runningStep]);
 
-  const completedCount = rows.filter((row) => row.state === '已完成').length;
+  const completedCount = rows.filter((row) => row.state === SETUP_ROW_STATE.SUCCESS).length;
   const completedIds = useMemo(
-    () => rows.filter((row) => row.state === '已完成').map((row) => row.stepId),
+    () => rows.filter((row) => row.state === SETUP_ROW_STATE.SUCCESS).map((row) => row.stepId),
     [rows],
   );
   const runningProgressId = flowStage === 'executing'
-    ? (runningStep || rows.find((row) => row.state !== '已完成')?.stepId || '')
+    ? (runningStep || rows.find((row) => row.state !== SETUP_ROW_STATE.SUCCESS)?.stepId || '')
     : '';
   const pausedStepDef = definition.find((step) => step.id === pausedStep);
   const isChoicePause = isChoicePauseStep(pausedStep);
@@ -500,7 +508,7 @@ function SetupPage() {
     <>
       {bootstrapping ? (
         <div className="setup-page__backdrop">
-          <Loading variant="inline" message="正在加载安装状态…" />
+          <Loading variant="inline" message={t('ui.setup.loading', '正在加载安装状态…')} />
         </div>
       ) : null}
       <div
@@ -530,15 +538,15 @@ function SetupPage() {
           {flowStage === 'input' ? (
             <section className="setup-card">
               <div className="setup-card__content">
-                <h3 className="setup-typo-title">安装开始</h3>
+                <h3 className="setup-typo-title">{t('ui.setup.start.title', '安装开始')}</h3>
                 <p className="ntq-muted setup-page__lead">
-                  点击下方按钮开始安装新茶量化 (New Tea Quant)。
+                  {t('ui.setup.start.body', '点击下方按钮开始安装新茶量化 (New Tea Quant)。')}
                 </p>
                 {bootstrapError ? (
                   <>
                     <Message status="error">{bootstrapError}</Message>
                     <Button variant="ghost" className="setup-page__reload" onClick={loadBootstrap}>
-                      重新加载
+                      {t('ui.setup.start.reload', '重新加载')}
                     </Button>
                   </>
                 ) : null}
@@ -547,7 +555,7 @@ function SetupPage() {
                 ) : null}
                 <div className="setup-page__actions">
                   <Button variant="primary" onClick={handleStartSetup} disabled={Boolean(bootstrapError)}>
-                    开始安装
+                    {t('ui.setup.start.cta', '开始安装')}
                   </Button>
                 </div>
               </div>
@@ -560,7 +568,7 @@ function SetupPage() {
               errorMessage={errorMessage}
               packageHint={
                 pausedStep === 'import_data'
-                  ? demoPackageHintFromStatus(status)
+                  ? demoPackageHintFromStatus(status, t)
                   : ''
               }
               onConfirm={() => handleSubmitInteractionStep({ skip: false })}
@@ -572,11 +580,15 @@ function SetupPage() {
             <section className="setup-card">
               <div className="setup-card__content">
                 <h3 className="setup-typo-title">
-                  请完成：{pausedStepDef?.name || pausedStep}
+                  {t('ui.setup.interact.title', '请完成：{name}', {
+                    name: pausedStepDef
+                      ? setupStepName(pausedStepDef, t)
+                      : pausedStep,
+                  })}
                 </h3>
                 {pausedStepDef?.description ? (
                   <p className="ntq-muted setup-page__lead">
-                    {pausedStepDef.description}
+                    {setupStepDescription(pausedStepDef, t)}
                   </p>
                 ) : null}
                 {errorMessage ? (
@@ -635,7 +647,7 @@ function SetupPage() {
                             field.key === 'userspaceTargetPath'
                               ? (
                                 checkingUserspacePath
-                                  ? '正在检查目标路径...'
+                                  ? t('ui.setup.interact.checking_path', '正在检查目标路径...')
                                   : (userspacePrecheckError || field.helperText || '')
                               )
                               : (field.helperText || '')
@@ -654,7 +666,7 @@ function SetupPage() {
                                 setUserspacePathExists(false);
                               }
                             }}
-                            label={field.editableLabel || '允许修改该路径'}
+                            label={field.editableLabel || t('ui.setup.interact.allow_edit_path', '允许修改该路径')}
                           />
                         ) : null}
                       </div>
@@ -663,7 +675,7 @@ function SetupPage() {
                 </div>
                 <div className="setup-page__actions">
                   <Button type="submit" variant="primary">
-                    下一步
+                    {t('ui.setup.interact.next', '下一步')}
                   </Button>
                 </div>
                 </form>
@@ -697,10 +709,10 @@ function SetupPage() {
                     <div className="setup-page__result-icon">
                       <Icon name="success" size="xxl" tone="success" />
                     </div>
-                    <h3 className="setup-typo-title">安装完成</h3>
+                    <h3 className="setup-typo-title">{t('ui.setup.done.title', '安装完成')}</h3>
                   </div>
                   <p className="ntq-muted setup-page__lead">
-                    环境已就绪。可以进入欢迎页开始使用，或前往设置继续调整。
+                    {t('ui.setup.done.body', '环境已就绪。可以进入欢迎页开始使用，或前往设置继续调整。')}
                   </p>
                   {restartError ? (
                     <Message status="error">{restartError}</Message>
@@ -711,13 +723,13 @@ function SetupPage() {
                       to="/welcome"
                       variant="primary"
                     >
-                      进入欢迎页
+                      {t('ui.setup.done.welcome', '进入欢迎页')}
                     </Button>
                     <Button component={RouterLink} to="/settings" variant="glass">
-                      前往设置
+                      {t('ui.setup.done.settings', '前往设置')}
                     </Button>
                     <Button variant="attention" onClick={handleRestartSetup}>
-                      重新安装
+                      {t('ui.setup.done.reinstall', '重新安装')}
                     </Button>
                   </div>
                 </div>
@@ -731,14 +743,16 @@ function SetupPage() {
                   <div className="setup-page__result-icon">
                     <Icon name="cancel" size="xxl" tone="error" />
                   </div>
-                  <h3 className="setup-typo-title">失败</h3>
+                  <h3 className="setup-typo-title">{t('ui.setup.fail.title', '失败')}</h3>
                 </div>
                 <Message status="error">
                   {errorMessage}
                 </Message>
                 {failedStep ? (
                   <Message status="warning">
-                    失败步骤: {definition.find((step) => step.id === failedStep)?.name || failedStep}
+                    {t('ui.setup.fail.step', '失败步骤: {name}', {
+                      name: definition.find((step) => step.id === failedStep)?.name || failedStep,
+                    })}
                   </Message>
                 ) : null}
                 <div className="setup-page__fail-grid">
@@ -750,7 +764,7 @@ function SetupPage() {
                 </div>
                 <div className="setup-page__actions">
                   <Button variant="primary" onClick={handleRetryFailedStep}>
-                    重新开始安装
+                    {t('ui.setup.fail.retry', '重新开始安装')}
                   </Button>
                 </div>
               </div>

@@ -174,6 +174,22 @@ class RuntimeNamespace:
         return read_import_progress()
 
     @staticmethod
+    def clear_import_progress() -> None:
+        """清掉导入进度树（残留 running / 重跑前）。"""
+        from core.infra.setup.core.shared.install_progress import clear_import_progress
+
+        clear_import_progress()
+
+    @staticmethod
+    def reconcile_orphan_import_progress(*, live: bool) -> bool:
+        """无活导入任务时清残留 running 进度；``live=True`` 则跳过。"""
+        from core.infra.setup.core.shared.install_progress import (
+            reconcile_orphan_import_progress,
+        )
+
+        return reconcile_orphan_import_progress(live=live)
+
+    @staticmethod
     def set_package_fetcher(fetcher) -> None:
         """注册数据包拉取函数（由 CLI/BFF/install 注入；setup 不依赖官网层）。"""
         from core.infra.setup.core.shared.package_fetch import set_package_fetcher

@@ -1,6 +1,6 @@
 # NtqExternal 术语表
-# Version: 0.2.1
-# Compatible-Core: >=0.6.0
+# Version: 0.6.0
+# Compatible-Core: 0.6.0
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # 本模块 = 与官网的客户端（地址、会员资料/AI 通道、反馈、trace 端点登记）；不是支付或账号系统。

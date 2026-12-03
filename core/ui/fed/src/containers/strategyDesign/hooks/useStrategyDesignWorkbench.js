@@ -51,6 +51,9 @@ import {
 import { useStrategyDesignAttribution } from './useStrategyDesignAttribution';
 import { useStrategyDesignRolling } from './useStrategyDesignRolling';
 import { useStrategyDesignExecution } from './useStrategyDesignExecution';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const LOCALE_PREFIX = 'ui.strategy.';
 
 function deepClone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -112,6 +115,7 @@ function mapConfigVersionRows(verRes) {
  * 制定策略 Layout：工作台快照 / 版本 / settings 加载与 Meta 操作。
  */
 export function useStrategyDesignWorkbench() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const {
     strategyName,
     session,
@@ -267,7 +271,7 @@ export function useStrategyDesignWorkbench() {
           setStrategyDescription('');
           setStrategyEntryConditions([]);
           setHasValidSettings(false);
-          setSettingsError('未返回有效策略配置（settings 为空）。');
+          setSettingsError(t('ui.strategy.wb.settings_empty', '未返回有效策略配置（settings 为空）。'));
         }
 
         let snapshot = buildWorkbenchSnapshotFromSettingsResponse(res);
@@ -332,7 +336,7 @@ export function useStrategyDesignWorkbench() {
         setHasOtherVersions(false);
         setConfigVersions([]);
         setHasValidSettings(false);
-        setSettingsError(err?.message || '读取策略配置失败');
+        setSettingsError(err?.message || t('ui.strategy.wb.settings_load_failed', '读取策略配置失败'));
         patchSession({ workbenchSnapshot: emptyWorkbenchSnapshot() });
       })
       .finally(() => {
@@ -342,7 +346,7 @@ export function useStrategyDesignWorkbench() {
     return () => {
       isCancelled = true;
     };
-  }, [adoptLoadedFill, fillEditorFromDisk, patchSession, setSession, strategyName]);
+  }, [adoptLoadedFill, fillEditorFromDisk, patchSession, setSession, strategyName, t]);
 
   useEffect(() => {
     if (!strategyName || isLoadingSettings || runIsActive) return undefined;
@@ -405,7 +409,7 @@ export function useStrategyDesignWorkbench() {
         });
       } catch (error) {
         logClientError('design.workbenchSnapshotSync', error);
-        setSaveError('工作台数据同步失败，请刷新页面或重新选择版本。');
+        setSaveError(t('ui.strategy.wb.sync_failed', '工作台数据同步失败，请刷新页面或重新选择版本。'));
       }
     })();
 
@@ -441,14 +445,16 @@ export function useStrategyDesignWorkbench() {
   const envInvalid = Boolean(session.workbenchSnapshot?.envInvalid);
 
   const capsuleStatus = envInvalid
-    ? '环境已更新'
-    : (isAppliedSettings ? '无设置变化' : '设置已变更');
+    ? t('ui.strategy.wb.env_updated', '环境已更新')
+    : (isAppliedSettings
+      ? t('ui.strategy.wb.settings_unchanged', '无设置变化')
+      : t('ui.strategy.wb.settings_changed', '设置已变更'));
 
   const currentVersionDisplay = useMemo(() => {
     const applied = String(appliedVersionId || '').trim();
-    if (!applied) return 'settings文件';
+    if (!applied) return t('ui.strategy.wb.settings_file', 'settings文件');
     return applied;
-  }, [appliedVersionId]);
+  }, [appliedVersionId, t]);
 
   const getDraftSettingsForSubmit = useCallback(
     () => stripRuntimeStrategySettings(deepClone(draftSettings)),
@@ -473,7 +479,9 @@ export function useStrategyDesignWorkbench() {
         settings_rev: loadedRevRef.current,
       });
       adoptPersistedRev(occupancy.settings_rev, nextDraft);
-      setRestoreOk(nextEnabled ? '策略已设为可用' : '策略已设为不可用');
+      setRestoreOk(nextEnabled
+        ? t('ui.strategy.wb.enabled_on', '策略已设为可用')
+        : t('ui.strategy.wb.enabled_off', '策略已设为不可用'));
     } catch (err) {
       setDraftSettings(prevDraft);
       if (isSettingsConflictError(err)) {
@@ -481,9 +489,9 @@ export function useStrategyDesignWorkbench() {
           intent: 'save',
           ...occupancyFromError(err),
         });
-        setSaveError('settings.py 已被外部修改，请先处理冲突');
+        setSaveError(t('ui.strategy.wb.conflict_pending', 'settings.py 已被外部修改，请先处理冲突'));
       } else {
-        setSaveError(err?.message || '更新可用状态失败');
+        setSaveError(err?.message || t('ui.strategy.wb.enabled_failed', '更新可用状态失败'));
       }
     } finally {
       setEnabledToggling(false);
@@ -494,6 +502,7 @@ export function useStrategyDesignWorkbench() {
     hasValidSettings,
     isLoadingSettings,
     strategyName,
+    t,
   ]);
 
   const getSettingsRev = useCallback(() => loadedRevRef.current, []);
@@ -531,6 +540,7 @@ export function useStrategyDesignWorkbench() {
     onSettingsConflict,
     setSession,
     getExecutionState,
+    t,
   });
 
   const attribution = useStrategyDesignAttribution({
@@ -541,6 +551,7 @@ export function useStrategyDesignWorkbench() {
     stepStatus: session.executionState?.stepStatus || {},
     versionId: appliedVersionId,
     settingsApplied: isAppliedSettings,
+    t,
   });
 
   const rolling = useStrategyDesignRolling({
@@ -552,6 +563,7 @@ export function useStrategyDesignWorkbench() {
     versionId: appliedVersionId,
     settingsApplied: isAppliedSettings,
     setReportViewTab: attribution.setReportViewTab,
+    t,
   });
 
   const panelBusy = Boolean(
@@ -573,7 +585,7 @@ export function useStrategyDesignWorkbench() {
           return;
         }
         fillEditorFromDisk(occupancy.disk_settings, occupancy.settings_rev);
-        setRestoreOk('已从 settings.py 刷新');
+        setRestoreOk(t('ui.strategy.wb.refreshed_from_disk', '已从 settings.py 刷新'));
         setSaveError('');
       })
       .catch((err) => {
@@ -582,7 +594,7 @@ export function useStrategyDesignWorkbench() {
       .finally(() => {
         occupancyCheckRef.current = false;
       });
-  }, [diskConflict, fillEditorFromDisk, isLoadingSettings, panelBusy, strategyName]);
+  }, [diskConflict, fillEditorFromDisk, isLoadingSettings, panelBusy, strategyName, t]);
 
   const closeDiskConflict = useCallback(() => {
     setDiskConflict(null);
@@ -593,10 +605,10 @@ export function useStrategyDesignWorkbench() {
   const confirmDiskConflictTakeFile = useCallback(() => {
     if (!diskConflict) return;
     fillEditorFromDisk(diskConflict.disk_settings, diskConflict.settings_rev);
-    setRestoreOk('已用 settings.py 覆盖编辑器');
+    setRestoreOk(t('ui.strategy.wb.took_file', '已用 settings.py 覆盖编辑器'));
     setSaveError('');
     closeDiskConflict();
-  }, [closeDiskConflict, diskConflict, fillEditorFromDisk]);
+  }, [closeDiskConflict, diskConflict, fillEditorFromDisk, t]);
 
   const confirmDiskConflictOverwriteFile = useCallback(async () => {
     if (!diskConflict || !strategyName) return;
@@ -622,7 +634,7 @@ export function useStrategyDesignWorkbench() {
         force: true,
       });
       adoptPersistedRev(occupancy.settings_rev, payload);
-      setRestoreOk('已用编辑器覆盖 settings.py');
+      setRestoreOk(t('ui.strategy.wb.overwrote_file', '已用编辑器覆盖 settings.py'));
       closeDiskConflict();
     } catch (err) {
       setDiskConflictBusy(false);
@@ -630,7 +642,7 @@ export function useStrategyDesignWorkbench() {
         setDiskConflict((prev) => (prev ? { ...prev, ...occupancyFromError(err) } : prev));
         return;
       }
-      setSaveError(err?.message || '写回 settings.py 失败');
+      setSaveError(err?.message || t('ui.strategy.wb.write_failed', '写回 settings.py 失败'));
     }
   }, [
     adoptPersistedRev,
@@ -639,6 +651,7 @@ export function useStrategyDesignWorkbench() {
     getDraftSettingsForSubmit,
     retryRunAfterOverwrite,
     strategyName,
+    t,
   ]);
 
   const handleDraftDrivenReset = useCallback(() => {
@@ -733,9 +746,9 @@ export function useStrategyDesignWorkbench() {
       }
       setDeleteConfirmOpen(false);
       setPendingDeleteVersionId('');
-      setRestoreOk(`已删除 ${targetId} 的回测产物`);
+      setRestoreOk(t('ui.strategy.wb.deleted_version', '已删除 {id} 的回测产物', { id: targetId }));
     } catch (err) {
-      setSaveError(err?.message || '删除失败');
+      setSaveError(err?.message || t('ui.strategy.wb.delete_failed', '删除失败'));
     } finally {
       setIsDeletingVersion(false);
     }
@@ -747,13 +760,16 @@ export function useStrategyDesignWorkbench() {
     selectedConfigVersion,
     session.executionState?.stepStatus,
     strategyName,
+    t,
   ]);
 
   const openMoreVersionsDialog = useCallback(() => {
     setSaveError('');
     setRestoreOk('');
     setMoreVersionsOpen(true);
-  }, []);
+  }, [,
+    t,
+  ]);
 
   const closeVersionsDialog = useCallback(() => {
     setMoreVersionsOpen(false);
@@ -766,11 +782,11 @@ export function useStrategyDesignWorkbench() {
     try {
       await downloadStrategyPackage(strategyName, { scope: 'bundle' });
     } catch (e) {
-      setPackageExportError(e?.message || '导出失败');
+      setPackageExportError(e?.message || t('ui.strategy.wb.export_failed', '导出失败'));
     } finally {
       setPackageExporting(false);
     }
-  }, [strategyName]);
+  }, [strategyName, t]);
 
   const handleRevealStrategyFolder = useCallback(async () => {
     if (!strategyName) return;
@@ -778,9 +794,9 @@ export function useStrategyDesignWorkbench() {
     try {
       await revealStrategyFolder(strategyName);
     } catch (e) {
-      setFolderRevealError(e?.message || '无法打开文件夹');
+      setFolderRevealError(e?.message || t('ui.strategy.wb.folder_failed', '无法打开文件夹'));
     }
-  }, [strategyName]);
+  }, [strategyName, t]);
 
   const confirmRestoreVersion = useCallback(async (opts = {}) => {
     const target = versionMap[pendingVersionId];
@@ -851,7 +867,7 @@ export function useStrategyDesignWorkbench() {
         },
         panelsResetEpoch: session.panelsResetEpoch,
       });
-      setRestoreOk('已将历史配置写回 settings.py。');
+      setRestoreOk(t('ui.strategy.wb.restored', '已将历史配置写回 settings.py。'));
       setConfirmOpen(false);
       setDiskConflict(null);
     } catch (err) {
@@ -859,7 +875,7 @@ export function useStrategyDesignWorkbench() {
         setDiskConflict({ intent: 'restore', ...occupancyFromError(err) });
         return;
       }
-      setSaveError(err?.message || '恢复配置失败');
+      setSaveError(err?.message || t('ui.strategy.wb.restore_failed', '恢复配置失败'));
     } finally {
       setIsSavingSettings(false);
     }
@@ -870,6 +886,7 @@ export function useStrategyDesignWorkbench() {
     pendingVersionId,
     session.panelsResetEpoch,
     strategyName,
+    t,
     versionMap,
   ]);
   confirmRestoreVersionRef.current = confirmRestoreVersion;

@@ -8,6 +8,7 @@ import {
   FieldCollectionField,
   FieldGroupField,
   InputField,
+  NumberField,
   SectionField,
   SelectField,
   SwitchField,
@@ -104,6 +105,19 @@ function renderNode(node, value, onChange, errors, emitChangeMeta, context) {
   if (node.type === 'select') {
     return (
       <SelectField
+        field={node}
+        value={value}
+        onChange={onChange}
+        errors={errors}
+        emitChangeMeta={emitChangeMeta}
+        context={context}
+      />
+    );
+  }
+
+  if (node.type === 'number') {
+    return (
+      <NumberField
         field={node}
         value={value}
         onChange={onChange}

@@ -139,18 +139,19 @@ dependencies:
   en/                 # 必选：英语 = 唯一默认 fallback
     messages.json     # 可多个文件；仅扁平 JSON
     errors.json
-  zh-Hans/            # 简体（BCP 47 script：Han Simplified）
+  zh-Hans/            # 简体（BCP 47 script：Han Simplified）；产品官方维护
     messages.json
-  zh-Hant/            # 繁体（Han Traditional）
+  zh-Hant/            # 繁体命名仍合法；**产品当前不维护、不进切换器**
     messages.json
   de/
     ...
 ```
 
-- 语言目录名 = lang key；磁盘上大小写固定为 **`zh-Hans`** / **`zh-Hant`**（BCP 47 惯用写法）。
+- **产品出站语言：** 当前仅 **`en` + `zh-Hans`**（`PRIMARY_LANGS` / 切换器）；其它语言目录可存在，但不自动进 UI。
+- 语言目录名 = lang key；中文磁盘大小写固定为 **`zh-Hans`** / **`zh-Hant`**（BCP 47 惯用写法）。
 - **中文怎么区分（国际惯例）：** IETF BCP 47 用 **文字（script）** 子标签，不是国家/地区——`Hans` = 简体字形，`Hant` = 繁体字形。与 `zh-CN` / `zh-TW`（地区）不同，**不绑定政治实体**。
 - **禁止**中文包使用地区码目录：`zh-CN` / `zh-TW` / `zh-HK` 等。
-- **不用**自造 `zh-fan` / `simplified` 目录名；正式 key 就是 `zh-Hans` / `zh-Hant`（比自造词短，且和翻译平台、浏览器语言协商一致）。
+- **不用**自造 `zh-fan` / `simplified` 目录名；正式 key 就是 `zh-Hans` / `zh-Hant`。
 - 不设笼统 `zh/` 正式包。其它语言用常规码（`en`、`de`、`ja`…）。
 - **每个模块都必须有 `en/`**；缺英包 = 校验失败。
 - **不强制** key 带模块前缀；撞键后加载覆盖并告警。
@@ -162,8 +163,8 @@ dependencies:
 
 **解析顺序**
 
-1. userspace prefs 里的当前语言（值如 `en` / `zh-Hans` / `zh-Hant`）  
-2. 缺 key → **`en`**（`zh-Hans` 与 `zh-Hant` **互不** fallback，都只回落到 `en`）  
+1. userspace prefs 里的当前语言（值如 `en` / `zh-Hans`）  
+2. 缺 key → **`en`**（各非英语包互不 fallback，都只回落到 `en`）  
 3. 仍缺 → 返回 key 本身（不抛垮进程）
 
 **FED / BFF：** 短文案同一 key 空间；**BFF（及后端）先 `t()`**，FED 首期吃已译文案，不跑第二套 i18n。agent wiki 等长文 **首期不进** locale 迁移。
@@ -202,10 +203,11 @@ userspace/
 
 ### BFF / UI（默认采纳草案）
 
-- API 前缀倾向 **`/api/modules`**。
+- 协议稿（可改）：[`PROTOCOL.md`](./PROTOCOL.md)（v0.1：`ui`=`type`+展示字段合一；`meta`=接线）。
+- API 前缀 **`/api/v1/modules`**（与 FED 一致）。
 - 固定路由：catalog / enabled（仅 custom）/ slots / actions / conf。
-- 首个槽位草案：`settings_modules`（或 `settings_extensions`）。
-- 首批 kind 草案：`status_card` / `settings_section` / `action_button`。
+- 设置页槽（已定）：**`settings_nav`（左）** + **`settings_content?section=`（右）**；内容 type 按模块补。
+- 种子 `type`：`nav_item` / `section` / `message` / `text`（展示）/ `button` + `text_input` / `number` / `switch` / `select`；**按模块按需扩**。
 
 ### Hooks 形态（已拍板方向）
 
@@ -276,7 +278,7 @@ userspace/
 | F0 | 目录、`t()`、必有 `en`、全局模块 | **已关闭** |
 | F1 | 放 `core/infra/locale` | **已关闭**（见上文理由） |
 | F2 | 文案文件：仅扁平 JSON，禁止嵌套 | **已关闭** |
-| F3 | 中文用 BCP 47 **`zh-Hans` / `zh-Hant`**（script，非地区码）；互不 fallback，只回 `en` | **已关闭** |
+| F3 | 中文用 BCP 47 **`zh-Hans` / `zh-Hant`**（script，非地区码）；互不 fallback，只回 `en`；**产品当前只出站 en + zh-Hans** | **已关闭** |
 | F4 | **不强制** key 前缀；撞键后写覆盖 + 告警 | **已关闭** |
 | F5 | 最终缺 key → 返回 key | **已关闭**（按上文） |
 | F6 | BFF 先 `t()`，FED 首期不第二套 i18n | **已关闭** |
@@ -316,7 +318,7 @@ userspace/
 ## 下一步
 
 1. ~~回写标准 / 模板~~ **已做**（`CORE_MODULE_STANDARDS` 1.3.0、模板、`module-doc-standard` 字段名）。  
-2. 按需补「官方扩展点清单」空表。  
+2. 官方扩展点清单：见 [`EXTENSION_POINTS.md`](./EXTENSION_POINTS.md)。  
 3. 排期实施主线 1（Manager + Locale）；存量 info 迁移与 `devcli p` 闸门升级放在主线 2（标准已先行，存量尚未批量改）。
 
 ---

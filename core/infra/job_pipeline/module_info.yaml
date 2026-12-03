@@ -13,4 +13,4 @@ changelog:
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
-  - 管道可调默认迁入 conf/defaults.yaml
+  - 管道可调默认迁入 conf/defaults.yaml；运行时读最新 defaults（不进设置页）

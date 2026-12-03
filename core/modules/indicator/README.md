@@ -1,8 +1,8 @@
 # Indicator（`modules.indicator`）
 
-**模块：** `modules.indicator` · **版本：** `0.2.1`
+**模块：** `modules.indicator` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 ## 简介
 

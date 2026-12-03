@@ -1,35 +1,85 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchSiteUrls } from 'api/siteApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
-/** 产品顶栏路由表（应用层；不进 ntq-ui）。 */
-const STATIC_NAV_ITEMS = [
-  { label: '制定策略', to: '/strategy-design', icon: 'tactic' },
-  { label: '策略选股', to: '/scan', icon: 'monitoring' },
+const LOCALE_PREFIX = 'ui.nav.';
+
+/** 产品顶栏路由骨架（label 经 locale；应用层，不进 ntq-ui）。 */
+const STATIC_NAV_DEFS = [
   {
-    label: '高级功能',
+    labelKey: 'ui.nav.strategy_design',
+    labelFallback: '制定策略',
+    to: '/strategy-design',
+    icon: 'tactic',
+  },
+  {
+    labelKey: 'ui.nav.scan',
+    labelFallback: '策略选股',
+    to: '/scan',
+    icon: 'monitoring',
+  },
+  {
+    labelKey: 'ui.nav.advanced',
+    labelFallback: '高级功能',
     icon: 'dataObject',
     match: '/advanced',
     children: [
-      { label: '特征标签', to: '/advanced/tags' },
-      { label: '数据源接入', to: '/advanced/data-sources' },
-      { label: '数据契约', to: '/advanced/data-contracts' },
-      { label: '走势关联', to: '/advanced/series-relation' },
-      { label: '扫描后机会处理', to: '/advanced/post-process' },
+      {
+        labelKey: 'ui.nav.tags',
+        labelFallback: '特征标签',
+        to: '/advanced/tags',
+      },
+      {
+        labelKey: 'ui.nav.data_sources',
+        labelFallback: '数据源接入',
+        to: '/advanced/data-sources',
+      },
+      {
+        labelKey: 'ui.nav.data_contracts',
+        labelFallback: '数据契约',
+        to: '/advanced/data-contracts',
+      },
+      {
+        labelKey: 'ui.nav.series_relation',
+        labelFallback: '走势关联',
+        to: '/advanced/series-relation',
+      },
+      {
+        labelKey: 'ui.nav.post_process',
+        labelFallback: '扫描后机会处理',
+        to: '/advanced/post-process',
+      },
     ],
   },
 ];
 
-const SETTINGS_ITEM = {
-  label: '设置',
+const SETTINGS_DEF = {
+  labelKey: 'ui.nav.settings',
+  labelFallback: '设置',
   to: '/settings/membership',
   icon: 'settings',
   match: '/settings',
 };
 
+function mapNavDef(def, t) {
+  const item = {
+    label: t(def.labelKey, def.labelFallback),
+    icon: def.icon,
+    to: def.to,
+    href: def.href,
+    match: def.match,
+  };
+  if (Array.isArray(def.children) && def.children.length) {
+    item.children = def.children.map((child) => mapNavDef(child, t));
+  }
+  return item;
+}
+
 /**
- * 组装顶栏 AppNav items：静态路由 + 站点文档/反馈外链（fetchSiteUrls）。
+ * 组装顶栏 AppNav items：静态路由（已译）+ 站点文档/反馈外链（fetchSiteUrls）。
  */
 export function useAppNavItems() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [docsUrl, setDocsUrl] = useState('');
   const [contactUrl, setContactUrl] = useState('');
 
@@ -47,17 +97,29 @@ export function useAppNavItems() {
     };
   }, []);
 
-  return useMemo(() => {
-    const items = [...STATIC_NAV_ITEMS];
+  const items = useMemo(() => {
+    const next = STATIC_NAV_DEFS.map((def) => mapNavDef(def, t));
     if (docsUrl) {
-      items.push({ label: '文档', href: docsUrl, icon: 'help' });
+      next.push({
+        label: t('ui.nav.docs', '文档'),
+        href: docsUrl,
+        icon: 'help',
+      });
     }
     if (contactUrl) {
-      items.push({ label: '反馈', href: contactUrl, icon: 'chat' });
+      next.push({
+        label: t('ui.nav.feedback', '反馈'),
+        href: contactUrl,
+        icon: 'chat',
+      });
     }
-    items.push(SETTINGS_ITEM);
-    return items;
-  }, [docsUrl, contactUrl]);
+    next.push(mapNavDef(SETTINGS_DEF, t));
+    return next;
+  }, [docsUrl, contactUrl, t]);
+
+  const ariaLabel = t('ui.nav.aria', '主导航');
+
+  return { items, ariaLabel };
 }
 
 export default useAppNavItems;

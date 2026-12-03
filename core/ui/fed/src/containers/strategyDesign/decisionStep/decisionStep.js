@@ -20,6 +20,7 @@ import { isHttpStatusError } from 'service/request';
 import { isDecisionStepReady } from '../constants/strategyDesignSteps';
 import { useStrategyDesignSession } from '../strategyDesignContext';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 function errorMessage(err, fallback) {
   if (isHttpStatusError(err) && err.message) return err.message;
@@ -34,7 +35,10 @@ function resolveDecisionVersionId(listedVid, display) {
   return '';
 }
 
+const LOCALE_PREFIX = 'ui.decision.';
+
 function StrategyDesignDecisionStep() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const navigate = useNavigate();
   const location = useLocation();
   const wb = useStrategyDesignWorkbenchContext();
@@ -114,7 +118,7 @@ function StrategyDesignDecisionStep() {
         const again = await fetchDecisionSessions(strategyName, vid ? { versionId: vid } : {});
         if (!cancelled) applyListed(again, vid);
       } catch (err) {
-        if (!cancelled) setBootError(errorMessage(err, '无法打开决策模拟'));
+        if (!cancelled) setBootError(errorMessage(err, t('ui.decision.step.open_failed', '无法打开决策模拟')));
       } finally {
         if (!cancelled) setBooting(false);
       }
@@ -143,7 +147,7 @@ function StrategyDesignDecisionStep() {
       setReportOpen(false);
       await reloadListed();
     } catch (err) {
-      setBootError(errorMessage(err, '无法新建模拟回测'));
+      setBootError(errorMessage(err, t('ui.decision.step.create_failed', '无法新建模拟回测')));
     } finally {
       setBusy(false);
     }
@@ -174,7 +178,7 @@ function StrategyDesignDecisionStep() {
       }
       setPanel('continue');
     } catch (err) {
-      setBootError(errorMessage(err, '无法加载模拟回测'));
+      setBootError(errorMessage(err, t('ui.decision.step.load_failed', '无法加载模拟回测')));
     } finally {
       setBusy(false);
     }
@@ -187,7 +191,7 @@ function StrategyDesignDecisionStep() {
       await reloadListed();
       setPanel('manage');
     } catch (err) {
-      setBootError(errorMessage(err, '无法加载模拟回测'));
+      setBootError(errorMessage(err, t('ui.decision.step.load_failed', '无法加载模拟回测')));
     } finally {
       setBusy(false);
     }
@@ -198,7 +202,7 @@ function StrategyDesignDecisionStep() {
     setBusy(true);
     try {
       await deleteDecisionSession(strategyName, row.dmId, versionQuery);
-      showToast({ status: 'success', content: `已删除模拟回测 #${row.dmId}` });
+      showToast({ status: 'success', content: t('ui.decision.step.deleted', '已删除模拟回测 #{id}', { id: row.dmId }) });
       const { listed } = await reloadListed();
       if (String(row.dmId) !== String(sessionId)) return;
       const next = pickRememberedSession(listed);
@@ -213,7 +217,7 @@ function StrategyDesignDecisionStep() {
       setSessionId(String(snap.dmId || ''));
       await reloadListed();
     } catch (err) {
-      setBootError(errorMessage(err, '删除失败'));
+      setBootError(errorMessage(err, t('ui.decision.step.delete_failed', '删除失败')));
     } finally {
       setBusy(false);
     }
@@ -246,7 +250,7 @@ function StrategyDesignDecisionStep() {
   }
 
   if (booting) {
-    return <Loading variant="inline" message="正在打开决策模拟…" className="is-block" />;
+    return <Loading variant="inline" message={t('ui.decision.step.opening', '正在打开决策模拟…')} className="is-block" />;
   }
 
   if (bootError && !sessionId) {
@@ -273,7 +277,7 @@ function StrategyDesignDecisionStep() {
       onViewReport={() => setReportOpen(true)}
       onCompleted={handleCompleted}
       render={({ loading, error, inner, hud, snapshot, advancing }) => {
-        if (loading) return <Loading variant="inline" message="正在加载模拟回测…" className="is-block" />;
+        if (loading) return <Loading variant="inline" message={t('ui.decision.step.loading', '正在加载模拟回测…')} className="is-block" />;
         if (error) {
           return (
             <Message status="error">{error}</Message>

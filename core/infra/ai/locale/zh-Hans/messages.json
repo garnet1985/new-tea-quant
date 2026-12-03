@@ -1,0 +1,8 @@
+{
+  "infra.ai.settings.intro_title": "补全默认值",
+  "infra.ai.settings.intro_body": "合并 conf/defaults.yaml 与 userspace/system/config/modules/infra.ai.yaml；保存写入后者。",
+  "infra.ai.settings.complete_title": "Complete 默认",
+  "infra.ai.settings.timeout_label": "超时（秒）",
+  "infra.ai.settings.max_tokens_label": "最大 tokens",
+  "infra.ai.settings.temperature_label": "temperature"
+}

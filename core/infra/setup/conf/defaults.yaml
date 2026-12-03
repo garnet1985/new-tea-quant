@@ -1,3 +1,5 @@
 # Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
 install_progress:
   download_tick_min_interval_sec: 0.25
+  # 导入进度树长时间停在 running 且无写入（进程被杀等）→ 读时自动 fail，避免设置页永久「正在导入」。
+  stale_running_sec: 7200

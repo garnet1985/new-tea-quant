@@ -6,10 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from core.infra.job_pipeline.contracts import JobStatus
-from core.infra.job_pipeline.core.defaults import (
-    STALE_AFTER_NO_PROGRESS_SEC,
-    STALE_AFTER_PROGRESS_SEC,
-)
+from core.infra.job_pipeline.core import defaults as jp_defaults
 
 
 def _epoch_seconds(value: Any) -> Optional[float]:
@@ -40,14 +37,18 @@ def annotate_stale(
     job: Optional[Dict[str, Any]],
     *,
     now: Optional[float] = None,
-    stale_after_progress_sec: int = STALE_AFTER_PROGRESS_SEC,
-    stale_after_no_progress_sec: int = STALE_AFTER_NO_PROGRESS_SEC,
+    stale_after_progress_sec: Optional[int] = None,
+    stale_after_no_progress_sec: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """进程仍在但进度长时间不写入 → ``status=stale``（不自动清槽）。
 
     - 有 Progress：看 ``updated_at``（默认 2h）
     - 无 Progress：才退回 running ``started_at``（默认 12h），避免重任务误伤
     """
+    if stale_after_progress_sec is None:
+        stale_after_progress_sec = jp_defaults.stale_after_progress_sec()
+    if stale_after_no_progress_sec is None:
+        stale_after_no_progress_sec = jp_defaults.stale_after_no_progress_sec()
     if not isinstance(job, dict):
         return job
     out = dict(job)

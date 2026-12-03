@@ -12,12 +12,6 @@ from core.infra.ai.constants import USER_AGENT
 from core.infra.ai.contracts import AiError
 from core.infra.utils import Utils
 
-_AI_CONF = ai_conf_defaults()
-_DEFAULT_TIMEOUT_SECONDS = float(_AI_CONF["timeout_seconds"])
-_DEFAULT_MAX_TOKENS = int(_AI_CONF["max_tokens"])
-_DEFAULT_TEMPERATURE = float(_AI_CONF["temperature"])
-
-
 class OpenAICompatibleClient:
     """按 OpenAI Chat Completions 协议发一次非流式补全。"""
 
@@ -28,11 +22,18 @@ class OpenAICompatibleClient:
         api_key: str,
         model: str,
         messages: List[Dict[str, str]],
-        timeout_seconds: float = _DEFAULT_TIMEOUT_SECONDS,
-        max_tokens: int = _DEFAULT_MAX_TOKENS,
-        temperature: float = _DEFAULT_TEMPERATURE,
+        timeout_seconds: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, Dict[str, Any]]:
+        conf = ai_conf_defaults()
+        if timeout_seconds is None:
+            timeout_seconds = float(conf["timeout_seconds"])
+        if max_tokens is None:
+            max_tokens = int(conf["max_tokens"])
+        if temperature is None:
+            temperature = float(conf["temperature"])
         url = _completions_url(base_url)
         payload: Dict[str, Any] = {
             "model": model,

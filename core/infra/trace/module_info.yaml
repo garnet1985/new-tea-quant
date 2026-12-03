@@ -11,4 +11,4 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
-  - Trace 可调 tunables 迁入 conf/defaults.yaml；覆盖键常量化至 const
+  - Trace 可调 tunables 迁入 conf/defaults.yaml；覆盖键常量化至 const（不进设置页）

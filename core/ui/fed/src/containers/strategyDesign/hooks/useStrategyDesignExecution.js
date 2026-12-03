@@ -43,6 +43,15 @@ export function useStrategyDesignExecution({
   onSettingsConflict,
   setSession,
   getExecutionState,
+  t = (key, fallback, vars) => {
+    let text = String(fallback || '');
+    if (vars && typeof vars === 'object') {
+      Object.keys(vars).forEach((name) => {
+        text = text.split(`{${name}}`).join(String(vars[name]));
+      });
+    }
+    return text;
+  },
 }) {
   const [runError, setRunError] = useState('');
   const [progressDetail, setProgressDetail] = useState({
@@ -85,7 +94,7 @@ export function useStrategyDesignExecution({
       try {
         setRunError('');
         const resolvedSettings = getDraftSettingsForSubmit?.();
-        if (!resolvedSettings) throw new Error('当前参数不可用，无法执行');
+        if (!resolvedSettings) throw new Error(t('ui.strategy.wb.params_unavailable', '当前参数不可用，无法执行'));
         const started = await startStrategyRun(strategyName, target, resolvedSettings, {
           force_refresh: isForce,
           settings_rev: getSettingsRev?.() ?? null,
@@ -96,7 +105,7 @@ export function useStrategyDesignExecution({
           showToast({
             status: 'info',
             duration: 5000,
-            content: started.reason || '已加入管道队列，当前任务结束后将自动执行',
+            content: started.reason || t('ui.strategy.wb.queued', '已加入管道队列，当前任务结束后将自动执行'),
           });
           return;
         }
@@ -104,7 +113,7 @@ export function useStrategyDesignExecution({
           showToast({
             status: 'info',
             duration: 4000,
-            content: '已有任务在运行；新请求已提交，请稍后在管道条查看。',
+            content: t('ui.strategy.wb.already_running', '已有任务在运行；新请求已提交，请稍后在管道条查看。'),
           });
         }
       } catch (err) {
@@ -112,7 +121,7 @@ export function useStrategyDesignExecution({
           onSettingsConflict?.(err, { target, isForce });
           return;
         }
-        setRunError(err?.message || '加入队列失败');
+        setRunError(err?.message || t('ui.strategy.wb.queue_failed', '加入队列失败'));
       }
       return;
     }
@@ -138,7 +147,7 @@ export function useStrategyDesignExecution({
       });
 
       const resolvedSettings = getDraftSettingsForSubmit?.();
-      if (!resolvedSettings) throw new Error('当前参数不可用，无法执行');
+      if (!resolvedSettings) throw new Error(t('ui.strategy.wb.params_unavailable', '当前参数不可用，无法执行'));
 
       const started = await startStrategyRun(strategyName, target, resolvedSettings, {
         force_refresh: isForce,
@@ -157,12 +166,12 @@ export function useStrategyDesignExecution({
         showToast({
           status: 'info',
           duration: 5000,
-          content: started.reason || '已加入管道队列，当前任务结束后将自动执行',
+          content: started.reason || t('ui.strategy.wb.queued', '已加入管道队列，当前任务结束后将自动执行'),
         });
         return;
       }
       const runId = started?.run_id;
-      if (!runId) throw new Error('启动执行失败：缺少 run_id');
+      if (!runId) throw new Error(t('ui.strategy.wb.missing_run_id', '启动执行失败：缺少 run_id'));
 
       persistDesignActiveRun(strategyName, { activeRunId: runId, progressPollStep: target });
 
@@ -191,7 +200,7 @@ export function useStrategyDesignExecution({
         onSettingsConflict?.(err, { target, isForce });
         return;
       }
-      setRunError(err?.message || '启动执行失败');
+      setRunError(err?.message || t('ui.strategy.wb.start_failed', '启动执行失败'));
     }
   }, [
     executionBusy,
@@ -291,7 +300,7 @@ export function useStrategyDesignExecution({
         logClientError('design.restoreActiveRun', error);
         if (!cancelled) {
           clearDesignActiveRun(strategyName);
-          setRunError('无法恢复上次执行状态，请重新运行当前步骤。');
+          setRunError(t('ui.strategy.wb.resume_failed', '无法恢复上次执行状态，请重新运行当前步骤。'));
         }
       }
     })();
@@ -370,7 +379,7 @@ export function useStrategyDesignExecution({
           executionPatch.activeRunId = '';
           executionPatch.runningStep = '';
           if (status?.state === 'failed') {
-            setRunError(status?.fail_reason || '执行失败，请检查后端日志。');
+            setRunError(status?.fail_reason || t('ui.strategy.wb.run_failed', '执行失败，请检查后端日志。'));
           }
         }
 
@@ -409,19 +418,18 @@ export function useStrategyDesignExecution({
         if (stopped) return;
         failCount = 0;
         // 成功读到进度后清掉「暂缓」提示；终态错误由 applyStatus 写入
-        setRunError((prev) => (
-          prev && String(prev).includes('仍在后台执行') ? '' : prev
-        ));
+        const softMsg = t('ui.strategy.wb.poll_soft', '进度读取暂缓，任务仍在后台执行…');
+        setRunError((prev) => (prev === softMsg ? '' : prev));
         applyStatus(status);
       } catch (err) {
         if (stopped) return;
         failCount += 1;
         if (failCount < MAX_POLL_FAILS) {
           // 单次超时/瞬断不放弃：后台 daemon 仍在跑
-          setRunError('进度读取暂缓，任务仍在后台执行…');
+          setRunError(t('ui.strategy.wb.poll_soft', '进度读取暂缓，任务仍在后台执行…'));
           return;
         }
-        setRunError(err?.message || '读取执行状态失败');
+        setRunError(err?.message || t('ui.strategy.wb.poll_failed', '读取执行状态失败'));
         patchExecutionSession({
           activeRunId: '',
           runningStep: '',

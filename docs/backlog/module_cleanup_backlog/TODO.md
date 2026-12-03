@@ -41,6 +41,12 @@
 
 - 门面/BFF/URL 多用 `strategy_name`；进度/sim 部分用 `strategy_key` → 对外收敛命名。
 
+### strategy · 门面膨胀（空转代理）
+
+- `core/strategy.py` 后半是一行转发：`load_*_ui`、workbench、进度、包导入导出 → 择机移出 `Strategy`。留下 `simulate` / `_resolve_steps` / `_run_steps` / `scan_run`。
+- BFF `StrategyRunnerImplementer` 里纯 `return Strategy.xxx` 的方法一并收掉。
+- 成交、仓位、费用留在 `engines/`（fill matcher、allocation、price replay、portfolio）。勿搬进门面。
+
 ### series_relation / strategy · 展示层兜底
 
 - presenter / `discovered_strategy` 等仍有磁盘/展示兜底；`strategy_sim` 注入空 `data_key`/`field` → 确认 UI 只读 `source`+`strategy_key` 后删 shim。
@@ -49,7 +55,10 @@
 
 - 缺可选 `docs/CONCEPTS.md`。  
 - `__performance__/run.py` 深导入 strategy.core（bench 可接受，勿当产品路径）。  
-- entity/slice `execute_pipeline` 并行 — 勿过早抽公共层。
+- entity/slice `execute_pipeline` 并行 — 勿过早抽公共层。  
+- `EntityExecutorDuckDB` / `SliceExecutorDuckDB` 只转发 `execute_with_duckdb_process_pool_scope` → 收成调用点的 scope 函数。  
+- `EntityBased.run` / `SliceBased.run` 与 `run(mode=)` 三套同签名 → 留一个公开入口。  
+- 填池循环、Timeline、SharedMemory 不动。
 
 ### data_source
 

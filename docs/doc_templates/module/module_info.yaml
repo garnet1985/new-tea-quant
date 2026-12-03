@@ -1,19 +1,35 @@
-# 模块元数据
-# 版本 MAJOR.MINOR.PATCH（见 CORE_MODULE_STANDARDS 指标 4 / 11）：
-#   PATCH — 修 bug、注释、内部改名、稳定性标注、新加 API、无破坏性改动
-#   MINOR — 改已有稳定 API / 配置，或任何破坏性改动
-#   MAJOR — 随 core 大版本；core 为 0.x 时模块 MAJOR 保持 0
+# 模块元数据（SSOT：本文件；字段语义见 CORE_MODULE_STANDARDS 指标 4）
+# 专题背景：docs/backlog/user_extensibility/DESIGN.md
+#
+# package:
+#   core     — 产品核心业务（不可 disable）
+#   system   — 系统骨架 infra/bff/ui/tables 等（不可 disable；与 core 同为归属标签）
+#   custom   — 用户/可关模块（userspace/modules/…）
+#
+# version / min_core_version:
+#   core|system — 二者均 = 当前发行 core 版本（无 range 符号）；全库 core|system 须彼此一致
+#   custom      — version = 模块自身版本；min_core_version = 最低兼容 core（单一版本号，如 "0.6.0"）
+#
+# changelog: 本版有改动才写条目；无改动用 []。旧史归档到 docs/changelog_history.md（或 .yaml）或本文件只读 history（不参与校验）
 
-name: <namespace.module_name> # 目录约定：core/modules/x → modules.x；core/infra/x → infra.x；另：ui / bff / tables
-version: "<MAJOR.MINOR.PATCH>" # 须与 changelog[0].version 一致
-compatible_core_versions: ">=<core.min>" # 例：">=0.4.0"
+name: <namespace.module_name> # 例：modules.strategy / infra.discovery；与目录约定一致
+package: core # core | system | custom
+group: "<free_label>" # 自由字符串，仅一个；UI 同名归同一 section
+version: "<MAJOR.MINOR.PATCH>"
+min_core_version: "<MAJOR.MINOR.PATCH>" # 原 compatible_core_versions；禁止 >= / > 等符号
+license: "<SPDX-or-project-id>" # 每模块自报；框架默认 SPDX 后议
 description: "<模块一句话简述>"
 # 站点文档（可选；Drupal title / display title）
 site_title: ""
 site_display_title: ""
-dependencies:
-  - <dep.namespace.name> # 无则写 []
-changelog:
-  - version: "<MAJOR.MINOR.PATCH>"
-    changes:
-      - "<本版本变更摘要>"
+dependencies: []
+  # 指向 core|system：只写 name，如 infra.discovery
+  # 指向 custom：必须 { name, min_version }，如
+  # - name: my_helper
+  #   min_version: "1.0.0"
+  # 禁止 core|system → custom；custom→custom 允许（Manager 拓扑 + min_version 校验）
+# hooks: 可选。有扩展点时声明；细节在协议基类 + 扩展点清单文档
+# hooks:
+#   provides: []
+changelog: []
+# history: []  # 可选只读归档；推荐改用 docs/changelog_history.md

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from core.infra.project_context import ProjectContext
-from core.modules.series_relation.core.constants import MAX_SERIES
+from core.modules.series_relation.const import MAX_SERIES
 from core.modules.series_relation.core.discovery.discovered import DiscoveredRelation
 from core.modules.series_relation.core.discovery.discovery_service import DiscoveryService
 from core.modules.series_relation.core.persist.settings_io import write_settings_py

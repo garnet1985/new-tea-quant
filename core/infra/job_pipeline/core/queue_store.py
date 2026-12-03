@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from filelock import FileLock, Timeout
 
-from core.infra.job_pipeline.core.pipeline_constants import (
+from core.infra.job_pipeline.core.defaults import (
     DEFAULT_MAX_PENDING,
     FILE_LOCK_TIMEOUT_SEC,
 )

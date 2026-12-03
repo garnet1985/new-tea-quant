@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, FrozenSet
 
-# --- Provider ---
-PRODUCT_PROVIDER_ID = "ntq"
-DEV_OWN_DEFAULT_PROVIDER_ID = "deepseek"
-OWN_KEYS_ENV = "NTQ_AGENT_OWN_KEYS"
-NAVIGATOR_MODE_ENV = "NTQ_AGENT_NAVIGATOR_MODE"
+from core.modules.agent.constants import (
+    DEFAULT_SESSION_ID,
+    DEV_OWN_DEFAULT_PROVIDER_ID,
+    NAVIGATOR_MODE_ENV,
+    OWN_KEYS_ENV,
+    PRODUCT_PROVIDER_ID,
+)
 
 # --- Pipeline / executor 步数 ---
 # Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
@@ -36,7 +38,6 @@ TOOL_AWAIT_SECONDS = 45 * 60
 TOOL_POLL_INTERVAL_SECONDS = 8
 
 # --- 会话 / context 打包 ---
-DEFAULT_SESSION_ID = "default"
 SESSION_RECENT_TURNS = 6  # session_history 默认条数；打包另见 VERBATIM / DIGEST
 SESSION_VERBATIM_TURNS = 3
 SESSION_DIGEST_TURNS = 12

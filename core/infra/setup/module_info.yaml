@@ -1,55 +1,18 @@
 name: infra.setup
-version: "0.2.1"
-compatible_core_versions: ">=0.5.0"
-package: core.infra
-description: "安装域：venv/依赖/userspace/演示数据与 CLI·UI 安装编排。产物工厂与安装步骤均属本模块；CLI 只调用门面。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "安装模块 (Setup)"
-site_display_title: "安装的统一步骤编排 - Setup 模块"
+package: system
+group: system
+version: 0.6.0
+min_core_version: 0.6.0
+description: 安装域：venv/依赖/userspace/演示数据与 CLI·UI 安装编排。产物工厂与安装步骤均属本模块；CLI 只调用门面。
+display_title: 安装的统一步骤编排 - Setup 模块
 dependencies:
-  - infra.cmd_layout
-  - infra.project_context
-  - infra.progress
-  - infra.trace
-  - infra.utils
+- infra.cmd_layout
+- infra.project_context
+- infra.progress
+- infra.trace
+- infra.utils
 changelog:
-  - version: "0.2.1"
-    changes:
-      - 声明 infra.progress 依赖；InstallProfileName 单一来源（contracts）
-      - 安装导入进度 flush 改走 Progress.drain；门面新增 bind_install_progress_dir / read_import_progress
-      - API / ARCHITECTURE / glossary 补 license 与编排路径；DEC-04 记录穿透引用边界
-      - 去掉对 modules.ntq_external 的硬依赖；数据包下载经入口注入 PackageFetcher（DEC-06）
-      - BFF 向导会话/进度经 Setup.runtime.*；UI 端口改 ProjectContext.config（本分支不升号）
-      - 去掉对 modules.data_manager 的硬依赖；导表经入口注入 DataSessionProvider（DEC-07）
-  - version: "0.2.0"
-    changes:
-      - 目录收口为 steps｜shared｜orchestrator；取消独立 core/scripts/
-      - userspace 模板从仓库根 initialization/ 迁入 steps/init_userspace/assets/
-      - CLI/UI/session 编排集中为 InstallOrchestrator
-      - 删除 pip_index re-export 空壳（改用 Utils.pkg）
-
-  - version: "0.1.3"
-    changes:
-      - devcli ex 改为预设模式：--demo / --member / --full；无参数只显示帮助
-      - 旧「忽略日期窗」参数更名为 --no-date-filter（--full 预设已隐含）
-
-  - version: "0.1.2"
-    changes:
-      - 导入演示数据时若本地无 zip，从官网公开接口下载（不再随仓发布 data_demo.zip）
-      - 演示包目录改为 userspace/.ntq/packages/install_demo（导出与下载共用；须先有 userspace）
-      - 导入成功后清理 zip / meta / 解压目录等临时文件
-      - 移除仓库根 initialization/data（演示包改走 userspace 与官网）
-
-  - version: "0.1.1"
-    changes:
-      - install.py 支持 --userspace / --db 等参数（省略走默认，带了必须按参数执行，失败即停）
-      - CLI 与 UI 向导共用 .ntq/setup-runtime.json 作为安装完成状态的单一事实来源
-      - needs_install 探测当前 venv 是否真有 flask/pandas，避免重建 venv 后仍跳过 pip
-      - install.step_failed 区分 db_auth / db_connect / db_config
-      - 依赖声明补上 infra.utils（安装拉包走 Utils.pkg）
-  - version: "0.1.0"
-    changes:
-      - 标准化模块：公开门面 Setup（env / runtime / artifacts / meta / trace / types）
-      - 约定 CLI 只调用 Setup，不拥有安装逻辑；安装步骤与产物工厂留在 setup/
-      - 迁入 core/infra/setup；产物 initialization/userspace / initialization/data 曾留在仓库根
-      - 正式版本之前所有 API 标注 beta 状态
+- version: 0.6.0
+  changes:
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 安装进度与编排共享常量迁入 conf/const

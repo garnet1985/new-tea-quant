@@ -6,10 +6,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from core.modules.analysis.constants.classical import LOGISTIC_MAX_ITER, LOGISTIC_TOL
 from core.modules.analysis.core.validation import validate_feature_matrix
-
-_LOGISTIC_MAX_ITER = 100
-_LOGISTIC_TOL = 1e-8
 
 
 def _validate_inputs(
@@ -60,7 +58,7 @@ def _fit_unregularized_logistic(
     """Newton / IRLS MLE. Returns ``(coefs, probs, hessian)`` or ``None``."""
     n_coef = design.shape[1]
     beta = np.zeros(n_coef, dtype=float)
-    for _ in range(_LOGISTIC_MAX_ITER):
+    for _ in range(LOGISTIC_MAX_ITER):
         probs = _sigmoid(design @ beta)
         weights = np.clip(probs * (1.0 - probs), 1e-12, None)
         hessian = design.T @ (design * weights[:, None])
@@ -70,7 +68,7 @@ def _fit_unregularized_logistic(
         except np.linalg.LinAlgError:
             return None
         beta = beta + step
-        if float(np.max(np.abs(step))) < _LOGISTIC_TOL:
+        if float(np.max(np.abs(step))) < LOGISTIC_TOL:
             break
     if not np.all(np.isfinite(beta)):
         return None

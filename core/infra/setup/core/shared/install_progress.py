@@ -8,15 +8,25 @@ from pathlib import Path
 from typing import Iterable, Optional, Union
 
 from core.infra.progress import Progress
+from core.infra.setup.conf import install_progress_defaults
+from core.infra.setup.constants import (
+    DOWNLOAD_STEP,
+    IMPORT_ID,
+    INSTALL_ID,
+    PREPARE_STEP,
+)
 from core.infra.setup.core.shared.size_format import format_mb_fraction
 
-INSTALL_ID = "install"
-IMPORT_ID = "import"
-DOWNLOAD_STEP = "download"
-PREPARE_STEP = "prepare"
 _ACTIVE = frozenset({"running", "paused"})
 _STATUS_STEPS = frozenset({DOWNLOAD_STEP, PREPARE_STEP})
-_DOWNLOAD_TICK_MIN_INTERVAL_SEC = 0.25
+
+_prog = install_progress_defaults()
+try:
+    _DOWNLOAD_TICK_MIN_INTERVAL_SEC = float(
+        _prog.get("download_tick_min_interval_sec", 0.25)
+    )
+except (TypeError, ValueError):
+    _DOWNLOAD_TICK_MIN_INTERVAL_SEC = 0.25
 _last_download_tick_at = 0.0
 _last_download_parts_done = -1
 

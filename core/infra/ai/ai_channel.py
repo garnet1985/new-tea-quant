@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence, Mapping
 
+from core.infra.ai.conf import defaults as ai_conf_defaults
 from core.infra.ai.contracts import CompleteResult, ProviderInfo
 from core.infra.ai.core.ai_channel_manager import AiChannelManager
+
+_AI_CONF = ai_conf_defaults()
+_DEFAULT_MAX_TOKENS = int(_AI_CONF["max_tokens"])
+_DEFAULT_TEMPERATURE = float(_AI_CONF["temperature"])
 
 
 class AiChannel:
@@ -35,8 +40,8 @@ class AiChannel:
         messages: List[Dict[str, str]],
         *,
         provider_id: Optional[str] = None,
-        max_tokens: int = 2048,
-        temperature: float = 0.2,
+        max_tokens: int = _DEFAULT_MAX_TOKENS,
+        temperature: float = _DEFAULT_TEMPERATURE,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -58,8 +63,8 @@ class AiChannel:
         api_key: str,
         model: str,
         provider_id: str,
-        max_tokens: int = 2048,
-        temperature: float = 0.2,
+        max_tokens: int = _DEFAULT_MAX_TOKENS,
+        temperature: float = _DEFAULT_TEMPERATURE,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:

@@ -1,0 +1,6 @@
+# Series relation tunable defaults (module-internal; no userspace override).
+pairwise:
+  min_overlap_reliable: 20
+  min_overlap_report: 8
+  weak_corr: 0.2
+  default_roll_window: 60

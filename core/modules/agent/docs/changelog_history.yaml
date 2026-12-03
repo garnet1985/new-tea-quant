@@ -1,0 +1,17 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.1.2
+  changes:
+  - web_search 会员知识简报改经 member_channel.complete（对齐 infra.ai 出站）
+  - trading_calendar 默认日历键走 MarketRules（本分支不升号）
+  - 补 complete_result 路由单测；ARCHITECTURE 架构图与文档版本对齐
+  - 去掉 prompts_root / present 兼容垫片；route_from_kinds 公开；依赖声明对齐工具 Facade
+  - Track B：preview_data_rows kline 经 ContractIssuer（本分支不升号）
+- version: 0.1.1
+  changes:
+  - complete_result：ntq 走 ntq_external.member_channel，自备 key 走 infra.ai
+- version: 0.1.0
+  changes:
+  - Provider（ntq|own）→ Navigator → guide/worker；一个 provider 干到底
+  - 补全经 infra.ai.AiChannel；ntq 模型调度在 Website

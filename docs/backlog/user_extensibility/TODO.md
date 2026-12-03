@@ -13,8 +13,13 @@
 - [x] Hooks：协议基类可继承 + 扩展点清单文档；info 仅轻量声明
 - [x] 回写 `CORE_MODULE_STANDARDS` 指标 4/11 + `module_info` 模板 + 文档规范文首字段名
 - [ ] 官方扩展点清单空表（可很短）
-- [ ] 存量 `module_info` / `devcli p` 对齐（实施主线 2；当前模板与标准已先改）
-- [ ] 排期实施：Manager + Locale → info/locale 分批 → conf → BFF/UI
+- [x] 存量 core `module_info` 对齐 0.6.0 新 schema；旧 changelog → `docs/changelog_history.yaml`
+- [x] 各模块脚手架：`locale/en/messages.json`、`conf/defaults.yaml`、`constants/`（勿用 `const/` 包名）
+- [x] **分批抽取 conf/constants**：必要可调项 → `conf/defaults.yaml`（模块内薄加载）；内部常量 → `constants/`；跨模块常量/枚举 → 根 `const.py`
+- [ ] 余下深层字面量 / agent·BE·setup 大块：择机续抽（见 module_cleanup backlog）
+- [ ] **locale 文案抽取**：等 Locale 运行时；FED 壳文案等 BFF 协议
+- [ ] `devcli.py p` 按新字段校验
+- [ ] 实施：Manager + Locale 运行时 → conf override → BFF/UI
 
 ---
 

@@ -14,44 +14,13 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Union
 import logging
 
+from core.modules.indicator.constants.compute_routing import (
+    CLOSE_SERIES_INDICATORS,
+    OHLCV_DIRECT_INDICATORS,
+)
 from core.modules.indicator.contracts import BatchIndicatorResult
 
 logger = logging.getLogger(__name__)
-
-# 仅依赖 close 序列的 pandas-ta 指标（走 _ta_on_close，避免宽表 DataFrame）
-_CLOSE_SERIES_INDICATORS = frozenset(
-    {"sma", "ema", "wma", "rma", "roc", "mom", "hma", "zlma", "rsi"}
-)
-
-# 需要 OHLC(V) 的高频指标：无单独便捷方法时走 _ta_on_ohlcv 裁剪通道
-_OHLCV_DIRECT_INDICATORS = frozenset(
-    {
-        "cci",
-        "willr",
-        "mfi",
-        "supertrend",
-        "vwma",
-        "cmf",
-        "ad",
-        "adosc",
-        "ppo",
-        "kc",
-        "donchian",
-        "natr",
-        "psar",
-        "stochrsi",
-        "uo",
-        "cmo",
-        "aroon",
-        "vortex",
-        "true_range",
-        "trix",
-        "kst",
-        "efi",
-        "pvt",
-        "eom",
-    }
-)
 
 
 @dataclass
@@ -440,7 +409,7 @@ class Indicator:
             return cls._ta_on_ohlcv(method, klines, **kwargs)
 
         # --- 1. 专通（close）---
-        if name in _CLOSE_SERIES_INDICATORS:
+        if name in CLOSE_SERIES_INDICATORS:
             return close_call(name, **cfg)
 
         # --- 1b. 专通（OHLCV，带默认参数）---
@@ -472,7 +441,7 @@ class Indicator:
             return ohlcv_call("obv")
 
         # --- 2. 裁剪后普通 ---
-        if name in _OHLCV_DIRECT_INDICATORS:
+        if name in OHLCV_DIRECT_INDICATORS:
             return ohlcv_call(name, **cfg)
 
         cls._init_ta()

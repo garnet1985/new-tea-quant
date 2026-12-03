@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from core.infra.job_pipeline.contracts import JobStatus
-from core.infra.job_pipeline.core.pipeline_constants import (
+from core.infra.job_pipeline.core.defaults import (
     STALE_AFTER_NO_PROGRESS_SEC,
     STALE_AFTER_PROGRESS_SEC,
 )

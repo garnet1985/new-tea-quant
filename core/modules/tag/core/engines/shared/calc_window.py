@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from core.modules.tag.core.data_class.scenario import Scenario
 from core.modules.tag.core.engines.shared.tag_settings.tag_settings import TagSettings
-from core.modules.tag.core.enums import TagUpdateMode
+from core.modules.tag.const import TagUpdateMode
 from core.infra.utils import Utils
 logger = logging.getLogger(__name__)
 

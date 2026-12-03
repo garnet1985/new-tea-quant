@@ -23,8 +23,8 @@ from core.modules.data_source.core.service.run_status import (
     ordered_source_keys,
 )
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.reserved_dependencies import (
-    RESERVED_DEPENDENCY_KEYS,
     resolve_reserved_dependency,
 )
 

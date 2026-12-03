@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Optional, Protocol
 
 # 环境变量：``module:callable``，子进程安装步骤可读（install.py / CLI 设置）。
-PACKAGE_FETCHER_ENV = "NTQ_SETUP_PACKAGE_FETCHER"
+from core.infra.setup.constants import PACKAGE_FETCHER_ENV
 
 ProgressCallback = Callable[..., None]
 

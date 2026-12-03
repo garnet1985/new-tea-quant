@@ -11,23 +11,26 @@ from core.modules.post_process.core.post_processor_types import PostProcessorDef
 from core.modules.post_process.core.protocol import ScanSessionReport
 from core.modules.post_process.core.topo import topological_order
 
+from core.modules.post_process.constants.artifacts import (
+    SCAN_UI_ADAPTER,
+    SCAN_UI_SLOT,
+    SCAN_UI_VIEW,
+)
+
 logger = logging.getLogger(__name__)
 
 # SPECIAL-CASE（见 docs/DECISIONS.md DEC-05）：仅 presenter 写入扫描页 UI 槽。
 # 第二个会改前端渲染的 adapter 出现时，改为通用契约 + FED 解析引擎，废掉此硬编码。
-_SCAN_UI_ADAPTER = "presenter"
-_SCAN_UI_SLOT = "scan_report"
-_SCAN_UI_VIEW = "presenter"
 
 
 def ui_contributions_from_outputs(outputs: Dict[str, Any]) -> Dict[str, Any]:
     """从单次 PostProcessor 的 adapter outputs 抽出 scan UI 贡献（写死 presenter）。"""
-    props = outputs.get(_SCAN_UI_ADAPTER) if isinstance(outputs, dict) else None
+    props = outputs.get(SCAN_UI_ADAPTER) if isinstance(outputs, dict) else None
     if not isinstance(props, dict) or not props:
         return {}
     return {
-        _SCAN_UI_SLOT: {
-            "view": _SCAN_UI_VIEW,
+        SCAN_UI_SLOT: {
+            "view": SCAN_UI_VIEW,
             "props": props,
         }
     }

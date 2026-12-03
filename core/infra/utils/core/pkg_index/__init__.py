@@ -13,24 +13,41 @@ import urllib.error
 import urllib.request
 from typing import Mapping, Optional, Sequence
 
+from core.infra.utils.conf import pkg_index_defaults
+from core.infra.utils.constants import (
+    CHINA_PIP_INDEXES,
+    ENV_NTQ_PIP_NO_CACHE,
+    ENV_USE_CHINA_MIRROR,
+    NPM_MIRROR,
+    NPM_OFFICIAL,
+    PYPI_MIRROR,
+    PYPI_MIRROR_HOST,
+    PYPI_PROBE_URL,
+)
 from core.infra.utils.core.locale.locale_utils import LocaleUtils
 
-# (index_url, trusted_host, 展示名)
-CHINA_PIP_INDEXES: tuple[tuple[str, str, str], ...] = (
-    ("https://pypi.mirrors.ustc.edu.cn/simple", "pypi.mirrors.ustc.edu.cn", "中科大"),
-    ("https://pypi.tuna.tsinghua.edu.cn/simple", "pypi.tuna.tsinghua.edu.cn", "清华"),
-    ("https://mirrors.aliyun.com/pypi/simple", "mirrors.aliyun.com", "阿里云"),
-)
-PYPI_MIRROR = CHINA_PIP_INDEXES[0][0]
-PYPI_MIRROR_HOST = CHINA_PIP_INDEXES[0][1]
-PYPI_PROBE_URL = "https://pypi.org/simple/pip/"
-NPM_MIRROR = "https://registry.npmmirror.com"
-NPM_OFFICIAL = "https://registry.npmjs.org"
-PIP_TIMEOUT_SEC = 15
-PIP_RETRIES = 1
-PYPI_PROBE_SEC = 2.0
-NPM_FETCH_TIMEOUT_MS = 15000
-NPM_FETCH_RETRIES = 1
+_pkg = pkg_index_defaults()
+
+
+def _int_conf(key: str, default: int) -> int:
+    try:
+        return int(_pkg.get(key, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _float_conf(key: str, default: float) -> float:
+    try:
+        return float(_pkg.get(key, default))
+    except (TypeError, ValueError):
+        return default
+
+
+PIP_TIMEOUT_SEC = _int_conf("pip_timeout_sec", 15)
+PIP_RETRIES = _int_conf("pip_retries", 1)
+PYPI_PROBE_SEC = _float_conf("pypi_probe_sec", 2.0)
+NPM_FETCH_TIMEOUT_MS = _int_conf("npm_fetch_timeout_ms", 15000)
+NPM_FETCH_RETRIES = _int_conf("npm_fetch_retries", 1)
 
 
 class PkgIndex:
@@ -72,7 +89,7 @@ class PkgIndex:
     @staticmethod
     def use_china_mirror() -> bool:
         """国内（或 PyPI 不通）走镜像；国外且 PyPI 可达走官方源。"""
-        forced = PkgIndex._env_flag("USE_CHINA_MIRROR")
+        forced = PkgIndex._env_flag(ENV_USE_CHINA_MIRROR)
         if forced is not None:
             return forced
         if PkgIndex._auto_cache is None:
@@ -91,7 +108,7 @@ class PkgIndex:
             "--retries",
             str(PIP_RETRIES),
         ]
-        if PkgIndex._env_flag("NTQ_PIP_NO_CACHE") is True:
+        if PkgIndex._env_flag(ENV_NTQ_PIP_NO_CACHE) is True:
             flags.append("--no-cache-dir")
         return flags
 
@@ -177,7 +194,7 @@ class PkgIndex:
         if PkgIndex._announced:
             return
         PkgIndex._announced = True
-        forced = PkgIndex._env_flag("USE_CHINA_MIRROR")
+        forced = PkgIndex._env_flag(ENV_USE_CHINA_MIRROR)
         if forced is True:
             print(
                 "使用国内镜像（pip: 中科大等，npm: npmmirror）（USE_CHINA_MIRROR=1）",

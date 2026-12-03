@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Sequence
 
-_MIN_SAMPLES_PER_FEATURE = 10
+from core.modules.analysis.constants.validation import MIN_SAMPLES_PER_FEATURE
 
 
 def validate_feature_matrix(
@@ -33,13 +33,13 @@ def validate_feature_matrix(
             "n": n,
             "min_samples": min_samples,
         }
-    if n // p < _MIN_SAMPLES_PER_FEATURE:
+    if n // p < MIN_SAMPLES_PER_FEATURE:
         return {
             "ok": False,
             "status": "skipped",
             "reason": "insufficient_samples_per_feature",
             "n": n,
             "n_features": p,
-            "min_ratio": _MIN_SAMPLES_PER_FEATURE,
+            "min_ratio": MIN_SAMPLES_PER_FEATURE,
         }
     return {"ok": True, "n": n, "n_features": p}

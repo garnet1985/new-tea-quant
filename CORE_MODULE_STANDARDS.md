@@ -294,10 +294,9 @@
 |--------|------|------|---------|
 | `name` | string | 模块名称：`modules.x` / `infra.x` / `ui` / `bff` / `tables` 等 | 与目录一致 |
 | `package` | string | 归属 / 开关策略：`core` \| `system` \| `custom`（**不是** Python 包路径） | 枚举校验；仅 `custom` 可被用户 disable |
-| `group` | string | 展示分组；自由命名，**仅一个**；UI 同名归同一 section | 非空字符串 |
+| `group` | string | 展示分组，**仅一个**；UI 同名归同一 section。`package: core\|system` 时 **`group` 必须等于 `package`**；仅 `custom` 可用自由标签 | `core`/`system` 与 package 一致；`custom` 非空字符串 |
 | `version` | string | `MAJOR.MINOR.PATCH`（见下方「版本字段语义」） | 格式正确 |
 | `min_core_version` | string | 最低兼容 core；**单一版本号**，禁止 `>=` / `>` 等 range 符号（取代 `compatible_core_versions`） | 格式正确；语义见下 |
-| `license` | string | 本模块许可证标识（SPDX 或项目约定字符串） | 属性存在 |
 | `description` | string | 模块描述 | 属性存在 |
 | `dependencies` | list | 依赖列表；无则 `[]`。元素为 **字符串 `name`**（目标为 core/system）或 **`{name, min_version}`**（目标为 custom 时 **必须** 带 `min_version`） | 禁止 `core`/`system` → `custom`；custom→custom 校验 min_version |
 | `changelog` | list | 本版变更；**无改动则为 `[]`** | 见 changelog 规则 |
@@ -308,10 +307,9 @@
 |--------|------|------|
 | `hooks` | mapping | 轻量声明有扩展点（如 `provides: []`）；协议细节在可继承基类 + 扩展点清单文档，不堆进 info |
 | `history` | list | 只读旧 changelog 归档（可选）；推荐改用 `docs/changelog_history.md` / `.yaml` |
-| `site_title` | string | Drupal 节点 Title（URL / 菜单） |
-| `site_display_title` | string | Drupal Display title（页头展示） |
+| `display_title` | string | **可选**；站点/文档展示标题。**运行时不用** |
 
-`site_*` 留空则站点同步回退到 Markdown 文首 `#` 标题。
+不需要上站文档的模块可省略。缺省则同步回退到 Markdown 文首 `#` 标题。
 
 **`package` 取值：**
 
@@ -331,7 +329,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | `min_core_version` | = **当前发行 core 版本**（与 `version` 相同） | 最低兼容 core（可与 `version` 不同） |
 
 - 全库所有 `core`/`system` 模块的 `version`（及 `min_core_version`）**必须彼此一致**；该一致值即发行 core 版本（`devcli.py p` 目标校验；存量迁移前可能未齐）。
-- **changelog：** 本模块在本 `version` 有改动才追加条目；无改动保持 `[]`。有条目时，条目的 `version` 须等于顶层 `version`。格式：新 → 旧；每条含 `version` + `changes`（字符串列表）。
+- **changelog：** 本模块在本 `version` 有改动才追加条目；无改动保持 `[]`。有条目时，条目的 `version` 须等于顶层 `version`。格式：新 → 旧；每条含 `version` + `changes`（字符串列表）。**用中文、一句话简述即可**，不写实现细节。
 - **文档文首（core/system）：** 与 info `version` 一致。custom：文首跟模块自身 `version`；「最低支持核心版本」跟 `min_core_version`。细则见 [模块文档规范](docs/module-doc-standard.md)。
 
 **版本 bump 语义：** 见 **指标 11**。
@@ -348,7 +346,10 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | 路径 | 说明 |
 |------|------|
 | `locale/en/*.json` | 必有英语扁平 JSON；另可有 `zh-Hans` / `zh-Hant` 等（**禁止**中文用 `zh-CN`/`zh-TW` 等地区码目录） |
-| `conf/` | 模块默认配置；用户覆盖在 `userspace/system/config/modules/<name>.yaml` |
+| `conf/` | 模块默认可配置项（`defaults.yaml`）；用户覆盖在 `userspace/system/config/modules/<name>.yaml`（override 运行时随 Manager 落地） |
+| `constants/` | 模块**内部**常量（固定值，非用户 prefs）；实现细节，生产代码不深导入他模块的 `constants/` |
+| `const.py` | 模块根；**对外**常量 / 枚举 SSOT（跨模块只经此处或 Facade）。**禁止**与 `constants/` 同名并存为 `const/`（Python 包会盖住 `const.py`） |
+| `LICENSE` | 模块根许可证文件（**不是** `module_info` 字段）。标准许可：短名 + 公网 URL；自拟许可：写全文；与仓库相同的 NTQ 许可：指向仓库根 `LICENSE` 即可 |
 
 ---
 
@@ -505,7 +506,7 @@ settings["performance"] = {"max_workers": 8}
 
 **补充约定：**
 
-- 同一发布批次多次提交：合并为一次版本叙事；有改动则 `changelog` 写清要点。
+- 同一发布批次多次提交：合并为一次版本叙事；有改动则 `changelog` 用中文写一句要点。
 - 有 changelog 条目时同步：条目 `version` = 顶层 `version`；文档文首两行头（模块·版本 + 最低支持核心版本 → 现对应 `version` / `min_core_version`；glossary `# Version:` / `# Compatible-Core:` 中 Compatible-Core **写版本号本身**，不写 `>=`）。
 - `API.md`「引入版本」只在新增入口时填写。
 - 旧 changelog 归档：`docs/changelog_history.md`（推荐）或 info `history`（只读，不参与校验）。
@@ -655,7 +656,6 @@ def check_core_module(module_path: Path) -> List[str]:
             "group",
             "version",
             "min_core_version",
-            "license",
             "description",
             "dependencies",
             "changelog",

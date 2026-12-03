@@ -15,6 +15,12 @@
 
 ## P2
 
+### conf / constants 续抽（本轮已做必要项）
+
+- setup / updater / agent / backtest_engine / data_contract 深层字面量与大块 tunables  
+- ARCHITECTURE 仍写旧 `*_constants.py` / `const/` 包名 → 择机改文档  
+- userspace conf override 等 Module Manager；locale / FED 壳文案等协议  
+
 ### ui · `fed/build` / import 进度轮询
 
 - `fed/build` 仍入仓（产品/CI 另议）；setup/settings 与 Watch 对 import 进度各有 800ms 轮询 → 择机抽共享 hook。

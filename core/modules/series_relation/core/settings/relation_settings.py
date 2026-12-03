@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
-from core.modules.series_relation.core.constants import (
+from core.modules.series_relation.const import (
     FILL_MODES,
     MAX_SERIES,
     NORMALIZE_MODES,

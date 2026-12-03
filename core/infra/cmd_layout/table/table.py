@@ -3,15 +3,18 @@ from __future__ import annotations
 
 from typing import List, Optional, Sequence, TextIO
 
+from core.infra.cmd_layout.conf import defaults as cmd_conf_defaults
 from core.infra.cmd_layout.shared.display import display_width
 from core.infra.cmd_layout.shared.stream import StreamWriter
+
+_CMD_CONF = cmd_conf_defaults()
 
 
 class Table:
     """Render simple ASCII tables (first column left, others right)."""
 
-    DEFAULT_INDENT = 3
-    DEFAULT_GAP = 2
+    DEFAULT_INDENT = int(_CMD_CONF["indent"])
+    DEFAULT_GAP = int(_CMD_CONF["table_gap"])
 
     @classmethod
     def render(

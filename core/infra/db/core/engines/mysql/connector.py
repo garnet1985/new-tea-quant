@@ -18,12 +18,12 @@ from pymysql.cursors import DictCursor
 
 from core.infra.db.core.engines.shared.query_rows import normalize_query_rows
 from core.infra.db.core.engines.mysql.settings import MysqlSettings
+from core.infra.db.conf import statement_timeout_seconds_default
 from core.infra.db.core.engines.mysql.sql_adapter import MysqlSqlAdapter
 
 logger = logging.getLogger(__name__)
 
 _LOG_SQL_MAX_CHARS = 500
-_DEFAULT_STATEMENT_TIMEOUT_SECONDS = 300
 _LOG_PARAMS_MAX_CHARS = 200
 
 
@@ -96,11 +96,11 @@ class MysqlConnector:
         return pymysql.connect(**conn_params)
 
     def _statement_timeout_seconds(self) -> int:
-        raw = self.config.get("statement_timeout_seconds", _DEFAULT_STATEMENT_TIMEOUT_SECONDS)
+        raw = self.config.get("statement_timeout_seconds", statement_timeout_seconds_default())
         try:
             return max(0, int(raw))
         except (TypeError, ValueError):
-            return _DEFAULT_STATEMENT_TIMEOUT_SECONDS
+            return statement_timeout_seconds_default()
 
     def _server_version(self, cursor) -> str:
         if self._server_version_text is None:

@@ -7,7 +7,7 @@ import os
 from typing import Any, Optional, Protocol
 
 # 环境变量：``module:attr``，子进程安装步骤可读（install.py / CLI 设置）。
-DATA_SESSION_ENV = "NTQ_SETUP_DATA_SESSION"
+from core.infra.setup.constants import DATA_SESSION_ENV
 
 
 class DataSessionProvider(Protocol):

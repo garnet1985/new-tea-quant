@@ -9,7 +9,7 @@ from typing import Dict, List, Optional
 
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
-from core.modules.series_relation.core.constants import SETTINGS_FILE_NAME
+from core.modules.series_relation.const import SETTINGS_FILE_NAME
 from core.modules.series_relation.core.discovery.discovered import DiscoveredRelation
 from core.modules.series_relation.core.settings.relation_settings import (
     validate_settings,

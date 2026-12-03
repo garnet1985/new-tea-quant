@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core.infra.membership.membership_constants import (
-    RELATIVE_PATH,
-    TOKEN_PATTERN,
-)
+from core.infra.membership.constants import RELATIVE_PATH, TOKEN_PATTERN
 from core.infra.project_context import ProjectContext
 
 

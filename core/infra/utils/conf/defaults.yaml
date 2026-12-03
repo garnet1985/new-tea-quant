@@ -1,0 +1,7 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+pkg_index:
+  pip_timeout_sec: 15
+  pip_retries: 1
+  pypi_probe_sec: 2.0
+  npm_fetch_timeout_ms: 15000
+  npm_fetch_retries: 1

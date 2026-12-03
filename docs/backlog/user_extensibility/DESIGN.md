@@ -64,7 +64,7 @@
 - **禁止** `>` / `>=` / range 符号；值为单一版本号字符串（如 `"0.6.0"`）。
 - **`module_info` = 模块元数据 SSOT**：凡标准规定写在 info 里的字段，以该文件为准（不再另设根级 `VERSION` 文件当第二真相）。
 - **当前 core 版本：** 取各 `package: core|system` 模块 info 中的 `version`（及同值的 `min_core_version`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
-- **changelog：** 本版有改动才写；无改动不写；允许 `changelog: []`。
+- **changelog：** 本版有改动才写；无改动不写；允许 `changelog: []`。**中文一句话简述**，不写细节。
 - **历史：** 活跃 `changelog` 只留当前相关；旧记录归档二选一——推荐 **`docs/changelog_history.md`（或 `.yaml`）**；或 info 内只读 `history`。归档不参与校验/运行时。
 - **文档文首（core/system）：** 强制与 info 中 `version`（= core 版本）一致。
 
@@ -98,11 +98,29 @@ dependencies:
 | 字段 | 约定 |
 |------|------|
 | `name` / `description` / `dependencies` | 保留 |
-| `license` | 每模块自报；商用/Apache 正文后议 |
-| `group` | **自由字符串**，每模块只能一个；UI 把同名 `group` 收成同一 section。不做受控枚举、不做多 tags |
+| `group` | 每模块只能一个；`core`/`system` **必须等于 `package`**；仅 `custom` 自由标签；UI 同名归同一 section |
 | `hooks` | 可选；有则表示可挂扩展点 |
+| `display_title` | **可选**；站点/文档展示标题（非运行时） |
 | Facade | 不进 info；同名入口 + contracts |
-| Locale / conf 路径 | 不进 info；见目录约定 |
+| Locale / conf / const / **LICENSE 文件** | 不进 info；见目录约定 |
+
+### LICENSE 文件（模块根，不是 info 字段）
+
+- 每个模块根放 **`LICENSE`**（或 `LICENSE.txt`），**不**把 license 写进 `module_info`。
+- **标准开源许可：** 文件内写许可短名 + 公网全文 URL（不必粘贴全文）。
+- **自拟许可：** 文件内写清全文（或模块专属条款）。
+- **与仓库根相同的 NTQ 许可：** 文件内标明指向仓库根 [`LICENSE`](../../../LICENSE) 即可（例：`See repository root LICENSE` / 相对路径说明），不必复制全文。
+
+### 模块根目录：`conf/` 与 `const/`
+
+| 目录 | 内容 |
+|------|------|
+| `conf/` | 模块**可配置**默认值（`defaults.yaml`；可被 userspace override）；面向用户/运维可调参数 |
+| `constants/` | 模块**内部**常量（固定值，非 prefs） |
+| `const.py` | 模块根；**对外**常量 / 枚举（跨模块只经此处）。勿建 `const/` 包（会盖住 `const.py`） |
+| `locale/` | 文案包（见上） |
+
+`conf/` / `constants/` / `const.py` / `locale/` 并列在模块根；分批收散落字面量。仅模块内用 → `constants/`；跨模块 → 根 `const.py`。
 
 ### Locale（全局模块 + 每模块 `locale/`）
 
@@ -203,9 +221,10 @@ userspace/
 
 ### `group`（已定）
 
-- 随便取名（自由字符串），**每模块只能一个**。
+- **每模块只能一个**。
+- `package: core` → `group: core`；`package: system` → `group: system`（与 package 对齐，不用 strategy/data 等自由词）。
+- 仅 `package: custom` 可用自由标签做 UI section。
 - UI：同名 `group` 归到同一 section。
-- 不校验枚举词表；空/缺省时 UI 可归到「未分组」一类（实现细节后定）。
 
 ---
 

@@ -7,8 +7,7 @@
 from typing import Any, List
 import logging
 
-# 保留依赖关键字：用于 depends_on，不能作为 data source key 使用
-RESERVED_DEPENDENCY_KEYS = frozenset({"latest_completed_trading_date"})
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 
 
 logger = logging.getLogger(__name__)

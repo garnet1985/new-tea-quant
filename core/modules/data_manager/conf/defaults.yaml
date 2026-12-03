@@ -1,0 +1,3 @@
+# Module-internal tunables (no userspace override at runtime).
+backup:
+  date_fmt: "%Y%m%d"

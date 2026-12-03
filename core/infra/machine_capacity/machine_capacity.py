@@ -13,18 +13,10 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
+from core.infra.machine_capacity.conf import defaults as load_conf_defaults
 from core.infra.machine_capacity.contracts import DiskType, MachineCapacity
-from core.infra.machine_capacity.machine_capacity_constants import (
-    AUTO_FLOOR_AVAILABLE_FRACTION,
-    AUTO_FLOOR_MIN_MB,
-    AUTO_FLOOR_TOTAL_FRACTION,
-    DEFAULT_RESERVE_CORES,
-    DEFAULT_WORKER_MEMORY_FRACTION,
-    FALLBACK_BUDGET_MB,
-    FALLBACK_MEMORY_FLOOR_MB,
-    MAX_BUDGET_MB,
-    MIN_BUDGET_MB,
-)
+
+_CAPACITY_CONF = load_conf_defaults()
 
 logger = logging.getLogger(__name__)
 
@@ -41,15 +33,19 @@ class MachineInfo:
 
     types = TypesNamespace()
 
-    DEFAULT_WORKER_MEMORY_FRACTION = DEFAULT_WORKER_MEMORY_FRACTION
-    FALLBACK_MEMORY_FLOOR_MB = FALLBACK_MEMORY_FLOOR_MB
-    FALLBACK_BUDGET_MB = FALLBACK_BUDGET_MB
-    MIN_BUDGET_MB = MIN_BUDGET_MB
-    MAX_BUDGET_MB = MAX_BUDGET_MB
-    AUTO_FLOOR_TOTAL_FRACTION = AUTO_FLOOR_TOTAL_FRACTION
-    AUTO_FLOOR_AVAILABLE_FRACTION = AUTO_FLOOR_AVAILABLE_FRACTION
-    AUTO_FLOOR_MIN_MB = AUTO_FLOOR_MIN_MB
-    DEFAULT_RESERVE_CORES = DEFAULT_RESERVE_CORES
+    DEFAULT_WORKER_MEMORY_FRACTION = float(
+        _CAPACITY_CONF["worker_memory_fraction"]
+    )
+    FALLBACK_MEMORY_FLOOR_MB = float(_CAPACITY_CONF["fallback_memory_floor_mb"])
+    FALLBACK_BUDGET_MB = float(_CAPACITY_CONF["fallback_budget_mb"])
+    MIN_BUDGET_MB = float(_CAPACITY_CONF["min_budget_mb"])
+    MAX_BUDGET_MB = float(_CAPACITY_CONF["max_budget_mb"])
+    AUTO_FLOOR_TOTAL_FRACTION = float(_CAPACITY_CONF["auto_floor_total_fraction"])
+    AUTO_FLOOR_AVAILABLE_FRACTION = float(
+        _CAPACITY_CONF["auto_floor_available_fraction"]
+    )
+    AUTO_FLOOR_MIN_MB = float(_CAPACITY_CONF["auto_floor_min_mb"])
+    DEFAULT_RESERVE_CORES = int(_CAPACITY_CONF["reserve_cores"])
 
     @staticmethod
     def get_capacity(performance: Dict[str, Any]) -> MachineCapacity:

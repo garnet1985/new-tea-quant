@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 from filelock import FileLock, Timeout
 
 from core.infra.job_pipeline.contracts import JobRunningBusyError, JobStatus, VALID_KINDS
-from core.infra.job_pipeline.core.pipeline_constants import FILE_LOCK_TIMEOUT_SEC
+from core.infra.job_pipeline.core.defaults import FILE_LOCK_TIMEOUT_SEC
 from core.infra.job_pipeline.core.store_io import atomic_write_json, iso_now, runtime_dir
 
 logger = logging.getLogger(__name__)

@@ -1,0 +1,10 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.1.1
+  changes:
+  - 抽取 membership_constants；补齐 __test__/test_api.py（对齐 module 标准）
+- version: 0.1.0
+  changes:
+  - 初始化模块：读写 userspace/system/membership/membership_token.txt
+  - 对外只提供 status / save / clear，不回传明文

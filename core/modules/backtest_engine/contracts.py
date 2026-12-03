@@ -3,11 +3,8 @@
 引擎职责: job 调度 / 时间推进 / 性能监控。
 slice_based 按片装数由调用方经 ``RunCallbacks.load_per_entity_window`` 注入。
 """
-from core.modules.backtest_engine.core.performance.profiler import (
-    ENGINE_PERF_KEY,
-    ENUM_PERF_KEY,
-    WorkerTaskPerf,
-)
+from core.modules.backtest_engine.const import ENGINE_PERF_KEY, ENUM_PERF_KEY
+from core.modules.backtest_engine.core.performance.profiler import WorkerTaskPerf
 from core.modules.backtest_engine.core.shared.owned_shared_memory import (
     attach_shared_memory,
     close_and_unlink,

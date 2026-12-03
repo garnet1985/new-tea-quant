@@ -1,0 +1,10 @@
+# Machine capacity tunable defaults (module-internal; no userspace override).
+worker_memory_fraction: 0.85
+fallback_memory_floor_mb: 2048.0
+fallback_budget_mb: 4096.0
+min_budget_mb: 256.0
+max_budget_mb: 16384.0
+auto_floor_total_fraction: 0.15
+auto_floor_available_fraction: 0.5
+auto_floor_min_mb: 1024.0
+reserve_cores: 1

@@ -119,7 +119,7 @@
 | `module_info.yaml` | `min_core_version`（原 `compatible_core_versions`） | `0.4.5`（单一版本号，无 `>=`） |
 | `module_info.yaml` | `package` / `group` / `license` | 见 CORE 指标 4 |
 | `module_info.yaml` | `name` | `modules.strategy` / `modules.cli` / `ui` / `bff` / `tables` |
-| `module_info.yaml`（可选） | `site_title` / `site_display_title` | 站点文档 Title / Display title；见 CORE 指标 4 |
+| `module_info.yaml`（可选） | `display_title` | 站点/文档展示标题；见 CORE 指标 4 |
 | Markdown 文首第 1 行 | `**模块：**` · `**版本：**` | `**模块：** `modules.cli` · **版本：** `0.4.5`` |
 | Markdown 文首第 2 行 | `**最低支持核心版本：**` | `**最低支持核心版本：** `0.5.0`` |
 | `glossary.yaml` 头注释 | `# Version:` / `# Compatible-Core:` | `# Version: 0.4.0` / `# Compatible-Core: 0.5.0` |

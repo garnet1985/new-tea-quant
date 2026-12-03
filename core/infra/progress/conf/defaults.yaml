@@ -1,0 +1,4 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+flush_delay_sec: 0.2
+keep_finished_roots: 20
+keep_finished_days: 14

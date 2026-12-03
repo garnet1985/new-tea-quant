@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.modules.backtest_engine.contracts import BacktestMode
 from core.modules.tag.core.data_class.tag_definition import TagDefinition
-from core.modules.tag.core.enums import TagExecutionMode, TagUpdateMode
+from core.modules.tag.const import TagExecutionMode, TagUpdateMode
 
 if TYPE_CHECKING:
     from core.modules.tag.core.engines.shared.tag_settings.tag_settings import TagSettings

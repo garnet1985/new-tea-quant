@@ -1,0 +1,26 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.3.0
+  changes:
+  - 删除兼容入口 title.banner / section 与整个 separator 命名空间
+  - 删除图标别名表；调用方改用正式名（如 bar_chart / error）
+  - display_width 收到 shared/；bar_chart 标签按显示宽度对齐
+- version: 0.2.0
+  changes:
+  - 标题层级 h1 / h2 / h3 / h4（总标题 / 大节 / --- 小节 /
+  - 新增 table（ASCII 对照表，CJK 列宽）与 text（meta / kv / indent / 列表）
+  - 保留 banner / section；新报告优先用 h1–h4
+- version: 0.1.2
+  changes:
+  - 将 IconService 收入 cmd_layout.icon（CmdLayout.icon.get / i）
+  - 删除 core.infra.utils.icon；调用方统一走 infra.cmd_layout
+  - 标准化模块文档和对外API
+  - 公开 API 状态按 core 0.x 规则改为最高 beta（禁止 stable）
+- version: 0.1.1
+  changes:
+  - 增加纯 ASCII 条形图，兼容 Windows / Linux / macOS 终端
+- version: 0.1.0
+  changes:
+  - 初始化模块，完成基础功能
+  - 增加几种简单的图标接口，方便外部调用

@@ -1,6 +1,6 @@
 from flask import Blueprint
 
-API_VERSION = "v1"
+from core.bff.constants.http import API_VERSION
 API_NAMESPACE = "strategy"
 API_BASE_PATH = f"/{API_VERSION}/{API_NAMESPACE}"
 

@@ -13,10 +13,15 @@ from typing import Any, Callable, Dict, List, Optional
 
 from core.modules.data_source.core.catalog.display_names import DEFAULT_DISPLAY_NAMES
 
-KEEP_RUNS = 20
-KEEP_DAYS = 14
-_FAILURE_LINE_CAP = 200
-_SUMMARY_LEN = 180
+from core.modules.data_source.core.runtime_defaults import (
+    FAILURE_LINE_CAP,
+    KEEP_DAYS,
+    KEEP_RUNS,
+    SUMMARY_LEN,
+)
+
+_FAILURE_LINE_CAP = FAILURE_LINE_CAP
+_SUMMARY_LEN = SUMMARY_LEN
 
 
 def source_weight(data_source_key: str, info: Dict[str, Any]) -> Optional[int]:
@@ -31,7 +36,7 @@ def source_weight(data_source_key: str, info: Dict[str, Any]) -> Optional[int]:
 
 def assert_weights_match_dependencies(sources: Dict[str, Dict[str, Any]]) -> None:
     """依赖必须不晚于依赖它的源。weight 把方向写反了就停止。"""
-    from core.modules.data_source.core.reserved_dependencies import RESERVED_DEPENDENCY_KEYS
+    from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 
     weights = {key: source_weight(key, info) for key, info in sources.items()}
     for key, info in sources.items():
@@ -54,7 +59,7 @@ def ordered_source_keys(enabled: Dict[str, Dict[str, Any]]) -> List[str]:
     """按 depends_on 拓扑排序。同一批可执行的源里，weight 大的先跑。"""
     from collections import defaultdict
 
-    from core.modules.data_source.core.reserved_dependencies import RESERVED_DEPENDENCY_KEYS
+    from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 
     assert_weights_match_dependencies(enabled)
     index = {key: pos for pos, key in enumerate(enabled)}

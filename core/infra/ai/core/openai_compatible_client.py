@@ -7,12 +7,15 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.infra.ai.conf import defaults as ai_conf_defaults
+from core.infra.ai.constants import USER_AGENT
 from core.infra.ai.contracts import AiError
 from core.infra.utils import Utils
 
-_DEFAULT_TIMEOUT_SECONDS = 25.0
-_DEFAULT_MAX_TOKENS = 2048
-_USER_AGENT = "NTQ-ai/0.1.0"
+_AI_CONF = ai_conf_defaults()
+_DEFAULT_TIMEOUT_SECONDS = float(_AI_CONF["timeout_seconds"])
+_DEFAULT_MAX_TOKENS = int(_AI_CONF["max_tokens"])
+_DEFAULT_TEMPERATURE = float(_AI_CONF["temperature"])
 
 
 class OpenAICompatibleClient:
@@ -27,7 +30,7 @@ class OpenAICompatibleClient:
         messages: List[Dict[str, str]],
         timeout_seconds: float = _DEFAULT_TIMEOUT_SECONDS,
         max_tokens: int = _DEFAULT_MAX_TOKENS,
-        temperature: float = 0.2,
+        temperature: float = _DEFAULT_TEMPERATURE,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         url = _completions_url(base_url)
@@ -47,7 +50,7 @@ class OpenAICompatibleClient:
             url,
             data=body,
             headers={
-                "User-Agent": _USER_AGENT,
+                "User-Agent": USER_AGENT,
                 "Content-Type": "application/json; charset=utf-8",
                 "Accept": "application/json",
                 "Authorization": f"Bearer {api_key}",

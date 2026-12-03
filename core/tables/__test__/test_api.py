@@ -8,10 +8,9 @@ from pathlib import Path
 
 import yaml
 
+from core.tables.constants.schema_contract import REQUIRED_SCHEMA_KEYS
+
 _TABLES_ROOT = Path(__file__).resolve().parents[1]
-_REQUIRED_SCHEMA_KEYS = frozenset(
-    {"name", "fields", "primaryKey", "storage_domain", "update_key", "kind"}
-)
 
 
 def _iter_schema_paths() -> list[Path]:
@@ -51,7 +50,7 @@ def test_every_schema_has_model_pair():
 def test_schema_required_keys_and_sys_prefix():
     for schema_path in _iter_schema_paths():
         schema = _load_schema_dict(schema_path)
-        missing = _REQUIRED_SCHEMA_KEYS - set(schema.keys())
+        missing = REQUIRED_SCHEMA_KEYS - set(schema.keys())
         assert not missing, f"{schema_path}: 缺少键 {sorted(missing)}"
         name = str(schema["name"])
         assert name.startswith("sys_"), f"{schema_path}: name 须 sys_ 前缀，得 {name!r}"

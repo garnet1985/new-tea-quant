@@ -1,0 +1,20 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.2.2
+  changes:
+  - 抽取 DEFAULT_SKIP_MODULES 至 discovery_constants；删除未调用的 FileDiscovery.discover_with_metadata
+  - API.md 引入版本与 module_info 对齐；ARCHITECTURE 以 Mermaid 为 SSOT
+- version: 0.2.1
+  changes:
+  - 标准化模块，标准化文档以及对外API
+  - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
+  - 正式版本之前所有API标注beta状态
+- version: 0.1.1
+  changes:
+  - 新增 FileUtils（单个文件操作）
+  - 新增 FileDiscovery（批量文件发现）
+- version: 0.1.0
+  changes:
+  - 初始化模块，完成基础功能
+  - 快捷发现文件/类/文件夹等，方便外部调用

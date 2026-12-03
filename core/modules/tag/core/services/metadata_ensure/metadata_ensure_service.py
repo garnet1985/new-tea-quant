@@ -14,7 +14,7 @@ from typing import Any
 
 from core.modules.tag.core.data_class.scenario import Scenario
 from core.modules.tag.core.data_class.tag_definition import TagDefinition
-from core.modules.tag.core.enums import TagUpdateMode
+from core.modules.tag.const import TagUpdateMode
 
 logger = logging.getLogger(__name__)
 

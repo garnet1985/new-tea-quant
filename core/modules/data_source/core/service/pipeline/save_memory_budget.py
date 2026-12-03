@@ -6,15 +6,12 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# 写库时一块记录的预留。不随机器变大。
-WRITE_RESERVE_BYTES = 8 * 1024 * 1024
-# 无 psutil 时的紧预算，避免退回旧的数 GB 下限。
-FALLBACK_BUDGET_BYTES = 64 * 1024 * 1024
-# 缓冲区硬顶。预算按「当时可用内存」算时，小机器上会接近 2GB，
-# 第一笔落库发生前进程就已经被 OOM 杀掉。
-MAX_BUFFER_BYTES = 128 * 1024 * 1024
-# 探测不到总内存时，进程 RSS 到这里就先落库。
-FALLBACK_RSS_LIMIT_BYTES = 512 * 1024 * 1024
+from core.modules.data_source.core.runtime_defaults import (
+    FALLBACK_BUDGET_BYTES,
+    FALLBACK_RSS_LIMIT_BYTES,
+    MAX_BUFFER_BYTES,
+    WRITE_RESERVE_BYTES,
+)
 
 
 def probe_budget_bytes() -> int:

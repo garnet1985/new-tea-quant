@@ -10,7 +10,7 @@ from typing import Any, Optional, List
 
 # 内部实现模块（别名避免与参数名 period 冲突）
 from core.infra.utils.core.date import calculator as date_calculator
-from core.infra.utils.core.date import constants as date_constants
+from core.infra.utils import const as date_constants
 from core.infra.utils.core.date import parser as date_parser
 from core.infra.utils.core.date import period as date_period
 

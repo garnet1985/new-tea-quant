@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.strategy.core.enums import SimulateKind
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     EFFECTIVE_SETTINGS_FILE,
     RUNTIME_ENV_FILE,
     SCOPE_FILE,

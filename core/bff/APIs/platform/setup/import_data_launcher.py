@@ -7,12 +7,11 @@ import threading
 import uuid
 from typing import Any, Dict, Optional
 
+from core.bff.constants.job_resources import IMPORT_DATA_RESOURCE
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
 
 logger = logging.getLogger(__name__)
-
-IMPORT_DATA_RESOURCE = "import_data"
 
 
 class ImportDataLauncher:

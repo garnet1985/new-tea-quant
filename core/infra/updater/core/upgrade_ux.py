@@ -13,8 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-SESSION_FILE = "upgrade_session.json"
-MARKER_FILE = "upgrade_marker.json"
+from core.infra.updater.constants import UPGRADE_MARKER_FILE as MARKER_FILE
+from core.infra.updater.constants import UPGRADE_SESSION_FILE as SESSION_FILE
 
 # marker.stage → 用户可见阶段（进度页用；切换期之前归 switching）
 _UI_PHASES: List[Dict[str, Any]] = [

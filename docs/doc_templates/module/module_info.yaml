@@ -10,20 +10,24 @@
 #   core|system — 二者均 = 当前发行 core 版本（无 range 符号）；全库 core|system 须彼此一致
 #   custom      — version = 模块自身版本；min_core_version = 最低兼容 core（单一版本号，如 "0.6.0"）
 #
-# changelog: 本版有改动才写条目；无改动用 []。旧史归档到 docs/changelog_history.md（或 .yaml）或本文件只读 history（不参与校验）
+# changelog: 本版有改动才写；无改动用 []。中文一句话简述，不写细节。旧史归档 docs/changelog_history.md|.yaml 或只读 history
+#
+# 模块根另需（不进本文件）：
+#   LICENSE          — 许可证文件（标准：短名+URL；自拟：全文；NTQ：指向仓库根 LICENSE）
+#   locale/en/*.json — 必有 en 扁平 JSON
+#   conf/            — 可配置默认（defaults.yaml）
+#   constants/       — 内部常量（非用户 prefs；勿命名为 const/，以免盖住 const.py）
+#   const.py         — 对外常量/枚举（跨模块只经此处）
 
 name: <namespace.module_name> # 例：modules.strategy / infra.discovery；与目录约定一致
 package: core # core | system | custom
-group: "<free_label>" # 自由字符串，仅一个；UI 同名归同一 section
+group: core # core|system 时必须等于 package；仅 custom 可用自由标签
 version: "<MAJOR.MINOR.PATCH>"
 min_core_version: "<MAJOR.MINOR.PATCH>" # 原 compatible_core_versions；禁止 >= / > 等符号
-license: "<SPDX-or-project-id>" # 每模块自报；框架默认 SPDX 后议
 description: "<模块一句话简述>"
-# 站点文档（可选；Drupal title / display title）
-site_title: ""
-site_display_title: ""
+# display_title: ""  # 可选；站点/文档展示标题（运行时不读）
 dependencies: []
-  # 指向 core|system：只写 name，如 infra.discovery
+  # 指向 core|system：只写 name，如 infra.discovery（不必标版本；同发行钉死）
   # 指向 custom：必须 { name, min_version }，如
   # - name: my_helper
   #   min_version: "1.0.0"

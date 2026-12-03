@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from core.infra.progress import Progress
-
-_CHANNEL = "tag-run"
+from core.modules.tag.constants.progress import (
+    PROGRESS_CHANNEL,
+    TERMINAL_PROGRESS_STATUSES,
+)
 
 
 class TagRunProgress:
@@ -40,7 +42,7 @@ class TagRunProgress:
             "job_id": self.job_id,
         }
         base.update(payload)
-        Progress.channel.write(_CHANNEL, self._file_key(), base)
+        Progress.channel.write(PROGRESS_CHANNEL, self._file_key(), base)
 
     def mark_running(self, *, label: str = "加载场景…") -> None:
         self.write(
@@ -81,7 +83,7 @@ class TagRunProgress:
         existing = Progress.read(root)
         if (
             existing is None
-            or str(existing.get("status") or "") in _TERMINAL
+            or str(existing.get("status") or "") in TERMINAL_PROGRESS_STATUSES
             or str(existing.get("job") or "") != "tag"
         ):
             Progress.start(root, job="tag", label="标签计算")
@@ -149,7 +151,7 @@ class TagRunProgress:
         if not key or not jid:
             return None
 
-        disk = Progress.channel.read(_CHANNEL, f"{key}__{jid}")
+        disk = Progress.channel.read(PROGRESS_CHANNEL, f"{key}__{jid}")
         if not isinstance(disk, dict) or not disk:
             return None
         if str(disk.get("tag_key") or "").strip() != key:
@@ -202,8 +204,6 @@ class TagRunProgress:
 
 
 __all__ = ["TagRunProgress"]
-
-_TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
 
 def _root_id(tag_key: str, job_id: str) -> str:

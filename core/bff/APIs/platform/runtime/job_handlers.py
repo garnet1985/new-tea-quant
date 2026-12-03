@@ -5,12 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict
 
+from core.bff.constants.job_resources import DATA_RENEW_ALL_RESOURCE
 from core.infra.job_pipeline import JobPipeline
 
 logger = logging.getLogger(__name__)
-
-# 一键 renew 入队时的占位 resource_key（空源列表无法当 key）
-DATA_RENEW_ALL_RESOURCE = "*"
 
 
 def register_job_pipeline_handlers() -> None:

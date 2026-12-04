@@ -42,6 +42,7 @@
 - 按照模块规范重新整理了安装模块
 - 演示数据包不再随仓库发布，改用使用官网下载，大幅度减小了安装包的大小。
 - 将所有和NTQ官网的通信收入ntq_external模块中；
+- `ntq_external` 迁至 `userspace/modules/`（`package: custom`），随 `userspace.zip`（`devcli pu`）安装；`import userspace.modules.ntq_external`；Module Manager 增加位置 × `package` 双重校验（路径与声明不一致则不可启用）
 - 重制了整个演示策略和标签生成，让用例更加有引导和演示能力
 - 增加了数据契约演示用例
 - 加强了演示的扫描后处理的两个适配器：回测历史呈现和ntq邮件报告，会员可以有一定的邮件汇报扫描结果的测试额度

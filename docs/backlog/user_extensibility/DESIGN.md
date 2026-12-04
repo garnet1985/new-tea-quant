@@ -15,7 +15,7 @@
 4. **BFF/UI 协议：** 固定路由 + 槽位/action DTO，支撑 hooks 与 conf
 
 建议顺序：本文澄清完毕 → 主线 1 → 2/3 分批 → 4。  
-[`ntq_external`](../../../userspace/modules/ntq_external/) 为 `package: custom`（`group: official`），物理路径 `userspace/modules/`，随 `userspace.zip`（`devcli pu`）安装；默认启用，可在设置「模块」关闭；调用方经 `gate.is_enabled` 软降级。
+`modules.ntq_external` 为 `package: custom`（`group: official`），物理路径 `userspace/modules/`（**不入 git 跟踪**，随 `userspace.zip` / `devcli pu` 安装）；默认启用，可在设置「模块」关闭；调用方经 `gate.is_enabled` 软降级。
 
 ---
 

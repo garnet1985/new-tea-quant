@@ -30,7 +30,7 @@ print(Trace.send(budget="standard"))
 
 ## 改上报地址
 
-- **改官网地址：** 编辑 `userspace/modules/ntq_external/conf/site_target.py`（根 URL / `trace_url()`）；或 env / membership 覆盖
+- **改官网地址：** 在已安装 userspace 中编辑 `modules/ntq_external/conf/site_target.py`（根 URL / `trace_url()`）；或 env / membership 覆盖（该包随 `userspace.zip` 下发，不在 git 树）
 - **不改代码覆盖：** 环境变量 `NTQ_TRACE_ENDPOINT`，或 `userspace/system/config/trace.json` 的 `target_url`
 
 ---

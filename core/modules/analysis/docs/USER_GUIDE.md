@@ -1,8 +1,8 @@
 # Analysis — 用户指南
 
-**模块：** `modules.analysis` · **版本：** `0.6.0`
+**模块：** `modules.analysis` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 `Analysis` 是纯数学计算工具箱——给对齐好的数字列，输出分桶、相关性、回归等结构化结果。  
 相关：[README.md](../README.md) · [API.md](../API.md) · [ARCHITECTURE.md](./ARCHITECTURE.md)

@@ -1,3 +1,5 @@
 {
-  "infra.membership.err.invalid_token": "Invalid credential format. Paste the universal token shown in the membership center."
+  "infra.membership.err.invalid_token": "Invalid credential format. Paste the universal token shown in the membership center.",
+  "infra.membership.module_description": "Membership credential management.",
+  "infra.membership.module_title": "Membership credentials"
 }

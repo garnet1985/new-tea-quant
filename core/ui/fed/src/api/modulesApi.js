@@ -118,3 +118,61 @@ export function navItemsFromSlot(items) {
       return a.id.localeCompare(b.id);
     });
 }
+
+function unwrapModulesMessage(json) {
+  const root = json && typeof json === 'object' ? json : {};
+  const message = root.message && typeof root.message === 'object' ? root.message : {};
+  const data = root.data && typeof root.data === 'object' ? root.data : null;
+  return data && (data.modules || data.module || data.will_disable) ? data : message;
+}
+
+/**
+ * @returns {Promise<object[]>}
+ */
+export async function fetchModulesCatalog() {
+  const json = await request.getJson(`${API_MODULES}/catalog`, { silent: true });
+  const body = unwrapModulesMessage(json);
+  return Array.isArray(body.modules) ? body.modules : [];
+}
+
+/**
+ * @param {string} moduleName
+ * @returns {Promise<{ module: string, will_disable: string[], cascade: string[], requires_confirm: boolean }>}
+ */
+export async function fetchModuleDisablePreview(moduleName) {
+  const name = String(moduleName || '').trim();
+  if (!name) throw new Error('需要 module name');
+  const json = await request.getJson(
+    `${API_MODULES}/${encodeURIComponent(name)}/disable-preview`,
+    { silent: true },
+  );
+  const body = unwrapModulesMessage(json);
+  const will = Array.isArray(body.will_disable) ? body.will_disable.map(String) : [];
+  const cascade = Array.isArray(body.cascade) ? body.cascade.map(String) : [];
+  return {
+    module: String(body.module || name),
+    will_disable: will,
+    cascade,
+    requires_confirm: Boolean(body.requires_confirm ?? cascade.length),
+  };
+}
+
+/**
+ * @param {string} moduleName
+ * @param {boolean} enabled
+ * @param {{ cascade?: boolean }} [opts]
+ */
+export async function setModuleEnabled(moduleName, enabled, opts = {}) {
+  const name = String(moduleName || '').trim();
+  if (!name) throw new Error('需要 module name');
+  const body = { enabled: Boolean(enabled) };
+  if (opts.cascade) body.cascade = true;
+  const json = await request.putJson(`${API_MODULES}/${encodeURIComponent(name)}/enabled`, {
+    body,
+  });
+  const msg = unwrapModulesMessage(json);
+  return {
+    module: msg.module && typeof msg.module === 'object' ? msg.module : null,
+    disabled: Array.isArray(msg.disabled) ? msg.disabled.map(String) : null,
+  };
+}

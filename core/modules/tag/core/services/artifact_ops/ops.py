@@ -322,15 +322,17 @@ class TagArtifactOps:
 
     @classmethod
     def _enable_in_settings(cls, settings_file: Path) -> None:
-        if not settings_file.is_file():
-            raise ValueError(f"复制后缺少 settings.py: {settings_file}")
-        text = settings_file.read_text(encoding="utf-8")
-        new_text, count = re.subn(
-            r'("is_enabled"\s*:\s*)False', r"\1True", text, count=1
-        )
-        if count != 1:
-            raise ValueError(f"无法在 {settings_file} 中将 is_enabled 设为 True")
-        settings_file.write_text(new_text, encoding="utf-8")
+        from .settings_enabled import set_is_enabled_in_settings_py
+
+        set_is_enabled_in_settings_py(settings_file, True)
+
+    @classmethod
+    def set_is_enabled(cls, key: str, enabled: bool) -> None:
+        """按 ``meta.key`` / path 定位 ``settings.py`` 并改写 ``is_enabled``。"""
+        from .settings_enabled import set_is_enabled_in_settings_py
+
+        folder, _relative = cls._folder_for_key(str(key or "").strip())
+        set_is_enabled_in_settings_py(folder / "settings.py", bool(enabled))
 
     @classmethod
     def _set_meta_key(cls, settings_file: Path, key: str) -> None:

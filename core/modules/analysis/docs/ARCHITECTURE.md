@@ -1,8 +1,8 @@
 # Analysis — 架构
 
-**模块：** `modules.analysis` · **版本：** `0.6.0`
+**模块：** `modules.analysis` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 本模块提供**无 I/O** 的统计/ML 原语：调用方（主要是 `modules.strategy` analyzer）组装对齐列向量后传入，本模块只做数学并返回结构化 `dict`。不读 `simulations/`、不写报告文案。
 

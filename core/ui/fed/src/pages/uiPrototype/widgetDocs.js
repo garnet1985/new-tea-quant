@@ -9,6 +9,7 @@ import listToolbarDoc from 'ui/layout/listToolbar/doc';
 import categoryChipStripDoc from 'ui/layout/categoryChipStrip/doc';
 import accordionDoc from 'ui/layout/accordion/doc';
 import definitionListDoc from 'ui/display/definitionList/doc';
+import showMoreListDoc from 'ui/display/showMoreList/doc';
 import textDoc from 'ui/text/text/doc';
 import quoteDoc from 'ui/text/quote/doc';
 import separatorDoc from 'ui/text/separator/doc';
@@ -92,6 +93,7 @@ const DOCS = {
     avatar: avatarDoc,
     tag: tagDoc,
     definitionList: definitionListDoc,
+    showMoreList: showMoreListDoc,
   },
   data: {
     dataGrid: dataGridDoc,

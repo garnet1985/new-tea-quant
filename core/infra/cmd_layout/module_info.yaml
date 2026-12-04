@@ -1,12 +1,15 @@
 name: infra.cmd_layout
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 命令行UI模块：给命令行工具提供一套通用的UI组件，方便其他模块展示结果。
 display_title: 通用命令行的展示组件 - CMD Layout 模块
 dependencies: []
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 抽取布局可调默认值至 conf/defaults.yaml，组件从 conf 加载

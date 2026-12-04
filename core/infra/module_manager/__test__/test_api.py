@@ -11,7 +11,7 @@ def test_catalog_includes_self_and_ai():
     assert "infra.module_manager" in names
     assert "infra.ai" in names
     ai = next(m for m in ModuleManager.catalog() if m["name"] == "infra.ai")
-    assert ai["package"] == "system"
+    assert ai["package"] == "core"
     assert ai["can_disable"] is False
     assert ai["enabled"] is True
 

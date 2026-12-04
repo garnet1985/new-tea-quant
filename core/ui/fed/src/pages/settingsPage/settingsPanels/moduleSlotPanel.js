@@ -112,14 +112,9 @@ export function SettingsModuleSlotPanel({ section }) {
     return <Message status="error">{error}</Message>;
   }
 
+  // 无贡献时不渲染空态提示（避免设置页露出协议/测试级 chrome）
   if (!items.length) {
-    return (
-      <Message status="info">
-        {t('ui.settings.slot.empty', `本节暂无模块贡献（section=${section}）。`, {
-          section,
-        })}
-      </Message>
-    );
+    return null;
   }
 
   return (

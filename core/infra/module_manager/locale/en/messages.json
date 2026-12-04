@@ -1,1 +1,4 @@
-{}
+{
+  "infra.module_manager.module_description": "Module discovery and catalog: scan module_info, dependency read model, custom enable gate, BFF catalog.",
+  "infra.module_manager.module_title": "Module catalog and toggles"
+}

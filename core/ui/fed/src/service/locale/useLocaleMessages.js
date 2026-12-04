@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchLocaleMessages } from 'api/localeApi';
 import { useLocaleContext } from './LocaleBootstrap';
+import { fetchLocaleMessagesCached } from './localeMessagesCache';
 
 /** 与 BFF ``missing_message_key`` 对齐：缺词条可见，不静默用别的语言。 */
 export function missingMessageKey(key) {
@@ -97,7 +97,7 @@ export function useLocaleMessages(prefix) {
     }
     let cancelled = false;
     setLoading(true);
-    fetchLocaleMessages(needle)
+    fetchLocaleMessagesCached(needle)
       .then((payload) => {
         if (cancelled) return;
         setMessages(

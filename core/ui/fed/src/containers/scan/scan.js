@@ -48,7 +48,7 @@ import './style.scss';
 const LOCALE_PREFIX = 'ui.scan.';
 
 function Scan() {
-  const { t, loading: localeLoading } = useLocaleMessages(LOCALE_PREFIX);
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState('demo');
   const [dataEnd, setDataEnd] = useState({});
@@ -668,7 +668,8 @@ function Scan() {
           {statusTag.label}
         </Tag>
       )}
-      loading={!pageReady || localeLoading}
+      localePrefix={LOCALE_PREFIX}
+      loading={!pageReady}
       loadingMessage={t('ui.scan.page.loading', '正在加载策略选股…')}
     >
       <Section className="scan-page__stack" gap="md">

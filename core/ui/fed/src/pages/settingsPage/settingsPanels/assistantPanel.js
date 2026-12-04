@@ -15,8 +15,6 @@ import {
 } from '../../../api/settingsApi';
 import { listAiProviders, saveAiProviderApiKey } from '../../../api/aiApi';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
-import { SettingsModuleSlotPanel } from './moduleSlotPanel';
-
 const LOCALE_PREFIX = 'ui.settings.ai.';
 
 function NtqProxyCard({ configured, t }) {
@@ -254,12 +252,6 @@ export function SettingsAssistantPanel() {
             {t('ui.settings.common.reload', '重新读取')}
           </Button>
         </div>
-      </Section>
-      <Section className="settings-ai__module-slot" gap="md">
-        <Heading level="h3">
-          {t('ui.settings.ai.section_slot', '模块协议贡献')}
-        </Heading>
-        <SettingsModuleSlotPanel section="ai" />
       </Section>
     </Section>
   );

@@ -1,8 +1,8 @@
 name: modules.tag
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 标签资产层：按 data.base 路由；per_entity 经 BacktestEngine；global / non_time_series 主进程推进器。execute 同步；异步壳在 BFF/agent。
 display_title: 给任何对象打个标签 - Tag 模块
 dependencies:
@@ -17,9 +17,14 @@ dependencies:
 - infra.utils
 - infra.trace
 - infra.progress
+- infra.module_manager
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
+  - is_enabled 经 ModuleManager typed.tag.* 适配器
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 抽取 tag conf/const/constants SSOT
 hooks:

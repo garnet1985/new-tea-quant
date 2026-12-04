@@ -1,12 +1,15 @@
 name: modules.indicator
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 技术指标计算模块：使用pandas-ta-classic包提供技术指标计算服务，支持计算多种技术指标。
 display_title: 指标计算 - Indicator 模块
 dependencies: []
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

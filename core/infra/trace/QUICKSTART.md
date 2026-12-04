@@ -1,8 +1,8 @@
 # Trace — 快速开始
 
-**模块：** `infra.trace` · **版本：** `0.6.0`
+**模块：** `infra.trace` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 最短路径：询问同意后立刻上报一条事件。
 
@@ -30,7 +30,7 @@ print(Trace.send(budget="standard"))
 
 ## 改上报地址
 
-- **改官网地址：** 编辑 `core/modules/ntq_external/conf/site_target.py`（根 URL / `trace_url()`）；或 env / membership 覆盖
+- **改官网地址：** 在已安装 userspace 中编辑 `modules/ntq_external/conf/site_target.py`（根 URL / `trace_url()`）；或 env / membership 覆盖（该包随 `userspace.zip` 下发，不在 git 树）
 - **不改代码覆盖：** 环境变量 `NTQ_TRACE_ENDPOINT`，或 `userspace/system/config/trace.json` 的 `target_url`
 
 ---

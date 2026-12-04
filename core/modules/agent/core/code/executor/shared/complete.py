@@ -28,11 +28,16 @@ def complete_result(
     try:
         if pid == PRODUCT_PROVIDER_ID:
             try:
-                from core.modules.ntq_external.ai import member_channel
+                from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+                from userspace.modules.ntq_external.ai import member_channel
             except ImportError:
                 raise AgentError(
                     "官网会员 AI 通道不可用，请改用自备 Provider"
                 ) from None
+            if not ntq_enabled():
+                raise AgentError(
+                    "官网会员 AI 通道已关闭，请改用自备 Provider 或在设置中启用模块"
+                )
             return member_channel.complete(
                 messages,
                 max_tokens=max_tokens,

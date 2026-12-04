@@ -1,8 +1,8 @@
 # Machine Capacity — 架构
 
-**模块：** `infra.machine_capacity` · **版本：** `0.6.0`
+**模块：** `infra.machine_capacity` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 门面 `MachineInfo` + 契约 `MachineCapacity`。本模块体量小，实现内联在门面文件中。
 

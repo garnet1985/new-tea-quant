@@ -18,19 +18,48 @@ def get_modules_catalog():
     return ok(service.catalog_payload())
 
 
+@modules_api_bp.route("/v1/modules/<path:module_name>/disable-preview", methods=["GET"])
+def get_module_disable_preview(module_name: str):
+    try:
+        body = service.preview_disable_payload(module_name)
+    except ValueError as exc:
+        if str(exc) == "module_not_found":
+            return error(t("bff.platform.modules.not_found"), 404, code="module_not_found")
+        return error(str(exc), 400, code="bad_request")
+    return ok(body)
+
+
 @modules_api_bp.route("/v1/modules/<path:module_name>/enabled", methods=["PUT"])
 def put_module_enabled(module_name: str):
     payload = json_payload()
     if not isinstance(payload, dict) or "enabled" not in payload:
         return error(t("bff.platform.modules.enabled_required"), 400, code="bad_request")
+    cascade = bool(payload.get("cascade"))
     try:
-        body = service.set_enabled_payload(module_name, bool(payload.get("enabled")))
+        body = service.set_enabled_payload(
+            module_name, bool(payload.get("enabled")), cascade=cascade
+        )
     except ValueError as exc:
         code = str(exc)
         if code == "module_not_found":
             return error(t("bff.platform.modules.not_found"), 404, code="module_not_found")
         if code == "module_not_custom":
             return error(t("bff.platform.modules.not_custom"), 403, code="module_not_custom")
+        if code.startswith("cascade_required:"):
+            names = code.split(":", 1)[1]
+            return error(
+                t("bff.platform.modules.cascade_required"),
+                409,
+                code="cascade_required",
+                extra={"cascade": [n for n in names.split(",") if n]},
+            )
+        if code.startswith("dependencies_unmet:"):
+            return error(
+                t("bff.platform.modules.dependencies_unmet"),
+                400,
+                code="dependencies_unmet",
+                extra={"detail": code.split(":", 1)[1]},
+            )
         return error(str(exc), 400, code="bad_request")
     return ok(body)
 

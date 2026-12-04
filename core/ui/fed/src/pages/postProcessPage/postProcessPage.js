@@ -542,6 +542,7 @@ function PostProcessPage() {
   return (
     <PageLayout
       className="post-process-page"
+      localePrefix={LOCALE_PREFIX}
       breadcrumbsItems={[{
         label: t('ui.post_process.page.breadcrumb_advanced', '高级功能'),
         to: '/advanced/tags',

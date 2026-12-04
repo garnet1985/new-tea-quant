@@ -504,6 +504,24 @@ class Tag:
         )
 
     @staticmethod
+    def set_enabled(key_or_id: str, enabled: bool) -> Dict[str, Any]:
+        """改写 ``settings.py`` 的 ``is_enabled``（经 ModuleManager typed 写路径）。"""
+        name = str(key_or_id or "").strip()
+        if not name:
+            raise ValueError("tag key 不能为空")
+        from core.infra.module_manager import ModuleManager
+        from core.modules.tag.manager_bridge import KIND, wire_module_manager
+
+        wire_module_manager()
+        info = Tag.get_tag_info(name, enabled_only=False)
+        key = str((info or {}).get("key") or name).strip()
+        ModuleManager.set_enabled(ModuleManager.typed_name(KIND, key), bool(enabled))
+        updated = Tag.get_tag_info(key, enabled_only=False)
+        if updated is None:
+            raise ValueError(f"写入后无法加载标签: {key}")
+        return updated
+
+    @staticmethod
     def validate_artifact(*, key: str) -> Dict[str, Any]:
         """校验标签 settings / hooks；不启动打标。"""
         from .services.artifact_ops import TagArtifactOps

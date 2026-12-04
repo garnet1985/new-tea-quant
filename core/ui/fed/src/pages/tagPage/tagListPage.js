@@ -89,7 +89,7 @@ function resolveUpdateModeLabel(mode, t) {
 }
 
 function TagListPage() {
-  const { t, loading: localeLoading } = useLocaleMessages(LOCALE_PREFIX);
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -582,7 +582,8 @@ function TagListPage() {
           {statusTag.label}
         </Tag>
       )}
-      loading={!pageReady || localeLoading}
+      localePrefix={LOCALE_PREFIX}
+      loading={!pageReady}
       loadingMessage={t('ui.tag.list.loading', '正在加载标签列表…')}
     >
       <Section className="tag-list-page__stack" gap="md">

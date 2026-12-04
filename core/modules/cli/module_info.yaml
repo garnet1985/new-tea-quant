@@ -1,8 +1,8 @@
 name: modules.cli
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 客户端模块：在命令行工具内为用户或开发者提供一系列边界操作命令的模块。
 display_title: 提供命令行快捷指令 - Cli模块
 dependencies:
@@ -24,6 +24,10 @@ dependencies:
 - modules.agent
 - modules.backtest_engine
 changelog:
+- version: 0.6.1
+  changes:
+  - publish_prep / pack：package 仅 core|custom；group 自由标签
+  - publish_prep：跳过模块树内嵌套 module 的 TEST_CASES（setup assets）
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

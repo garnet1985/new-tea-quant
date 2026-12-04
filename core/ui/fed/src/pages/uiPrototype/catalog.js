@@ -108,6 +108,7 @@ export const UI_CATALOG = [
       { id: 'avatar', label: 'avatar', origin: 'new', source: null, status: 'ready', uiPath: 'avatar/avatar' },
       { id: 'tag', label: 'tag', origin: 'new', source: null, status: 'ready', uiPath: 'tag/tag' },
       { id: 'definitionList', label: 'definitionList', origin: 'migrate', source: null, status: 'ready', uiPath: 'display/definitionList' },
+      { id: 'showMoreList', label: 'showMoreList', origin: 'new', source: null, status: 'ready', uiPath: 'display/showMoreList' },
     ],
   },
   {

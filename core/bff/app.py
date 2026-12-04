@@ -91,7 +91,23 @@ def create_app():
                 "endpoints": {"health": "/api/health"},
             }
 
-    # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：登记 ingest + 后台 drain
+    for _wire_label, _wire_mod in (
+        ("app.wirePostProcessManager", "core.modules.post_process.manager_bridge"),
+        ("app.wireStrategyManager", "core.modules.strategy.manager_bridge"),
+        ("app.wireTagManager", "core.modules.tag.manager_bridge"),
+    ):
+        try:
+            import importlib
+
+            importlib.import_module(_wire_mod).wire_module_manager()
+        except Exception as exc:
+            from core.bff.shared.client_log import log_degraded
+
+            log_degraded(_wire_label, exc)
+
+    # 按拓扑装配启用的 custom（含 ntq_external.activate → trace 登记）
+    _activate_custom_modules()
+    # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：后台 drain
     _start_trace_drain()
     return app
 
@@ -111,15 +127,21 @@ def _register_shutdown_hooks() -> None:
     atexit.register(_shutdown_worker_children)
 
 
+def _activate_custom_modules() -> None:
+    """启动前装配 custom；单模块失败不阻断应用。"""
+    try:
+        from core.infra.module_manager import ModuleManager
+
+        ModuleManager.activate_custom()
+    except Exception as exc:
+        from core.bff.shared.client_log import log_degraded
+
+        log_degraded("app.activateCustom", exc)
+
+
 def _start_trace_drain() -> None:
     """Lazy-start usage trace background drain (must not be a top-level import)."""
     try:
-        try:
-            import importlib
-
-            importlib.import_module("core.modules.ntq_external")
-        except ImportError:
-            pass
         from core.infra.trace import Trace
 
         Trace.start_background_drain()

@@ -1,1 +1,4 @@
-{}
+{
+  "infra.machine_capacity.module_description": "Probe current hardware capacity.",
+  "infra.machine_capacity.module_title": "Hardware capacity probe"
+}

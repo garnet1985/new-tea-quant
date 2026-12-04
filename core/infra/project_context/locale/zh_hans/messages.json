@@ -1,0 +1,4 @@
+{
+  "infra.project_context.module_description": "项目上下文模块：提供常用路径，配置，缓存，项目上下文信息的模块。",
+  "infra.project_context.module_title": "提供统一便捷的工程上下文"
+}

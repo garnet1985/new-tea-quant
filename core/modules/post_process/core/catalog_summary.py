@@ -22,7 +22,11 @@ def _remark_with_ntq_email_policy(name: str, remark: str) -> str:
     if str(name or "").strip() != "ntq_email":
         return text
     try:
-        from core.modules.ntq_external.member_mail_quota import policy_text
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_mail_quota import policy_text
+
+        if not ntq_enabled():
+            return text
     except ImportError:
         return text
     policy = str(policy_text() or "").strip()

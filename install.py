@@ -32,7 +32,7 @@ from core.infra.setup import Setup
 def _wire_official_package_fetcher() -> None:
     """入口组装：官网下载接到 Setup（setup 包内不 import ntq_external）。"""
     try:
-        from core.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
+        from userspace.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
 
         wire_setup_package_fetcher()
     except ImportError:

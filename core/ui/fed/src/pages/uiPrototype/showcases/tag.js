@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Tag from 'ui/tag/tag';
 import DefinitionList from 'ui/display/definitionList';
+import ShowMoreList from 'ui/display/showMoreList';
 import Text from 'ui/text/text';
 import { Showcase, SampleDim, SampleRow, SampleNA } from './sample';
 
@@ -137,9 +138,36 @@ function DefinitionListShowcase() {
   );
 }
 
+function ShowMoreListShowcase() {
+  const items = [
+    'Project_context',
+    'Membership',
+    'Trace',
+    'Ai',
+    'Utils',
+    'Setup',
+  ];
+  return (
+    <Showcase>
+      <SampleDim title="1. 形态">
+        <SampleRow label="previewCount=2 + show more / less" block>
+          <ShowMoreList
+            className="ntq-muted"
+            items={items}
+            previewCount={2}
+            moreLabel={(n) => `显示其余 ${n} 个`}
+            lessLabel="收起"
+          />
+        </SampleRow>
+      </SampleDim>
+    </Showcase>
+  );
+}
+
 const showcases = {
   tag: TagShowcase,
   definitionList: DefinitionListShowcase,
+  showMoreList: ShowMoreListShowcase,
 };
 
 export default showcases;

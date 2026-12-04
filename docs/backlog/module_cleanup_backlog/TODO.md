@@ -136,6 +136,17 @@
 
 ## P3
 
+### userspace · 既有外置根缺官方 modules
+
+- `ntq_external` 已迁 `userspace/modules/`，随 `userspace.zip` 下发。外置 / 升级前已有的 userspace 若无该目录 → 软降级（gate / ImportError）。择机：升级或启动时从 zip 种入官方 modules。
+
+### module_manager · 后置
+
+- ~~catalog 扫描短 TTL 缓存（`set_enabled` 失效）~~（0.6.1 已做）
+- 域 hooks 与 Manager 更深衔接（非全局总线；两套根可并存，见 EXTENSION_POINTS）
+- modules 面板英文：缺 `module_title` 时仍回落中文 `display_title`
+- 产品化：是否重新挂 `infra.ai` 设置槽（yaml 或 Python 贡献者；现刻意不挂）
+
 ### updater
 
 - 自动升级主线（P0–P2）已落地；剩余推迟项见 [`../auto_upgrade/TODO.md`](../auto_upgrade/TODO.md)。

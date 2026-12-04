@@ -1,8 +1,8 @@
 # Database — 架构
 
-**模块：** `infra.db` · **版本：** `0.6.0`
+**模块：** `infra.db` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 统一数据库基础设施：门面 `Db` + 实现包 `core/`（按 backend 挂载 Engine）。词条见 [glossary.yaml](../glossary.yaml)。
 

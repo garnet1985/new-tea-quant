@@ -11,6 +11,8 @@
   "infra.setup.import.pack_demo": "约 300 只股票 × 三年（公开演示包）",
   "infra.setup.import.pack_member": "全 A 股 × 三年（会员包）",
   "infra.setup.import.warning_no_token": "若您已是会员：请先到「设置 → 会员」装载凭证，再导入。未装载将按公开演示包（约 300 股 × 三年）处理。",
+  "infra.setup.module_description": "安装域：venv/依赖/userspace/演示数据与 CLI·UI 安装编排。产物工厂与安装步骤均属本模块；CLI 只调用门面。",
+  "infra.setup.module_title": "安装的统一步骤编排",
   "infra.setup.progress.download": "数据下载中…",
   "infra.setup.progress.download_parts": "数据下载中… {done}/{total} 包",
   "infra.setup.progress.download_parts_read": "数据下载中… {done}/{total} 包 · 已下载 {read} MB",

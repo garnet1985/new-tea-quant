@@ -1,13 +1,16 @@
 name: tables
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 数据表定义：统一 schema.py 发现与注册，按领域（stock/industry/macro/calendar/index/tag/system）组织。
 dependencies:
 - infra.db
 - infra.utils
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - ST 档位与市场缺省迁至 const.py；schema 契约键迁至 constants/

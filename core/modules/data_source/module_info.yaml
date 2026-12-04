@@ -1,8 +1,8 @@
 name: modules.data_source
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 数据源模块：提供配置驱动的数据抓取，支持按照不同模式和不同数据供应商请求并加载数据。
 display_title: 外部数据获取与入库 - Data source 模块
 dependencies:
@@ -14,6 +14,9 @@ dependencies:
 - infra.utils
 - infra.cmd_layout
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

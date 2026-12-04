@@ -1,8 +1,10 @@
-"""已登记的设置页槽位贡献者（v1 显式列表；Manager 落地后改发现）。"""
+"""设置页槽位贡献：声明式 yaml 发现 + 可选显式 Python 贡献者。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Protocol, Sequence
+
+from .slot_manifest import manifest_content_items, manifest_nav_items
 
 
 class SettingsSlotContributor(Protocol):
@@ -11,11 +13,12 @@ class SettingsSlotContributor(Protocol):
     def settings_content_items(self, section: str) -> List[Dict[str, Any]]: ...
 
 
-def _load_contributors() -> Sequence[SettingsSlotContributor]:
-    # 仅登记确有必要进设置页的贡献；内部 tunables（job_pipeline/progress/trace）不挂槽。
-    from core.infra.ai import slots as ai_slots
+def _load_python_contributors() -> Sequence[SettingsSlotContributor]:
+    """显式 Python 贡献者（动态值 / 尚未迁 yaml 的核心模块）。
 
-    return (ai_slots,)
+    产品默认不挂内部 tunables；``infra.ai.slots`` 仍保留供日后产品化，此处不登记。
+    """
+    return ()
 
 
 def _contributor_enabled(contrib: SettingsSlotContributor) -> bool:
@@ -24,12 +27,12 @@ def _contributor_enabled(contrib: SettingsSlotContributor) -> bool:
     name = str(getattr(contrib, "MODULE_NAME", "") or "").strip()
     if not name:
         return True
-    return ModuleManager.is_enabled(name)
+    return ModuleManager.is_available(name)
 
 
 def collect_nav_items() -> List[Dict[str, Any]]:
-    items: List[Dict[str, Any]] = []
-    for contrib in _load_contributors():
+    items: List[Dict[str, Any]] = list(manifest_nav_items())
+    for contrib in _load_python_contributors():
         if not _contributor_enabled(contrib):
             continue
         try:
@@ -42,8 +45,8 @@ def collect_nav_items() -> List[Dict[str, Any]]:
 
 
 def collect_content_items(section: str) -> List[Dict[str, Any]]:
-    items: List[Dict[str, Any]] = []
-    for contrib in _load_contributors():
+    items: List[Dict[str, Any]] = list(manifest_content_items(section))
+    for contrib in _load_python_contributors():
         if not _contributor_enabled(contrib):
             continue
         try:

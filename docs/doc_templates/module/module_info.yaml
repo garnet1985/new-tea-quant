@@ -1,14 +1,15 @@
 # 模块元数据（SSOT：本文件；字段语义见 CORE_MODULE_STANDARDS 指标 4）
 # 专题背景：docs/backlog/user_extensibility/DESIGN.md
 #
-# package:
-#   core     — 产品核心业务（不可 disable）
-#   system   — 系统骨架 infra/bff/ui/tables 等（不可 disable；与 core 同为归属标签）
-#   custom   — 用户/可关模块（userspace/modules/…）
+# package:（须与物理路径一致；不是 Python import 路径；不是 UI 分区）
+#   core     — 发行内置、不可 disable；正式 core/** 模块根
+#   custom   — 用户/可关模块；仅 userspace/modules/**（官方包随 userspace.zip / devcli pu）
+#
+# group: UI section 自由标签（约定 core / system / official 等）；不强制等于 package
 #
 # version / min_core_version:
-#   core|system — 二者均 = 当前发行 core 版本（无 range 符号）；全库 core|system 须彼此一致
-#   custom      — version = 模块自身版本；min_core_version = 最低兼容 core（单一版本号，如 "0.6.0"）
+#   core   — 二者均 = 当前发行 core 版本（无 range 符号）；全库 package:core 须彼此一致
+#   custom — version = 模块自身版本；min_core_version = 最低兼容 core（单一版本号，如 "0.6.0"）
 #
 # changelog: 本版有改动才写；无改动用 []。中文一句话简述，不写细节。旧史归档 docs/changelog_history.md|.yaml 或只读 history
 #
@@ -20,18 +21,18 @@
 #   const.py         — 对外常量/枚举（跨模块只经此处）
 
 name: <namespace.module_name> # 例：modules.strategy / infra.discovery；与目录约定一致
-package: core # core | system | custom
-group: core # core|system 时必须等于 package；仅 custom 可用自由标签
+package: core # core | custom
+group: core # UI 自由标签；约定 core / system / official 等
 version: "<MAJOR.MINOR.PATCH>"
 min_core_version: "<MAJOR.MINOR.PATCH>" # 原 compatible_core_versions；禁止 >= / > 等符号
 description: "<模块一句话简述>"
 # display_title: ""  # 可选；站点/文档展示标题（运行时不读）
 dependencies: []
-  # 指向 core|system：只写 name，如 infra.discovery（不必标版本；同发行钉死）
+  # 指向 core：只写 name，如 infra.discovery（不必标版本；同发行钉死）
   # 指向 custom：必须 { name, min_version }，如
   # - name: my_helper
   #   min_version: "1.0.0"
-  # 禁止 core|system → custom；custom→custom 允许（Manager 拓扑 + min_version 校验）
+  # 禁止 core → custom；custom→custom 允许（Manager 拓扑 + min_version 校验）
 # hooks: 可选。有扩展点时声明；细节在协议基类 + 扩展点清单文档
 # hooks:
 #   provides: []

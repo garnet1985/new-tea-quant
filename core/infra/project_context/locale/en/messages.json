@@ -1,1 +1,4 @@
-{}
+{
+  "infra.project_context.module_description": "Unified project context helpers.",
+  "infra.project_context.module_title": "Project context helpers"
+}

@@ -1,8 +1,8 @@
 # Strategy — 概念与运作
 
-**模块：** `modules.strategy` · **版本：** `0.6.0`
+**模块：** `modules.strategy` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 本文写归因怎么运转：一套「如果」副本、三层懒执行、报告回答什么。单个英文词（simulate、execute_fp、Opportunity 等）见 [glossary.yaml](../glossary.yaml)。目录与数据流见 [ARCHITECTURE.md](./ARCHITECTURE.md)；为什么这样定见 [DECISIONS.md](./DECISIONS.md)。
 

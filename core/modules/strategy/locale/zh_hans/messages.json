@@ -1,4 +1,6 @@
 {
+  "modules.strategy.module_description": "策略执行模块：Strategy facade 提供 scan / simulate / discovery namespace API。",
+  "modules.strategy.module_title": "验证，调试和感受您的策略",
   "strategy.progress.attribute.step.dispatch": "准备任务",
   "strategy.progress.attribute.step.execute": "对照回测",
   "strategy.progress.attribute.step.load": "准备任务",

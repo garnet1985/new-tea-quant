@@ -48,6 +48,7 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     _write(root / "system/prefs/ui_helper.json", '{"dismissed":{"welcome":{}}}')
     _write(root / "system/prefs/feedback_prefs.json", '{"prompts_disabled":true}')
     _write(root / "system/prefs/trace_consent.json", '{"accepted":true}')
+    _write(root / "system/config/module_enabled.yaml", "modules.ntq_external: false\n")
 
     notes = _sanitize_init_userspace(root)
 
@@ -55,6 +56,8 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     assert not (root / "system/prefs/ui_helper.json").exists()
     assert not (root / "system/prefs/feedback_prefs.json").exists()
     assert not (root / "system/prefs/trace_consent.json").exists()
+    assert not (root / "system/config/module_enabled.yaml").exists()
+    assert any("module_enabled" in n for n in notes)
     assert any("ui_helper" in n for n in notes)
     assert not (root / ".ntq").exists()
     assert not (root / "system/config/database/mysql.json").exists()

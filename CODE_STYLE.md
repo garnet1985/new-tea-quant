@@ -1,7 +1,7 @@
 # New Tea Quant 代码风格规范
 
-> 最后更新：2026-11-30
-> 适用范围：core/infra, core/modules
+> 最后更新：2026-12-04
+> 适用范围：`core/infra`、`core/modules`；`userspace/modules/*`（`package: custom`）写代码时同样遵守导入 / 0.x / 清理约定。
 > 给 agent / 人写代码用：错误与类型以本节现网约定为准，勿另造全库异常树或未启用的类型检查器政策。
 
 ---
@@ -15,7 +15,7 @@
 - [5. API 设计规范](#5-api-设计规范)
   - [5.5 类型注解（公开面）](#55-类型注解公开面)
   - [5.6 返回值与失败形态](#56-返回值与失败形态)
-- [6. API 契约规范](#6-api-契约规范)
+- [6. API 契约规范](#6-api-契约规范)（`API.md` SSOT；无 `api.yaml`）
 - [7. 错误处理](#7-错误处理)
   - [7.1 分层约定](#71-分层约定)
   - [7.2 异常怎么选、怎么抛](#72-异常怎么选怎么抛)
@@ -59,7 +59,7 @@
 |---------|---------|------|------|
 | 模块主文件 | 模块名.py | `discovery.py`, `project_context.py` | 对外暴露API |
 | 内部实现文件夹 | `core/` | `core/file_manager.py`, `core/config_manager.py` | 不要使用 `_impl/`, `modules/` |
-| 根目录文件 | 只保留必需文件 | `discovery.py`, `api.yaml`, `module_info.yaml`, `glossary.yaml`, `__init__.py` | 不保留冗余文件 |
+| 根目录文件 | 只保留必需文件 | Facade `.py`、`module_info.yaml`、`API.md`、`glossary.yaml`、`__init__.py` | 不保留 `api.yaml` / 冗余文件 |
 
 **API命名规范：**
 
@@ -78,7 +78,7 @@ discovery/
 ├── core/                 # 内部实现目录（不要用_impl/）
 │   ├── file_manager.py
 │   └── config_manager.py
-├── api.yaml
+├── API.md
 ├── module_info.yaml
 ├── glossary.yaml
 └── __init__.py          # 只导出 Discovery
@@ -532,7 +532,7 @@ class CalendarService:
         pass
 ```
 
-**不写：** 使用示例、`Args`/`Returns` 复述签名、方法列表（对外 API 见 `api.yaml` / `OVERVIEW.md`）。
+**不写：** 使用示例、`Args`/`Returns` 复述签名、方法列表（对外 API 见模块根 `API.md`）。
 
 ### 4.3 类的构造方式
 
@@ -804,224 +804,46 @@ def bff_load(...) -> tuple[dict | None, str | None, int]:
 
 ## 6. API 契约规范
 
-### 6.1 API契约文件定义
+人读公开契约 **SSOT = 模块根 `API.md`**（与 `__test__/test_api.py` 成对）。版式、字段、稳定性与禁止项见 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) §2；模块硬性指标见 [`CORE_MODULE_STANDARDS.md`](CORE_MODULE_STANDARDS.md) 指标 2 / 5。
 
-每个模块必须在根目录包含 `api.yaml`，定义所有公开API：
+### 6.1 文件与职责
 
-**文件结构：**
 ```
 module_name/
-├── module_info.yaml      # 模块元数据（名称、版本、依赖）
-├── api.yaml              # API契约定义（签名、参数、返回值、异常）
-├── api_test/             # API测试目录（优先级高于UT）
-├── __test__/             # 单元测试目录
+├── module_info.yaml   # 元数据 SSOT（name / package / version / …）
+├── API.md             # 公开 API（模块根；禁止只放 docs/API.md）
+├── __test__/
+│   ├── test_api.py    # 覆盖 API.md 公开入口
+│   └── TEST_CASES.md  # 用例索引（对齐 pytest）
 └── docs/
-    └── API.md            # 详细文档（使用说明、最佳实践）
+    ├── ARCHITECTURE.md
+    └── DECISIONS.md
 ```
 
-**职责分离：**
-- `module_info.yaml`：模块元数据（name, version, dependencies）
-- `api.yaml`：API契约（签名、参数、返回值、异常、测试要求）
-- `docs/API.md`：详细文档（使用说明、最佳实践、示例）
+| 文件 | 职责 |
+|------|------|
+| `module_info.yaml` | 名称、`package`/`group`、版本、依赖、changelog |
+| `API.md` | 签名、参数表、稳定性、示例（人读契约） |
+| `__test__/test_api.py` | 公开面冒烟 / 契约测试 |
 
-### 6.2 api.yaml 文件格式
+**遗留（须删）：** `api.yaml`、`docs/API.md`、`api_test/`。迁移完成后不得保留双源。
 
-```yaml
-# API Contract - infra.project_context
-# Version: 0.3.1
-# Last Updated: 2026-06-26
-#
-# 目的：
-#   - 为所有API建立快捷目录
-#   - 让开发者和自动测试一目了然
-#   - 用户知道有哪些API和怎么用
-#   - 测试知道有哪些对外接口和用法，快速覆盖
+### 6.2 API 稳定性分级
 
-module: infra.project_context
-version: 0.3.1
+与 `API.md` / 文档规范一致。**core 仍为 `0.x` 时，公开入口最高 `beta`，禁止标 `stable`。**
 
----
+| 级别 | 描述 | 使用场景 | Breaking 风险 |
+|------|------|----------|---------------|
+| `stable` | 稳定，不轻易改 | 仅 1.x+ 产品面 | 低 |
+| `beta` | 可能调整 | 现行 0.x 公开面默认上限 | 中 |
+| `experimental` | 随时可改 | 实验能力 | 高 |
+| `deprecated` | 将删除 | 0.x **不**为兼容而长期保留；应删而非挂 deprecated | 高 |
 
-ProjectContextManager:
-  layer: orchestrator
-  description: "Facade，组合各Manager提供统一入口"
+### 6.3 API 测试覆盖
 
-  apis:
-    core_info():
-      description: "获取 core meta 信息"
-      stability: stable
-      binding: instance
-      parameters:
-        - "无参数"
-      returns: Optional[Dict[str, Any]]
-      throws: []
-      example: |
-        ctx = ProjectContextManager()
-        info = ctx.core_info()
-        # {"version": "0.4.1", "release_date": "2026-06-26"}
+优先级：**公开 API 测试（`test_api.py`）> 包内 UT**。
 
-    core_version():
-      description: "获取 core 版本号"
-      stability: stable
-      binding: instance
-      parameters:
-        - "无参数"
-      returns: Optional[str]
-      throws: []
-      example: |
-        ctx = ProjectContextManager()
-        version = ctx.core_version()  # "0.4.1"
-
----
-
-PathManager:
-  layer: implementation
-  description: "路径管理器 - 提供项目常用路径的快捷访问"
-
-  apis:
-    get_root():
-      description: "获取项目根目录的绝对路径"
-      stability: stable
-      binding: static
-      parameters:
-        - "无参数"
-      returns: Path
-      throws: []
-      example: |
-        root = PathManager.get_root()  # /path/to/new-tea-quant
-
----
-
-# API稳定性分级定义
-api_stability_levels:
-  stable:
-    description: "API稳定，不会轻易修改"
-    breaking_change_risk: low
-
-  beta:
-    description: "API可能调整，但会提前通知"
-    breaking_change_risk: medium
-
-  experimental:
-    description: "API可能随时修改，仅供实验"
-    breaking_change_risk: high
-
-  deprecated:
-    description: "API已废弃，将在未来版本删除"
-    breaking_change_risk: high
-```
-
-### 6.3 API定义字段说明
-
-**核心字段（每个API必须包含）：**
-
-| 字段 | 类型 | 说明 | 是否必需 |
-|------|------|------|---------|
-| `description` | string | API功能描述 | ✅ 必需 |
-| `stability` | enum | API稳定性级别（stable/beta/experimental/deprecated） | ✅ 必需 |
-| `binding` | enum | 方法绑定方式：`static` / `class` / `instance` | ✅ 必需 |
-| `parameters` | list | 参数列表（带注释） | ✅ 必需 |
-| `returns` | type | 返回值类型（带注释） | ✅ 必需 |
-| `throws` | list | 异常列表 | ✅ 必需 |
-| `example` | string | 使用示例 | ✅ 必需 |
-
-**binding 取值说明：**
-
-| 值 | 含义 | 典型用法 |
-|----|------|---------|
-| `static` | 静态方法或类命名空间函数 | `@staticmethod`、`Class.method()` |
-| `class` | 类方法 | `@classmethod` |
-| `instance` | 实例方法 | `self.method()` |
-
-> 历史字段 `is_static` 已废弃，请改用 `binding`。迁移：`is_static: true` → `binding: static`；`is_static: false` → `binding: instance`（若为 `@classmethod` 则用 `class`）。
-
-**可选字段（根据需要添加）：**
-
-| 字段 | 类型 | 说明 | 使用场景 |
-|------|------|------|---------|
-| `environment_dependencies` | list | 环境变量依赖 | 有环境变量依赖时添加 |
-
-**类级别字段：**
-
-| 字段 | 类型 | 说明 | 是否必需 |
-|------|------|------|---------|
-| `layer` | enum | 层次（orchestrator/implementation） | ✅ 必需 |
-| `description` | string | 类描述 | ✅ 必需 |
-
-### 6.4 参数格式定义
-
-**无参数：**
-```yaml
-parameters:
-  - "无参数"
-```
-
-**有参数：**
-```yaml
-parameters:
-  - default_path: Path  # 默认配置文件路径
-  - user_path: Path  # 用户配置文件路径（可选）
-  - deep_merge_fields: Optional[Set[str]] = None  # 深度合并字段
-```
-
-**参数格式规范：**
-- 格式：`name: type = default_value  # comment`
-- 默认值：可选参数必须标注默认值（`= None`, `= "json"`）
-- 注释：每个参数必须添加简短注释
-
-### 6.5 异常格式定义
-
-**无异常：**
-```yaml
-throws: []
-```
-
-**有异常：**
-```yaml
-throws:
-  - type: ValueError
-    condition: "domain包含非法路径（如'..')"
-  - type: OverridableConfigNotFoundError
-    condition: "core和userspace均未找到配置"
-```
-
-### 6.6 API稳定性分级
-
-| 级别 | 描述 | 使用场景 | Breaking Change风险 |
-|------|------|---------|-------------------|
-| `stable` | API稳定，不会轻易修改 | 已验证的核心API | 低 |
-| `beta` | API可能调整，但会提前通知 | 新功能测试阶段 | 中 |
-| `experimental` | API可能随时修改，仅供实验 | 实验性功能 | 高 |
-| `deprecated` | API已废弃，将在未来版本删除 | 旧API，保留向后兼容 | 高 |
-
-### 6.7 API测试覆盖要求
-
-**测试优先级：**
-```
-API测试 > UT测试
-```
-
-**API测试必须覆盖：**
-1. API签名正确性
-2. 参数验证（正常、边界、非法）
-3. 返回值类型和格式
-4. 异常处理（预期异常、未预期异常）
-5. 使用示例验证
-
-**测试目录结构：**
-```
-module_name/
-├── api_test/                    # API测试（优先级高于UT）
-│   ├── __init__.py
-│   ├── test_api_class1.py
-│   ├── test_api_class2.py
-│   └── api_test_runner.py      # 基于api.yaml自动生成测试
-├── __test__/                    # 单元测试
-│   ├── test_class1.py
-│   └── test_class2.py
-```
-
----
+必须覆盖：签名可用、参数边界/非法、返回形态、预期失败路径。用例名与落点写入 `__test__/TEST_CASES.md`（见 §8.4）。
 
 ## 7. 错误处理
 
@@ -1245,7 +1067,7 @@ class TestCalendarService:
 |----|------|
 | 一句话职责 / 行为 | `Args` / `Returns` 复述签名 |
 | 非显而易见的约束、算法要点 | `Examples` / 用法示例 |
-| 仅在异常含义不直观时写 `Raises` | 对外 API 的完整契约（见 `api.yaml`） |
+| 仅在异常含义不直观时写 `Raises` | 对外 API 的完整契约（见模块根 `API.md`） |
 
 ```python
 def calculate_return(prices: pd.Series, method: str = "simple") -> pd.Series:
@@ -1262,7 +1084,7 @@ def resolve_for_planning(performance: dict, capacity: MachineCapacity) -> dict:
 
 ### 9.2 类文档
 
-与函数相同：类 docstring 一句话说明职责；公开 Facade 的用法与参数见 `api.yaml`、模块 `OVERVIEW.md`。
+与函数相同：类 docstring 一句话说明职责；公开 Facade 的用法与参数见模块根 `API.md`。
 
 ```python
 class BacktestEngine:
@@ -1373,7 +1195,7 @@ logger = logging.getLogger(__name__)
 
 ### 文档
 - [ ] 公开类/方法有一句 docstring（说明做什么，不重复签名）
-- [ ] 不在代码里写 Examples；对外契约在 `api.yaml`
+- [ ] 不在代码里写 Examples；对外契约在模块根 `API.md`
 - [ ] 复杂逻辑有行内/块注释说明
 
 ### 测试
@@ -1494,9 +1316,9 @@ def find_file(*args, **kwargs):
 | 模块文档 | ✅ 保留 | 模块级别的说明 | 模块功能、依赖关系 |
 | 类文档 | ✅ 保留 | 类职责、使用方式 | 类的主要功能 |
 | 函数文档 | ✅ 保留 | 简短功能说明 | 函数的主要目的 |
-| 冗余参数注释（Args） | ❌ 删除 | 参数已在api.yaml中说明 | 参数类型和说明 |
-| 冗余返回值注释（Returns） | ❌ 删除 | 返回值已在api.yaml中说明 | 返回值类型和说明 |
-| 冗余示例注释（Examples） | ❌ 删除 | 示例已在api.yaml中提供 | 使用示例 |
+| 冗余参数注释（Args） | ❌ 删除 | 参数已在 `API.md` / 类型注解中说明 | 参数类型和说明 |
+| 冗余返回值注释（Returns） | ❌ 删除 | 返回值已在 `API.md` / 注解中说明 | 返回值类型和说明 |
+| 冗余示例注释（Examples） | ❌ 删除 | 示例应在 `API.md`，不写进 docstring | 使用示例 |
 | 冗余注意事项（Note） | ❌ 删除 | 注意事项应在文档中说明 | 使用注意 |
 | 行内注释 | ⚠️ 谨慎使用 | 仅解释复杂逻辑 | 解释特殊处理 |
 
@@ -1526,12 +1348,12 @@ def find_file(filename: str) -> Path:
     查找文件
 
     Args:
-        filename: 文件名  # ❌ 冗余，已在 api.yaml 中说明
+        filename: 文件名  # ❌ 冗余，已在 API.md / 注解中说明
 
     Returns:
-        文件路径  # ❌ 冗余，已在 api.yaml 中说明
+        文件路径  # ❌ 冗余，已在 API.md / 注解中说明
 
-    Examples:  # ❌ 冗余，已在 api.yaml 中提供
+    Examples:  # ❌ 冗余，应写在 API.md
         >>> find_file("config.yaml")
         /path/to/config.yaml
 
@@ -1547,13 +1369,14 @@ def find_file(filename: str) -> Path:
 
 | 文档位置 | 内容 | 示例 |
 |---------|------|------|
-| `api.yaml` | 对外 API：签名、参数、返回值、异常、示例 | Facade 契约 |
-| `OVERVIEW.md` | 使用者快速入门 | 集成示例、边界说明 |
-| `docs/ARCHITECTURE.md` | 架构与目录 | 维护者 |
+| 模块根 `API.md` | 对外 API：签名、参数、返回值、稳定性、示例 | Facade 契约 |
+| 模块根 `README.md` | 使用者快速入门（文字，少代码块） | 场景与边界 |
+| `docs/ARCHITECTURE.md` | 架构与目录（Mermaid） | 维护者 |
+| `docs/DECISIONS.md` | 设计目标与拍板 | 维护者 |
 | 代码 docstring | 一句话说明做什么；非显而易见的行为 | 内部 helper |
 
 **避免重复：**
-- ❌ docstring 里写 `Args`/`Returns`/`Examples` 复述签名或 `api.yaml`
+- ❌ docstring 里写 `Args`/`Returns`/`Examples` 复述签名或 `API.md`
 - ✅ 类型注解 + 命名自解释时，docstring 可仅一行
 - ✅ 行内注释只解释复杂逻辑
 
@@ -1565,15 +1388,15 @@ def find_file(filename: str) -> Path:
 
 一次只做可复查的一步。标了 TODO 的未来工作留着。UI 和 CLI 都没有入口的旧逻辑，先列清单，确认后再删。
 
-范围：`core/modules`、`core/infra`。判断「有没有人用」时，把 UI（`core/ui`）和 CLI（`core/modules/cli`、BFF 路由）算进调用方。
+范围：`core/modules`、`core/infra`；官方 / 用户 `userspace/modules/*`（custom）一并按同规则扫。判断「有没有人用」时，把 UI（`core/ui`）、CLI（`core/modules/cli`）、BFF 路由算进调用方。
 
 ### 13.1 思路
 
 - 先标未来要做的，再删没有标记、也没有调用的代码。
 - 0.x 不保留旧形状、旧字段、旧入口。细则见 [11.3](#113-0x版本兼容性规则) 与 [`CORE_MODULE_STANDARDS.md`](CORE_MODULE_STANDARDS.md) 指标 13。
-- 引用方向先看清楚，再谈抽公共实现。`infra` 不引用 `modules`。跨模块只走对方的模块级 API。
+- 引用方向先看清楚，再谈抽公共实现。`infra` 不引用 `modules`；**`package: core` 不得硬依赖 `package: custom`**（软 `import` + gate / 降级可以）。跨模块只走对方的模块级 API。
 - 同一概念先统一名字，再决定要不要抽一份实现。名字不同、其实是两件事的，保持分开。
-- 文档按 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) 收口。
+- 文档按 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) 收口；勿再写 `api.yaml` / `docs/API.md`。
 - 骨架相同、载荷不同的平行实现记下来，不抽一个大基类。
 - 测试跟着生产代码一起看。只为 legacy、兼容垫片或已删功能而存在的用例，不算「还有人调用」。
 

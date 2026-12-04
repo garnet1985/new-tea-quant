@@ -1,8 +1,8 @@
 name: bff
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。
 dependencies:
 - modules.strategy
@@ -16,7 +16,6 @@ dependencies:
 - modules.market_rules
 - infra.project_context
 - infra.membership
-- modules.ntq_external
 - modules.series_relation
 - infra.job_pipeline
 - infra.discovery
@@ -28,8 +27,13 @@ dependencies:
 - modules.cli
 - ui
 changelog:
+- version: 0.6.1
+  changes:
+  - 启动装配 activate_custom；settings slots 从 list_active 聚合
+  - 模块 disable-preview / cascade API
 - version: 0.6.0
   changes:
+  - 去掉对 modules.ntq_external 的硬依赖（可关；调用方 gate 软降级）
   - BFF 运行参数入 conf/defaults；HTTP 与作业 resource_key 入 constants/
   - /api/v1/modules catalog 与 settings 槽位聚合
   - /api/v1/modules/<name>/conf GET/PUT

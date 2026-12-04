@@ -42,8 +42,11 @@ class AgentImplementer:
             "currency": "猫粮",
         }
         try:
-            from core.modules.ntq_external.ai.member_channel import fetch_member_quota
+            from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+            from userspace.modules.ntq_external.ai.member_channel import fetch_member_quota
         except ImportError:
+            return unavailable
+        if not ntq_enabled():
             return unavailable
         snap = fetch_member_quota()
         if not snap:

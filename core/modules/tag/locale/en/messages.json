@@ -1,4 +1,6 @@
 {
+  "modules.tag.module_description": "Tag any object.",
+  "modules.tag.module_title": "Tag any object",
   "tag.progress.computing": "Computing…",
   "tag.progress.computing_count": "Computing {finished}/{total}",
   "tag.progress.done": "Done",

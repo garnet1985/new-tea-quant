@@ -1,4 +1,6 @@
 {
+  "modules.strategy.module_description": "Validate, debug, and feel your strategies.",
+  "modules.strategy.module_title": "Build, debug, and feel strategies",
   "strategy.progress.attribute.step.dispatch": "Preparing job",
   "strategy.progress.attribute.step.execute": "Comparison backtest",
   "strategy.progress.attribute.step.load": "Preparing job",

@@ -1,1 +1,4 @@
-{}
+{
+  "infra.progress.module_description": "进度模块：按节点 id 写入统一的进度文件，供界面和 PHP 直接读取。",
+  "infra.progress.module_title": "统一管理进度记录"
+}

@@ -32,7 +32,11 @@
 - **数据：** [data_manager](../core/modules/data_manager/README.md)、[data_source](../core/modules/data_source/README.md)、[data_contract](../core/modules/data_contract/README.md)
 - **分析：** [analysis](../core/modules/analysis/README.md)、[indicator](../core/modules/indicator/README.md)、[market_rules](../core/modules/market_rules/README.md)、[series_relation](../core/modules/series_relation/README.md)、[tag](../core/modules/tag/README.md)
 - **Agent：** [agent](../core/modules/agent/README.md)
-- **外部与后处理：** [ntq_external](../core/modules/ntq_external/README.md)、[post_process](../core/modules/post_process/README.md)
+- **后处理：** [post_process](../core/modules/post_process/README.md)
+
+## 用户空间自定义模块（`userspace/modules/`）
+
+- **`modules.ntq_external`**（`package: custom` / `group: official`）：官网客户端（会员 AI / 反馈 / 数据包）。源码不在 git 树内跟踪，随安装包 [`userspace.zip`](../core/infra/setup/core/steps/init_userspace/assets/userspace.zip) 下发（维护者用 `devcli.py pu` 打包）。机制见 [user_extensibility/DESIGN.md](backlog/user_extensibility/DESIGN.md)。本地安装后路径为 `userspace/modules/ntq_external/`。
 
 ## 维护者入口
 

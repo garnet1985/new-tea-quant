@@ -1,1 +1,4 @@
-{}
+{
+  "infra.db.module_description": "Database drivers and operations.",
+  "infra.db.module_title": "Database drivers"
+}

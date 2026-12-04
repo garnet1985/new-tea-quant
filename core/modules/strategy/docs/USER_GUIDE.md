@@ -1,8 +1,8 @@
 # Strategy — 用户指南
 
-**模块：** `modules.strategy` · **版本：** `0.6.0`
+**模块：** `modules.strategy` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 `Strategy 是策略执行核心——发现策略、加载配置、跑扫描和回测，把结果落到磁盘。`  
 相关：[README.md](../README.md) · [API.md](../API.md) · [ARCHITECTURE.md](./ARCHITECTURE.md)

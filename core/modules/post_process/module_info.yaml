@@ -1,15 +1,19 @@
 name: modules.post_process
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 后续处理模块：扫描机会协议规范化，以及 PostProcessor / Adapter 发现与执行。
 display_title: 处理策略扫描到的机会 - Post Process 模块
 dependencies:
 - infra.project_context
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
+  - is_enabled 经 ModuleManager typed 适配器（typed.post_process.*）
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 抽取 post_process conf/const/constants SSOT
 hooks:

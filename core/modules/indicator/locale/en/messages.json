@@ -1,1 +1,4 @@
-{}
+{
+  "modules.indicator.module_description": "Indicator calculations.",
+  "modules.indicator.module_title": "Indicator calculations"
+}

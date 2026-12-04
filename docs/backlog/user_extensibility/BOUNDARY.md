@@ -17,7 +17,7 @@
 
 | 层 | 含义 | 可否 disable |
 |----|------|----------------|
-| **不可关核心** | `package: core` \| `system` | **否**（用户无权限改模块状态） |
+| **不可关核心** | `package: core` | **否**（用户无权限改模块状态） |
 | **可关扩展** | `package: custom`（含日后迁出的官方可选包，如 ntq） | **是** |
 
 开关 **只由 `package` 决定**，不另设 `optional` 字段。核心配置只能 **userspace override**，不能靠关模块。细节与开放问题 → **[DESIGN.md](./DESIGN.md)**。
@@ -25,7 +25,7 @@
 ### 勘误：`module_info.package` 语义
 
 旧备忘曾写：`module_info.package` = Python 包路径（如 `core.modules`）。  
-**已废弃该含义。** 新语义为归属域 `core` \| `system` \| `custom`；Python import 路径由目录约定推导。详见 DESIGN「已拍板」。
+**已废弃该含义。** 现语义为开关策略 `core` \| `custom`（UI 分区用 `group`）；Python import 路径由目录约定推导。详见 DESIGN「已拍板」。
 
 **module vs 开关单元：**
 
@@ -80,7 +80,7 @@
 | userspace 多类扩展 + 部分 `is_enabled` + 协议 hooks | 官方扩展点清单已建：[EXTENSION_POINTS.md](./EXTENSION_POINTS.md)；与 Manager 关系见 DESIGN |
 | Facade 调用 core | 稳定 API 边界写清 |
 | 列表式 UI | 槽位模型 + DTO 协议 |
-| `ntq_external` 软依赖 | 现阶段 core 不可关；日后迁 `custom` 才可关；**先澄清再迁** |
+| `ntq_external` 软依赖 | `package: custom`；路径 `userspace/modules/`；随 zip 安装；可关；调用方 gate |
 | `module_info` / discovery | 新 package/group/license/版本规则；Module Manager；Locale；conf |
 
 ---

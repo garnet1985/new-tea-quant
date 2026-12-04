@@ -27,7 +27,12 @@ def test_accept_writes_revision_and_decline_does_not(acceptance_file, monkeypatc
     from core.bff.app import create_app
     from core.infra.setup import Setup
 
-    site_urls = pytest.importorskip("core.modules.ntq_external").site_urls
+    ntq = pytest.importorskip("userspace.modules.ntq_external")
+    site_urls = ntq.site_urls
+    import userspace.modules.ntq_external.gate as ntq_gate
+
+    # 隔离本机 module_enabled（可能已关官网层）
+    monkeypatch.setattr(ntq_gate, "is_enabled", lambda: True)
 
     exited = []
     monkeypatch.setattr(lic, "exit_process_soon", lambda: exited.append(True))

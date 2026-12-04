@@ -1,8 +1,8 @@
 # infra.trace — 设计与决策
 
-**模块：** `infra.trace` · **版本：** `0.6.0`
+**模块：** `infra.trace` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录 infra.trace 模块的设计目标、方案思路与拍板决策。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -52,7 +52,7 @@
 
 **放弃了什么：** 在 `Trace.config.load` 内自动拉起 `ntq_external`（隐式耦合、反向依赖）。
 
-**影响：** BFF `create_app` / 用户 CLI 入口须 `import core.modules.ntq_external`（或 `register_trace_endpoint`）并 `Trace.start_background_drain`；`SetupTrace` 只发事件，不负责登记。
+**影响：** BFF `create_app` / 用户 CLI 入口须 `import userspace.modules.ntq_external`（或 `register_trace_endpoint`）并 `Trace.start_background_drain`；`SetupTrace` 只发事件，不负责登记。
 
 ---
 

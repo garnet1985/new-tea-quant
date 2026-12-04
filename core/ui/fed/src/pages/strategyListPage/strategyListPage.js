@@ -363,6 +363,7 @@ function StrategyListPage({
   return (
     <PageLayout
       className="strategy-list-page"
+      localePrefix={LOCALE_PREFIX}
       breadcrumbsItems={[{ label: resolvedNav, to: listBasePath }]}
       breadcrumbsCurrent={t('ui.strategy.list.breadcrumb_current', '所有策略')}
       bannerTitle={resolvedBannerTitle}

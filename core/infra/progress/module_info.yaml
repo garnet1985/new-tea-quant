@@ -1,14 +1,17 @@
 name: infra.progress
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 进度模块：按节点 id 写入统一的进度文件，供界面和 PHP 直接读取。
 display_title: 统一管理进度记录 - Progress 模块
 dependencies:
 - infra.project_context
 - infra.utils
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - progress_constants 并入 conf/const；写盘与清理策略改读 defaults.yaml（不进设置页）

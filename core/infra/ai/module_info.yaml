@@ -1,14 +1,17 @@
 name: infra.ai
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: AI 通道：本机供应商发现、密钥与裸 complete（无官网业务）。
 display_title: 管理AI的识别与配置 - AI 管理模块
 dependencies:
 - infra.project_context
 - infra.discovery
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 抽取 complete 默认 conf 与消息上限 const，代码改从 conf/const 读

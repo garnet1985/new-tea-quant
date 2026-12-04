@@ -238,7 +238,7 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
         return _stop("module_info schema 校验未通过", schema_issues)
     else:
         print(
-            f"  {CmdLayout.icon.i('success')} package/group/min_core_version/locale(en) 与 core|system 版本一致",
+            f"  {CmdLayout.icon.i('success')} package/group/min_core_version/locale(en) 与 core 版本一致",
             flush=True,
         )
 

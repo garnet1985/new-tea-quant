@@ -76,9 +76,9 @@ def test_registered_endpoint_supplies_target(
 ) -> None:
     from core.infra.trace.core.services.endpoint_service import TraceEndpointService
 
-    pytest.importorskip("core.modules.ntq_external")
-    from core.modules.ntq_external.conf.site_target import trace_url
-    from core.modules.ntq_external.track import register_trace_endpoint
+    pytest.importorskip("userspace.modules.ntq_external")
+    from userspace.modules.ntq_external.conf.site_target import trace_url
+    from userspace.modules.ntq_external.track import register_trace_endpoint
 
     from core.infra.project_context import ProjectContext
 

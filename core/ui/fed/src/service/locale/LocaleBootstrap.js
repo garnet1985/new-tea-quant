@@ -23,7 +23,7 @@ export function useLocaleContext() {
 
 /**
  * 应用最外层：先拿到当前语言 + 壳文案，再渲染路由。
- * 未就绪时整页 Loading，避免 ``t(key, 中文)`` 在 lang 未知时闪中文。
+ * 未就绪时用与 PageLayout 相同的整页 Loading（variant=page），不是第三种 loading。
  */
 export function LocaleBootstrap({ children }) {
   const [ready, setReady] = useState(false);

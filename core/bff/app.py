@@ -91,6 +91,20 @@ def create_app():
                 "endpoints": {"health": "/api/health"},
             }
 
+    for _wire_label, _wire_mod in (
+        ("app.wirePostProcessManager", "core.modules.post_process.manager_bridge"),
+        ("app.wireStrategyManager", "core.modules.strategy.manager_bridge"),
+        ("app.wireTagManager", "core.modules.tag.manager_bridge"),
+    ):
+        try:
+            import importlib
+
+            importlib.import_module(_wire_mod).wire_module_manager()
+        except Exception as exc:
+            from core.bff.shared.client_log import log_degraded
+
+            log_degraded(_wire_label, exc)
+
     # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：登记 ingest + 后台 drain
     _start_trace_drain()
     return app
@@ -120,7 +134,7 @@ def _start_trace_drain() -> None:
             from core.infra.module_manager import ModuleManager
 
             if ModuleManager.is_enabled("modules.ntq_external"):
-                importlib.import_module("core.modules.ntq_external")
+                importlib.import_module("userspace.modules.ntq_external")
         except ImportError:
             pass
         from core.infra.trace import Trace

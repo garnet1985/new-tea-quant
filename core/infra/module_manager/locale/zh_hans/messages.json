@@ -1,0 +1,4 @@
+{
+  "infra.module_manager.module_description": "模块发现与清单：扫描 module_info、依赖读模型、custom enable 闸门、供 BFF catalog 使用。",
+  "infra.module_manager.module_title": "模块清单与开关"
+}

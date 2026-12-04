@@ -22,8 +22,6 @@ import { probeAppUpdate, startAppUpdate } from '../../../api/updateApi';
 import { useFakeProgress } from 'service/progress/useFakeProgress';
 import { subscribePipelineSnapshot } from 'service/jobPipelineBus';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
-import { SettingsModuleSlotPanel } from './moduleSlotPanel';
-
 /** 含 system.* 与 common.cancel 等共享键。 */
 const LOCALE_PREFIX = 'ui.settings.';
 
@@ -693,7 +691,6 @@ export function SettingsSystemPanel() {
         </div>
       </Section>
 
-      <SettingsModuleSlotPanel section="system" />
     </Section>
   );
 }

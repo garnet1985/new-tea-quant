@@ -11,5 +11,6 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
+  - 文案合并改走 ModuleManager.list_active（装配拓扑序）
   - 新建：t()、prefs 语言、en fallback；BFF 出站可译字段 walk
   - status() / 语言切换元数据（flag=ISO；简繁均为 cn）

@@ -35,5 +35,7 @@
   "data_source.status.needs_update": "需要更新",
   "data_source.status.up_to_date": "已经更新",
   "data_source.truncation.demo_generic": "您当前为官网演示数据档，区间由会员档位决定。",
-  "data_source.truncation.demo_until": "官网演示数据截止{date}。"
+  "data_source.truncation.demo_until": "官网演示数据截止{date}。",
+  "modules.data_source.module_description": "数据源模块：提供配置驱动的数据抓取，支持按照不同模式和不同数据供应商请求并加载数据。",
+  "modules.data_source.module_title": "外部数据获取与入库"
 }

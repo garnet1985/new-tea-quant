@@ -154,7 +154,7 @@ export function notifyMembershipChanged(detail = {}) {
 }
 
 /**
- * @returns {Promise<{ configured: boolean, invalid: boolean, path: string }>}
+ * @returns {Promise<{ configured: boolean, invalid: boolean, path: string, ntq_external_enabled: boolean }>}
  */
 export async function fetchMembershipSettings() {
   const json = await request.getJson(API_SETTINGS_MEMBERSHIP);
@@ -163,6 +163,10 @@ export async function fetchMembershipSettings() {
     configured: Boolean(m.configured),
     invalid: Boolean(m.invalid),
     path: String(m.path || 'userspace/system/membership/membership_token.txt'),
+    // 缺字段时偏保守：不假设官网层可用
+    ntq_external_enabled: m.ntq_external_enabled == null
+      ? true
+      : Boolean(m.ntq_external_enabled),
   };
 }
 

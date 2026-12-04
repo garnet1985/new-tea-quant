@@ -35,5 +35,7 @@
   "data_source.status.needs_update": "Needs update",
   "data_source.status.up_to_date": "Up to date",
   "data_source.truncation.demo_generic": "You are on the official website demo data tier; the range is set by your membership.",
-  "data_source.truncation.demo_until": "Official demo data ends on {date}."
+  "data_source.truncation.demo_until": "Official demo data ends on {date}.",
+  "modules.data_source.module_description": "External data fetch and ingest.",
+  "modules.data_source.module_title": "External data ingest"
 }

@@ -108,14 +108,14 @@
   "modules": [
     {
       "name": "modules.ntq_external",
-      "package": "core",
-      "group": "core",
-      "version": "0.6.0",
+      "package": "custom",
+      "group": "official",
+      "version": "0.6.1",
       "min_core_version": "0.6.0",
       "display_title": "…",
       "description": "…",
       "enabled": true,
-      "can_disable": false,
+      "can_disable": true,
       "health": "ok",
       "health_detail": null,
       "hooks_declared": false,
@@ -130,7 +130,8 @@
 | `enabled` | Manager 视角；core/system 恒 true |
 | `can_disable` | `package == custom` |
 | `health` | `ok` \| `degraded` \| `error` \| `missing` |
-| `display_title` / `description` | 已译或 info 原文（首期可先 info；locale 齐后再 `t`） |
+| `display_title` / `description` | BFF 出站：`Locale.t("{name}.module_title")` / `"{name}.module_description"`；缺词条回落 `module_info` 原文 |
+| `settings_href` | 可选；已暴露到设置 UI 时的入口（`/settings/…` 或带 `#锚点`）；FED 齿轮仅在有此字段时显示 |
 | `group` | core/system 已与 package 对齐；custom 自由标签 → FED section |
 
 `PUT .../enabled` body：`{ "enabled": true }`  
@@ -410,9 +411,9 @@ FED
 | **P1** | `settings_nav` + `settings_content` 挂进设置页 + 解析器种子 type + 1 样例模块/假数据 | 左侧多一项，右侧能渲染 |
 | **P2** | `conf` GET/PUT + `conf_bind`；按模块补 content `type` | 真绑定 userspace |
 | **P3** | actions ↔ job_pipeline（若需要） | 长任务可跟进度 |
-| **其后** | locale 齐套；更多 slot；ntq 迁 custom 后再可关 | BOUNDARY 验收条 |
+| **其后** | 更多 slot type；typed `is_enabled` 收敛 | BOUNDARY 验收条 |
 
-**状态：** Module Manager + Locale 运行时已落地；catalog/enabled/slots 出站 `t()` 已接。其后按模块补 locale 文案与更多 slot type。
+**状态：** Module Manager（含依赖/cascade/装配序、位置×package 双重校验）+ Locale + modules UI + ntq 在 `userspace/modules/`（`package:custom`，随 zip）已落地；catalog/enabled/slots 出站 `t()` 已接。
 
 ---
 

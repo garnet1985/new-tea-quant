@@ -184,6 +184,7 @@ function DataContractListPage() {
   return (
     <PageLayout
       className="data-contract-list-page"
+      localePrefix={LOCALE_PREFIX}
       breadcrumbsItems={[{
         label: t('ui.data_contract.list.breadcrumb_advanced', '高级功能'),
         to: '/advanced/tags',

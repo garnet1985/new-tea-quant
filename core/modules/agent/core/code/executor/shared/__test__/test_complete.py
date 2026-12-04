@@ -33,8 +33,11 @@ def test_complete_result_ntq_uses_member_channel(monkeypatch: pytest.MonkeyPatch
             ntq={"catfood_spent": 0.1},
         )
 
-    mc = pytest.importorskip("core.modules.ntq_external.ai.member_channel")
+    mc = pytest.importorskip("userspace.modules.ntq_external.ai.member_channel")
     monkeypatch.setattr(mc, "complete", fake_complete)
+    import userspace.modules.ntq_external.gate as gate
+
+    monkeypatch.setattr(gate, "is_enabled", lambda: True)
 
     out = complete_mod.complete_result(
         [{"role": "user", "content": "hi"}],
@@ -49,8 +52,8 @@ def test_complete_result_ntq_soft_fails_without_external(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # sys.modules[...] = None → 后续 import 抛 ImportError（模拟无官网层）
-    monkeypatch.setitem(sys.modules, "core.modules.ntq_external.ai", None)
-    monkeypatch.setitem(sys.modules, "core.modules.ntq_external.ai.member_channel", None)
+    monkeypatch.setitem(sys.modules, "userspace.modules.ntq_external.ai", None)
+    monkeypatch.setitem(sys.modules, "userspace.modules.ntq_external.ai.member_channel", None)
 
     with pytest.raises(AgentError, match="官网会员 AI 通道不可用"):
         complete_mod.complete_result(
@@ -62,7 +65,7 @@ def test_complete_result_ntq_soft_fails_without_external(
 def test_complete_result_ntq_rejects_when_module_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import core.modules.ntq_external.gate as gate
+    import userspace.modules.ntq_external.gate as gate
 
     monkeypatch.setattr(gate, "is_enabled", lambda: False)
     with pytest.raises(AgentError, match="已关闭"):

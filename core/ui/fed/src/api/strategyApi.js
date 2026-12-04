@@ -274,21 +274,16 @@ export async function persistStrategySettings(strategyKeyOrName, settings, opts 
 }
 
 /**
- * 读写 ``settings.py`` 的 ``is_enabled``（列表 / 内页开关）。
- * @returns {Promise<{ is_enabled: boolean, settings_rev: string }>}
+ * 改写 ``settings.py`` 的 ``is_enabled``（经 ModuleManager ``typed.strategy.*``）。
+ * @returns {Promise<{ is_enabled: boolean }>}
  */
 export async function setStrategyEnabled(strategyKeyOrName, enabled) {
-  const current = await fetchStrategySettingsCurrent(strategyKeyOrName);
-  const disk = current.disk_settings && typeof current.disk_settings === 'object'
-    ? current.disk_settings
-    : {};
-  const next = { ...disk, is_enabled: Boolean(enabled) };
-  const occupancy = await persistStrategySettings(strategyKeyOrName, next, {
-    settings_rev: current.settings_rev,
-  });
+  const key = String(strategyKeyOrName || '').trim();
+  if (!key) throw new Error('需要 strategy key');
+  const { setModuleEnabled } = await import('./modulesApi');
+  const result = await setModuleEnabled(`typed.strategy.${key}`, Boolean(enabled));
   return {
-    is_enabled: Boolean(occupancy.disk_settings?.is_enabled ?? enabled),
-    settings_rev: occupancy.settings_rev,
+    is_enabled: Boolean(result.module?.enabled ?? enabled),
   };
 }
 

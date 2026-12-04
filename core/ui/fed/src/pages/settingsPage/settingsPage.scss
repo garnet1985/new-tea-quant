@@ -35,57 +35,119 @@
   min-width: 0;
 }
 
+.settings-modules__tabs {
+  min-width: 0;
+}
+
+.settings-modules__tab-body {
+  min-width: 0;
+  padding-top: var(--ui-space-sm);
+}
+
 .settings-modules__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-sm);
 }
 
-.settings-modules__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-sm);
+.settings-modules__search {
+  max-width: 22rem;
+}
+
+.settings-modules__groups {
   min-width: 0;
 }
 
-.settings-modules__list--compact {
-  gap: var(--ui-space-xs);
-  max-height: 22rem;
-  overflow: auto;
+.settings-modules__groups > .settings-modules__group:not(:last-child) {
+  padding-bottom: var(--ui-space-md);
+  border-bottom: 1px solid var(--ui-white-12);
 }
 
-.settings-modules__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-md);
+.settings-modules__group {
   min-width: 0;
 }
 
-.settings-modules__row--readonly {
-  align-items: flex-start;
-}
-
-.settings-modules__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+.settings-modules__grid {
   min-width: 0;
 
-  > strong {
-    font-size: var(--ui-font-sm);
-    font-weight: var(--ui-font-weight-bold);
-    color: var(--ui-text);
+  &.MuiDataGrid-autoHeight {
+    --DataGrid-overlayHeight: 0px;
+  }
+
+  .MuiDataGrid-main {
+    overflow: hidden;
+  }
+
+  .MuiDataGrid-virtualScroller {
+    min-height: 0 !important;
+    overflow-y: hidden;
+  }
+
+  .MuiDataGrid-virtualScrollerContent {
+    min-height: 0 !important;
+  }
+
+  .MuiDataGrid-columnHeaders {
+    background: var(--ntq-white-06);
+    border-bottom: 1px solid var(--ntq-white-12);
+  }
+
+  .MuiDataGrid-columnHeader {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .MuiDataGrid-columnHeaderTitle {
+    font-size: var(--ntq-font-sm);
+    font-weight: var(--ntq-font-weight-bold);
+    letter-spacing: 0.01em;
+    color: var(--ntq-text);
+  }
+
+  .MuiDataGrid-row:last-child .MuiDataGrid-cell {
+    border-bottom: none;
+  }
+
+  .MuiDataGrid-row:hover {
+    background: var(--ntq-white-03);
   }
 }
 
-.settings-modules__name,
-.settings-modules__desc {
-  font-size: var(--ui-font-xs);
+.settings-modules__name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.2rem 0;
+}
+
+.settings-modules__name-text {
+  font-weight: var(--ui-font-weight-bold);
   word-break: break-word;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.settings-modules__config-btn {
+  flex-shrink: 0;
+}
+
+.settings-modules__desc-cell {
+  display: block;
+  word-break: break-word;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 0.2rem 0;
+}
+
+.settings-modules__deps-cell {
+  padding: 0.2rem 0;
+}
+
+.settings-modules__status-cell {
+  display: inline-flex;
+  align-items: center;
 }
 
 .settings-modules__cascade-list {

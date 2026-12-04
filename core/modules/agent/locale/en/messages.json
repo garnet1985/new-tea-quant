@@ -1,1 +1,4 @@
-{}
+{
+  "modules.agent.module_description": "AI agent: providers, navigator, flows, knowledge assembly, and local tools.",
+  "modules.agent.module_title": "Your AI assistant"
+}

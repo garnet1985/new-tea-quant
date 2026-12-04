@@ -1,1 +1,4 @@
-{}
+{
+  "infra.discovery.module_description": "Active discovery and probing.",
+  "infra.discovery.module_title": "Discovery and probing"
+}

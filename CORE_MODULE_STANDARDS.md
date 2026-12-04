@@ -319,7 +319,8 @@
 | `system` | 系统骨架（infra / bff / ui / tables 等）；与 core 同为**归属标签**，开关规则相同 | 否 |
 | `custom` | 用户可关模块（`userspace/modules/…`） | 是 |
 
-Python import 路径由目录约定推导（如 `core/modules/x` → `core.modules.x`），**不要**再写进 `package`。
+Python import 路径由目录约定推导（如 `core/modules/x` → `core.modules.x`；`userspace/modules/x` → `userspace.modules.x`），**不要**再写进 `package`。  
+**位置 × package：** 声明必须与路径一致——`userspace/modules/**` 仅 `custom`；`core/modules/**` 仅 `core`；其它 `core/**` 仅 `system`。不一致时 Manager 标 `package_location_mismatch`（不可启用）。
 
 **版本字段语义：**
 

@@ -16,8 +16,6 @@ import {
 import { fetchFeedbackSettings, saveFeedbackSettings } from '../../../api/feedbackApi';
 import { useAsyncAction } from 'service/useAsyncAction';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
-import { SettingsModuleSlotPanel } from './moduleSlotPanel';
-
 const LOCALE_PREFIX = 'ui.settings.feedback.';
 
 function formatTraceDecidedAt(raw) {
@@ -214,7 +212,6 @@ export function SettingsFeedbackAndTracePanel() {
         </div>
       </Section>
 
-      <SettingsModuleSlotPanel section="feedback" />
     </Section>
   );
 }

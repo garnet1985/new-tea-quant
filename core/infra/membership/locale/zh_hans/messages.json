@@ -1,3 +1,5 @@
 {
-  "infra.membership.err.invalid_token": "凭证格式不对。请粘贴官网会员中心显示的通用凭证。"
+  "infra.membership.err.invalid_token": "凭证格式不对。请粘贴官网会员中心显示的通用凭证。",
+  "infra.membership.module_description": "官网会员通用凭证：设置页写入 userspace，后续会员功能只读状态与凭证。",
+  "infra.membership.module_title": "会员凭证的管理"
 }

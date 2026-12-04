@@ -212,6 +212,52 @@ def transitive_dependents(
     return sorted(out)
 
 
+def _topo_enable_order(nodes: Set[str], by_name: Dict[str, ModuleRecord]) -> List[str]:
+    """子图正向拓扑（依赖在前）。环则剩余按名追加。"""
+    if not nodes:
+        return []
+    indeg: Dict[str, int] = {n: 0 for n in nodes}
+    fwd: Dict[str, List[str]] = defaultdict(list)  # dep → depender
+    for n in nodes:
+        rec = by_name.get(n)
+        if rec is None:
+            continue
+        for dep in rec.dependencies:
+            if dep.name in nodes:
+                fwd[dep.name].append(n)
+                indeg[n] += 1
+    queue = deque(sorted(n for n, d in indeg.items() if d == 0))
+    order: List[str] = []
+    while queue:
+        cur = queue.popleft()
+        order.append(cur)
+        for nxt in sorted(fwd.get(cur, [])):
+            indeg[nxt] -= 1
+            if indeg[nxt] == 0:
+                queue.append(nxt)
+    if len(order) != len(nodes):
+        order.extend(sorted(nodes - set(order)))
+    return order
+
+
+def activation_order(
+    records: Sequence[ModuleRecord],
+    *,
+    enabled_only: bool = True,
+    healthy_only: bool = True,
+) -> List[str]:
+    """装配序：启用（且可选健康）模块的正向拓扑（依赖在前）。"""
+    by_name = index_by_name(records)
+    nodes: Set[str] = set()
+    for rec in by_name.values():
+        if enabled_only and not rec.enabled:
+            continue
+        if healthy_only and rec.health != "ok":
+            continue
+        nodes.add(rec.name)
+    return _topo_enable_order(nodes, by_name)
+
+
 def disable_order(
     name: str,
     records: Sequence[ModuleRecord],
@@ -229,31 +275,8 @@ def disable_order(
         key, records, enabled_only=enabled_only, custom_only=True
     )
     nodes: Set[str] = {key, *cascade}
-    # enable 向：依赖 → 依赖方；入度 = 未满足的「必须先关的下游」数在逆序里反过来算
-    # 先做正向拓扑（依赖在前），再反转
-    indeg: Dict[str, int] = {n: 0 for n in nodes}
-    fwd: Dict[str, List[str]] = defaultdict(list)  # dep → depender within subgraph
-    for n in nodes:
-        rec = by_name[n]
-        for dep in rec.dependencies:
-            if dep.name in nodes:
-                fwd[dep.name].append(n)
-                indeg[n] += 1
-    queue = deque(sorted(n for n, d in indeg.items() if d == 0))
-    enable_topo: List[str] = []
-    while queue:
-        cur = queue.popleft()
-        enable_topo.append(cur)
-        for nxt in sorted(fwd.get(cur, [])):
-            indeg[nxt] -= 1
-            if indeg[nxt] == 0:
-                queue.append(nxt)
-    if len(enable_topo) != len(nodes):
-        # 环：稳定兜底 = 传递下游排序 + self
-        rest = sorted(nodes - set(enable_topo))
-        enable_topo.extend(rest)
+    enable_topo = _topo_enable_order(nodes, by_name)
     disable = list(reversed(enable_topo))
-    # 保证 name 尽量靠后：若环打乱，强制 name 最后
     if key in disable:
         disable = [n for n in disable if n != key] + [key]
     return disable
@@ -281,6 +304,7 @@ __all__ = [
     "dependents_of",
     "unmet_dependencies",
     "transitive_dependents",
+    "activation_order",
     "disable_order",
     "preview_disable",
 ]

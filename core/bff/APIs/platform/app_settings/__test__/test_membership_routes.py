@@ -50,6 +50,8 @@ def test_membership_roundtrip_hides_token(token_file, monkeypatch, tmp_path):
         body = empty.get_json()["message"]
         assert body["configured"] is False
         assert body["invalid"] is False
+        assert "ntq_external_enabled" in body
+        assert isinstance(body["ntq_external_enabled"], bool)
         assert TOKEN not in empty.get_data(as_text=True)
 
         guest = client.get("/api/v1/membership/profile")

@@ -15,7 +15,7 @@
 4. **BFF/UI 协议：** 固定路由 + 槽位/action DTO，支撑 hooks 与 conf
 
 建议顺序：本文澄清完毕 → 主线 1 → 2/3 分批 → 4。  
-[`ntq_external`](../../../core/modules/ntq_external/) 已迁 `package: custom`（`group: official`，代码仍在 `core/modules/`）；默认启用，可在设置「模块」关闭；调用方经 `gate.is_enabled` 软降级。
+[`ntq_external`](../../../userspace/modules/ntq_external/) 为 `package: custom`（`group: official`），物理路径 `userspace/modules/`，随 `userspace.zip`（`devcli pu`）安装；默认启用，可在设置「模块」关闭；调用方经 `gate.is_enabled` 软降级。
 
 ---
 
@@ -44,14 +44,15 @@
 ### `module_info.package`（重定义）
 
 - **不再**表示 Python 包路径；import 由目录约定推导。
-- 存量默认归类：`core/infra/*`、`bff`、`ui`、`tables` → `system`；`core/modules/*`（含 ntq 现阶段）→ `core`；`userspace/modules/*` → `custom`。
+- 存量默认归类：`core/infra/*`、`bff`、`ui`、`tables` → `system`；`core/modules/*` → `core`；`userspace/modules/*` → `custom`（含官方 `ntq_external`）。
 - **v1：** 1 目录 = 1 `module_info` = **1 开关单元**。
 
 ### 统一模块清单（typed 也算）
 
 - **所有模块**进 Module Manager 统一管理（含现有 typed：strategy / tag / post_process / … 及 core/system/custom 包）。
 - **能否改 enabled：** 只看 `package`（仅 `custom` 可改）；core/system 在清单里只读。
-- typed 原有 `is_enabled`：**收敛为 Manager 的 enabled 语义**（写路径经 Manager；实现期可先适配器读写原存储，对外 SSOT 是 Manager）。
+- typed 原有 `is_enabled`：**收敛为 Manager 的 enabled 语义**（写路径经 Manager；适配器读写原存储，对外 SSOT 是 Manager）。
+- **已落地：** `typed.post_process.<key>` / `typed.strategy.<key>` / `typed.tag.<key>`（适配器读写原 JSON / `settings.py`）。
 
 ### 版本字段
 
@@ -220,9 +221,16 @@ userspace/
 
 ### ntq_external
 
-- **`package: custom`** / `group: official`（物理路径仍 `core/modules/ntq_external`）。
+- **`package: custom`** / `group: official`；路径 **`userspace/modules/ntq_external`**（`import userspace.modules.ntq_external`）；经 `devcli pu` 打进安装 zip。
 - 默认 `enabled=true`；关闭后会员 AI / 反馈 / 官网包拉取 / trace 登记等走软降级。
+- UI 门禁（非 hooks）：关闭后隐藏顶栏 MemberStrip、设置「会员」导航；`infra.membership` 本地凭证文件仍保留。
 - `modules.agent` / `bff` **不**硬依赖本模块（禁 core|system→custom）。
+
+### 位置 × package（双重校验）
+
+- 声明的 `module_info.package` **必须**与物理根一致；仅声明不够。
+- `userspace/modules/**` → `custom`；`core/modules/**` → `core`；其它 `core/**` → `system`。
+- 不一致 → Manager `health=error`（`package_location_mismatch`），不可启用。
 
 ### `group`（已定）
 

@@ -22,9 +22,11 @@ dependencies:
 - infra.utils
 - infra.trace
 - infra.progress
+- infra.module_manager
 changelog:
 - version: 0.6.0
   changes:
+  - is_enabled 经 ModuleManager typed.strategy.* 适配器
   - 仿真产物与 discovery 文件名常量迁至 constants/；conf 仅 defaults 占位
 hooks:
   provides:

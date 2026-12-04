@@ -12,10 +12,9 @@ class SettingsSlotContributor(Protocol):
 
 
 def _load_contributors() -> Sequence[SettingsSlotContributor]:
-    # 仅登记确有必要进设置页的贡献；内部 tunables（job_pipeline/progress/trace）不挂槽。
-    from core.infra.ai import slots as ai_slots
-
-    return (ai_slots,)
+    # 产品设置页默认不挂内部 tunables / 协议演示贡献。
+    # 需要某模块进设置 UI 时再显式登记（并配好产品文案，勿直接塞「模块协议」chrome）。
+    return ()
 
 
 def _contributor_enabled(contrib: SettingsSlotContributor) -> bool:

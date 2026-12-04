@@ -1,0 +1,4 @@
+{
+  "modules.backtest_engine.module_description": "回测引擎模块：对上层应用提供的任务进行规划，重组和按时间推进。",
+  "modules.backtest_engine.module_title": "回测的核心执行者"
+}

@@ -8,8 +8,8 @@ from core.modules.agent.core.code.executor.shared.prompt_common import product_i
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
 from core.modules.agent.core.code.policy_bind import policy_sections_scope
 
-pytest.importorskip("core.modules.ntq_external")
-from core.modules.ntq_external.ai import agent_policy as ap
+pytest.importorskip("userspace.modules.ntq_external")
+from userspace.modules.ntq_external.ai import agent_policy as ap
 
 pytestmark = pytest.mark.force_run
 

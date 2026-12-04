@@ -36,13 +36,16 @@
 - [x] FED：设置页挂 `settings_nav` + `settings_content`
 - [x] BFF：`/api/v1/modules/slots/*` + 薄 catalog；`infra.ai` 首个真实 content 贡献（挂官方 AI 页）
 - [x] conf GET/PUT + `conf_bind`（`infra.ai` 已通；写 `userspace/system/config/modules/infra.ai.yaml`）
-- [x] conf/槽位：**默认不暴露**内部 tunables；仅产品确有必要再挂（现仅 `infra.ai` complete 默认）
+- [x] conf/槽位：**默认不暴露**内部 tunables；`infra.ai` complete 演示也已从产品设置页收回（slots 文件保留，贡献者列表空；产品化后再挂）
 - [x] Module Manager 薄运行时（扫描 + catalog + custom enabled）；BFF catalog/enabled 已接
 - [x] Module Manager：依赖读模型（parse / deps_of / dependents_of）+ enable unmet 闸门
 - [x] Module Manager：disable 预览 + cascade 连带关闭（逆拓扑）；BFF `disable-preview` + `cascade`
 - [x] FED 设置页「模块」：catalog 列表 + custom 开关 + cascade 确认对话框
+- [x] modules catalog 出站 locale：`{name}.module_title` / `module_description`（缺词条回落 info）
 - [x] ntq_external → `package: custom`：gate + 调用方软降级；agent/bff 去掉硬依赖
-- [ ] Module Manager：装配/拓扑激活序（可后置）
+- [x] ntq_external → `userspace/modules/` + `devcli pu` 进 zip；位置 × package 双重校验
+- [x] Module Manager：装配序 `activation_order` / `list_active`；Locale 按拓扑合并文案
+- [x] typed `is_enabled` 收敛：`post_process` / `strategy` / `tag` → `typed.*` 适配器 + Manager 写路径
 - [x] Locale 运行时（`infra.locale` + BFF slots `t()`）；`infra.ai` 首批文案
 - [x] 去掉 FED demo 回退
 - [x] 语言切换：`GET/PUT /api/v1/locale` + header 最右切换器（产品仅 en / zh_hans）

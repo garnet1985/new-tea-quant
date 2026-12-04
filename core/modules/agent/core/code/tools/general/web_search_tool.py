@@ -53,8 +53,8 @@ def _via_member_knowledge_brief(query: str, count: int) -> Optional[Dict[str, An
     """会员通道：一次远端 knowledge_brief（搜+总结）。无凭证则 None。"""
     try:
         from core.infra.ai.contracts import AiError
-        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from core.modules.ntq_external.ai import member_channel
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.ai import member_channel
     except ImportError:
         return None
     if not ntq_enabled() or not member_channel.member_token():

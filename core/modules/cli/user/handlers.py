@@ -111,8 +111,8 @@ class UserHandlers:
 
             UserHandlers.setup_logging(verbose=args.verbose)
             try:
-                from core.modules.ntq_external.gate import is_enabled as ntq_enabled
-                from core.modules.ntq_external.setup_bridge import (
+                from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+                from userspace.modules.ntq_external.setup_bridge import (
                     wire_setup_package_fetcher,
                 )
 

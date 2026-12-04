@@ -10,6 +10,7 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
+  - is_enabled 经 ModuleManager typed 适配器（typed.post_process.*）
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 抽取 post_process conf/const/constants SSOT
 hooks:

@@ -31,7 +31,7 @@ own terms and the credential a caller holds decide whether a call is
 accepted.
 
 The clients that call new-tea.cn are the module
-core/modules/ntq_external. Before any commercial use, remove that
+userspace/modules/ntq_external. Before any commercial use, remove that
 module. A later written commercial license applies this duty unless
 that license says otherwise. Tests and docs that exist only for that
 module go with it.

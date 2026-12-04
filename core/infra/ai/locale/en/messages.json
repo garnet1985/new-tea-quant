@@ -1,8 +1,10 @@
 {
-  "infra.ai.settings.intro_title": "Completion defaults",
-  "infra.ai.settings.intro_body": "Merges conf/defaults.yaml with userspace/system/config/modules/infra.ai.yaml; saves write the latter.",
+  "infra.ai.module_description": "AI channel: local provider discovery, keys, and bare complete (no official-site business).",
+  "infra.ai.module_title": "AI providers and completion",
   "infra.ai.settings.complete_title": "Complete defaults",
-  "infra.ai.settings.timeout_label": "Timeout (seconds)",
+  "infra.ai.settings.intro_body": "Merges conf/defaults.yaml with userspace/system/config/modules/infra.ai.yaml; saves write the latter.",
+  "infra.ai.settings.intro_title": "Completion defaults",
   "infra.ai.settings.max_tokens_label": "Max tokens",
-  "infra.ai.settings.temperature_label": "temperature"
+  "infra.ai.settings.temperature_label": "temperature",
+  "infra.ai.settings.timeout_label": "Timeout (seconds)"
 }

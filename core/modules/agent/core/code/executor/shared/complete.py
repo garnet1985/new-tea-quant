@@ -28,8 +28,8 @@ def complete_result(
     try:
         if pid == PRODUCT_PROVIDER_ID:
             try:
-                from core.modules.ntq_external.gate import is_enabled as ntq_enabled
-                from core.modules.ntq_external.ai import member_channel
+                from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+                from userspace.modules.ntq_external.ai import member_channel
             except ImportError:
                 raise AgentError(
                     "官网会员 AI 通道不可用，请改用自备 Provider"

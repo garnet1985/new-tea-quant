@@ -163,6 +163,7 @@ function SeriesRelationListPage() {
   return (
     <PageLayout
       className="ntq-srel-list-page"
+      localePrefix={LOCALE_PREFIX}
       breadcrumbsItems={[
         {
           label: t('ui.series_relation.list.breadcrumb_advanced', '高级功能'),

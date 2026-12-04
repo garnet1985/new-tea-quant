@@ -1,1 +1,4 @@
-{}
+{
+  "infra.updater.module_description": "Automatic upgrades.",
+  "infra.updater.module_title": "Auto updates"
+}

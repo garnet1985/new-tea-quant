@@ -700,6 +700,7 @@ function DataSourceListPage() {
   return (
     <PageLayout
       className="data-source-list-page"
+      localePrefix={LOCALE_PREFIX}
       breadcrumbsItems={[{
         label: t('ui.data_source.list.breadcrumb_advanced', '高级功能'),
         to: '/advanced/tags',

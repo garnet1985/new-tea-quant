@@ -8,7 +8,7 @@ from core.bff.constants.http import API_VERSION
 from core.infra.module_manager import ModuleManager
 
 from .contributors import collect_content_items, collect_nav_items
-from .i18n import translate_slot_items
+from .i18n import translate_catalog_modules, translate_slot_items
 
 SLOT_SETTINGS_NAV = "settings_nav"
 SLOT_SETTINGS_CONTENT = "settings_content"
@@ -43,7 +43,7 @@ def catalog_payload() -> Dict[str, Any]:
     return {
         "api_version": 1,
         "bff_api": API_VERSION,
-        "modules": ModuleManager.catalog(),
+        "modules": translate_catalog_modules(ModuleManager.catalog()),
     }
 
 
@@ -68,9 +68,10 @@ def set_enabled_payload(
     from core.infra.locale import Locale
 
     Locale.reload()
+    localized = translate_catalog_modules([record.to_catalog_dict()])
     body: Dict[str, Any] = {
         "api_version": 1,
-        "module": record.to_catalog_dict(),
+        "module": localized[0] if localized else record.to_catalog_dict(),
     }
     if not enabled and preview is not None and cascade:
         body["disabled"] = list(preview.will_disable)

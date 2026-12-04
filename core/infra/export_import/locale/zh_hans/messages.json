@@ -1,0 +1,4 @@
+{
+  "infra.export_import.module_description": "导入导出模块：打包，压缩等等对批量或者单个文件的操作模块，主要服务于文件导入导出功能。",
+  "infra.export_import.module_title": "打包释放基础功能"
+}

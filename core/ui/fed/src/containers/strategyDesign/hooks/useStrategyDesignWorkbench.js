@@ -11,6 +11,7 @@ import {
   restoreStrategyVersion,
   deleteStrategyVersion,
   revealStrategyFolder,
+  setStrategyEnabled,
 } from '../../../api/strategyApi';
 import { stripRuntimeStrategySettings } from 'containers/strategySettings';
 import { isFingerprintEqual } from '../lib/strategySettingsFingerprint';
@@ -474,10 +475,9 @@ export function useStrategyDesignWorkbench() {
     setEnabledToggling(true);
     setSaveError('');
     try {
-      const payload = stripRuntimeStrategySettings(deepClone(nextDraft));
-      const occupancy = await persistStrategySettings(strategyName, payload, {
-        settings_rev: loadedRevRef.current,
-      });
+      const key = extractStrategyKey(nextDraft) || strategyName;
+      await setStrategyEnabled(key, Boolean(nextEnabled));
+      const occupancy = await fetchStrategySettingsCurrent(strategyName);
       adoptPersistedRev(occupancy.settings_rev, nextDraft);
       setRestoreOk(nextEnabled
         ? t('ui.strategy.wb.enabled_on', '策略已设为可用')

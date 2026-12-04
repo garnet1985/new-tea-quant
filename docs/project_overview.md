@@ -101,7 +101,7 @@ new-tea-quant/
 | [`market_rules`](../core/modules/market_rules/) | 市场交易规则（JSON + mount） | [README](../core/modules/market_rules/README.md) |
 | [`post_process`](../core/modules/post_process/) | `Strategy.scan` 机会协议规范化 + PostProcessor / Adapter | [README](../core/modules/post_process/README.md) |
 | [`agent`](../core/modules/agent/) | AI 助手：多轮对话、工具调度、写策略/读报告/跑扫描 | [README](../core/modules/agent/README.md) |
-| [`ntq_external`](../core/modules/ntq_external/) | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全走此通道） | [README](../core/modules/ntq_external/README.md) |
+| [`ntq_external`](../userspace/modules/ntq_external/) | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全走此通道） | [README](../userspace/modules/ntq_external/README.md) |
 
 **AI 三角（勿混）：** `infra.ai` = 本机供应商补全；`modules.agent` = 对话与工具编排；`modules.ntq_external` = 官网会员 AI 通道。无独立 `modules.assistant`。
 

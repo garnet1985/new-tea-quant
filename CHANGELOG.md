@@ -54,7 +54,7 @@
 - 仓库不再附带 FED source map 与 README 配图（配图改挂官网）；前端生产构建关闭 source map，减小下载体积
 
 具体改动：
-- A 非商用沿用 Apache 2.0 条款，商用需书面授权，并须去掉 `core/modules/ntq_external`（会员 AI、反馈、使用统计等打到 new-tea.cn 的客户端）
+- A 非商用沿用 Apache 2.0 条款，商用需书面授权，并须去掉 `userspace/modules/ntq_external`（会员 AI、反馈、使用统计等打到 new-tea.cn 的客户端）
 - B 策略钩子改为显式载荷：`is_opportunity(ctx, records)`、`on_calendar_slice(ctx, calendar_slice)`、`select_portfolio_entries(ctx, opportunities)`。跨日状态用 `ctx.state`，归因仍用 `ctx.capture`。删除 `has_opportunity`、`on_calendar_asof`、`on_pick_portfolio_member`、`calendar_asof_needs_by_entity`、`on_before_scan` / `on_after_scan`，以及 `signal_date` / `core_int` / `core_float` / `deterministic_roll`。
 - C 升级的依赖为：duckdb 1.5.6、PyMySQL 1.2.3、psycopg2-binary 2.9.13、requests 2.34.2、urllib3 2.8、Flask-CORS 6.0.5、NumPy 2.4.6、SciPy 1.17.1、pandas-ta-classic 0.8.32。UI 最小依赖改为 Flask 3.1，不再单独锁 Flask 2.3
 - D ruff 本版新加入 F821（未定义名字）、F402（循环变量盖住 import）、F811（重复定义未使用的名字）、B007（循环变量没用到）

@@ -1,0 +1,4 @@
+{
+  "modules.post_process.module_description": "后续处理模块：扫描机会协议规范化，以及 PostProcessor / Adapter 发现与执行。",
+  "modules.post_process.module_title": "处理策略扫描到的机会"
+}

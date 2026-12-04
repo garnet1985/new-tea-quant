@@ -116,6 +116,11 @@ function MemberStrip() {
 
   if (!profile) return null;
 
+  // ntq_external 关闭：profile.reason=unavailable；不展示顶栏会员条（含「成为会员」）
+  if (!profile.signed_in && profile.reason === 'unavailable') {
+    return null;
+  }
+
   const signedIn = Boolean(profile.signed_in);
   const isPro = Boolean(profile.is_pro || profile.tier === 'pro');
   const catfoodText =

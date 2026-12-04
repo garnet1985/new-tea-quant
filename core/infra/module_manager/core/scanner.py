@@ -12,6 +12,8 @@ from core.infra.module_manager.contracts import ModuleRecord
 from core.infra.module_manager.core.deps import index_by_name, parse_dependencies
 from core.infra.project_context import ProjectContext
 
+_PACKAGE_ENUM = frozenset({"core", "system", "custom"})
+
 
 def enabled_state_path() -> Path:
     return ProjectContext.path.get_user_config_root() / ENABLED_STATE_FILENAME
@@ -42,6 +44,21 @@ def save_enabled_map(mapping: Dict[str, bool]) -> None:
         yaml.safe_dump(mapping, allow_unicode=True, sort_keys=True),
         encoding="utf-8",
     )
+
+
+def expected_package(source: str, root: Path) -> str:
+    """由物理位置推导 package；声明必须与此一致。"""
+    if source == "custom":
+        return "custom"
+    project = Path(ProjectContext.path.get_project_root()).resolve()
+    try:
+        rel = root.resolve().relative_to(project / "core")
+    except ValueError:
+        return "system"
+    parts = rel.parts
+    if parts and parts[0] == "modules":
+        return "core"
+    return "system"
 
 
 def _iter_info_files() -> Iterator[Tuple[str, Path]]:
@@ -93,11 +110,36 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
         name = str(data.get("name") or "").strip()
         if not name:
             continue
-        package = str(data.get("package") or "").strip()
-        if source == "custom":
-            package = "custom"
-        if package not in {"core", "system", "custom"}:
-            package = "custom" if source == "custom" else "system"
+        declared = str(data.get("package") or "").strip()
+        expected = expected_package(source, root)
+        mismatch = declared != expected or declared not in _PACKAGE_ENUM
+        package = declared if declared in _PACKAGE_ENUM else expected
+        if mismatch:
+            detail = (
+                f"package_location_mismatch:declared={declared or '(empty)'},"
+                f"expected={expected}"
+            )
+            deps = parse_dependencies(data.get("dependencies"))
+            record = ModuleRecord(
+                name=name,
+                package=package,
+                group=str(data.get("group") or package),
+                version=str(data.get("version") or ""),
+                min_core_version=str(data.get("min_core_version") or ""),
+                description=str(data.get("description") or ""),
+                display_title=data.get("display_title") or None,
+                root=root,
+                enabled=False,
+                can_disable=False,
+                health="error",
+                health_detail=detail,
+                error=detail,
+                hooks_declared=bool(data.get("hooks")),
+                has_conf=(root / "conf" / "defaults.yaml").is_file(),
+                dependencies=deps,
+            )
+            by_name[name] = record
+            continue
         can_disable = package == "custom"
         if can_disable:
             enabled = bool(enabled_map.get(name, True))

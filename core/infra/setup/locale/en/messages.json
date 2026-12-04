@@ -11,6 +11,8 @@
   "infra.setup.import.pack_demo": "~300 stocks × 3 years (public demo pack)",
   "infra.setup.import.pack_member": "All A-shares × 3 years (member pack)",
   "infra.setup.import.warning_no_token": "If you are a member: load the token under Settings → Membership first, then import. Without a token, import uses the public demo pack (~300 stocks × 3 years).",
+  "infra.setup.module_description": "Unified install step orchestration.",
+  "infra.setup.module_title": "Install step orchestration",
   "infra.setup.progress.download": "Downloading data…",
   "infra.setup.progress.download_parts": "Downloading data… {done}/{total} packs",
   "infra.setup.progress.download_parts_read": "Downloading data… {done}/{total} packs · {read} MB downloaded",

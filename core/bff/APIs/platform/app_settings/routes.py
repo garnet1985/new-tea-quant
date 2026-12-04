@@ -116,8 +116,8 @@ def get_membership_profile():
         "reason": "unavailable",
     }
     try:
-        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from core.modules.ntq_external.member_profile import member_profile
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_profile import member_profile
     except ImportError:
         return ok(_unavailable)
     if not ntq_enabled():
@@ -130,8 +130,8 @@ def get_membership_catfood_ledger():
     """用本地通用凭证向官网读取最近猫粮流水。"""
     limit = request.args.get("limit", 40, type=int)
     try:
-        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from core.modules.ntq_external.ai.member_channel import fetch_member_usage
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.ai.member_channel import fetch_member_usage
     except ImportError:
         return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
     if not ntq_enabled():
@@ -158,8 +158,8 @@ def get_membership_mail_quota():
         "policy": "",
     }
     try:
-        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from core.modules.ntq_external.member_mail_quota import member_mail_quota
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_mail_quota import member_mail_quota
     except ImportError:
         return ok(_mail_unavailable)
     if not ntq_enabled():

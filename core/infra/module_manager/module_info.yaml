@@ -11,6 +11,9 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
+  - 扫描：位置 × package 双重校验（mismatch → health error）
+  - typed 开关注册表；post_process / strategy / tag 投影
+  - 装配序 activation_order / list_active（正向拓扑）
   - disable 预览 + cascade 连带关闭（逆拓扑）；BFF disable-preview / cascade
   - 依赖读模型：解析 dependencies、dependents、enable 时 unmet 闸门
   - 新建：core/userspace 扫描、catalog、仅 custom 可改 enabled

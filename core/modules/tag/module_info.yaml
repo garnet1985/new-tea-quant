@@ -17,9 +17,11 @@ dependencies:
 - infra.utils
 - infra.trace
 - infra.progress
+- infra.module_manager
 changelog:
 - version: 0.6.0
   changes:
+  - is_enabled 经 ModuleManager typed.tag.* 适配器
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 抽取 tag conf/const/constants SSOT
 hooks:

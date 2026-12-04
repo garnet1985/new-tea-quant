@@ -1,3 +1,4 @@
 {
+  "infra.locale.module_description": "全局文案与当前语言：合并各模块 locale 包，对外 Locale.t。",
   "infra.locale.module_title": "文案与语言"
 }

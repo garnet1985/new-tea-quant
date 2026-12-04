@@ -1,1 +1,4 @@
-{}
+{
+  "tables.module_description": "Table definitions: unified schema discovery/registration by domain (stock/industry/macro/calendar/index/tag/system).",
+  "tables.module_title": "Table schemas"
+}

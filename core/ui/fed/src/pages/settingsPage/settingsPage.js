@@ -7,6 +7,8 @@ import SideNav from 'ui/layout/sideNav';
 import {
   fetchDatabaseSettings,
   fetchDataSettings,
+  fetchMembershipSettings,
+  MEMBERSHIP_CHANGED_EVENT,
   saveDatabaseSettings,
   saveDataSettings,
 } from '../../api/settingsApi';
@@ -36,6 +38,7 @@ const SETTINGS_NAV_PREFIX = `${SETTINGS_LOCALE_PREFIX}nav.`;
 /** path 固定；label 为 locale 回退（BFF 未通时）。 */
 const SETTINGS_TABS = [
   { id: 'membership', labelKey: `${SETTINGS_NAV_PREFIX}membership`, label: '会员', path: 'membership' },
+  { id: 'modules', labelKey: `${SETTINGS_NAV_PREFIX}modules`, label: '模块', path: 'modules' },
   { id: 'system', labelKey: `${SETTINGS_NAV_PREFIX}system`, label: '安装与维护', path: 'system' },
   { id: 'database', labelKey: `${SETTINGS_NAV_PREFIX}database`, label: '数据库', path: 'database' },
   { id: 'ai', labelKey: `${SETTINGS_NAV_PREFIX}ai`, label: 'AI 配置', path: 'ai' },
@@ -43,23 +46,24 @@ const SETTINGS_TABS = [
   { id: 'data', labelKey: `${SETTINGS_NAV_PREFIX}data`, label: '数据范围', path: 'data' },
   { id: 'cache', labelKey: `${SETTINGS_NAV_PREFIX}cache`, label: '缓存管理', path: 'cache' },
   { id: 'feedback', labelKey: `${SETTINGS_NAV_PREFIX}feedback`, label: '反馈与统计', path: 'feedback' },
-  { id: 'modules', labelKey: `${SETTINGS_NAV_PREFIX}modules`, label: '模块', path: 'modules' },
 ];
 
 const OFFICIAL_SETTINGS_PATHS = new Set(SETTINGS_TABS.map((tab) => tab.path));
 
 
-function useSettingsSection() {
+function useSettingsSection(fallbackPath = 'membership') {
   const location = useLocation();
   return useMemo(() => {
     const tail = location.pathname.replace(/\/+$/, '').split('/').pop() || '';
     const found = SETTINGS_TABS.find((tab) => tab.path === tail);
-    return found ? found.path : 'membership';
-  }, [location.pathname]);
+    return found ? found.path : fallbackPath;
+  }, [fallbackPath, location.pathname]);
 }
 
 function SettingsPage() {
-  const section = useSettingsSection();
+  const [ntqExternalEnabled, setNtqExternalEnabled] = React.useState(true);
+  const defaultSettingsPath = ntqExternalEnabled ? 'membership' : 'modules';
+  const section = useSettingsSection(defaultSettingsPath);
 
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState('');
@@ -112,16 +116,37 @@ function SettingsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const refreshNtqGate = () => {
+      fetchMembershipSettings()
+        .then((m) => {
+          if (!cancelled) setNtqExternalEnabled(Boolean(m.ntq_external_enabled));
+        })
+        .catch(() => {
+          if (!cancelled) setNtqExternalEnabled(true);
+        });
+    };
+    refreshNtqGate();
+    window.addEventListener(MEMBERSHIP_CHANGED_EVENT, refreshNtqGate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(MEMBERSHIP_CHANGED_EVENT, refreshNtqGate);
+    };
+  }, []);
+
   const navItems = useMemo(() => {
-    const official = SETTINGS_TABS.map((tab) => ({
-      id: tab.path,
-      label: t(tab.labelKey, tab.label),
-      to: `/settings/${tab.path}`,
-    }));
+    const official = SETTINGS_TABS
+      .filter((tab) => ntqExternalEnabled || tab.path !== 'membership')
+      .map((tab) => ({
+        id: tab.path,
+        label: t(tab.labelKey, tab.label),
+        to: `/settings/${tab.path}`,
+      }));
     return official.concat(
       protocolNav.map(({ id, label, to }) => ({ id, label, to })),
     );
-  }, [protocolNav, t]);
+  }, [ntqExternalEnabled, protocolNav, t]);
 
   const loadDatabase = useCallback(() => {
     setLoading(true);
@@ -226,6 +251,7 @@ function SettingsPage() {
   return (
     <PageLayout
       className="settings-page"
+      localePrefix={SETTINGS_LOCALE_PREFIX}
       breadcrumbsItems={[{
         label: t('ui.settings.page.breadcrumb_strategy', '制定策略'),
         to: '/strategy-design',
@@ -268,8 +294,13 @@ function SettingsPage() {
           gap="none"
         >
           <Routes>
-            <Route index element={<Navigate to="membership" replace />} />
-            <Route path="membership" element={<SettingsMembershipPanel />} />
+            <Route index element={<Navigate to={defaultSettingsPath} replace />} />
+            <Route
+              path="membership"
+              element={ntqExternalEnabled
+                ? <SettingsMembershipPanel />
+                : <Navigate to="/settings/modules" replace />}
+            />
             <Route path="system" element={<SettingsSystemPanel />} />
             <Route
               path="database"
@@ -326,7 +357,7 @@ function SettingsPage() {
                 element={<SettingsModuleSlotPanel section={item.id} />}
               />
             ))}
-            <Route path="*" element={<Navigate to="membership" replace />} />
+            <Route path="*" element={<Navigate to={defaultSettingsPath} replace />} />
           </Routes>
         </Block>
       </Column>

@@ -323,6 +323,20 @@ def validate_module_info_schema(
 
         if package and package not in _PACKAGE_ENUM:
             issues.append(f"{rel}: package={package!r} 须为 core|system|custom")
+        # 位置 × package：core 树内不得声明 custom；modules→core，其余→system
+        try:
+            mod_rel = info_path.parent.resolve().relative_to(
+                (REPO_ROOT / "core").resolve()
+            )
+        except ValueError:
+            mod_rel = None
+        if mod_rel is not None:
+            expected = "core" if mod_rel.parts and mod_rel.parts[0] == "modules" else "system"
+            if package and package != expected:
+                issues.append(
+                    f"{rel}: package={package!r} 与路径不符（期望 {expected!r}；"
+                    f"custom 只能放在 userspace/modules/）"
+                )
         if package in {"core", "system"}:
             if group and group != package:
                 issues.append(

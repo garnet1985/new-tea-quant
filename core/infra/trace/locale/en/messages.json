@@ -1,1 +1,4 @@
-{}
+{
+  "infra.trace.module_description": "Trace events.",
+  "infra.trace.module_title": "Event tracing"
+}

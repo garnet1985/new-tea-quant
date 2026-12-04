@@ -277,7 +277,15 @@ def get_membership_settings() -> Dict[str, Any]:
     """通用凭证是否已装载。不返回明文。官网根地址只在 userspace 配置里改。"""
     from core.infra.membership import Membership
 
-    return Membership.status()
+    status = dict(Membership.status())
+    # 官网会员面（顶栏 / 设置「会员」）跟 ntq_external 同开同关；本地凭证文件仍可保留。
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+
+        status["ntq_external_enabled"] = bool(ntq_enabled())
+    except Exception:
+        status["ntq_external_enabled"] = False
+    return status
 
 
 def save_membership_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
@@ -310,11 +318,11 @@ def clear_membership_settings() -> Dict[str, Any]:
 def _feedback_facade():
     """官网反馈门面；未启用 / 无 ``ntq_external`` 时返回 None（本机仍可用）。"""
     try:
-        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
 
         if not ntq_enabled():
             return None
-        from core.modules.ntq_external.feedback import Feedback
+        from userspace.modules.ntq_external.feedback import Feedback
 
         return Feedback
     except ImportError:

@@ -136,6 +136,10 @@
 
 ## P3
 
+### userspace · 既有外置根缺官方 modules
+
+- `ntq_external` 已迁 `userspace/modules/`，随 `userspace.zip` 下发。外置 / 升级前已有的 userspace 若无该目录 → 软降级（gate / ImportError）。择机：升级或启动时从 zip 种入官方 modules。
+
 ### updater
 
 - 自动升级主线（P0–P2）已落地；剩余推迟项见 [`../auto_upgrade/TODO.md`](../auto_upgrade/TODO.md)。

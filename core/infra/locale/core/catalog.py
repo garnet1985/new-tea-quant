@@ -45,9 +45,8 @@ def load_messages(lang: str) -> Dict[str, str]:
     """合并启用模块的语言包；同 key 后写覆盖并告警。"""
     target = canonicalize_lang(lang) or FALLBACK_LANG
     merged: Dict[str, str] = {}
-    for record in ModuleManager.list_modules():
-        if record.health != "ok" or not record.enabled:
-            continue
+    # 按装配拓扑合并：依赖先写，下游可覆盖并告警
+    for record in ModuleManager.list_active():
         for path in _iter_lang_files(record.root, target):
             chunk = _load_flat_json(path)
             for key, value in chunk.items():
@@ -64,9 +63,7 @@ def load_messages(lang: str) -> Dict[str, str]:
 
 def available_langs() -> List[str]:
     found = set()
-    for record in ModuleManager.list_modules():
-        if record.health != "ok" or not record.enabled:
-            continue
+    for record in ModuleManager.list_active():
         locale_root = record.root / "locale"
         if not locale_root.is_dir():
             continue

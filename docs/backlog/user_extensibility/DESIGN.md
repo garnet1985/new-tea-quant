@@ -15,7 +15,7 @@
 4. **BFF/UI 协议：** 固定路由 + 槽位/action DTO，支撑 hooks 与 conf
 
 建议顺序：本文澄清完毕 → 主线 1 → 2/3 分批 → 4。  
-[`ntq_external`](../../../core/modules/ntq_external/) 现阶段保持 `package: core`；迁 `custom` + 可开关更后期。
+[`ntq_external`](../../../core/modules/ntq_external/) 已迁 `package: custom`（`group: official`，代码仍在 `core/modules/`）；默认启用，可在设置「模块」关闭；调用方经 `gate.is_enabled` 软降级。
 
 ---
 
@@ -220,8 +220,9 @@ userspace/
 
 ### ntq_external
 
-- 现阶段 `package: core`（不可关）。
-- 真正可关 = 迁成 `custom` 的更后期工作。
+- **`package: custom`** / `group: official`（物理路径仍 `core/modules/ntq_external`）。
+- 默认 `enabled=true`；关闭后会员 AI / 反馈 / 官网包拉取 / trace 登记等走软降级。
+- `modules.agent` / `bff` **不**硬依赖本模块（禁 core|system→custom）。
 
 ### `group`（已定）
 

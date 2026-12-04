@@ -221,9 +221,10 @@ def _track_local_prompt(
 ) -> None:
     """有会员凭证时把本地边界回复（advice / oos）报到官网；失败忽略。"""
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external.ai import member_channel
 
-        if not member_channel.member_token():
+        if not ntq_enabled() or not member_channel.member_token():
             return
         member_channel.track_prompt(
             kind=kind,

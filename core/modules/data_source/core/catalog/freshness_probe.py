@@ -53,8 +53,11 @@ def _demo_truncation_meta() -> Tuple[bool, str, str]:
     自建数据源且会员档不是 demo 时不会触发。
     """
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external.member_profile import member_profile
 
+        if not ntq_enabled():
+            return False, "", ""
         profile = member_profile()
     except Exception:
         return False, "", ""

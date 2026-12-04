@@ -308,8 +308,12 @@ def clear_membership_settings() -> Dict[str, Any]:
 
 
 def _feedback_facade():
-    """官网反馈门面；无 ``ntq_external`` 时返回 None（本机仍可用）。"""
+    """官网反馈门面；未启用 / 无 ``ntq_external`` 时返回 None（本机仍可用）。"""
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+
+        if not ntq_enabled():
+            return None
         from core.modules.ntq_external.feedback import Feedback
 
         return Feedback

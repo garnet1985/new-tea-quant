@@ -1,7 +1,14 @@
-"""NTQ 自己的官网客户端。导入时登记 trace 发送端。"""
+"""NTQ 官网客户端。仅在模块启用时登记 trace 发送端。"""
 
+from .gate import MODULE_NAME, is_enabled
 from .ntq_external import register_trace_endpoint, site_urls
 
-register_trace_endpoint()
+if is_enabled():
+    register_trace_endpoint()
 
-__all__ = ["register_trace_endpoint", "site_urls"]
+__all__ = [
+    "MODULE_NAME",
+    "is_enabled",
+    "register_trace_endpoint",
+    "site_urls",
+]

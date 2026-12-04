@@ -41,7 +41,8 @@
 - [x] Module Manager：依赖读模型（parse / deps_of / dependents_of）+ enable unmet 闸门
 - [x] Module Manager：disable 预览 + cascade 连带关闭（逆拓扑）；BFF `disable-preview` + `cascade`
 - [x] FED 设置页「模块」：catalog 列表 + custom 开关 + cascade 确认对话框
-- [ ] Module Manager：装配/拓扑激活序（可后置；ntq 割接先用 Port）
+- [x] ntq_external → `package: custom`：gate + 调用方软降级；agent/bff 去掉硬依赖
+- [ ] Module Manager：装配/拓扑激活序（可后置）
 - [x] Locale 运行时（`infra.locale` + BFF slots `t()`）；`infra.ai` 首批文案
 - [x] 去掉 FED demo 回退
 - [x] 语言切换：`GET/PUT /api/v1/locale` + header 最右切换器（产品仅 en / zh_hans）
@@ -109,6 +110,6 @@
 - 可关 core/system；`optional`；框架 conf 自动迁移  
 - 全局 event / 任意 UI template / 远程模块市场  
 - locale 格式化；agent wiki 首期 i18n  
-- Apache / ntq 商用 license；ntq 迁 custom  
+- Apache / ntq 商用 license  
 - agent tool `description=`（给 LLM，非 FED 壳）  
 

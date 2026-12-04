@@ -37,7 +37,10 @@ class UserRunner:
         try:
             import importlib
 
-            importlib.import_module("core.modules.ntq_external")
+            from core.infra.module_manager import ModuleManager
+
+            if ModuleManager.is_enabled("modules.ntq_external"):
+                importlib.import_module("core.modules.ntq_external")
         except ImportError:
             pass
 

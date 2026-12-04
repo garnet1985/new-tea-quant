@@ -16,7 +16,6 @@ dependencies:
 - modules.market_rules
 - infra.project_context
 - infra.membership
-- modules.ntq_external
 - modules.series_relation
 - infra.job_pipeline
 - infra.discovery
@@ -30,6 +29,7 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
+  - 去掉对 modules.ntq_external 的硬依赖（可关；调用方 gate 软降级）
   - BFF 运行参数入 conf/defaults；HTTP 与作业 resource_key 入 constants/
   - /api/v1/modules catalog 与 settings 槽位聚合
   - /api/v1/modules/<name>/conf GET/PUT

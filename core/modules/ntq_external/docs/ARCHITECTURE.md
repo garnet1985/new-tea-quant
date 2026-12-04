@@ -4,6 +4,8 @@
 
 **最低支持核心版本：** `0.6.0`
 
+**归属：** `package: custom` / `group: official`（路径仍在 `core/modules/`；可关，默认启用；`gate.is_enabled`）。
+
 ## 职责与边界（结论）
 
 把「与官网通信」收在一个模块里：

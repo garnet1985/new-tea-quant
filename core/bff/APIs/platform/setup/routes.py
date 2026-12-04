@@ -85,8 +85,11 @@ def install_ml_extras():
 @setup_api_bp.route("/v1/setup/site", methods=["GET"])
 def get_site_urls():
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external import site_urls
     except ImportError:
+        return ok({})
+    if not ntq_enabled():
         return ok({})
     payload = site_urls()
     return ok(payload if isinstance(payload, dict) else {})
@@ -97,12 +100,14 @@ def _license_status_with_site_urls() -> dict:
 
     body = dict(Setup.license.status_payload())
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external import site_urls
 
-        urls = site_urls()
-        if isinstance(urls, dict):
-            body["disclaimer_url"] = str(urls.get("disclaimer_url") or "")
-            body["license_url"] = str(urls.get("license_url") or "")
+        if ntq_enabled():
+            urls = site_urls()
+            if isinstance(urls, dict):
+                body["disclaimer_url"] = str(urls.get("disclaimer_url") or "")
+                body["license_url"] = str(urls.get("license_url") or "")
     except ImportError:
         pass
     return body

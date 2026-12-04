@@ -59,6 +59,19 @@ def test_complete_result_ntq_soft_fails_without_external(
         )
 
 
+def test_complete_result_ntq_rejects_when_module_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import core.modules.ntq_external.gate as gate
+
+    monkeypatch.setattr(gate, "is_enabled", lambda: False)
+    with pytest.raises(AgentError, match="已关闭"):
+        complete_mod.complete_result(
+            [{"role": "user", "content": "hi"}],
+            provider_id=PRODUCT_PROVIDER_ID,
+        )
+
+
 def test_complete_result_own_uses_ai_channel(monkeypatch: pytest.MonkeyPatch) -> None:
     from core.infra.ai import AiChannel
 

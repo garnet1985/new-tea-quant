@@ -83,9 +83,10 @@ def test_disable_preview_system_module(client):
     assert res.status_code == 200
     msg = res.get_json()["message"]
     assert msg["module"] == "infra.ai"
-    assert msg["will_disable"] == ["infra.ai"]
-    assert msg["cascade"] == []
-    assert msg["requires_confirm"] is False
+    # ntq_external（custom）依赖 infra.ai → 会出现在 cascade；本模块仍在末尾
+    assert msg["will_disable"][-1] == "infra.ai"
+    assert "modules.ntq_external" in msg["cascade"]
+    assert msg["requires_confirm"] is True
 
 
 def test_settings_content_feedback_has_no_internal_tunables(client):

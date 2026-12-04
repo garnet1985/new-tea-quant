@@ -8,7 +8,15 @@
 
 架构见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。术语见 [glossary.yaml](./glossary.yaml)。
 
-**公开约定：** 包根仅导出 `register_trace_endpoint` 与 `site_urls`。会员资料、反馈为**模块间入口**，由 `data_source`、UI/BFF 直接使用子包；普通调用方不需要感知。
+**公开约定：** 包根导出 `register_trace_endpoint`、`site_urls`、`is_enabled` / `MODULE_NAME`。  
+本模块为 **`package: custom`**（可关，默认启用）；调用方应先 `is_enabled()`（或 `ModuleManager.is_enabled`），未启用时软降级。会员资料、反馈为**模块间入口**，由 `data_source`、UI/BFF 直接使用子包。
+
+## is_enabled
+
+`is_enabled() -> bool`（亦见 `gate.is_enabled`）
+
+- **状态：** `beta`
+- **描述：** 官网层是否启用；跟 Module Manager 清单
 
 ---
 

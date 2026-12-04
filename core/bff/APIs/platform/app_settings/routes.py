@@ -98,28 +98,30 @@ def get_membership_settings():
 @settings_api_bp.route("/v1/membership/profile", methods=["GET"])
 def get_membership_profile():
     """用本地通用凭证向官网读取用户名、头像和点数。响应不含凭证。"""
+    _unavailable = {
+        "signed_in": False,
+        "register_url": "",
+        "name": None,
+        "avatar": None,
+        "points": None,
+        "tier": None,
+        "is_pro": False,
+        "catfood": None,
+        "catfood_free": None,
+        "catfood_paid": None,
+        "catfood_free_expires_at": None,
+        "token_balance": None,
+        "currency": None,
+        "sync_access": None,
+        "reason": "unavailable",
+    }
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external.member_profile import member_profile
     except ImportError:
-        return ok(
-            {
-                "signed_in": False,
-                "register_url": "",
-                "name": None,
-                "avatar": None,
-                "points": None,
-                "tier": None,
-                "is_pro": False,
-                "catfood": None,
-                "catfood_free": None,
-                "catfood_paid": None,
-                "catfood_free_expires_at": None,
-                "token_balance": None,
-                "currency": None,
-                "sync_access": None,
-                "reason": "unavailable",
-            }
-        )
+        return ok(_unavailable)
+    if not ntq_enabled():
+        return ok(_unavailable)
     return ok(member_profile())
 
 
@@ -128,8 +130,11 @@ def get_membership_catfood_ledger():
     """用本地通用凭证向官网读取最近猫粮流水。"""
     limit = request.args.get("limit", 40, type=int)
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external.ai.member_channel import fetch_member_usage
     except ImportError:
+        return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
+    if not ntq_enabled():
         return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
     body = fetch_member_usage(limit=limit if limit else 40)
     if not body:
@@ -143,20 +148,22 @@ def get_membership_catfood_ledger():
 @settings_api_bp.route("/v1/membership/mail-quota", methods=["GET"])
 def get_membership_mail_quota():
     """用本地通用凭证向官网读取会员邮件代发额度与规则说明。响应不含凭证。"""
+    _mail_unavailable = {
+        "available": False,
+        "reason": "unavailable",
+        "limit": None,
+        "used": None,
+        "remaining": None,
+        "unlimited": False,
+        "policy": "",
+    }
     try:
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
         from core.modules.ntq_external.member_mail_quota import member_mail_quota
     except ImportError:
-        return ok(
-            {
-                "available": False,
-                "reason": "unavailable",
-                "limit": None,
-                "used": None,
-                "remaining": None,
-                "unlimited": False,
-                "policy": "",
-            }
-        )
+        return ok(_mail_unavailable)
+    if not ntq_enabled():
+        return ok(_mail_unavailable)
     return ok(member_mail_quota())
 
 

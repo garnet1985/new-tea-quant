@@ -23,12 +23,27 @@ def _issue_rows(
     return list(data) if isinstance(data, list) else []
 
 
-def _format_assumed_end_hint(assumed: str) -> str:
-    """YYYYMMDD → 「2025年12月31日」；无法解析则原样返回。"""
+def _format_assumed_end_hint(assumed: str, *, lang: str) -> str:
+    """YYYYMMDD → 当前语言可读日；无法解析则原样返回。"""
     raw = str(assumed or "").strip()
-    if len(raw) == 8 and raw.isdigit():
-        return f"{raw[:4]}年{int(raw[4:6])}月{int(raw[6:8])}日"
-    return raw
+    if not (len(raw) == 8 and raw.isdigit()):
+        return raw
+    year, month, day = raw[:4], int(raw[4:6]), int(raw[6:8])
+    if str(lang or "").strip().lower() == "en":
+        return f"{year}-{month:02d}-{day:02d}"
+    return f"{year}年{month}月{day}日"
+
+
+def _t(key: str, **vars: Any) -> str:
+    from core.infra.locale import Locale
+    from core.infra.locale.constants import missing_message_key
+
+    text = Locale.t(key)
+    if text == missing_message_key(key):
+        return ""
+    for name, value in vars.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
 
 
 def _demo_truncation_meta() -> Tuple[bool, str, str]:
@@ -45,13 +60,24 @@ def _demo_truncation_meta() -> Tuple[bool, str, str]:
         return False, "", ""
     if profile.get("sync_access") != "demo":
         return False, "", ""
+    from core.infra.locale import Locale
+
+    lang = Locale.get_lang()
     assumed = ProjectContext.config.get_assumed_latest_completed_trading_date() or ""
-    label = _format_assumed_end_hint(assumed)
-    hint = (
-        f"官网演示数据截止{label}。"
-        if label
-        else "您当前为官网演示数据档，区间由会员档位决定。"
-    )
+    label = _format_assumed_end_hint(assumed, lang=lang)
+    if label:
+        hint = _t("data_source.truncation.demo_until", date=label) or (
+            f"官网演示数据截止{label}。"
+            if lang != "en"
+            else f"Official demo data ends on {label}."
+        )
+    else:
+        hint = _t("data_source.truncation.demo_generic") or (
+            "您当前为官网演示数据档，区间由会员档位决定。"
+            if lang != "en"
+            else "You are on the official website demo data tier; "
+            "the range is set by your membership."
+        )
     return True, hint, "/settings/membership"
 
 
@@ -132,6 +158,27 @@ def _build_freshness_context(
     }
 
 
+_STATUS_FALLBACKS: Dict[str, str] = {
+    "needs_update": "需要更新",
+    "up_to_date": "已经更新",
+}
+
+
+def _status_label(code: str) -> str:
+    """Keep status codes stable; localize labels via Locale.t with zh fallback."""
+    locale_key = f"data_source.status.{code}"
+    try:
+        from core.infra.locale import Locale
+        from core.infra.locale.constants import missing_message_key
+
+        text = Locale.t(locale_key)
+        if text and text != missing_message_key(locale_key):
+            return text
+    except Exception:
+        pass
+    return _STATUS_FALLBACKS.get(code, code)
+
+
 def evaluate_update_status(
     *,
     source_key: str,
@@ -143,9 +190,10 @@ def evaluate_update_status(
     Return ``(update_status, update_status_label, update_status_hint)``.
 
     Delegates to ``needs_renew_work`` — the same renew date-range stack the pipeline uses.
+    Status codes stay ``needs_update`` / ``up_to_date``; labels follow Locale.t.
     """
     if not data_manager:
-        return "needs_update", "需要更新", ""
+        return "needs_update", _status_label("needs_update"), ""
 
     try:
         context = _build_freshness_context(
@@ -156,7 +204,7 @@ def evaluate_update_status(
         )
         if needs_renew_work(context, source_key=source_key):
             _, hint, _ = _demo_truncation_meta()
-            return "needs_update", "需要更新", hint
-        return "up_to_date", "已经更新", ""
+            return "needs_update", _status_label("needs_update"), hint
+        return "up_to_date", _status_label("up_to_date"), ""
     except Exception:
-        return "needs_update", "需要更新", ""
+        return "needs_update", _status_label("needs_update"), ""

@@ -1,4 +1,8 @@
-"""UI labels / tooltips for strategy settings option catalogs."""
+"""Chinese FALLBACK labels / tooltips for strategy settings option catalogs.
+
+Production labels resolve via ``Locale.t`` in ``options.py``; these Chinese
+strings are used only when the locale key is missing.
+"""
 
 from __future__ import annotations
 

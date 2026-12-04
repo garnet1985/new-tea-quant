@@ -313,6 +313,12 @@ class FileUtils:
                 "__file__": str(file_path),
                 "__name__": str(module_name or "__main__"),
             }
+            try:
+                from core.infra.locale import localized_text_ns
+
+                exec_globals.update(localized_text_ns())
+            except Exception:
+                pass
             exec(content, exec_globals)
             logger.debug("成功加载Python命名空间: %s", file_path)
             return exec_globals

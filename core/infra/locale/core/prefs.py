@@ -8,7 +8,12 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from core.infra.locale.conf import defaults as locale_defaults
-from core.infra.locale.constants import FALLBACK_LANG, PREFS_FILENAME, PREFS_LANG_KEY
+from core.infra.locale.constants import (
+    FALLBACK_LANG,
+    PREFS_FILENAME,
+    PREFS_LANG_KEY,
+    canonicalize_lang,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,19 +52,39 @@ def _write(data: Dict[str, Any]) -> None:
 
 
 def default_lang() -> str:
+    """无用户 prefs 时的默认语言。
+
+    中文系统 → ``zh_hans``；否则 conf / 产品兜底 ``zh_hans``（不因英文 OS 默认切 en）。
+    不写盘；用户 ``set_lang`` 之后以 prefs 为准。
+    """
+    from core.infra.locale.core.system_lang import detect_system_lang
+
+    detected = detect_system_lang()
+    if detected == "zh_hans":
+        return "zh_hans"
     conf = locale_defaults()
-    raw = str(conf.get("default_lang") or FALLBACK_LANG).strip()
+    raw = canonicalize_lang(str(conf.get("default_lang") or FALLBACK_LANG))
     return raw or FALLBACK_LANG
 
 
 def get_lang() -> str:
     data = _read()
-    raw = str(data.get(PREFS_LANG_KEY) or "").strip()
-    return raw or default_lang()
+    raw = canonicalize_lang(str(data.get(PREFS_LANG_KEY) or ""))
+    if not raw:
+        return default_lang()
+    # 旧 prefs（zh-Hans 等）读到即归一写回，不长期双码
+    stored = str(data.get(PREFS_LANG_KEY) or "").strip()
+    if stored and stored != raw:
+        try:
+            set_lang(raw)
+        except Exception as exc:
+            logger.debug("locale prefs normalize write skipped: %s", exc)
+    return raw
 
 
 def set_lang(lang: str) -> str:
-    key = str(lang or "").strip()
+    """用户显式选择：写入 prefs，之后覆盖系统探测默认。"""
+    key = canonicalize_lang(lang)
     if not key:
         raise ValueError("lang_required")
     data = dict(_read())

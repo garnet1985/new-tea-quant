@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from core.modules.data_source.core.catalog.display_names import DEFAULT_DISPLAY_NAMES
+from core.modules.data_source.core.catalog.display_names import resolve_display_name
 
 from core.modules.data_source.core.runtime_defaults import (
     FAILURE_LINE_CAP,
@@ -112,7 +112,7 @@ def catalog_from_handlers(handlers: List[Any], *, force: bool = False) -> List[D
                 "order": index,
                 "source": key,
                 "table": table,
-                "name": DEFAULT_DISPLAY_NAMES.get(key, key),
+                "name": resolve_display_name(key),
                 "mode": mode,
                 "status": "pending",
                 "plan_seconds": None,

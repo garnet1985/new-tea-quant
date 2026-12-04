@@ -73,7 +73,9 @@ def test_import_download_phase_text(progress_dir):
     downloading = read_import_progress()
     assert downloading["running"] is True
     assert downloading["phase"] == "downloading"
-    assert "数据下载中" in downloading["statusText"]
+    from core.infra.locale import Locale
+
+    assert Locale.t("infra.setup.progress.download") in downloading["statusText"]
     assert downloading["totalTables"] == 0
     assert downloading["downloadedBytes"] == 0
 
@@ -94,7 +96,7 @@ def test_import_download_phase_text(progress_dir):
     )
     parted = read_import_progress()
     assert parted["phase"] == "downloading"
-    assert "2/5 包" in parted["statusText"]
+    assert "2/5" in parted["statusText"]
     assert "8.0/20.0 MB" in parted["statusText"]
 
     finish_import_download()

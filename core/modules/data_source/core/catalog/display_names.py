@@ -35,3 +35,27 @@ DEFAULT_DISPLAY_NAMES: Dict[str, str] = {
     "lpr": "宏观 LPR",
     "ntq": "官网行情",
 }
+
+_DISPLAY_KEY_PREFIX = "data_source.display."
+
+
+def resolve_display_name(source_key: str) -> str:
+    """``Locale.t(data_source.display.<key>)`` first; ``DEFAULT_DISPLAY_NAMES`` as zh fallback."""
+    key = str(source_key or "").strip()
+    if not key:
+        return key
+    locale_key = f"{_DISPLAY_KEY_PREFIX}{key}"
+    try:
+        from core.infra.locale import Locale
+
+        text = Locale.t(locale_key)
+        if text and text != locale_key:
+            return text
+    except Exception:
+        pass
+    return DEFAULT_DISPLAY_NAMES.get(key, key)
+
+
+def localized_display_names() -> Dict[str, str]:
+    """All built-in keys resolved for the current language."""
+    return {key: resolve_display_name(key) for key in DEFAULT_DISPLAY_NAMES}

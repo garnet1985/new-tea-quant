@@ -26,7 +26,10 @@ import {
   readDockChat,
 } from './dockChatStore';
 import { splitAssistantReply } from './splitAssistantReply';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.assistant.';
 
 function errorMessage(err, fallback) {
   if (isHttpStatusError(err) && err.message) return err.message;
@@ -39,17 +42,23 @@ function nextId(idRef) {
   return value;
 }
 
-function settingsLinkFor(content) {
+function settingsLinkFor(content, t) {
   const text = String(content || '');
   // Remote NTQ failures are not fixed by BYOK — no settings CTA.
   if (/远端服务失败|远端模型|官网暂时不可用|官网应答超时|暂时连不上官网|HTTPS 证书校验失败|Install Certificates/.test(text)) {
     return null;
   }
   if (/凭证/.test(text)) {
-    return { to: '/settings/membership', label: '去设置检查通用凭证' };
+    return {
+      to: '/settings/membership',
+      label: t('ui.assistant.settings_check_credentials', '去设置检查通用凭证'),
+    };
   }
   if (/自己的密钥|未配置密钥|没有可用的供应商|API Key/.test(text)) {
-    return { to: '/settings/ai', label: '去设置填写 API Key' };
+    return {
+      to: '/settings/ai',
+      label: t('ui.assistant.settings_fill_api_key', '去设置填写 API Key'),
+    };
   }
   return null;
 }
@@ -67,8 +76,8 @@ function buildAiOptions(items, membership) {
   return options;
 }
 
-function BubbleBody({ item, onNavigate }) {
-  const link = item.error ? settingsLinkFor(item.content) : null;
+function BubbleBody({ item, onNavigate, t }) {
+  const link = item.error ? settingsLinkFor(item.content, t) : null;
   return (
     <>
       <p className="ntq-assistant-dock__bubble-text">{item.content}</p>
@@ -86,6 +95,7 @@ function BubbleBody({ item, onNavigate }) {
 }
 
 function AssistantChatDock() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState([]);
@@ -210,13 +220,13 @@ function AssistantChatDock() {
       .catch((err) => {
         if (!cancelled) {
           setNeedsKey(false);
-          setHint(errorMessage(err, '无法连接助理服务。'));
+          setHint(errorMessage(err, t('ui.assistant.err_connect', '无法连接助理服务。')));
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, t]);
 
   // SPA 内 dock 挂在 AppShell，切页不丢；刷新则从 localStorage / 本机 transcript 恢复。
   useEffect(() => {
@@ -337,9 +347,9 @@ function AssistantChatDock() {
       setContextTipDismissed(false);
       if (selectedId === 'ntq') refreshNtqQuota();
     } catch (err) {
-      setHint(errorMessage(err, '清空会话失败'));
+      setHint(errorMessage(err, t('ui.assistant.err_clear', '清空会话失败')));
     }
-  }, [refreshNtqQuota, selectedId, sending]);
+  }, [refreshNtqQuota, selectedId, sending, t]);
 
   const send = useCallback(async (overrideContent) => {
     const content = String(overrideContent != null ? overrideContent : draft).trim();
@@ -373,7 +383,7 @@ function AssistantChatDock() {
         providerId: selectedId === 'ntq' ? 'ntq' : selectedId,
       });
       const spent = selectedId === 'ntq' ? result.catfoodSpent : null;
-      const rawReply = result.reply || '（空回复）';
+      const rawReply = result.reply || t('ui.assistant.empty_reply', '（空回复）');
       const { body, suggestions } = splitAssistantReply(rawReply);
       setMessages((prev) => prev.map((item) => (
         item.id === pendingId
@@ -396,7 +406,7 @@ function AssistantChatDock() {
             ...item,
             pending: false,
             error: true,
-            content: errorMessage(err, '对话失败'),
+            content: errorMessage(err, t('ui.assistant.err_chat', '对话失败')),
             billingReady: true,
           }
           : item
@@ -405,7 +415,7 @@ function AssistantChatDock() {
     } finally {
       setSending(false);
     }
-  }, [draft, refreshNtqQuota, selectedId, sending]);
+  }, [draft, refreshNtqQuota, selectedId, sending, t]);
 
   const sendNextStep = useCallback((text) => {
     void send(text);
@@ -429,7 +439,9 @@ function AssistantChatDock() {
           mark={open ? '' : 'ai'}
           icon={open ? 'cancel' : ''}
           onClick={toggleOpen}
-          aria-label={open ? '关闭新茶' : '打开新茶'}
+          aria-label={open
+            ? t('ui.assistant.aria_close', '关闭新茶')
+            : t('ui.assistant.aria_open', '打开新茶')}
           aria-expanded={open}
           aria-controls="ntq-assistant-dialog"
         />
@@ -441,7 +453,7 @@ function AssistantChatDock() {
           className="ntq-assistant-dock__panel"
           role="dialog"
           aria-modal="false"
-          aria-label="新茶"
+          aria-label={t('ui.assistant.dialog_aria', '新茶')}
         >
           <header className="ntq-assistant-dock__head">
             <div className="ntq-assistant-dock__brand">
@@ -451,11 +463,19 @@ function AssistantChatDock() {
                 alt=""
               />
               <div className="ntq-assistant-dock__head-text">
-                <p className="ntq-assistant-dock__title">您好，我是新茶，有什么可以帮到您？</p>
+                <p className="ntq-assistant-dock__title">
+                  {t('ui.assistant.title', '您好，我是新茶，有什么可以帮到您？')}
+                </p>
                 <p className="ntq-assistant-dock__subtitle">
                   {selectedId === 'ntq'
-                    ? '可以问策略、回测和扫描；我会在本机执行工具（走 NTQ 会员额度）。'
-                    : '可以问策略、回测和扫描；我会在本机执行工具（走您自己的 API Key，不计 NTQ 猫粮）。'}
+                    ? t(
+                      'ui.assistant.subtitle_ntq',
+                      '可以问策略、回测和扫描；我会在本机执行工具（走 NTQ 会员额度）。',
+                    )
+                    : t(
+                      'ui.assistant.subtitle_byok',
+                      '可以问策略、回测和扫描；我会在本机执行工具（走您自己的 API Key，不计 NTQ 猫粮）。',
+                    )}
                 </p>
               </div>
             </div>
@@ -466,14 +486,14 @@ function AssistantChatDock() {
                 onClick={clearChat}
                 disabled={sending || messages.length === 0}
               >
-                清空会话
+                {t('ui.assistant.clear_chat', '清空会话')}
               </button>
               <Button
                 variant="ghost"
                 icon="close"
                 className="ntq-assistant-dock__close"
                 onClick={close}
-                aria-label="关闭新茶"
+                aria-label={t('ui.assistant.aria_close', '关闭新茶')}
               />
             </div>
           </header>
@@ -482,7 +502,10 @@ function AssistantChatDock() {
             {showContextTip ? (
               <div className="ntq-assistant-dock__context-tip" role="status">
                 <p className="ntq-assistant-dock__context-tip-text">
-                  对话已经比较长，继续追问会多耗猫粮。策略与回测结果在本机，可放心开新会话。
+                  {t(
+                    'ui.assistant.context_tip',
+                    '对话已经比较长，继续追问会多耗猫粮。策略与回测结果在本机，可放心开新会话。',
+                  )}
                 </p>
                 <div className="ntq-assistant-dock__context-tip-actions">
                   <button
@@ -491,14 +514,14 @@ function AssistantChatDock() {
                     onClick={clearChat}
                     disabled={sending}
                   >
-                    新开会话
+                    {t('ui.assistant.new_session', '新开会话')}
                   </button>
                   <button
                     type="button"
                     className="ntq-assistant-dock__context-tip-dismiss"
                     onClick={() => setContextTipDismissed(true)}
                   >
-                    知道了
+                    {t('ui.assistant.got_it', '知道了')}
                   </button>
                 </div>
               </div>
@@ -507,14 +530,17 @@ function AssistantChatDock() {
               <p className="ntq-assistant-dock__empty">
                 {needsKey ? (
                   <>
-                    还没有可用的 AI。可以在设置里填写自己的 API Key，或到官网注册会员，把通用凭证放进设置。
+                    {t(
+                      'ui.assistant.empty_needs_key',
+                      '还没有可用的 AI。可以在设置里填写自己的 API Key，或到官网注册会员，把通用凭证放进设置。',
+                    )}
                     {' '}
                     <RouterLink
                       className="ntq-assistant-dock__settings-link"
                       to="/settings/ai"
                       onClick={close}
                     >
-                      自己配置 AI
+                      {t('ui.assistant.link_config_ai', '自己配置 AI')}
                     </RouterLink>
                     {registerUrl ? (
                       <>
@@ -525,7 +551,7 @@ function AssistantChatDock() {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          成为会员
+                          {t('ui.assistant.link_become_member', '成为会员')}
                         </a>
                         {' '}
                       </>
@@ -535,10 +561,10 @@ function AssistantChatDock() {
                       to="/settings/membership"
                       onClick={close}
                     >
-                      放入设置
+                      {t('ui.assistant.link_put_settings', '放入设置')}
                     </RouterLink>
                   </>
-                ) : (hint || '新茶在听。')}
+                ) : (hint || t('ui.assistant.listening', '新茶在听。'))}
               </p>
             ) : null}
             {messages.map((item) => (
@@ -573,6 +599,7 @@ function AssistantChatDock() {
                   <BubbleBody
                     item={item}
                     onNavigate={close}
+                    t={t}
                   />
                 )}
               </div>
@@ -581,14 +608,20 @@ function AssistantChatDock() {
 
           {!memberConfigured ? (
             <p className="ntq-assistant-dock__framework-hint" role="note">
-              当前为开源框架态（本地准则，可被本机修改）。使用 NTQ 会员通道时，官网会在每次补全强制注入产品准则。
+              {t(
+                'ui.assistant.framework_hint',
+                '当前为开源框架态（本地准则，可被本机修改）。使用 NTQ 会员通道时，官网会在每次补全强制注入产品准则。',
+              )}
             </p>
           ) : null}
 
           <div className="ntq-assistant-dock__ai-rule" role="note">
             <span className="ntq-assistant-dock__ai-rule-line" aria-hidden="true" />
             <span className="ntq-assistant-dock__ai-rule-text">
-              以上内容由 AI 生成，可能不准确，请谨慎使用
+              {t(
+                'ui.assistant.ai_disclaimer',
+                '以上内容由 AI 生成，可能不准确，请谨慎使用',
+              )}
             </span>
             <span className="ntq-assistant-dock__ai-rule-line" aria-hidden="true" />
           </div>
@@ -601,7 +634,7 @@ function AssistantChatDock() {
             }}
           >
             <p className="ntq-assistant-dock__composer-hint">
-              Enter 发送 · Shift+Enter 换行
+              {t('ui.assistant.composer_hint', 'Enter 发送 · Shift+Enter 换行')}
             </p>
             <textarea
               ref={inputRef}
@@ -613,11 +646,14 @@ function AssistantChatDock() {
               }}
               onKeyDown={onDraftKeyDown}
               placeholder={selectedId === 'ntq'
-                ? '例如：帮我建一个双均线策略并回测'
-                : '可以问任何 NTQ 问题，例如：我该怎么制定一个策略？'}
+                ? t('ui.assistant.placeholder_ntq', '例如：帮我建一个双均线策略并回测')
+                : t(
+                  'ui.assistant.placeholder_byok',
+                  '可以问任何 NTQ 问题，例如：我该怎么制定一个策略？',
+                )}
               rows={2}
               disabled={sending}
-              aria-label="给新茶的问题"
+              aria-label={t('ui.assistant.input_aria', '给新茶的问题')}
             />
             <div className="ntq-assistant-dock__actions">
               <span className="ntq-assistant-dock__quota" aria-live="polite">
@@ -625,9 +661,15 @@ function AssistantChatDock() {
                   sending
                   || messages.some((m) => m.role === 'assistant' && m.billingReady === false)
                 )
-                  ? '进行中…'
+                  ? t('ui.assistant.in_progress', '进行中…')
                   : selectedId === 'ntq' && ntqQuota
-                    ? `${Number(ntqQuota.balance).toFixed(2)} ${ntqQuota.currency || '猫粮'}`
+                    ? `${Number(ntqQuota.balance).toFixed(2)} ${
+                      !ntqQuota.currency
+                      || ntqQuota.currency === 'catfood'
+                      || ntqQuota.currency === '猫粮'
+                        ? t('ui.assistant.catfood', '猫粮')
+                        : ntqQuota.currency
+                    }`
                     : ''}
               </span>
               <div className="ntq-assistant-dock__actions-end">
@@ -637,7 +679,7 @@ function AssistantChatDock() {
                     value={selectedId}
                     onChange={(event) => setSelectedId(event.target.value)}
                     disabled={sending}
-                    aria-label="选择 AI"
+                    aria-label={t('ui.assistant.picker_aria', '选择 AI')}
                   >
                     {options.map((item) => (
                       <option key={item.id} value={item.id}>{item.label}</option>
@@ -649,7 +691,7 @@ function AssistantChatDock() {
                   className="ntq-assistant-dock__send"
                   disabled={sending || !draft.trim() || !selectedId}
                 >
-                  发送
+                  {t('ui.assistant.send', '发送')}
                 </button>
               </div>
             </div>

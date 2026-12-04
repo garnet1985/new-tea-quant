@@ -40,7 +40,7 @@ def test_settings_content_ai_from_infra_ai(client, tmp_path, monkeypatch):
         lambda: prefs_file,
     )
     Locale.reload()
-    Locale.set_lang("zh-Hans")
+    Locale.set_lang("zh_hans")
 
     res = client.get("/api/v1/modules/slots/settings_content?section=ai")
     assert res.status_code == 200

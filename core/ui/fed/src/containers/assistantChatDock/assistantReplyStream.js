@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import AssistantTypewriter from './assistantTypewriter';
-import { REPLY_DISCLAIMER } from './splitAssistantReply';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
-function formatSpentLabel(spent) {
+const LOCALE_PREFIX = 'ui.assistant.';
+
+function formatSpentLabel(spent, t) {
   if (spent == null || spent === '' || Number.isNaN(Number(spent))) return null;
   const n = Number(spent);
   if (n < 0) return null;
-  return `本次消耗猫粮 ${n.toFixed(2)}`;
+  return t('ui.assistant.spent_label', '本次消耗猫粮 {n}', { n: n.toFixed(2) });
 }
 
 /**
@@ -25,12 +27,17 @@ function AssistantReplyStream({
   onComplete,
   onPickNext,
 }) {
-  const spentLabel = formatSpentLabel(spent);
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const spentLabel = formatSpentLabel(spent, t);
+  const disclaimer = t(
+    'ui.assistant.reply_disclaimer',
+    '新茶提供的仅仅是参考建议，无法为您的结果负责哦。',
+  );
   const chips = Array.isArray(suggestions) ? suggestions.filter(Boolean).slice(0, 2) : [];
   const [phase, setPhase] = useState(() => (animate ? 'body' : 'done'));
   const phaseRef = useRef(phase);
   const completedRef = useRef(false);
-  const streamKey = `${body}\0${spentLabel || ''}\0${showDisclaimer}\0${chips.join('\u0001')}`;
+  const streamKey = `${body}\0${spentLabel || ''}\0${disclaimer}\0${showDisclaimer}\0${chips.join('\u0001')}`;
 
   phaseRef.current = phase;
 
@@ -96,7 +103,7 @@ function AssistantReplyStream({
       {showDisclaimer && showDisc ? (
         <div className="ntq-assistant-dock__reply-disclaimer" role="note">
           <AssistantTypewriter
-            text={REPLY_DISCLAIMER}
+            text={disclaimer}
             animate={animate && phase === 'disclaimer'}
             onProgress={onProgress}
             onDone={onDisclaimerDone}
@@ -116,7 +123,11 @@ function AssistantReplyStream({
       ) : null}
 
       {showChips && chips.length ? (
-        <div className="ntq-assistant-dock__next-steps" role="group" aria-label="建议的下一步">
+        <div
+          className="ntq-assistant-dock__next-steps"
+          role="group"
+          aria-label={t('ui.assistant.next_steps_aria', '建议的下一步')}
+        >
           {chips.map((text) => (
             <button
               key={text}

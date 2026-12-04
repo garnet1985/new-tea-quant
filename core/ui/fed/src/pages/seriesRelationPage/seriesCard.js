@@ -9,20 +9,28 @@ import {
 } from 'ui';
 import { fetchStrategyVersions } from 'api/strategyApi';
 import {
-  LAYER_METRICS,
-  LAYER_OPTIONS,
-  TRANSFORM_OPTIONS,
   emptyDataKeySeries,
   emptyStrategySimSeries,
   findStrategyOption,
   formatDataContractLabel,
+  getLayerMetrics,
+  getLayerOptions,
+  getTransformOptions,
   previewWho,
 } from './seriesRelationConstants';
 
-const SOURCE_OPTIONS = [
-  { value: 'data_key', label: '行情 / 宏观契约' },
-  { value: 'strategy_sim', label: '策略回测' },
-];
+function getSourceOptions(t) {
+  return [
+    {
+      value: 'data_key',
+      label: t('ui.series_relation.card.source_data_key', '行情 / 宏观契约'),
+    },
+    {
+      value: 'strategy_sim',
+      label: t('ui.series_relation.card.source_strategy_sim', '策略回测'),
+    },
+  ];
+}
 
 /** 弹窗内系列编辑表单（无手风琴外壳）。 */
 export function SeriesEditForm({
@@ -30,6 +38,7 @@ export function SeriesEditForm({
   onChange,
   dataKeyOptions = [],
   strategyOptions = [],
+  t,
 }) {
   const [versionOptions, setVersionOptions] = useState(['latest']);
   const [versionsLoading, setVersionsLoading] = useState(false);
@@ -43,7 +52,11 @@ export function SeriesEditForm({
     ? Boolean(selectedContract?.is_per_entity)
     : value?.layer === 'price';
 
-  const metricOptions = LAYER_METRICS[value?.layer] || LAYER_METRICS.portfolio;
+  const layerMetrics = useMemo(() => getLayerMetrics(t), [t]);
+  const metricOptions = layerMetrics[value?.layer] || layerMetrics.portfolio;
+  const sourceOptions = useMemo(() => getSourceOptions(t), [t]);
+  const layerOptions = useMemo(() => getLayerOptions(t), [t]);
+  const transformOptions = useMemo(() => getTransformOptions(t), [t]);
 
   const dataKeySelectOptions = useMemo(
     () => dataKeyOptions.map((o) => ({
@@ -113,7 +126,7 @@ export function SeriesEditForm({
   };
 
   const handleLayerChange = (layer) => {
-    const metrics = LAYER_METRICS[layer] || LAYER_METRICS.portfolio;
+    const metrics = layerMetrics[layer] || layerMetrics.portfolio;
     patch({
       layer,
       metric: metrics[0].value,
@@ -124,11 +137,11 @@ export function SeriesEditForm({
   return (
     <Section gap="md" className="ntq-srel-card__body">
       <Select
-        label="来源"
-        tip="行情/宏观契约，或策略回测产物"
+        label={t('ui.series_relation.card.source', '来源')}
+        tip={t('ui.series_relation.card.source_tip', '行情/宏观契约，或策略回测产物')}
         value={source}
         onChange={(e) => handleSourceChange(e.target.value)}
-        options={SOURCE_OPTIONS}
+        options={sourceOptions}
         maxWidth={false}
         surface="glass"
       />
@@ -136,8 +149,8 @@ export function SeriesEditForm({
       {source === 'data_key' ? (
         <>
           <SearchSelect
-            label="数据契约"
-            tip="仅时序契约；显示为「中文名 (data_key)」"
+            label={t('ui.series_relation.card.data_contract', '数据契约')}
+            tip={t('ui.series_relation.card.data_contract_tip', '仅时序契约；显示为「中文名 (data_key)」')}
             value={value.data_key || ''}
             onChange={(e) => {
               const key = String(e.target.value || '').trim();
@@ -148,27 +161,27 @@ export function SeriesEditForm({
               });
             }}
             options={dataKeySelectOptions}
-            placeholder="搜索数据契约…"
-            emptyLabel="选择时序数据契约"
+            placeholder={t('ui.series_relation.card.data_contract_ph', '搜索数据契约…')}
+            emptyLabel={t('ui.series_relation.card.data_contract_empty', '选择时序数据契约')}
             maxWidth={false}
             surface="glass"
           />
           <TextField
-            label="字段"
-            tip="如 close；可手输"
+            label={t('ui.series_relation.card.field', '字段')}
+            tip={t('ui.series_relation.card.field_tip', '如 close；可手输')}
             value={value.field || ''}
             onChange={(e) => patch({ field: e.target.value.trim() })}
-            placeholder="如 close"
+            placeholder={t('ui.series_relation.card.field_ph', '如 close')}
             maxWidth={false}
             surface="glass"
           />
           {needsEntity ? (
             <TextField
-              label="实体 ID"
-              tip="股票或指数代码"
+              label={t('ui.series_relation.card.entity_id', '实体 ID')}
+              tip={t('ui.series_relation.card.entity_id_tip', '股票或指数代码')}
               value={value.entity_id || ''}
               onChange={(e) => patch({ entity_id: e.target.value.trim() })}
-              placeholder="如 600016.SH"
+              placeholder={t('ui.series_relation.card.entity_id_ph', '如 600016.SH')}
               maxWidth={false}
               surface="glass"
             />
@@ -177,8 +190,8 @@ export function SeriesEditForm({
       ) : (
         <>
           <SearchSelect
-            label="策略"
-            tip="策略 meta.key"
+            label={t('ui.series_relation.card.strategy', '策略')}
+            tip={t('ui.series_relation.card.strategy_tip', '策略 meta.key')}
             value={
               findStrategyOption(value.strategy_key, strategyOptions)?.key
               || value.strategy_key
@@ -189,21 +202,21 @@ export function SeriesEditForm({
               patch({ strategy_key: key, version: 'latest' });
             }}
             options={strategySelectOptions}
-            placeholder="搜索策略…"
-            emptyLabel="选择策略"
+            placeholder={t('ui.series_relation.card.strategy_ph', '搜索策略…')}
+            emptyLabel={t('ui.series_relation.card.strategy_empty', '选择策略')}
             maxWidth={false}
             surface="glass"
           />
           <Select
-            label="层级"
+            label={t('ui.series_relation.card.layer', '层级')}
             value={value.layer || 'portfolio'}
             onChange={(e) => handleLayerChange(e.target.value)}
-            options={LAYER_OPTIONS}
+            options={layerOptions}
             maxWidth={false}
             surface="glass"
           />
           <Select
-            label="指标"
+            label={t('ui.series_relation.card.metric', '指标')}
             value={value.metric || metricOptions[0].value}
             onChange={(e) => patch({ metric: e.target.value })}
             options={metricOptions}
@@ -211,8 +224,8 @@ export function SeriesEditForm({
             surface="glass"
           />
           <Select
-            label="版本"
-            tip="默认 latest"
+            label={t('ui.series_relation.card.version', '版本')}
+            tip={t('ui.series_relation.card.version_tip', '默认 latest')}
             value={value.version || 'latest'}
             disabled={versionsLoading}
             onChange={(e) => patch({ version: e.target.value })}
@@ -222,11 +235,11 @@ export function SeriesEditForm({
           />
           {needsEntity ? (
             <TextField
-              label="实体 ID"
-              tip="单票累计出场收益需要填写股票代码"
+              label={t('ui.series_relation.card.entity_id', '实体 ID')}
+              tip={t('ui.series_relation.card.entity_id_strategy_tip', '单票累计出场收益需要填写股票代码')}
               value={value.entity_id || ''}
               onChange={(e) => patch({ entity_id: e.target.value.trim() })}
-              placeholder="单票代码"
+              placeholder={t('ui.series_relation.card.entity_id_strategy_ph', '单票代码')}
               maxWidth={false}
               surface="glass"
             />
@@ -235,19 +248,19 @@ export function SeriesEditForm({
       )}
 
       <TextField
-        label="显示名"
-        tip="图表与报告显示名，可空"
+        label={t('ui.series_relation.card.display_name', '显示名')}
+        tip={t('ui.series_relation.card.display_name_tip', '图表与报告显示名，可空')}
         value={value.label || ''}
         onChange={(e) => patch({ label: e.target.value })}
-        placeholder="可选"
+        placeholder={t('ui.series_relation.card.display_name_ph', '可选')}
         maxWidth={false}
         surface="glass"
       />
       <Select
-        label="变换"
+        label={t('ui.series_relation.card.transform', '变换')}
         value={value.transform || (source === 'strategy_sim' ? 'returns' : 'none')}
         onChange={(e) => patch({ transform: e.target.value })}
-        options={TRANSFORM_OPTIONS}
+        options={transformOptions}
         maxWidth={false}
         surface="glass"
       />
@@ -260,6 +273,7 @@ SeriesEditForm.propTypes = {
   onChange: PropTypes.func.isRequired,
   dataKeyOptions: PropTypes.arrayOf(PropTypes.object),
   strategyOptions: PropTypes.arrayOf(PropTypes.object),
+  t: PropTypes.func.isRequired,
 };
 
 /** 顶栏下方的摘要卡片：title + more info。 */
@@ -271,14 +285,15 @@ export function SeriesSummaryCard({
   canRemove = true,
   strategyOptions = [],
   dataKeyOptions = [],
+  t,
 }) {
   const titleLabel = String(value?.label || '').trim();
-  const who = previewWho(value, strategyOptions, dataKeyOptions);
+  const who = previewWho(value, strategyOptions, dataKeyOptions, t);
   return (
     <div className="ntq-srel-summary-card">
       <div className="ntq-srel-summary-card__head">
         <div className="ntq-srel-summary-card__title">
-          系列 {index + 1}
+          {t('ui.series_relation.card.series_n', '系列 {n}', { n: index + 1 })}
           {titleLabel ? ` · ${titleLabel}` : ''}
         </div>
         <div className="ntq-srel-summary-card__actions">
@@ -287,8 +302,8 @@ export function SeriesSummaryCard({
             variant="glass"
             icon="edit"
             iconSize="sm"
-            tooltip="编辑"
-            aria-label="编辑系列"
+            tooltip={t('ui.series_relation.card.edit', '编辑')}
+            aria-label={t('ui.series_relation.card.edit_aria', '编辑系列')}
             onClick={onEdit}
           />
           <Button
@@ -296,8 +311,8 @@ export function SeriesSummaryCard({
             variant="glass"
             icon="trash"
             iconSize="sm"
-            tooltip="删除"
-            aria-label="删除系列"
+            tooltip={t('ui.series_relation.card.delete', '删除')}
+            aria-label={t('ui.series_relation.card.delete_aria', '删除系列')}
             disabled={!canRemove}
             onClick={onRemove}
             className="ntq-srel-card__delete"
@@ -317,6 +332,7 @@ SeriesSummaryCard.propTypes = {
   canRemove: PropTypes.bool,
   strategyOptions: PropTypes.arrayOf(PropTypes.object),
   dataKeyOptions: PropTypes.arrayOf(PropTypes.object),
+  t: PropTypes.func.isRequired,
 };
 
 export default SeriesEditForm;

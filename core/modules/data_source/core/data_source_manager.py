@@ -112,8 +112,8 @@ class DataSourceManager:
         )
 
     def task_catalog(self, *, force: bool = False) -> List[Dict[str, Any]]:
-        """任务栏清单：依赖顺序、表名、中文名、更新模式。不含接口配置。"""
-        from core.modules.data_source.core.catalog.display_names import DEFAULT_DISPLAY_NAMES
+        """任务栏清单：依赖顺序、表名、展示名、更新模式。不含接口配置。"""
+        from core.modules.data_source.core.catalog.display_names import resolve_display_name
         from core.modules.data_source.core.service.run_status import ordered_source_keys
 
         self._flush_cache()
@@ -133,7 +133,7 @@ class DataSourceManager:
                     "order": index,
                     "source": key,
                     "table": str(cfg.get_table_name() if cfg else ""),
-                    "name": DEFAULT_DISPLAY_NAMES.get(key, key),
+                    "name": resolve_display_name(key),
                     "mode": mode,
                 }
             )
@@ -645,11 +645,12 @@ class DataSourceManager:
 
     @staticmethod
     def default_display_names() -> Dict[str, str]:
+        """Built-in source keys → display names for the current language."""
         from core.modules.data_source.core.catalog.display_names import (
-            DEFAULT_DISPLAY_NAMES,
+            localized_display_names,
         )
 
-        return DEFAULT_DISPLAY_NAMES
+        return localized_display_names()
 
     def discover_mappings(self):
         """公开映射发现（原 ``_discover_mappings``）。"""

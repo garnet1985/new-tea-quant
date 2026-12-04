@@ -13,10 +13,29 @@ from core.infra.utils import Utils
 # 与官网 ntq_mail 默认对齐（展示用；真实额度以 quota 接口为准）
 DEFAULT_LIMIT = 30
 MAX_OPPORTUNITIES_PER_MAIL = 80
-POLICY_TEXT = (
+_POLICY_KEY = "ntq_external.member_mail.policy"
+_POLICY_FALLBACK_ZH = (
     f"目前共可发 {DEFAULT_LIMIT} 封；只发到注册邮箱；"
     f"每封邮件里最多显示 {MAX_OPPORTUNITIES_PER_MAIL} 条机会"
 )
+
+
+def policy_text() -> str:
+    """当前语言政策文案（缺 key 时中文兜底）。"""
+    try:
+        from core.infra.locale import Locale
+        from core.infra.locale.constants import missing_message_key
+
+        text = Locale.t(_POLICY_KEY)
+        if text and text != missing_message_key(_POLICY_KEY):
+            return text
+    except Exception:
+        pass
+    return _POLICY_FALLBACK_ZH
+
+
+# 缺省中文快照；目录摘要 / 接口应调用 ``policy_text()`` 跟随当前语言
+POLICY_TEXT = _POLICY_FALLBACK_ZH
 
 
 def member_mail_quota() -> dict:
@@ -68,7 +87,7 @@ def _empty(reason: str) -> dict:
         "used": None,
         "remaining": None,
         "unlimited": False,
-        "policy": POLICY_TEXT,
+        "policy": policy_text(),
     }
 
 
@@ -87,7 +106,7 @@ def _ok(data: object) -> Optional[dict]:
             "used": used,
             "remaining": None,
             "unlimited": True,
-            "policy": POLICY_TEXT,
+            "policy": policy_text(),
         }
     limit = _optional_nonneg_int(data.get("limit"))
     remaining = _optional_nonneg_int(data.get("remaining"))
@@ -102,7 +121,7 @@ def _ok(data: object) -> Optional[dict]:
         "used": used,
         "remaining": remaining,
         "unlimited": False,
-        "policy": POLICY_TEXT,
+        "policy": policy_text(),
     }
 
 

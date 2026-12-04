@@ -6,7 +6,11 @@ import {
   getStrategyDesignPath,
   getStrategyDisplayLabel,
 } from '../../../api/strategyApi';
-import { getStrategyListPath, listPeerStrategies } from 'containers/strategyCategory';
+import {
+  formatStrategyCategoryLabel,
+  getStrategyListPath,
+  listPeerStrategies,
+} from 'containers/strategyCategory';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { buildStrategyDesignNavState } from '../strategyDesignSessionState';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
@@ -90,7 +94,7 @@ function StrategyDesignPeerStrategies() {
           >
             {listed.categoryLabel
               ? t('ui.strategy.settings.peers_more_cat', '更多 · {category}', {
-                category: listed.categoryLabel,
+                category: formatStrategyCategoryLabel(listed.categoryLabel, t),
               })
               : t('ui.strategy.settings.peers_more', '更多')}
           </RouterLink>

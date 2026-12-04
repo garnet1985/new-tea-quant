@@ -16,6 +16,7 @@ import {
   fetchMemberMailQuota,
   fetchMemberProfile,
   fetchMembershipSettings,
+  formatCatfoodLedgerReason,
   formatMailQuotaRemaining,
   notifyMembershipChanged,
   saveMembershipToken,
@@ -354,7 +355,7 @@ export function SettingsMembershipPanel() {
         {configured ? (
           mailQuota?.available ? (
             <p className="ntq-muted">
-              {formatMailQuotaRemaining(mailQuota)
+              {formatMailQuotaRemaining(t, mailQuota)
                 || t(
                   'ui.settings.membership.mail_remaining_unknown',
                   '暂未读到剩余额度。',
@@ -438,7 +439,9 @@ export function SettingsMembershipPanel() {
                       {formatDateTime(row.created, { style: 'absolute' })}
                     </span>
                     <span className="settings-membership__ledger-reason ntq-muted">
-                      {row.reasonLabel || row.reason}
+                      {formatCatfoodLedgerReason(t, row.reason, row.mode)
+                        || row.reasonLabel
+                        || row.reason}
                     </span>
                     <span
                       className={[

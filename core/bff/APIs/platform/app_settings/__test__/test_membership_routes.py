@@ -22,9 +22,18 @@ def token_file(tmp_path, monkeypatch):
     return path
 
 
-def test_membership_roundtrip_hides_token(token_file, monkeypatch):
+def test_membership_roundtrip_hides_token(token_file, monkeypatch, tmp_path):
     from core.bff.app import create_app
+    from core.infra.locale import Locale
     from core.infra.trace import Trace
+
+    prefs = tmp_path / "locale.json"
+    monkeypatch.setattr(
+        "core.infra.locale.core.prefs.prefs_path",
+        lambda: prefs,
+    )
+    Locale.reload()
+    Locale.set_lang("zh_hans")
 
     binds = []
     monkeypatch.setattr(
@@ -59,8 +68,9 @@ def test_membership_roundtrip_hides_token(token_file, monkeypatch):
         assert quota["available"] is False
         assert quota["reason"] in {"missing", "unavailable"}
         if quota["reason"] == "missing":
-            assert "共可发" in quota["policy"]
-            assert "注册邮箱" in quota["policy"]
+            policy = quota["policy"] or ""
+            assert ("共可发" in policy) or ("Up to 30 emails" in policy)
+            assert ("注册邮箱" in policy) or ("registered address" in policy)
         assert TOKEN not in mail.get_data(as_text=True)
 
         bad = client.put("/api/v1/settings/membership", json={"token": "sk-vendor"})

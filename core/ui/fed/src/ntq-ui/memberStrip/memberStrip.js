@@ -2,19 +2,10 @@ import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Avatar from 'ui/avatar/avatar';
 import ProBadge from 'ntq-ui/proBadge';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
-const DEFAULT_LABELS = {
-  catfoodDetailTitle: '查看猫粮明细',
-  catfoodBefore: '还有',
-  catfoodAfter: '猫粮',
-  pointsSuffix: '点数',
-  guestUnreachable: '暂时连不上官网',
-  guestRejected: '凭证无效，请到设置重新装载',
-  guestMissing: '注册可以获得更多功能',
-  settingsLink: '会员设置',
-  registerLink: '成为会员',
-};
+const SHELL_PREFIX = 'ui.shell.';
 
 /**
  * 顶栏会员条展示壳（挂角 chip）。
@@ -45,7 +36,19 @@ function MemberStrip({
   className = '',
   ...rest
 }) {
-  const labels = { ...DEFAULT_LABELS, ...(labelsProp || {}) };
+  const { t } = useLocaleMessages(SHELL_PREFIX);
+  const labels = {
+    catfoodDetailTitle: t('ui.shell.member.catfood_detail_title', '查看猫粮明细'),
+    catfoodBefore: t('ui.shell.member.catfood_before', '还有'),
+    catfoodAfter: t('ui.shell.member.catfood_after', '猫粮'),
+    pointsSuffix: t('ui.shell.member.points_suffix', '点数'),
+    guestUnreachable: t('ui.shell.member.guest_unreachable', '暂时连不上官网'),
+    guestRejected: t('ui.shell.member.guest_rejected', '凭证无效，请到设置重新装载'),
+    guestMissing: t('ui.shell.member.guest_missing', '注册可以获得更多功能'),
+    settingsLink: t('ui.shell.member.settings_link', '会员设置'),
+    registerLink: t('ui.shell.member.register_link', '成为会员'),
+    ...(labelsProp || {}),
+  };
   const rootClass = ['ntq-member-strip', className].filter(Boolean).join(' ');
 
   if (signedIn) {

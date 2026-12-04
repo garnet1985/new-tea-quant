@@ -456,7 +456,7 @@ class Tag:
         TagRunProgress.for_job(tag_key, job_id).seed()
 
     @staticmethod
-    def mark_run_running(tag_key: str, job_id: str, *, label: str = "加载场景…") -> None:
+    def mark_run_running(tag_key: str, job_id: str, *, label: str | None = None) -> None:
         from .services.progress import TagRunProgress
 
         TagRunProgress.for_job(tag_key, job_id).mark_running(label=label)

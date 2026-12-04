@@ -184,6 +184,20 @@ code {
   min-width: var(--ntq-body-min-width);
 }
 
+// 语言未就绪：盖住整页，避免词条 fallback 闪中文
+.ntq-locale-bootstrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-width: var(--ntq-body-min-width);
+  background: var(--ntq-bg, #0b0b14);
+
+  .ntq-loading--page {
+    min-height: 0;
+  }
+}
+
 .ntq-main-layout {
   min-width: var(--ntq-body-min-width);
 }

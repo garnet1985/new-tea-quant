@@ -34,6 +34,12 @@ import SetupDialogs from './setupDialogs';
 import SetupExecutionPanel from './setupExecutionPanel';
 import SetupProgressBar from './setupProgressBar';
 import SetupStepper from './setupStepper';
+import {
+  setupFieldEditableLabel,
+  setupFieldLabel,
+  setupFieldOptions,
+  setupFieldPlaceholder,
+} from './setupFieldLocale';
 import { setupStepDescription, setupStepName } from './setupStepLocale';
 import logClientError from '../../service/logClientError';
 import './setupPage.scss';
@@ -610,18 +616,19 @@ function SetupPage() {
                     if (!shouldShowUserspaceConflictPolicy(field, userspacePathEditable, userspacePathExists)) return null;
                     if (field.type === 'select') {
                       const selectRequired = Boolean(field.required);
+                      const localizedOptions = setupFieldOptions(field, t);
                       const selectValue = formValues[field.key]
                         ?? field.defaultValue
-                        ?? (selectRequired ? field.options?.[0]?.value : '')
+                        ?? (selectRequired ? localizedOptions?.[0]?.value : '')
                         ?? '';
                       return (
                         <Select
                           key={field.key}
                           id={getFieldInputId(pausedStep, field)}
-                          label={field.label}
+                          label={setupFieldLabel(field, t)}
                           value={selectValue}
                           onChange={(e) => handleInputChange(field.key, e.target.value)}
-                          options={field.options || []}
+                          options={localizedOptions}
                           required={selectRequired}
                           displayEmpty={!selectRequired}
                           className="setup-interaction-form__field"
@@ -629,15 +636,17 @@ function SetupPage() {
                         />
                       );
                     }
+                    const pathPlaceholder = setupFieldPlaceholder(field, t);
                     return (
                       <div key={field.key} className="setup-interaction-form__field">
                         <TextField
                           id={getFieldInputId(pausedStep, field)}
-                          label={field.label}
+                          label={setupFieldLabel(field, t)}
                           type={field.type === 'password' ? 'password' : 'text'}
                           value={getFieldDisplayValue(formValues, field)}
                           onChange={(e) => handleInputChange(field.key, e.target.value)}
                           onBlur={field.key === 'userspaceTargetPath' ? handleUserspacePathBlur : undefined}
+                          placeholder={pathPlaceholder || undefined}
                           autoComplete={
                             field.type === 'password'
                               ? 'new-password'
@@ -666,7 +675,7 @@ function SetupPage() {
                                 setUserspacePathExists(false);
                               }
                             }}
-                            label={field.editableLabel || t('ui.setup.interact.allow_edit_path', '允许修改该路径')}
+                            label={setupFieldEditableLabel(field, t)}
                           />
                         ) : null}
                       </div>

@@ -21,7 +21,7 @@ function markFor(option, { className = '' } = {}) {
 }
 
 /**
- * 顶栏最右侧语言切换：内联圆形国旗（产品仅 en / zh-Hans）。
+ * 顶栏最右侧语言切换：内联圆形国旗（产品仅 en / zh_hans）。
  */
 function LanguageSwitcher() {
   const { t } = useLocaleMessages(SHELL_PREFIX);

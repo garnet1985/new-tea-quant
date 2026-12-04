@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Dict, Any
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
 from .contract import MacroCpiContract
 
@@ -12,7 +14,11 @@ MACRO_CPI_DECLARATION: Dict[str, Any] = {
         "key": SYS_DATA_KEY.MACRO_CPI,
         "type": "time_series",
         "scope": "global",
-        "display_name": "宏观 CPI",
+        "display_name": loc(
+            zh_hans="宏观 CPI",
+            en="Macro CPI",
+            default="zh_hans",
+        ),
         "unique_keys": ["date"],
         "base_time_field": "date",
         "contract": MacroCpiContract,

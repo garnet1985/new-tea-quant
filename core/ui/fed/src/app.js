@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-d
 import { ThemeProvider } from '@mui/material/styles';
 import { CssBaseline } from '@mui/material';
 import theme from './styles/theme';
+import { LocaleBootstrap } from 'service/locale/LocaleBootstrap';
 import SetupPage from './pages/setupPage';
 import SetupLicensePage from './pages/setupPage/setupLicensePage';
 import LicenseGuard from 'containers/licenseGuard';
@@ -34,6 +35,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <LocaleBootstrap>
       <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route path="/setup/license" element={<SetupLicensePage />} />
@@ -119,6 +121,7 @@ function App() {
           </Route>
         </Routes>
       </Router>
+      </LocaleBootstrap>
     </ThemeProvider>
   );
 }

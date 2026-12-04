@@ -1,4 +1,5 @@
 import request, { API_VERSION_PREFIX } from 'service/request';
+import { formatMailQuotaRemaining } from './settingsApi';
 
 const API_ADAPTERS = `${API_VERSION_PREFIX}/post-process/adapters`;
 const API_PROCESSORS = `${API_VERSION_PREFIX}/post-process/processors`;
@@ -170,8 +171,9 @@ export function getAdapterStatusLabel(status) {
 /**
  * @param {object|string} row
  * @param {{ available?: boolean, unlimited?: boolean, remaining?: number|null }|null} [mailQuota]
+ * @param {(key: string, fallback?: string, vars?: object) => string} [t]
  */
-export function getAdapterRemark(row, mailQuota = null) {
+export function getAdapterRemark(row, mailQuota = null, t = null) {
   let text = String(row?.remark || '').trim();
   if (!text) {
     switch (getAdapterStatus(row)) {
@@ -189,15 +191,10 @@ export function getAdapterRemark(row, mailQuota = null) {
   if (String(name || '') !== 'ntq_email' || !mailQuota?.available) {
     return text;
   }
-  let remaining = '';
-  if (mailQuota.unlimited) {
-    remaining = '不限发送次数';
-  } else {
-    const n = Number(mailQuota.remaining);
-    if (Number.isFinite(n)) {
-      remaining = n <= 0 ? '额度已用完' : `还可发 ${n} 封`;
-    }
-  }
+  const remaining = formatMailQuotaRemaining(
+    typeof t === 'function' ? t : (key, fallback = '') => fallback,
+    mailQuota,
+  );
   if (!remaining) return text;
   if (text.includes(remaining)) return text;
   return `${text}；${remaining}`;

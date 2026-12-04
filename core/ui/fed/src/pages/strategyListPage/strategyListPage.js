@@ -25,6 +25,7 @@ import {
   setStrategyEnabled,
 } from '../../api/strategyApi';
 import {
+  formatStrategyCategoryLabel,
   groupStrategiesByCategory,
   readStrategyListCategoryQuery,
   STRATEGY_LIST_CATEGORY_PARAM,
@@ -419,14 +420,17 @@ function StrategyListPage({
                   selected: !categoryQuery,
                   onClick: () => setCategoryQuery(''),
                 }}
-                items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => ({
-                  key: queryValue,
-                  label: category,
-                  count: categoryRows.length,
-                  title: category,
-                  selected: categoryQuery === queryValue,
-                  onClick: () => toggleCategoryQuery(queryValue),
-                }))}
+                items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => {
+                  const label = formatStrategyCategoryLabel(category, t);
+                  return {
+                    key: queryValue,
+                    label,
+                    count: categoryRows.length,
+                    title: label,
+                    selected: categoryQuery === queryValue,
+                    onClick: () => toggleCategoryQuery(queryValue),
+                  };
+                })}
                 selectedItemRef={selectedChipRef}
               />
             </div>
@@ -455,7 +459,9 @@ function StrategyListPage({
               </p>
             ) : (
               <div className="strategy-list-category-stack">
-                {groupedRows.map(({ category, queryValue, rows: categoryRows }, index) => (
+                {groupedRows.map(({ category, queryValue, rows: categoryRows }, index) => {
+                  const categoryLabel = formatStrategyCategoryLabel(category, t);
+                  return (
                   <div
                     key={queryValue}
                     className="strategy-list-category-section"
@@ -469,9 +475,9 @@ function StrategyListPage({
                         aria-pressed={categoryQuery === queryValue}
                         title={categoryQuery === queryValue
                           ? t('ui.strategy.list.show_all_categories', '显示全部归类')
-                          : t('ui.strategy.list.show_only', '只看{category}', { category })}
+                          : t('ui.strategy.list.show_only', '只看{category}', { category: categoryLabel })}
                       >
-                        <span className="strategy-list-category-header-label">{category}</span>
+                        <span className="strategy-list-category-header-label">{categoryLabel}</span>
                         <CountBadge
                           count={categoryRows.length}
                           label={t(
@@ -500,7 +506,8 @@ function StrategyListPage({
                       }}
                     />
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

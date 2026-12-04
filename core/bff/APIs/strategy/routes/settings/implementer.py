@@ -91,7 +91,7 @@ class StrategySettingsImplementer:
             SettingsOccupancy,
         )
 
-        occupancy = SettingsOccupancy.read(name)
+        occupancy = SettingsOccupancy.for_client(SettingsOccupancy.read(name))
         occupancy["strategy_name"] = name
         return occupancy
 

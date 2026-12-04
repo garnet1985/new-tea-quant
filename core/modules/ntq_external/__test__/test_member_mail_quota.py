@@ -28,6 +28,9 @@ def token_file(tmp_path, monkeypatch):
 
 
 def test_missing_token_still_returns_policy(tmp_path, monkeypatch):
+    from core.infra.locale import Locale
+
+    Locale.set_lang("zh_hans")
     path = tmp_path / "missing.txt"
     monkeypatch.setattr(
         ProjectContext.path,
@@ -46,6 +49,10 @@ def test_missing_token_still_returns_policy(tmp_path, monkeypatch):
 
 
 def test_rejected_token(token_file, monkeypatch):
+    from core.infra.locale import Locale
+
+    Locale.set_lang("zh_hans")
+
     def raise_unauthorized(request, timeout=8, **_kwargs):
         raise urllib.error.HTTPError(
             request.full_url,

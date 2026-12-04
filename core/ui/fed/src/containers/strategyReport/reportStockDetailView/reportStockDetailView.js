@@ -35,6 +35,7 @@ function ReportStockDetailView({
   onClose,
 }) {
   const { t } = useLocaleMessages('ui.strategy.');
+  const { t: tChart } = useLocaleMessages('ui.chart.');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [payload, setPayload] = useState(null);
@@ -189,8 +190,8 @@ function ReportStockDetailView({
 
   // 基础 option 只跟 payload；hover 叠加用 setOption 合并，避免 mousemove 中 notMerge 拆 series
   const chartOption = useMemo(
-    () => buildMarketChartOptionFromStockPayload(payload),
-    [payload],
+    () => buildMarketChartOptionFromStockPayload(payload, { t: tChart }),
+    [payload, tChart],
   );
 
   const syncHoverOverlay = useCallback(() => {
@@ -200,7 +201,7 @@ function ReportStockDetailView({
       ...payloadRef.current,
       hoverGoalLevels: hoverGoalLevelsRef.current,
       highlightGroupId: highlightGroupIdRef.current,
-    });
+    }, { t: tChart });
     const candle = (nextOption.series || []).find((row) => row?.type === 'candlestick');
     const series = [];
     if (candle) {
@@ -223,7 +224,7 @@ function ReportStockDetailView({
     } catch (_err) {
       // mousemove 途中偶发；下一帧可再试
     }
-  }, []);
+  }, [t, tChart]);
 
   const scheduleHoverOverlaySync = useCallback(() => {
     if (syncRafRef.current != null) cancelAnimationFrame(syncRafRef.current);
@@ -241,8 +242,8 @@ function ReportStockDetailView({
   }, [scheduleHoverOverlaySync]);
 
   const chartModel = useMemo(
-    () => stockKlinePayloadToMarketChartModel(payload),
-    [payload],
+    () => stockKlinePayloadToMarketChartModel(payload, { t: tChart }),
+    [payload, tChart],
   );
 
   const candleDates = useMemo(

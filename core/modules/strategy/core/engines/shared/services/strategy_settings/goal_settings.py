@@ -235,7 +235,11 @@ class GoalSettings(SettingsBase):
         if not custom and not has_ratio:
             raise ValueError(f"{field_path} 须指定 ratio 或 custom")
 
-        description = str(item.get("description") or "").strip()
+        from core.infra.locale import (
+            resolve_localized,
+        )
+
+        description = str(resolve_localized(item.get("description") or "")).strip()
         if custom and not description:
             raise ValueError(f"{field_path} 自定义目标须写 description")
 

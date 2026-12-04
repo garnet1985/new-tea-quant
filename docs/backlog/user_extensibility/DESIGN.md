@@ -139,19 +139,19 @@ dependencies:
   en/                 # 必选：英语 = 唯一默认 fallback
     messages.json     # 可多个文件；仅扁平 JSON
     errors.json
-  zh-Hans/            # 简体（BCP 47 script：Han Simplified）；产品官方维护
+  zh_hans/            # 简体（BCP 47 script：Han Simplified）；产品官方维护
     messages.json
-  zh-Hant/            # 繁体命名仍合法；**产品当前不维护、不进切换器**
+  zh_hant/            # 繁体命名仍合法；**产品当前不维护、不进切换器**
     messages.json
   de/
     ...
 ```
 
-- **产品出站语言：** 当前仅 **`en` + `zh-Hans`**（`PRIMARY_LANGS` / 切换器）；其它语言目录可存在，但不自动进 UI。
-- 语言目录名 = lang key；中文磁盘大小写固定为 **`zh-Hans`** / **`zh-Hant`**（BCP 47 惯用写法）。
-- **中文怎么区分（国际惯例）：** IETF BCP 47 用 **文字（script）** 子标签，不是国家/地区——`Hans` = 简体字形，`Hant` = 繁体字形。与 `zh-CN` / `zh-TW`（地区）不同，**不绑定政治实体**。
+- **产品出站语言：** 当前仅 **`zh_hans` + `en`**（`PRIMARY_LANGS` / 切换器：**中文在上**）；其它语言目录可存在，但不自动进 UI。
+- 语言目录名 = lang key；**一律小写 + underscore**：中文为 **`zh_hans`** / **`zh_hant`**（不用 `zh-Hans` 大小写混写，避免 prefs / API / `loc()` kwargs 写错）。
+- **中文怎么区分：** 用 **文字（script）** 区分简繁，不是国家/地区——`hans` = 简体字形，`hant` = 繁体字形。与 `zh-CN` / `zh-TW`（地区）不同，**不绑定政治实体**。旧值 `zh-Hans` / `zh-Hant` 读入时归一成 `zh_hans` / `zh_hant`。
 - **禁止**中文包使用地区码目录：`zh-CN` / `zh-TW` / `zh-HK` 等。
-- **不用**自造 `zh-fan` / `simplified` 目录名；正式 key 就是 `zh-Hans` / `zh-Hant`。
+- **不用**自造 `zh-fan` / `simplified` 目录名；正式 key 就是 `zh_hans` / `zh_hant`。
 - 不设笼统 `zh/` 正式包。其它语言用常规码（`en`、`de`、`ja`…）。
 - **每个模块都必须有 `en/`**；缺英包 = 校验失败。
 - **不强制** key 带模块前缀；撞键后加载覆盖并告警。
@@ -163,11 +163,13 @@ dependencies:
 
 **解析顺序**
 
-1. userspace prefs 里的当前语言（值如 `en` / `zh-Hans`）  
-2. 缺 key → **`en`**（各非英语包互不 fallback，都只回落到 `en`）  
-3. 仍缺 → 返回 key 本身（不抛垮进程）
+1. userspace prefs 里的当前语言（值如 `en` / `zh_hans`；用户 `set_lang` 后才有）  
+2. 无 prefs → 中文系统 → `zh_hans`；否则 conf `default_lang` / 产品默认 **`zh_hans`**（英文 OS 不自动切 `en`）  
+3. 产品 `Locale.t` / FED 文案包：**只查当前语言**；缺 key → 可见占位 **`⟪key⟫`**（不静默回落其它语言）。`loc()` 内容字段仍可 `default=zh_hans`。  
 
 **FED / BFF：** 短文案同一 key 空间；**BFF（及后端）先 `t()`**，FED 首期吃已译文案，不跑第二套 i18n。agent wiki 等长文 **首期不进** locale 迁移。
+
+**Userspace 配置内联多语：** `from core.infra.locale import loc`（`loc(zh_hans=…, en=…, default=…)`）。与产品 `Locale.t(key)` 分工明确——`t` 查模块 message 表，`loc` 把各语言正文写在 settings 字段上。策略 / 标签 / data_contract 等共用这一入口，**不**挂在各业务模块 Facade 上。
 
 ### Conf + userspace override（已拍板）
 
@@ -278,7 +280,7 @@ userspace/
 | F0 | 目录、`t()`、必有 `en`、全局模块 | **已关闭** |
 | F1 | 放 `core/infra/locale` | **已关闭**（见上文理由） |
 | F2 | 文案文件：仅扁平 JSON，禁止嵌套 | **已关闭** |
-| F3 | 中文用 BCP 47 **`zh-Hans` / `zh-Hant`**（script，非地区码）；互不 fallback，只回 `en`；**产品当前只出站 en + zh-Hans** | **已关闭** |
+| F3 | 中文用 BCP 47 **`zh_hans` / `zh_hant`**（script，非地区码）；互不 fallback，只回 `en`；**产品当前只出站 en + zh_hans** | **已关闭** |
 | F4 | **不强制** key 前缀；撞键后写覆盖 + 告警 | **已关闭** |
 | F5 | 最终缺 key → 返回 key | **已关闭**（按上文） |
 | F6 | BFF 先 `t()`，FED 首期不第二套 i18n | **已关闭** |

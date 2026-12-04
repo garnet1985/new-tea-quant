@@ -357,7 +357,7 @@ def validate_module_info_schema(
                 if child.is_dir() and child.name in _FORBIDDEN_ZH_LOCALE_DIRS:
                     issues.append(
                         f"{rel}: 禁止中文地区码/笼统目录 locale/{child.name}/"
-                        f"（须用 zh-Hans / zh-Hant 等 script 码，禁止地区码）"
+                        f"（须用 zh_hans / zh_hant 等小写 script 码，禁止地区码）"
                     )
 
     # 全库 core|system version 彼此一致

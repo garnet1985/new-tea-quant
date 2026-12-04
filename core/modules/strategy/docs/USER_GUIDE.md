@@ -82,6 +82,24 @@
    - `portfolio/`：组合层报告（`overall_report.json`、`equity_curve.json`、`trades.json`）
 3. 同目录的 `meta.json` 是版本索引，列出每个版本对应的配置快照。
 
+## 展示文案与多语言
+
+- 默认把 `meta.display_name` / `description` 等写成**普通字符串**即可（用户策略照旧）。
+- 需要中英双语时，在 `settings.py` 里用 **`loc`**（`from core.infra.locale import loc`；与产品 `Locale.t(key)` 不同。标签 / data_contract 等 userspace 配置也用这一处，不要从各业务模块各引一份）：
+
+```python
+from core.infra.locale import loc
+
+"display_name": loc(
+    zh_hans="我的策略",
+    en="My strategy",
+    default="zh_hans",
+),
+```
+
+- 语言码一律小写：`en` / `zh_hans` / `zh_hant`。文案就写在 `loc(...)` 参数里，没有第二份 locale 文件。
+- 注意：Workbench 若按当前语言展示串回写 `settings.py`，可能把 `loc(...)` 压成单语明文；完整双语以手改源码为准。
+
 ## 常见坑与注意事项
 
 - **改了策略代码，跑回测还是旧结果：** 回测走指纹缓存——只要配置和代码没变化，框架直接复用上次结果。想强制重跑就加 `-f`（例如 `python cli.py sim -f --strategy xxx`）；UI 里对应"忽略缓存"开关。

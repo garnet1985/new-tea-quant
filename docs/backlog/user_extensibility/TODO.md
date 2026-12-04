@@ -19,11 +19,11 @@
 - [ ] 余下深层字面量 / agent·BE·setup 大块：择机续抽（见 module_cleanup backlog）
 - [x] **locale 文案抽取**（产品主路径 FED 已收口；help/高级页等后置；setup 步骤名 FED 按 id 映射，BE `meta.json` 仍作 fallback）
 - [x] FED 壳续扩：`useLocaleMessages` + 设置页标题/面包屑/槽位 chrome（`ui.settings.page.*` / `ui.settings.slot.*`）
-- [x] 设置面板正文：`feedback` / `membership` / `system` / `ai` / `agent` / `database` / `data` / `cache`（en/zh-Hans）
+- [x] 设置面板正文：`feedback` / `membership` / `system` / `ai` / `agent` / `database` / `data` / `cache`（en/zh_hans）
 - [x] 顶栏主导航：`useAppNavItems` + `ui.nav.*`（含高级功能子菜单 / 文档 / 反馈 / 设置）
 - [x] 次要壳：`ui.shell.*`（AppBrand / 语言切换 / 版本更新提示 / UpdateCompletion / MemberStrip / JobPipeline dock+watch）
 - [x] 策略设计首批：`ui.strategy.step.*` / `ui.strategy.list.*` / `ui.strategy.design.*`（列表页 + layout/meta/stepper/执行面板壳）
-- [x] 策略选股：`ui.scan.*`（设置/列表/报告/明细/presenter 列；en/zh-Hans）
+- [x] 策略选股：`ui.scan.*`（设置/列表/报告/明细/presenter 列；en/zh_hans）
 - [x] 决策模拟：`ui.decision.*`（会话 / 报告 / 持仓·投资 / play 全文 / decisionStep / format·calendarWidgets）
 - [x] 策略 workbench：`ui.strategy.meta.*` / `ui.strategy.wb.*` / `ui.strategy.report.*`（toast·冲突对话框·报告壳/对比）
 - [x] 策略设置壳 + 导入 + 免责：`ui.strategy.settings.*` / `import.*` / `disclaimer.*`（accordion 标题）
@@ -40,8 +40,53 @@
 - [x] Module Manager 薄运行时（扫描 + catalog + custom enabled）；BFF catalog/enabled 已接
 - [x] Locale 运行时（`infra.locale` + BFF slots `t()`）；`infra.ai` 首批文案
 - [x] 去掉 FED demo 回退
-- [x] 语言切换：`GET/PUT /api/v1/locale` + header 最右切换器（产品仅 en / zh-Hans）
-- [x] FED 壳首批：`GET /api/v1/locale/messages?prefix=` + 设置页官方导航文案（`ui.settings.nav.*`；en/zh-Hans）
+- [x] 语言切换：`GET/PUT /api/v1/locale` + header 最右切换器（产品仅 en / zh_hans）
+- [x] FED 壳首批：`GET /api/v1/locale/messages?prefix=` + 设置页官方导航文案（`ui.settings.nav.*`；en/zh_hans）
+- [x] 产品兜底中文：`FALLBACK_LANG` / `PRIMARY_LANGS`（zh_hans 在上）+ demo `loc()` 补齐；特征标签列表壳 `ui.tag.list.*`
+
+---
+
+## 展示文案全量审查（2026-12-04）— 未完成
+
+**规则：** 产品壳 / 目录 / 状态 → `Locale.t`（BFF 优先）或 FED `t(key, 中文fallback)`；userspace 声明/settings → `loc(zh_hans=…, en=…)` + `resolve_localized`。兜底 `zh_hans`；切换器中文在上。
+
+### P0（切语言立刻露馅）
+
+- [x] **高级页 FED 整页硬编码中文**（无 `useLocaleMessages`）：
+  - 数据源 `dataSourceListPage.js`（~50）
+  - 序列关系 `seriesRelationPage/*`（~120）
+  - 后处理 `postProcessPage.js`（~35）
+  - 数据契约 `dataContractListPage.js`（~20）
+- [x] **标签可视化** `tagVisualization.js`（~25）
+- [x] **BFF 策略设置选项目录**：allocation/sampling/risk/simulation → `Locale.t`（market_rules 已接）
+- [x] **数据源目录**：`display_names` / `renew_type` / freshness 状态 → `Locale.t`
+- [x] **内置 data_contract declaration**（~24）`display_name`/`description` → `loc()`
+- [x] **Setup 表单 field.label**：FED `ui.setup.field.*` 按 field key 映射
+- [x] 会员/凭证 BFF → `Locale.t`；currency 用 `catfood` 码（壳侧再译）
+
+### P1（次要产品面）
+
+- [x] 助手坞 `assistantChatDock` + `pendingStream`（+ reply stream / typewriter）
+- [x] 归因/滚动报告 `attributeReport` / `rollingReport`
+- [x] 决策/报告图表标签（BFF `decision_dto` / stock_detail / chart catalogs + FED `ui.chart.*`）
+- [x] 任务进度文案（tag/strategy/scan/data_source/setup progress labels）
+- [x] 隐私/更新/coming-soon / feedback overlay / versionPick
+- [x] 策略设计零散硬编码（decisionStep / dataEndTruncation / scan 准备文案 / period / settingsDiff）
+- [x] `series_relation` discovery 对 `display_name` 补 `resolve_localized`
+- [x] 缺词条策略：`Locale.t` / FED 只查当前语言；缺 → `⟪key⟫`（不再静默回落中文）
+
+### P2 / 样例尾巴
+
+- [x] userspace：`series_relation` 三条 `label`（LPR/Shibor）已 `loc`
+- [ ] userspace：`post_processor.json` 的 `name` 四份 — JSON-only SSOT（`PostProcessorLoader` 直读 `name` 字符串，无 `loc`/settings 旁路）；需 loader 支持或拆 display 字段后再做
+- [ ] schema 字段 `description`（仅当 UI 展示再包 `loc`；现多数不进壳）
+- [x] 校验/错误 detail 高流量批次：`bff.settings.*` / `bff.platform.*`（~50；非穷尽）
+- [x] ntq-ui 默认中文 fallback（无 props 时）→ `ui.ntq.*` + 复用 `ui.shell.member.*`
+
+### 已相对干净
+
+- 策略列表 / 制定壳 / scan / decision 主路径 / settings 面板 / welcome+setup 步骤名 / tag **列表**壳
+- userspace demo 策略·标签 settings 的 `loc()`（无 `[EN]` 残桩）
 
 ---
 
@@ -51,6 +96,7 @@
 2. 存量 info + locale 分批  
 3. conf + override  
 4. BFF/UI 协议 + 最小 UI  
+5. **展示文案收口**：先 P0 高级页 FED + BFF 选项/目录，再 P1  
 
 ---
 
@@ -60,3 +106,5 @@
 - 全局 event / 任意 UI template / 远程模块市场  
 - locale 格式化；agent wiki 首期 i18n  
 - Apache / ntq 商用 license；ntq 迁 custom  
+- agent tool `description=`（给 LLM，非 FED 壳）  
+

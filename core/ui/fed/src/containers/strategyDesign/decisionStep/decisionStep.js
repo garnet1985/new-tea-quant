@@ -15,7 +15,6 @@ import {
   pickRememberedSession,
   unfinishedSessions,
 } from 'containers/decision';
-import { EXECUTION_PANEL_TITLE } from 'containers/strategyExecution';
 import { isHttpStatusError } from 'service/request';
 import { isDecisionStepReady } from '../constants/strategyDesignSteps';
 import { useStrategyDesignSession } from '../strategyDesignContext';
@@ -233,15 +232,20 @@ function StrategyDesignDecisionStep() {
     return (
       <div className="ntq-design-decision-gate">
         <Message status="info">
-          决策模拟依赖「机会盘点」和「投资模拟」都完成。价格回测不是前置条件。
+          {t(
+            'ui.decision.step.gate_body',
+            '决策模拟依赖「机会盘点」和「投资模拟」都完成。价格回测不是前置条件。',
+          )}
         </Message>
         <div className="ntq-design-decision-gate__actions">
           {!enumDone ? (
-            <Button variant="primary" onClick={() => goStep('enum')}>去机会盘点</Button>
+            <Button variant="primary" onClick={() => goStep('enum')}>
+              {t('ui.decision.step.gate_enum', '去机会盘点')}
+            </Button>
           ) : null}
           {!portfolioDone ? (
             <Button variant={enumDone ? 'primary' : 'glass'} onClick={() => goStep('portfolio')}>
-              去投资模拟
+              {t('ui.decision.step.gate_portfolio', '去投资模拟')}
             </Button>
           ) : null}
         </div>
@@ -264,7 +268,7 @@ function StrategyDesignDecisionStep() {
   if (!sessionId) {
     return (
       <Message status="warning">
-        没有可用的模拟回测。
+        {t('ui.decision.step.empty', '没有可用的模拟回测。')}
       </Message>
     );
   }
@@ -288,8 +292,10 @@ function StrategyDesignDecisionStep() {
             <div className="ntq-design-exec-panel ntq-design-decision-step__exec" data-ntq-help="decision-exec">
               <div className="ntq-design-exec-panel__title-row">
                 <h3 className="ntq-design-exec-panel__title">
-                  {EXECUTION_PANEL_TITLE} - 决策模拟
-                  {snapshot?.dmId ? ` · 模拟回测 #${snapshot.dmId}` : ''}
+                  {t('ui.decision.step.panel_title', '执行面板 - 决策模拟')}
+                  {snapshot?.dmId
+                    ? t('ui.decision.step.session_suffix', ' · 模拟回测 #{id}', { id: snapshot.dmId })
+                    : ''}
                 </h3>
                 <div
                   className="ntq-design-decision-step__actions"
@@ -301,7 +307,7 @@ function StrategyDesignDecisionStep() {
                       variant="glass"
                       onClick={() => setReportOpen(false)}
                     >
-                      返回模拟回测
+                      {t('ui.decision.step.back_to_sim', '返回模拟回测')}
                     </Button>
                   ) : null}
                   <Button
@@ -310,7 +316,7 @@ function StrategyDesignDecisionStep() {
                     disabled={continueDisabled}
                     onClick={openContinue}
                   >
-                    继续
+                    {t('ui.decision.session.continue', '继续')}
                   </Button>
                   <Button
                     type="button"
@@ -318,7 +324,7 @@ function StrategyDesignDecisionStep() {
                     disabled={busy}
                     onClick={openManage}
                   >
-                    管理
+                    {t('ui.decision.step.manage', '管理')}
                   </Button>
                   <Button
                     type="button"
@@ -326,7 +332,7 @@ function StrategyDesignDecisionStep() {
                     disabled={busy}
                     onClick={startFresh}
                   >
-                    新建模拟回测
+                    {t('ui.decision.step.new_session', '新建模拟回测')}
                   </Button>
                 </div>
               </div>

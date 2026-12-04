@@ -107,9 +107,13 @@ class SetupRuntimeManager:
                 ImportDataLauncher,
             )
 
+            from core.bff.APIs.platform.locale_text import t
+
             out = ImportDataLauncher.trigger(pack_kind="member", force=False)
             if not out.get("is_triggered") and not out.get("queued"):
-                reason = str(out.get("reason") or "无法启动会员数据导入")
+                reason = str(
+                    out.get("reason") or t("bff.platform.setup.import_member_start_failed")
+                )
                 return self._error("SETUP_IMPORT_DATA_FAILED", reason)
             with self._lock:
                 state = self._load_state()
@@ -132,9 +136,9 @@ class SetupRuntimeManager:
                     "packKind": "member",
                     "packLabel": plan.get("packLabel") or "",
                     "message": (
-                        "会员数据包导入已加入任务管道，可在右下角任务坞查看进度。"
+                        t("bff.platform.setup.import_member_queued")
                         if out.get("queued")
-                        else "会员数据包正在后台下载并导入，可在右下角任务坞查看进度。"
+                        else t("bff.platform.setup.import_member_running")
                     ),
                 },
             }
@@ -167,8 +171,10 @@ class SetupRuntimeManager:
         )
         missing_package = "未发现任何初始化数据包" in trace_message
         if proc.returncode != 0 or missing_package:
+            from core.bff.APIs.platform.locale_text import t
+
             if missing_package and proc.returncode == 0:
-                user_message = "未找到演示数据包，无法导入。"
+                user_message = t("bff.platform.setup.import_demo_missing")
             Setup.trace.install_step_failed(
                 step="import_data",
                 entry="ui",
@@ -187,6 +193,8 @@ class SetupRuntimeManager:
             self._record_step_seconds(state, "import_data", elapsed)
             self._bump_version(state)
             self._save_state(state)
+        from core.bff.APIs.platform.locale_text import t
+
         return {
             "status": "ok",
             "message": {
@@ -196,7 +204,7 @@ class SetupRuntimeManager:
                 "jobId": "",
                 "packKind": "demo",
                 "packLabel": plan.get("packLabel") or "",
-                "message": "演示数据已导入。",
+                "message": t("bff.platform.setup.import_demo_done"),
             },
         }
 

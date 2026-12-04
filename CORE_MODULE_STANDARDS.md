@@ -345,7 +345,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 
 | 路径 | 说明 |
 |------|------|
-| `locale/en/*.json` | 必有英语扁平 JSON；产品另维护 `zh-Hans`（**禁止**中文用 `zh-CN`/`zh-TW` 等地区码目录；`zh-Hant` 命名合法但不进产品切换器） |
+| `locale/en/*.json` | 必有英语扁平 JSON；产品另维护 `zh_hans`（语言码一律小写 underscore；**禁止**中文用 `zh-CN`/`zh-TW` 等地区码目录；`zh_hant` 命名合法但不进产品切换器） |
 | `conf/` | 模块默认可配置项（`defaults.yaml`）；用户覆盖在 `userspace/system/config/modules/<name>.yaml`（override 运行时随 Manager 落地） |
 | `constants/` | 模块**内部**常量（固定值，非用户 prefs）；实现细节，生产代码不深导入他模块的 `constants/` |
 | `const.py` | 模块根；**对外**常量 / 枚举 SSOT（跨模块只经此处或 Facade）。**禁止**与 `constants/` 同名并存为 `const/`（Python 包会盖住 `const.py`） |

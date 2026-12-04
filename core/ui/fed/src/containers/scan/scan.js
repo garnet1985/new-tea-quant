@@ -48,7 +48,7 @@ import './style.scss';
 const LOCALE_PREFIX = 'ui.scan.';
 
 function Scan() {
-  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const { t, loading: localeLoading } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState('demo');
   const [dataEnd, setDataEnd] = useState({});
@@ -65,7 +65,10 @@ function Scan() {
   const [runningStrategyId, setRunningStrategyId] = useState('');
   const [runningJobId, setRunningJobId] = useState('');
   const [runError, setRunError] = useState('');
-  const [progress, setProgress] = useState({ pct: 0, label: '准备扫描…' });
+  const [progress, setProgress] = useState({
+    pct: 0,
+    label: t('ui.scan.progress.prepare', '准备扫描…'),
+  });
 
   const [results, setResults] = useState({});
   const [postProcessors, setPostProcessors] = useState([]);
@@ -453,7 +456,9 @@ function Scan() {
     {
       field: 'actions',
       headerName: t('ui.scan.col.actions', '操作'),
-      width: 260,
+      // EN「Start scan」+「Tune strategy」并排比中文更宽，260 会 wrap 成错位两行
+      minWidth: 300,
+      width: 300,
       sortable: false,
       filterable: false,
       renderCell: (params) => {
@@ -663,11 +668,12 @@ function Scan() {
           {statusTag.label}
         </Tag>
       )}
-      loading={!pageReady}
+      loading={!pageReady || localeLoading}
       loadingMessage={t('ui.scan.page.loading', '正在加载策略选股…')}
     >
       <Section className="scan-page__stack" gap="md">
         <ScanSettingsSection
+          t={t}
           mode={mode}
           running={running}
           demoDesc={demoDesc}
@@ -697,6 +703,7 @@ function Scan() {
         />
 
         <ScanStrategyListSection
+          t={t}
           nameQuery={nameQuery}
           onNameQueryChange={(e) => setNameQuery(e.target.value)}
           running={running}

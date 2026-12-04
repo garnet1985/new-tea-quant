@@ -1,1 +1,8 @@
-{}
+{
+  "tag.progress.computing": "Computing…",
+  "tag.progress.computing_count": "Computing {finished}/{total}",
+  "tag.progress.done": "Done",
+  "tag.progress.job": "Tag run",
+  "tag.progress.loading_scene": "Loading scenario…",
+  "tag.progress.preparing": "Preparing…"
+}

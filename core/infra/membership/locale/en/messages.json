@@ -1,1 +1,3 @@
-{}
+{
+  "infra.membership.err.invalid_token": "Invalid credential format. Paste the universal token shown in the membership center."
+}

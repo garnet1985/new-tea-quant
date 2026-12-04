@@ -262,27 +262,85 @@ export async function fetchMemberMailQuota() {
 
 /**
  * 会员邮件额度的「还可发」短句；读不到时返回空串。
+ * @param {(key: string, fallback?: string, vars?: object) => string} t
  * @param {{ available?: boolean, unlimited?: boolean, remaining?: number|null, used?: number|null, limit?: number|null }|null|undefined} quota
  */
-export function formatMailQuotaRemaining(quota) {
+export function formatMailQuotaRemaining(t, quota) {
+  const translate = typeof t === 'function' ? t : () => '';
   if (!quota || !quota.available) return '';
-  if (quota.unlimited) return '不限发送次数';
+  if (quota.unlimited) {
+    return translate('ui.settings.membership.mail_unlimited', '不限发送次数');
+  }
   const remaining = Number(quota.remaining);
   if (!Number.isFinite(remaining)) return '';
   if (remaining <= 0) {
     const used = Number(quota.used);
     const limit = Number(quota.limit);
     if (Number.isFinite(used) && Number.isFinite(limit)) {
-      return `额度已用完（已用 ${used} / 共 ${limit} 封）`;
+      return translate(
+        'ui.settings.membership.mail_exhausted_detail',
+        '额度已用完（已用 {used} / 共 {limit} 封）',
+        { used, limit },
+      );
     }
-    return '额度已用完';
+    return translate('ui.settings.membership.mail_exhausted', '额度已用完');
   }
   const used = Number(quota.used);
   const limit = Number(quota.limit);
   if (Number.isFinite(used) && Number.isFinite(limit)) {
-    return `还可发 ${remaining} 封（已用 ${used} / 共 ${limit}）`;
+    return translate(
+      'ui.settings.membership.mail_remaining_detail',
+      '还可发 {remaining} 封（已用 {used} / 共 {limit}）',
+      { remaining, used, limit },
+    );
   }
-  return `还可发 ${remaining} 封`;
+  return translate(
+    'ui.settings.membership.mail_remaining',
+    '还可发 {remaining} 封',
+    { remaining },
+  );
+}
+
+const LEDGER_REASON_KEYS = {
+  usage: ['ui.settings.membership.ledger_reason.usage', '对话消耗'],
+  usage_free: ['ui.settings.membership.ledger_reason.usage_free', '免费对话（不扣猫粮）'],
+  usage_unpaid: ['ui.settings.membership.ledger_reason.usage_unpaid', '额度不足未扣'],
+  usage_refund: ['ui.settings.membership.ledger_reason.usage_refund', '失败任务退回'],
+  register_gift: ['ui.settings.membership.ledger_reason.register_gift', '注册赠送'],
+  monthly_gift: ['ui.settings.membership.ledger_reason.monthly_gift', '月赠补充'],
+  pro_gift: ['ui.settings.membership.ledger_reason.pro_gift', 'Pro 补发'],
+  admin_adjust: ['ui.settings.membership.ledger_reason.admin_adjust', '管理员调整'],
+};
+
+/**
+ * 官网流水 ``reason`` / ``mode`` → 当前语言短标签（不信任官网 reason_label 语种）。
+ * @param {(key: string, fallback?: string, vars?: object) => string} t
+ * @param {string} reason
+ * @param {string} [mode]
+ */
+export function formatCatfoodLedgerReason(t, reason, mode = '') {
+  const translate = typeof t === 'function' ? t : () => '';
+  const code = String(reason || '').trim();
+  const modeCode = String(mode || '').trim().toLowerCase();
+  const mapped = LEDGER_REASON_KEYS[code]
+    || (code.startsWith('admin_')
+      ? LEDGER_REASON_KEYS.admin_adjust
+      : ['ui.settings.membership.ledger_reason.other', '其他']);
+  let label = translate(mapped[0], mapped[1]);
+  if (
+    ['usage', 'usage_free', 'usage_unpaid'].includes(code)
+    && (modeCode === 'ask' || modeCode === 'work')
+  ) {
+    const modeLabel = modeCode === 'ask'
+      ? translate('ui.settings.membership.ledger_mode.ask', '问答')
+      : translate('ui.settings.membership.ledger_mode.work', '做事');
+    label = translate(
+      'ui.settings.membership.ledger_reason_with_mode',
+      '{reason} · {mode}',
+      { reason: label, mode: modeLabel },
+    );
+  }
+  return label;
 }
 
 /**
@@ -300,7 +358,7 @@ export async function fetchCatfoodLedger(limit = 20) {
   return {
     available: Boolean(m.available),
     catfood: catfood == null || catfood === '' ? null : Number(catfood),
-    currency: String(m.currency || '猫粮'),
+    currency: String(m.currency || 'catfood'),
     items: items.map((row) => ({
       id: Number(row?.id) || 0,
       created: Number(row?.created) || 0,
@@ -342,6 +400,7 @@ export async function clearSettingsCache(body) {
   const m = json?.message || {};
   return {
     cleared: Boolean(m.cleared),
-    message: String(m.message || '缓存已经全部清理').trim() || '缓存已经全部清理',
+    // Prefer BFF Locale.t message; panel falls back to ui.settings.cache.clear_ok
+    message: String(m.message || '').trim(),
   };
 }

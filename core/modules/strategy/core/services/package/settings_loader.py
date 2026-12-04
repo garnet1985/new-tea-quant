@@ -27,6 +27,9 @@ def load_settings_dict_from_folder(
         raise ValueError(f"cannot load settings module: {settings_file}")
 
     module = importlib.util.module_from_spec(spec)
+    from core.infra.locale import localized_text_ns
+
+    module.__dict__.update(localized_text_ns())
     spec.loader.exec_module(module)
     settings = getattr(module, "settings", None)
     if not isinstance(settings, dict):

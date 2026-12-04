@@ -4,13 +4,19 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from core.infra.locale.constants import FALLBACK_LANG, LANG_UI, PRIMARY_LANGS
+from core.infra.locale.constants import (
+    FALLBACK_LANG,
+    LANG_UI,
+    PRIMARY_LANGS,
+    canonicalize_lang,
+    missing_message_key,
+)
 from core.infra.locale.core import catalog as locale_catalog
 from core.infra.locale.core import prefs as locale_prefs
 
 
 class Locale:
-    """全局文案：userspace 当前语言 → 缺 key 回 `en` → 仍缺返回 key。"""
+    """全局文案：只查当前语言包；缺 key 返回 ``⟪key⟫``（不静默串其它语言）。"""
 
     _cache: Dict[str, Dict[str, str]] = {}
 
@@ -24,9 +30,17 @@ class Locale:
 
     @classmethod
     def set_lang(cls, lang: str) -> str:
+        """用户显式设语言（写入 prefs，覆盖系统探测默认）。"""
         value = locale_prefs.set_lang(lang)
         cls.reload()
         return value
+
+    @classmethod
+    def detect_system_lang(cls) -> Optional[str]:
+        """探测宿主系统语言并映射到产品码；失败返回 None。"""
+        from core.infra.locale.core.system_lang import detect_system_lang
+
+        return detect_system_lang()
 
     @classmethod
     def available_langs(cls) -> List[str]:
@@ -34,7 +48,7 @@ class Locale:
 
     @classmethod
     def ui_lang_codes(cls) -> List[str]:
-        """产品切换器语言码（``PRIMARY_LANGS``；当前仅 en / zh-Hans）。"""
+        """产品切换器语言码（``PRIMARY_LANGS``；当前仅 en / zh_hans）。"""
         return list(PRIMARY_LANGS)
 
     @classmethod
@@ -58,7 +72,7 @@ class Locale:
 
     @classmethod
     def _table(cls, lang: str) -> Dict[str, str]:
-        key = str(lang or "").strip() or FALLBACK_LANG
+        key = canonicalize_lang(lang) or FALLBACK_LANG
         cached = cls._cache.get(key)
         if cached is not None:
             return cached
@@ -68,28 +82,22 @@ class Locale:
 
     @classmethod
     def t(cls, key: str, *, lang: Optional[str] = None) -> str:
-        """解析文案 key；无格式化（v1）。"""
+        """解析文案 key；无格式化（v1）。缺词条 → ``⟪key⟫``。"""
         raw = str(key or "")
         token = raw.strip()
         if not token:
             return raw
-        current = str(lang or "").strip() or cls.get_lang()
+        current = canonicalize_lang(lang) or cls.get_lang()
         table = cls._table(current)
         if token in table:
             return table[token]
-        if current != FALLBACK_LANG:
-            fallback = cls._table(FALLBACK_LANG)
-            if token in fallback:
-                return fallback[token]
-        return token
+        return missing_message_key(token)
 
     @classmethod
     def messages(cls, *, prefix: str = "", lang: Optional[str] = None) -> Dict[str, str]:
-        """已译扁平表；先 en 再叠当前语言。可选 ``prefix`` 过滤（如 ``ui.settings.``）。"""
-        current = str(lang or "").strip() or cls.get_lang()
-        merged = dict(cls._table(FALLBACK_LANG))
-        if current != FALLBACK_LANG:
-            merged.update(cls._table(current))
+        """当前语言已译扁平表（不合并其它语言）。可选 ``prefix`` 过滤。"""
+        current = canonicalize_lang(lang) or cls.get_lang()
+        merged = dict(cls._table(current))
         needle = str(prefix or "").strip()
         if not needle:
             return merged

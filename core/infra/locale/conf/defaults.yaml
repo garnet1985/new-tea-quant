@@ -1,2 +1,3 @@
-# 无 userspace prefs 时的当前语言（缺 key 仍回落到 en）
-default_lang: zh-Hans
+# 无 prefs 且非中文系统时的默认语言（中文系统探测成功则用 zh_hans）
+# 产品兜底是中文；文案缺 key 也回落 zh_hans
+default_lang: zh_hans

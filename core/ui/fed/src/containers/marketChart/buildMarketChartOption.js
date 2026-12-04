@@ -358,7 +358,7 @@ function buildSeriesFromSpec(spec, paneIndexById, candleData, palette) {
 
   if (spec.type === 'candlestick') {
     return {
-      name: name || 'K线',
+      name: name || spec.copy?.seriesKline || 'K线',
       type: 'candlestick',
       xAxisIndex: paneIndex,
       yAxisIndex: paneIndex,
@@ -517,7 +517,10 @@ function buildPriceAxisMinMax(extent, goalPrices, candleData) {
   };
 }
 
-function buildPriceMarkLine({ goalLevels, financeDates, palette }) {
+function buildPriceMarkLine({ goalLevels, financeDates, palette, copy }) {
+  const takeProfit = copy?.takeProfit || '止盈';
+  const stopLoss = copy?.stopLoss || '止损';
+  const finance = copy?.finance || '财报';
   const data = [];
   (Array.isArray(goalLevels) ? goalLevels : []).forEach((row) => {
     const price = Number(row?.price);
@@ -528,7 +531,7 @@ function buildPriceMarkLine({ goalLevels, financeDates, palette }) {
       ? (palette?.profit || MARKET_CANDLE_UP_COLOR)
       : (palette?.loss || MARKET_CANDLE_DOWN_COLOR);
     // 价位是推算的，标签只留档位名（win20% / 止盈），不展示价格
-    const label = String(row?.label || (isTp ? '止盈' : '止损')).trim();
+    const label = String(row?.label || (isTp ? takeProfit : stopLoss)).trim();
     data.push({
       yAxis: price,
       name: label,
@@ -550,7 +553,7 @@ function buildPriceMarkLine({ goalLevels, financeDates, palette }) {
     if (!d) return;
     data.push({
       xAxis: d,
-      name: '财报',
+      name: finance,
       lineStyle: {
         color: 'rgba(206, 147, 216, 0.72)',
         type: 'dashed',
@@ -558,7 +561,7 @@ function buildPriceMarkLine({ goalLevels, financeDates, palette }) {
       },
       label: {
         show: true,
-        formatter: '财报',
+        formatter: finance,
         color: 'rgba(206, 147, 216, 0.95)',
         fontSize: 10,
         position: 'insideEndTop',
@@ -598,6 +601,10 @@ export function buildMarketChartOption(model) {
   const categories = model.categories;
   const panes = model.panes;
   const palette = model.palette || DEFAULT_MARKET_PNL_PALETTE;
+  const copy = model.copy || {};
+  const volumeSeriesName = copy.seriesVolume || '成交量';
+  const ohlcTemplate = copy.ohlcLine
+    || '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}';
   const paneIndexById = new Map(panes.map((pane, index) => [String(pane.id), index]));
 
   const candleSpec = (model.series || []).find((row) => row?.type === 'candlestick');
@@ -609,6 +616,7 @@ export function buildMarketChartOption(model) {
     goalLevels: hoverLevels,
     financeDates,
     palette,
+    copy,
   });
 
   const series = [];
@@ -746,8 +754,11 @@ export function buildMarketChartOption(model) {
           const ohlc = readCandlestickOHLC(p, candleByDate, candleData);
           if (ohlc) {
             lines.push(
-              `开盘 ${fmtNum(ohlc.open)}　收盘 ${fmtNum(ohlc.close)}　`
-              + `最低 ${fmtNum(ohlc.low)}　最高 ${fmtNum(ohlc.high)}`,
+              ohlcTemplate
+                .split('{open}').join(fmtNum(ohlc.open))
+                .split('{close}').join(fmtNum(ohlc.close))
+                .split('{low}').join(fmtNum(ohlc.low))
+                .split('{high}').join(fmtNum(ohlc.high)),
             );
             return;
           }
@@ -777,7 +788,7 @@ export function buildMarketChartOption(model) {
               ? p.value.value
               : p.value;
             if (Number.isFinite(Number(raw))) {
-              const text = p.seriesName === '成交量'
+              const text = p.seriesName === volumeSeriesName
                 ? fmtCompactAxis(raw)
                 : fmtNum(raw, 2);
               lines.push(`${p.seriesName}：${text}`);

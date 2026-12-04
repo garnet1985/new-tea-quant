@@ -71,7 +71,7 @@ class DiscoveryService:
             found.append(
                 DiscoveredRelation(
                     key=key,
-                    display_name=str(normalized["meta"]["display_name"]),
+                    display_name=_resolved_display_name(normalized, key),
                     relative_path=rel,
                     folder=folder,
                     settings=normalized,
@@ -104,6 +104,14 @@ class DiscoveryService:
             return folder.resolve().relative_to(root.resolve()).as_posix()
         except Exception:
             return folder.name
+
+
+def _resolved_display_name(settings: dict, key: str) -> str:
+    from core.infra.locale import resolve_localized
+
+    meta = settings.get("meta") if isinstance(settings, dict) else None
+    raw = meta.get("display_name") if isinstance(meta, dict) else ""
+    return str(resolve_localized(raw) or "").strip() or key
 
 
 __all__ = ["DiscoveryService"]

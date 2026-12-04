@@ -2,7 +2,10 @@ import React from 'react';
 import AppBreadcrumbs from 'ntq-ui/appBreadcrumbs';
 import PageBanner from 'ntq-ui/pageBanner';
 import Loading from 'ui/progress/loading';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.ntq.';
 
 /**
  * 标准页壳：面包屑 + Banner + 正文（可选整页 Loading）。
@@ -26,10 +29,14 @@ function PageLayout({
   children = null,
   className = '',
   loading = false,
-  loadingMessage = '正在加载…',
+  loadingMessage,
   showBreadcrumbs = true,
   showBanner = true,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const resolvedLoading = loadingMessage != null && loadingMessage !== ''
+    ? loadingMessage
+    : t('ui.ntq.page.loading', '正在加载…');
   const rootClass = ['ntq-page', className].filter(Boolean).join(' ');
   const bodyClass = [
     'ntq-page__body',
@@ -51,7 +58,7 @@ function PageLayout({
         ) : null}
         <div className={bodyClass}>
           {loading ? (
-            <Loading variant="page" message={loadingMessage} />
+            <Loading variant="page" message={resolvedLoading} />
           ) : children}
         </div>
       </div>

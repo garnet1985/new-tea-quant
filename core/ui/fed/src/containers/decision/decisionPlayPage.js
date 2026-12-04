@@ -77,6 +77,7 @@ export function DecisionPlaySession({
   render = null,
 } = {}) {
   const { t, tRich } = useLocaleMessages(LOCALE_PREFIX);
+  const { t: tChart } = useLocaleMessages('ui.chart.');
   const [params] = useSearchParams();
   const strategyKey = String(strategyKeyProp || params.get('strategy') || '').trim();
   const readonlyQuery = readonlyProp != null ? Boolean(readonlyProp) : params.get('readonly') === '1';
@@ -397,8 +398,8 @@ export function DecisionPlaySession({
       chart_layers: infoPayload.chartLayers || [],
       markers,
       hoverGoalLevels: fromApi || fromGoals,
-    });
-  }, [infoPayload, clockDate, infoOpp, infoHoldingGoals, infoBuyPrice, t]);
+    }, { t: tChart });
+  }, [infoPayload, clockDate, infoOpp, infoHoldingGoals, infoBuyPrice, t, tChart]);
 
   const infoChartModel = useMemo(
     () => stockKlinePayloadToMarketChartModel({
@@ -406,8 +407,8 @@ export function DecisionPlaySession({
       indicator_series: infoPayload?.indicatorSeries || [],
       chart_layers: infoPayload?.chartLayers || [],
       markers: [],
-    }),
-    [infoPayload],
+    }, { t: tChart }),
+    [infoPayload, tChart],
   );
 
   const infoHasFinanceLayer = useMemo(() => {

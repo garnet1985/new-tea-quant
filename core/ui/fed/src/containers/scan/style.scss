@@ -165,9 +165,15 @@
 
   .scan-cell-actions {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--ui-space-sm);
+    max-width: 100%;
+
+    .ntq-button {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
   }
 
   .scan-cell-actions__loading.ntq-loading {

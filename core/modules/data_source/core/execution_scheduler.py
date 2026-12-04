@@ -168,7 +168,14 @@ class DataSourceExecutionScheduler:
         if not steps:
             self._progress_root = ""
             return
-        Progress.start(root, job="renew", label="更新数据", steps=steps)
+        from core.infra.locale import Locale
+
+        Progress.start(
+            root,
+            job="renew",
+            label=Locale.t("data_source.progress.renew"),
+            steps=steps,
+        )
         self._progress_root = root
 
     def begin_source(self, key: str) -> None:

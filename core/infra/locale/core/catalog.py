@@ -7,14 +7,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Iterable, List
 
-from core.infra.locale.constants import FALLBACK_LANG
+from core.infra.locale.constants import FALLBACK_LANG, canonicalize_lang
 from core.infra.module_manager import ModuleManager
 
 logger = logging.getLogger(__name__)
 
 
 def _iter_lang_files(module_root: Path, lang: str) -> Iterable[Path]:
-    lang_dir = module_root / "locale" / lang
+    lang_dir = module_root / "locale" / canonicalize_lang(lang)
     if not lang_dir.is_dir():
         return []
     return sorted(lang_dir.glob("*.json"))
@@ -43,7 +43,7 @@ def _load_flat_json(path: Path) -> Dict[str, str]:
 
 def load_messages(lang: str) -> Dict[str, str]:
     """合并启用模块的语言包；同 key 后写覆盖并告警。"""
-    target = str(lang or "").strip() or FALLBACK_LANG
+    target = canonicalize_lang(lang) or FALLBACK_LANG
     merged: Dict[str, str] = {}
     for record in ModuleManager.list_modules():
         if record.health != "ok" or not record.enabled:
@@ -72,7 +72,7 @@ def available_langs() -> List[str]:
             continue
         for child in locale_root.iterdir():
             if child.is_dir() and not child.name.startswith("."):
-                found.add(child.name)
+                found.add(canonicalize_lang(child.name))
     langs = sorted(found)
     if FALLBACK_LANG not in langs:
         langs.insert(0, FALLBACK_LANG)

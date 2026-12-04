@@ -19,15 +19,15 @@ def test_get_locale(client, tmp_path, monkeypatch):
         lambda: prefs,
     )
     Locale.reload()
-    Locale.set_lang("zh-Hans")
+    Locale.set_lang("zh_hans")
 
     res = client.get("/api/v1/locale")
     assert res.status_code == 200
     msg = res.get_json()["message"]
-    assert msg["lang"] == "zh-Hans"
+    assert msg["lang"] == "zh_hans"
     codes = [row["code"] for row in msg["available"]]
-    assert codes == ["en", "zh-Hans"]
-    hans = next(row for row in msg["available"] if row["code"] == "zh-Hans")
+    assert codes == ["zh_hans", "en"]
+    hans = next(row for row in msg["available"] if row["code"] == "zh_hans")
     assert hans["flag"] == "cn"
     en = next(row for row in msg["available"] if row["code"] == "en")
     assert en["flag"] == "gb"
@@ -60,12 +60,12 @@ def test_get_locale_messages_prefix(client, tmp_path, monkeypatch):
         lambda: prefs,
     )
     Locale.reload()
-    Locale.set_lang("zh-Hans")
+    Locale.set_lang("zh_hans")
 
     res = client.get("/api/v1/locale/messages?prefix=ui.settings.")
     assert res.status_code == 200
     msg = res.get_json()["message"]
-    assert msg["lang"] == "zh-Hans"
+    assert msg["lang"] == "zh_hans"
     assert msg["prefix"] == "ui.settings."
     messages = msg["messages"]
     assert messages["ui.settings.nav.system"] == "安装与维护"

@@ -3,7 +3,7 @@ package: system
 group: system
 version: 0.6.0
 min_core_version: 0.6.0
-description: 模块发现与清单：扫描 module_info、custom enable/disable、供 BFF catalog 使用。
+description: 模块发现与清单：扫描 module_info、依赖读模型、custom enable 闸门、供 BFF catalog 使用。
 display_title: 模块清单与开关 - Module Manager
 dependencies:
 - infra.project_context
@@ -11,4 +11,6 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
+  - disable 预览 + cascade 连带关闭（逆拓扑）；BFF disable-preview / cascade
+  - 依赖读模型：解析 dependencies、dependents、enable 时 unmet 闸门
   - 新建：core/userspace 扫描、catalog、仅 custom 可改 enabled

@@ -46,6 +46,8 @@
   "bff.platform.modules.enabled_required": "enabled is required",
   "bff.platform.modules.not_found": "Module not found",
   "bff.platform.modules.not_custom": "Only custom modules can be toggled",
+  "bff.platform.modules.cascade_required": "Disabling will break dependents; confirm to cascade-disable them",
+  "bff.platform.modules.dependencies_unmet": "Dependencies are not met; cannot enable",
   "bff.platform.modules.unknown_slot": "Unknown slot",
   "bff.platform.modules.section_required": "settings_content requires section",
   "bff.platform.modules.conf_not_exposed": "This module has no exposed conf",

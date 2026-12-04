@@ -46,6 +46,8 @@
   "bff.platform.modules.enabled_required": "需要 enabled 字段",
   "bff.platform.modules.not_found": "模块不存在",
   "bff.platform.modules.not_custom": "仅 custom 模块可开关",
+  "bff.platform.modules.cascade_required": "关闭将导致下游模块不可用，请确认后连带关闭",
+  "bff.platform.modules.dependencies_unmet": "依赖未满足，无法启用",
   "bff.platform.modules.unknown_slot": "未知槽位",
   "bff.platform.modules.section_required": "settings_content 需要 section",
   "bff.platform.modules.conf_not_exposed": "该模块无可暴露 conf",

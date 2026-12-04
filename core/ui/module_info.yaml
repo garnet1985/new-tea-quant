@@ -10,6 +10,7 @@ dependencies:
 changelog:
 - version: 0.6.0
   changes:
+  - 设置页「模块」：catalog 列表、custom 开关、cascade 确认
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 补 NumberField；模块 UI 协议薄解析器（moduleProtocol）
   - 设置页挂 settings_nav / settings_content 槽（demo 回退）

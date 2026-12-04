@@ -9,6 +9,7 @@ import yaml
 
 from core.infra.module_manager.constants import ENABLED_STATE_FILENAME
 from core.infra.module_manager.contracts import ModuleRecord
+from core.infra.module_manager.core.deps import index_by_name, parse_dependencies
 from core.infra.project_context import ProjectContext
 
 
@@ -102,6 +103,7 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
             enabled = bool(enabled_map.get(name, True))
         else:
             enabled = True
+        deps = parse_dependencies(data.get("dependencies"))
         record = ModuleRecord(
             name=name,
             package=package,
@@ -116,6 +118,7 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
             health="ok",
             hooks_declared=bool(data.get("hooks")),
             has_conf=(root / "conf" / "defaults.yaml").is_file(),
+            dependencies=deps,
         )
         # core 与 custom 撞名：保留先扫到的 core，custom 标 error
         existing = by_name.get(name)
@@ -134,9 +137,42 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
                 health="error",
                 health_detail="name_collision_with_core",
                 error="name_collision_with_core",
+                dependencies=deps,
             )
             continue
         by_name[name] = record
+
+    # 禁止 core|system → custom：声明方标 warning（不阻断扫描）
+    indexed = index_by_name(list(by_name.values()))
+    for name, rec in list(by_name.items()):
+        if rec.package not in {"core", "system"} or rec.health != "ok":
+            continue
+        bad = [
+            d.name
+            for d in rec.dependencies
+            if (indexed.get(d.name) is not None and indexed[d.name].package == "custom")
+        ]
+        if not bad:
+            continue
+        by_name[name] = ModuleRecord(
+            name=rec.name,
+            package=rec.package,
+            group=rec.group,
+            version=rec.version,
+            min_core_version=rec.min_core_version,
+            description=rec.description,
+            display_title=rec.display_title,
+            root=rec.root,
+            enabled=rec.enabled,
+            can_disable=rec.can_disable,
+            health="warning",
+            health_detail=f"forbidden_dep_on_custom:{','.join(bad)}",
+            hooks_declared=rec.hooks_declared,
+            has_conf=rec.has_conf,
+            error=rec.error,
+            dependencies=rec.dependencies,
+        )
+
     return sorted(by_name.values(), key=lambda r: (r.package, r.name))
 
 

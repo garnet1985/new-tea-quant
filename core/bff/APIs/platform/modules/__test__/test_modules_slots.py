@@ -78,6 +78,16 @@ def test_enabled_rejects_system(client):
     assert res.get_json()["message"]["code"] == "module_not_custom"
 
 
+def test_disable_preview_system_module(client):
+    res = client.get("/api/v1/modules/infra.ai/disable-preview")
+    assert res.status_code == 200
+    msg = res.get_json()["message"]
+    assert msg["module"] == "infra.ai"
+    assert msg["will_disable"] == ["infra.ai"]
+    assert msg["cascade"] == []
+    assert msg["requires_confirm"] is False
+
+
 def test_settings_content_feedback_has_no_internal_tunables(client):
     res = client.get("/api/v1/modules/slots/settings_content?section=feedback")
     assert res.status_code == 200

@@ -20,6 +20,7 @@ import {
   SettingsFeedbackAndTracePanel,
   SettingsMembershipPanel,
   SettingsModuleSlotPanel,
+  SettingsModulesPanel,
   SettingsSystemPanel,
 } from './settingsPanels';
 import {
@@ -42,6 +43,7 @@ const SETTINGS_TABS = [
   { id: 'data', labelKey: `${SETTINGS_NAV_PREFIX}data`, label: '数据范围', path: 'data' },
   { id: 'cache', labelKey: `${SETTINGS_NAV_PREFIX}cache`, label: '缓存管理', path: 'cache' },
   { id: 'feedback', labelKey: `${SETTINGS_NAV_PREFIX}feedback`, label: '反馈与统计', path: 'feedback' },
+  { id: 'modules', labelKey: `${SETTINGS_NAV_PREFIX}modules`, label: '模块', path: 'modules' },
 ];
 
 const OFFICIAL_SETTINGS_PATHS = new Set(SETTINGS_TABS.map((tab) => tab.path));
@@ -315,6 +317,7 @@ function SettingsPage() {
             <Route path="agent" element={<SettingsAgentPanel />} />
             <Route path="cache" element={<SettingsCachePanel />} />
             <Route path="feedback" element={<SettingsFeedbackAndTracePanel />} />
+            <Route path="modules" element={<SettingsModulesPanel />} />
             <Route path="trace" element={<Navigate to="/settings/feedback" replace />} />
             {protocolNav.map((item) => (
               <Route

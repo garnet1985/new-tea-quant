@@ -47,13 +47,31 @@ def catalog_payload() -> Dict[str, Any]:
     }
 
 
-def set_enabled_payload(module_name: str, enabled: bool) -> Dict[str, Any]:
-    record = ModuleManager.set_enabled(module_name, enabled)
+def preview_disable_payload(module_name: str) -> Dict[str, Any]:
+    preview = ModuleManager.preview_disable(module_name)
+    if preview is None:
+        raise ValueError("module_not_found")
+    return {"api_version": 1, **preview.to_dict()}
+
+
+def set_enabled_payload(
+    module_name: str,
+    enabled: bool,
+    *,
+    cascade: bool = False,
+) -> Dict[str, Any]:
+    preview = None
+    if not enabled:
+        preview = ModuleManager.preview_disable(module_name)
+    record = ModuleManager.set_enabled(module_name, enabled, cascade=cascade)
     # 启用/禁用会改变 catalog.load_messages 的合并范围；清 Locale 缓存以免旧文案残留
     from core.infra.locale import Locale
 
     Locale.reload()
-    return {
+    body: Dict[str, Any] = {
         "api_version": 1,
         "module": record.to_catalog_dict(),
     }
+    if not enabled and preview is not None and cascade:
+        body["disabled"] = list(preview.will_disable)
+    return body

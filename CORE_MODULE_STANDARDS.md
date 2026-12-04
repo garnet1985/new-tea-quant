@@ -1,8 +1,8 @@
 # NTQ Core Module Standards - 核心模块创建与维护准则
 
-**版本：** 1.3.0  
-**最后更新：** 2026-03-12  
-**适用范围：** `core/modules/*`、`core/infra/*`、以及其它按本标准收口的主模块；`userspace/modules/*`（`package: custom`）的 `module_info` / `locale` / `conf` 约定对齐本文件指标 4 与目录约定。扩展机制见 [`docs/backlog/user_extensibility/DESIGN.md`](docs/backlog/user_extensibility/DESIGN.md)。
+**版本：** 1.3.1  
+**最后更新：** 2026-12-04  
+**适用范围：** `core/modules/*`、`core/infra/*`、以及其它按本标准收口的主模块；`userspace/modules/*`（`package: custom`）的 `module_info` / `locale` / `conf` / 位置×package 约定对齐本文件指标 4 与目录约定。扩展机制见 [`docs/backlog/user_extensibility/DESIGN.md`](docs/backlog/user_extensibility/DESIGN.md)。
 
 > **本文：** 核心模块的创建、维护、测试结构、版本、Facade / 导出等**模块规则**。  
 > **文档格式 / 清单 / 位置 / 章节：** 以 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) 为准（文档 SSOT）。  
@@ -319,8 +319,23 @@
 | `system` | 系统骨架（infra / bff / ui / tables 等）；与 core 同为**归属标签**，开关规则相同 | 否 |
 | `custom` | 用户可关模块（`userspace/modules/…`） | 是 |
 
-Python import 路径由目录约定推导（如 `core/modules/x` → `core.modules.x`；`userspace/modules/x` → `userspace.modules.x`），**不要**再写进 `package`。  
-**位置 × package：** 声明必须与路径一致——`userspace/modules/**` 仅 `custom`；`core/modules/**` 仅 `core`；其它 `core/**` 仅 `system`。不一致时 Manager 标 `package_location_mismatch`（不可启用）。
+Python import 路径由目录约定推导（如 `core/modules/x` → `core.modules.x`；`userspace/modules/x` → `userspace.modules.x`），**不要**再写进 `package`。
+
+**位置 × package（双重校验，Manager + `devcli p`）：**
+
+| 物理根 | 期望 `package` |
+|--------|----------------|
+| `userspace/modules/**` | `custom` |
+| `core/modules/**` | `core` |
+| 其它 `core/**`（infra / bff / ui / tables …） | `system` |
+
+声明与上表不一致 → `health=error`（`package_location_mismatch`），不可启用。**禁止**只改 yaml 自称 `custom` 却把代码放进 `core/`。
+
+**custom 交付与默认启用：**
+
+- 官方可关包（如 `modules.ntq_external`）放在 `userspace/modules/`，经 `devcli.py pu` 打进 `userspace.zip` 随安装下发（live `userspace/` 默认不入 git）。
+- 未写入 `module_enabled.yaml` 时 **默认启用**；安装包 **不得**打进开发机的 `module_enabled.yaml`（`pu` sanitize 会剔除）。
+- `core` / `system` **禁止**在 `dependencies` 里硬依赖 custom；允许运行时软 `import` + gate / 失败降级（官网层样板：`ntq_external`）。
 
 **版本字段语义：**
 
@@ -351,6 +366,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | `constants/` | 模块**内部**常量（固定值，非用户 prefs）；实现细节，生产代码不深导入他模块的 `constants/` |
 | `const.py` | 模块根；**对外**常量 / 枚举 SSOT（跨模块只经此处或 Facade）。**禁止**与 `constants/` 同名并存为 `const/`（Python 包会盖住 `const.py`） |
 | `LICENSE` | 模块根许可证文件（**不是** `module_info` 字段）。标准许可：短名 + 公网 URL；自拟许可：写全文；与仓库相同的 NTQ 许可：指向仓库根 `LICENSE` 即可 |
+| `userspace/modules/<dir>/` | **仅** `package: custom` 的模块根；与 typed 扩展（`userspace/strategies` / `extensions/…`）分开 |
 
 ---
 
@@ -703,11 +719,12 @@ else:
 | ✅ API 有测试覆盖 | 硬性指标 | `__test__/test_api.py` 覆盖 `API.md`；用例见 TEST_CASES.md |
 | ✅ 从模板 copy | 硬性指标 | 整棵 copy [`docs/doc_templates/module/`](docs/doc_templates/module/)；章节见文档规范 |
 | ✅ module_info.yaml 属性完整 | 硬性指标 | 所有必需属性存在 |
+| ✅ 位置 × package 一致 | 硬性指标 | 路径与声明匹配；custom 只在 `userspace/modules/` |
 | ✅ Facade + contracts | 硬性指标 | `__init__.py` 导出 Facade；契约在 `contracts.py` |
 | ✅ 收紧核心模块 | 理念 | Facade 模式，单一入口点 |
 | ✅ 术语统一 | 理念 | 遵循 glossary.yaml |
 | ✅ 版本管理 | 理念 | 语义化版本，changelog 记录 |
-| ✅ 依赖管理 | 理念 | 明确依赖关系 |
+| ✅ 依赖管理 | 理念 | 明确依赖；无 core\|system→custom 硬依赖 |
 
 ---
 

@@ -1,8 +1,8 @@
 # 模块文档规范
 
-**版本：** 1.7.0  
-**最后更新：** 2026-11-19  
-**适用范围：** `core/modules/*`、`core/infra/*`（及其他按 core 模块标准收口的主模块）的**文档**
+**版本：** 1.7.1  
+**最后更新：** 2026-12-04  
+**适用范围：** `core/modules/*`、`core/infra/*`（及其他按 core 模块标准收口的主模块）的**文档**；`userspace/modules/*`（custom）文档文首 / `API.md` 约定相同（版本跟模块自身 semver）
 
 > **文档 SSOT：** 模块文档的格式、清单、位置与维护规则以**本文**为准。  
 > **模块规则（代码 / 测试结构 / 版本 / Facade 等）：** [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md)  

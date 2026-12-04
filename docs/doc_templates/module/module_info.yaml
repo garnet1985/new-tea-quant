@@ -1,10 +1,10 @@
 # 模块元数据（SSOT：本文件；字段语义见 CORE_MODULE_STANDARDS 指标 4）
 # 专题背景：docs/backlog/user_extensibility/DESIGN.md
 #
-# package:
-#   core     — 产品核心业务（不可 disable）
-#   system   — 系统骨架 infra/bff/ui/tables 等（不可 disable；与 core 同为归属标签）
-#   custom   — 用户/可关模块（userspace/modules/…）
+# package:（须与物理路径一致；不是 Python import 路径）
+#   core     — 产品核心业务（不可 disable）；仅 core/modules/**
+#   system   — 系统骨架 infra/bff/ui/tables 等（不可 disable）；其它 core/**
+#   custom   — 用户/可关模块；仅 userspace/modules/**（官方包随 userspace.zip / devcli pu）
 #
 # version / min_core_version:
 #   core|system — 二者均 = 当前发行 core 版本（无 range 符号）；全库 core|system 须彼此一致

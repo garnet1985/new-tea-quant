@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import List
 
 from core.infra.cmd_layout import CmdLayout
+from core.infra.module_manager.constants import ENABLED_STATE_FILENAME
 from core.infra.setup.core.shared.env import NewTeaQuantSetup
 from core.infra.setup.core.shared.install_runtime import REPO_ROOT
 
@@ -213,6 +214,12 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             if p.is_file() and p.suffix.lower() == ".json":
                 p.unlink()
                 notes.append(f"删除偏好 {p.relative_to(tree)}")
+
+    # custom 默认启用：勿把开发机 module_enabled（可能关了 ntq_external）打进安装包
+    enabled_state = config_dir / ENABLED_STATE_FILENAME if config_dir.is_dir() else None
+    if enabled_state is not None and enabled_state.is_file():
+        enabled_state.unlink()
+        notes.append(f"删除 {enabled_state.relative_to(tree)}")
 
     ds_config = tree / "extensions" / "data_source" / "config.py"
     if ds_config.is_file():

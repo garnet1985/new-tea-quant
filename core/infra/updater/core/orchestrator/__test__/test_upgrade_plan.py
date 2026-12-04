@@ -161,6 +161,53 @@ def test_settings_non_literal_skipped_not_fatal(tmp_path: Path):
     assert ns["settings"]["keep"] == 2
 
 
+def test_settings_with_loc_can_rename(tmp_path: Path):
+    """含 loc() 的 settings 可自动 rename/delete，且 loc 调用保留。"""
+    up = _load()
+    strat = tmp_path / "userspace" / "strategies" / "demo"
+    strat.mkdir(parents=True)
+    settings = strat / "settings.py"
+    settings.write_text(
+        "from core.infra.locale import loc\n"
+        "\n"
+        "settings = {\n"
+        "    'meta': {\n"
+        "        'display_name': loc(zh_hans='中', en='EN', default='zh_hans'),\n"
+        "        'old_key': loc(zh_hans='旧', en='Old', default='zh_hans'),\n"
+        "    },\n"
+        "    'fees': {'commission': 0.1},\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    up._rewrite_settings_files(
+        tmp_path,
+        globs=["userspace/strategies/**/settings.py"],
+        mutator=lambda d: up._dict_move(
+            d, "meta.old_key", "meta.new_key", delete_src=True
+        ),
+    )
+    up._rewrite_settings_files(
+        tmp_path,
+        globs=["userspace/strategies/**/settings.py"],
+        mutator=lambda d: up._dict_delete(d, "fees"),
+    )
+    text = settings.read_text(encoding="utf-8")
+    assert "from core.infra.locale import loc" in text
+    assert "old_key" not in text
+    assert "new_key" in text
+    assert "loc(" in text
+    assert "fees" not in text
+    ns: dict = {}
+    exec(text, ns, ns)
+    from core.infra.locale.localized_text import LocalizedText
+
+    assert isinstance(ns["settings"]["meta"]["display_name"], LocalizedText)
+    assert isinstance(ns["settings"]["meta"]["new_key"], LocalizedText)
+    assert "old_key" not in ns["settings"]["meta"]
+    assert "fees" not in ns["settings"]
+
+
 def test_slow_op_id_scoped_by_new_version():
     up = _load()
     op = up.PlanOp("renew_data_key", {"op": "renew_data_key", "data_key": "kline"})

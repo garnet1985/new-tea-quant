@@ -49,6 +49,10 @@ def catalog_payload() -> Dict[str, Any]:
 
 def set_enabled_payload(module_name: str, enabled: bool) -> Dict[str, Any]:
     record = ModuleManager.set_enabled(module_name, enabled)
+    # 启用/禁用会改变 catalog.load_messages 的合并范围；清 Locale 缓存以免旧文案残留
+    from core.infra.locale import Locale
+
+    Locale.reload()
     return {
         "api_version": 1,
         "module": record.to_catalog_dict(),

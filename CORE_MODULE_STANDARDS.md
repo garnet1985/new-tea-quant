@@ -293,12 +293,12 @@
 | 属性名 | 类型 | 说明 | 检查方式 |
 |--------|------|------|---------|
 | `name` | string | 模块名称：`modules.x` / `infra.x` / `ui` / `bff` / `tables` 等 | 与目录一致 |
-| `package` | string | 归属 / 开关策略：`core` \| `system` \| `custom`（**不是** Python 包路径） | 枚举校验；仅 `custom` 可被用户 disable |
-| `group` | string | 展示分组，**仅一个**；UI 同名归同一 section。`package: core\|system` 时 **`group` 必须等于 `package`**；仅 `custom` 可用自由标签 | `core`/`system` 与 package 一致；`custom` 非空字符串 |
+| `package` | string | 开关策略：`core` \| `custom`（**不是** Python 包路径；**不是** UI 分区） | 枚举校验；仅 `custom` 可被用户 disable |
+| `group` | string | 展示分组，**仅一个**；UI 同名归同一 section。自由标签（约定：`core` / `system` / `official` 等） | 非空字符串 |
 | `version` | string | `MAJOR.MINOR.PATCH`（见下方「版本字段语义」） | 格式正确 |
 | `min_core_version` | string | 最低兼容 core；**单一版本号**，禁止 `>=` / `>` 等 range 符号（取代 `compatible_core_versions`） | 格式正确；语义见下 |
 | `description` | string | 模块描述 | 属性存在 |
-| `dependencies` | list | 依赖列表；无则 `[]`。元素为 **字符串 `name`**（目标为 core/system）或 **`{name, min_version}`**（目标为 custom 时 **必须** 带 `min_version`） | 禁止 `core`/`system` → `custom`；custom→custom 校验 min_version |
+| `dependencies` | list | 依赖列表；无则 `[]`。元素为 **字符串 `name`**（目标为 core）或 **`{name, min_version}`**（目标为 custom 时 **必须** 带 `min_version`） | 禁止 `core` → `custom`；custom→custom 校验 min_version |
 | `changelog` | list | 本版变更；**无改动则为 `[]`** | 见 changelog 规则 |
 
 **可选属性：**
@@ -315,10 +315,10 @@
 
 | 值 | 含义 | 用户可否 disable |
 |----|------|------------------|
-| `core` | 产品核心业务 | 否 |
-| `system` | 系统骨架（infra / bff / ui / tables 等）；与 core 同为**归属标签**，开关规则相同 | 否 |
+| `core` | 发行内置、不可关（含 `core/modules`、infra、bff、ui、tables） | 否 |
 | `custom` | 用户可关模块（`userspace/modules/…`） | 是 |
 
+UI 分区用 **`group`**（如 `core` / `system`），不要再发明第二套 package 名。  
 Python import 路径由目录约定推导（如 `core/modules/x` → `core.modules.x`；`userspace/modules/x` → `userspace.modules.x`），**不要**再写进 `package`。
 
 **位置 × package（双重校验，Manager + `devcli p`）：**
@@ -326,8 +326,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | 物理根 | 期望 `package` |
 |--------|----------------|
 | `userspace/modules/**` | `custom` |
-| `core/modules/**` | `core` |
-| 其它 `core/**`（infra / bff / ui / tables …） | `system` |
+| 正式 `core/**` 模块根 | `core` |
 
 声明与上表不一致 → `health=error`（`package_location_mismatch`），不可启用。**禁止**只改 yaml 自称 `custom` 却把代码放进 `core/`。
 
@@ -335,16 +334,18 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 
 - 官方可关包（如 `modules.ntq_external`）放在 `userspace/modules/`，经 `devcli.py pu` 打进 `userspace.zip` 随安装下发（live `userspace/` 默认不入 git）。
 - 未写入 `module_enabled.yaml` 时 **默认启用**；安装包 **不得**打进开发机的 `module_enabled.yaml`（`pu` sanitize 会剔除）。
-- `core` / `system` **禁止**在 `dependencies` 里硬依赖 custom；允许运行时软 `import` + gate / 失败降级（官网层样板：`ntq_external`）。
+- `package: core` **禁止**在 `dependencies` 里硬依赖 custom；允许运行时软 `import` + gate / 失败降级（官网层样板：`ntq_external`）。
+- **`typed.*` 不可作依赖目标**（Manager 对 typed 的 unmet/cascade 旁路）；域扩展仍走各 typed 路径 + [`EXTENSION_POINTS.md`](docs/backlog/user_extensibility/EXTENSION_POINTS.md)。
+- **启动装配：** 启用的 custom 由 `ModuleManager.activate_custom()` 按拓扑 `import`；包根可导出 `activate()`（可选）。失败不阻断进程。
 
 **版本字段语义：**
 
-| | `package: core` \| `system` | `package: custom` |
-|--|------------------------------|-------------------|
+| | `package: core` | `package: custom` |
+|--|------------------|-------------------|
 | `version` | = **当前发行 core 版本** | 模块自身版本 |
 | `min_core_version` | = **当前发行 core 版本**（与 `version` 相同） | 最低兼容 core（可与 `version` 不同） |
 
-- 全库所有 `core`/`system` 模块的 `version`（及 `min_core_version`）**必须彼此一致**；该一致值即发行 core 版本（`devcli.py p` 目标校验；存量迁移前可能未齐）。
+- 全库所有 `package: core` 模块的 `version`（及 `min_core_version`）**必须彼此一致**；该一致值即发行 core 版本（`devcli.py p` 目标校验；存量迁移前可能未齐）。
 - **changelog：** 本模块在本 `version` 有改动才追加条目；无改动保持 `[]`。有条目时，条目的 `version` 须等于顶层 `version`。格式：新 → 旧；每条含 `version` + `changes`（字符串列表）。**用中文、一句话简述即可**，不写实现细节。
 - **文档文首（core/system）：** 与 info `version` 一致。custom：文首跟模块自身 `version`；「最低支持核心版本」跟 `min_core_version`。细则见 [模块文档规范](docs/module-doc-standard.md)。
 
@@ -505,10 +506,10 @@ settings["performance"] = {"max_workers": 8}
 > 版本号形态仍为 `MAJOR.MINOR.PATCH`。按 `package` 分流（见指标 4）。  
 > 下列约定与经典「每模块独立漂 semver」不完全相同：请以本表为准。
 
-**`package: core` \| `system`（跟发行钉死）：**
+**`package: core`（跟发行钉死）：**
 
 - `version` 与 `min_core_version` **始终等于当前发行 core 版本**（全库一致）。
-- core 发版升号时：批量对齐各 core/system 模块的 info + 文档文首；**仅本版有改动的模块**往 `changelog` 追加一条；无改动模块 `changelog` 保持 `[]`（或清空旧活跃条目并归档）。
+- core 发版升号时：批量对齐各 core 模块的 info + 文档文首；**仅本版有改动的模块**往 `changelog` 追加一条；无改动模块 `changelog` 保持 `[]`（或清空旧活跃条目并归档）。
 - 根目录 `CHANGELOG.md` 仍描述 **core / 产品**发行说明；与模块 info 的「一致 version 值」对齐，但不替代 `module_info` 字段 SSOT。
 
 **`package: custom`（自身 semver）：**

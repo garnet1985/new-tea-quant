@@ -1,13 +1,16 @@
 name: infra.db
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 数据库模块：解析用户数据表声明，提供数据库操作接口，对多数据库进行统一管理。
 display_title: 数据库的驱动与操作 - DB 模块
 dependencies:
 - infra.project_context
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

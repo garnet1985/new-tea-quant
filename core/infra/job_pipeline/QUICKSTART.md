@@ -1,8 +1,8 @@
 # Job Pipeline — 快速开始
 
-**模块：** `infra.job_pipeline` · **版本：** `0.6.0`
+**模块：** `infra.job_pipeline` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 只读、入队、互斥与协作取消均已可用。设计见 [docs/DECISIONS.md](./docs/DECISIONS.md)；完整契约见 [API.md](./API.md)。
 

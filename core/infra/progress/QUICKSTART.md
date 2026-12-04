@@ -1,8 +1,8 @@
 # Progress — 快速开始
 
-**模块：** `infra.progress` · **版本：** `0.6.0`
+**模块：** `infra.progress` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 ```python
 from core.infra.progress import Progress

@@ -33,7 +33,7 @@
 | P2 | **`type` 封闭**：UI 节点的 `type` 必须在 FED 渲染白名单内；未知 → BFF 过滤并记日志，FED 永不收到。 |
 | P3 | **写操作收敛**：状态变更只走 `enabled` / `conf` / `actions`；无「执行任意 Python」。 |
 | P4 | **身份来自 Manager**：`module` = `module_info.name`；不以目录猜测。 |
-| P5 | **package 决定开关权**：仅 `custom` 可改 `enabled`；core/system 只读。 |
+| P5 | **package 决定开关权**：仅 `custom` 可改 `enabled`；`core` 只读。 |
 | P6 | **api_version**：响应带协议版本；破坏性变更升版，FED 可拒不识别版本。 |
 | P7 | **展示合一**：怎么画 + 画什么 **合成一个 UI 节点**（`type` + 同级展示字段）；接线信息放 `meta` / 条目顶栏，不拆第二套 content 对象。 |
 
@@ -127,12 +127,12 @@
 
 | 字段 | 含义 |
 |------|------|
-| `enabled` | Manager 视角；core/system 恒 true |
+| `enabled` | Manager 视角；`package: core` 恒 true |
 | `can_disable` | `package == custom` |
 | `health` | `ok` \| `degraded` \| `error` \| `missing` |
 | `display_title` / `description` | BFF 出站：`Locale.t("{name}.module_title")` / `"{name}.module_description"`；缺词条回落 `module_info` 原文 |
 | `settings_href` | 可选；已暴露到设置 UI 时的入口（`/settings/…` 或带 `#锚点`）；FED 齿轮仅在有此字段时显示 |
-| `group` | core/system 已与 package 对齐；custom 自由标签 → FED section |
+| `group` | UI 自由标签 → FED section |
 
 `PUT .../enabled` body：`{ "enabled": true }`  
 非 custom → `403` + `module_not_custom`。依赖不满足 → `409` + `dependency_unmet`（细节随 Manager）。
@@ -271,8 +271,9 @@
 - `order` 小在前；同 order 按 `module` 名稳定排序。
 - `id` 全局唯一（建议 `module` + 局部后缀）。
 - **`ui` 可嵌套**：容器型 `type`（如 `section`）用 `children[]`，子节点同样是「`type` + 展示字段」合一。
-- **贡献来源：** 模块侧协议接口 → BFF/Manager 收集；不是 FED 扫目录。
-- 交互接线（`action_id`、`conf_bind`）进 **`meta`**；v1：**动作 id 放 `meta.action_id`**。
+- **贡献来源（已落地）：** 启用且健康的模块根下 **`ui/settings_slots.yaml`**（声明式 DTO）→ BFF 聚合；不是 FED 扫目录。可选再挂显式 Python 贡献者（动态值）。模板见 [`docs/doc_templates/module/ui/settings_slots.yaml`](../../doc_templates/module/ui/settings_slots.yaml)。
+- 与官方设置 tab **同 `section`** 的 nav 项 → BFF **跳过**（FED 也会滤官方 path）。
+- 交互接线（`action_id`、`conf_bind`）进 **`meta`**；v1：**动作 id 放 `meta.action_id`**。`conf_bind: true` 时 BFF 用合并 conf 填 input 的 `value`（模块须已登记 conf 暴露键）。
 
 ### 6.4 `type` 白名单（v1，对齐现有组件库）
 
@@ -413,7 +414,7 @@ FED
 | **P3** | actions ↔ job_pipeline（若需要） | 长任务可跟进度 |
 | **其后** | 更多 slot type；typed `is_enabled` 收敛 | BOUNDARY 验收条 |
 
-**状态：** Module Manager（含依赖/cascade/装配序、位置×package 双重校验）+ Locale + modules UI + ntq 在 `userspace/modules/`（`package:custom`，随 zip）已落地；catalog/enabled/slots 出站 `t()` 已接。
+**状态：** Module Manager（含依赖/cascade/装配序、位置×package、`activate_custom`）+ Locale + modules UI + ntq（`userspace/modules/`，随 zip）已落地；槽位声明式发现（`ui/settings_slots.yaml`）已接；catalog/enabled/slots 出站 `t()` 已接。
 
 ---
 

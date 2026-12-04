@@ -1,8 +1,8 @@
 # ModuleManager API
 
-**模块：** `infra.module_manager` · **版本：** `0.6.0`
+**模块：** `infra.module_manager` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 ## 入口
 
@@ -20,6 +20,7 @@
 | `is_enabled(name)` | 是否启用 |
 | `is_available(name)` | 启用且健康 |
 | `activation_order(...)` | 装配序：正向拓扑（依赖在前） |
+| `activate_custom()` | 按 `list_active` 装配启用的 custom：`import` + 可选 `activate()`；失败不抛 |
 | `dependencies_of(name)` | 直接依赖 `DependencySpec` 列表 |
 | `dependents_of(name, enabled_only=False)` | 直接下游模块名 |
 | `unmet_dependencies(name)` | 启用前检查；空 = 可 enable |
@@ -45,13 +46,26 @@
 | 位置 | 期望 package |
 |------|----------------|
 | `userspace/modules/**` | `custom` |
-| `core/modules/**` | `core` |
-| 其它 `core/**` | `system` |
+| 正式 `core/**` 模块根 | `core` |
 
-## 装配序
+扫描只覆盖正式模块根（`core/modules/*`、`core/infra/*`、ui/bff/tables + `userspace/modules`），**不含** `init_userspace/assets` 等打包树。
+
+## 装配序 / 启动装配
 
 `activation_order(enabled_only=True, healthy_only=True)` → 模块名列表，**依赖在前**。  
 `list_active()` 同过滤条件并返回 `ModuleRecord`。Locale 文案合并已按此顺序。
+
+`activate_custom()`（BFF / 用户 CLI 启动时调用）：
+
+- 仅 `package: custom` 且启用、健康的**代码**模块（跳过 typed）
+- 从 `root` 映射 `userspace.modules…` → `importlib.import_module`
+- 若包根有可调用 `activate`，则调用；否则只 import
+- 单模块失败记日志并继续；同进程不重复装配
+- **不是**全局 hook 总线；域 hooks（Strategy / Tag / …）仍见扩展点清单
+
+## typed 依赖
+
+`typed.*` **不可**作为 `module_info.dependencies` 目标；其 `unmet_dependencies` / cascade 在 Manager 侧恒空旁路。开关只投影原存储。
 
 ## `set_enabled` / 预览
 
@@ -68,7 +82,7 @@
 | `ValueError` | 含义 |
 |--------------|------|
 | `module_not_found` | 无此模块 |
-| `module_not_custom` | core/system 不可改 |
+| `module_not_custom` | `package: core` 不可改 |
 | `dependencies_unmet:name:reason,…` | 无法 enable |
 | `cascade_required:a,b,…` | 须确认连带关闭 |
 

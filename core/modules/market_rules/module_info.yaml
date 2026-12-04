@@ -1,13 +1,16 @@
 name: modules.market_rules
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 市场交易规则：JSON 配置 + 进程挂载；涨跌停/手数/卖出限制/费用元数据等，供 strategy 询问。
 display_title: 按市场挂载交易规则 - Market Rules 模块
 dependencies:
 - infra.project_context
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

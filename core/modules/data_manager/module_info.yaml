@@ -1,8 +1,8 @@
 name: modules.data_manager
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 数据管理模块：提供统一的数据访问门面，支持对不同数据源的访问和查询。
 display_title: 统一的数据分发层 - Data Manager 模块
 dependencies:
@@ -13,6 +13,9 @@ dependencies:
 - infra.cmd_layout
 - modules.market_rules
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

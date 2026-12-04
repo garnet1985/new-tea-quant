@@ -1,8 +1,8 @@
 # Market Rules 快速开始
 
-**模块：** `modules.market_rules` · **版本：** `0.6.0`
+**模块：** `modules.market_rules` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 ```python
 from core.modules.market_rules import MarketRules

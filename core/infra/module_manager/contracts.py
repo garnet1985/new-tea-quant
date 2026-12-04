@@ -12,7 +12,7 @@ class DependencySpec:
     """module_info.dependencies 的一条边。"""
 
     name: str
-    min_version: Optional[str] = None  # custom→custom 必填；→core/system 为 None
+    min_version: Optional[str] = None  # custom→custom 必填；→core 为 None
 
     def to_dict(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {"name": self.name}

@@ -402,7 +402,7 @@ export function SettingsModulesPanel() {
 
   const coreModules = useMemo(
     () => sortPackageModules(
-      packageModules.filter((m) => m.package === 'core' || m.package === 'system'),
+      packageModules.filter((m) => m.package === 'core'),
       { core: 0, system: 1 },
     ),
     [packageModules],

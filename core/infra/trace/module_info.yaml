@@ -1,14 +1,17 @@
 name: infra.trace
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 使用追踪模块：追踪一些重要事件的模块，用于改善用户体验，统计分析错误的模块。
 display_title: 追踪事件 - Trace 模块
 dependencies:
 - infra.project_context
 - infra.machine_capacity
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - Trace 可调 tunables 迁入 conf/defaults.yaml；覆盖键常量化至 const（不进设置页）

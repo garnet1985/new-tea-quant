@@ -17,7 +17,7 @@
 
 | 层 | 含义 | 可否 disable |
 |----|------|----------------|
-| **不可关核心** | `package: core` \| `system` | **否**（用户无权限改模块状态） |
+| **不可关核心** | `package: core` | **否**（用户无权限改模块状态） |
 | **可关扩展** | `package: custom`（含日后迁出的官方可选包，如 ntq） | **是** |
 
 开关 **只由 `package` 决定**，不另设 `optional` 字段。核心配置只能 **userspace override**，不能靠关模块。细节与开放问题 → **[DESIGN.md](./DESIGN.md)**。
@@ -25,7 +25,7 @@
 ### 勘误：`module_info.package` 语义
 
 旧备忘曾写：`module_info.package` = Python 包路径（如 `core.modules`）。  
-**已废弃该含义。** 新语义为归属域 `core` \| `system` \| `custom`；Python import 路径由目录约定推导。详见 DESIGN「已拍板」。
+**已废弃该含义。** 现语义为开关策略 `core` \| `custom`（UI 分区用 `group`）；Python import 路径由目录约定推导。详见 DESIGN「已拍板」。
 
 **module vs 开关单元：**
 

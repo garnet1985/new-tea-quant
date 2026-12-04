@@ -157,9 +157,17 @@ def test_changelog_head_must_match_version(tmp_path: Path) -> None:
     assert any("changelog[0]" in x for x in issues)
 
 
-def test_schema_rejects_group_mismatch(tmp_path: Path) -> None:
+def test_schema_allows_free_group_for_core(tmp_path: Path) -> None:
     info = _write_mod(tmp_path)
-    text = info.read_text(encoding="utf-8").replace("group: core", "group: tools")
+    text = info.read_text(encoding="utf-8").replace("group: core", "group: system")
     info.write_text(text, encoding="utf-8")
     issues = validate_module_info_schema(info_paths=[info])
-    assert any("group 须等于 package" in x for x in issues)
+    assert not any("group" in x for x in issues)
+
+
+def test_schema_rejects_legacy_system_package(tmp_path: Path) -> None:
+    info = _write_mod(tmp_path)
+    text = info.read_text(encoding="utf-8").replace("package: core", "package: system")
+    info.write_text(text, encoding="utf-8")
+    issues = validate_module_info_schema(info_paths=[info])
+    assert any("须为 core|custom" in x for x in issues)

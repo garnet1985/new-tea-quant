@@ -12,7 +12,7 @@ from core.infra.module_manager.contracts import ModuleRecord
 from core.infra.module_manager.core.deps import index_by_name, parse_dependencies
 from core.infra.project_context import ProjectContext
 
-_PACKAGE_ENUM = frozenset({"core", "system", "custom"})
+_PACKAGE_ENUM = frozenset({"core", "custom"})
 
 
 def enabled_state_path() -> Path:
@@ -38,36 +38,75 @@ def load_enabled_map() -> Dict[str, bool]:
 
 
 def save_enabled_map(mapping: Dict[str, bool]) -> None:
+    """原子写：同目录 tempfile + ``os.replace``，避免并发截断损坏。"""
+    import os
+    import tempfile
+
     path = enabled_state_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        yaml.safe_dump(mapping, allow_unicode=True, sort_keys=True),
-        encoding="utf-8",
+    payload = yaml.safe_dump(mapping, allow_unicode=True, sort_keys=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=".module_enabled_",
+        suffix=".tmp",
+        dir=str(path.parent),
     )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def expected_package(source: str, root: Path) -> str:
-    """由物理位置推导 package；声明必须与此一致。"""
+    """由物理位置推导 package；声明必须与此一致。
+
+    ``package`` 只表达开关权：``core`` 不可关，``custom`` 可关。
+    UI 分区用 ``group``（自由标签），不再用第二套 package 名。
+    """
     if source == "custom":
         return "custom"
-    project = Path(ProjectContext.path.get_project_root()).resolve()
-    try:
-        rel = root.resolve().relative_to(project / "core")
-    except ValueError:
-        return "system"
-    parts = rel.parts
-    if parts and parts[0] == "modules":
-        return "core"
-    return "system"
+    return "core"
+
+
+def _iter_core_info_files(project: Path) -> Iterator[Path]:
+    """只扫正式模块根（与 ``publish_prep.module_versions`` 一致）。
+
+    禁止 ``core/**`` 全树 rglob：``init_userspace/assets/userspace`` 等打包树
+    会把 custom 的 ``module_info`` 误当成 core 路径。
+    """
+    for root in (
+        project / "core" / "modules",
+        project / "core" / "infra",
+    ):
+        if not root.is_dir():
+            continue
+        for child in sorted(root.iterdir()):
+            if not child.is_dir() or child.name.startswith((".", "__")):
+                continue
+            info = child / "module_info.yaml"
+            if info.is_file():
+                yield info
+    for single in (
+        project / "core" / "ui" / "module_info.yaml",
+        project / "core" / "bff" / "module_info.yaml",
+        project / "core" / "tables" / "module_info.yaml",
+    ):
+        if single.is_file():
+            yield single
 
 
 def _iter_info_files() -> Iterator[Tuple[str, Path]]:
     """yield (source, module_info_path). source: core | custom"""
     project = Path(ProjectContext.path.get_project_root())
-    core_root = project / "core"
-    if core_root.is_dir():
-        for path in sorted(core_root.rglob("module_info.yaml")):
-            yield "core", path
+    for path in _iter_core_info_files(project):
+        yield "core", path
     custom_root = ProjectContext.path.get_userspace_root() / "modules"
     if custom_root.is_dir():
         for path in sorted(custom_root.rglob("module_info.yaml")):
@@ -93,8 +132,8 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
             bad_name = f"_invalid:{root.as_posix()}"
             by_name[bad_name] = ModuleRecord(
                 name=bad_name,
-                package="custom" if source == "custom" else "system",
-                group="custom" if source == "custom" else "system",
+                package="custom" if source == "custom" else "core",
+                group="custom" if source == "custom" else "core",
                 version="",
                 min_core_version="",
                 description="",
@@ -162,12 +201,19 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
             has_conf=(root / "conf" / "defaults.yaml").is_file(),
             dependencies=deps,
         )
-        # core 与 custom 撞名：保留先扫到的 core，custom 标 error
+        # 撞名：先扫到的保留；后来者进 _invalid 占位（custom↔custom 不再静默覆盖）
         existing = by_name.get(name)
-        if existing is not None and existing.package != "custom" and package == "custom":
-            by_name[name] = ModuleRecord(
-                name=name,
-                package="custom",
+        if existing is not None:
+            if existing.package != "custom" and package == "custom":
+                detail = "name_collision_with_core"
+            elif existing.package == "custom" and package == "custom":
+                detail = "name_collision_with_custom"
+            else:
+                detail = "name_collision"
+            bad_key = f"_invalid:{detail}:{root.as_posix()}"
+            by_name[bad_key] = ModuleRecord(
+                name=bad_key,
+                package=package,
                 group=record.group,
                 version=record.version,
                 min_core_version=record.min_core_version,
@@ -175,19 +221,19 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
                 display_title=record.display_title,
                 root=root,
                 enabled=False,
-                can_disable=True,
+                can_disable=False,
                 health="error",
-                health_detail="name_collision_with_core",
-                error="name_collision_with_core",
+                health_detail=f"{detail}:{name}",
+                error=detail,
                 dependencies=deps,
             )
             continue
         by_name[name] = record
 
-    # 禁止 core|system → custom：声明方标 warning（不阻断扫描）
+    # 禁止 core → custom：声明方标 warning（不阻断扫描）
     indexed = index_by_name(list(by_name.values()))
     for name, rec in list(by_name.items()):
-        if rec.package not in {"core", "system"} or rec.health != "ok":
+        if rec.package != "core" or rec.health != "ok":
             continue
         bad = [
             d.name

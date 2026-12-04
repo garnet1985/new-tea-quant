@@ -1,8 +1,8 @@
 # UI 运作说明
 
-**模块：** `ui` · **版本：** `0.6.0`
+**模块：** `ui` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 结构见 [ARCHITECTURE.md](./ARCHITECTURE.md)。英文词（FED、pages/containers、helpId 等）见 [glossary.yaml](../glossary.yaml)。下面是全页引导运作：黑遮罩加挖洞，按一类路由一份 help 介绍控件。不是字段旁的 `NtqHelpTooltip`，也不是 AI 百科。
 

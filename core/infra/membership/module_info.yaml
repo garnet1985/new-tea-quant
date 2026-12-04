@@ -1,13 +1,16 @@
 name: infra.membership
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 官网会员通用凭证：设置页写入 userspace，后续会员功能只读状态与凭证。
 display_title: 会员凭证的管理 - Membership 模块
 dependencies:
 - infra.project_context
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

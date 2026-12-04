@@ -23,6 +23,14 @@
 
 ---
 
+### v0.6.1 (2026-12-04)
+
+- Module Manager：统一模块清单、custom 开关与依赖闸门、位置 × package 双重校验、`activate_custom` 启动装配、disable 预览与 cascade
+- `package` 枚举收成 `core` \| `custom`（原 `system` 并入 `core`；UI 分区改由 `group`）
+- 设置页声明式 slots（模块根 `ui/settings_slots.yaml`，BFF 从 `list_active` 聚合）
+- `modules.ntq_external` 随 `userspace.zip`（`devcli pu`）安装；默认启用、可关
+- 自动升级地板：`min_upgrade_from = 0.6.1`（更旧安装需人工中间版或重装；自 0.6.2 起可官网探测自动升）
+
 ### v0.6.0 (2026-11-25)
 
 - **破坏性改动** 0.6.0 起改用 NTQ 许可证。（见具体改动A，非商业可以随便玩，商用需授权）

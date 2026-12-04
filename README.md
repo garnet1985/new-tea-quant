@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.0-8A2BE2"></a>&nbsp;
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.1-8A2BE2"></a>&nbsp;
   <a href="#"><img alt="Platform" src="https://img.shields.io/badge/platform-mac%20%7C%20linux%20%7C%20win-4CAF50"></a>&nbsp;
   <a href="#"><img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white"></a>&nbsp;
   <a href="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml"><img alt="Build" src="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml/badge.svg"></a>&nbsp;
@@ -26,7 +26,7 @@
 
 ---
 
-## 当前版本（v0.6.0）
+## 当前版本（v0.6.1）
 
 **使用条款更新**：0.5.3 及更早版本仍按 Apache-2.0，可自由使用。自 0.6.0 起采用 NTQ 条款：非商用沿用 Apache-2.0 的条款，但许可证本身不是 Apache-2.0；商用需作者授权。详见 [LICENSE](LICENSE) 与官网 [使用条款](https://new-tea.cn/zh-hans/disclaimer)。
 

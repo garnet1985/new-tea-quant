@@ -20,9 +20,11 @@
 
 | ID | 协议 | 说明 |
 |----|------|------|
-| `settings_nav` | [PROTOCOL.md](./PROTOCOL.md) | 设置页左侧导航贡献 |
-| `settings_content` | 同上 | 设置页右侧内容；可 `conf_bind` |
+| `settings_nav` | [PROTOCOL.md](./PROTOCOL.md) | 设置页左侧导航；模块 ``ui/settings_slots.yaml`` → BFF 聚合 |
+| `settings_content` | 同上 | 右侧内容；可 `conf_bind`；同文件 `settings_content.<section>` |
 | `modules.conf` | `GET/PUT /api/v1/modules/<name>/conf` | 模块 conf 覆盖（defaults ⊕ userspace） |
+
+发现规则：只收集 `ModuleManager.list_active()` 中存在 `ui/settings_slots.yaml` 的模块；官方面板 section 不抢 nav。
 
 ## 明确不可扩展（摘要）
 
@@ -30,7 +32,7 @@
 |----|------|
 | 任意注册 HTTP / 改官方路由树 | UI 只进固定 slots |
 | 全局 event 总线改主路径 | BOUNDARY：event 仅旁路 |
-| 关闭 `package: core\|system` | 仅 `custom` 可 disable |
+| 关闭 `package: core` | 仅 `custom` 可 disable |
 | 远程注入 HTML/React | 已否决 |
 | agent wiki 长文 i18n | 首期不做 |
 

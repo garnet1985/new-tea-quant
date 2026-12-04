@@ -1,13 +1,16 @@
 name: ui
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: NTQ 前端UI基础设施：提供可视化的用户界面，通过浏览器展示。
 dependencies:
 - modules.strategy
 - infra.project_context
 changelog:
+- version: 0.6.1
+  changes:
+  - 设置「模块」面板按 package=core|custom 区分；group 分区展示
 - version: 0.6.0
   changes:
   - 设置页「模块」：catalog 列表、custom 开关、cascade 确认

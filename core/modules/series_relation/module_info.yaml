@@ -1,8 +1,8 @@
 name: modules.series_relation
 package: core
 group: core
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 序列关系：多条 time series 并置比较（对齐呈现 + 可选关系摘要）。
 display_title: 在不同时序数据中找关系 - Series Relation 模块
 dependencies:
@@ -11,6 +11,9 @@ dependencies:
 - infra.project_context
 - infra.discovery
 changelog:
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

@@ -25,7 +25,7 @@ from core.infra.project_context import ProjectContext
 
 REPO_ROOT = ProjectContext.path.get_project_root()
 
-_PACKAGE_ENUM = frozenset({"core", "system", "custom"})
+_PACKAGE_ENUM = frozenset({"core", "custom"})
 _SEMVER_FULL = re.compile(r"^\d+\.\d+\.\d+$")
 _FORBIDDEN_ZH_LOCALE_DIRS = frozenset({"zh-CN", "zh-TW", "zh-HK", "zh", "zh-fan"})
 
@@ -199,6 +199,16 @@ def iter_versioned_doc_paths(module_root: Path) -> List[Tuple[Path, str]]:
     add(module_root / "README.md", "optional")
 
     for path in sorted(module_root.rglob("TEST_CASES.md")):
+        # 跳过嵌套模块（如 setup assets 里的 userspace/modules/*）
+        nested = False
+        for parent in path.parents:
+            if parent == module_root or parent == module_root.parent:
+                break
+            if (parent / "module_info.yaml").is_file():
+                nested = True
+                break
+        if nested:
+            continue
         add(path, "required")
 
     docs_root = module_root / "docs"
@@ -309,7 +319,6 @@ def validate_module_info_schema(
             continue
         assert data is not None
         package = str(data.get("package") or "").strip()
-        group = str(data.get("group") or "").strip()
         version = str(data.get("version") or "").strip()
         min_core = _min_core_version(data)
 
@@ -322,32 +331,26 @@ def validate_module_info_schema(
                 issues.append(f"{rel}: 缺少必需字段 {key}")
 
         if package and package not in _PACKAGE_ENUM:
-            issues.append(f"{rel}: package={package!r} 须为 core|system|custom")
-        # 位置 × package：core 树内不得声明 custom；modules→core，其余→system
+            issues.append(f"{rel}: package={package!r} 须为 core|custom")
+        # 位置 × package：core 树内必须 package:core；custom 只能 userspace/modules/
         try:
-            mod_rel = info_path.parent.resolve().relative_to(
-                (REPO_ROOT / "core").resolve()
-            )
+            info_path.parent.resolve().relative_to((REPO_ROOT / "core").resolve())
+            under_core = True
         except ValueError:
-            mod_rel = None
-        if mod_rel is not None:
-            expected = "core" if mod_rel.parts and mod_rel.parts[0] == "modules" else "system"
-            if package and package != expected:
-                issues.append(
-                    f"{rel}: package={package!r} 与路径不符（期望 {expected!r}；"
-                    f"custom 只能放在 userspace/modules/）"
-                )
-        if package in {"core", "system"}:
-            if group and group != package:
-                issues.append(
-                    f"{rel}: package={package!r} 时 group 须等于 package（现为 {group!r}）"
-                )
+            under_core = False
+        if under_core and package and package != "core":
+            issues.append(
+                f"{rel}: package={package!r} 与路径不符（core 树内须为 'core'；"
+                f"custom 只能放在 userspace/modules/）"
+            )
+        if package == "core":
             if version and min_core and version != min_core:
                 issues.append(
-                    f"{rel}: core/system 的 version={version!r} 须等于 min_core_version={min_core!r}"
+                    f"{rel}: core 的 version={version!r} 须等于 min_core_version={min_core!r}"
                 )
             if version:
                 core_system_versions[rel] = version
+        # group 为 UI 自由标签，不强制等于 package
         if version and not _SEMVER_FULL.match(version):
             issues.append(f"{rel}: version={version!r} 须为 MAJOR.MINOR.PATCH")
         if min_core and not _SEMVER_FULL.match(min_core):
@@ -374,12 +377,12 @@ def validate_module_info_schema(
                         f"（须用 zh_hans / zh_hant 等小写 script 码，禁止地区码）"
                     )
 
-    # 全库 core|system version 彼此一致
+    # 全库 package:core version 彼此一致
     uniq = sorted(set(core_system_versions.values()))
     if len(uniq) > 1:
         sample = ", ".join(f"{k}={v}" for k, v in sorted(core_system_versions.items())[:8])
         issues.append(
-            f"core/system 模块 version 不一致: {uniq}；样例: {sample}"
+            f"core 模块 version 不一致: {uniq}；样例: {sample}"
         )
     return issues
 

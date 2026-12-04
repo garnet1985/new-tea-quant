@@ -1,0 +1,39 @@
+# 设置页槽位贡献（可选）。BFF 对启用且健康的模块读取本文件并聚合。
+# 协议：docs/backlog/user_extensibility/PROTOCOL.md §6
+# 路径固定：<module>/ui/settings_slots.yaml
+#
+# settings_nav: 左侧导航（section 勿与官方 tab 撞车：membership/modules/system/…）
+# settings_content: 按 section 分桶的右侧 UI 树；meta.conf_bind 时 BFF 用合并 conf 填 value
+
+settings_nav: []
+  # - id: nav.example
+  #   order: 900
+  #   ui:
+  #     type: nav_item
+  #     label: example.settings.nav   # locale key 或纯文案
+  #     section: example_section
+  #     # icon: dataObject
+  #   meta: {}
+
+settings_content: {}
+  # example_section:
+  #   - id: example.intro
+  #     order: 10
+  #     ui:
+  #       type: message
+  #       body: example.settings.intro
+  #       status: info
+  #     meta: {}
+  #   - id: example.form
+  #     order: 20
+  #     ui:
+  #       type: section
+  #       title: example.settings.form_title
+  #       children:
+  #         - type: number
+  #           key: max_results
+  #           label: example.settings.max_results
+  #           value: 50
+  #           integer: true
+  #     meta:
+  #       conf_bind: true

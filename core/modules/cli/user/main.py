@@ -35,13 +35,10 @@ class UserRunner:
     def main(argv: list[str] | None = None) -> int:
         UserRunner._setup_warnings()
         try:
-            import importlib
-
             from core.infra.module_manager import ModuleManager
 
-            if ModuleManager.is_enabled("modules.ntq_external"):
-                importlib.import_module("userspace.modules.ntq_external")
-        except ImportError:
+            ModuleManager.activate_custom()
+        except Exception:
             pass
 
         raw = list(argv if argv is not None else sys.argv[1:])

@@ -51,8 +51,8 @@ def test_expected_package_by_location(tmp_path, monkeypatch):
     )
     assert expected_package("custom", tmp_path / "anywhere") == "custom"
     assert expected_package("core", project / "core" / "modules" / "x") == "core"
-    assert expected_package("core", project / "core" / "infra" / "y") == "system"
-    assert expected_package("core", project / "core" / "bff") == "system"
+    assert expected_package("core", project / "core" / "infra" / "y") == "core"
+    assert expected_package("core", project / "core" / "bff") == "core"
 
 
 def test_core_path_declaring_custom_is_error(tmp_path, monkeypatch):
@@ -116,14 +116,51 @@ def test_core_modules_path_expects_core(tmp_path, monkeypatch):
     assert rec.can_disable is False
 
 
-def test_core_infra_path_expects_system(tmp_path, monkeypatch):
+def test_core_infra_path_expects_core(tmp_path, monkeypatch):
     project = tmp_path / "proj"
     userspace = tmp_path / "userspace"
     infra_mod = project / "core" / "infra" / "thing"
-    _write_info(infra_mod, name="infra.thing", package="system")
+    _write_info(infra_mod, name="infra.thing", package="core")
     _patch_roots(tmp_path, monkeypatch, project=project, userspace=userspace)
 
-    assert expected_package("core", infra_mod) == "system"
+    assert expected_package("core", infra_mod) == "core"
     rec = next(r for r in scan_modules() if r.name == "infra.thing")
     assert rec.health == "ok"
-    assert rec.package == "system"
+    assert rec.package == "core"
+    assert rec.can_disable is False
+
+
+def test_legacy_system_package_is_mismatch(tmp_path, monkeypatch):
+    project = tmp_path / "proj"
+    userspace = tmp_path / "userspace"
+    infra_mod = project / "core" / "infra" / "legacy"
+    _write_info(infra_mod, name="infra.legacy", package="system")
+    _patch_roots(tmp_path, monkeypatch, project=project, userspace=userspace)
+
+    rec = next(r for r in scan_modules() if r.name == "infra.legacy")
+    assert rec.health == "error"
+    assert "package_location_mismatch" in (rec.health_detail or "")
+
+
+def test_custom_name_collision_keeps_first(tmp_path, monkeypatch):
+    project = tmp_path / "proj"
+    (project / "core").mkdir(parents=True)
+    userspace = tmp_path / "userspace"
+    first = userspace / "modules" / "a_first"
+    second = userspace / "modules" / "z_second"
+    _write_info(first, name="dup_ext", package="custom")
+    _write_info(second, name="dup_ext", package="custom")
+    _patch_roots(tmp_path, monkeypatch, project=project, userspace=userspace)
+
+    ok = ModuleManager.get("dup_ext")
+    assert ok is not None
+    assert ok.health == "ok"
+    assert ok.root == first.resolve() or ok.root == first
+
+    invalids = [
+        r
+        for r in scan_modules()
+        if r.health == "error" and "name_collision_with_custom" in (r.health_detail or "")
+    ]
+    assert invalids
+    assert any(second.name in str(r.root) or "z_second" in str(r.root) for r in invalids)

@@ -1,19 +1,19 @@
 name: infra.module_manager
-package: system
+package: core
 group: system
-version: 0.6.0
-min_core_version: 0.6.0
+version: 0.6.1
+min_core_version: 0.6.1
 description: 模块发现与清单：扫描 module_info、依赖读模型、custom enable 闸门、供 BFF catalog 使用。
 display_title: 模块清单与开关 - Module Manager
 dependencies:
 - infra.project_context
 - infra.discovery
 changelog:
-- version: 0.6.0
+- version: 0.6.1
   changes:
-  - 扫描：位置 × package 双重校验（mismatch → health error）
+  - package 枚举收成 core|custom（原 system 并入 core；UI 分区仍用 group）
+  - 扫描：位置 × package 双重校验；core 仅正式模块根；enabled 原子写
+  - 启动装配 activate_custom；custom 撞名标 error
   - typed 开关注册表；post_process / strategy / tag 投影
-  - 装配序 activation_order / list_active（正向拓扑）
-  - disable 预览 + cascade 连带关闭（逆拓扑）；BFF disable-preview / cascade
-  - 依赖读模型：解析 dependencies、dependents、enable 时 unmet 闸门
-  - 新建：core/userspace 扫描、catalog、仅 custom 可改 enabled
+  - 装配序 activation_order / list_active；disable 预览 + cascade
+  - 依赖读模型：dependents、enable unmet 闸门；统一 catalog

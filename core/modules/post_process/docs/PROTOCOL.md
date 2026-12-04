@@ -1,8 +1,8 @@
 # Adapter 出口协议
 
-**模块：** `modules.post_process` · **版本：** `0.6.0`
+**模块：** `modules.post_process` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 **状态：** 已落地（`modules.post_process` 0.3.4 / `contracts`）  
 

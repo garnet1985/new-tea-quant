@@ -126,12 +126,12 @@ def unmet_dependencies(
         if target is None:
             unmet.append(UnmetDependency(name=dep.name, reason="missing"))
             continue
-        if rec.package in {"core", "system"} and target.package == "custom":
+        if rec.package == "core" and target.package == "custom":
             unmet.append(
                 UnmetDependency(
                     name=dep.name,
                     reason="forbidden_edge",
-                    detail="core|system must not depend on custom",
+                    detail="core must not depend on custom",
                 )
             )
             continue

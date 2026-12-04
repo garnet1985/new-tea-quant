@@ -12,9 +12,11 @@ from core.infra.module_manager.contracts import (
     TypedEnabledBackend,
     UnmetDependency,
 )
+from core.infra.module_manager.core import activation as activation_mod
 from core.infra.module_manager.core import deps as deps_mod
 from core.infra.module_manager.core import scanner
 from core.infra.module_manager.core import typed_registry
+from core.infra.module_manager.core.activation import ActivationResult
 
 
 class ModuleManager:
@@ -121,6 +123,15 @@ class ModuleManager:
             if rec is not None:
                 out.append(rec)
         return out
+
+    @staticmethod
+    def activate_custom() -> List[ActivationResult]:
+        """启动装配：按 ``list_active`` 拓扑 ``import`` 启用的 custom 并调用 ``activate()``。
+
+        失败不抛（见各 ``ActivationResult``）；typed / core / system 跳过。
+        域内 hooks（StrategyHooks 等）仍走各 typed 路径，不经本方法。
+        """
+        return activation_mod.activate_custom_modules(ModuleManager.list_active())
 
     @staticmethod
     def dependencies_of(name: str) -> List[DependencySpec]:

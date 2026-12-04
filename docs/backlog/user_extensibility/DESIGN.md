@@ -44,34 +44,34 @@
 ### `module_info.package`（重定义）
 
 - **不再**表示 Python 包路径；import 由目录约定推导。
-- 存量默认归类：`core/infra/*`、`bff`、`ui`、`tables` → `system`；`core/modules/*` → `core`；`userspace/modules/*` → `custom`（含官方 `ntq_external`）。
+- 取值只有两个：正式 `core/**` → `core`；`userspace/modules/*` → `custom`（含官方 `ntq_external`）。UI 分区用 `group`（约定 `core` / `system` 等）。
 - **v1：** 1 目录 = 1 `module_info` = **1 开关单元**。
 
 ### 统一模块清单（typed 也算）
 
-- **所有模块**进 Module Manager 统一管理（含现有 typed：strategy / tag / post_process / … 及 core/system/custom 包）。
-- **能否改 enabled：** 只看 `package`（仅 `custom` 可改）；core/system 在清单里只读。
+- **所有模块**进 Module Manager 统一管理（含现有 typed：strategy / tag / post_process / … 及 core/custom 包）。
+- **能否改 enabled：** 只看 `package`（仅 `custom` 可改）；`core` 在清单里只读。
 - typed 原有 `is_enabled`：**收敛为 Manager 的 enabled 语义**（写路径经 Manager；适配器读写原存储，对外 SSOT 是 Manager）。
 - **已落地：** `typed.post_process.<key>` / `typed.strategy.<key>` / `typed.tag.<key>`（适配器读写原 JSON / `settings.py`）。
 
 ### 版本字段
 
-| 字段 | core / system | custom |
-|------|---------------|--------|
+| 字段 | core | custom |
+|------|------|--------|
 | `version` | = 当前仓库 core 版本 | 模块自身版本 |
 | `min_core_version` | = 当前仓库 core 版本 | **最低兼容** core 版本 |
 
 - 字段名定为 **`min_core_version`**（原 `compatible_core_versions` 废弃）。
 - **禁止** `>` / `>=` / range 符号；值为单一版本号字符串（如 `"0.6.0"`）。
 - **`module_info` = 模块元数据 SSOT**：凡标准规定写在 info 里的字段，以该文件为准（不再另设根级 `VERSION` 文件当第二真相）。
-- **当前 core 版本：** 取各 `package: core|system` 模块 info 中的 `version`（及同值的 `min_core_version`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
+- **当前 core 版本：** 取各 `package: core` 模块 info 中的 `version`（及同值的 `min_core_version`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
 - **changelog：** 本版有改动才写；无改动不写；允许 `changelog: []`。**中文一句话简述**，不写细节。
 - **历史：** 活跃 `changelog` 只留当前相关；旧记录归档二选一——推荐 **`docs/changelog_history.md`（或 `.yaml`）**；或 info 内只读 `history`。归档不参与校验/运行时。
-- **文档文首（core/system）：** 强制与 info 中 `version`（= core 版本）一致。
+- **文档文首（package: core）：** 强制与 info 中 `version`（= core 版本）一致。
 
 ### Dependencies
 
-- **禁止** `core` / `system` → `custom`。
+- **禁止** `core` → `custom`。
 - **允许** `custom` → `custom`；装配前做 **拓扑排序**。
 - **Enable：** 依赖未满足（缺失 / disabled / 不健康 / **版本不满足**）→ **无法 enable**。
 - **Disable：** 若有下游依赖本模块 → **警告**「关闭将导致下游不可用」，用户确认后 **连带关闭下游**（按拓扑逆序）。
@@ -89,7 +89,7 @@
 
 ```yaml
 dependencies:
-  - infra.discovery          # 指向 core|system：仅 name
+  - infra.discovery          # 指向 core：仅 name
   - name: my_other_custom    # 指向 custom：必须带 min_version
     min_version: "1.2.0"
 ```
@@ -99,7 +99,7 @@ dependencies:
 | 字段 | 约定 |
 |------|------|
 | `name` / `description` / `dependencies` | 保留 |
-| `group` | 每模块只能一个；`core`/`system` **必须等于 `package`**；仅 `custom` 自由标签；UI 同名归同一 section |
+| `group` | 每模块只能一个；**自由标签**（约定 `core` / `system` / `official` 等）；UI 同名归同一 section |
 | `hooks` | 可选；有则表示可挂扩展点 |
 | `display_title` | **可选**；站点/文档展示标题（非运行时） |
 | Facade | 不进 info；同名入口 + contracts |
@@ -125,7 +125,7 @@ dependencies:
 
 ### Locale（全局模块 + 每模块 `locale/`）
 
-**全局 Locale 模块 — 放置：`core/infra/locale`（`package: system`）**
+**全局 Locale 模块 — 放置：`core/infra/locale`（`package: core`，`group: system`）**
 
 - 跨切能力（和 discovery / project_context 同类），不是业务域模块；故放 **infra**，不放 `modules.locale`。
 - 维护 **全局状态**：用户当前语言；**持久化在 userspace prefs**（具体键路径实现时定，经 Locale Facade 读写，业务不直接碰文件）。
@@ -198,11 +198,13 @@ userspace/
 
 ### Module Manager
 
-- 路径：**`core/infra/module_manager`**（`package: system`）。
+- 路径：**`core/infra/module_manager`**（`package: core`，`group: system`）。
 - 统一发现与状态清单（**全部**模块）；enable/disable **仅 custom**；依赖拓扑校验；失败隔离。
 - core/system 在清单中只读。
 - 复用 `infra.discovery`。
 - 存量 info/locale 迁移：**分批次**。
+- **启动装配（已落地）：** `activate_custom()` 按 `list_active` 拓扑对 custom 做 `import` + 可选包根 `activate()`；BFF/CLI 入口调用。失败隔离、不热改 import 图。域 hooks 仍走 EXTENSION_POINTS，不做全局 hook 总线。
+- **`typed.*` 不可作 dependencies 目标。**
 
 ### BFF / UI（默认采纳草案）
 
@@ -224,19 +226,18 @@ userspace/
 - **`package: custom`** / `group: official`；路径 **`userspace/modules/ntq_external`**（`import userspace.modules.ntq_external`）；经 `devcli pu` 打进安装 zip。
 - 默认 `enabled=true`；关闭后会员 AI / 反馈 / 官网包拉取 / trace 登记等走软降级。
 - UI 门禁（非 hooks）：关闭后隐藏顶栏 MemberStrip、设置「会员」导航；`infra.membership` 本地凭证文件仍保留。
-- `modules.agent` / `bff` **不**硬依赖本模块（禁 core|system→custom）。
+- `modules.agent` / `bff` **不**硬依赖本模块（禁 core→custom）。
 
 ### 位置 × package（双重校验）
 
 - 声明的 `module_info.package` **必须**与物理根一致；仅声明不够。
-- `userspace/modules/**` → `custom`；`core/modules/**` → `core`；其它 `core/**` → `system`。
+- `userspace/modules/**` → `custom`；正式 `core/**` 模块根 → `core`。
 - 不一致 → Manager `health=error`（`package_location_mismatch`），不可启用。
 
 ### `group`（已定）
 
-- **每模块只能一个**。
-- `package: core` → `group: core`；`package: system` → `group: system`（与 package 对齐，不用 strategy/data 等自由词）。
-- 仅 `package: custom` 可用自由标签做 UI section。
+- **每模块只能一个**；自由标签做 UI section（约定：`core` / `system` / `official` …）。
+- **不**强制等于 `package`（`package` 只表达开关权）。
 - UI：同名 `group` 归到同一 section。
 
 ---
@@ -302,7 +303,7 @@ userspace/
 |----|------|
 | H3–H5 | **已关闭**：`/api/modules`、设置页槽位、三种 kind |
 | H1 / H2 | **已关闭方向**：协议基类可继承 + 扩展点清单文档；info 仅轻量声明 |
-| H6 / H7 | conf 路由与运行时装配细节 | 实现时按已拍板补协议稿 |
+| H6 / H7 | conf 路由与运行时装配细节 | **部分落地**：`ModuleManager.activate_custom()`（拓扑 import + 可选 `activate()`）；槽位发现 / 域 hooks 通用化仍后置 |
 
 ### I. Group
 

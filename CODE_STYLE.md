@@ -1394,7 +1394,7 @@ def find_file(filename: str) -> Path:
 
 - 先标未来要做的，再删没有标记、也没有调用的代码。
 - 0.x 不保留旧形状、旧字段、旧入口。细则见 [11.3](#113-0x版本兼容性规则) 与 [`CORE_MODULE_STANDARDS.md`](CORE_MODULE_STANDARDS.md) 指标 13。
-- 引用方向先看清楚，再谈抽公共实现。`infra` 不引用 `modules`；**infra / core|system 不得硬依赖 `package: custom`**（软 `import` + gate / 降级可以）。跨模块只走对方的模块级 API。
+- 引用方向先看清楚，再谈抽公共实现。`infra` 不引用 `modules`；**`package: core` 不得硬依赖 `package: custom`**（软 `import` + gate / 降级可以）。跨模块只走对方的模块级 API。
 - 同一概念先统一名字，再决定要不要抽一份实现。名字不同、其实是两件事的，保持分开。
 - 文档按 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) 收口；勿再写 `api.yaml` / `docs/API.md`。
 - 骨架相同、载荷不同的平行实现记下来，不抽一个大基类。

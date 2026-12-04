@@ -45,7 +45,10 @@
 - [x] ntq_external → `package: custom`：gate + 调用方软降级；agent/bff 去掉硬依赖
 - [x] ntq_external → `userspace/modules/` + `devcli pu` 进 zip；位置 × package 双重校验
 - [x] Module Manager：装配序 `activation_order` / `list_active`；Locale 按拓扑合并文案
+- [x] Module Manager：启动装配 `activate_custom()`（BFF/CLI）；custom `activate()` 约定；ntq 经此登记 trace
 - [x] typed `is_enabled` 收敛：`post_process` / `strategy` / `tag` → `typed.*` 适配器 + Manager 写路径
+- [x] 槽位声明式发现：`ui/settings_slots.yaml` → BFF 聚合（Python 贡献者可选；ai 演示仍不挂产品）
+- [ ] 域 hooks 与 Manager 更深衔接（仍以 EXTENSION_POINTS typed 路径为主；非全局 hook 总线）— **仅当**要让 `userspace/modules` 包冒充 strategies/tags 根时才需要；两套根可长期并存
 - [x] Locale 运行时（`infra.locale` + BFF slots `t()`）；`infra.ai` 首批文案
 - [x] 去掉 FED demo 回退
 - [x] 语言切换：`GET/PUT /api/v1/locale` + header 最右切换器（产品仅 en / zh_hans）

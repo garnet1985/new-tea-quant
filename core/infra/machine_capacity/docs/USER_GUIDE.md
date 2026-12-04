@@ -1,8 +1,8 @@
 # Machine Capacity — 用户指南
 
-**模块：** `infra.machine_capacity` · **版本：** `0.6.0`
+**模块：** `infra.machine_capacity` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 探测本机硬件——CPU 核数、内存大小、硬盘类型，回测引擎据此算 worker 数。  
 相关：[README.md](../README.md) · [API.md](../API.md) · [ARCHITECTURE.md](./ARCHITECTURE.md)

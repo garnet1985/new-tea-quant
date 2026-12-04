@@ -1,8 +1,8 @@
 # Data Manager — 设计与决策
 
-**模块：** `modules.data_manager` · **版本：** `0.6.0`
+**模块：** `modules.data_manager` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录本模块的设计目标、方案思路与拍板决策。API 以根目录 [API.md](../API.md) 为准。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)

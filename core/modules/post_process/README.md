@@ -1,8 +1,8 @@
 # PostProcess（`modules.post_process`）
 
-**模块：** `modules.post_process` · **版本：** `0.6.0`
+**模块：** `modules.post_process` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 ## 简介
 

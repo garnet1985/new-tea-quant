@@ -1,8 +1,8 @@
 # 命令行布局 API 文档
 
-**模块：** `infra.cmd_layout` · **版本：** `0.6.0`
+**模块：** `infra.cmd_layout` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 > 须与 `module_info.yaml` 的 `version` / `compatible_core_versions` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  

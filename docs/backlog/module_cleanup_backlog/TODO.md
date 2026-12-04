@@ -142,7 +142,7 @@
 
 ### module_manager · 后置
 
-- catalog 扫描短 TTL 缓存（`set_enabled` 失效）
+- ~~catalog 扫描短 TTL 缓存（`set_enabled` 失效）~~（0.6.1 已做）
 - 域 hooks 与 Manager 更深衔接（非全局总线；两套根可并存，见 EXTENSION_POINTS）
 - modules 面板英文：缺 `module_title` 时仍回落中文 `display_title`
 - 产品化：是否重新挂 `infra.ai` 设置槽（yaml 或 Python 贡献者；现刻意不挂）

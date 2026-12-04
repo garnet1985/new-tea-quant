@@ -191,10 +191,17 @@ function ModuleGroupTable({
       renderCell: (params) => {
         const label = moduleLabel(params.row);
         const settingsHref = String(params.row.settings_href || '').trim();
+        const health = String(params.row.health || 'ok');
+        const healthDetail = String(params.row.health_detail || '').trim();
         return (
           <div className="settings-modules__name-cell">
             <span className="settings-modules__name-text">{label}</span>
-            {settingsHref ? (
+            {health !== 'ok' ? (
+              <Tag status="error" variant="solid" title={healthDetail || health}>
+                {t('ui.settings.modules.health_error', '模块异常')}
+              </Tag>
+            ) : null}
+            {settingsHref && health === 'ok' ? (
               <Button
                 variant="ghost"
                 icon="settings"
@@ -221,11 +228,17 @@ function ModuleGroupTable({
       flex: 1.4,
       minWidth: 180,
       sortable: false,
-      renderCell: (params) => (
-        <span className="ntq-muted settings-modules__desc-cell">
-          {String(params.row.description || '').trim() || '—'}
-        </span>
-      ),
+      renderCell: (params) => {
+        const health = String(params.row.health || 'ok');
+        const healthDetail = String(params.row.health_detail || '').trim();
+        const desc = String(params.row.description || '').trim();
+        const text = health !== 'ok' && healthDetail ? healthDetail : (desc || '—');
+        return (
+          <span className="ntq-muted settings-modules__desc-cell" title={text}>
+            {text}
+          </span>
+        );
+      },
     },
     {
       field: 'dependencies',
@@ -246,6 +259,13 @@ function ModuleGroupTable({
       filterable: false,
       renderCell: (params) => {
         const mod = params.row;
+        if (String(mod.health || 'ok') !== 'ok') {
+          return (
+            <Tag status="error" variant="solid">
+              {t('ui.settings.modules.status_unhealthy', '不可用')}
+            </Tag>
+          );
+        }
         if (mod.can_disable) {
           const busy = busyName === mod.name || cascadeSubmitting;
           return (
@@ -293,7 +313,7 @@ function ModuleGroupTable({
       columnHeaderHeight={48}
       rows={modules}
       columns={columns}
-      getRowId={(row) => row.name}
+      getRowId={(row) => `${row.name}::${row.root || ''}::${row.health || 'ok'}`}
       getRowHeight={() => 'auto'}
       cellLayout="wrap"
     />

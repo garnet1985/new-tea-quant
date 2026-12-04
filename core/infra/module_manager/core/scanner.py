@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -13,10 +15,21 @@ from core.infra.module_manager.core.deps import index_by_name, parse_dependencie
 from core.infra.project_context import ProjectContext
 
 _PACKAGE_ENUM = frozenset({"core", "custom"})
+logger = logging.getLogger(__name__)
+
+# 短 TTL：同进程内重复 catalog / list_active 免反复读盘；写 enabled 立即失效。
+_SCAN_CACHE_TTL_SEC = 2.0
+_scan_cache: Optional[Tuple[float, Tuple[Any, ...], List[ModuleRecord]]] = None
 
 
 def enabled_state_path() -> Path:
     return ProjectContext.path.get_user_config_root() / ENABLED_STATE_FILENAME
+
+
+def clear_scan_cache() -> None:
+    """测试 / 写路径失效扫描缓存。"""
+    global _scan_cache
+    _scan_cache = None
 
 
 def load_enabled_map() -> Dict[str, bool]:
@@ -62,6 +75,8 @@ def save_enabled_map(mapping: Dict[str, bool]) -> None:
         except OSError:
             pass
         raise
+    finally:
+        clear_scan_cache()
 
 
 def expected_package(source: str, root: Path) -> str:
@@ -121,9 +136,40 @@ def _parse_info(path: Path) -> Optional[Dict[str, Any]]:
     return data if isinstance(data, dict) else None
 
 
+def _scan_cache_key(enabled_map: Dict[str, bool]) -> Tuple[Any, ...]:
+    return (
+        str(Path(ProjectContext.path.get_project_root()).resolve()),
+        str(Path(ProjectContext.path.get_userspace_root()).resolve()),
+        frozenset(enabled_map.items()),
+    )
+
+
 def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[ModuleRecord]:
-    enabled_map = enabled_map if enabled_map is not None else load_enabled_map()
+    """扫描模块清单。
+
+    默认结果带短 TTL 缓存；传入显式 ``enabled_map`` 时不读写缓存（便于单测）。
+    """
+    global _scan_cache
+
+    use_cache = enabled_map is None
+    mapping = enabled_map if enabled_map is not None else load_enabled_map()
+    if use_cache and _scan_cache is not None:
+        cached_at, cached_key, cached_rows = _scan_cache
+        if (
+            time.monotonic() - cached_at < _SCAN_CACHE_TTL_SEC
+            and cached_key == _scan_cache_key(mapping)
+        ):
+            return list(cached_rows)
+
+    rows = _scan_modules_uncached(mapping)
+    if use_cache:
+        _scan_cache = (time.monotonic(), _scan_cache_key(mapping), list(rows))
+    return list(rows)
+
+
+def _scan_modules_uncached(enabled_map: Dict[str, bool]) -> List[ModuleRecord]:
     by_name: Dict[str, ModuleRecord] = {}
+    collisions: List[ModuleRecord] = []
     for source, path in _iter_info_files():
         data = _parse_info(path)
         root = path.parent
@@ -201,7 +247,7 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
             has_conf=(root / "conf" / "defaults.yaml").is_file(),
             dependencies=deps,
         )
-        # 撞名：先扫到的保留；后来者进 _invalid 占位（custom↔custom 不再静默覆盖）
+        # 撞名：保留 health=ok 的一方；败者同名留在清单里但 health=error，并打日志（不中断）
         existing = by_name.get(name)
         if existing is not None:
             if existing.package != "custom" and package == "custom":
@@ -210,28 +256,47 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
                 detail = "name_collision_with_custom"
             else:
                 detail = "name_collision"
-            bad_key = f"_invalid:{detail}:{root.as_posix()}"
-            by_name[bad_key] = ModuleRecord(
-                name=bad_key,
-                package=package,
-                group=record.group,
-                version=record.version,
-                min_core_version=record.min_core_version,
-                description=record.description,
-                display_title=record.display_title,
-                root=root,
-                enabled=False,
-                can_disable=False,
-                health="error",
-                health_detail=f"{detail}:{name}",
-                error=detail,
-                dependencies=deps,
+            # 已有坏记录时，后来的健康模块可顶替
+            if existing.health != "ok" and record.health == "ok":
+                kept, ignored_rec = record, existing
+                by_name[name] = record
+            else:
+                kept, ignored_rec = existing, record
+            health_detail = (
+                f"{detail}:name={name};kept={kept.root.as_posix()};"
+                f"ignored={ignored_rec.root.as_posix()}"
+            )
+            logger.warning(
+                "module name collision: name=%r kept=%s ignored=%s (%s). "
+                "Rename the ignored module_info.name — scan continues.",
+                name,
+                kept.root,
+                ignored_rec.root,
+                detail,
+            )
+            collisions.append(
+                ModuleRecord(
+                    name=name,
+                    package=ignored_rec.package,
+                    group=ignored_rec.group,
+                    version=ignored_rec.version,
+                    min_core_version=ignored_rec.min_core_version,
+                    description=ignored_rec.description,
+                    display_title=ignored_rec.display_title,
+                    root=ignored_rec.root,
+                    enabled=False,
+                    can_disable=False,
+                    health="error",
+                    health_detail=health_detail,
+                    error=detail,
+                    dependencies=ignored_rec.dependencies,
+                )
             )
             continue
         by_name[name] = record
 
     # 禁止 core → custom：声明方标 warning（不阻断扫描）
-    indexed = index_by_name(list(by_name.values()))
+    indexed = index_by_name(list(by_name.values()) + collisions)
     for name, rec in list(by_name.items()):
         if rec.package != "core" or rec.health != "ok":
             continue
@@ -261,7 +326,9 @@ def scan_modules(*, enabled_map: Optional[Dict[str, bool]] = None) -> List[Modul
             dependencies=rec.dependencies,
         )
 
-    return sorted(by_name.values(), key=lambda r: (r.package, r.name))
+    winners = sorted(by_name.values(), key=lambda r: (r.package, r.name))
+    # 撞名败者接在后：get / index 仍优先 health=ok
+    return winners + collisions
 
 
 def find_module_dir(module_name: str) -> Optional[Path]:

@@ -14,8 +14,8 @@
 |------|------|
 | `list_modules()` | 全部 `ModuleRecord`（含坏包占位） |
 | `list_active()` | 启用且 `health==ok`，按装配拓扑 |
-| `catalog()` | BFF 用清单 dict（含 `dependencies`） |
-| `get(name)` | 单模块；不存在 `None` |
+| `catalog()` | BFF 用清单 dict（含 `dependencies` / `root`；**含**撞名败者 `health=error`） |
+| `get(name)` | 单模块（同名优先 `health=ok`）；不存在 `None` |
 | `find_dir(name)` | 模块根目录（仅 `health==ok`） |
 | `is_enabled(name)` | 是否启用 |
 | `is_available(name)` | 启用且健康 |
@@ -49,6 +49,10 @@
 | 正式 `core/**` 模块根 | `core` |
 
 扫描只覆盖正式模块根（`core/modules/*`、`core/infra/*`、ui/bff/tables + `userspace/modules`），**不含** `init_userspace/assets` 等打包树。
+
+**撞名：** 先扫到且健康的保留；后来者仍出现在清单里（同 `name`、`health=error`、`health_detail` 含 kept/ignored 路径），并 `logging.warning`——**不中断**进程。请改败者的 `module_info.name`。
+
+**缓存：** `scan_modules` 默认短 TTL（约 2s）；`set_enabled` / `save_enabled_map` 立即失效。显式传入 `enabled_map=` 时不走缓存。
 
 ## 装配序 / 启动装配
 

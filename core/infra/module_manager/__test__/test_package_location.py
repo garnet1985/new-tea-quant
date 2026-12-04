@@ -27,6 +27,8 @@ def _write_info(root: Path, *, name: str, package: str) -> None:
 
 
 def _patch_roots(tmp_path, monkeypatch, *, project: Path, userspace: Path) -> None:
+    from core.infra.module_manager.core.scanner import clear_scan_cache
+
     config_root = userspace / "system" / "config"
     config_root.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
@@ -41,6 +43,7 @@ def _patch_roots(tmp_path, monkeypatch, *, project: Path, userspace: Path) -> No
         "core.infra.module_manager.core.scanner.enabled_state_path",
         lambda: config_root / "module_enabled.yaml",
     )
+    clear_scan_cache()
 
 
 def test_expected_package_by_location(tmp_path, monkeypatch):
@@ -142,7 +145,9 @@ def test_legacy_system_package_is_mismatch(tmp_path, monkeypatch):
     assert "package_location_mismatch" in (rec.health_detail or "")
 
 
-def test_custom_name_collision_keeps_first(tmp_path, monkeypatch):
+def test_custom_name_collision_keeps_first(tmp_path, monkeypatch, caplog):
+    import logging
+
     project = tmp_path / "proj"
     (project / "core").mkdir(parents=True)
     userspace = tmp_path / "userspace"
@@ -152,6 +157,9 @@ def test_custom_name_collision_keeps_first(tmp_path, monkeypatch):
     _write_info(second, name="dup_ext", package="custom")
     _patch_roots(tmp_path, monkeypatch, project=project, userspace=userspace)
 
+    with caplog.at_level(logging.WARNING, logger="core.infra.module_manager.core.scanner"):
+        rows = scan_modules(enabled_map={})
+
     ok = ModuleManager.get("dup_ext")
     assert ok is not None
     assert ok.health == "ok"
@@ -159,8 +167,17 @@ def test_custom_name_collision_keeps_first(tmp_path, monkeypatch):
 
     invalids = [
         r
-        for r in scan_modules()
-        if r.health == "error" and "name_collision_with_custom" in (r.health_detail or "")
+        for r in rows
+        if r.name == "dup_ext"
+        and r.health == "error"
+        and "name_collision_with_custom" in (r.health_detail or "")
     ]
     assert invalids
     assert any(second.name in str(r.root) or "z_second" in str(r.root) for r in invalids)
+    assert any("module name collision" in rec.message for rec in caplog.records)
+
+    catalog = ModuleManager.catalog()
+    assert sum(1 for m in catalog if m["name"] == "dup_ext") == 2
+    assert any(
+        m["name"] == "dup_ext" and m["health"] == "error" for m in catalog
+    )

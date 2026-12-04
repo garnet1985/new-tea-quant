@@ -58,10 +58,15 @@ class ModuleManager:
                 if rec.name == key or rec.typed_key == tkey:
                     return rec
             return None
+        found: Optional[ModuleRecord] = None
         for record in scanner.scan_modules():
-            if record.name == key:
+            if record.name != key:
+                continue
+            if record.health == "ok":
                 return record
-        return None
+            if found is None:
+                found = record
+        return found
 
     @staticmethod
     def find_dir(name: str) -> Optional[Path]:
@@ -72,6 +77,7 @@ class ModuleManager:
 
     @staticmethod
     def catalog() -> List[Dict[str, Any]]:
+        """含撞名败者（同 name、health=error）；过滤不可读占位 ``_invalid:…``。"""
         return [
             r.to_catalog_dict()
             for r in ModuleManager._all_records()

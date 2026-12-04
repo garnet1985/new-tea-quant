@@ -14,6 +14,7 @@ changelog:
   - package 枚举收成 core|custom（原 system 并入 core；UI 分区仍用 group）
   - 扫描：位置 × package 双重校验；core 仅正式模块根；enabled 原子写
   - 启动装配 activate_custom；custom 撞名标 error
+  - 撞名：warning 日志 + catalog 可见败者（不中断）；扫描短 TTL 缓存
   - typed 开关注册表；post_process / strategy / tag 投影
   - 装配序 activation_order / list_active；disable 预览 + cascade
   - 依赖读模型：dependents、enable unmet 闸门；统一 catalog

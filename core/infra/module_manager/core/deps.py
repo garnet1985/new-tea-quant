@@ -63,7 +63,17 @@ def _semver_tuple(version: str) -> Optional[tuple[int, ...]]:
 
 
 def index_by_name(records: Sequence[ModuleRecord]) -> Dict[str, ModuleRecord]:
-    return {r.name: r for r in records if not str(r.name).startswith("_invalid:")}
+    """按 name 索引；同名时优先 ``health=ok``（撞名败者不会盖掉胜者）。"""
+    out: Dict[str, ModuleRecord] = {}
+    for rec in records:
+        if str(rec.name).startswith("_invalid:"):
+            continue
+        prev = out.get(rec.name)
+        if prev is None:
+            out[rec.name] = rec
+        elif prev.health != "ok" and rec.health == "ok":
+            out[rec.name] = rec
+    return out
 
 
 def dependencies_of(
@@ -89,6 +99,8 @@ def dependents_of(
     out: List[str] = []
     for rec in records:
         if str(rec.name).startswith("_invalid:"):
+            continue
+        if rec.health != "ok":
             continue
         if enabled_only and not rec.enabled:
             continue

@@ -90,6 +90,7 @@ class ModuleRecord:
             "health_detail": self.health_detail,
             "hooks_declared": self.hooks_declared,
             "has_conf": self.has_conf,
+            "root": str(self.root),
             "dependencies": [d.to_dict() for d in self.dependencies],
         }
         if self.typed_kind:

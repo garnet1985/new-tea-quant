@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     EQUITY_CURVE_FILE,
     PRICE_INVESTMENTS_SUFFIX,
 )

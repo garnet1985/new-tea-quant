@@ -1,6 +1,6 @@
 # Data Source 术语表
-# Version: 0.4.1
-# Compatible-Core: >=0.5.0
+# Version: 0.6.0
+# Compatible-Core: 0.6.0
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # 本模块 = 外部 API 抓取与 renew；落库后的读访问走 data_manager；声明式依赖走 data_contract。

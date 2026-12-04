@@ -7,6 +7,11 @@ import os
 import sys
 import types
 
+from core.infra.project_context.constants import (
+    ENV_NEW_TEA_QUANT_USERSPACE_ROOT,
+    ENV_NTQ_USERSPACE_ROOT,
+    PROJECT_ROOT_MARKERS,
+)
 from core.infra.project_context.contracts import (
     DATA_PACKAGE_KINDS,
     MEMBERSHIP_TOKEN_FILE_NAME,
@@ -91,16 +96,8 @@ class PathManager:
         current_file = Path(__file__).resolve()
         current_dir = current_file.parent
 
-        root_markers = [
-            ".git",
-            "pyproject.toml",
-            "setup.py",
-            "requirements.txt",
-            "start.py",
-        ]
-
         for parent in [current_dir] + list(current_dir.parents):
-            for marker in root_markers:
+            for marker in PROJECT_ROOT_MARKERS:
                 if (parent / marker).exists():
                     PathManager._root_cache = parent
                     return parent
@@ -214,8 +211,8 @@ class PathManager:
             return PathManager._userspace_cache
 
         for env_path in (
-            os.getenv("NEW_TEA_QUANT_USERSPACE_ROOT"),
-            os.getenv("NTQ_USERSPACE_ROOT"),
+            os.getenv(ENV_NEW_TEA_QUANT_USERSPACE_ROOT),
+            os.getenv(ENV_NTQ_USERSPACE_ROOT),
         ):
             text = (env_path or "").strip()
             if text:

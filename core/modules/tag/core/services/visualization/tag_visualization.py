@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from core.infra.utils import Utils
 from core.modules.data_manager import DataManager
-from core.modules.tag.core.engines.global_based.constants import GLOBAL_ENTITY_ID
+from core.modules.tag.constants.global_entity import GLOBAL_ENTITY_ID
 from core.modules.tag.core.engines.shared.tag_settings.data_settings import DataSettings
 from core.modules.tag.core.services.discovery import DiscoveryService
 

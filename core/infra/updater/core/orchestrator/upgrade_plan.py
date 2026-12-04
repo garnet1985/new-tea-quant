@@ -474,9 +474,10 @@ def _rewrite_one_settings_file(repo_root: Path, path: Path, mutator) -> bool:
     data, prefix, suffix = _extract_settings_dict(src, path=path)
     if data is None:
         return False
-    before = json.dumps(data, sort_keys=True, default=str)
+    # LocalizedText 用 repr（loc(...)）比对，避免 __str__ 解析成单语后误判
+    before = json.dumps(data, sort_keys=True, default=repr)
     mutator(data)
-    after = json.dumps(data, sort_keys=True, default=str)
+    after = json.dumps(data, sort_keys=True, default=repr)
     if before == after:
         return False
     _backup_settings_file(repo_root, path)
@@ -488,7 +489,11 @@ def _rewrite_one_settings_file(repo_root: Path, path: Path, mutator) -> bool:
 def _extract_settings_dict(
     src: str, *, path: Optional[Path] = None
 ) -> Tuple[Optional[dict], str, str]:
-    """返回 (dict|None, prefix, suffix)。仅支持 ``settings = {字面量}``；保留赋值前后文。"""
+    """返回 (dict|None, prefix, suffix)。
+
+    支持纯字面量，以及 ``loc(...)``（多语文案标记）。其它 Call / Name 引用仍不可自动改写。
+    保留赋值前后文。
+    """
     label = str(path) if path else "<settings>"
     try:
         tree = ast.parse(src)
@@ -502,10 +507,10 @@ def _extract_settings_dict(
         if node.targets[0].id != "settings":
             continue
         try:
-            data = ast.literal_eval(node.value)
-        except (ValueError, TypeError) as exc:
+            data = _ast_expr_to_value(node.value)
+        except ValueError as exc:
             raise UpgradePlanError(
-                f"{label} 的 settings 不是纯字面量 dict（{exc}）"
+                f"{label} 的 settings 含无法自动迁移的表达式（{exc}）"
             ) from exc
         if not isinstance(data, dict):
             raise UpgradePlanError(f"{label} 的 settings 不是 dict")
@@ -527,14 +532,76 @@ def _extract_settings_dict(
     return None, src, ""
 
 
+def _ast_expr_to_value(node: ast.AST) -> Any:
+    """把 settings 右侧 AST 收成可 mutate 的 Python 值；``loc(...)`` → LocalizedText。"""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        inner = _ast_expr_to_value(node.operand)
+        if isinstance(inner, (int, float)):
+            return -inner
+        raise ValueError(f"unsupported unary - on {type(inner).__name__}")
+    if isinstance(node, ast.Dict):
+        out: Dict[Any, Any] = {}
+        for key_node, value_node in zip(node.keys, node.values):
+            if key_node is None:
+                raise ValueError("dict **unpack unsupported")
+            key = _ast_expr_to_value(key_node)
+            out[key] = _ast_expr_to_value(value_node)
+        return out
+    if isinstance(node, ast.List):
+        return [_ast_expr_to_value(elt) for elt in node.elts]
+    if isinstance(node, ast.Tuple):
+        return [_ast_expr_to_value(elt) for elt in node.elts]
+    if isinstance(node, ast.Name):
+        # 兼容极少见的旧 AST；3.8+ True/False/None 已是 Constant
+        if node.id == "True":
+            return True
+        if node.id == "False":
+            return False
+        if node.id == "None":
+            return None
+        raise ValueError(f"name {node.id!r}")
+    if isinstance(node, ast.Call):
+        return _ast_call_to_value(node)
+    raise ValueError(f"{type(node).__name__}")
+
+
+def _ast_call_to_value(node: ast.Call) -> Any:
+    """仅允许 ``loc(...)``；其它 Call 仍视为需人工。"""
+    func = node.func
+    name: Optional[str] = None
+    if isinstance(func, ast.Name):
+        name = func.id
+    elif isinstance(func, ast.Attribute):
+        name = func.attr
+    if name != "loc":
+        raise ValueError(f"call {name or type(func).__name__!r}")
+    if node.args:
+        raise ValueError("loc() positional args unsupported")
+    kwargs: Dict[str, Any] = {}
+    for kw in node.keywords:
+        if kw.arg is None:
+            raise ValueError("loc() **kwargs unsupported")
+        kwargs[kw.arg] = _ast_expr_to_value(kw.value)
+    from core.infra.locale.localized_text import loc as make_loc
+
+    return make_loc(**kwargs)
+
+
 def _format_python_dict(data: dict) -> str:
-    """可读的 Python dict 字面量（True/False/None）。"""
+    """可读的 Python dict 字面量（True/False/None / loc(...)）。"""
     return pprint_python(data)
 
 
 def pprint_python(obj: Any, indent: int = 0) -> str:
+    from core.infra.locale.localized_text import LocalizedText
+
     sp = "    " * indent
     sp1 = "    " * (indent + 1)
+    if isinstance(obj, LocalizedText):
+        # LocalizedText.__repr__ → loc(zh_hans=..., en=..., default=...)
+        return repr(obj)
     if isinstance(obj, dict):
         if not obj:
             return "{}"

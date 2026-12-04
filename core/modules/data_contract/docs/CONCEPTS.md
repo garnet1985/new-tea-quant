@@ -1,8 +1,8 @@
 # Data Contract — 概念与运作
 
-**模块：** `modules.data_contract` · **版本：** `0.5.1`
+**模块：** `modules.data_contract` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 本文写**主链路怎么串**（签发 → 物化 → PIT 推进）以及 scope / type 如何组合选用。单个英文词的含义见 [glossary.yaml](../glossary.yaml)。
 

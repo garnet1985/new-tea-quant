@@ -11,8 +11,10 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_EVALUATION_SLICE_INTERVAL = 5
 DEFAULT_WARMUP_SLICES = 2
-DEFAULT_MEMORY_HIGH_WATERMARK = 0.85
-DEFAULT_MEMORY_LOW_WATERMARK = 0.60
+from core.modules.backtest_engine.constants import (
+    DEFAULT_MEMORY_HIGH_WATERMARK,
+    DEFAULT_MEMORY_LOW_WATERMARK,
+)
 
 
 @dataclass(frozen=True)

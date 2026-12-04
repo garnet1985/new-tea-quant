@@ -139,7 +139,11 @@ class ScanProgress:
             or str(existing.get("status") or "") in _TERMINAL
             or str(existing.get("job") or "") != "scan"
         ):
-            Progress.start(root, job="scan", label="扫描")
+            from core.infra.locale import Locale
+
+            Progress.start(
+                root, job="scan", label=Locale.t("strategy.progress.scan")
+            )
         return root
 
     def _publish(self, done: int, total: int) -> None:

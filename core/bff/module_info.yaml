@@ -1,51 +1,39 @@
 name: bff
-version: "0.2.2"
-compatible_core_versions: ">=0.5.0"
-description: "FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。"
-# 站点文档（可选；Drupal title / display title）
-site_title: ""
-site_display_title: ""
+package: system
+group: system
+version: 0.6.0
+min_core_version: 0.6.0
+description: FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。
 dependencies:
-  - modules.strategy
-  - infra.ai
-  - modules.agent
-  - modules.tag
-  - modules.data_manager
-  - modules.data_source
-  - modules.data_contract
-  - modules.indicator
-  - modules.market_rules
-  - infra.project_context
-  - infra.membership
-  - modules.ntq_external
-  - modules.series_relation
-  - infra.job_pipeline
-  - infra.discovery
-  - infra.trace
-  - infra.db
-  - infra.setup
-  - modules.cli
-  - ui
+- modules.strategy
+- infra.ai
+- modules.agent
+- modules.tag
+- modules.data_manager
+- modules.data_source
+- modules.data_contract
+- modules.indicator
+- modules.market_rules
+- infra.project_context
+- infra.membership
+- modules.ntq_external
+- modules.series_relation
+- infra.job_pipeline
+- infra.discovery
+- infra.module_manager
+- infra.locale
+- infra.trace
+- infra.db
+- infra.setup
+- modules.cli
+- ui
 changelog:
-  - version: "0.2.2"
-    changes:
-      - 0.x 清理：移除 superseded V2-06 单步 progress 与 POST body is_force 别名
-      - setup runtime 用 ProjectContext.path.get_project_root 替代 parents[5] 硬编码
-      - 文档：ARCHITECTURE / GROUPING / USER_GUIDE 与路由索引对齐
-      - strategy_scan 接入 JobPipeline；license 走 Setup.license；rolling / WorkbenchVersionId 改 Facade/contracts（本分支不升号）
-      - SetupRuntimeManager 改走 Setup.runtime；缓存清理经 Cli.dev.run_temp_cleanup；声明 setup/cli 依赖
-      - WorkbenchSnapshots 改组合 Strategy 门面（不再继承 strategy.core；本分支不升号）
-      - 归因报告改 Strategy.load_attribution_report；文件名走 contracts（本分支不升号）
-      - decision get_report 改 load_overall_report_ui（本分支不升号）
-      - stock_detail 改 contracts 类型 + load_entity_list_ui（本分支不升号）
-  - version: "0.2.1"
-    changes:
-      - 增加决策者模式的API接口
-      - 增加AI provider API接口
-  - version: "0.2.0"
-    changes:
-      - 从 core/ui 独立为顶层模块；取消 modules 内 launcher，BFF 专有逻辑收口到本目录
-      - 按 platform / data / strategy / tag 分域注册 Flask blueprint
-  - version: "0.1.0"
-    changes:
-      - 初始化模块，完成基础功能
+- version: 0.6.0
+  changes:
+  - BFF 运行参数入 conf/defaults；HTTP 与作业 resource_key 入 constants/
+  - /api/v1/modules catalog 与 settings 槽位聚合
+  - /api/v1/modules/<name>/conf GET/PUT
+  - catalog/enabled 改走 ModuleManager
+  - slots 出站文案走 Locale.t
+  - GET/PUT /api/v1/locale 语言切换
+  - slots 登记 infra.trace / job_pipeline / progress

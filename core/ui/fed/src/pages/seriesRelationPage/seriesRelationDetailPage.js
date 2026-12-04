@@ -21,20 +21,24 @@ import {
   runSeriesRelationScene,
   saveSeriesRelationScene,
 } from 'api/seriesRelationApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { SeriesEditForm, SeriesSummaryCard } from './seriesCard';
 import SeriesRelationReport from './seriesRelationReport';
 import {
-  FILL_OPTIONS,
   MAX_SERIES,
-  NORMALIZE_OPTIONS,
   buildChartOption,
   emptyDataKeySeries,
   emptySettings,
+  getFillOptions,
+  getNormalizeOptions,
   normalizeSettings,
 } from './seriesRelationConstants';
 import './seriesRelationPage.scss';
 
+const LOCALE_PREFIX = 'ui.series_relation.';
+
 function SeriesRelationDetailPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
@@ -67,9 +71,15 @@ function SeriesRelationDetailPage() {
   const [editIndex, setEditIndex] = useState(null);
   const [editDraft, setEditDraft] = useState(null);
 
+  const normalizeOptions = useMemo(() => getNormalizeOptions(t), [t]);
+  const fillOptions = useMemo(() => getFillOptions(t), [t]);
+
   const chartOption = useMemo(
-    () => buildChartOption(results?.chart, { normalize: draft?.normalize || results?.meta?.normalize }),
-    [results?.chart, results?.meta?.normalize, draft?.normalize],
+    () => buildChartOption(results?.chart, {
+      normalize: draft?.normalize || results?.meta?.normalize,
+      t,
+    }),
+    [results?.chart, results?.meta?.normalize, draft?.normalize, t],
   );
 
   const loadResults = useCallback(async (key) => {
@@ -119,12 +129,12 @@ function SeriesRelationDetailPage() {
         });
         setResults(null);
       } else {
-        setLoadError(err?.message || '加载场景失败');
+        setLoadError(err?.message || t('ui.series_relation.detail.load_failed', '加载场景失败'));
       }
     } finally {
       setPageLoading(false);
     }
-  }, [loadResults, navState.display_name, navState.isNew]);
+  }, [loadResults, navState.display_name, navState.isNew, t]);
 
   useEffect(() => {
     let alive = true;
@@ -263,23 +273,35 @@ function SeriesRelationDetailPage() {
   const handleSave = async () => {
     const { key, settings } = buildPayload();
     if (!key) {
-      showToast({ status: 'error', content: '缺少 meta.key' });
+      showToast({
+        status: 'error',
+        content: t('ui.series_relation.detail.toast_missing_meta_key', '缺少 meta.key'),
+      });
       return;
     }
     setSaving(true);
     setActionError('');
     try {
       await saveSeriesRelationScene(key, settings);
-      showToast({ status: 'success', content: '已保存' });
+      showToast({
+        status: 'success',
+        content: t('ui.series_relation.detail.toast_saved', '已保存'),
+      });
       setIsNew(false);
       await loadScene(key);
     } catch (err) {
       const extras = Array.isArray(err?.payload?.errors)
         ? err.payload.errors.filter(Boolean).join('\n')
         : '';
-      const msg = [err?.message || '保存失败', extras].filter(Boolean).join('\n');
+      const msg = [
+        err?.message || t('ui.series_relation.detail.save_failed', '保存失败'),
+        extras,
+      ].filter(Boolean).join('\n');
       setActionError(msg);
-      showToast({ status: 'error', content: err?.message || '保存失败' });
+      showToast({
+        status: 'error',
+        content: err?.message || t('ui.series_relation.detail.save_failed', '保存失败'),
+      });
     } finally {
       setSaving(false);
     }
@@ -288,7 +310,10 @@ function SeriesRelationDetailPage() {
   const handleRun = async () => {
     const { key, settings } = buildPayload();
     if (!key) {
-      showToast({ status: 'error', content: '缺少场景 key' });
+      showToast({
+        status: 'error',
+        content: t('ui.series_relation.detail.toast_missing_key', '缺少场景 key'),
+      });
       return;
     }
     setRunning(true);
@@ -297,13 +322,18 @@ function SeriesRelationDetailPage() {
       await saveSeriesRelationScene(key, settings);
       const runResult = await runSeriesRelationScene(key);
       if (runResult?.success === false) {
-        throw new Error(runResult.error || '计算失败');
+        throw new Error(
+          runResult.error || t('ui.series_relation.detail.calc_failed', '计算失败'),
+        );
       }
-      showToast({ status: 'success', content: '计算完成' });
+      showToast({
+        status: 'success',
+        content: t('ui.series_relation.detail.calc_done', '计算完成'),
+      });
       setIsNew(false);
       await loadResults(key);
     } catch (err) {
-      const msg = err?.message || '计算失败';
+      const msg = err?.message || t('ui.series_relation.detail.calc_failed', '计算失败');
       setActionError(msg);
       showToast({ status: 'error', content: msg });
     } finally {
@@ -322,15 +352,21 @@ function SeriesRelationDetailPage() {
     <PageLayout
       className="ntq-srel-page"
       breadcrumbsItems={[
-        { label: '高级功能', to: '/advanced/tags' },
-        { label: '走势关联', to: '/advanced/series-relation' },
+        {
+          label: t('ui.series_relation.detail.breadcrumb_advanced', '高级功能'),
+          to: '/advanced/tags',
+        },
+        {
+          label: t('ui.series_relation.detail.breadcrumb_list', '走势关联'),
+          to: '/advanced/series-relation',
+        },
       ]}
       breadcrumbsCurrent={displayName}
       bannerTitle={displayName}
       bannerDescription={
         isNew
-          ? `新建走势关联场景（${sceneKey}）`
-          : `对比本场景中的多条序列（${sceneKey}）`
+          ? t('ui.series_relation.detail.banner_new', '新建走势关联场景（{key}）', { key: sceneKey })
+          : t('ui.series_relation.detail.banner_existing', '对比本场景中的多条序列（{key}）', { key: sceneKey })
       }
       bannerRightSlot={(
         <Button
@@ -339,11 +375,11 @@ function SeriesRelationDetailPage() {
           component={RouterLink}
           to="/advanced/series-relation"
         >
-          返回列表
+          {t('ui.series_relation.detail.back', '返回列表')}
         </Button>
       )}
       loading={pageLoading}
-      loadingMessage="正在加载场景…"
+      loadingMessage={t('ui.series_relation.detail.loading', '正在加载场景…')}
     >
       <Section className="ntq-srel-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
@@ -356,7 +392,7 @@ function SeriesRelationDetailPage() {
         <div className="ntq-srel-topbar" data-ntq-help="series-relation-detail-globals">
           <div className="ntq-srel-globals">
             <TextField
-              label="开始日期"
+              label={t('ui.series_relation.detail.start_date', '开始日期')}
               labelPlacement="inline"
               placeholder="YYYYMMDD"
               value={draft.range.start_date || ''}
@@ -366,9 +402,9 @@ function SeriesRelationDetailPage() {
               className="ntq-srel-field--inline"
             />
             <TextField
-              label="结束日期"
+              label={t('ui.series_relation.detail.end_date', '结束日期')}
               labelPlacement="inline"
-              placeholder="可空"
+              placeholder={t('ui.series_relation.detail.end_date_ph', '可空')}
               value={draft.range.end_date || ''}
               onChange={(e) => patchRange({ end_date: e.target.value.trim() })}
               maxWidth={false}
@@ -376,27 +412,27 @@ function SeriesRelationDetailPage() {
               className="ntq-srel-field--inline"
             />
             <Select
-              label="归一方式"
+              label={t('ui.series_relation.detail.normalize', '归一方式')}
               labelPlacement="inline"
               value={draft.normalize || 'zscore'}
               onChange={(e) => patchGlobals({ normalize: e.target.value })}
-              options={NORMALIZE_OPTIONS}
+              options={normalizeOptions}
               maxWidth={false}
               surface="glass"
               className="ntq-srel-field--inline"
             />
             <Select
-              label="缺失填充"
+              label={t('ui.series_relation.detail.fill', '缺失填充')}
               labelPlacement="inline"
               value={draft.fill || 'none'}
               onChange={(e) => patchGlobals({ fill: e.target.value })}
-              options={FILL_OPTIONS}
+              options={fillOptions}
               maxWidth={false}
               surface="glass"
               className="ntq-srel-field--inline"
             />
             <Checkbox
-              label="生成分析报告"
+              label={t('ui.series_relation.detail.analyze', '生成分析报告')}
               checked={draft.analyze !== false}
               onChange={(e) => patchGlobals({ analyze: e.target.checked })}
               className="ntq-srel-globals__analyze"
@@ -407,7 +443,9 @@ function SeriesRelationDetailPage() {
               onClick={handleSave}
               className="ntq-srel-save-btn"
             >
-              {saving ? '保存中…' : '保存'}
+              {saving
+                ? t('ui.series_relation.detail.saving', '保存中…')
+                : t('ui.series_relation.detail.save', '保存')}
             </Button>
           </div>
         </div>
@@ -419,7 +457,7 @@ function SeriesRelationDetailPage() {
         >
           <div className="ntq-srel-panel__head">
             <Heading level="h4" gap="none">
-              系列（最多 {maxSeries}）
+              {t('ui.series_relation.detail.series_heading', '系列（最多 {max}）', { max: maxSeries })}
             </Heading>
             <Button
               size="small"
@@ -428,7 +466,7 @@ function SeriesRelationDetailPage() {
               disabled={!canAdd || busy}
               onClick={addSeries}
             >
-              追加系列
+              {t('ui.series_relation.detail.add_series', '追加系列')}
             </Button>
           </div>
           <div className="ntq-srel-summary-grid">
@@ -442,6 +480,7 @@ function SeriesRelationDetailPage() {
                 canRemove={(draft.series || []).length > 1}
                 strategyOptions={strategyOptions}
                 dataKeyOptions={dataKeyOptions}
+                t={t}
               />
             ))}
           </div>
@@ -449,7 +488,7 @@ function SeriesRelationDetailPage() {
 
         <div className="ntq-srel-exec" data-ntq-help="series-relation-detail-run">
           <Heading level="h4" gap="none" className="ntq-srel-exec__title">
-            执行
+            {t('ui.series_relation.detail.exec_title', '执行')}
           </Heading>
           <div className="ntq-srel-exec__body">
             <div className="ntq-srel-exec__actions">
@@ -460,19 +499,23 @@ function SeriesRelationDetailPage() {
                 disabled={busy || !sceneKey}
                 onClick={handleRun}
               >
-                {running ? '计算中…' : (hasResults ? '重新计算' : '开始计算关系')}
+                {running
+                  ? t('ui.series_relation.detail.running', '计算中…')
+                  : (hasResults
+                    ? t('ui.series_relation.detail.recalculate', '重新计算')
+                    : t('ui.series_relation.detail.start_calc', '开始计算关系'))}
               </RainbowButton>
             </div>
             <div className="ntq-srel-exec__status">
               <p className="ntq-srel-exec__status-main">
                 {running
-                  ? '正在计算…'
+                  ? t('ui.series_relation.detail.status_running', '正在计算…')
                   : hasResults
-                    ? '已有结果，可查看下方报告'
-                    : '尚未计算'}
+                    ? t('ui.series_relation.detail.status_has_results', '已有结果，可查看下方报告')
+                    : t('ui.series_relation.detail.status_no_results', '尚未计算')}
               </p>
               <p className="ntq-muted ntq-srel-exec__status-hint">
-                运行前会自动保存当前配置
+                {t('ui.series_relation.detail.status_hint', '运行前会自动保存当前配置')}
               </p>
             </div>
           </div>
@@ -484,6 +527,7 @@ function SeriesRelationDetailPage() {
             chartOption={chartOption}
             strategyOptions={strategyOptions}
             dataKeyOptions={dataKeyOptions}
+            t={t}
           />
         </Section>
       </Section>
@@ -491,13 +535,21 @@ function SeriesRelationDetailPage() {
       <Dialog
         open={editIndex != null && editDraft != null}
         onClose={closeEdit}
-        title={`编辑系列 ${(editIndex == null ? 0 : editIndex) + 1}`}
+        title={t(
+          'ui.series_relation.detail.edit_title',
+          '编辑系列 {n}',
+          { n: (editIndex == null ? 0 : editIndex) + 1 },
+        )}
         size="sm"
         className="ntq-srel-edit-dialog"
         actions={(
           <>
-            <Button variant="ghost" onClick={closeEdit}>取消</Button>
-            <Button variant="primary" onClick={confirmEdit}>完成</Button>
+            <Button variant="ghost" onClick={closeEdit}>
+              {t('ui.series_relation.detail.cancel', '取消')}
+            </Button>
+            <Button variant="primary" onClick={confirmEdit}>
+              {t('ui.series_relation.detail.done', '完成')}
+            </Button>
           </>
         )}
       >
@@ -507,6 +559,7 @@ function SeriesRelationDetailPage() {
             onChange={setEditDraft}
             dataKeyOptions={dataKeyOptions}
             strategyOptions={strategyOptions}
+            t={t}
           />
         ) : null}
       </Dialog>

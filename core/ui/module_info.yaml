@@ -1,45 +1,17 @@
 name: ui
-version: "0.2.3"
-compatible_core_versions: ">=0.5.0"
-description: "NTQ 前端UI基础设施：提供可视化的用户界面，通过浏览器展示。"
-# 站点文档（可选；Drupal title / display title）
-site_title: ""
-site_display_title: ""
+package: system
+group: system
+version: 0.6.0
+min_core_version: 0.6.0
+description: NTQ 前端UI基础设施：提供可视化的用户界面，通过浏览器展示。
 dependencies:
-  - modules.strategy
-  - infra.project_context
+- modules.strategy
+- infra.project_context
 changelog:
-  - version: "0.2.3"
-    changes:
-      - 清理单归因 UI 残留（步骤报告不再带 analysis）
-      - 全新归因操作和报告页面
-      - 0.x 清理：删 STRATEGY_LAYOUT_HELP / jsonFieldTestPage；tag 列表订阅 jobPipelineBus；process_cleanup → Utils.process；ports → default_config/ui.json（本分支不升号）
-  - version: "0.2.2"
-    changes:
-      - 增加AI provider页面
-      - 增加AI chat页面
-      - 增加帮助引导UI
-      - 增加决策模拟页面
-      - 策略顶栏样式修改，标注明确入场和目标
-      - 投资报告中的top3 最大亏损改名为最低盈亏
-  - version: "0.2.1"
-    changes:
-      - 前端 React 17 → 18.3（createRoot）
-      - 重新整理了版本变化逻辑，现在都是根据物理settings文件作为主体进行版本控制
-      - 支持用户一边使用编辑器，一边使用UI更改配置，同时保证两者的一致性
-      - 回测不同步骤里加入了归因的报告
-  - version: "0.2.0"
-    changes:
-      - 重新设计一些策略工作台的API接口，优化用户体验
-      - 增加Trace模块的询问，详情以及设置页面
-  - version: "0.1.2"
-    changes:
-      - 新增加tag和data source页面，并入“高级功能”菜单下
-      - 安装向导与设置页支持 DuckDB（默认引擎）；修复 duckdb 被误显示为 postgresql 的问题
-  - version: "0.1.1"
-    changes:
-      - 完成策略工作台、设置编辑与回测进度 UI
-      - header 增加版本号
-  - version: "0.1.0"
-    changes:
-      - 基础 Fed 构建链路与 launcher 集成
+- version: 0.6.0
+  changes:
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 补 NumberField；模块 UI 协议薄解析器（moduleProtocol）
+  - 设置页挂 settings_nav / settings_content 槽（demo 回退）
+  - AI 设置页嵌入 settings_content（section=ai）
+  - conf_bind 保存接到 modules conf API

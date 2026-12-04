@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ProgressBar } from 'ui';
 import { useFakeProgress } from 'service/progress/useFakeProgress';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
   fakeProgressTickSize,
   importWithinStepRatio,
@@ -8,6 +9,8 @@ import {
   setupWeightedPercent,
 } from './setup.helpers';
 import './setupProgressBar.scss';
+
+const LOCALE_PREFIX = 'ui.setup.';
 
 function SetupProgressBar({
   definition,
@@ -17,6 +20,7 @@ function SetupProgressBar({
   importProgress,
   completedCount,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const progressPercent = setupWeightedPercent(definition, { completedIds });
   const { capPercent } = setupFakeProgressBounds(definition, {
     completedIds,
@@ -80,13 +84,21 @@ function SetupProgressBar({
   return (
     <div className="setup-page__progress">
       <p className="setup-page__progress-meta ntq-muted">
-        {`总进度: ${completedCount}/${definition.length} (${Math.round(shownPercent)}%)`}
+        {t(
+          'ui.setup.progress.total',
+          '总进度: {done}/{total} ({pct}%)',
+          {
+            done: completedCount,
+            total: definition.length,
+            pct: Math.round(shownPercent),
+          },
+        )}
       </p>
       <ProgressBar
         className="setup-page__progress-bar"
         value={shownPercent}
         size="sm"
-        aria-label="安装总进度"
+        aria-label={t('ui.setup.progress.aria', '安装总进度')}
       />
     </div>
   );

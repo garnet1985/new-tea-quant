@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
-from core.modules.series_relation.core.constants import (
+from core.modules.series_relation.const import (
     MAX_SERIES,
     SOURCE_STRATEGY_SIM,
 )

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from core.infra.ai.conf import defaults as ai_conf_defaults
+from core.infra.ai.constants import (
+    COMPLETION_ROLES,
+    MAX_COMPLETION_MESSAGES,
+    MAX_MESSAGE_CHARS,
+)
 from core.infra.ai.contracts import AiError, CompleteResult, ProviderInfo
 from core.infra.ai.core.openai_compatible_client import OpenAICompatibleClient
 from core.infra.ai.core.provider_catalog import ProviderCatalog
-
-# 与常见上游 chat 上限对齐；工具多轮时裁掉中间旧往返，不硬拒。
-_MAX_COMPLETION_MESSAGES = 40
-
 
 def _completion_messages(messages: Sequence[Mapping[str, str]]) -> List[Dict[str, str]]:
     if not isinstance(messages, Sequence) or isinstance(messages, (str, bytes)):
@@ -21,14 +23,14 @@ def _completion_messages(messages: Sequence[Mapping[str, str]]) -> List[Dict[str
             raise AiError("消息格式不正确")
         role = str(raw.get("role") or "").strip()
         text = str(raw.get("content") or "").strip()
-        if role not in {"system", "user", "assistant"} or not text:
+        if role not in COMPLETION_ROLES or not text:
             raise AiError("消息格式不正确")
-        if len(text) > 80000:
+        if len(text) > MAX_MESSAGE_CHARS:
             raise AiError("单条消息过长")
         cleaned.append({"role": role, "content": text})
     if not cleaned:
         raise AiError("消息条数不正确")
-    cleaned = _trim_completion_messages(cleaned, limit=_MAX_COMPLETION_MESSAGES)
+    cleaned = _trim_completion_messages(cleaned, limit=MAX_COMPLETION_MESSAGES)
     if not any(item["role"] == "user" for item in cleaned):
         raise AiError("至少要有一条用户消息")
     return cleaned
@@ -37,7 +39,7 @@ def _completion_messages(messages: Sequence[Mapping[str, str]]) -> List[Dict[str
 def _trim_completion_messages(
     cleaned: List[Dict[str, str]],
     *,
-    limit: int = _MAX_COMPLETION_MESSAGES,
+    limit: int = MAX_COMPLETION_MESSAGES,
 ) -> List[Dict[str, str]]:
     """超限时保留开头连续 system + 末尾对话，避免工具多轮把通道打爆。"""
     limit = max(1, int(limit))
@@ -114,8 +116,8 @@ class AiChannelManager:
         messages: Sequence[Mapping[str, str]],
         *,
         provider_id: Optional[str] = None,
-        max_tokens: int = 2048,
-        temperature: float = 0.2,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -146,8 +148,8 @@ class AiChannelManager:
         api_key: str,
         model: str,
         provider_id: str,
-        max_tokens: int = 2048,
-        temperature: float = 0.2,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -158,6 +160,11 @@ class AiChannelManager:
         model_name = str(model or "").strip()
         if not url or not key or not model_name:
             raise AiError("补全端点参数不完整")
+        conf = ai_conf_defaults()
+        if max_tokens is None:
+            max_tokens = int(conf["max_tokens"])
+        if temperature is None:
+            temperature = float(conf["temperature"])
         kwargs: Dict[str, Any] = {
             "base_url": url,
             "api_key": key,
@@ -169,6 +176,8 @@ class AiChannelManager:
         }
         if timeout_seconds is not None:
             kwargs["timeout_seconds"] = float(timeout_seconds)
+        else:
+            kwargs["timeout_seconds"] = float(conf["timeout_seconds"])
         reply, meta = self._client.complete_with_meta(**kwargs)
         resolved_model = str(meta.get("model") or model_name or "").strip()
         ntq = meta.get("ntq") if isinstance(meta.get("ntq"), dict) else None

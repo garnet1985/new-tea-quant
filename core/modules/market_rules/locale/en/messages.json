@@ -1,0 +1,13 @@
+{
+  "market_rules.label.australia_stock": "Australia equities",
+  "market_rules.label.china_a_stock": "China A-shares",
+  "market_rules.label.germany_stock": "Germany equities",
+  "market_rules.label.hong_kong": "Hong Kong (not implemented)",
+  "market_rules.label.japan_stock": "Japan equities",
+  "market_rules.label.korea_stock": "Korea equities",
+  "market_rules.label.uk_stock": "UK equities",
+  "market_rules.label.us_stock": "US equities (not implemented)",
+  "market_rules.label.commodity_future": "Commodity futures (not implemented)",
+  "market_rules.label.forex": "FX (not implemented)",
+  "market_rules.label.crypto": "Crypto (not implemented)"
+}

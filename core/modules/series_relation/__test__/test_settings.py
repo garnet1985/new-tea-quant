@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.modules.series_relation.core.constants import MAX_SERIES
+from core.modules.series_relation.const import MAX_SERIES
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
 
 pytestmark = pytest.mark.force_run

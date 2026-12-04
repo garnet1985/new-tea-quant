@@ -1,0 +1,13 @@
+# Module-internal tunables (no userspace override at runtime).
+run_status:
+  keep_runs: 20
+  keep_days: 14
+  failure_line_cap: 200
+  summary_len: 180
+pipeline:
+  write_chunk_rows: 2000
+save_memory_budget:
+  write_reserve_bytes: 8388608
+  fallback_budget_bytes: 67108864
+  max_buffer_bytes: 134217728
+  fallback_rss_limit_bytes: 536870912

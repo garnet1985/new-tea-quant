@@ -5,12 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict
 
+from core.bff.constants.job_resources import DATA_RENEW_ALL_RESOURCE
 from core.infra.job_pipeline import JobPipeline
 
 logger = logging.getLogger(__name__)
-
-# 一键 renew 入队时的占位 resource_key（空源列表无法当 key）
-DATA_RENEW_ALL_RESOURCE = "*"
 
 
 def register_job_pipeline_handlers() -> None:
@@ -26,6 +24,10 @@ def register_job_pipeline_handlers() -> None:
         from core.infra.setup import Setup
 
         JobPipeline.set_import_progress_reader(Setup.runtime.read_import_progress)
+        # BFF 冷启动：管道里已无 import_data，但 progress/import.json 可能仍卡在 running。
+        running = JobPipeline.get_running_job()
+        live = bool(running and str(running.get("kind") or "") == "import_data")
+        Setup.runtime.reconcile_orphan_import_progress(live=live)
     except Exception:
         logger.debug("import progress reader not wired", exc_info=True)
 

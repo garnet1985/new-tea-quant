@@ -4,6 +4,17 @@ import { calendarDayKey } from 'service/format/formatDateTime';
 
 export { calendarDayKey };
 
+export function applyT(t, key, fallback, vars) {
+  if (typeof t === 'function') return t(key, fallback, vars);
+  let text = String(fallback || '');
+  if (vars && typeof vars === 'object') {
+    Object.keys(vars).forEach((name) => {
+      text = text.split(`{${name}}`).join(String(vars[name]));
+    });
+  }
+  return text;
+}
+
 export function formatMoney(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '—';
@@ -47,21 +58,27 @@ export function formatAvgRoi(roi, sampleSize) {
   return `${sign}${n.toFixed(1)}%`;
 }
 
-const STOCK_STATUS_LABELS = {
+const STOCK_STATUS_FALLBACKS = {
   st: 'ST',
   star_st: '*ST',
   delisted: '退',
 };
 
+const STOCK_STATUS_KEYS = {
+  delisted: 'ui.decision.format.delisted',
+};
+
 /** 现场状态：``st`` / ``star_st`` / ``delisted`` → 展示标签。 */
-export function mapStockStatusTags(raw) {
+export function mapStockStatusTags(raw, t) {
   const seen = new Set();
   const out = [];
   (Array.isArray(raw) ? raw : []).forEach((item) => {
     const tag = String(item || '').trim().toLowerCase();
-    const label = STOCK_STATUS_LABELS[tag];
-    if (!label || seen.has(tag)) return;
+    const fallback = STOCK_STATUS_FALLBACKS[tag];
+    if (!fallback || seen.has(tag)) return;
     seen.add(tag);
+    const key = STOCK_STATUS_KEYS[tag];
+    const label = key ? applyT(t, key, fallback) : fallback;
     out.push({ tag, label });
   });
   return out;
@@ -93,18 +110,32 @@ function isWeekend(date) {
   return dow === 0 || dow === 6;
 }
 
-const WEEKDAY_LABELS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+const WEEKDAY_FALLBACKS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+const WEEKDAY_KEYS = [
+  'ui.decision.format.weekday_0',
+  'ui.decision.format.weekday_1',
+  'ui.decision.format.weekday_2',
+  'ui.decision.format.weekday_3',
+  'ui.decision.format.weekday_4',
+  'ui.decision.format.weekday_5',
+  'ui.decision.format.weekday_6',
+];
 
-export function weekdayLabel(dateStr) {
+export function weekdayLabel(dateStr, t) {
   const day = calendarDayKey(dateStr);
   if (!day) return '';
   const parsed = parseIsoDate(day);
   if (Number.isNaN(parsed.getTime())) return '';
-  return WEEKDAY_LABELS[parsed.getDay()] || '';
+  const idx = parsed.getDay();
+  return applyT(t, WEEKDAY_KEYS[idx], WEEKDAY_FALLBACKS[idx] || '');
 }
 
-export function monthTitle(year, monthIndex) {
-  return `${year}年${monthIndex + 1}月`;
+export function monthTitle(year, monthIndex, t) {
+  const month = monthIndex + 1;
+  return applyT(t, 'ui.decision.format.month_title', '{year}年{month}月', {
+    year,
+    month,
+  });
 }
 
 export function ymKey(year, monthIndex) {
@@ -194,23 +225,55 @@ export function indexCalendarDays(days, asOf) {
   return out;
 }
 
-export function calendarActionLabel(action) {
-  const verb = action?.side === 'sell' ? '卖出' : '买入';
-  const who = String(action?.name || action?.ticker || '标的').trim() || '标的';
-  const shares = Number(action?.shares) || 0;
-  return `${verb}${who} ${shares.toLocaleString()}股，花费${formatMoney(action?.amount)}`;
+function actionVerb(side, t) {
+  return side === 'sell'
+    ? applyT(t, 'ui.decision.format.sell', '卖出')
+    : applyT(t, 'ui.decision.format.buy', '买入');
 }
 
-export function calendarActionDetail(action) {
-  const verb = action?.side === 'sell' ? '卖出' : '买入';
+function actionWho(action, t) {
   const name = String(action?.name || '').trim();
   const ticker = String(action?.ticker || '').trim();
-  const who = name || ticker || '标的';
+  return name || ticker || applyT(t, 'ui.decision.format.symbol_fallback', '标的');
+}
+
+export function calendarActionLabel(action, t) {
+  const verb = actionVerb(action?.side, t);
+  const who = actionWho(action, t);
+  const shares = Number(action?.shares) || 0;
+  return applyT(
+    t,
+    'ui.decision.format.action_label',
+    '{verb}{who} {shares}股，花费{amount}',
+    {
+      verb,
+      who,
+      shares: shares.toLocaleString(),
+      amount: formatMoney(action?.amount),
+    },
+  );
+}
+
+export function calendarActionDetail(action, t) {
+  const verb = actionVerb(action?.side, t);
+  const name = String(action?.name || '').trim();
+  const ticker = String(action?.ticker || '').trim();
+  const who = name || ticker || applyT(t, 'ui.decision.format.symbol_fallback', '标的');
   const shares = Number(action?.shares) || 0;
   const lines = [`${verb} ${who}`];
   if (ticker && ticker !== who) lines.push(ticker);
-  lines.push(`${shares.toLocaleString()} 股`);
-  lines.push(`花费 ${formatMoney(action?.amount)}`);
+  lines.push(applyT(
+    t,
+    'ui.decision.format.action_shares',
+    '{shares} 股',
+    { shares: shares.toLocaleString() },
+  ));
+  lines.push(applyT(
+    t,
+    'ui.decision.format.action_cost',
+    '花费 {amount}',
+    { amount: formatMoney(action?.amount) },
+  ));
   return lines.join('\n');
 }
 
@@ -221,13 +284,14 @@ export function calendarActionNote(action) {
 /**
  * 持仓目标 → 主图止盈/止损虚线价位。
  * 基准优先买入日 K 线收盘（与前复权主图同尺度）；没有对应 K 线时退回 buyPrice。
- * 比例从目标文案 ``: +20.0%`` 解析；kind 缺失时按「止盈/止损」前缀推断。
+ * 比例从目标文案 ``: +20.0%`` 解析；kind 缺失时按「止盈/止损」前缀推断（引擎侧文案，非 UI）。
  */
 export function plannedGoalLevelsForChart({
   candles,
   buyDate,
   goals,
   buyPrice,
+  t,
 } = {}) {
   const stamp = String(buyDate || '').replace(/\D/g, '');
   if (stamp.length < 8 && !(Number(buyPrice) > 0)) return null;
@@ -270,7 +334,9 @@ export function plannedGoalLevelsForChart({
       kind,
       ratio,
       price,
-      label: kind === 'take_profit' ? '止盈' : '止损',
+      label: kind === 'take_profit'
+        ? applyT(t, 'ui.decision.format.take_profit', '止盈')
+        : applyT(t, 'ui.decision.format.stop_loss', '止损'),
     });
   });
   return levels.length ? levels : null;

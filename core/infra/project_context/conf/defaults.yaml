@@ -1,0 +1,8 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+duckdb_domains:
+  data:
+    db_path: data.duckdb
+  tag:
+    db_path: tag.duckdb
+  strategy:
+    db_path: strategy.duckdb

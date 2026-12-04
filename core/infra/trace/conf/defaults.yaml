@@ -1,0 +1,8 @@
+# 内部 tunables（不进设置页）。可选覆盖：userspace/system/config/modules/infra.trace.yaml
+timeout_sec: 2.0
+
+queue_max: 100
+extreme_depth: 20
+max_attempts: 10
+body_max_bytes: 4096
+bff_drain_interval_sec: 60

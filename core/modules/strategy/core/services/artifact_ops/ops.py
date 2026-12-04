@@ -520,7 +520,11 @@ class StrategyArtifactOps:
     @staticmethod
     def _load_settings(path: Path) -> Dict[str, Any] | str:
         try:
-            loaded = Discovery.file.load_python_config(path, var_name="settings")
+            from core.modules.strategy.core.services.package.settings_loader import (
+                load_settings_dict_from_folder,
+            )
+
+            loaded = load_settings_dict_from_folder(path.parent)
         except Exception as exc:
             return str(exc)
         if not isinstance(loaded, dict):

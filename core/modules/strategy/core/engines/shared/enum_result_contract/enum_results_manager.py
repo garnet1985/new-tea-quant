@@ -17,7 +17,7 @@ from core.modules.strategy.core.engines.shared.enum_result_contract.enum_result 
     results_from_document,
     results_to_document,
 )
-from core.modules.strategy.core.services.artifacts.consts import ENTITIES_SUBDIR
+from core.modules.strategy.constants.artifacts import ENTITIES_SUBDIR
 from core.modules.strategy.core.services.artifacts.io import ArtifactIO
 
 _InvestmentLike = Any

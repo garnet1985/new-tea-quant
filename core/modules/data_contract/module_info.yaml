@@ -1,71 +1,18 @@
 name: modules.data_contract
-version: "0.5.1"
-compatible_core_versions: ">=0.5.0"
-package: core.modules
-description: "数据契约模块：提供一套可扩展的数据声明到数据加载的契约，主要目的是为了实现回测过程中的声明式数据注入。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "数据契约模块 (Data Contract)"
-site_display_title: "统一格式的数据 - Data Contract模块"
+package: core
+group: core
+version: 0.6.0
+min_core_version: 0.6.0
+description: 数据契约模块：提供一套可扩展的数据声明到数据加载的契约，主要目的是为了实现回测过程中的声明式数据注入。
+display_title: 统一格式的数据 - Data Contract模块
 dependencies:
-  - modules.data_manager
-  - modules.market_rules
-  - infra.project_context
-  - infra.utils
-  - infra.db
+- modules.data_manager
+- modules.market_rules
+- infra.project_context
+- infra.utils
+- infra.db
 changelog:
-  - version: "0.5.1"
-    changes:
-      - 命名收敛：loader.py→contract.py；BaseDataContractLoader→BaseContract；meta.loader→meta.contract
-      - 专用句柄实现迁入 issued.py（meta.issued_class）；userspace/agent 写回参数对齐
-      - trade.calendar 空 market → MarketRules.resolve_calendar_market_id（本分支不升号）
-      - 新增 stock.halt_periods 契约（sys_data_stock_halt_periods；本分支不升号）
-      - 亚日演示改为 stock.kline.1h（sys_data_stock_intraday_klines / bar_time；默认可空；本分支不升号）
-      - stock.kline.1h 出口贴 identity raw/hfq（adj_factor=1；本分支不升号）
-  - version: "0.5.0"
-    changes:
-      - 流通写回：save/save_batch 与 load 对称；validate_payload；meta.schema/saver/base_time_field
-      - discovery 合并同包 schema.py；userspace 模板与校验强化 unique_keys
-      - 行校验帮手 validate_row_dicts（infra.db fields）；系统 contract 默认不实现 save（DEC-07）
-  - version: "0.4.4"
-    changes:
-      - 新增根目录 data_contract.py 作为 Facade 入口；ARCHITECTURE 补架构图 Mermaid
-      - 删除 SystemDataKeys 遗留校验；收敛 ContractIssuer 冗余 docstring
-      - discover 贯通 user_space_path；实例 discovery 同步类缓存；SYS_DATA_KEY.all_keys 改 introspection
-  - version: "0.4.3"
-    changes:
-      - 申万行业数据键：sw.industry、sw.industry.list、stock.sw_industry、sw.industry.kline.daily
-      - 补上宏观货币供应量 macro.money_supply
-  - version: "0.4.2"
-    changes:
-      - 新增 ContractIssuer.reload：可热重新发现系统与 userspace 契约，无需重启 NTQ
-      - 首次 auto-discovery 同步扫描 userspace；BFF 提供 POST /v1/data-contracts/reload
-  - version: "0.4.1"
-    changes:
-      - stock.kline 一律返回前复权顶层，以及 raw、hfq、adj_factor
-  - version: "0.4.0"
-    changes:
-      - 标准化模块，标准化文档以及对外API
-      - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
-      - 正式版本之前所有API标注beta状态
-  - version: "0.3.0"
-    changes:
-      - 将按照时间推进的行为纳入数据契约的职责范畴
-      - 将数据游标从单独模块整合进入数据契约模块
-  - version: "0.2.3"
-    changes:
-      - 给契约基类加入抽象函数load_batch，强制契约loader支持更有IO效率的批量加载
-  - version: "0.2.2"
-    changes:
-      - 增加对BFF的支持
-  - version: "0.2.1"
-    changes:
-      - 修改契约的懒加载机制，修改入口函数和参数
-      - 将Klines按照term拆分成3个数据契约
-  - version: "0.2.0"
-    changes:
-      - 对契约进行细化分类，按照不同维度划分为时序与非时序，全局和个体共四个类型
-      - 数据契约引入内存缓存，契约可以复用
-  - version: "0.1.0"
-    changes:
-      - 初始化模块，完成基础功能
-      - 引入契约概念，用户只需要声明契约名称，引擎可以择时自动加载契约数据
+- version: 0.6.0
+  changes:
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - stock_list 共用 data_manager survivorship/PIT SQL 常量；补 conf loader

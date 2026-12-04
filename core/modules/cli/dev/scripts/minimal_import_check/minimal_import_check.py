@@ -26,9 +26,12 @@ from core.infra.project_context import ProjectContext
 from core.infra.setup import Setup
 from core.infra.utils import Utils
 
+from core.modules.cli.conf import defaults as cli_conf_defaults
+
 REPO_ROOT = ProjectContext.path.get_project_root()
 BFF_REQUIREMENTS = Setup.env.ui_bff_requirements()
-DEFAULT_VENV_DIR = REPO_ROOT / ".ntq" / "ci-minimal-venv"
+_MIC = cli_conf_defaults().get("minimal_import_check") or {}
+DEFAULT_VENV_DIR = REPO_ROOT / str(_MIC.get("venv_subdir", ".ntq/ci-minimal-venv"))
 
 
 @dataclass(frozen=True)

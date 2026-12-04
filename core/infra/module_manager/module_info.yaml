@@ -1,0 +1,14 @@
+name: infra.module_manager
+package: system
+group: system
+version: 0.6.0
+min_core_version: 0.6.0
+description: 模块发现与清单：扫描 module_info、custom enable/disable、供 BFF catalog 使用。
+display_title: 模块清单与开关 - Module Manager
+dependencies:
+- infra.project_context
+- infra.discovery
+changelog:
+- version: 0.6.0
+  changes:
+  - 新建：core/userspace 扫描、catalog、仅 custom 可改 enabled

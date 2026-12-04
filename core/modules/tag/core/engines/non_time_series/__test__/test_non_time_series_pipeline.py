@@ -15,7 +15,7 @@ from core.modules.tag.core.engines.non_time_series import (
 from core.modules.tag.core.engines.shared.hooks import TagHooks
 from core.modules.tag.core.engines.shared.hooks.hook_params import TagContext
 from core.modules.tag.core.engines.shared.tag_settings import TagSettings
-from core.modules.tag.core.enums import TagUpdateMode
+from core.modules.tag.const import TagUpdateMode
 from core.modules.tag.core.services.discovery.data.discovered_tag import DiscoveredTagInfo
 
 

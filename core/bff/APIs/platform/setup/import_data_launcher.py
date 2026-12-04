@@ -7,12 +7,18 @@ import threading
 import uuid
 from typing import Any, Dict, Optional
 
+from core.bff.APIs.platform.locale_text import t
+from core.bff.constants.job_resources import IMPORT_DATA_RESOURCE
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
 
 logger = logging.getLogger(__name__)
 
-IMPORT_DATA_RESOURCE = "import_data"
+
+def _import_label(kind: str) -> str:
+    if kind == "member":
+        return t("bff.platform.setup.import_label_member")
+    return t("bff.platform.setup.import_label_demo")
 
 
 class ImportDataLauncher:
@@ -24,16 +30,11 @@ class ImportDataLauncher:
     @classmethod
     def trigger(cls, *, pack_kind: str = "demo", force: bool = False) -> Dict[str, Any]:
         kind = str(pack_kind or "demo").strip().lower() or "demo"
-        label = (
-            "导入会员数据包（全 A × 三年）"
-            if kind == "member"
-            else "导入演示数据包（约 300 股 × 三年）"
-        )
         return JobPipeline.submit(
             {
                 "kind": "import_data",
                 "resource_key": IMPORT_DATA_RESOURCE,
-                "label": label,
+                "label": _import_label(kind),
                 "domains": ["data", "setup"],
                 "payload": {"pack_kind": kind, "force": bool(force)},
             }
@@ -51,7 +52,7 @@ class ImportDataLauncher:
             if cls._running_locked():
                 return {
                     "is_triggered": False,
-                    "reason": "已有数据导入任务在运行，请稍后再试",
+                    "reason": t("bff.platform.setup.import_busy"),
                 }
             job_id = f"import-data-{uuid.uuid4().hex[:12]}"
             cls._ACTIVE = {
@@ -116,11 +117,7 @@ class ImportDataLauncher:
             kind="import_data",
             job_id=job_id,
             resource_key=IMPORT_DATA_RESOURCE,
-            label=(
-                "导入会员数据包（全 A × 三年）"
-                if pack_kind == "member"
-                else "导入演示数据包（约 300 股 × 三年）"
-            ),
+            label=_import_label(pack_kind),
             domains=["data", "setup"],
         )
         acquired = False
@@ -133,7 +130,7 @@ class ImportDataLauncher:
             return
         try:
             if JobPipeline.is_cancel_requested(job_id):
-                cls._finish(job_id, "用户取消")
+                cls._finish(job_id, t("bff.platform.setup.import_cancelled"))
                 return
             try:
                 from core.bff.APIs.platform.setup.runtime import SetupRuntimeManager
@@ -167,7 +164,7 @@ class ImportDataLauncher:
                 force=force,
                 remove_extract=True,
             )
-            cls._finish(job_id, "", message="导入完成")
+            cls._finish(job_id, "", message=t("bff.platform.setup.import_done"))
         except Exception as exc:
             logger.exception("import_data job failed job_id=%s", job_id)
             cls._finish(

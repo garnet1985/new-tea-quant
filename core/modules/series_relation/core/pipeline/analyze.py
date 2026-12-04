@@ -5,14 +5,12 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-# 交集至少这么多点才报「可靠」相关/滞后
-MIN_OVERLAP_RELIABLE = 20
-# 低于此不报相关数字
-MIN_OVERLAP_REPORT = 8
-# |corr| 低于此视为弱相关
-WEAK_CORR = 0.2
-# 默认滚动窗（交集有序点个数，非自然日）
-DEFAULT_ROLL_WINDOW = 60
+from core.modules.series_relation.constants.pairwise import (
+    DEFAULT_ROLL_WINDOW,
+    MIN_OVERLAP_RELIABLE,
+    MIN_OVERLAP_REPORT,
+    WEAK_CORR,
+)
 
 
 def pairwise_summary(
@@ -485,8 +483,4 @@ def _ranks(values: Sequence[float]) -> List[float]:
     return ranks
 
 
-__all__ = [
-    "pairwise_summary",
-    "MIN_OVERLAP_RELIABLE",
-    "MIN_OVERLAP_REPORT",
-]
+__all__ = ["pairwise_summary"]

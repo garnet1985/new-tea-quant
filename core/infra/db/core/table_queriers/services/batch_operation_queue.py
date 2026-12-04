@@ -15,7 +15,18 @@ from dataclasses import dataclass
 import logging
 
 
+from core.infra.db.conf import defaults as db_defaults
+
 logger = logging.getLogger(__name__)
+
+_bq_conf = db_defaults().get("batch_write_queue") or {}
+_DEFAULT_BATCH_SIZE = int(_bq_conf.get("batch_size", 1000))
+_DEFAULT_FLUSH_INTERVAL = float(_bq_conf.get("flush_interval", 5.0))
+_DEFAULT_INSERT_BATCH_SIZE = int(_bq_conf.get("insert_batch_size", 5000))
+_WAIT_FOR_WRITES_TIMEOUT = float(_bq_conf.get("wait_for_writes_timeout", 30.0))
+_SHUTDOWN_JOIN_TIMEOUT = float(_bq_conf.get("shutdown_join_timeout", 5.0))
+_SHUTDOWN_WAIT_WRITES_TIMEOUT = float(_bq_conf.get("shutdown_wait_writes_timeout", 10.0))
+_POLL_INTERVAL = float(_bq_conf.get("poll_interval", 0.1))
 
 
 @dataclass
@@ -45,10 +56,10 @@ class BatchWriteQueue:
     def __init__(
         self,
         table_manager,
-        batch_size: int = 1000,
-        flush_interval: float = 5.0,
+        batch_size: int = _DEFAULT_BATCH_SIZE,
+        flush_interval: float = _DEFAULT_FLUSH_INTERVAL,
         enable: bool = True,
-        insert_batch_size: int = 5000
+        insert_batch_size: int = _DEFAULT_INSERT_BATCH_SIZE,
     ):
         """
         初始化批量写入队列
@@ -331,7 +342,7 @@ class BatchWriteQueue:
         # 触发写入线程检查
         self._flush_event.set()
     
-    def wait_for_writes(self, timeout: float = 30.0):
+    def wait_for_writes(self, timeout: float = _WAIT_FOR_WRITES_TIMEOUT):
         """
         等待所有写入完成
         
@@ -350,7 +361,7 @@ class BatchWriteQueue:
             
             # 触发刷新
             self._flush_event.set()
-            time.sleep(0.1)
+            time.sleep(_POLL_INTERVAL)
         
         # 超时后强制刷新
         logger.warning(f"等待写入超时（{timeout}秒），强制刷新")
@@ -387,13 +398,13 @@ class BatchWriteQueue:
         
         # 等待线程结束
         if self._write_thread and self._write_thread.is_alive():
-            self._write_thread.join(timeout=5.0)
+            self._write_thread.join(timeout=_SHUTDOWN_JOIN_TIMEOUT)
         
         # 刷新所有剩余数据
         self.flush()
         
         # 等待所有写入完成
-        self.wait_for_writes(timeout=10.0)
+        self.wait_for_writes(timeout=_SHUTDOWN_WAIT_WRITES_TIMEOUT)
         
         logger.info("批量写入队列已关闭")
 

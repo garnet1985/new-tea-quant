@@ -6,7 +6,7 @@ import logging
 import importlib
 import pkgutil
 
-from .discovery_constants import DEFAULT_SKIP_MODULES
+from core.infra.discovery.constants import DEFAULT_SKIP_MODULES
 
 logger = logging.getLogger(__name__)
 

@@ -1,0 +1,15 @@
+name: infra.locale
+package: system
+group: system
+version: 0.6.0
+min_core_version: 0.6.0
+description: 全局文案与当前语言：合并各模块 locale 包，对外 Locale.t。
+display_title: 文案与语言 - Locale 模块
+dependencies:
+- infra.project_context
+- infra.module_manager
+changelog:
+- version: 0.6.0
+  changes:
+  - 新建：t()、prefs 语言、en fallback；BFF 出站可译字段 walk
+  - status() / 语言切换元数据（flag=ISO；简繁均为 cn）

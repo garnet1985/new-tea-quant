@@ -1,0 +1,8 @@
+{
+  "tag.progress.computing": "执行计算…",
+  "tag.progress.computing_count": "执行计算 {finished}/{total}",
+  "tag.progress.done": "完成",
+  "tag.progress.job": "标签计算",
+  "tag.progress.loading_scene": "加载场景…",
+  "tag.progress.preparing": "准备中…"
+}

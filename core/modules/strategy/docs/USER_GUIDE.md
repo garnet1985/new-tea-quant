@@ -1,8 +1,8 @@
 # Strategy — 用户指南
 
-**模块：** `modules.strategy` · **版本：** `0.12.3`
+**模块：** `modules.strategy` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 `Strategy 是策略执行核心——发现策略、加载配置、跑扫描和回测，把结果落到磁盘。`  
 相关：[README.md](../README.md) · [API.md](../API.md) · [ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -81,6 +81,24 @@
    - `price/`：每只股两个 CSV（投资明细 + 目标达成）
    - `portfolio/`：组合层报告（`overall_report.json`、`equity_curve.json`、`trades.json`）
 3. 同目录的 `meta.json` 是版本索引，列出每个版本对应的配置快照。
+
+## 展示文案与多语言
+
+- 默认把 `meta.display_name` / `description` 等写成**普通字符串**即可（用户策略照旧）。
+- 需要中英双语时，在 `settings.py` 里用 **`loc`**（`from core.infra.locale import loc`；与产品 `Locale.t(key)` 不同。标签 / data_contract 等 userspace 配置也用这一处，不要从各业务模块各引一份）：
+
+```python
+from core.infra.locale import loc
+
+"display_name": loc(
+    zh_hans="我的策略",
+    en="My strategy",
+    default="zh_hans",
+),
+```
+
+- 语言码一律小写：`en` / `zh_hans` / `zh_hant`。文案就写在 `loc(...)` 参数里，没有第二份 locale 文件。
+- 注意：Workbench 若按当前语言展示串回写 `settings.py`，可能把 `loc(...)` 压成单语明文；完整双语以手改源码为准。
 
 ## 常见坑与注意事项
 

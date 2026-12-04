@@ -4,11 +4,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core.infra.membership.membership_constants import (
-    RELATIVE_PATH,
-    TOKEN_PATTERN,
-)
+from core.infra.membership.constants import RELATIVE_PATH, TOKEN_PATTERN
 from core.infra.project_context import ProjectContext
+
+_INVALID_TOKEN_KEY = "infra.membership.err.invalid_token"
+_INVALID_TOKEN_ZH = "凭证格式不对。请粘贴官网会员中心显示的通用凭证。"
+
+
+def _invalid_token_message() -> str:
+    """当前语言错误文案；缺 key 时中文兜底。"""
+    try:
+        from core.infra.locale import Locale
+
+        text = Locale.t(_INVALID_TOKEN_KEY)
+        if text and text != _INVALID_TOKEN_KEY:
+            return text
+    except Exception:
+        pass
+    return _INVALID_TOKEN_ZH
 
 
 class Membership:
@@ -51,7 +64,7 @@ class Membership:
         """写入凭证。格式不对时返回错误文案，成功返回 None。"""
         value = str(token or "").strip()
         if not TOKEN_PATTERN.fullmatch(value):
-            return "凭证格式不对。请粘贴官网会员中心显示的通用凭证。"
+            return _invalid_token_message()
         path = Membership.token_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(value + "\n", encoding="utf-8")

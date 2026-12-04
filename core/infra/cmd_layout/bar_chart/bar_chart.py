@@ -8,8 +8,11 @@ import math
 from dataclasses import dataclass
 from typing import List, Mapping, Optional, Sequence, TextIO, Tuple, Union
 
+from core.infra.cmd_layout.conf import defaults as cmd_conf_defaults
 from core.infra.cmd_layout.shared.display import display_width
 from core.infra.cmd_layout.shared.stream import StreamWriter
+
+_CMD_CONF = cmd_conf_defaults()
 
 BucketInput = Union[
     "BarBucket",
@@ -36,7 +39,7 @@ class BarChart:
 
     FILL = "#"
     EMPTY = " "
-    DEFAULT_WIDTH = 20
+    DEFAULT_WIDTH = int(_CMD_CONF["bar_chart_width"])
 
     @classmethod
     def render(

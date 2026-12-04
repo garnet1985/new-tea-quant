@@ -18,8 +18,6 @@ const EMPTY_STATUS = {
   window_count: 0,
 };
 
-const SETTINGS_CHANGED = '设置已变更。恢复设置或版本后，才能开始滚动对照。';
-
 /**
  * 「投资模拟」步骤的滚动对照：按钮状态、进度和报告。
  */
@@ -32,7 +30,20 @@ export function useStrategyDesignRolling({
   versionId = '',
   settingsApplied = true,
   setReportViewTab,
+  t = (key, fallback, vars) => {
+    let text = String(fallback || '');
+    if (vars && typeof vars === 'object') {
+      Object.keys(vars).forEach((name) => {
+        text = text.split(`{${name}}`).join(String(vars[name]));
+      });
+    }
+    return text;
+  },
 }) {
+  const SETTINGS_CHANGED = t(
+    'ui.strategy.wb.rolling_settings_changed',
+    '设置已变更。恢复设置或版本后，才能开始滚动对照。',
+  );
   const [status, setStatus] = useState(EMPTY_STATUS);
   const [rollingError, setRollingError] = useState('');
   const [activeJobId, setActiveJobId] = useState('');
@@ -96,7 +107,7 @@ export function useStrategyDesignRolling({
       setStatus(EMPTY_STATUS);
       setReport(null);
     }
-  }, [isLoadingSettings, loadReport, settingsApplied, strategyName]);
+  }, [SETTINGS_CHANGED, isLoadingSettings, loadReport, settingsApplied, strategyName]);
 
   useEffect(() => {
     setReport(null);
@@ -128,19 +139,19 @@ export function useStrategyDesignRolling({
         showToast({
           status: 'info',
           duration: 5000,
-          content: started.reason || '已加入管道队列，当前任务结束后将自动执行',
+          content: started.reason || t('ui.strategy.wb.queued', '已加入管道队列，当前任务结束后将自动执行'),
         });
         setActiveJobId('');
         return;
       }
       const jobId = started?.job_id || started?.run_id;
-      if (!jobId) throw new Error('启动滚动对照失败：缺少 job_id');
+      if (!jobId) throw new Error(t('ui.strategy.wb.rolling_missing_job', '启动滚动对照失败：缺少 job_id'));
       setActiveJobId(jobId);
       if (typeof setReportViewTab === 'function') {
         setReportViewTab('rolling');
       }
     } catch (err) {
-      setRollingError(err?.message || '启动滚动对照失败');
+      setRollingError(err?.message || t('ui.strategy.wb.rolling_start_failed', '启动滚动对照失败'));
       setActiveJobId('');
     } finally {
       startLockRef.current = false;
@@ -185,7 +196,7 @@ export function useStrategyDesignRolling({
         refreshStatus();
       } else if (mapped?.state === 'failed' || mapped?.state === 'cancelled') {
         setActiveJobId('');
-        setRollingError(mapped?.fail_reason || '滚动对照失败，请检查后端日志。');
+        setRollingError(mapped?.fail_reason || t('ui.strategy.wb.rolling_failed', '滚动对照失败，请检查后端日志。'));
       }
     };
 
@@ -198,17 +209,17 @@ export function useStrategyDesignRolling({
         if (stopped) return;
         failCount = 0;
         setRollingError((prev) => (
-          prev && String(prev).includes('仍在后台执行') ? '' : prev
+          prev === t('ui.strategy.wb.poll_soft', '进度读取暂缓，任务仍在后台执行…') ? '' : prev
         ));
         applyStatus(mapped);
       } catch (err) {
         if (stopped) return;
         failCount += 1;
         if (failCount < MAX_POLL_FAILS) {
-          setRollingError('进度读取暂缓，任务仍在后台执行…');
+          setRollingError(t('ui.strategy.wb.poll_soft', '进度读取暂缓，任务仍在后台执行…'));
           return;
         }
-        setRollingError(err?.message || '读取滚动进度失败');
+        setRollingError(err?.message || t('ui.strategy.wb.rolling_poll_failed', '读取滚动进度失败'));
         setActiveJobId('');
       }
     };

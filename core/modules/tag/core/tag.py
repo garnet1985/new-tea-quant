@@ -21,7 +21,7 @@ from core.modules.tag.core.engines.non_time_series import TagNonTimeSeriesPipeli
 from core.modules.tag.core.engines.per_entity.entity_based import TagEntityPipeline
 from core.modules.tag.core.engines.shared.tag_settings import TagSettings
 from core.modules.tag.core.engines.per_entity.slice_based import TagSlicePipeline
-from core.modules.tag.core.enums import TagExecutionMode
+from core.modules.tag.const import TagExecutionMode
 from core.modules.tag.core.services.discovery import DiscoveryService
 from core.modules.tag.core.services.discovery.data.discovered_tag import (
     DiscoveredTagInfo,
@@ -456,7 +456,7 @@ class Tag:
         TagRunProgress.for_job(tag_key, job_id).seed()
 
     @staticmethod
-    def mark_run_running(tag_key: str, job_id: str, *, label: str = "加载场景…") -> None:
+    def mark_run_running(tag_key: str, job_id: str, *, label: str | None = None) -> None:
         from .services.progress import TagRunProgress
 
         TagRunProgress.for_job(tag_key, job_id).mark_running(label=label)

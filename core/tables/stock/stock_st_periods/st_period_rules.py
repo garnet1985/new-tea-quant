@@ -4,18 +4,17 @@ ST / *ST 简称解析与时段判定（与数据源无关，供 core 与 handler
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
 from core.infra.utils import Utils
-
-ST_LEVEL_STAR_ST = "STAR_ST"
-ST_LEVEL_S_STAR_ST = "S_STAR_ST"
-ST_LEVEL_SST = "SST"
-ST_LEVEL_ST = "ST"
-
-ALL_ST_LEVELS = (
-    ST_LEVEL_STAR_ST,
-    ST_LEVEL_S_STAR_ST,
+from core.tables.const import (
+    ALL_ST_LEVELS,
     ST_LEVEL_SST,
+    ST_LEVEL_S_STAR_ST,
+    ST_LEVEL_STAR_ST,
     ST_LEVEL_ST,
+    TAG_DELISTED,
+    TIER_STAR_ST,
+    TIER_ST,
 )
 
 
@@ -201,11 +200,6 @@ def consolidate_st_periods(periods: List[Dict[str, Any]]) -> List[Dict[str, Any]
 
     return ordered
 
-
-TIER_ST = "st"
-TIER_STAR_ST = "star_st"
-# 退市不是 namechange 戴帽档，但与 ST 标签共用口语 status tag 空间
-TAG_DELISTED = "delisted"
 
 _LEVEL_TO_TIER: Dict[str, str] = {
     ST_LEVEL_ST: TIER_ST,

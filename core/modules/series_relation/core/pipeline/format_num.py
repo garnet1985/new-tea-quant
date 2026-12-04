@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-# 相关 / R² / 滞后相关
-DIGITS_CORR = 2
-# β / α / 倍数
-DIGITS_COEF = 2
-# 百分比（翻转率等）
-DIGITS_PCT = 0
+from core.modules.series_relation.constants.report_format import (
+    DIGITS_COEF,
+    DIGITS_CORR,
+    DIGITS_PCT,
+)
 
 
 def fmt_num(value: Any, digits: int = DIGITS_CORR) -> str:

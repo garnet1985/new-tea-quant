@@ -16,11 +16,16 @@ from typing import Any, Dict
 from urllib.parse import urlsplit, urlunsplit
 
 from core.infra.project_context import ProjectContext
+from core.modules.ntq_external.constants import (
+    AI_API_PATH_SUFFIX,
+    DEFAULT_BASE_URL,
+    MEMBERSHIP_BASE_URL_KEY,
+    MEMBERSHIP_CONFIG_FILENAME,
+)
 
-DEFAULT_BASE_URL = "https://www.new-tea.cn"
-CONFIG_NAME = "membership.json"
-CONFIG_KEY = "base_url"
-_AI_SUFFIX = "/api/v1/ntq-ai"
+CONFIG_NAME = MEMBERSHIP_CONFIG_FILENAME
+CONFIG_KEY = MEMBERSHIP_BASE_URL_KEY
+_AI_SUFFIX = AI_API_PATH_SUFFIX
 
 
 def base_url() -> str:

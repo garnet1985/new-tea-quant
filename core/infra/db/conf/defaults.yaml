@@ -1,0 +1,39 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+connectors:
+  statement_timeout_seconds: 300
+
+batch_write_queue:
+  batch_size: 1000
+  flush_interval: 5.0
+  insert_batch_size: 5000
+  wait_for_writes_timeout: 30.0
+  shutdown_join_timeout: 5.0
+  shutdown_wait_writes_timeout: 10.0
+  poll_interval: 0.1
+
+duckdb:
+  wal_autocheckpoint: "4MB"
+  checkpoint_after_batch_save: true
+  checkpoint_after_tag_run: true
+  checkpoint_on_sigint: true
+  checkpoint_after_persist: false
+  recover_wal_on_replay_failure: false
+
+duckdb_worker_pool:
+  wait_main_end_timeout_sec: 30.0
+  wait_children_timeout_sec: 15.0
+  resume_attempts: 8
+  resume_delay_sec: 0.25
+  recover_children_timeout_sec: 30.0
+
+duckdb_file_lock:
+  lsof_timeout_sec: 15
+  ps_timeout_sec: 5
+  terminate_grace_sleep_sec: 0.4
+
+export:
+  row_chunk_threshold: 500000
+  default_chunk_rows: 500000
+
+import:
+  large_hint_threshold: 20000

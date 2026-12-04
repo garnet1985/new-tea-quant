@@ -8,12 +8,15 @@ import {
   normalizeCapitalMetricsFromSummary,
   normalizeEnumMetricsFromSummary,
   normalizePriceMetricsFromSummary,
+  REPORT_BLOCK_UNAVAILABLE_KEY,
   REPORT_BLOCK_UNAVAILABLE_ZH,
 } from './mocks/strategyReportMetrics';
 import SettingsJsonDiff from './settingsJsonDiff';
 import {
-  COMPARE_EMPTY_OTHER_VERSION_ZH,
-  COMPARE_NO_REPORT_FOR_SNAPSHOT_ZH,
+  COMPARE_EMPTY_OTHER_VERSION_FALLBACK,
+  COMPARE_EMPTY_OTHER_VERSION_KEY,
+  COMPARE_NO_REPORT_FOR_SNAPSHOT_FALLBACK,
+  COMPARE_NO_REPORT_FOR_SNAPSHOT_KEY,
   STEP_TABS,
 } from './constants/strategyReportConstants';
 import { useStrategyReportCompareDialog } from './hooks/useStrategyReportCompareDialog';
@@ -22,10 +25,11 @@ import {
   slotFromResultReport,
 } from './lib/strategyReportSlotResolve';
 import {
-  REPORT_PANEL_TITLE,
-  REPORT_PANEL_TOOLTIP,
-  REPORT_TAB_SECTION_TITLES,
+  reportPanelTitle,
+  reportPanelTooltip,
+  reportTabSectionTitle,
 } from './reportSectionMeta';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import BacktestPeriodBanner from './backtestPeriodBanner';
 import ReportStockDetailView from './reportStockDetailView';
 import './strategyReportPanel.scss';
@@ -47,6 +51,7 @@ function StrategyReportPanel({
   /** 制定策略：无 Accordion 外壳，嵌入右侧报告区 */
   embedded = false,
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
   const activeWorkbenchVersionId = useMemo(
     () => String(workbenchSnapshot?.versionId || '').trim(),
     [workbenchSnapshot],
@@ -54,8 +59,8 @@ function StrategyReportPanel({
   const resultReport = workbenchSnapshot?.result_report ?? null;
 
   const comparePickerEmptyHint = (Array.isArray(configVersions) && configVersions.length > 0)
-    ? '没有其它可对比版本（已排除当前工作台快照）。'
-    : '暂无可选版本。';
+    ? t('ui.strategy.report.compare_picker_empty_other', '没有其它可对比版本（已排除当前工作台快照）。')
+    : t('ui.strategy.report.compare_picker_empty', '暂无可选版本。');
 
   const [activeTab, setActiveTab] = useState('');
   const [selectedStock, setSelectedStock] = useState(null);
@@ -148,9 +153,11 @@ function StrategyReportPanel({
 
   /** 对比弹窗内报告区块副标题：仅报告类型，版本号在列头「当前版本（vx）」展示 */
   const compareDialogReportKindLabel = useMemo(() => {
-    const row = STEP_TABS.find((t) => t.key === resolvedActiveTab);
-    return row?.label ?? '报告';
-  }, [resolvedActiveTab]);
+    if (!STEP_TABS.some((tab) => tab.key === resolvedActiveTab)) {
+      return t('ui.strategy.report.kind_fallback', '报告');
+    }
+    return reportTabSectionTitle(t, resolvedActiveTab);
+  }, [resolvedActiveTab, t]);
 
   const enumStockRowsForGrid = useMemo(() => {
     if (enumRefStatus === 'ok' && Array.isArray(enumRefRows) && enumRefRows.length > 0) {
@@ -173,7 +180,8 @@ function StrategyReportPanel({
   );
 
   const renderReportByTab = (tabKey, reportData, title, options = {}) => {
-    const unavailableZh = options.unavailableHintZh ?? REPORT_BLOCK_UNAVAILABLE_ZH;
+    const unavailableZh = options.unavailableHintZh
+      ?? t(REPORT_BLOCK_UNAVAILABLE_KEY, REPORT_BLOCK_UNAVAILABLE_ZH);
     if (tabKey === 'enum') {
       if (!reportData?.enumMetrics) {
         return <p className={unavailableClass(options)}>{unavailableZh}</p>;
@@ -230,13 +238,13 @@ function StrategyReportPanel({
     return null;
   };
 
-  const activeTabSectionTitle = REPORT_TAB_SECTION_TITLES[resolvedActiveTab] ?? '';
+  const activeTabSectionTitle = reportTabSectionTitle(t, resolvedActiveTab);
 
   const embeddedPanelTitle = useMemo(() => {
     const lt = String(lockedTab || '').trim();
-    if (lt && REPORT_TAB_SECTION_TITLES[lt]) return REPORT_TAB_SECTION_TITLES[lt];
-    return REPORT_PANEL_TITLE;
-  }, [lockedTab]);
+    if (lt && STEP_TABS.some((tab) => tab.key === lt)) return reportTabSectionTitle(t, lt);
+    return reportPanelTitle(t);
+  }, [lockedTab, t]);
 
   const showSectionHead = Boolean(
     resolvedActiveTab
@@ -252,22 +260,22 @@ function StrategyReportPanel({
   const tabItems = useMemo(
     () => availableTabs.map((tab) => ({
       id: tab.key,
-      label: tab.label,
+      label: reportTabSectionTitle(t, tab.key),
       content: null,
     })),
-    [availableTabs],
+    [availableTabs, t],
   );
 
   const compareTabItems = useMemo(() => ([
-    { id: 'report', label: '报告', content: null },
-    { id: 'settings', label: '设置', content: null },
-  ]), []);
+    { id: 'report', label: t('ui.strategy.report.compare_tab_report', '报告'), content: null },
+    { id: 'settings', label: t('ui.strategy.report.compare_tab_settings', '设置'), content: null },
+  ]), [t]);
 
   const renderTabContent = () => {
     if (lockedTab && executionState?.stepStatus?.[lockedTab] !== 'done') {
       return (
         <p className="ntq-report-panel__hint ntq-muted">
-          在上方执行面板点击“开始模拟”来产出报告
+          {t('ui.strategy.report.need_run', '在上方执行面板点击“开始模拟”来产出报告')}
         </p>
       );
     }
@@ -275,7 +283,7 @@ function StrategyReportPanel({
     if (!resolvedActiveTab) {
       return (
         <p className="ntq-report-panel__hint ntq-muted">
-          先执行任一步，系统会在这里自动新增对应报告页签。
+          {t('ui.strategy.report.need_any_step', '先执行任一步，系统会在这里自动新增对应报告页签。')}
         </p>
       );
     }
@@ -299,7 +307,7 @@ function StrategyReportPanel({
             <div className="ntq-stock-grid-overlay__inner">
               <Icon name="refresh" size="xl" className="ntq-stock-grid-overlay__icon" />
               <p className="ntq-report-panel__hint ntq-muted">
-                需重新执行本步后才能查看逐股明细，点击重新执行
+                {t('ui.strategy.report.rerun_for_stocks', '需重新执行本步后才能查看逐股明细，点击重新执行')}
               </p>
             </div>
           </div>
@@ -309,7 +317,7 @@ function StrategyReportPanel({
           <div className="ntq-stock-grid-overlay ntq-stock-grid-overlay--static">
             <div className="ntq-stock-grid-overlay__inner">
               <p className="ntq-report-panel__hint ntq-report-panel__hint--error">
-                逐股明细加载失败（网络或服务异常），请稍后重试。
+                {t('ui.strategy.report.stocks_load_failed', '逐股明细加载失败（网络或服务异常），请稍后重试。')}
               </p>
             </div>
           </div>
@@ -318,7 +326,7 @@ function StrategyReportPanel({
       return renderReportByTab(
         'enum',
         buildMetricsPayloadForTab('enum'),
-        REPORT_TAB_SECTION_TITLES.enum,
+        reportTabSectionTitle(t, 'enum'),
         {
           stockGridOverlay,
           enumRefStockTotal: enumRefStatus === 'ok' ? enumRefRows.length : undefined,
@@ -336,7 +344,7 @@ function StrategyReportPanel({
       return renderReportByTab(
         'price',
         buildMetricsPayloadForTab('price'),
-        REPORT_TAB_SECTION_TITLES.price,
+        reportTabSectionTitle(t, 'price'),
         {
           hideTitle: true,
           priceRefStockTotal: priceRefStatus === 'ok' ? priceRefRows.length : undefined,
@@ -352,7 +360,7 @@ function StrategyReportPanel({
     return renderReportByTab(
       'portfolio',
       buildMetricsPayloadForTab('portfolio'),
-      REPORT_TAB_SECTION_TITLES.portfolio,
+      reportTabSectionTitle(t, 'portfolio'),
       { hideTitle: true },
     );
   };
@@ -386,7 +394,7 @@ function StrategyReportPanel({
                 setCompareDialogOpen(true);
               }}
             >
-              对比结果
+              {t('ui.strategy.report.compare_results', '对比结果')}
             </Button>
           ) : null}
         </div>
@@ -416,11 +424,11 @@ function StrategyReportPanel({
         className="ntq-report-compare-dialog"
         title={(
           <span className="ntq-report-compare-dialog__title">
-            <span className="ntq-report-compare-dialog__title-text">报告对比</span>
+            <span className="ntq-report-compare-dialog__title-text">{t('ui.strategy.report.compare_title', '报告对比')}</span>
             <Button
               variant="ghost"
               icon="close"
-              aria-label="关闭"
+              aria-label={t('ui.strategy.report.close', '关闭')}
               onClick={() => setCompareDialogOpen(false)}
             />
           </span>
@@ -428,7 +436,7 @@ function StrategyReportPanel({
       >
         <div className="ntq-report-compare-dialog__body">
           <div className="ntq-report-compare__picker-row">
-            <span className="ntq-caption ntq-muted">对比版本</span>
+            <span className="ntq-caption ntq-muted">{t('ui.strategy.report.compare_version', '对比版本')}</span>
             <Button
               variant="glass"
               className="ntq-report-compare__picker-trigger"
@@ -436,7 +444,7 @@ function StrategyReportPanel({
             >
               {compareVersion
                 ? <VersionPickLabel version={lookupVersionById(configVersions, compareVersion)} />
-                : '选择对比版本'}
+                : t('ui.strategy.report.pick_compare', '选择对比版本')}
             </Button>
           </div>
           <div className="ntq-report-compare">
@@ -454,7 +462,7 @@ function StrategyReportPanel({
                   <div className="ntq-report-compare__grid">
                     <div className="ntq-report-compare__col">
                       <p className="ntq-report-compare__col-title">
-                        {`当前版本（${activeWorkbenchVersionId || '—'}）`}
+                        {t('ui.strategy.report.current_version', '当前版本（{id}）', { id: activeWorkbenchVersionId || '—' })}
                       </p>
                       {renderReportByTab(
                         resolvedActiveTab,
@@ -465,7 +473,7 @@ function StrategyReportPanel({
                     </div>
                     <div className="ntq-report-compare__col">
                       <p className="ntq-report-compare__col-title">
-                        {`对比版本（${compareVersion || '—'}）`}
+                        {t('ui.strategy.report.compare_version_id', '对比版本（{id}）', { id: compareVersion || '—' })}
                       </p>
                       {compareVersion ? (
                         <>
@@ -473,7 +481,7 @@ function StrategyReportPanel({
                             <p className="ntq-caption ntq-report-panel__hint--error">{compareError}</p>
                           ) : null}
                           {!compareError && compareSideReportBusy ? (
-                            <Loading variant="inline" message="正在加载对比报告…" className="is-block" />
+                            <Loading variant="inline" message={t('ui.strategy.report.compare_loading', '正在加载对比报告…')} className="is-block" />
                           ) : null}
                           {!compareError && !compareSideReportBusy
                             ? renderReportByTab(
@@ -485,14 +493,14 @@ function StrategyReportPanel({
                               {
                                 showStockGrid: false,
                                 showTradeChart: false,
-                                unavailableHintZh: COMPARE_NO_REPORT_FOR_SNAPSHOT_ZH,
+                                unavailableHintZh: t(COMPARE_NO_REPORT_FOR_SNAPSHOT_KEY, COMPARE_NO_REPORT_FOR_SNAPSHOT_FALLBACK),
                               },
                             )
                             : null}
                         </>
                       ) : (
                         <p className="ntq-report-panel__hint">
-                          {COMPARE_EMPTY_OTHER_VERSION_ZH}
+                          {t(COMPARE_EMPTY_OTHER_VERSION_KEY, COMPARE_EMPTY_OTHER_VERSION_FALLBACK)}
                         </p>
                       )}
                     </div>
@@ -501,11 +509,11 @@ function StrategyReportPanel({
                   <div className="ntq-report-compare__settings">
                     {!activeWorkbenchVersionId ? (
                       <p className="ntq-report-panel__hint ntq-muted">
-                        暂无绑定工作台快照版本，无法加载当前设置。
+                        {t('ui.strategy.report.no_snapshot', '暂无绑定工作台快照版本，无法加载当前设置。')}
                       </p>
                     ) : null}
                     {compareVersion && compareSideReportBusy ? (
-                      <Loading variant="inlineRow" message="正在加载对比快照…" />
+                      <Loading variant="inlineRow" message={t('ui.strategy.report.snapshot_loading', '正在加载对比快照…')} />
                     ) : null}
                     {compareError ? (
                       <p className="ntq-caption ntq-report-panel__hint--error">{compareError}</p>
@@ -513,7 +521,7 @@ function StrategyReportPanel({
 
                     {activeWorkbenchVersionId && baseSettings && !compareVersion ? (
                       <div className="ntq-report-compare__settings-block">
-                        <h4 className="ntq-report-compare__settings-heading">当前快照配置</h4>
+                        <h4 className="ntq-report-compare__settings-heading">{t('ui.strategy.report.snapshot_heading', '当前快照配置')}</h4>
                         <pre className="ntq-report-compare__pre">
                           {JSON.stringify(baseSettings, null, 2)}
                         </pre>
@@ -523,7 +531,7 @@ function StrategyReportPanel({
                     {!compareVersion ? (
                       <div className="ntq-report-compare__hint">
                         <p className="ntq-report-panel__hint ntq-muted">
-                          选择对比版本后，左右两栏将并排高亮配置差异。
+                          {t('ui.strategy.report.diff_hint', '选择对比版本后，左右两栏将并排高亮配置差异。')}
                         </p>
                       </div>
                     ) : null}
@@ -532,8 +540,8 @@ function StrategyReportPanel({
                       <SettingsJsonDiff
                         left={baseSettings}
                         right={compareSettings}
-                        leftTitle={`当前版本（${activeWorkbenchVersionId || '—'}）`}
-                        rightTitle={`对比版本（${compareVersion || '—'}）`}
+                        leftTitle={t('ui.strategy.report.current_version', '当前版本（{id}）', { id: activeWorkbenchVersionId || '—' })}
+                        rightTitle={t('ui.strategy.report.compare_version_id', '对比版本（{id}）', { id: compareVersion || '—' })}
                       />
                     ) : null}
                   </div>
@@ -547,13 +555,13 @@ function StrategyReportPanel({
       <VersionPickerDialog
         open={comparePickerOpen}
         onClose={() => setComparePickerOpen(false)}
-        title="选择对比版本"
+        title={t('ui.strategy.report.pick_compare', '选择对比版本')}
         versions={configVersions}
         selectedId={compareVersion}
         excludeIds={activeWorkbenchVersionId ? [activeWorkbenchVersionId] : []}
         emptyHint={comparePickerEmptyHint}
         allowClear={Boolean(compareVersion)}
-        clearLabel="不对比"
+        clearLabel={t('ui.strategy.report.clear_compare', '不对比')}
         onSelect={setCompareVersion}
         dialogSx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
       />
@@ -566,7 +574,7 @@ function StrategyReportPanel({
         <div className="ntq-report-panel__embedded-head">
           <SettingsAccordionTitle
             title={embeddedPanelTitle}
-            tooltip={REPORT_PANEL_TOOLTIP}
+            tooltip={reportPanelTooltip(t)}
             context={{ defaultTooltipShine: true }}
           />
           {showReportCompare && lockedTab ? (
@@ -579,7 +587,7 @@ function StrategyReportPanel({
                 setCompareDialogOpen(true);
               }}
             >
-              对比结果
+              {t('ui.strategy.report.compare_results', '对比结果')}
             </Button>
           ) : null}
         </div>
@@ -592,8 +600,8 @@ function StrategyReportPanel({
   return (
     <>
       <Accordion
-        title={REPORT_PANEL_TITLE}
-        tooltip={REPORT_PANEL_TOOLTIP}
+        title={reportPanelTitle(t)}
+        tooltip={reportPanelTooltip(t)}
         shine
         defaultExpanded
       >

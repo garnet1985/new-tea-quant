@@ -48,6 +48,12 @@ from core.bff.APIs.strategy.helpers.workbench_snapshots import WorkbenchSnapshot
 logger = logging.getLogger(__name__)
 
 
+def _t(key: str) -> str:
+    from core.infra.locale import Locale
+
+    return Locale.t(key)
+
+
 class WorkbenchStockDetail:
     """V2-07c single-stock K-line + markers for enum / price."""
 
@@ -384,7 +390,10 @@ class WorkbenchStockDetail:
                     "kind": "take_profit",
                     "ratio": float(ratio),
                     "price": cls._round_price(price),
-                    "label": str(getattr(stage, "name", "") or "").strip() or "止盈",
+                    "label": (
+                        str(getattr(stage, "name", "") or "").strip()
+                        or _t("bff.chart.marker.take_profit")
+                    ),
                 }
             )
         for stage in list(goal.stop_loss_stages or ()):
@@ -402,7 +411,10 @@ class WorkbenchStockDetail:
                     "kind": "stop_loss",
                     "ratio": float(ratio),
                     "price": cls._round_price(price),
-                    "label": str(getattr(stage, "name", "") or "").strip() or "止损",
+                    "label": (
+                        str(getattr(stage, "name", "") or "").strip()
+                        or _t("bff.chart.marker.stop_loss")
+                    ),
                 }
             )
         return out
@@ -616,7 +628,7 @@ class WorkbenchStockDetail:
                 events.append(
                     {
                         "date": ann,
-                        "label": "财报",
+                        "label": _t("bff.chart.layer.finance"),
                         "quarter": quarter,
                         "snapshot": {
                             "roe": cls._float_or_none(row.get("roe")),
@@ -711,7 +723,7 @@ class WorkbenchStockDetail:
                     "date": trigger,
                     "price": marker_price,
                     "type": "opportunity",
-                    "label": "机会",
+                    "label": _t("bff.chart.marker.opportunity"),
                     "detail": {
                         "investment_id": str(inv.investment_id or "").strip(),
                         "trigger_date": trigger,
@@ -830,7 +842,7 @@ class WorkbenchStockDetail:
                         "date": enter,
                         "price": cls._round_price(cls._float_or_none(bar.get("low"))),
                         "type": "buy",
-                        "label": "买入",
+                        "label": _t("bff.chart.marker.buy"),
                         "detail": detail,
                     }
                 )
@@ -894,17 +906,18 @@ class WorkbenchStockDetail:
     def _exit_marker_type_label(cls, reason: str) -> Tuple[str, str]:
         key = cls._normalize_exit_reason(reason)
         mapping = {
-            "take_profit": ("take_profit", "止盈"),
-            "stop_loss": ("stop_loss", "止损"),
-            "protect_loss": ("protect_loss", "保护止损"),
-            "dynamic_loss": ("dynamic_loss", "动态止损"),
-            "expired": ("expired", "到期"),
-            "simulate_end": ("simulate_end", "回测结束"),
-            "period_end": ("period_end", "换仓清仓"),
+            "take_profit": ("take_profit", "bff.chart.marker.take_profit"),
+            "stop_loss": ("stop_loss", "bff.chart.marker.stop_loss"),
+            "protect_loss": ("protect_loss", "bff.chart.marker.protect_loss"),
+            "dynamic_loss": ("dynamic_loss", "bff.chart.marker.dynamic_loss"),
+            "expired": ("expired", "bff.chart.marker.expired"),
+            "simulate_end": ("simulate_end", "bff.chart.marker.simulate_end"),
+            "period_end": ("period_end", "bff.chart.marker.period_end"),
         }
         if key in mapping:
-            return mapping[key]
-        return ("period_end", "出场")
+            marker_type, locale_key = mapping[key]
+            return marker_type, _t(locale_key)
+        return ("period_end", _t("bff.chart.marker.exit"))
 
     @classmethod
     def _build_price_exit_marker(
@@ -975,14 +988,18 @@ class WorkbenchStockDetail:
         if reason in ("expired", "simulate_end"):
             if reason == "expired":
                 last["type"] = "expired"
-                last["label"] = "到期"
+                last["label"] = _t("bff.chart.marker.expired")
             else:
                 last["type"] = "simulate_end"
-                last["label"] = "回测结束"
+                last["label"] = _t("bff.chart.marker.simulate_end")
             return
         is_profit = cls._price_row_is_profit(inv)
         last["type"] = "exit_end"
-        last["label"] = "交易完成·盈利" if is_profit else "交易完成·亏损"
+        last["label"] = (
+            _t("bff.chart.marker.exit_profit")
+            if is_profit
+            else _t("bff.chart.marker.exit_loss")
+        )
         detail["is_profit"] = is_profit
 
     @staticmethod

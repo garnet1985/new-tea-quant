@@ -11,40 +11,9 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-ALIAS_KEY = "alias"
+from core.modules.indicator.const import ALIAS_KEY, RESERVED_FIELD_NAMES
 
 _ALIAS_RE = re.compile(r"^[a-z][a-z0-9_]*$")
-
-# 与行情 / 元数据冲突的保留名（勿当指标字段）
-RESERVED_FIELD_NAMES = frozenset(
-    {
-        "date",
-        "open",
-        "high",
-        "low",
-        "close",
-        "volume",
-        "amount",
-        "turnover",
-        "turnover_rate",
-        "turnover_value",
-        "pre_close",
-        "preclose",
-        "change",
-        "pct_chg",
-        "pct_change",
-        "factor",
-        "adj_factor",
-        "hfq_factor",
-        "qfq_factor",
-        "code",
-        "ts_code",
-        "symbol",
-        "name",
-        "entity_id",
-        "stock_id",
-    }
-)
 
 
 def read_alias(params: Optional[Dict[str, Any]]) -> Optional[str]:

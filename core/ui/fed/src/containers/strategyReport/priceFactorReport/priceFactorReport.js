@@ -3,17 +3,18 @@ import { ChartPanel, MetricCard, MetricGrid } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import '../reportBlock.scss';
 import {
-  PRICE_CHART_TIPS,
-  PRICE_METRIC_TIPS,
-  PRICE_SECTION_TIPS,
-  REPORT_STOCK_GRID_TIPS,
+  buildPriceChartTips,
+  buildPriceMetricTips,
+  buildPriceSectionTips,
+  buildReportStockGridTips,
 } from '../reportMetricTips';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import ReportStockGridSection from '../reportStockGridSection';
 import ExecutionSkipCards from '../executionSkipCards';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
-import { STOCK_NAME_COLUMN, stockCodeColumn } from '../lib/reportStockColumns';
+import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
   REPORT_CHART_AXIS_LABEL,
   REPORT_CHART_AXIS_LABEL_SM,
@@ -34,10 +35,11 @@ function tooltipPrimaryValue(point) {
   return raw;
 }
 
-const ROI_DISTRIBUTION_SCOPE_NOTE = '仅含按持仓目标规则退出的交易';
-
-function buildRoiDistributionOption(metrics) {
-  const scopeNote = `<br/><span style="font-size:11px;opacity:.85">${ROI_DISTRIBUTION_SCOPE_NOTE}</span>`;
+function buildRoiDistributionOption(metrics, t) {
+  const scopeNote = `<br/><span style="font-size:11px;opacity:.85">${t(
+    'ui.strategy.report.price.roi_scope_note',
+    '仅含按持仓目标规则退出的交易',
+  )}</span>`;
 
   return {
     animation: false,
@@ -72,15 +74,22 @@ function buildRoiDistributionOption(metrics) {
         const point = params?.[0];
         if (!point) return '';
         const val = tooltipPrimaryValue(point);
-        return `${point.axisValue}<br/>收益率（ROI）：${val}%${scopeNote}`;
+        return t(
+          'ui.strategy.report.price.roi_tip',
+          '{axis}<br/>收益率（ROI）：{val}%{scope}',
+          { axis: point.axisValue, val, scope: scopeNote },
+        );
       },
     },
   };
 }
 
-function buildRoiBucketOption(metrics) {
+function buildRoiBucketOption(metrics, t) {
   const sampleCount = metrics.roiDistributionSampleCount;
-  const scopeNote = `<br/><span style="font-size:11px;opacity:.85">${ROI_DISTRIBUTION_SCOPE_NOTE}</span>`;
+  const scopeNote = `<br/><span style="font-size:11px;opacity:.85">${t(
+    'ui.strategy.report.price.roi_scope_note',
+    '仅含按持仓目标规则退出的交易',
+  )}</span>`;
 
   return {
     animation: false,
@@ -116,7 +125,11 @@ function buildRoiBucketOption(metrics) {
         if (!point) return '';
         const count = Number(tooltipPrimaryValue(point)) || 0;
         const pct = ((count / sampleCount) * 100).toFixed(1);
-        return `${point.axisValue}<br/>投资次数：${count} (${pct}%)${scopeNote}`;
+        return t(
+          'ui.strategy.report.price.bucket_tip',
+          '{axis}<br/>投资次数：{count} ({pct}%){scope}',
+          { axis: point.axisValue, count, pct, scope: scopeNote },
+        );
       },
     },
   };
@@ -125,7 +138,7 @@ function buildRoiBucketOption(metrics) {
 function PriceFactorReport({
   metrics,
   stockRows,
-  title = '价格回测报告',
+  title,
   showStockGrid = true,
   stockGridOverlay = null,
   priceRefStockTotal,
@@ -134,6 +147,14 @@ function PriceFactorReport({
   onStockSelect,
   stockLinkEnabled = false,
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const resolvedTitle = title != null && title !== ''
+    ? title
+    : t('ui.strategy.report.price.title', '价格回测报告');
+  const gridTips = useMemo(() => buildReportStockGridTips(t), [t]);
+  const sectionTips = useMemo(() => buildPriceSectionTips(t), [t]);
+  const metricTips = useMemo(() => buildPriceMetricTips(t), [t]);
+  const chartTips = useMemo(() => buildPriceChartTips(t), [t]);
   const { stockSearch, setStockSearch, filteredRows } = useReportStockSearch(stockRows);
 
   const avail = metrics?._availability ?? {
@@ -149,15 +170,15 @@ function PriceFactorReport({
   const roiSampleCount = Number(metrics?.roiDistributionSampleCount) || 0;
   const roiAllTruncated = roiTruncatedCount > 0 && roiSampleCount <= 0;
   const roiTruncatedNote = roiTruncatedCount > 0
-    ? PRICE_CHART_TIPS.roiBucketTruncatedNote(roiTruncatedCount)
+    ? chartTips.roiBucketTruncatedNote(roiTruncatedCount)
     : null;
 
   const stockColumns = useMemo(() => [
-    stockCodeColumn({ onStockSelect, stockLinkEnabled }),
-    STOCK_NAME_COLUMN,
+    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockNameColumn(t),
     {
       field: 'avgRoi',
-      headerName: '平均收益（ROI）',
+      headerName: t('ui.strategy.report.price.col_avg_roi', '平均收益（ROI）'),
       width: 140,
       valueFormatter: (params) => {
         const v = Number(params.value);
@@ -168,34 +189,34 @@ function PriceFactorReport({
     },
     {
       field: 'winRate',
-      headerName: '胜率',
+      headerName: t('ui.strategy.report.price.col_win_rate', '胜率'),
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
     {
       field: 'totalInvestments',
-      headerName: '机会总数',
+      headerName: t('ui.strategy.report.price.col_total_inv', '机会总数'),
       width: 110,
-      valueFormatter: (params) => `${params.value} 个`,
+      valueFormatter: (params) => t('ui.strategy.report.fmt.count_unit', '{n} 个', { n: params.value }),
     },
     {
       field: 'avgDurationDays',
-      headerName: '平均交易时长',
+      headerName: t('ui.strategy.report.price.col_avg_dur', '平均交易时长'),
       width: 130,
-      valueFormatter: (params) => `${params.value} 天`,
+      valueFormatter: (params) => t('ui.strategy.report.fmt.days', '{n} 天', { n: params.value }),
     },
     {
       field: 'expirationRatio',
-      headerName: '过期比例',
+      headerName: t('ui.strategy.report.price.col_exp_ratio', '过期比例'),
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
-  ], [onStockSelect, stockLinkEnabled]);
+  ], [onStockSelect, stockLinkEnabled, t]);
 
   const stockGridTip = [
-    REPORT_STOCK_GRID_TIPS.price,
+    gridTips.price,
     typeof priceRefStockTotal === 'number' && priceRefStockTotal > 0
-      ? `当前共 ${priceRefStockTotal} 只股票。`
+      ? t('ui.strategy.report.stock_total', '当前共 {n} 只股票。', { n: priceRefStockTotal })
       : '',
   ].filter(Boolean).join(' ');
 
@@ -220,7 +241,7 @@ function PriceFactorReport({
   return (
     <div className="ntq-report-step-stack">
       {!hideTitle ? (
-        <h3 className="ntq-report-step-stack__title">{title}</h3>
+        <h3 className="ntq-report-step-stack__title">{resolvedTitle}</h3>
       ) : null}
 
       {showStockGrid ? (
@@ -228,7 +249,7 @@ function PriceFactorReport({
           loading={stockGridLoading}
           overlay={stockGridOverlay}
           filteredRows={filteredRows}
-          title="逐股样本"
+          title={t('ui.strategy.report.stock_sample', '逐股样本')}
           tip={stockGridTip}
           searchValue={stockSearch}
           onSearchChange={setStockSearch}
@@ -239,25 +260,25 @@ function PriceFactorReport({
       ) : null}
 
       <ReportBlock
-        title="回测总体"
-        tip={PRICE_SECTION_TIPS.overview}
+        title={t('ui.strategy.report.price.sec_overview', '回测总体')}
+        tip={sectionTips.overview}
       >
         {avail.overview ? (
           <MetricGrid>
-            <MetricCard title="胜率" titleTip={PRICE_METRIC_TIPS.winRate} value={`${metrics.winRate}%`} />
+            <MetricCard title={t('ui.strategy.report.price.win_rate', '胜率')} titleTip={metricTips.winRate} value={`${metrics.winRate}%`} />
             <MetricCard
-              title="平均每笔收益率（ROI）"
-              titleTip={PRICE_METRIC_TIPS.avgRoi}
+              title={t('ui.strategy.report.price.avg_roi', '平均每笔收益率（ROI）')}
+              titleTip={metricTips.avgRoi}
               value={`${metrics.avgRoi}%`}
             />
             <MetricCard
-              title="平均持有时长"
-              titleTip={PRICE_METRIC_TIPS.avgDurationDays}
-              value={`${metrics.avgDurationDays} 天`}
+              title={t('ui.strategy.report.price.avg_hold', '平均持有时长')}
+              titleTip={metricTips.avgDurationDays}
+              value={t('ui.strategy.report.fmt.days', '{n} 天', { n: metrics.avgDurationDays })}
             />
             <MetricCard
-              title="年化收益（自然日）"
-              titleTip={PRICE_METRIC_TIPS.annualReturn}
+              title={t('ui.strategy.report.price.annual', '年化收益（自然日）')}
+              titleTip={metricTips.annualReturn}
               value={`${metrics.annualReturn}%`}
             />
           </MetricGrid>
@@ -265,29 +286,29 @@ function PriceFactorReport({
       </ReportBlock>
 
       <ReportBlock
-        title="样本与覆盖"
-        tip={PRICE_SECTION_TIPS.sampleCoverage}
+        title={t('ui.strategy.report.price.sec_sample', '样本与覆盖')}
+        tip={sectionTips.sampleCoverage}
       >
         {avail.sampleCoverage ? (
           <MetricGrid>
             <MetricCard
-              title="总投资次数"
-              titleTip={PRICE_METRIC_TIPS.totalInvestments}
+              title={t('ui.strategy.report.price.total_inv', '总投资次数')}
+              titleTip={metricTips.totalInvestments}
               value={metrics.totalInvestments.toLocaleString()}
             />
             <MetricCard
-              title="产生机会股票数"
-              titleTip={PRICE_METRIC_TIPS.stocksWithOpportunities}
+              title={t('ui.strategy.report.price.stocks_with_ops', '产生机会股票数')}
+              titleTip={metricTips.stocksWithOpportunities}
               value={metrics.stocksWithOpportunities.toLocaleString()}
             />
             <MetricCard
-              title="每股平均投资次数"
-              titleTip={PRICE_METRIC_TIPS.avgInvestmentsPerStock}
+              title={t('ui.strategy.report.price.avg_inv_per_stock', '每股平均投资次数')}
+              titleTip={metricTips.avgInvestmentsPerStock}
               value={metrics.avgInvestmentsPerStock.toFixed(2)}
             />
             <MetricCard
-              title="未完成持仓数"
-              titleTip={PRICE_METRIC_TIPS.totalOpenInvestments}
+              title={t('ui.strategy.report.price.open_inv', '未完成持仓数')}
+              titleTip={metricTips.totalOpenInvestments}
               value={metrics.totalOpenInvestments.toLocaleString()}
             />
           </MetricGrid>
@@ -295,44 +316,48 @@ function PriceFactorReport({
       </ReportBlock>
 
       <ReportBlock
-        title="成交跳过统计"
-        tip={PRICE_SECTION_TIPS.executionSkips}
+        title={t('ui.strategy.report.sec_skips', '成交跳过统计')}
+        tip={sectionTips.executionSkips}
       >
         {avail.executionSkips ? (
-          <ExecutionSkipCards metrics={metrics} tips={PRICE_METRIC_TIPS} />
+          <ExecutionSkipCards metrics={metrics} tips={metricTips} />
         ) : <ReportUnavailableHint />}
       </ReportBlock>
 
       <ReportBlock
-        title="盈亏结构（含收益率分位）"
-        tip={PRICE_SECTION_TIPS.profitStructure}
+        title={t('ui.strategy.report.price.sec_pnl', '盈亏结构（含收益率分位）')}
+        tip={sectionTips.profitStructure}
       >
         {avail.profitBasics ? (
           <MetricGrid>
             <MetricCard
-              title="盈亏次数"
-              titleTip={PRICE_METRIC_TIPS.winLossCount}
+              title={t('ui.strategy.report.price.win_loss_count', '盈亏次数')}
+              titleTip={metricTips.winLossCount}
               value={`${metrics.totalWinInvestments} / ${metrics.totalLossInvestments}`}
-              hint="赢单 / 亏单"
+              hint={t('ui.strategy.report.price.win_loss_hint', '赢单 / 亏单')}
             />
             <MetricCard
-              title="每笔平均盈利"
-              titleTip={PRICE_METRIC_TIPS.avgProfitPerInvestment}
+              title={t('ui.strategy.report.price.avg_profit_inv', '每笔平均盈利')}
+              titleTip={metricTips.avgProfitPerInvestment}
               value={formatReportMoney(metrics.avgProfitPerInvestment)}
             />
             <MetricCard
-              title="每股平均盈利"
-              titleTip={PRICE_METRIC_TIPS.avgProfitPerStock}
+              title={t('ui.strategy.report.price.avg_profit_stock', '每股平均盈利')}
+              titleTip={metricTips.avgProfitPerStock}
               value={formatReportMoney(metrics.avgProfitPerStock)}
             />
             {avail.roiPercentileViz ? (
               <MetricCard
-                title="收益率（ROI）波动"
-                titleTip={PRICE_METRIC_TIPS.roiVolatility}
+                title={t('ui.strategy.report.price.roi_vol', '收益率（ROI）波动')}
+                titleTip={metricTips.roiVolatility}
                 value={
                   Number.isFinite(metrics.roiStdPct)
-                    ? `标准差 ${metrics.roiStdPct}%（样本）`
-                    : `P25 ${metrics.roiP25}% · P50 ${metrics.roiP50}% · P75 ${metrics.roiP75}%`
+                    ? t('ui.strategy.report.price.roi_std', '标准差 {n}%（样本）', { n: metrics.roiStdPct })
+                    : t(
+                      'ui.strategy.report.price.roi_quartiles',
+                      'P25 {p25}% · P50 {p50}% · P75 {p75}%',
+                      { p25: metrics.roiP25, p50: metrics.roiP50, p75: metrics.roiP75 },
+                    )
                 }
                 hint={volCardHint}
               />
@@ -347,16 +372,16 @@ function PriceFactorReport({
           >
             <p className="ntq-caption ntq-muted">
               {roiAllTruncated
-                ? PRICE_CHART_TIPS.roiPercentileUnavailableAllTruncated(roiTruncatedCount)
-                : PRICE_CHART_TIPS.roiPercentileUnavailable}
+                ? chartTips.roiPercentileUnavailableAllTruncated(roiTruncatedCount)
+                : chartTips.roiPercentileUnavailable}
             </p>
             {roiAllTruncated ? null : <ReportUnavailableHint />}
           </div>
         ) : (
           <ChartPanel
-            title="收益率（ROI）分位图"
-            tip={PRICE_CHART_TIPS.roiPercentileCaption}
-            option={buildRoiDistributionOption(metrics)}
+            title={t('ui.strategy.report.price.roi_pct_chart', '收益率（ROI）分位图')}
+            tip={chartTips.roiPercentileCaption}
+            option={buildRoiDistributionOption(metrics, t)}
             height={170}
             note={roiTruncatedNote}
             spaced
@@ -366,16 +391,16 @@ function PriceFactorReport({
           <div className="ntq-report-step-stack__chart-fallback ntq-report-step-stack__chart-fallback--spaced">
             <p className="ntq-caption ntq-muted">
               {roiAllTruncated
-                ? PRICE_CHART_TIPS.roiBucketUnavailableAllTruncated(roiTruncatedCount)
-                : PRICE_CHART_TIPS.roiBucketUnavailable}
+                ? chartTips.roiBucketUnavailableAllTruncated(roiTruncatedCount)
+                : chartTips.roiBucketUnavailable}
             </p>
             {roiAllTruncated ? null : <ReportUnavailableHint />}
           </div>
         ) : (
           <ChartPanel
-            title="收益率（ROI）分布"
-            tip={PRICE_CHART_TIPS.roiBucketCaption}
-            option={buildRoiBucketOption(metrics)}
+            title={t('ui.strategy.report.price.roi_bucket_chart', '收益率（ROI）分布')}
+            tip={chartTips.roiBucketCaption}
+            option={buildRoiBucketOption(metrics, t)}
             height={190}
             note={roiTruncatedNote}
             spaced

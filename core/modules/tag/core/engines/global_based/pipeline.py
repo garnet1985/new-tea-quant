@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, List, Optional
 from core.modules.backtest_engine.contracts import Timeline
 from core.modules.tag.core.data_class.scenario import Scenario
 from core.modules.tag.core.data_class.tag_definition import TagDefinition
-from core.modules.tag.core.engines.global_based.constants import GLOBAL_ENTITY_ID
+from core.modules.tag.constants.global_entity import GLOBAL_ENTITY_ID
 from core.modules.tag.core.engines.global_based.data_loader import TagGlobalDataLoader
 from core.modules.tag.core.engines.shared.calc_window import (
     TagCalcWindowResolver,

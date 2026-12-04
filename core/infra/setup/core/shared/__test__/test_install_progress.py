@@ -73,7 +73,9 @@ def test_import_download_phase_text(progress_dir):
     downloading = read_import_progress()
     assert downloading["running"] is True
     assert downloading["phase"] == "downloading"
-    assert "数据下载中" in downloading["statusText"]
+    from core.infra.locale import Locale
+
+    assert Locale.t("infra.setup.progress.download") in downloading["statusText"]
     assert downloading["totalTables"] == 0
     assert downloading["downloadedBytes"] == 0
 
@@ -94,7 +96,7 @@ def test_import_download_phase_text(progress_dir):
     )
     parted = read_import_progress()
     assert parted["phase"] == "downloading"
-    assert "2/5 包" in parted["statusText"]
+    assert "2/5" in parted["statusText"]
     assert "8.0/20.0 MB" in parted["statusText"]
 
     finish_import_download()
@@ -127,6 +129,53 @@ def test_bind_install_progress_dir_uses_target_userspace(tmp_path, monkeypatch):
     assert progress == (target / ".ntq" / "tmp" / "progress").resolve()
     assert progress.is_dir()
     assert Path(os.environ["NTQ_PROGRESS_DIR"]).resolve() == progress
+
+
+def test_stale_running_import_is_cleared_on_read(progress_dir, monkeypatch):
+    import time
+
+    from core.infra.setup.core.shared import install_progress as ip
+    from core.infra.setup.core.shared.install_progress import (
+        begin_import_prepare,
+        read_import_progress,
+    )
+
+    monkeypatch.setattr(ip, "_STALE_RUNNING_SEC", 30)
+    begin_import_prepare(detail="准备导入…")
+    assert read_import_progress()["running"] is True
+
+    snap = Progress.read("import")
+    assert snap is not None
+    snap["updated_at"] = int(time.time()) - 120
+    for step in snap.get("steps") or []:
+        if isinstance(step, dict):
+            step["updated_at"] = snap["updated_at"]
+    Progress.reset_for_tests()
+    # 直接落盘过期快照，模拟进程被杀后残留。
+    path = progress_dir / "import.json"
+    import json
+
+    path.write_text(json.dumps(snap), encoding="utf-8")
+
+    cleared = read_import_progress()
+    assert cleared["running"] is False
+    assert cleared["phase"] == ""
+    assert cleared["totalTables"] == 0
+
+
+def test_reconcile_orphan_import_progress(progress_dir):
+    from core.infra.setup.core.shared.install_progress import (
+        begin_import_prepare,
+        read_import_progress,
+        reconcile_orphan_import_progress,
+    )
+
+    begin_import_prepare()
+    assert read_import_progress()["running"] is True
+    assert reconcile_orphan_import_progress(live=True) is False
+    assert read_import_progress()["running"] is True
+    assert reconcile_orphan_import_progress(live=False) is True
+    assert read_import_progress()["running"] is False
 
 
 def test_failed_install_step_stays_on_the_root(progress_dir):

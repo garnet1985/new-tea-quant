@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from typing import List
 
-_PACKAGES = ("xgboost", "shap")
+from core.modules.analysis.constants.ml_packages import ML_OPTIONAL_PACKAGES
 
 
 def missing_ml_packages() -> List[str]:
     """返回未能导入的包名。缺库、动态库加载失败都算未安装。"""
     missing: List[str] = []
-    for name in _PACKAGES:
+    for name in ML_OPTIONAL_PACKAGES:
         try:
             __import__(name)
         except Exception:

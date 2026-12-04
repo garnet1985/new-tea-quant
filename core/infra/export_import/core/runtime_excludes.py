@@ -3,31 +3,22 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import FrozenSet
+
+from core.infra.export_import.constants import (
+    IGNORE_DIR_NAMES,
+    IGNORE_FILE_NAMES,
+    IGNORE_FILE_SUFFIXES,
+    RUNTIME_DIR_NAMES,
+)
 
 
 class RuntimeExcludes:
     """收集制品时跳过的运行时 / 缓存目录与文件（无业务特判）。"""
 
-    RUNTIME_DIR_NAMES: FrozenSet[str] = frozenset(
-        {".ntq", "results", "cache", "output", ".cache"}
-    )
-    IGNORE_FILE_SUFFIXES: FrozenSet[str] = frozenset({".pyc", ".pyo"})
-    IGNORE_FILE_NAMES: FrozenSet[str] = frozenset(
-        {
-            ".DS_Store",
-            "Thumbs.db",
-        }
-    )
-    IGNORE_DIR_NAMES: FrozenSet[str] = frozenset(
-        {
-            "__pycache__",
-            ".pytest_cache",
-            ".git",
-            "node_modules",
-            ".venv",
-        }
-    )
+    RUNTIME_DIR_NAMES = RUNTIME_DIR_NAMES
+    IGNORE_FILE_SUFFIXES = IGNORE_FILE_SUFFIXES
+    IGNORE_FILE_NAMES = IGNORE_FILE_NAMES
+    IGNORE_DIR_NAMES = IGNORE_DIR_NAMES
 
     @staticmethod
     def should_skip_dir(_dir_path: Path, name: str) -> bool:

@@ -1,37 +1,14 @@
 name: infra.trace
-version: 0.1.4
-compatible_core_versions: ">=0.5.0"
-package: core.infra
-description: "使用追踪模块：追踪一些重要事件的模块，用于改善用户体验，统计分析错误的模块。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "轨迹追踪模块 (Trace)"
-site_display_title: "追踪事件 - Trace 模块"
+package: system
+group: system
+version: 0.6.0
+min_core_version: 0.6.0
+description: 使用追踪模块：追踪一些重要事件的模块，用于改善用户体验，统计分析错误的模块。
+display_title: 追踪事件 - Trace 模块
 dependencies:
-  - infra.project_context
-  - infra.machine_capacity
+- infra.project_context
+- infra.machine_capacity
 changelog:
-  - version: "0.1.4"
-    changes:
-      - 删除 TraceEndpointService.ensure 对 modules.ntq_external 的 lazy import；登记改由入口 / ntq_external 显式调用
-      - ARCHITECTURE / DECISIONS 对齐依赖方向与 Mermaid 架构图
-      - FEEDBACK 边界说明迁至 docs/notes/
-  - version: "0.1.3"
-    changes:
-      - 新增 Trace.track_member_bind：装载会员凭证后把 installation_id 绑到官网 uid（不依赖使用统计同意）
-  - version: "0.1.2"
-    changes:
-      - message_safe 去掉 traceback 栈帧，保留末尾异常/失败行，避免 256 字截在 SystemExit 外壳上
-  - version: "0.1.1"
-    changes:
-      - 新增 Trace.track_setup：安装流水线事件（install.complete / install.step_failed）
-      - 安装 id 尽早生成，先写入仓库 .ntq，userspace 就绪后再落入 userspace/.ntq
-  - version: "0.1.0"
-    changes:
-      - 初始化模块，完成基础功能
-      - 标准化模块，标准化文档以及对外API
-      - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
-      - 正式版本之前所有API标注beta状态
-      - 提供trace.track()用于立刻上报重要事件（失败入队重试）
-      - 提供trace.queue()用于仅写入本地队列
-      - 提供trace.send()用于按预算发送本地队列
-      - 提供trace.config()用于配置追踪相关参数
+- version: 0.6.0
+  changes:
+  - Trace 可调 tunables 迁入 conf/defaults.yaml；覆盖键常量化至 const（不进设置页）

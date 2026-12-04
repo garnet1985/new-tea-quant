@@ -1,36 +1,108 @@
 import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { Loading, Message } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
-const LAYERS = [
+const LOCALE_PREFIX = 'ui.strategy.rolling.';
+
+const LAYER_DEFS = [
   {
     key: 'enum',
-    title: '机会盘点',
+    titleKey: 'ui.strategy.rolling.layer.enum',
+    titleFallback: '机会盘点',
     columns: [
-      { key: 'total_opportunities', label: '机会数', style: 'count', delta: true },
-      { key: 'trigger_stocks', label: '触发股票数', style: 'count', delta: true },
-      { key: 'cv', label: '时间分散', style: 'number', delta: true },
+      {
+        key: 'total_opportunities',
+        labelKey: 'ui.strategy.rolling.metric.total_opportunities',
+        labelFallback: '机会数',
+        style: 'count',
+        delta: true,
+      },
+      {
+        key: 'trigger_stocks',
+        labelKey: 'ui.strategy.rolling.metric.trigger_stocks',
+        labelFallback: '触发股票数',
+        style: 'count',
+        delta: true,
+      },
+      {
+        key: 'cv',
+        labelKey: 'ui.strategy.rolling.metric.cv',
+        labelFallback: '时间分散',
+        style: 'number',
+        delta: true,
+      },
     ],
   },
   {
     key: 'price',
-    title: '价格',
+    titleKey: 'ui.strategy.rolling.layer.price',
+    titleFallback: '价格',
     columns: [
-      { key: 'win_rate', label: '胜率', style: 'percent', delta: true },
-      { key: 'avg_roi', label: '平均收益率', style: 'ratio', delta: true },
-      { key: 'top5_trade_profit_share', label: '前5笔利润占比', style: 'ratio', delta: true },
+      {
+        key: 'win_rate',
+        labelKey: 'ui.strategy.rolling.metric.win_rate',
+        labelFallback: '胜率',
+        style: 'percent',
+        delta: true,
+      },
+      {
+        key: 'avg_roi',
+        labelKey: 'ui.strategy.rolling.metric.avg_roi',
+        labelFallback: '平均收益率',
+        style: 'ratio',
+        delta: true,
+      },
+      {
+        key: 'top5_trade_profit_share',
+        labelKey: 'ui.strategy.rolling.metric.top5_trade_profit_share',
+        labelFallback: '前5笔利润占比',
+        style: 'ratio',
+        delta: true,
+      },
     ],
   },
   {
     key: 'portfolio',
-    title: '投资模拟',
+    titleKey: 'ui.strategy.rolling.layer.portfolio',
+    titleFallback: '投资模拟',
     columns: [
-      { key: 'max_drawdown', label: '最大回撤', style: 'ratio', delta: true },
-      { key: 'sharpe_ratio', label: '夏普', style: 'number', delta: true },
-      { key: 'sortino_ratio', label: '索提诺', style: 'number', delta: true },
-      { key: 'calmar_ratio', label: '卡玛', style: 'number', delta: true },
-      { key: 'total_return', label: '账户收益', style: 'ratio', delta: false },
+      {
+        key: 'max_drawdown',
+        labelKey: 'ui.strategy.rolling.metric.max_drawdown',
+        labelFallback: '最大回撤',
+        style: 'ratio',
+        delta: true,
+      },
+      {
+        key: 'sharpe_ratio',
+        labelKey: 'ui.strategy.rolling.metric.sharpe_ratio',
+        labelFallback: '夏普',
+        style: 'number',
+        delta: true,
+      },
+      {
+        key: 'sortino_ratio',
+        labelKey: 'ui.strategy.rolling.metric.sortino_ratio',
+        labelFallback: '索提诺',
+        style: 'number',
+        delta: true,
+      },
+      {
+        key: 'calmar_ratio',
+        labelKey: 'ui.strategy.rolling.metric.calmar_ratio',
+        labelFallback: '卡玛',
+        style: 'number',
+        delta: true,
+      },
+      {
+        key: 'total_return',
+        labelKey: 'ui.strategy.rolling.metric.total_return',
+        labelFallback: '账户收益',
+        style: 'ratio',
+        delta: false,
+      },
     ],
   },
 ];
@@ -84,8 +156,8 @@ function MetricTable({ title, layerKey, columns, rows }) {
         <table className="ntq-design-roll-report__table">
           <thead>
             <tr>
-              <th>窗口</th>
-              {columns.map((column) => (
+              <th>{columns.windowLabel}</th>
+              {columns.items.map((column) => (
                 <th key={column.key} className="is-num">{column.label}</th>
               ))}
             </tr>
@@ -99,7 +171,7 @@ function MetricTable({ title, layerKey, columns, rows }) {
                   className={row.is_baseline ? 'ntq-design-roll-report__row--baseline' : undefined}
                 >
                   <td>{row.label || '—'}</td>
-                  {columns.map((column) => (
+                  {columns.items.map((column) => (
                     <td key={column.key} className="is-num">
                       {formatCell(
                         cells[column.key],
@@ -121,7 +193,10 @@ function MetricTable({ title, layerKey, columns, rows }) {
 MetricTable.propTypes = {
   title: PropTypes.string.isRequired,
   layerKey: PropTypes.string.isRequired,
-  columns: PropTypes.array.isRequired,
+  columns: PropTypes.shape({
+    windowLabel: PropTypes.string.isRequired,
+    items: PropTypes.array.isRequired,
+  }).isRequired,
   rows: PropTypes.array.isRequired,
 };
 
@@ -134,16 +209,39 @@ function StrategyDesignRollingReport({
   error = '',
   busy = false,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const rows = useMemo(() => reportRows(payload), [payload]);
   const baseline = payload?.baseline && typeof payload.baseline === 'object'
     ? payload.baseline
     : null;
+  const windowLabel = t('ui.strategy.rolling.col_window', '窗口');
+  const layers = useMemo(
+    () => LAYER_DEFS.map((layer) => ({
+      key: layer.key,
+      title: t(layer.titleKey, layer.titleFallback),
+      columns: {
+        windowLabel,
+        items: layer.columns.map((column) => ({
+          key: column.key,
+          label: t(column.labelKey, column.labelFallback),
+          style: column.style,
+          delta: column.delta,
+        })),
+      },
+    })),
+    [t, windowLabel],
+  );
 
   if (loading) {
     return (
       <div className="ntq-design-roll-report ntq-design-roll-report--center">
-        <Loading variant="inline" aria-label="正在读取滚动报告" />
-        <p className="ntq-muted">正在读取滚动报告…</p>
+        <Loading
+          variant="inline"
+          aria-label={t('ui.strategy.rolling.loading_aria', '正在读取滚动报告')}
+        />
+        <p className="ntq-muted">
+          {t('ui.strategy.rolling.loading', '正在读取滚动报告…')}
+        </p>
       </div>
     );
   }
@@ -157,34 +255,55 @@ function StrategyDesignRollingReport({
       <div className="ntq-design-roll-report ntq-design-roll-report--empty">
         <p className="ntq-muted">
           {busy
-            ? '滚动对照进行中，完成后会显示在这里。'
-            : '尚未运行滚动对照。配置 rolling.py 后，在「投资模拟」步骤的执行面板点击「开始滚动对照」。'}
+            ? t('ui.strategy.rolling.empty_busy', '滚动对照进行中，完成后会显示在这里。')
+            : t(
+              'ui.strategy.rolling.empty_idle',
+              '尚未运行滚动对照。配置 rolling.py 后，在「投资模拟」步骤的执行面板点击「开始滚动对照」。',
+            )}
         </p>
       </div>
     );
   }
 
+  const windowFallback = t('ui.strategy.rolling.window_fallback', '窗口');
   const notes = rows
     .map((row) => {
       const text = String(row.dispersion_conclusion || '').trim();
       if (!text) return null;
-      return `${row.label || '窗口'} 时间分散：${text}`;
+      return t(
+        'ui.strategy.rolling.note_dispersion',
+        '{label} 时间分散：{text}',
+        { label: row.label || windowFallback, text },
+      );
     })
     .filter(Boolean);
+
+  const windowCount = rows.length - (rows[0]?.is_baseline ? 1 : 0);
 
   return (
     <div className="ntq-design-roll-report">
       <p className="ntq-design-roll-report__meta ntq-muted">
-        {`主版本 ${payload?.parent_version_id || baseline?.version_id || '—'} · 基准 ${baseline?.start || '—'}-${baseline?.end || '—'} · ${rows.length - (rows[0]?.is_baseline ? 1 : 0)} 段窗口`}
+        {t(
+          'ui.strategy.rolling.meta',
+          '主版本 {version} · 基准 {start}-{end} · {count} 段窗口',
+          {
+            version: payload?.parent_version_id || baseline?.version_id || '—',
+            start: baseline?.start || '—',
+            end: baseline?.end || '—',
+            count: windowCount,
+          },
+        )}
       </p>
       <div className="ntq-design-roll-report__table-wrap">
         <table className="ntq-design-roll-report__table">
           <thead>
             <tr>
-              <th>窗口</th>
-              <th>版本</th>
-              <th className="is-num">长度（天）</th>
-              <th className="is-num">与基准重叠（天）</th>
+              <th>{windowLabel}</th>
+              <th>{t('ui.strategy.rolling.col_version', '版本')}</th>
+              <th className="is-num">{t('ui.strategy.rolling.col_length', '长度（天）')}</th>
+              <th className="is-num">
+                {t('ui.strategy.rolling.col_overlap', '与基准重叠（天）')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -204,7 +323,7 @@ function StrategyDesignRollingReport({
           </tbody>
         </table>
       </div>
-      {LAYERS.map((layer) => (
+      {layers.map((layer) => (
         <MetricTable
           key={layer.key}
           title={layer.title}

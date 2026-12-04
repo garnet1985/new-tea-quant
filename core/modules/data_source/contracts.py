@@ -12,7 +12,7 @@ from core.modules.data_source.core.data_class.error import (
     ProviderError,
 )
 from core.modules.data_source.core.enums import UpdateMode
-from core.modules.data_source.core.reserved_dependencies import RESERVED_DEPENDENCY_KEYS
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.service.normalization import (
     normalization_helper as NormalizationHelper,
 )

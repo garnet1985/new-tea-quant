@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Dict, Any
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
 from .contract import StockCorporateFinanceContract
 
@@ -14,8 +16,16 @@ STOCK_CORPORATE_FINANCE_DECLARATION: Dict[str, Any] = {
         "type": "time_series",
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
-        "display_name": "公司财报（季频）",
-        "description": "公司财务报表数据（季度序列）",
+        "display_name": loc(
+            zh_hans="公司财报（季频）",
+            en="Corporate financials (quarterly)",
+            default="zh_hans",
+        ),
+        "description": loc(
+            zh_hans="公司财务报表数据（季度序列）",
+            en="Corporate financial statement data (quarterly series)",
+            default="zh_hans",
+        ),
         "unique_keys": ["quarter"],
         "entity_keys": ["id", "stock_id"],
         "base_time_field": "quarter",

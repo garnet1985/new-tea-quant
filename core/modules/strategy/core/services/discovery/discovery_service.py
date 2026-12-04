@@ -20,7 +20,10 @@ from core.modules.strategy.core.services.discovery.data.discovered_strategy impo
     StrategyInfo,
 )
 
-from .constants import STRATEGY_FILE_NAME, STRATEGY_SETTINGS_FILE_NAME
+from core.modules.strategy.constants.discovery import (
+    STRATEGY_FILE_NAME,
+    STRATEGY_SETTINGS_FILE_NAME,
+)
 from .path_rules import StrategyPathRules
 
 logger = logging.getLogger(__name__)

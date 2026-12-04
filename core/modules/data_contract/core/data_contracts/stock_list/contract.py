@@ -11,13 +11,10 @@ from core.modules.data_manager.base_tables import BaseTableNames
 
 logger = logging.getLogger(__name__)
 
-_PIT_DELIST_EMPTY_SQL = (
-    "delist_date IS NULL OR delist_date = '' "
-    "OR delist_date IN ('0', '0.0')"
-)
-_PERIOD_WHERE = f"list_date <= %s AND ({_PIT_DELIST_EMPTY_SQL} OR delist_date > %s)"
-SURVIVORSHIP_PIT = "pit"
-SURVIVORSHIP_SURVIVOR = "survivor"
+from core.modules.data_manager.const import SURVIVORSHIP_PIT, SURVIVORSHIP_SURVIVOR
+from core.modules.data_manager.constants import PIT_DELIST_EMPTY_SQL
+
+_PERIOD_WHERE = f"list_date <= %s AND ({PIT_DELIST_EMPTY_SQL} OR delist_date > %s)"
 
 
 def _sort_stocks(stocks: List[Dict[str, Any]], order_by: str) -> List[Dict[str, Any]]:

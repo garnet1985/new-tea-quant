@@ -669,6 +669,10 @@ class Strategy:
                 hooks_name = str(getattr(hooks_class, "__name__", "") or "")
             except Exception:
                 hooks_name = ""
+        from core.infra.locale import (
+            resolve_localized,
+        )
+
         return {
             "relative_path": info.unique_relative_path,
             "unique_relative_path": info.unique_relative_path,
@@ -676,7 +680,7 @@ class Strategy:
             "is_enabled": bool(getattr(info, "is_enabled", False)),
             "display_name": info.display_name,
             "folder": str(folder),
-            "settings": info.settings,
+            "settings": resolve_localized(info.settings),
             "hooks_class_name": hooks_name,
         }
 

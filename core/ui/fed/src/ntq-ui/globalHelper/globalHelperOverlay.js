@@ -1,8 +1,11 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Button } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { renderHelpRichText } from './helpRichText';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.ntq.';
 
 /**
  * 页面引导遮罩卡：可挖洞聚焦，或无 target 时全屏 dim。
@@ -22,8 +25,15 @@ function GlobalHelperOverlay({
   onNext = () => {},
   onClose = () => {},
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+
   return (
-    <div className="ntq-global-helper" role="dialog" aria-modal="true" aria-label="页面引导">
+    <div
+      className="ntq-global-helper"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('ui.ntq.helper.dialog_aria', '页面引导')}
+    >
       <div className="ntq-global-helper__blocker" />
       {hole ? (
         <div
@@ -53,7 +63,7 @@ function GlobalHelperOverlay({
             icon="close"
             className="ntq-global-helper__close"
             onClick={onClose}
-            aria-label="关闭引导"
+            aria-label={t('ui.ntq.helper.close_aria', '关闭引导')}
           />
         </div>
         {title ? (
@@ -73,7 +83,7 @@ function GlobalHelperOverlay({
                 className="ntq-global-helper__prev"
                 onClick={onPrev}
               >
-                上一步
+                {t('ui.ntq.helper.prev', '上一步')}
               </Button>
             ) : null}
             {isLast ? (
@@ -82,7 +92,7 @@ function GlobalHelperOverlay({
                 className="ntq-global-helper__done"
                 onClick={onNext}
               >
-                我知道了
+                {t('ui.ntq.helper.done', '我知道了')}
               </Button>
             ) : (
               <Button
@@ -90,7 +100,7 @@ function GlobalHelperOverlay({
                 className="ntq-global-helper__next"
                 onClick={onNext}
               >
-                下一页
+                {t('ui.ntq.helper.next', '下一页')}
               </Button>
             )}
           </div>

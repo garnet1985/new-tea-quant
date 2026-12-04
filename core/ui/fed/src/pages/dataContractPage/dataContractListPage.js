@@ -13,10 +13,12 @@ import { PageLayout } from 'ntq-ui';
 import {
   fetchDataContractList,
   getDataContractDisplayLabel,
-  getDataContractOriginLabel,
   reloadDataContractCatalog,
 } from '../../api/dataContractApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './dataContractListPage.scss';
+
+const LOCALE_PREFIX = 'ui.data_contract.';
 
 /** 约定：满足 → solid；未满足 → outline */
 function BoolTag({ value, trueLabel, falseLabel }) {
@@ -27,7 +29,14 @@ function BoolTag({ value, trueLabel, falseLabel }) {
   );
 }
 
+function originLabel(origin, t) {
+  return String(origin || '').trim().toLowerCase() === 'userspace'
+    ? t('ui.data_contract.list.origin_custom', '自定义')
+    : t('ui.data_contract.list.origin_system', '系统');
+}
+
 function DataContractListPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [rediscovering, setRediscovering] = useState(false);
@@ -55,13 +64,15 @@ function DataContractListPage() {
       })
       .catch((e) => {
         setRows([]);
-        setLoadError(e?.message || '加载数据契约列表失败');
+        setLoadError(
+          e?.message || t('ui.data_contract.list.load_failed', '加载数据契约列表失败'),
+        );
       })
       .finally(() => {
         setLoading(false);
         setPageReady(true);
       });
-  }, []);
+  }, [t]);
 
   const rediscover = useCallback(() => {
     setRediscovering(true);
@@ -73,18 +84,25 @@ function DataContractListPage() {
         const total = Number(res?.total) || 0;
         showToast({
           status: 'success',
-          content: `已重新发现 ${total} 个数据契约（无需重启 NTQ）`,
+          content: t(
+            'ui.data_contract.list.rediscover_ok',
+            '已重新发现 {total} 个数据契约（无需重启 NTQ）',
+            { total },
+          ),
         });
       })
       .catch((e) => {
-        setLoadError(e?.message || '重新发现数据契约失败');
+        setLoadError(
+          e?.message
+          || t('ui.data_contract.list.rediscover_failed', '重新发现数据契约失败'),
+        );
       })
       .finally(() => {
         setRediscovering(false);
         setLoading(false);
         setPageReady(true);
       });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -94,10 +112,13 @@ function DataContractListPage() {
     setPaginationModel((m) => ({ ...m, page: 0 }));
   }, [nameQuery]);
 
+  const yes = t('ui.data_contract.list.yes', '是');
+  const no = t('ui.data_contract.list.no', '否');
+
   const columns = useMemo(() => ([
     {
       field: 'display_name',
-      headerName: '名称',
+      headerName: t('ui.data_contract.list.col_name', '名称'),
       minWidth: 180,
       flex: 0.45,
       valueGetter: (params) => getDataContractDisplayLabel(params.row),
@@ -109,7 +130,7 @@ function DataContractListPage() {
     },
     {
       field: 'key',
-      headerName: 'Key',
+      headerName: t('ui.data_contract.list.col_key', 'Key'),
       minWidth: 220,
       flex: 0.55,
       renderCell: (params) => (
@@ -123,9 +144,9 @@ function DataContractListPage() {
     },
     {
       field: 'origin',
-      headerName: '来源',
+      headerName: t('ui.data_contract.list.col_origin', '来源'),
       width: 100,
-      valueGetter: (params) => getDataContractOriginLabel(params.row.origin),
+      valueGetter: (params) => originLabel(params.row.origin, t),
       renderCell: (params) => (
         <span data-ntq-help="data-contract-list-origin">
           {params.row.is_custom ? (
@@ -138,37 +159,43 @@ function DataContractListPage() {
     },
     {
       field: 'is_time_series',
-      headerName: '时序',
+      headerName: t('ui.data_contract.list.col_time_series', '时序'),
       width: 100,
       renderCell: (params) => (
         <span data-ntq-help="data-contract-list-time-series">
-          <BoolTag value={Boolean(params.value)} trueLabel="是" falseLabel="否" />
+          <BoolTag value={Boolean(params.value)} trueLabel={yes} falseLabel={no} />
         </span>
       ),
     },
     {
       field: 'is_per_entity',
-      headerName: '按实体',
+      headerName: t('ui.data_contract.list.col_per_entity', '按实体'),
       width: 100,
       renderCell: (params) => (
         <span data-ntq-help="data-contract-list-per-entity">
-          <BoolTag value={Boolean(params.value)} trueLabel="是" falseLabel="否" />
+          <BoolTag value={Boolean(params.value)} trueLabel={yes} falseLabel={no} />
         </span>
       ),
     },
-  ]), []);
+  ]), [no, t, yes]);
 
   const busy = loading || rediscovering;
 
   return (
     <PageLayout
       className="data-contract-list-page"
-      breadcrumbsItems={[{ label: '高级功能', to: '/advanced/tags' }]}
-      breadcrumbsCurrent="数据契约"
-      bannerTitle="数据契约"
-      bannerDescription="系统与用户扩展合并后的数据契约目录，供策略与特征标签引用数据键。"
+      breadcrumbsItems={[{
+        label: t('ui.data_contract.list.breadcrumb_advanced', '高级功能'),
+        to: '/advanced/tags',
+      }]}
+      breadcrumbsCurrent={t('ui.data_contract.list.breadcrumb_current', '数据契约')}
+      bannerTitle={t('ui.data_contract.list.banner_title', '数据契约')}
+      bannerDescription={t(
+        'ui.data_contract.list.banner_description',
+        '系统与用户扩展合并后的数据契约目录，供策略与特征标签引用数据键。',
+      )}
       loading={!pageReady}
-      loadingMessage="正在加载数据契约…"
+      loadingMessage={t('ui.data_contract.list.loading', '正在加载数据契约…')}
     >
       <Section className="data-contract-list-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
@@ -179,8 +206,8 @@ function DataContractListPage() {
               <SearchField
                 fluid
                 surface="glass"
-                placeholder="搜索名称或 Key"
-                label="搜索数据契约"
+                placeholder={t('ui.data_contract.list.search_ph', '搜索名称或 Key')}
+                label={t('ui.data_contract.list.search_label', '搜索数据契约')}
                 value={nameQuery}
                 onChange={(e) => setNameQuery(e.target.value)}
               />
@@ -193,7 +220,9 @@ function DataContractListPage() {
                   onClick={rediscover}
                   disabled={busy}
                 >
-                  {rediscovering ? '发现中…' : '重新发现'}
+                  {rediscovering
+                    ? t('ui.data_contract.list.rediscovering', '发现中…')
+                    : t('ui.data_contract.list.rediscover', '重新发现')}
                 </Button>
               </span>
             )}

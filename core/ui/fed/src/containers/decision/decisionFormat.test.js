@@ -36,6 +36,22 @@ describe('calendarActionDetail', () => {
     expect(calendarActionDetail(action)).not.toContain('笔记');
     expect(calendarActionNote(action)).toBe('');
   });
+
+  it('localizes action label via t', () => {
+    const t = (key, fallback, vars) => {
+      if (key === 'ui.decision.format.buy') return 'Buy';
+      if (key === 'ui.decision.format.action_label') {
+        return `${vars.verb} ${vars.who} ${vars.shares} shares, cost ${vars.amount}`;
+      }
+      return fallback;
+    };
+    expect(calendarActionLabel({
+      side: 'buy',
+      name: 'Foo',
+      shares: 100,
+      amount: 1000,
+    }, t)).toBe('Buy Foo 100 shares, cost 1,000.00');
+  });
 });
 
 describe('mapStockStatusTags', () => {
@@ -47,6 +63,13 @@ describe('mapStockStatusTags', () => {
     ]);
     expect(statusChipClassName('star_st')).toBe('is-star-st');
     expect(statusChipClassName('delisted')).toBe('is-delisted');
+  });
+
+  it('localizes delisted via t', () => {
+    const t = (key, fallback) => (key === 'ui.decision.format.delisted' ? 'DL' : fallback);
+    expect(mapStockStatusTags(['delisted'], t)).toEqual([
+      { tag: 'delisted', label: 'DL' },
+    ]);
   });
 });
 
@@ -101,6 +124,16 @@ describe('plannedGoalLevelsForChart', () => {
       { kind: 'take_profit', ratio: 0.2, price: 6, label: '止盈' },
       { kind: 'stop_loss', ratio: -0.2, price: 4, label: '止损' },
     ]);
+  });
+
+  it('localizes chart labels via t', () => {
+    const t = (key) => (key === 'ui.decision.format.take_profit' ? 'TP' : 'SL');
+    expect(plannedGoalLevelsForChart({
+      candles,
+      buyDate: '2023-04-04',
+      goals,
+      t,
+    }).map((row) => row.label)).toEqual(['TP', 'SL']);
   });
 });
 

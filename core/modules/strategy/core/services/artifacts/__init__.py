@@ -1,6 +1,6 @@
 """仿真 / 扫描产物统一入口：读写、version cache、retention。"""
 from .io import ArtifactIO
-from .consts import (
+from core.modules.strategy.constants.artifacts import (
     ENTITIES_SUBDIR,
     ENTITY_IDS_FILE,
     ENTITY_LIST_FILE,

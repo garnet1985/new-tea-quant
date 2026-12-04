@@ -22,30 +22,22 @@ from ... import BaseDataService
 
 logger = logging.getLogger(__name__)
 
-_LIST_STATUS_LISTED = "L"
-_LIST_STATUS_DELISTED = "D"
-_LIST_STATUS_SUSPENDED = "P"
-
-# 策略 settings.data.stock_list_filter 与本 API 共用的维度名
-FILTER_DIMENSIONS = frozenset(
-    {"area", "industry", "board", "market", "list_status"}
+from core.modules.data_manager.const import SURVIVORSHIP_PIT, SURVIVORSHIP_SURVIVOR
+from core.modules.data_manager.constants import (
+    FILTER_DIMENSIONS,
+    LIST_STATUS_DELISTED,
+    LIST_STATUS_LISTED,
+    LIST_STATUS_SUSPENDED,
+    PIT_DELIST_EMPTY_SQL,
 )
 
 _LIST_STATUS_OPTIONS: List[Dict[str, str]] = [
-    {"value": _LIST_STATUS_LISTED, "label": "上市"},
-    {"value": _LIST_STATUS_DELISTED, "label": "退市"},
-    {"value": _LIST_STATUS_SUSPENDED, "label": "暂停上市"},
+    {"value": LIST_STATUS_LISTED, "label": "上市"},
+    {"value": LIST_STATUS_DELISTED, "label": "退市"},
+    {"value": LIST_STATUS_SUSPENDED, "label": "暂停上市"},
 ]
 
-# Tushare 等源对「未退市」常写入 0 / 0.0，须视为无退市日（否则 PIT 会漏掉全体 L 股）
-_PIT_DELIST_EMPTY_SQL = (
-    "delist_date IS NULL OR delist_date = '' "
-    "OR delist_date IN ('0', '0.0')"
-)
-_PERIOD_WHERE = f"list_date <= %s AND ({_PIT_DELIST_EMPTY_SQL} OR delist_date > %s)"
-
-SURVIVORSHIP_PIT = "pit"
-SURVIVORSHIP_SURVIVOR = "survivor"
+_PERIOD_WHERE = f"list_date <= %s AND ({PIT_DELIST_EMPTY_SQL} OR delist_date > %s)"
 
 
 class ListService(BaseDataService):
@@ -124,13 +116,13 @@ class ListService(BaseDataService):
         return self._sort_stocks(self._stock_list.load_all_stocks(), order_by)
 
     def load_listed(self, order_by: str = "id") -> List[Dict[str, Any]]:
-        return self.load(list_status=_LIST_STATUS_LISTED, order_by=order_by)
+        return self.load(list_status=LIST_STATUS_LISTED, order_by=order_by)
 
     def load_delisted(self, order_by: str = "id") -> List[Dict[str, Any]]:
-        return self.load(list_status=_LIST_STATUS_DELISTED, order_by=order_by)
+        return self.load(list_status=LIST_STATUS_DELISTED, order_by=order_by)
 
     def load_suspended(self, order_by: str = "id") -> List[Dict[str, Any]]:
-        return self.load(list_status=_LIST_STATUS_SUSPENDED, order_by=order_by)
+        return self.load(list_status=LIST_STATUS_SUSPENDED, order_by=order_by)
 
     # ---------- 统一集合入口（仅关键字参数）----------
 

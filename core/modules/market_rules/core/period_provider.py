@@ -8,9 +8,11 @@ from typing import Any, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-_IPO_DATA_KEYS = frozenset({"stock.ipo_no_limit_periods"})
-_HALT_DATA_KEYS = frozenset({"stock.halt_periods"})
-_DEFAULT_IPO_OPEN_DAYS = 5
+from core.modules.market_rules.constants.period_provider import (
+    DEFAULT_IPO_OPEN_DAYS,
+    HALT_DATA_KEYS,
+    IPO_DATA_KEYS,
+)
 
 
 def build_default_period_provider() -> Any:
@@ -23,9 +25,9 @@ def build_default_period_provider() -> Any:
         tid = str(tag_id or "").strip()
         if not sid or len(day) != 8 or not day.isdigit():
             return None
-        if key in _IPO_DATA_KEYS or tid == "ipo_no_limit":
+        if key in IPO_DATA_KEYS or tid == "ipo_no_limit":
             return _in_ipo_no_limit_window(sid, day)
-        if key in _HALT_DATA_KEYS or tid == "trading_halt":
+        if key in HALT_DATA_KEYS or tid == "trading_halt":
             return _in_halt_period(sid, day)
         return None
 
@@ -35,7 +37,7 @@ def build_default_period_provider() -> Any:
 def _ipo_window_config() -> Tuple[str, int]:
     """从当前挂载规则读 IPO ``id_pattern`` + 窗口天数。"""
     pattern = "^(688|300|301)"
-    days = _DEFAULT_IPO_OPEN_DAYS
+    days = DEFAULT_IPO_OPEN_DAYS
     try:
         from core.modules.market_rules.market_rules import MarketRules
 

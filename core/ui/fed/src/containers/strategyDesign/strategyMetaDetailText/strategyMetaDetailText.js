@@ -1,6 +1,9 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.strategy.';
 
 function clipTitle(lines) {
   return lines.length ? lines.join('\n') : '';
@@ -42,8 +45,12 @@ function StrategyMetaDetailText({
   entryConditions = [],
   goalLines = [],
   className = '',
-  empty = '暂无',
+  empty,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const emptyLabel = empty != null
+    ? empty
+    : t('ui.strategy.settings.meta_empty', '暂无');
   const entries = Array.isArray(entryConditions)
     ? entryConditions.map((item) => String(item || '').trim()).filter(Boolean)
     : [];
@@ -53,8 +60,17 @@ function StrategyMetaDetailText({
 
   return (
     <div className={`ntq-meta-clip ${className}`.trim()}>
-      <MetaClipColumn label="入场条件" lines={entries} empty={empty} bullets />
-      <MetaClipColumn label="目标" lines={goals} empty={empty} />
+      <MetaClipColumn
+        label={t('ui.strategy.settings.meta_entries', '入场条件')}
+        lines={entries}
+        empty={emptyLabel}
+        bullets
+      />
+      <MetaClipColumn
+        label={t('ui.strategy.settings.meta_goals', '目标')}
+        lines={goals}
+        empty={emptyLabel}
+      />
     </div>
   );
 }

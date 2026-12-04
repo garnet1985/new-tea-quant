@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 import pandas as pd
 
-WRITE_CHUNK_ROWS = 2000
+from core.modules.data_source.core.runtime_defaults import WRITE_CHUNK_ROWS
 _TEXT_FILL_FIELDS = {"date", "quarter", "month"}
 
 

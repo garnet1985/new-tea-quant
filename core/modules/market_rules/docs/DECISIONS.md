@@ -1,8 +1,8 @@
 # Market Rules 决策
 
-**模块：** `modules.market_rules` · **版本：** `0.1.0`
+**模块：** `modules.market_rules` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 ## DEC-01 取代 market_profile 并改名
 

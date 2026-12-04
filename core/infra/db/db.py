@@ -152,10 +152,16 @@ class DuckdbWorkerPoolNamespace:
         data_mgr: Any = None,
         *,
         resume_main_after: bool = True,
-        wait_children_timeout_sec: float = 30.0,
+        wait_children_timeout_sec: float | None = None,
     ) -> Iterator[Any]:
+        from core.infra.db.conf import defaults as db_defaults
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
+        if wait_children_timeout_sec is None:
+            wp = db_defaults().get("duckdb_worker_pool") or {}
+            wait_children_timeout_sec = float(
+                wp.get("recover_children_timeout_sec", 30.0)
+            )
         return DuckdbWorkerPool.duckdb_worker_pool_main_process(
             data_mgr,
             resume_main_after=resume_main_after,
@@ -183,15 +189,23 @@ class DuckdbWorkerPoolNamespace:
         return DuckdbWorkerPool.ensure_holder_restored(data_mgr)
 
     @staticmethod
-    def wait_pool_children_done(*, timeout_sec: float = 15.0) -> None:
+    def wait_pool_children_done(*, timeout_sec: float | None = None) -> None:
+        from core.infra.db.conf import defaults as db_defaults
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
+        if timeout_sec is None:
+            wp = db_defaults().get("duckdb_worker_pool") or {}
+            timeout_sec = float(wp.get("wait_children_timeout_sec", 15.0))
         DuckdbWorkerPool.wait_pool_children_done(timeout_sec=timeout_sec)
 
     @staticmethod
-    def wait_for_main_end(*, timeout_sec: float = 30.0) -> None:
+    def wait_for_main_end(*, timeout_sec: float | None = None) -> None:
+        from core.infra.db.conf import defaults as db_defaults
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
+        if timeout_sec is None:
+            wp = db_defaults().get("duckdb_worker_pool") or {}
+            timeout_sec = float(wp.get("wait_main_end_timeout_sec", 30.0))
         DuckdbWorkerPool.wait_for_main_duckdb_worker_pool_end(timeout_sec=timeout_sec)
 
     @staticmethod

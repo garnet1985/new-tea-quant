@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Heading, Loading, Message, ProgressBar, Section } from 'ui';
 import { fetchUpdateStatus } from 'api/updateApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './updatePage.scss';
+
+const LOCALE_PREFIX = 'ui.update.';
 
 function phasePercent(phases) {
   const list = Array.isArray(phases) ? phases : [];
@@ -17,6 +20,7 @@ function phasePercent(phases) {
  */
 function UpdatePage() {
   const navigate = useNavigate();
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
   const [pollWarning, setPollWarning] = useState('');
@@ -37,7 +41,10 @@ function UpdatePage() {
         .catch((err) => {
           if (!alive) return;
           // 切换期 BFF 可能短暂不可达
-          setPollWarning(err?.message || '暂时无法连接升级状态，正在重试…');
+          setPollWarning(
+            err?.message ||
+              t('ui.update.poll_warning', '暂时无法连接升级状态，正在重试…'),
+          );
         });
     };
     tick();
@@ -46,6 +53,7 @@ function UpdatePage() {
       alive = false;
       clearInterval(id);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- poll on mount; t fallback only for catch
   }, []);
 
   const phases = status?.phases || [];
@@ -55,41 +63,62 @@ function UpdatePage() {
   const fromVer = status?.from_version || status?.local_version || '';
 
   if (!status && !pollWarning && !error) {
-    return <Loading variant="page" message="检查升级状态…" className="ntq-loading--min-40vh" />;
+    return (
+      <Loading
+        variant="page"
+        message={t('ui.update.loading', '检查升级状态…')}
+        className="ntq-loading--min-40vh"
+      />
+    );
+  }
+
+  let versionLine = t('ui.update.keep_open', '请勿关闭本窗口或强制结束进程。');
+  if (fromVer && target) {
+    versionLine = t('ui.update.upgrade_range', '从 {from} 升级到 {target}', {
+      from: fromVer,
+      target,
+    });
+  } else if (target) {
+    versionLine = t('ui.update.target', '目标版本 {target}', { target });
   }
 
   return (
     <div className="ntq-update-page">
       <div className="ntq-content-inner ntq-update-page__inner">
         <Section gap="lg">
-          <Heading level="h1" gap="sm">正在更新</Heading>
-          <p className="ntq-muted">
-            {fromVer && target
-              ? `从 ${fromVer} 升级到 ${target}`
-              : target
-                ? `目标版本 ${target}`
-                : '请勿关闭本窗口或强制结束进程。'}
-          </p>
+          <Heading level="h1" gap="sm">
+            {t('ui.update.title', '正在更新')}
+          </Heading>
+          <p className="ntq-muted">{versionLine}</p>
 
           {pollWarning ? <Message status="warning">{pollWarning}</Message> : null}
           {error ? <Message status="error">{error}</Message> : null}
 
           {!inProgress && status ? (
             <Message status="info">
-              当前没有进行中的升级。若刚刚完成更新，应用会自动回到您之前的位置。
+              {t(
+                'ui.update.idle_message',
+                '当前没有进行中的升级。若刚刚完成更新，应用会自动回到您之前的位置。',
+              )}
             </Message>
           ) : null}
 
           {inProgress && !status.progress_ui_ready ? (
             <Message status="info">
-              正在切换到新版本（短暂中断属正常）。新服务就绪后将显示详细进度。
+              {t(
+                'ui.update.ready_hint',
+                '正在切换到新版本（短暂中断属正常）。新服务就绪后将显示详细进度。',
+              )}
             </Message>
           ) : null}
 
           <div className="ntq-update-page__progress">
             <ProgressBar value={inProgress ? percent : 100} />
             <p className="ntq-muted ntq-update-page__stage">
-              {status?.stage_label || (inProgress ? '处理中…' : '空闲')}
+              {status?.stage_label ||
+                (inProgress
+                  ? t('ui.update.processing', '处理中…')
+                  : t('ui.update.stage_idle', '空闲'))}
             </p>
           </div>
 
@@ -105,12 +134,15 @@ function UpdatePage() {
           </ol>
 
           <p className="ntq-muted">
-            升级过程中正在运行的任务会被中断。依赖安装或数据脚本可能需要较长时间，请耐心等待。
+            {t(
+              'ui.update.note',
+              '升级过程中正在运行的任务会被中断。依赖安装或数据脚本可能需要较长时间，请耐心等待。',
+            )}
           </p>
 
           {!inProgress ? (
             <Button variant="ghost" onClick={() => navigate('/welcome')}>
-              返回
+              {t('ui.update.back', '返回')}
             </Button>
           ) : null}
         </Section>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, DefinitionList, Dialog } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
   buildMonthCells,
   calendarActionDetail,
@@ -10,43 +11,65 @@ import {
   monthTitle,
 } from './decisionFormat';
 
-const WEEKDAY_HEADS = ['一', '二', '三', '四', '五', '六', '日'];
+const LOCALE_PREFIX = 'ui.decision.';
+const WEEKDAY_HEAD_KEYS = [
+  ['ui.decision.cal.head_mon', '一'],
+  ['ui.decision.cal.head_tue', '二'],
+  ['ui.decision.cal.head_wed', '三'],
+  ['ui.decision.cal.head_thu', '四'],
+  ['ui.decision.cal.head_fri', '五'],
+  ['ui.decision.cal.head_sat', '六'],
+  ['ui.decision.cal.head_sun', '日'],
+];
 
 export function CalendarActionDialog({ action, open, onClose }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const closeLabel = t('ui.decision.cal.close', '关闭');
   if (!action) {
     return (
       <Dialog
         open={open}
         onClose={onClose}
-        title="成交"
+        title={t('ui.decision.cal.fill', '成交')}
         size="sm"
-        actions={<Button variant="ghost" onClick={onClose}>关闭</Button>}
+        actions={<Button variant="ghost" onClick={onClose}>{closeLabel}</Button>}
       />
     );
   }
   const note = String(action.note || '').trim();
+  const sideTitle = action.side === 'sell'
+    ? t('ui.decision.cal.detail_sell', '卖出明细')
+    : t('ui.decision.cal.detail_buy', '买入明细');
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={`${action.side === 'sell' ? '卖出' : '买入'}明细`}
+      title={sideTitle}
       size="sm"
-      actions={<Button variant="primary" onClick={onClose}>关闭</Button>}
+      actions={<Button variant="primary" onClick={onClose}>{closeLabel}</Button>}
     >
       <DefinitionList
         items={[
-          { label: '标的', value: action.name || action.ticker || '—' },
+          {
+            label: t('ui.decision.cal.symbol', '标的'),
+            value: action.name || action.ticker || '—',
+          },
           action.ticker && action.ticker !== action.name
-            ? { label: '代码', value: action.ticker }
+            ? { label: t('ui.decision.cal.code', '代码'), value: action.ticker }
             : null,
-          { label: '股数', value: `${Number(action.shares || 0).toLocaleString()} 股` },
-          { label: '金额', value: formatMoney(action.amount) },
+          {
+            label: t('ui.decision.cal.shares', '股数'),
+            value: t('ui.decision.cal.shares_val', '{n} 股', {
+              n: Number(action.shares || 0).toLocaleString(),
+            }),
+          },
+          { label: t('ui.decision.cal.amount', '金额'), value: formatMoney(action.amount) },
         ].filter(Boolean)}
       />
       {note ? (
         <>
           <span className="ntq-decision-subtitle ntq-decision-strong">
-            买入笔记
+            {t('ui.decision.cal.buy_note', '买入笔记')}
           </span>
           <span className="decision-buy-note">
             {note}
@@ -72,14 +95,23 @@ export function CalendarEventChip({ className, label, detail, note, onClick }) {
 }
 
 export function MonthGrid({ year, month, clockDate, days, rangeStart, rangeEnd, onActionClick }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const cells = buildMonthCells(year, month);
+  const title = monthTitle(year, month, t);
   return (
-    <div className="decision-month-grid" role="grid" aria-label={`${monthTitle(year, month)} 事件日历`}>
-      {WEEKDAY_HEADS.map((label) => (
-        <div key={label} className="decision-month-head">
-          {label}
-        </div>
-      ))}
+    <div
+      className="decision-month-grid"
+      role="grid"
+      aria-label={t('ui.decision.cal.grid_aria', '{title} 事件日历', { title })}
+    >
+      {WEEKDAY_HEAD_KEYS.map(([key, fallback]) => {
+        const label = t(key, fallback);
+        return (
+          <div key={key} className="decision-month-head">
+            {label}
+          </div>
+        );
+      })}
       {cells.map((date, index) => {
         if (!date) {
           return <div key={`empty-${index}`} className="decision-month-cell is-pad" />;
@@ -107,15 +139,15 @@ export function MonthGrid({ year, month, clockDate, days, rangeStart, rangeEnd, 
               {oppCount > 0 ? (
                 <CalendarEventChip
                   className="is-opp"
-                  label={`发现${oppCount}个机会`}
+                  label={t('ui.decision.cal.opp_count', '发现{n}个机会', { n: oppCount })}
                 />
               ) : null}
               {actions.map((action, actionIndex) => (
                 <CalendarEventChip
                   key={`${action.side}-${action.ticker}-${actionIndex}`}
                   className={`is-${action.side}`}
-                  label={calendarActionLabel(action)}
-                  detail={calendarActionDetail(action)}
+                  label={calendarActionLabel(action, t)}
+                  detail={calendarActionDetail(action, t)}
                   note={calendarActionNote(action)}
                   onClick={onActionClick ? () => onActionClick(action) : undefined}
                 />

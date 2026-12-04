@@ -14,39 +14,34 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from core.infra.trace.conf import defaults as load_conf_defaults
+from core.infra.trace.constants import USERSPACE_OVERRIDE_KEYS
+
+_CONF = load_conf_defaults()
+
 
 class TraceDefaults:
     """内置 tunables 默认；上报地址由发送端登记，勿在此硬编码。"""
 
-    TIMEOUT_SEC: float = 2.0
-    QUEUE_MAX: int = 100
-    EXTREME_DEPTH: int = 20
-    MAX_ATTEMPTS: int = 10
-    BODY_MAX_BYTES: int = 4096
-    BFF_DRAIN_INTERVAL_SEC: int = 60
+    TIMEOUT_SEC: float = float(_CONF["timeout_sec"])
+    QUEUE_MAX: int = int(_CONF["queue_max"])
+    EXTREME_DEPTH: int = int(_CONF["extreme_depth"])
+    MAX_ATTEMPTS: int = int(_CONF["max_attempts"])
+    BODY_MAX_BYTES: int = int(_CONF["body_max_bytes"])
+    BFF_DRAIN_INTERVAL_SEC: int = int(_CONF["bff_drain_interval_sec"])
 
-    # userspace/system/config/trace.json 允许覆盖的键
-    USERSPACE_OVERRIDE_KEYS = frozenset(
-        {
-            "target_url",
-            "timeout_sec",
-            "queue_max",
-            "extreme_depth",
-            "max_attempts",
-            "body_max_bytes",
-            "bff_drain_interval_sec",
-        }
-    )
+    USERSPACE_OVERRIDE_KEYS = USERSPACE_OVERRIDE_KEYS
 
     @classmethod
     def as_dict(cls) -> Dict[str, Any]:
+        base = load_conf_defaults()
         return {
-            "timeout_sec": cls.TIMEOUT_SEC,
-            "queue_max": cls.QUEUE_MAX,
-            "extreme_depth": cls.EXTREME_DEPTH,
-            "max_attempts": cls.MAX_ATTEMPTS,
-            "body_max_bytes": cls.BODY_MAX_BYTES,
-            "bff_drain_interval_sec": cls.BFF_DRAIN_INTERVAL_SEC,
+            "timeout_sec": float(base["timeout_sec"]),
+            "queue_max": int(base["queue_max"]),
+            "extreme_depth": int(base["extreme_depth"]),
+            "max_attempts": int(base["max_attempts"]),
+            "body_max_bytes": int(base["body_max_bytes"]),
+            "bff_drain_interval_sec": int(base["bff_drain_interval_sec"]),
         }
 
 

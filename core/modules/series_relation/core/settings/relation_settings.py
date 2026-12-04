@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
-from core.modules.series_relation.core.constants import (
+from core.modules.series_relation.const import (
     FILL_MODES,
     MAX_SERIES,
     NORMALIZE_MODES,
@@ -89,10 +89,18 @@ def validate_settings(
     if errors:
         return None, errors
 
+    from core.infra.locale import LocalizedText
+
+    raw_display = meta.get("display_name")
+    if isinstance(raw_display, LocalizedText):
+        display_name: Any = raw_display
+    else:
+        display_name = str(raw_display or "").strip() or key
+
     return {
         "meta": {
             "key": key,
-            "display_name": str(meta.get("display_name") or "").strip() or key,
+            "display_name": display_name,
         },
         "series": normalized_series,
         "range": {"start_date": start_date, "end_date": end_date},

@@ -25,6 +25,7 @@ from core.modules.cli.dev.scripts.publish_prep.module_versions import (
     validate_module_doc_versions,
     validate_module_info_changelog,
     validate_module_info_names,
+    validate_module_info_schema,
 )
 from core.infra.project_context import ProjectContext
 from core.infra.setup import Setup
@@ -228,6 +229,16 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
     else:
         print(
             f"  {CmdLayout.icon.i('success')} name = modules.* / infra.* / ui / bff / tables",
+            flush=True,
+        )
+
+    print("\n[检查] module_info 新 schema（package/group/min_core_version/locale）…", flush=True)
+    schema_issues = validate_module_info_schema()
+    if schema_issues:
+        return _stop("module_info schema 校验未通过", schema_issues)
+    else:
+        print(
+            f"  {CmdLayout.icon.i('success')} package/group/min_core_version/locale(en) 与 core|system 版本一致",
             flush=True,
         )
 

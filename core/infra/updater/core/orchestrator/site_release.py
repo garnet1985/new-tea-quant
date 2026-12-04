@@ -21,8 +21,7 @@ from typing import Any, Dict, Optional
 
 import helper
 
-DEFAULT_SITE_BASE_URL = "https://www.new-tea.cn"
-RELEASE_LATEST_PATH = "/api/v1/ntq-release/latest"
+from core.infra.updater.constants import DEFAULT_SITE_BASE_URL, RELEASE_LATEST_PATH
 
 
 class ReleaseProbeError(RuntimeError):

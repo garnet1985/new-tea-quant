@@ -1,8 +1,8 @@
 # Tables — 架构
 
-**模块：** `tables` · **版本：** `0.4.3`
+**模块：** `tables` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 内置表定义的静态仓库。`DataManager` 启动时与 `userspace/extensions/tables` 一并递归发现 `schema.py`，注册 `model.py` 中首个 `DbBaseModel` 子类。
 

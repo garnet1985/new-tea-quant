@@ -1,0 +1,4 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+timeout_seconds: 25.0
+max_tokens: 2048
+temperature: 0.2

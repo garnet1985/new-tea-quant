@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Dict, Any
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
 from .contract import StockListContract
 
@@ -12,7 +14,11 @@ STOCK_LIST_DECLARATION: Dict[str, Any] = {
         "key": SYS_DATA_KEY.STOCK_LIST,
         "type": "non_time_series",
         "scope": "global",
-        "display_name": "股票列表",
+        "display_name": loc(
+            zh_hans="股票列表",
+            en="Stock list",
+            default="zh_hans",
+        ),
         "unique_keys": ["id"],
         "contract": StockListContract,
     },

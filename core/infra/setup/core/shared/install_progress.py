@@ -7,16 +7,40 @@ import time
 from pathlib import Path
 from typing import Iterable, Optional, Union
 
+from core.infra.locale import Locale
 from core.infra.progress import Progress
+from core.infra.setup.conf import install_progress_defaults
+from core.infra.setup.constants import (
+    DOWNLOAD_STEP,
+    IMPORT_ID,
+    INSTALL_ID,
+    PREPARE_STEP,
+)
 from core.infra.setup.core.shared.size_format import format_mb_fraction
 
-INSTALL_ID = "install"
-IMPORT_ID = "import"
-DOWNLOAD_STEP = "download"
-PREPARE_STEP = "prepare"
+
+def _t(key: str, **vars: object) -> str:
+    text = Locale.t(key)
+    for name, value in vars.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
+
 _ACTIVE = frozenset({"running", "paused"})
 _STATUS_STEPS = frozenset({DOWNLOAD_STEP, PREPARE_STEP})
-_DOWNLOAD_TICK_MIN_INTERVAL_SEC = 0.25
+
+_prog = install_progress_defaults()
+try:
+    _DOWNLOAD_TICK_MIN_INTERVAL_SEC = float(
+        _prog.get("download_tick_min_interval_sec", 0.25)
+    )
+except (TypeError, ValueError):
+    _DOWNLOAD_TICK_MIN_INTERVAL_SEC = 0.25
+try:
+    _STALE_RUNNING_SEC = int(_prog.get("stale_running_sec", 7200))
+except (TypeError, ValueError):
+    _STALE_RUNNING_SEC = 7200
+if _STALE_RUNNING_SEC < 1:
+    _STALE_RUNNING_SEC = 7200
 _last_download_tick_at = 0.0
 _last_download_parts_done = -1
 
@@ -63,7 +87,12 @@ def open_install(step_ids: Iterable[str], *, done_ids: Iterable[str] = ()) -> No
         steps.append({"id": node_id, "label": name})
     if not steps:
         return
-    Progress.start(INSTALL_ID, job="install", label="安装", steps=steps)
+    Progress.start(
+        INSTALL_ID,
+        job="install",
+        label=_t("infra.setup.progress.install"),
+        steps=steps,
+    )
     for name in ordered:
         if name in done:
             Progress.finish(Progress.tree.child_id(INSTALL_ID, name))
@@ -97,13 +126,14 @@ def clear_import_progress() -> None:
     _quiet(lambda: Progress.clear(IMPORT_ID))
 
 
-def begin_import_prepare(*, detail: str = "准备导入…") -> None:
+def begin_import_prepare(*, detail: Optional[str] = None) -> None:
     """解压 / 建连之前的占位，避免步骤已开始却长时间无文案。"""
+    preparing = _t("infra.setup.progress.preparing_import")
     node = Progress.tree.child_id(IMPORT_ID, PREPARE_STEP)
     Progress.start(
         IMPORT_ID,
         job="import",
-        label="导入数据",
+        label=_t("infra.setup.progress.import"),
         steps=[{"id": node, "label": PREPARE_STEP}],
     )
     Progress.tick(
@@ -111,7 +141,7 @@ def begin_import_prepare(*, detail: str = "准备导入…") -> None:
         0,
         1,
         source=PREPARE_STEP,
-        detail=str(detail or "准备导入…"),
+        detail=str(detail or preparing),
         log=False,
     )
     Progress.drain()
@@ -127,7 +157,7 @@ def begin_import_download(*, total_bytes: Optional[int] = None) -> None:
     Progress.start(
         IMPORT_ID,
         job="import",
-        label="导入数据",
+        label=_t("infra.setup.progress.import"),
         steps=[{"id": node, "label": DOWNLOAD_STEP}],
     )
     Progress.tick(
@@ -206,7 +236,12 @@ def open_import(table_names: Iterable[str], *, done_names: Iterable[str] = ()) -
         steps.append({"id": node_id, "label": name})
     if not steps:
         return
-    Progress.start(IMPORT_ID, job="import", label="导入数据", steps=steps)
+    Progress.start(
+        IMPORT_ID,
+        job="import",
+        label=_t("infra.setup.progress.import"),
+        steps=steps,
+    )
     for name in ordered:
         if name in done:
             Progress.finish(Progress.tree.child_id(IMPORT_ID, name))
@@ -248,6 +283,10 @@ def read_import_progress() -> dict:
         return _empty_import_progress()
     status = str(snap.get("status") or "")
     running = status in _ACTIVE
+    if running and _is_stale_running(snap):
+        fail_import(_t("infra.setup.progress.import_stale"))
+        clear_import_progress()
+        return _empty_import_progress()
     current = Progress.tree.deepest(snap, _ACTIVE) if running else None
     leaf = current if current and current.get("id") != snap.get("id") else None
     source = str((leaf or {}).get("source") or "") if running else ""
@@ -273,7 +312,7 @@ def read_import_progress() -> dict:
         return {
             "running": True,
             "phase": "preparing",
-            "statusText": detail or "准备导入…",
+            "statusText": detail or _t("infra.setup.progress.preparing_import"),
             "totalTables": 0,
             "completedCount": 0,
             "currentTable": "",
@@ -294,6 +333,35 @@ def read_import_progress() -> dict:
         "downloadedBytes": 0,
         "totalBytes": 0,
     }
+
+
+def _is_stale_running(snap: dict) -> bool:
+    """running 树长时间无 updated_at 写入 → 视为僵死残留。"""
+    try:
+        updated = int(snap.get("updated_at") or 0)
+    except (TypeError, ValueError):
+        updated = 0
+    if updated <= 0:
+        return False
+    return (int(time.time()) - updated) >= _STALE_RUNNING_SEC
+
+
+def reconcile_orphan_import_progress(*, live: bool) -> bool:
+    """BFF 启动等场景：无活导入任务时清掉残留 running 进度。
+
+    ``live=True`` 表示 JobPipeline / launcher 仍认有 import_data，勿清。
+    返回是否执行了清理。
+    """
+    snap = Progress.latest("import")
+    if not isinstance(snap, dict):
+        return False
+    if str(snap.get("status") or "") not in _ACTIVE:
+        return False
+    if live:
+        return False
+    fail_import(_t("infra.setup.progress.import_orphan"))
+    clear_import_progress()
+    return True
 
 
 def _empty_import_progress() -> dict:
@@ -330,25 +398,42 @@ def _download_detail(
     done_parts = max(0, int(parts_done or 0))
     total_parts = max(0, int(parts_total or 0))
     if total_parts > 0:
-        base = f"数据下载中… {done_parts}/{total_parts} 包"
         if total > 0:
             pct = min(100, int(read * 100 / total))
-            return (
-                f"{base} · {format_mb_fraction(read)}/"
-                f"{format_mb_fraction(total)} MB（{pct}%）"
+            return _t(
+                "infra.setup.progress.download_parts_with_bytes",
+                done=done_parts,
+                total=total_parts,
+                read=format_mb_fraction(read),
+                total_bytes=format_mb_fraction(total),
+                pct=pct,
             )
         if read > 0:
-            return f"{base} · 已下载 {format_mb_fraction(read)} MB"
-        return base
+            return _t(
+                "infra.setup.progress.download_parts_read",
+                done=done_parts,
+                total=total_parts,
+                read=format_mb_fraction(read),
+            )
+        return _t(
+            "infra.setup.progress.download_parts",
+            done=done_parts,
+            total=total_parts,
+        )
     if total > 0:
         pct = min(100, int(read * 100 / total))
-        return (
-            f"数据下载中… {format_mb_fraction(read)}/"
-            f"{format_mb_fraction(total)} MB（{pct}%）"
+        return _t(
+            "infra.setup.progress.download_with_bytes",
+            read=format_mb_fraction(read),
+            total=format_mb_fraction(total),
+            pct=pct,
         )
     if read > 0:
-        return f"数据下载中… 已下载 {format_mb_fraction(read)} MB"
-    return "数据下载中…"
+        return _t(
+            "infra.setup.progress.download_read",
+            read=format_mb_fraction(read),
+        )
+    return _t("infra.setup.progress.download")
 
 
 def _completed_count(node: dict) -> int:

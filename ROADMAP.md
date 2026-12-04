@@ -52,8 +52,8 @@ ROAD MAPs
 
 目标：用户自我扩展（非 CMS）
 ### later（考虑 0.8.0）
-- 官方 hooks 扩展点清单 + 跨类型发现/启用清单 + UI 固定槽位  
-  边界备忘：[`docs/backlog/user_extensibility/BOUNDARY.md`](docs/backlog/user_extensibility/BOUNDARY.md)
+- Module Manager + Locale + 模块 conf + BFF/UI hooks 协议（先澄清开放问题再实施）  
+  设计 / 待决：[`docs/backlog/user_extensibility/DESIGN.md`](docs/backlog/user_extensibility/DESIGN.md) · 边界：[`BOUNDARY.md`](docs/backlog/user_extensibility/BOUNDARY.md)
 
 ---
 

@@ -24,7 +24,7 @@ from .. import BaseDataService
 
 logger = logging.getLogger(__name__)
 
-DATE_FMT = "%Y%m%d"
+from core.modules.data_manager.core.runtime_defaults import DATE_FMT
 
 
 @dataclass

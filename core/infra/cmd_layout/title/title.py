@@ -4,17 +4,20 @@ from __future__ import annotations
 
 from typing import Optional, TextIO
 
+from core.infra.cmd_layout.conf import defaults as cmd_conf_defaults
 from core.infra.cmd_layout.shared.display import display_width
 from core.infra.cmd_layout.shared.stream import StreamWriter
+
+_CMD_CONF = cmd_conf_defaults()
 
 
 class Title:
     """终端报告标题层级。"""
 
     DEFAULT_CHAR = "*"
-    DEFAULT_BANNER_PAD = 16
+    DEFAULT_BANNER_PAD = int(_CMD_CONF["title_banner_pad"])
     DEFAULT_H2_CHAR = "="
-    DEFAULT_H2_MIN_WIDTH = 24
+    DEFAULT_H2_MIN_WIDTH = int(_CMD_CONF["title_h2_min_width"])
     DEFAULT_H3_CHAR = "-"
     DEFAULT_H4_PREFIX = "###"
 

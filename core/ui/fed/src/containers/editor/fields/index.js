@@ -6,6 +6,7 @@ export { default as CheckboxGroupField } from './checkboxGroup';
 export { default as DateField } from './date';
 export { default as SelectField } from './select';
 export { default as InputField } from './input';
+export { default as NumberField } from './number';
 export { default as ColumnsField } from './columns';
 export { default as DateRangeField } from './dateRange';
 export { default as DictParserField } from './dictParser';

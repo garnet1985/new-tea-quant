@@ -20,3 +20,7 @@
 - `backup/settings/` 与 `upgrade_plan_log.json` 跨版本保留策略
 - resume 在用户手动清 `staging/` 后的韧性（现硬失败）
 - Slow `renew_*` 改为子进程以收回 orchestrator→`DataSourceManager` 豁免
+
+## 已补（与 loc 共存）
+
+- settings Fast 改写支持 ``loc(...)``：AST 收成 `LocalizedText` 再 mutate，回写保留 `loc()`；其它 Call / Name 引用仍跳过记人工

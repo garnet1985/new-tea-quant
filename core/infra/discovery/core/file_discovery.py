@@ -7,9 +7,12 @@ from dataclasses import dataclass, field
 import logging
 import fnmatch
 
+from core.infra.discovery.conf import defaults as discovery_defaults
+
 logger = logging.getLogger(__name__)
 
-DEFAULT_MAX_DEPTH = 10
+_fd_conf = discovery_defaults().get("file_discovery") or {}
+DEFAULT_MAX_DEPTH = int(_fd_conf.get("max_depth", 10))
 
 
 @dataclass

@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional, Union
 from core.modules.strategy.core.enums import SimulateKind
 from core.modules.strategy.core.services.fingerprint import FingerprintResult
 
-from .consts import RUNTIME_ENV_FILE
+from core.modules.strategy.constants.artifacts import RUNTIME_ENV_FILE
 from .store import ArtifactStore
 from .version_meta import VersionMetaStore
 

@@ -6,31 +6,39 @@ import {
   SamplingSettingsEditor,
   SettingsSchemaEditor,
   SimulationSettingsEditor,
+  buildStrategyCoreSchema,
+  buildStrategyDataSchema,
   buildStrategyPortfolioSchema,
   buildStrategySamplingSchema,
   buildStrategySimulationSchema,
-  strategyCoreSchema,
-  strategyDataSchema,
   strategyPriceSimulatorSchema,
 } from 'containers/strategySettings';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
-  STRATEGY_DESIGN_SETTINGS_GLOBAL_TITLE,
-  STRATEGY_DESIGN_SETTINGS_GLOBAL_TOOLTIP,
-  STRATEGY_DESIGN_SETTINGS_STEP_TITLE,
+  settingsGlobalTitle,
+  settingsGlobalTooltip,
+  settingsStepTitle,
 } from '../constants/strategyDesignSettingsLayout';
 import StrategyDesignPeerStrategies from '../peerStrategies';
 import './style.scss';
 
-function CoreSettingsBlock({ showHint, coreEditorContext, settings }) {
+const LOCALE_PREFIX = 'ui.strategy.';
+
+function CoreSettingsBlock({ showHint, coreEditorContext, settings, schema, t }) {
   return (
     <div className="ntq-design-settings-core-wrap">
       <div className="ntq-design-settings-core-hint" aria-hidden={!showHint}>
         {showHint ? (
-          <p className="ntq-muted">修改核心参数后请回到「机会盘点」重新运行。</p>
+          <p className="ntq-muted">
+            {t(
+              'ui.strategy.settings.core_hint',
+              '修改核心参数后请回到「机会盘点」重新运行。',
+            )}
+          </p>
         ) : null}
       </div>
       <Editor
-        schema={strategyCoreSchema}
+        schema={schema}
         value={settings}
         onChange={() => {}}
         context={coreEditorContext}
@@ -58,19 +66,26 @@ function StrategyDesignSettingsPanel({
   simulationTemplateProfiles,
   skipInvestmentWhenOptions,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [simulationEditorErrors, setSimulationEditorErrors] = useState({});
 
+  const coreSchema = useMemo(() => buildStrategyCoreSchema(t), [t]);
+  const dataSchema = useMemo(() => buildStrategyDataSchema(t), [t]);
   const portfolioSchema = useMemo(
-    () => buildStrategyPortfolioSchema(allocationModeOptions),
-    [allocationModeOptions],
+    () => buildStrategyPortfolioSchema(allocationModeOptions, t),
+    [allocationModeOptions, t],
   );
   const samplingSchema = useMemo(
-    () => buildStrategySamplingSchema(samplingStrategyOptions),
-    [samplingStrategyOptions],
+    () => buildStrategySamplingSchema(samplingStrategyOptions, t),
+    [samplingStrategyOptions, t],
   );
   const simulationSchema = useMemo(
-    () => buildStrategySimulationSchema(simulationTemplateOptions, skipInvestmentWhenOptions),
-    [simulationTemplateOptions, skipInvestmentWhenOptions],
+    () => buildStrategySimulationSchema(
+      simulationTemplateOptions,
+      skipInvestmentWhenOptions,
+      t,
+    ),
+    [simulationTemplateOptions, skipInvestmentWhenOptions, t],
   );
   const editorContext = useMemo(() => ({ defaultTooltipShine: true }), []);
   const coreEditorContext = useMemo(
@@ -83,10 +98,13 @@ function StrategyDesignSettingsPanel({
     const end = nextValue?.end_date || '';
     const errors = {};
     if (start && end && end < start) {
-      errors.end_date = '结束日期不能早于开始日期';
+      errors.end_date = t(
+        'ui.strategy.settings.end_before_start',
+        '结束日期不能早于开始日期',
+      );
     }
     return errors;
-  }, []);
+  }, [t]);
 
   const showCoreHint = activeStep === 'price' || activeStep === 'portfolio';
 
@@ -94,7 +112,7 @@ function StrategyDesignSettingsPanel({
     if (activeStep === 'enum') {
       return (
         <>
-          <Accordion title="目标设置" variant="nested">
+          <Accordion title={t('ui.strategy.settings.acc_goal', '目标设置')} variant="nested">
             <GoalSettingsEditor
               goal={settings?.goal}
               onGoalChange={onGoalChange}
@@ -102,7 +120,7 @@ function StrategyDesignSettingsPanel({
             />
           </Accordion>
           <Editor
-            schema={strategyCoreSchema}
+            schema={coreSchema}
             value={settings}
             onChange={() => {}}
             context={coreEditorContext}
@@ -115,7 +133,7 @@ function StrategyDesignSettingsPanel({
       return (
         <>
           {hasPriceSimulatorFields ? (
-            <Accordion title="价格回测参数" variant="nested">
+            <Accordion title={t('ui.strategy.settings.acc_price', '价格回测参数')} variant="nested">
               <SettingsSchemaEditor
                 schema={strategyPriceSimulatorSchema}
                 value={settings?.price_simulator}
@@ -128,6 +146,8 @@ function StrategyDesignSettingsPanel({
             showHint={showCoreHint}
             coreEditorContext={coreEditorContext}
             settings={settings}
+            schema={coreSchema}
+            t={t}
           />
         </>
       );
@@ -136,7 +156,7 @@ function StrategyDesignSettingsPanel({
     if (activeStep === 'portfolio') {
       return (
         <>
-          <Accordion title="投资模拟参数" variant="nested">
+          <Accordion title={t('ui.strategy.settings.acc_portfolio', '投资模拟参数')} variant="nested">
             <SettingsSchemaEditor
               schema={portfolioSchema}
               value={settings?.portfolio}
@@ -148,6 +168,8 @@ function StrategyDesignSettingsPanel({
             showHint={showCoreHint}
             coreEditorContext={coreEditorContext}
             settings={settings}
+            schema={coreSchema}
+            t={t}
           />
         </>
       );
@@ -156,6 +178,7 @@ function StrategyDesignSettingsPanel({
     return null;
   }, [
     activeStep,
+    coreSchema,
     portfolioSchema,
     coreEditorContext,
     editorContext,
@@ -164,12 +187,13 @@ function StrategyDesignSettingsPanel({
     onPriceSimulatorChange,
     settings,
     showCoreHint,
+    t,
   ]);
 
   return (
     <div className="ntq-design-settings-panel">
       <Accordion
-        title={STRATEGY_DESIGN_SETTINGS_STEP_TITLE}
+        title={settingsStepTitle(t)}
         defaultExpanded
         data-ntq-help="design-settings-specific"
       >
@@ -178,22 +202,22 @@ function StrategyDesignSettingsPanel({
         </div>
       </Accordion>
       <Accordion
-        title={STRATEGY_DESIGN_SETTINGS_GLOBAL_TITLE}
-        tooltip={STRATEGY_DESIGN_SETTINGS_GLOBAL_TOOLTIP}
+        title={settingsGlobalTitle(t)}
+        tooltip={settingsGlobalTooltip(t)}
         shine={Boolean(editorContext.defaultTooltipShine)}
         defaultExpanded
         data-ntq-help="design-settings-global"
       >
         <div className="ntq-design-settings-panel__stack">
-          <Accordion title="数据设置" variant="nested">
+          <Accordion title={t('ui.strategy.settings.acc_data', '数据设置')} variant="nested">
             <SettingsSchemaEditor
-              schema={strategyDataSchema}
+              schema={dataSchema}
               value={settings}
               onChange={onSettingsChange}
               context={editorContext}
             />
           </Accordion>
-          <Accordion title="采样配置" variant="nested">
+          <Accordion title={t('ui.strategy.settings.acc_sampling', '采样配置')} variant="nested">
             <SamplingSettingsEditor
               sampling={settings?.sampling}
               onSamplingChange={onSamplingChange}
@@ -201,7 +225,7 @@ function StrategyDesignSettingsPanel({
               context={editorContext}
             />
           </Accordion>
-          <Accordion title="回测设置" variant="nested">
+          <Accordion title={t('ui.strategy.settings.acc_simulation', '回测设置')} variant="nested">
             <SimulationSettingsEditor
               simulation={settings?.simulation}
               onSimulationChange={onSimulationChange}

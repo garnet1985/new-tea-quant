@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Dict, Any
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
 from .contract import TradeCalendarContract
 
@@ -12,7 +14,11 @@ TRADE_CALENDAR_DECLARATION: Dict[str, Any] = {
         "key": SYS_DATA_KEY.TRADE_CALENDAR,
         "type": "time_series",
         "scope": "global",
-        "display_name": "交易日历",
+        "display_name": loc(
+            zh_hans="交易日历",
+            en="Trading calendar",
+            default="zh_hans",
+        ),
         "unique_keys": ["date"],
         "base_time_field": "date",
         "contract": TradeCalendarContract,

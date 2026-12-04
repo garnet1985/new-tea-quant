@@ -10,7 +10,12 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from core.infra.progress.core import progress_constants as _c
+from core.infra.progress.conf import defaults as progress_conf_defaults
+from core.infra.progress.constants import (
+    ENV_FLUSH_DELAY,
+    PASSED_STATUSES,
+    TERMINAL_STATUSES,
+)
 from core.infra.progress.core.paths import resolve_progress_directory
 
 _LOCK = threading.Lock()
@@ -290,7 +295,7 @@ def _combine(steps: Sequence[Mapping[str, Any]]) -> Tuple[int, int, float]:
         total += 1
         denominator += weight
         status = str(child.get("status") or "")
-        if status in _c.PASSED_STATUSES:
+        if status in PASSED_STATUSES:
             numerator += weight
             done += 1
         elif status != "pending":
@@ -407,13 +412,16 @@ def _prune(*, job: str, keep_root: str) -> None:
     for root_id, root in list(_BY_ROOT.items()):
         if root_id == keep_root or str(root.get("job") or "") != job:
             continue
-        if str(root.get("status") or "") not in _c.TERMINAL_STATUSES:
+        if str(root.get("status") or "") not in TERMINAL_STATUSES:
             continue
         finished.append((_count_loose(root.get("updated_at")), root_id))
     finished.sort(reverse=True)
     for index, (updated_at, root_id) in enumerate(finished):
-        age_days = (now - updated_at) / 86400 if updated_at else _c.KEEP_FINISHED_DAYS + 1
-        if index < _c.KEEP_FINISHED_ROOTS and age_days <= _c.KEEP_FINISHED_DAYS:
+        conf = progress_conf_defaults()
+        keep_days = int(conf["keep_finished_days"])
+        keep_roots = int(conf["keep_finished_roots"])
+        age_days = (now - updated_at) / 86400 if updated_at else keep_days + 1
+        if index < keep_roots and age_days <= keep_days:
             continue
         _drop_index(root_id)
         _DIRTY.pop(root_id, None)
@@ -487,13 +495,14 @@ def _directory() -> Path:
 
 
 def _flush_delay() -> float:
-    raw = os.environ.get(_c.ENV_FLUSH_DELAY, "").strip()
+    default = float(progress_conf_defaults()["flush_delay_sec"])
+    raw = os.environ.get(ENV_FLUSH_DELAY, "").strip()
     if not raw:
-        return _c.DEFAULT_FLUSH_DELAY_SEC
+        return default
     try:
         return max(0.0, float(raw))
     except ValueError:
-        return _c.DEFAULT_FLUSH_DELAY_SEC
+        return default
 
 
 def _print_tick(node: Mapping[str, Any], detail: Optional[str]) -> None:

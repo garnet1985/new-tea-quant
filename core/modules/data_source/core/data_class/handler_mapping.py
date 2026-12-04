@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List
 import logging
 
-from core.modules.data_source.core.reserved_dependencies import RESERVED_DEPENDENCY_KEYS
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.service.run_status import assert_weights_match_dependencies
 
 

@@ -11,9 +11,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import helper
+from core.infra.updater.constants import UPGRADE_MARKER_FILE as MARKER_FILE
 from runtime_manifest import ORCHESTRATOR_RUNTIME_FILES
-
-MARKER_FILE = "upgrade_marker.json"
 
 # 阶段顺序（后者包含前者已完成）
 STAGE_ORDER = (

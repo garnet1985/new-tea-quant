@@ -15,12 +15,21 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
 
-TABLE_NAME = "sys_meta_data_renew_progress"
-GLOBAL_ENTITY = "_global"
-MARKER_SOURCE = "__renew_progress__"
-MARKER_ENTITY = "backfill"
-MARKER_DATE = "done"
-KLINE_TERMS = ("daily", "weekly", "monthly")
+from core.modules.data_source.constants import (
+    RENEW_KLINE_TERMS,
+    RENEW_PROGRESS_GLOBAL_ENTITY,
+    RENEW_PROGRESS_MARKER_DATE,
+    RENEW_PROGRESS_MARKER_ENTITY,
+    RENEW_PROGRESS_MARKER_SOURCE,
+    RENEW_PROGRESS_TABLE,
+)
+
+TABLE_NAME = RENEW_PROGRESS_TABLE
+GLOBAL_ENTITY = RENEW_PROGRESS_GLOBAL_ENTITY
+MARKER_SOURCE = RENEW_PROGRESS_MARKER_SOURCE
+MARKER_ENTITY = RENEW_PROGRESS_MARKER_ENTITY
+MARKER_DATE = RENEW_PROGRESS_MARKER_DATE
+KLINE_TERMS = RENEW_KLINE_TERMS
 _BACKFILL_RETRY_SECONDS = 60
 
 _lock = threading.Lock()

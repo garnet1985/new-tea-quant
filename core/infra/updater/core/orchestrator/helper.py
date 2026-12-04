@@ -19,33 +19,43 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.infra.updater.conf import (
+    request_timeout_sec_default,
+    zip_download_timeout_sec_default,
+)
+from core.infra.updater.constants import (
+    DEFAULT_REMOTE_REF,
+    ENV_UPDATE_CHECK_TIMEOUT,
+    ENV_UPDATE_ZIP_TIMEOUT,
+    PIPELINE_STEP_TOTAL,
+    PRE_MIRROR_CORE_TABLE_SCHEMAS_FILE,
+    REMOTE_REPO,
+    SUPPORTED_PLAN_SCHEMA_VERSIONS,
+    UPDATE_PLAN_FILE,
+    VERSION_FILE,
+)
 from core.infra.utils import Utils
 
-REMOTE_REPO = ("https://gitee.com/garnet/new-tea-quant", "https://github.com/garnet1985/new-tea-quant")
-VERSION_FILE = "core/system.json"
-UPDATE_PLAN_FILE = "update_plan.json"
-SUPPORTED_PLAN_SCHEMA_VERSIONS = frozenset({1, 2})
-_DEFAULT_REMOTE_REF = "master"
-DEFAULT_REMOTE_REF = _DEFAULT_REMOTE_REF
 
-_raw_timeout = (os.environ.get("NTQ_UPDATE_CHECK_TIMEOUT") or "15").strip() or "15"
-try:
-    REQUEST_TIMEOUT_SEC = float(_raw_timeout)
-except ValueError:
-    REQUEST_TIMEOUT_SEC = 15.0
-if REQUEST_TIMEOUT_SEC <= 0:
-    REQUEST_TIMEOUT_SEC = 15.0
+def _timeout_from_env(env_key: str, default: float) -> float:
+    raw = (os.environ.get(env_key) or "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
 
-_zip_raw = (os.environ.get("NTQ_UPDATE_ZIP_TIMEOUT") or "300").strip() or "300"
-try:
-    ZIP_DOWNLOAD_TIMEOUT_SEC = float(_zip_raw)
-except ValueError:
-    ZIP_DOWNLOAD_TIMEOUT_SEC = 300.0
-if ZIP_DOWNLOAD_TIMEOUT_SEC <= 0:
-    ZIP_DOWNLOAD_TIMEOUT_SEC = 300.0
 
-# … → progress_ui → deps → migrate → semantic plans → post → cleanup
-PIPELINE_STEP_TOTAL = 15
+REQUEST_TIMEOUT_SEC = _timeout_from_env(
+    ENV_UPDATE_CHECK_TIMEOUT,
+    request_timeout_sec_default(),
+)
+ZIP_DOWNLOAD_TIMEOUT_SEC = _timeout_from_env(
+    ENV_UPDATE_ZIP_TIMEOUT,
+    zip_download_timeout_sec_default(),
+)
 
 
 def pipeline_step_begin(step: int, message: str) -> None:
@@ -87,9 +97,6 @@ def update_bundle_dir(repo_root: Path) -> Path:
     except Exception:
         pass
     return (root / "userspace" / ".ntq" / "update").resolve()
-
-
-PRE_MIRROR_CORE_TABLE_SCHEMAS_FILE = "pre_mirror_core_table_schemas.json"
 
 
 def snapshot_core_table_schemas_for_migration(repo_root: Path) -> Optional[Path]:

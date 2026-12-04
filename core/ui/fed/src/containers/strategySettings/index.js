@@ -1,6 +1,12 @@
 export { default as StrategySettingsContainer } from './containers/strategySettingsContainer';
-export { default as strategyCoreSchema } from './editorSchemas/strategyCore';
-export { default as strategyDataSchema } from './editorSchemas/strategyData';
+export {
+  buildStrategyCoreSchema,
+  default as strategyCoreSchema,
+} from './editorSchemas/strategyCore';
+export {
+  buildStrategyDataSchema,
+  default as strategyDataSchema,
+} from './editorSchemas/strategyData';
 export { default as strategyPriceSimulatorSchema } from './editorSchemas/strategyPriceSimulator';
 export {
   buildStrategyMetaSchema,
@@ -14,7 +20,10 @@ export {
 export { buildStrategyPortfolioSchema } from './editorSchemas/strategyPortfolio';
 export { buildStrategySamplingSchema } from './editorSchemas/strategySampling';
 export { buildStrategySimulationSchema } from './editorSchemas/strategySimulation';
-export { formatGoalSummaryLines } from './editorSchemas/strategyGoal';
+export {
+  buildStrategyGoalSchema,
+  formatGoalSummaryLines,
+} from './editorSchemas/strategyGoal';
 export {
   GoalSettingsEditor,
   SamplingSettingsEditor,

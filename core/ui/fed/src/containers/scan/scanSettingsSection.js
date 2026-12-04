@@ -9,8 +9,9 @@ import {
   Tag,
 } from 'ui';
 
-/** 扫描模式 + 后处理偏好。 */
+/** 扫描模式 + 后处理偏好。``t`` 由父页注入，避免本组件再拉 locale 造成模式按钮先空后填。 */
 export default function ScanSettingsSection({
+  t,
   mode,
   running,
   demoDesc,
@@ -19,12 +20,14 @@ export default function ScanSettingsSection({
   onModeChange,
   onRunPostProcessChange,
 }) {
+  const translate = typeof t === 'function' ? t : (key, fallback = '') => fallback;
+
   return (
     <Section className="scan-section scan-section--settings" gap="none">
       <div className="scan-settings">
         <div className="scan-settings__modes" data-ntq-help="scan-mode">
           <RadioGroup
-            label="扫描模式"
+            label={translate('ui.scan.settings.mode_label', '扫描模式')}
             variant="button"
             direction="row"
             value={mode}
@@ -34,12 +37,15 @@ export default function ScanSettingsSection({
             options={[
               {
                 value: 'strict',
-                label: '严格模式',
-                description: '您的数据必须最新才能进行扫描。',
+                label: translate('ui.scan.settings.strict', '严格模式'),
+                description: translate(
+                  'ui.scan.settings.strict_desc',
+                  '您的数据必须最新才能进行扫描。',
+                ),
               },
               {
                 value: 'demo',
-                label: '扫描演示',
+                label: translate('ui.scan.settings.demo', '扫描演示'),
                 description: demoDesc,
               },
             ]}
@@ -51,18 +57,18 @@ export default function ScanSettingsSection({
         <div className="scan-settings__post" data-ntq-help="scan-post-process">
           <div className="scan-settings__post-head">
             <Heading level="h4" gap="none" className="scan-settings__label">
-              扫描后处理
+              {translate('ui.scan.settings.post_title', '扫描后处理')}
             </Heading>
             <Switch
-              label="是否开启？"
+              label={translate('ui.scan.settings.post_switch', '是否开启？')}
               checked={runPostProcess && enabledPostProcessors.length > 0}
               disabled={running || enabledPostProcessors.length === 0}
               onChange={onRunPostProcessChange}
-              aria-label="是否开启扫描后的机会处理"
+              aria-label={translate('ui.scan.settings.post_aria', '是否开启扫描后的机会处理')}
             />
           </div>
           <p className="ntq-muted scan-settings__post-hint">
-            当您使用策略扫描到机会后的处理方案。
+            {translate('ui.scan.settings.post_hint', '当您使用策略扫描到机会后的处理方案。')}
           </p>
           {enabledPostProcessors.length ? (
             <div
@@ -98,7 +104,9 @@ export default function ScanSettingsSection({
               })}
             </div>
           ) : (
-            <p className="ntq-muted">当前未启用任何扫描到机会后的处理方案。</p>
+            <p className="ntq-muted">
+              {translate('ui.scan.settings.post_empty', '当前未启用任何扫描到机会后的处理方案。')}
+            </p>
           )}
           <div className="scan-settings__post-actions">
             <Button
@@ -110,7 +118,7 @@ export default function ScanSettingsSection({
               to="/advanced/post-process"
               className="scan-design-btn"
             >
-              管理扫描后处理
+              {translate('ui.scan.settings.post_manage', '管理扫描后处理')}
             </Button>
           </div>
         </div>

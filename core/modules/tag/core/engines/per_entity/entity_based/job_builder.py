@@ -18,7 +18,7 @@ from core.modules.tag.core.engines.shared.calc_window import TagCalcWindowResolv
 from core.modules.tag.core.engines.per_entity.shared.job_payload import TagJobPayloadBuilder
 from core.modules.tag.core.engines.shared.prior_values import TagPriorValues
 from core.modules.tag.core.engines.shared.tag_settings.tag_settings import TagSettings
-from core.modules.tag.core.enums import TagUpdateMode
+from core.modules.tag.const import TagUpdateMode
 from core.modules.tag.core.services.discovery.data.discovered_tag import DiscoveredTagInfo
 
 logger = logging.getLogger(__name__)

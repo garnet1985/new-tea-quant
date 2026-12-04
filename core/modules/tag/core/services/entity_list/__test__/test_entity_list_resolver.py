@@ -8,12 +8,12 @@ import pytest
 
 import core.modules.tag.core.services.entity_list.entity_list_resolver as elr
 from core.modules.tag.core.data_class.scenario import Scenario
-from core.modules.tag.core.engines.global_based.constants import GLOBAL_ENTITY_ID
+from core.modules.tag.constants.global_entity import GLOBAL_ENTITY_ID
 from core.modules.tag.core.engines.shared.hooks.hook_params import TagContext
 from core.modules.tag.core.engines.shared.hooks.runtime import TagHookRuntime
 from core.modules.tag.core.engines.shared.hooks.tag_hooks import TagHooks
 from core.modules.tag.core.engines.shared.tag_settings.tag_settings import TagSettings
-from core.modules.tag.core.enums import TagExecutionMode, TagUpdateMode
+from core.modules.tag.const import TagExecutionMode, TagUpdateMode
 from core.modules.tag.core.services.entity_list import TagEntityListResolver
 
 pytestmark = pytest.mark.force_run

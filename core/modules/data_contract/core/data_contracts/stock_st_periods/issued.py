@@ -7,11 +7,8 @@ from typing import Any, Dict, List, Optional
 from core.modules.data_contract.core.base.base_time_series_contract import (
     BaseTimeSeriesContract,
 )
-from core.tables.stock.stock_st_periods.st_period_rules import (
-    TIER_ST,
-    TIER_STAR_ST,
-    active_status_tags,
-)
+from core.tables.const import TIER_ST, TIER_STAR_ST
+from core.tables.stock.stock_st_periods.st_period_rules import active_status_tags
 
 
 class StockStPeriodsIssued(BaseTimeSeriesContract):

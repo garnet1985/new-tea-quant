@@ -3,13 +3,16 @@ from __future__ import annotations
 
 from typing import Any, Optional, Sequence, TextIO
 
+from core.infra.cmd_layout.conf import defaults as cmd_conf_defaults
 from core.infra.cmd_layout.shared.stream import StreamWriter
+
+_CMD_CONF = cmd_conf_defaults()
 
 
 class Text:
     """Render plain text fragments used across report presenters."""
 
-    DEFAULT_INDENT = 3
+    DEFAULT_INDENT = int(_CMD_CONF["indent"])
     META_SEP = " · "
     BULLET = "-"
 

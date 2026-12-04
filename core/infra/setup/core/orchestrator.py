@@ -57,16 +57,17 @@ from core.infra.setup.core.shared.install_runtime import (
 )
 from core.infra.setup.core.shared.meta_loader import load_setup_step_meta
 from core.infra.setup.core.shared.trace_events import SetupTrace
+from core.infra.setup.constants import (
+    CONFLICT_POLICIES,
+    DEFAULT_DB_PORTS,
+    SETUP_DB_TYPES as DB_TYPES,
+)
 from core.infra.setup.core.steps.db_connection.db_install_config import write_database_install_config
 
 INSTALL_PY = REPO_ROOT / "install.py"
 FED_ROOT = UI_FED_ROOT
 BFF_REQUIREMENTS = UI_BFF_REQUIREMENTS
 FED_LOCKFILE = UI_FED_LOCKFILE
-
-DB_TYPES = ("duckdb", "postgresql", "mysql")
-CONFLICT_POLICIES = ("skip", "overwrite")
-DEFAULT_DB_PORTS = {"postgresql": 5432, "mysql": 3306}
 
 
 @dataclass

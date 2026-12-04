@@ -1,7 +1,10 @@
 import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Icon from 'ui/icon/icon';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.ntq.';
 
 /**
  * NTQ 面包屑。
@@ -20,6 +23,7 @@ function AppBreadcrumbs({
   className = '',
   ...rest
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const safeItems = Array.isArray(items)
     ? items.filter((x) => x && x.label && x.to)
     : [];
@@ -27,7 +31,11 @@ function AppBreadcrumbs({
   const rootClass = ['ntq-breadcrumbs', className].filter(Boolean).join(' ');
 
   return (
-    <nav className={rootClass} aria-label="面包屑" {...rest}>
+    <nav
+      className={rootClass}
+      aria-label={t('ui.ntq.breadcrumbs.aria', '面包屑')}
+      {...rest}
+    >
       <ol className="ntq-breadcrumbs__list">
         {safeItems.map((it, index) => (
           <li key={`${it.to}_${it.label}`} className="ntq-breadcrumbs__li">

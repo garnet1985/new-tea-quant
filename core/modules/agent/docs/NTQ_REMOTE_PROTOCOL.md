@@ -1,8 +1,8 @@
 # NTQ Provider ↔ Website 状态协议
 
-**模块：** `modules.agent` · **版本：** `0.1.2`
+**模块：** `modules.agent` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.6.0`
+**最低支持核心版本：** `0.6.0`
 
 **前提：** [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)
 

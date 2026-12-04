@@ -1,8 +1,8 @@
 # BFF 架构
 
-**模块：** `bff` · **版本：** `0.2.2`
+**模块：** `bff` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.0`
 
 `core/bff`：FED 的 Flask HTTP 编排层。领域执行在 `core.modules` / `core.infra`；本模块不做对外 Python Facade / contracts。
 

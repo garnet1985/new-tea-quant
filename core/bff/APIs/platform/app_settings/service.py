@@ -14,6 +14,7 @@ from core.infra.project_context.contracts import (
     DEFAULT_DUCKDB_DOMAINS,
     SUPPORTED_DB_TYPES,
 )
+from core.bff.APIs.platform.locale_text import t as _t
 from core.bff.shared.file_ops import atomic_write_text
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,7 @@ def save_database_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
     """Return ``(response_body, error_message)``."""
     dt = str(payload.get("database_type") or "").strip().lower()
     if dt not in SUPPORTED_DB_TYPES:
-        return None, "database_type 须为 postgresql、mysql 或 duckdb"
+        return None, _t("bff.settings.database.type_invalid")
 
     base = _database_config_dir()
     base.mkdir(parents=True, exist_ok=True)
@@ -97,9 +98,9 @@ def save_database_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
 
     db_name = str(payload.get("database") or "").strip()
     if not db_name:
-        return None, "database（库名）不能为空"
+        return None, _t("bff.settings.database.name_required")
     if len(db_name) > 128 or not _DB_NAME_PATTERN.match(db_name):
-        return None, "库名仅允许字母、数字、下划线、连字符与点号，且不超过 128 字符"
+        return None, _t("bff.settings.database.name_invalid")
 
     type_path = base / f"{dt}.json"
     inner = _read_flat_type_config(type_path, dt)
@@ -117,27 +118,27 @@ def _get_assumed_latest_completed_trading_date() -> Optional[str]:
 def normalize_yyyymmdd(value: Any, field: str, *, required: bool = False) -> Optional[str]:
     if value is None:
         if required:
-            raise ValueError(f"{field} 不能为空")
+            raise ValueError(_t("bff.settings.field.required", field=field))
         return None
     raw = str(value).strip().replace("-", "")
     if not raw:
         if required:
-            raise ValueError(f"{field} 不能为空")
+            raise ValueError(_t("bff.settings.field.required", field=field))
         return None
     if len(raw) != 8 or not raw.isdigit():
-        raise ValueError(f"{field} 须为 YYYYMMDD 格式")
+        raise ValueError(_t("bff.settings.field.yyyymmdd", field=field))
     return raw
 
 
 def normalize_positive_int(value: Any, field: str) -> int:
     if isinstance(value, bool):
-        raise ValueError(f"{field} 须为正整数")
+        raise ValueError(_t("bff.settings.field.positive_int", field=field))
     try:
         n = int(value)
     except (TypeError, ValueError) as e:
-        raise ValueError(f"{field} 须为正整数") from e
+        raise ValueError(_t("bff.settings.field.positive_int", field=field)) from e
     if n < 1:
-        raise ValueError(f"{field} 须大于 0")
+        raise ValueError(_t("bff.settings.field.gt_zero", field=field))
     return n
 
 
@@ -181,13 +182,17 @@ def save_data_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]
         )
         default_market_id = str(payload.get("default_market_id") or "").strip()
         if not default_market_id:
-            raise ValueError("default_market_id 不能为空")
+            raise ValueError(_t("bff.settings.data.market_required"))
         from core.modules.market_rules import MarketRules
 
         known = set(MarketRules.available_ids())
         if default_market_id not in known:
             raise ValueError(
-                f"未知 default_market_id: {default_market_id!r}；可选: {', '.join(sorted(known))}"
+                _t(
+                    "bff.settings.data.market_unknown",
+                    id=repr(default_market_id),
+                    options=", ".join(sorted(known)),
+                )
             )
         sim_max = None
         if "simulation_results_max_stale_envs" in payload:
@@ -254,17 +259,17 @@ def get_trace_settings() -> Dict[str, Any]:
 def save_trace_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """Persist consent via ``Trace.consent.set``; return ``(body, error)``."""
     if "enabled" not in payload:
-        return None, "缺少 enabled 字段"
+        return None, _t("bff.settings.trace.enabled_required")
     enabled = payload.get("enabled")
     if not isinstance(enabled, bool):
-        return None, "enabled 须为布尔值"
+        return None, _t("bff.settings.trace.enabled_bool")
 
     from core.infra.trace import Trace
 
     source = str(payload.get("source") or "settings_ui").strip()[:32] or "settings_ui"
     ok_set = Trace.consent.set(enabled, source=source)
     if not ok_set:
-        return None, "保存使用统计偏好失败"
+        return None, _t("bff.settings.trace.save_failed")
     return get_trace_settings(), None
 
 
@@ -279,7 +284,7 @@ def save_membership_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str
     """把官网通用凭证写入 userspace。"""
     token = payload.get("token") if isinstance(payload, dict) else None
     if not isinstance(token, str) or not token.strip():
-        return None, "请填入通用凭证"
+        return None, _t("bff.settings.membership.token_required")
     from core.infra.membership import Membership
 
     err = Membership.save(token)
@@ -333,18 +338,18 @@ def get_feedback_settings() -> Dict[str, Any]:
 
 def save_feedback_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     if "prompts_disabled" not in payload:
-        return None, "缺少 prompts_disabled 字段"
+        return None, _t("bff.settings.feedback.prompts_disabled_required")
     disabled = payload.get("prompts_disabled")
     if not isinstance(disabled, bool):
-        return None, "prompts_disabled 须为布尔值"
+        return None, _t("bff.settings.feedback.prompts_disabled_bool")
 
     Feedback = _feedback_facade()
     if Feedback is None:
-        return None, "官网反馈通道不可用"
+        return None, _t("bff.settings.feedback.unavailable")
     source = str(payload.get("source") or "settings_ui").strip()[:32] or "settings_ui"
     ok_set = Feedback.set_prompts_disabled(disabled, source=source)
     if not ok_set:
-        return None, "保存反馈偏好失败"
+        return None, _t("bff.settings.feedback.save_failed")
     return get_feedback_settings(), None
 
 
@@ -359,16 +364,16 @@ def note_feedback_task_success(payload: Dict[str, Any]) -> Dict[str, Any]:
 def submit_feedback(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     rating = str((payload or {}).get("rating") or "").strip().lower()
     if rating not in {"up", "down"}:
-        return None, "rating 须为 up 或 down"
+        return None, _t("bff.settings.feedback.rating_invalid")
 
     Feedback = _feedback_facade()
     if Feedback is None:
-        return None, "官网反馈通道不可用"
+        return None, _t("bff.settings.feedback.unavailable")
     text = str((payload or {}).get("text") or "")
     source = str((payload or {}).get("source") or "popup").strip()[:32] or "popup"
     ok_send = Feedback.submit(rating=rating, text=text, source=source)
     if not ok_send:
-        return None, "反馈发送失败，请稍后重试"
+        return None, _t("bff.settings.feedback.submit_failed")
     return {"status": "ok"}, None
 
 
@@ -376,7 +381,7 @@ def feedback_prompt_action(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
     action = str((payload or {}).get("action") or "").strip().lower()
     Feedback = _feedback_facade()
     if Feedback is None:
-        return None, "官网反馈通道不可用"
+        return None, _t("bff.settings.feedback.unavailable")
 
     if action == "snooze":
         Feedback.snooze_prompt()
@@ -385,9 +390,9 @@ def feedback_prompt_action(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
         source = str((payload or {}).get("source") or "popup").strip()[:32] or "popup"
         ok_set = Feedback.disable_prompts(source=source)
         if not ok_set:
-            return None, "关闭反馈弹窗失败"
+            return None, _t("bff.settings.feedback.disable_failed")
         return {"status": "ok", "action": "disable"}, None
-    return None, "action 须为 snooze 或 disable"
+    return None, _t("bff.settings.feedback.action_invalid")
 
 
 def get_ui_helper() -> Dict[str, Any]:
@@ -402,5 +407,5 @@ def save_ui_helper(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], O
     from .ui_helper import save_ui_helper as _save
 
     if not isinstance(payload, dict):
-        return None, "请求体须为 JSON 对象"
+        return None, _t("bff.platform.body_must_be_object")
     return _save(payload)

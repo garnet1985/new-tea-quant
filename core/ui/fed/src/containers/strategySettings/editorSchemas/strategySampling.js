@@ -1,3 +1,5 @@
+import { applySchemaT } from './schemaLocale';
+
 function splitStockIds(text) {
   return String(text || '')
     .split(/[\n,]/)
@@ -18,52 +20,80 @@ function parseNumber(raw) {
 const STRATEGY_DEFAULT = 'uniform';
 const STRATEGY_KEYS = ['continuous', 'uniform', 'stratified', 'random', 'weighted', 'pool', 'blacklist'];
 
-const SAMPLING_STRATEGY_META = {
-  continuous: {
-    label: '连续采样',
-    tooltip: '按股票排序从某一位置起连续截取指定数量，适合固定窗口遍历。',
-  },
-  uniform: {
-    label: '均匀采样',
-    tooltip: '在候选股票中均匀间隔抽取，覆盖更广但可能跳过局部簇。',
-  },
-  stratified: {
-    label: '分层采样',
-    tooltip: '按分层规则抽样（如行业、市值桶），需配置随机种子以便复现。',
-  },
-  random: {
-    label: '随机采样',
-    tooltip: '在候选池中随机抽取指定数量；可设种子固定随机结果。',
-  },
-  weighted: {
-    label: '加权采样',
-    tooltip: '按权重抽取样本；需提供权重配置。',
-  },
-  pool: {
-    label: '股票池',
-    tooltip: '仅在您指定的股票列表（或文件）内回测。',
-  },
-  blacklist: {
-    label: '黑名单',
-    tooltip: '从默认候选池中排除列表中的股票后再抽样。',
-  },
-};
+function buildSamplingStrategyMeta(t) {
+  return {
+    continuous: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.continuous', '连续采样'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.continuous_tip',
+        '按股票排序从某一位置起连续截取指定数量，适合固定窗口遍历。',
+      ),
+    },
+    uniform: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.uniform', '均匀采样'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.uniform_tip',
+        '在候选股票中均匀间隔抽取，覆盖更广但可能跳过局部簇。',
+      ),
+    },
+    stratified: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.stratified', '分层采样'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.stratified_tip',
+        '按分层规则抽样（如行业、市值桶），需配置随机种子以便复现。',
+      ),
+    },
+    random: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.random', '随机采样'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.random_tip',
+        '在候选池中随机抽取指定数量；可设种子固定随机结果。',
+      ),
+    },
+    weighted: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.weighted', '加权采样'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.weighted_tip',
+        '按权重抽取样本；需提供权重配置。',
+      ),
+    },
+    pool: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.pool', '股票池'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.pool_tip',
+        '仅在您指定的股票列表（或文件）内回测。',
+      ),
+    },
+    blacklist: {
+      label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy.blacklist', '黑名单'),
+      tooltip: applySchemaT(
+        t,
+        'ui.strategy.schema.sampling.strategy.blacklist_tip',
+        '从默认候选池中排除列表中的股票后再抽样。',
+      ),
+    },
+  };
+}
 
-const DEFAULT_SAMPLING_STRATEGY_OPTIONS = Object.entries(SAMPLING_STRATEGY_META).map(
-  ([value, meta]) => ({ value, ...meta }),
-);
-
-function resolveSamplingStrategyOptions(samplingStrategyOptions) {
+function resolveSamplingStrategyOptions(samplingStrategyOptions, t) {
+  const meta = buildSamplingStrategyMeta(t);
+  const defaults = Object.entries(meta).map(([value, row]) => ({ value, ...row }));
   const raw = Array.isArray(samplingStrategyOptions) && samplingStrategyOptions.length > 0
     ? samplingStrategyOptions
-    : DEFAULT_SAMPLING_STRATEGY_OPTIONS;
+    : defaults;
   return raw.map((row) => {
-    const meta = SAMPLING_STRATEGY_META[row.value];
-    if (meta) {
+    const known = meta[row.value];
+    if (known) {
       return {
         value: row.value,
-        label: meta.label,
-        tooltip: row.tooltip || meta.tooltip,
+        label: known.label,
+        tooltip: row.tooltip || known.tooltip,
       };
     }
     return {
@@ -105,8 +135,8 @@ export function cleanupSamplingByStrategy(sampling) {
   return next;
 }
 
-export function buildStrategySamplingSchema(samplingStrategyOptions = DEFAULT_SAMPLING_STRATEGY_OPTIONS) {
-  const strategyOptions = resolveSamplingStrategyOptions(samplingStrategyOptions);
+export function buildStrategySamplingSchema(samplingStrategyOptions, t) {
+  const strategyOptions = resolveSamplingStrategyOptions(samplingStrategyOptions, t);
 
   return {
     name: 'strategySampling',
@@ -116,46 +146,70 @@ export function buildStrategySamplingSchema(samplingStrategyOptions = DEFAULT_SA
       {
         name: 'use_sampling',
         type: 'switch',
-        label: '是否使用采样',
-        tooltip: '开启后按下方规则缩小回测股票池；关闭时使用全市场（或策略默认）候选池。回测时间窗在「回测设置 → 回测时间设置」中配置。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.use', '是否使用采样'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.use_tip',
+          '开启后按下方规则缩小回测股票池；关闭时使用全市场（或策略默认）候选池。回测时间窗在「回测设置 → 回测时间设置」中配置。',
+        ),
       },
       {
         name: 'strategy',
         type: 'select',
-        label: '采样策略',
-        tooltip: '选择如何从候选股票中抽取本轮回测的样本。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.strategy', '采样策略'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.strategy_tip',
+          '选择如何从候选股票中抽取本轮回测的样本。',
+        ),
         options: strategyOptions,
         visibleWhen: whenSamplingEnabled,
       },
       {
         name: 'sampling_amount',
         type: 'number',
-        label: '采样数量',
-        tooltip: '本轮回测纳入的股票数量上限；具体截取方式由「采样策略」决定。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.amount', '采样数量'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.amount_tip',
+          '本轮回测纳入的股票数量上限；具体截取方式由「采样策略」决定。',
+        ),
         parse: parseNumber,
         visibleWhen: whenSamplingEnabled,
       },
       {
         name: 'continuous.start_idx',
         type: 'number',
-        label: '连续采样起始索引',
-        tooltip: '仅在「连续采样」下生效：从排序列表的第 N 只股票开始截取（从 0 起计）。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.continuous_start', '连续采样起始索引'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.continuous_start_tip',
+          '仅在「连续采样」下生效：从排序列表的第 N 只股票开始截取（从 0 起计）。',
+        ),
         parse: parseNumber,
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'continuous'),
       },
       {
         name: 'stratified.seed',
         type: 'number',
-        label: '分层采样随机种子',
-        tooltip: '仅在「分层采样」下生效：固定种子可复现分层抽样结果。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.stratified_seed', '分层采样随机种子'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.stratified_seed_tip',
+          '仅在「分层采样」下生效：固定种子可复现分层抽样结果。',
+        ),
         parse: parseNumber,
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'stratified'),
       },
       {
         name: 'random.seed',
         type: 'number',
-        label: '随机采样随机种子',
-        tooltip: '仅在「随机采样」下生效：固定种子可复现随机抽样结果。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.random_seed', '随机采样随机种子'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.random_seed_tip',
+          '仅在「随机采样」下生效：固定种子可复现随机抽样结果。',
+        ),
         parse: parseNumber,
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'random'),
       },
@@ -164,8 +218,12 @@ export function buildStrategySamplingSchema(samplingStrategyOptions = DEFAULT_SA
         type: 'text',
         multiline: true,
         minRows: 4,
-        label: '股票池列表',
-        tooltip: '每行一个股票代码，或用英文逗号分隔；与下方文件路径可配合使用。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.pool_ids', '股票池列表'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.pool_ids_tip',
+          '每行一个股票代码，或用英文逗号分隔；与下方文件路径可配合使用。',
+        ),
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'pool'),
         format: (value) => joinStockIds(value),
         parse: (raw) => splitStockIds(raw),
@@ -173,8 +231,12 @@ export function buildStrategySamplingSchema(samplingStrategyOptions = DEFAULT_SA
       {
         name: 'pool.file',
         type: 'text',
-        label: '股票池文件路径',
-        tooltip: '可选：从文本文件加载股票列表（相对 userspace 或绝对路径，依部署而定）。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.pool_file', '股票池文件路径'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.pool_file_tip',
+          '可选：从文本文件加载股票列表（相对 userspace 或绝对路径，依部署而定）。',
+        ),
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'pool'),
       },
       {
@@ -182,8 +244,12 @@ export function buildStrategySamplingSchema(samplingStrategyOptions = DEFAULT_SA
         type: 'text',
         multiline: true,
         minRows: 4,
-        label: '黑名单列表',
-        tooltip: '每行一个股票代码，或用英文逗号分隔；这些股票将不参与抽样。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.blacklist_ids', '黑名单列表'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.blacklist_ids_tip',
+          '每行一个股票代码，或用英文逗号分隔；这些股票将不参与抽样。',
+        ),
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'blacklist'),
         format: (value) => joinStockIds(value),
         parse: (raw) => splitStockIds(raw),
@@ -191,8 +257,12 @@ export function buildStrategySamplingSchema(samplingStrategyOptions = DEFAULT_SA
       {
         name: 'blacklist.file',
         type: 'text',
-        label: '黑名单文件路径',
-        tooltip: '可选：从文件加载黑名单列表。',
+        label: applySchemaT(t, 'ui.strategy.schema.sampling.blacklist_file', '黑名单文件路径'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.sampling.blacklist_file_tip',
+          '可选：从文件加载黑名单列表。',
+        ),
         visibleWhen: whenSamplingEnabledAnd(({ values }) => values?.strategy === 'blacklist'),
       },
     ],

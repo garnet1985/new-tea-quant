@@ -9,8 +9,7 @@ from typing import Any, Dict, List, Optional
 from core.infra.db.contracts import DbBaseModel
 
 from core.tables.calendar.trade_calendar.schema import schema as _schema
-
-DEFAULT_MARKET = "SSE"
+from core.tables.const import DEFAULT_MARKET
 
 
 class TradeCalendarModel(DbBaseModel):

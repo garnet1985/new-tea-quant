@@ -1,71 +1,31 @@
-# 模块元数据
 name: modules.cli
-version: "0.4.5"
-compatible_core_versions: ">=0.5.0"
-package: core.modules
-description: "客户端模块：在命令行工具内为用户或开发者提供一系列边界操作命令的模块。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "客户端模块 (Cli)"
-site_display_title: "提供命令行快捷指令 - Cli模块"
+package: core
+group: core
+version: 0.6.0
+min_core_version: 0.6.0
+description: 客户端模块：在命令行工具内为用户或开发者提供一系列边界操作命令的模块。
+display_title: 提供命令行快捷指令 - Cli模块
 dependencies:
-  - infra.project_context
-  - infra.job_pipeline
-  - infra.db
-  - infra.trace
-  - infra.setup
-  - infra.updater
-  - infra.cmd_layout
-  - infra.utils
-  - modules.strategy
-  - modules.tag
-  - modules.data_manager
-  - modules.data_source
-  - modules.data_contract
-  - modules.indicator
-  - modules.series_relation
-  - modules.agent
-  - modules.backtest_engine  # be_perf 开发基准
-  # process 清理经 infra.utils（Utils.process）；UI 端口经 project_context ui.json
+- infra.project_context
+- infra.job_pipeline
+- infra.db
+- infra.trace
+- infra.setup
+- infra.updater
+- infra.cmd_layout
+- infra.utils
+- modules.strategy
+- modules.tag
+- modules.data_manager
+- modules.data_source
+- modules.data_contract
+- modules.indicator
+- modules.series_relation
+- modules.agent
+- modules.backtest_engine
 changelog:
-  - version: "0.4.5"
-    changes:
-      - agent / a：助理对话、工具列表、会话清空、偏好与产品设置 CLI
-      - 去掉 py311 ``use_py311_compile`` / ``--no-py311-compile``；删空 user/scripts 与策略版本解析代理
-      - 声明 backtest_engine；``Cli.dev.run_temp_cleanup``；UI 端口改 ``ProjectContext.config``（本分支不升号）
-      - be_perf 改走 BacktestEngine.Bench（本分支不升号）
-      - 加入前端打包快捷指令 ``fb``
-  - version: "0.4.4"
-    changes:
-      - list catalog 扩展：datakeys / tags / tag.<key> / strategies / indicators / tables（集合用复数；单数为别名）
-      - series_relation / srel：多序列并置比较 CLI（无 UI）
-  - version: "0.4.3"
-    changes:
-      - 新增 list / ls catalog：list stock.area|industry|board|market|list_status（及 list stock）
-  - version: "0.4.2"
-    changes:
-      - 从 `core/infra/cli` 迁至 `core/modules/cli`（access 能力扩展，非无业务 infra）
-  - version: "0.4.1"
-    changes:
-      - pack / `devcli.py p`：统一模块版本字段（`**版本：**` / `# Version:`），检查 name 与文档不漂移
-  - version: "0.4.0"
-    changes:
-      - 移除 strategy_analyse / sy；分析不再走策略模块
-  - version: "0.3.0"
-    changes:
-      - 对cli模块进行标准化处理，补齐文档，标准化对外API
-      - 文档微调，移除无用内容
-      - 公开 API 状态按 core 0.x 规则改为最高 beta（禁止 stable）
-      - 暴露更多API防止外部模块直接调用包内非公开接口
-  - version: "0.2.2"
-    changes:
-      - 在代码模块级别合并devcli和cli进入一个模块cli，删除独立 infra.devcli
-  - version: "0.2.1"
-    changes:
-      - 对 tag 命令增加 --dry-run 参数：运行计算但不写入数据库
-  - version: "0.2.0"
-    changes:
-      - 分出devcli和cli分别给开发者与用户使用
-      - 为 标签/数据扫描/更新/模拟/分析/管理 重新编排名称和参数
-  - version: "0.1.0"
-    changes:
-      - 初始化模块，完成基础功能
+- version: 0.6.0
+  changes:
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 抽取依赖风险清单与 minimal import venv 路径至 conf/constants
+  - pack/p：module_info 校验切到 package/group/min_core_version/locale

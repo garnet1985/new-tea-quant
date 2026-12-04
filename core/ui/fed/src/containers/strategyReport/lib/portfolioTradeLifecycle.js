@@ -1,3 +1,4 @@
+import { applyReportT } from './reportLocale';
 import { formatReportMoney } from './formatReportMoney';
 import { formatReportChartDateLabel } from './reportDateFormat';
 import {
@@ -277,15 +278,22 @@ export function holdingCalendarDays(startDate, endDate) {
 }
 
 /** `{start} - {end}：共N天`；未平仓为 `{start} - 未平仓` */
-export function formatHoldingPeriodLabel(startDate, endDate, { open = false } = {}) {
+export function formatHoldingPeriodLabel(startDate, endDate, { open = false, t } = {}) {
   const start = formatReportChartDateLabel(startDate);
   if (!start) return '—';
-  if (open || !endDate) return `${start} - 未平仓`;
+  if (open || !endDate) {
+    return applyReportT(t, 'ui.strategy.report.trade.hold_open', '{start} - 未平仓', { start });
+  }
   const end = formatReportChartDateLabel(endDate);
   const days = holdingCalendarDays(startDate, endDate);
   if (!end) return start;
   if (!Number.isFinite(days)) return `${start} - ${end}`;
-  return `${start} - ${end}：共${days}天`;
+  return applyReportT(
+    t,
+    'ui.strategy.report.trade.hold_range',
+    '{start} - {end}：共{days}天',
+    { start, end, days },
+  );
 }
 
 /**
@@ -356,7 +364,13 @@ function sliceCurveAround(labels, values, startDate, endDate, pad = 20) {
  * @param {{ activeLifecycleId?: string|null, focusLifecycleId?: string|null }} [overlay]
  *   focusLifecycleId：只画该笔（全屏审阅）；activeLifecycleId：hover 高亮
  */
-export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
+export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}, t) {
+  const L_EQUITY = applyReportT(t, 'ui.strategy.report.chart.equity', '总资产');
+  const L_OPEN = applyReportT(t, 'ui.strategy.report.chart.open', '开仓');
+  const L_EVENT = applyReportT(t, 'ui.strategy.report.chart.event', '事件');
+  const L_GUIDE = applyReportT(t, 'ui.strategy.report.chart.hold_guide', '持有指引');
+  const L_RESTORE = applyReportT(t, 'ui.strategy.report.chart.restore', '还原缩放');
+
   const full = pickCurve(metrics);
   if (full.labels.length < 2) return null;
 
@@ -497,7 +511,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
       bottom: focusedMode ? 48 : 36,
     },
     legend: {
-      data: focusedMode ? ['总资产', '开仓', '事件'] : ['总资产', '开仓'],
+      data: focusedMode ? [L_EQUITY, L_OPEN, L_EVENT] : [L_EQUITY, L_OPEN],
       top: 0,
       left: 0,
       itemWidth: 14,
@@ -558,7 +572,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
       confine: true,
       formatter: (params) => {
         const name = String(params?.seriesName || '');
-        if (name === '事件') {
+        if (name === L_EVENT) {
           return formatSellTooltip(params?.data?.sell, params?.data?.lifecycle, palette);
         }
         return formatLifecycleTooltip(params?.data?.lifecycle, palette);
@@ -566,7 +580,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
     },
     series: [
       {
-        name: '总资产',
+        name: L_EQUITY,
         type: 'line',
         data: values,
         smooth: true,
@@ -578,7 +592,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
         z: 1,
       },
       {
-        name: '持有指引',
+        name: L_GUIDE,
         type: 'line',
         data: [],
         silent: true,
@@ -597,7 +611,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
         z: 2,
       },
       {
-        name: '开仓',
+        name: L_OPEN,
         type: 'scatter',
         data: startData,
         symbol: 'circle',
@@ -606,7 +620,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}) {
         z: 5,
       },
       {
-        name: '事件',
+        name: L_EVENT,
         type: 'scatter',
         data: eventData,
         symbol: MARKET_MARKER_PIN_DOWN,
@@ -737,7 +751,10 @@ function formatOverviewDayTooltip(point, palette) {
  * 整表事件图：净值曲线 + 仅开仓起点；同日多笔合并。
  * 点色按合并后总盈亏（赚红亏绿），点大小按 |盈亏金额| 三档。
  */
-export function buildPortfolioTradeOverviewChartOption(metrics) {
+export function buildPortfolioTradeOverviewChartOption(metrics, t) {
+  const L_EQUITY = applyReportT(t, 'ui.strategy.report.chart.equity', '总资产');
+  const L_OPEN = applyReportT(t, 'ui.strategy.report.chart.open', '开仓');
+  const L_RESTORE = applyReportT(t, 'ui.strategy.report.chart.restore', '还原缩放');
   const { labels, values } = pickCurve(metrics);
   if (labels.length < 2) return null;
 
@@ -808,7 +825,7 @@ export function buildPortfolioTradeOverviewChartOption(metrics) {
       bottom: 52,
     },
     legend: {
-      data: ['总资产', '开仓'],
+      data: [L_EQUITY, L_OPEN],
       top: 0,
       left: 0,
       itemWidth: 14,
@@ -821,7 +838,7 @@ export function buildPortfolioTradeOverviewChartOption(metrics) {
       itemSize: 14,
       iconStyle: { borderColor: 'rgba(255, 255, 255, 0.72)' },
       feature: {
-        restore: { title: '还原缩放' },
+        restore: { title: L_RESTORE },
       },
     },
     xAxis: {
@@ -874,13 +891,13 @@ export function buildPortfolioTradeOverviewChartOption(metrics) {
       trigger: 'item',
       confine: true,
       formatter: (params) => {
-        if (String(params?.seriesName || '') !== '开仓') return '';
+        if (String(params?.seriesName || '') !== L_OPEN) return '';
         return formatOverviewDayTooltip(params?.data, palette);
       },
     },
     series: [
       {
-        name: '总资产',
+        name: L_EQUITY,
         type: 'line',
         data: values,
         smooth: true,
@@ -892,7 +909,7 @@ export function buildPortfolioTradeOverviewChartOption(metrics) {
         z: 1,
       },
       {
-        name: '开仓',
+        name: L_OPEN,
         type: 'scatter',
         data: startData,
         symbol: 'circle',

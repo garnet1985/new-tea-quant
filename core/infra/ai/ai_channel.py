@@ -4,8 +4,17 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence, Mapping
 
+from core.infra.ai.conf import defaults as ai_conf_defaults
 from core.infra.ai.contracts import CompleteResult, ProviderInfo
 from core.infra.ai.core.ai_channel_manager import AiChannelManager
+
+
+def _conf_max_tokens() -> int:
+    return int(ai_conf_defaults()["max_tokens"])
+
+
+def _conf_temperature() -> float:
+    return float(ai_conf_defaults()["temperature"])
 
 
 class AiChannel:
@@ -35,8 +44,8 @@ class AiChannel:
         messages: List[Dict[str, str]],
         *,
         provider_id: Optional[str] = None,
-        max_tokens: int = 2048,
-        temperature: float = 0.2,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -44,8 +53,8 @@ class AiChannel:
         return AiChannel._manager.complete(
             messages,
             provider_id=provider_id,
-            max_tokens=max_tokens,
-            temperature=temperature,
+            max_tokens=_conf_max_tokens() if max_tokens is None else max_tokens,
+            temperature=_conf_temperature() if temperature is None else temperature,
             timeout_seconds=timeout_seconds,
             extra_body=extra_body,
         )
@@ -58,8 +67,8 @@ class AiChannel:
         api_key: str,
         model: str,
         provider_id: str,
-        max_tokens: int = 2048,
-        temperature: float = 0.2,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         timeout_seconds: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> CompleteResult:
@@ -70,8 +79,8 @@ class AiChannel:
             api_key=api_key,
             model=model,
             provider_id=provider_id,
-            max_tokens=max_tokens,
-            temperature=temperature,
+            max_tokens=_conf_max_tokens() if max_tokens is None else max_tokens,
+            temperature=_conf_temperature() if temperature is None else temperature,
             timeout_seconds=timeout_seconds,
             extra_body=extra_body,
         )

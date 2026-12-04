@@ -13,13 +13,25 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Type
 
-from core.infra.discovery import Discovery
 from core.modules.strategy.core.services.discovery.hooks_loader import StrategyHooksLoader
+from core.modules.strategy.core.services.package.settings_loader import (
+    load_settings_dict_from_folder,
+)
 
 if TYPE_CHECKING:
     from core.modules.strategy.core.hooks.base import StrategyHooks
 
 logger = logging.getLogger(__name__)
+
+
+def _resolved_display_name(settings_dict: Dict[str, Any]) -> str:
+    from core.infra.locale import (
+        resolve_localized,
+    )
+
+    meta = settings_dict.get("meta") if isinstance(settings_dict, dict) else None
+    raw = meta.get("display_name", "") if isinstance(meta, dict) else ""
+    return str(resolve_localized(raw) or "").strip()
 
 
 @dataclass
@@ -51,8 +63,9 @@ class StrategyDraft:
     def _validate_settings(self) -> None:
         """验证settings.py字段。"""
         try:
-            settings_dict = Discovery.file.load_python_config(
-                self.settings_file, var_name="settings"
+            settings_dict = load_settings_dict_from_folder(
+                self.settings_file.parent,
+                strategy_key=self.unique_relative_path,
             )
             if not isinstance(settings_dict, dict):
                 self._validation_errors.append("settings.py必须返回dict")
@@ -144,9 +157,10 @@ class StrategyInfo(StrategyDraft):
             )
             return None
 
-        # 加载settings
-        settings_dict = Discovery.file.load_python_config(
-            draft.settings_file, var_name="settings"
+        # 加载settings（注入 loc，支持内联多语文案）
+        settings_dict = load_settings_dict_from_folder(
+            draft.settings_file.parent,
+            strategy_key=draft.unique_relative_path,
         )
 
         # 加载hooks
@@ -165,9 +179,7 @@ class StrategyInfo(StrategyDraft):
             settings_file=draft.settings_file,
             folder=draft.strategy_file.parent.resolve(),
             key=str(settings_dict.get("meta", {}).get("key", "")).strip(),
-            display_name=str(
-                settings_dict.get("meta", {}).get("display_name", "")
-            ).strip(),
+            display_name=_resolved_display_name(settings_dict),
             is_enabled=bool(settings_dict.get("is_enabled", False)),
             settings=settings_dict,
             hooks_class=hooks_class,

@@ -91,10 +91,12 @@ function renderGanttItem(params, api) {
 /**
  * 时序甘特。``intervals[].lane`` 是纵轴，``start`` / ``end`` 是 YYYYMMDD。
  * 无区间时返回 null。
+ * ``options.timeAxisFormatter`` 可覆盖坐标轴年/月/日文案。
  */
-export function buildTagGanttOption(intervals, laneOrder) {
+export function buildTagGanttOption(intervals, laneOrder, options = {}) {
   const rows = Array.isArray(intervals) ? intervals : [];
   if (!rows.length) return null;
+  const timeAxisFormatter = options.timeAxisFormatter || TIME_AXIS_FORMATTER;
   const lanes = [];
   const laneIndex = new Map();
   const remember = (lane) => {
@@ -137,7 +139,7 @@ export function buildTagGanttOption(intervals, laneOrder) {
     xAxis: {
       type: 'time',
       minInterval: ONE_DAY_MS,
-      axisLabel: { ...AXIS_LABEL, formatter: TIME_AXIS_FORMATTER },
+      axisLabel: { ...AXIS_LABEL, formatter: timeAxisFormatter },
       axisLine: AXIS_LINE,
       splitLine: { show: false },
     },
@@ -267,10 +269,10 @@ export function snapshotBoardCards(snapshots) {
   };
 }
 
-export function countEntitiesByValue(entities) {
+export function countEntitiesByValue(entities, emptyLabel = '（空）') {
   const counts = new Map();
   (entities || []).forEach((row) => {
-    const label = String(row?.value_label || '').trim() || '（空）';
+    const label = String(row?.value_label || '').trim() || emptyLabel;
     counts.set(label, (counts.get(label) || 0) + 1);
   });
   return [...counts.entries()]

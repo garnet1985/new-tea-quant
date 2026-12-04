@@ -15,7 +15,7 @@ from typing import Any, List, Optional, Sequence, TYPE_CHECKING
 from core.modules.data_contract import ContractIssuer
 from core.modules.data_contract.contracts import DATA_KEY
 from core.modules.tag.core.data_class.scenario import Scenario
-from core.modules.tag.core.engines.global_based.constants import GLOBAL_ENTITY_ID
+from core.modules.tag.constants.global_entity import GLOBAL_ENTITY_ID
 from core.modules.tag.core.engines.shared.hooks.hook_params import TagContext
 from core.modules.tag.core.engines.shared.hooks.runtime import TagHookRuntime
 from core.modules.tag.core.engines.shared.tag_settings.data_settings import (

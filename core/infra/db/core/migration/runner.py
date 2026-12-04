@@ -21,9 +21,9 @@ from core.infra.db.core.migration.execution_plan import (
 )
 from core.infra.db.core.migration.plan_executor import execute_plan
 
-logger = logging.getLogger(__name__)
+from core.infra.db.constants import PRE_MIRROR_FILENAME
 
-DEFAULT_PRE_MIRROR_FILENAME = "pre_mirror_core_table_schemas.json"
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -42,7 +42,7 @@ class MigrationRunResult:
 class MigrationRunner:
     """schema 升级编排实现类（公开入口 Db.migration → MigrationManager）。"""
 
-    PRE_MIRROR_FILENAME = DEFAULT_PRE_MIRROR_FILENAME
+    PRE_MIRROR_FILENAME = PRE_MIRROR_FILENAME
 
     @staticmethod
     def load_schemas_from_snapshot(path: Path) -> Dict[str, Dict[str, Any]]:

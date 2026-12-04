@@ -14,8 +14,12 @@ import {
   fetchMembershipSettings,
 } from '../../../api/settingsApi';
 import { listAiProviders, saveAiProviderApiKey } from '../../../api/aiApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { SettingsModuleSlotPanel } from './moduleSlotPanel';
 
-function NtqProxyCard({ configured }) {
+const LOCALE_PREFIX = 'ui.settings.ai.';
+
+function NtqProxyCard({ configured, t }) {
   return (
     <Block
       className={[
@@ -28,28 +32,35 @@ function NtqProxyCard({ configured }) {
       gap="sm"
     >
       <div className="settings-ai__card-head">
-        <strong>新茶量化（NTQ）AI</strong>
+        <strong>{t('ui.settings.ai.ntq_title', '新茶量化（NTQ）AI')}</strong>
         <Tag
           status={configured ? 'success' : 'neutral'}
           variant={configured ? 'solid' : 'outline'}
         >
-          {configured ? '已配置' : '未配置'}
+          {configured
+            ? t('ui.settings.ai.status_on', '已配置')
+            : t('ui.settings.ai.status_off', '未配置')}
         </Tag>
       </div>
-      <p className="ntq-caption">官网代理 · 只读提示（会员凭证在「会员」页配置）</p>
+      <p className="ntq-caption">
+        {t('ui.settings.ai.ntq_caption', '官网代理 · 只读提示（会员凭证在「会员」页配置）')}
+      </p>
       {configured ? (
         <p className="ntq-muted">
-          NTQ AI 已配置，可直接使用。若要用自有通道，可在助手里选择下方已配置的其他通道；配置了多个时可随时切换。
+          {t(
+            'ui.settings.ai.ntq_ready',
+            'NTQ AI 已配置，可直接使用。若要用自有通道，可在助手里选择下方已配置的其他通道；配置了多个时可随时切换。',
+          )}
         </p>
       ) : (
         <p className="ntq-muted">
-          尚未配置 NTQ AI。请先到
+          {t('ui.settings.ai.ntq_need_before', '尚未配置 NTQ AI。请先到')}
           {' '}
           <RouterLink className="ntq-link" to="/settings/membership">
-            设置 → 会员
+            {t('ui.settings.ai.ntq_need_link', '设置 → 会员')}
           </RouterLink>
           {' '}
-          装载会员凭证；本页只做指引，不在这里填写凭证。
+          {t('ui.settings.ai.ntq_need_after', '装载会员凭证；本页只做指引，不在这里填写凭证。')}
         </p>
       )}
     </Block>
@@ -57,6 +68,7 @@ function NtqProxyCard({ configured }) {
 }
 
 export function SettingsAssistantPanel() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -78,10 +90,10 @@ export function SettingsAssistantPanel() {
         setMembershipReady(Boolean(membership?.configured));
       })
       .catch((e) => {
-        setLoadError(e?.message || '读取 AI 通道失败');
+        setLoadError(e?.message || t('ui.settings.ai.load_failed', '读取 AI 通道失败'));
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -106,10 +118,12 @@ export function SettingsAssistantPanel() {
           item.providerId === updated.providerId ? { ...item, ...updated } : item
         )));
         setDrafts((prev) => ({ ...prev, [providerId]: '' }));
-        setSaveOk(`已保存 ${updated.providerId} 的 API Key。`);
+        setSaveOk(
+          t('ui.settings.ai.saved', '已保存 {id} 的 API Key。', { id: updated.providerId }),
+        );
       })
       .catch((e) => {
-        setSaveError(e?.message || '保存失败');
+        setSaveError(e?.message || t('ui.settings.common.save_failed', '保存失败'));
       })
       .finally(() => setSavingId(''));
   };
@@ -126,30 +140,45 @@ export function SettingsAssistantPanel() {
   }, [providers]);
 
   if (loading) {
-    return <Loading variant="inline" message="正在加载 AI 通道…" />;
+    return (
+      <Loading
+        variant="inline"
+        message={t('ui.settings.ai.loading', '正在加载 AI 通道…')}
+      />
+    );
   }
 
   return (
     <Section className="settings-ai" gap="lg">
       <Section className="settings-ai__ntq" gap="md">
-        <Heading level="h3" gap="none">NTQ AI</Heading>
+        <Heading level="h3" gap="none">
+          {t('ui.settings.ai.section_ntq', 'NTQ AI')}
+        </Heading>
         <p className="ntq-muted">
-          官网代理状态见下方卡片；凭证在「会员」页装载，本页不填写。
+          {t('ui.settings.ai.ntq_intro', '官网代理状态见下方卡片；凭证在「会员」页装载，本页不填写。')}
         </p>
         {loadError ? <Message status="error">{loadError}</Message> : null}
         {saveError ? <Message status="error">{saveError}</Message> : null}
         {saveOk ? <Message status="success">{saveOk}</Message> : null}
-        <NtqProxyCard configured={membershipReady} />
+        <NtqProxyCard configured={membershipReady} t={t} />
       </Section>
 
       <Section className="settings-ai__providers" gap="md">
-        <Heading level="h3" gap="none">自有 AI 通道</Heading>
+        <Heading level="h3" gap="none">
+          {t('ui.settings.ai.section_providers', '自有 AI 通道')}
+        </Heading>
         <p className="ntq-muted">
-          在此写入 API Key。页面不会显示明文密钥，只会显示是否已配置。
+          {t(
+            'ui.settings.ai.providers_intro',
+            '在此写入 API Key。页面不会显示明文密钥，只会显示是否已配置。',
+          )}
         </p>
         {sortedProviders.length === 0 ? (
           <Message status="info">
-            尚未发现可用的自有通道。请先在扩展目录放入扩展包后再刷新本页。
+            {t(
+              'ui.settings.ai.providers_empty',
+              '尚未发现可用的自有通道。请先在扩展目录放入扩展包后再刷新本页。',
+            )}
           </Message>
         ) : (
           <div className="settings-ai__provider-list">
@@ -175,22 +204,28 @@ export function SettingsAssistantPanel() {
                       status={configured ? 'success' : 'neutral'}
                       variant={configured ? 'solid' : 'outline'}
                     >
-                      {configured ? '已配置 API Key' : '尚未配置 API Key'}
+                      {configured
+                        ? t('ui.settings.ai.provider_key_on', '已配置 API Key')
+                        : t('ui.settings.ai.provider_key_off', '尚未配置 API Key')}
                     </Tag>
                   </div>
                   <p className="ntq-caption">
                     {item.model}
                     {item.baseUrl ? ` · ${item.baseUrl}` : ''}
-                    {item.enabled ? '' : ' · 已禁用'}
+                    {item.enabled ? '' : t('ui.settings.ai.provider_disabled', ' · 已禁用')}
                   </p>
                   <UiTextField
                     type="password"
-                    label="API Key"
+                    label={t('ui.settings.ai.api_key_label', 'API Key')}
                     value={draft}
                     onChange={handleDraftChange(item.providerId)}
                     autoComplete="off"
                     disabled={Boolean(savingId)}
-                    placeholder={configured ? '输入新密钥可覆盖' : '粘贴 API Key'}
+                    placeholder={
+                      configured
+                        ? t('ui.settings.ai.api_key_ph_replace', '输入新密钥可覆盖')
+                        : t('ui.settings.ai.api_key_ph_new', '粘贴 API Key')
+                    }
                   />
                   <div className="settings-ai__actions">
                     <Button
@@ -198,7 +233,9 @@ export function SettingsAssistantPanel() {
                       disabled={!draft.trim() || Boolean(savingId)}
                       onClick={() => handleSave(item.providerId)}
                     >
-                      {busy ? '保存中…' : '保存'}
+                      {busy
+                        ? t('ui.settings.common.saving', '保存中…')
+                        : t('ui.settings.ai.save', '保存')}
                     </Button>
                   </div>
                 </Block>
@@ -214,11 +251,16 @@ export function SettingsAssistantPanel() {
             onClick={load}
             disabled={Boolean(savingId) || loading}
           >
-            重新读取
+            {t('ui.settings.common.reload', '重新读取')}
           </Button>
         </div>
+      </Section>
+      <Section className="settings-ai__module-slot" gap="md">
+        <Heading level="h3">
+          {t('ui.settings.ai.section_slot', '模块协议贡献')}
+        </Heading>
+        <SettingsModuleSlotPanel section="ai" />
       </Section>
     </Section>
   );
 }
-

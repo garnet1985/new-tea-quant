@@ -933,7 +933,7 @@ class ContractIssuer:
                     "scope": scope,
                     "time_series": ctype == ContractType.TIME_SERIES,
                     "per_entity": scope == ContractScope.PER_ENTITY,
-                    "display_name": str(meta.get("display_name") or "").strip(),
+                    "display_name": cls._resolved_meta_text(meta.get("display_name")),
                 }
             )
         return rows
@@ -957,7 +957,7 @@ class ContractIssuer:
             rows.append(
                 {
                     "key": data_key,
-                    "display_name": str(meta.get("display_name") or data_key).strip()
+                    "display_name": cls._resolved_meta_text(meta.get("display_name"))
                     or data_key,
                     "is_time_series": ctype == ContractType.TIME_SERIES,
                     "is_per_entity": scope == ContractScope.PER_ENTITY,
@@ -1066,6 +1066,12 @@ class ContractIssuer:
         from core.modules.data_contract.core.user_contracts import UserContractOps
 
         return UserContractOps.describe(data_key=data_key)
+
+    @staticmethod
+    def _resolved_meta_text(value: Any) -> str:
+        from core.infra.locale import resolve_localized
+
+        return str(resolve_localized(value) or "").strip()
 
 
 __all__ = ['ContractIssuer']

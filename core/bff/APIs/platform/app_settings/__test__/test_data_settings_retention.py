@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from core.bff.APIs.platform.app_settings import service as settings_service
@@ -14,10 +16,25 @@ pytestmark = pytest.mark.force_run
 
 
 def test_normalize_positive_int():
+    from core.bff.APIs.platform.locale_text import t
+
     assert normalize_positive_int("10", "simulation_results_max_stale_envs") == 10
-    with pytest.raises(ValueError, match="大于 0"):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            t("bff.settings.field.gt_zero", field="simulation_results_max_stale_envs")
+        ),
+    ):
         normalize_positive_int("0", "simulation_results_max_stale_envs")
-    with pytest.raises(ValueError, match="正整数"):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            t(
+                "bff.settings.field.positive_int",
+                field="simulation_results_max_stale_envs",
+            )
+        ),
+    ):
         normalize_positive_int(None, "simulation_results_max_stale_envs")
 
 

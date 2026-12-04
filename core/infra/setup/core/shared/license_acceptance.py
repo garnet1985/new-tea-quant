@@ -14,13 +14,15 @@ from pathlib import Path
 
 from core.infra.setup.core.shared.install_runtime import REPO_ROOT
 
-LICENSE_REVISION = "1"
-_ACCEPT_ENV = "NTQ_ACCEPT_LICENSE"
-_FILENAME = "license_acceptance.json"
+from core.infra.setup.constants import (
+    LICENSE_ACCEPTANCE_ENV,
+    LICENSE_ACCEPTANCE_FILENAME,
+    LICENSE_REVISION,
+)
 
 
 def acceptance_path() -> Path:
-    return REPO_ROOT / ".ntq" / _FILENAME
+    return REPO_ROOT / ".ntq" / LICENSE_ACCEPTANCE_FILENAME
 
 
 def is_accepted() -> bool:
@@ -90,7 +92,7 @@ def status_payload() -> dict:
 
 
 def env_accepts() -> bool:
-    raw = os.environ.get(_ACCEPT_ENV)
+    raw = os.environ.get(LICENSE_ACCEPTANCE_ENV)
     if raw is None:
         return False
     return raw.strip().lower() in {"1", "true", "yes", "on"}

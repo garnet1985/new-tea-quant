@@ -1,0 +1,19 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.2.2
+  changes:
+  - 抽取 machine_capacity_constants；MachineInfo.types 改为实例挂载
+  - ARCHITECTURE 去掉 ASCII 架构图，Mermaid 为 SSOT
+- version: 0.2.1
+  changes:
+  - 新增 MachineInfo.get_disk_type：探测硬盘类型 ssd/hdd/unknown
+- version: 0.2.0
+  changes:
+  - 标准化模块，标准化文档以及对外API
+  - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
+  - 正式版本之前所有API标注beta状态
+- version: 0.1.0
+  changes:
+  - 初始化模块，完成基础功能：从单文件提升为 infra 子模块
+  - 提供基本机器参数的API，比如提供系统内存和CPU的容量信息等等，方便外部调用

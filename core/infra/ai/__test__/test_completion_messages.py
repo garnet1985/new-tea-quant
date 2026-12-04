@@ -5,10 +5,8 @@ from __future__ import annotations
 import pytest
 
 from core.infra.ai.contracts import AiError
-from core.infra.ai.core.ai_channel_manager import (
-    _MAX_COMPLETION_MESSAGES,
-    _completion_messages,
-)
+from core.infra.ai.constants import MAX_COMPLETION_MESSAGES
+from core.infra.ai.core.ai_channel_manager import _completion_messages
 
 pytestmark = pytest.mark.force_run
 
@@ -24,7 +22,7 @@ def test_trim_keeps_system_and_tail() -> None:
         messages.append({"role": "user", "content": f"u{i}"})
         messages.append({"role": "assistant", "content": f"a{i}"})
     out = _completion_messages(messages)
-    assert len(out) == _MAX_COMPLETION_MESSAGES
+    assert len(out) == MAX_COMPLETION_MESSAGES
     assert out[0]["role"] == "system"
     assert out[0]["content"] == "sys"
     assert out[-1]["content"] == "a49"

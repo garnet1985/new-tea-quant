@@ -1,4 +1,5 @@
 import { coerceMetaDescription } from 'service/format/formatStrategyDescription';
+import { applySchemaT } from './schemaLocale';
 
 export function normalizeMeta(rawMeta, rootSettings = {}) {
   const meta = rawMeta && typeof rawMeta === 'object' ? rawMeta : {};
@@ -61,17 +62,21 @@ export function resolveStrategyShortLabel({ displayName, key, name } = {}) {
 }
 
 /** 策略启用开关（市场规则改到系统「设置 → 数据范围」默认 market_id）。 */
-export function buildStrategyMetaSchema() {
+export function buildStrategyMetaSchema(t) {
   return {
     name: 'strategyMeta',
-    label: '基本设定',
+    label: applySchemaT(t, 'ui.strategy.schema.meta.section', '基本设定'),
     type: 'section',
     defaultExpanded: true,
     children: [
       {
         name: 'is_enabled',
-        label: '策略启用开关',
-        tooltip: '是否启用该策略：启用的策略可以在扫描中使用',
+        label: applySchemaT(t, 'ui.strategy.schema.meta.enabled', '策略启用开关'),
+        tooltip: applySchemaT(
+          t,
+          'ui.strategy.schema.meta.enabled_tip',
+          '是否启用该策略：启用的策略可以在扫描中使用',
+        ),
         type: 'switch',
       },
     ],

@@ -14,13 +14,16 @@ from .APIs.platform import (
     settings_api_bp,
     ai_api_bp,
     agent_api_bp,
+    modules_api_bp,
+    locale_api_bp,
 )
 from .APIs.data import data_contract_api_bp, data_source_api_bp
 from .APIs.strategy import strategy_api_bp
 from .APIs.tag import tag_api_bp
 from .APIs.post_process import post_process_api_bp
 from .APIs.series_relation import series_relation_api_bp
-from .conf import conf
+from core.bff.conf import conf
+from core.bff.constants.http import HTTP_API_MOUNT_PREFIX
 from .static_ui import (
     fed_build_ready,
     fed_build_static_dir,
@@ -51,19 +54,21 @@ def create_app():
         max_age=int(conf["CORS_MAX_AGE"]),
     )
 
-    app.register_blueprint(health_api_bp, url_prefix="/api")
-    app.register_blueprint(setup_api_bp, url_prefix="/api")
-    app.register_blueprint(update_api_bp, url_prefix="/api")
-    app.register_blueprint(strategy_api_bp, url_prefix="/api")
-    app.register_blueprint(settings_api_bp, url_prefix="/api")
-    app.register_blueprint(runtime_api_bp, url_prefix="/api")
-    app.register_blueprint(ai_api_bp, url_prefix="/api")
-    app.register_blueprint(agent_api_bp, url_prefix="/api")
-    app.register_blueprint(data_contract_api_bp, url_prefix="/api")
-    app.register_blueprint(data_source_api_bp, url_prefix="/api")
-    app.register_blueprint(tag_api_bp, url_prefix="/api")
-    app.register_blueprint(post_process_api_bp, url_prefix="/api")
-    app.register_blueprint(series_relation_api_bp, url_prefix="/api")
+    app.register_blueprint(health_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(setup_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(update_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(strategy_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(settings_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(runtime_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(ai_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(agent_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(modules_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(locale_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(data_contract_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(data_source_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(tag_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(post_process_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(series_relation_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
 
     try:
         from .APIs.platform.runtime.job_handlers import register_job_pipeline_handlers

@@ -8,23 +8,21 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.modules.market_rules.constants.loader import MARKETS_DIR, MARKETS_DISCOVERY_DOMAIN
 from core.modules.market_rules.core.merge import merge_market_rules_dicts
 
 logger = logging.getLogger(__name__)
 
-_MARKETS_DIR = Path(__file__).resolve().parent.parent / "markets"
-_DOMAIN = "markets"
-
 
 def core_markets_dir() -> Path:
-    return _MARKETS_DIR
+    return MARKETS_DIR
 
 
 def userspace_markets_dir() -> Optional[Path]:
     try:
         from core.infra.project_context.core.path_manager import PathManager
 
-        return PathManager.get_user_config_root() / _DOMAIN
+        return PathManager.get_user_config_root() / MARKETS_DISCOVERY_DOMAIN
     except Exception as exc:  # noqa: BLE001 — 无项目上下文时仅用 core
         logger.debug("userspace markets path unavailable: %s", exc)
         return None
@@ -45,8 +43,8 @@ def _read_json(path: Path) -> Optional[Dict[str, Any]]:
 def discover_market_ids() -> List[str]:
     """core 包内 ∪ userspace/markets 的 id 并集（排序）。"""
     ids: set[str] = set()
-    if _MARKETS_DIR.is_dir():
-        for p in _MARKETS_DIR.glob("*.json"):
+    if MARKETS_DIR.is_dir():
+        for p in MARKETS_DIR.glob("*.json"):
             ids.add(p.stem)
     user_dir = userspace_markets_dir()
     if user_dir is not None and user_dir.is_dir():
@@ -58,7 +56,7 @@ def discover_market_ids() -> List[str]:
 def resolve_sources(market_id: str) -> Tuple[bool, bool]:
     """返回 (has_core, has_userspace)。"""
     mid = str(market_id or "").strip()
-    core = (_MARKETS_DIR / f"{mid}.json").is_file()
+    core = (MARKETS_DIR / f"{mid}.json").is_file()
     user_dir = userspace_markets_dir()
     user = bool(user_dir and (user_dir / f"{mid}.json").is_file())
     return core, user
@@ -81,7 +79,7 @@ def load_market_config(market_id: str) -> Dict[str, Any]:
     if not mid:
         raise ValueError("market_id is required")
 
-    core = _read_json(_MARKETS_DIR / f"{mid}.json")
+    core = _read_json(MARKETS_DIR / f"{mid}.json")
     user_dir = userspace_markets_dir()
     user = _read_json(user_dir / f"{mid}.json") if user_dir else None
 

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
 from .contract import StockIntradayKlineContract
 from .issued import StockIntradayKlineIssued
@@ -19,10 +21,21 @@ STOCK_KLINE_1H_DECLARATION: Dict[str, Any] = {
         "type": "time_series",
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
-        "display_name": "股票 1 小时 K 线（演示）",
-        "description": (
-            "演示用：sys_data_stock_intraday_klines term=1h；bar_time 轴；"
-            "默认无数据；出口 identity raw/hfq（adj_factor=1）与日 K 同形"
+        "display_name": loc(
+            zh_hans="股票 1 小时 K 线（演示）",
+            en="Stock 1-hour K-line (demo)",
+            default="zh_hans",
+        ),
+        "description": loc(
+            zh_hans=(
+                "演示用：sys_data_stock_intraday_klines term=1h；bar_time 轴；"
+                "默认无数据；出口 identity raw/hfq（adj_factor=1）与日 K 同形"
+            ),
+            en=(
+                "Demo: sys_data_stock_intraday_klines term=1h; bar_time axis; "
+                "no data by default; export identity raw/hfq (adj_factor=1), same shape as daily K"
+            ),
+            default="zh_hans",
         ),
         "unique_keys": ["bar_time"],
         "entity_keys": ["id"],

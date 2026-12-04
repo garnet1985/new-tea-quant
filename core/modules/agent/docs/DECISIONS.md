@@ -1,8 +1,8 @@
 # Agent — 设计与决策
 
-**模块：** `modules.agent` · **版本：** `0.1.2`
+**模块：** `modules.agent` · **版本：** `0.6.0`
 
-**最低支持核心版本：** `>=0.6.0`
+**最低支持核心版本：** `0.6.0`
 
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)、[PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)
 

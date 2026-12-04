@@ -65,7 +65,7 @@ def test_blank_and_other_text_reject(acceptance_file, monkeypatch):
 
 def test_noninteractive_without_flag_rejects(acceptance_file, monkeypatch):
     monkeypatch.setattr(lic, "_stdin_is_tty", lambda: False)
-    monkeypatch.delenv(lic._ACCEPT_ENV, raising=False)
+    monkeypatch.delenv(lic.LICENSE_ACCEPTANCE_ENV, raising=False)
     assert lic.ensure_accepted(source="install") is False
     assert acceptance_file.exists() is False
 
@@ -76,7 +76,7 @@ def test_flag_and_env_accept_without_prompt(acceptance_file, monkeypatch):
     assert lic.is_accepted() is True
 
     acceptance_file.unlink()
-    monkeypatch.setenv(lic._ACCEPT_ENV, "1")
+    monkeypatch.setenv(lic.LICENSE_ACCEPTANCE_ENV, "1")
     assert lic.ensure_accepted(source="install") is True
     assert json.loads(acceptance_file.read_text(encoding="utf-8"))["source"] == "install"
 

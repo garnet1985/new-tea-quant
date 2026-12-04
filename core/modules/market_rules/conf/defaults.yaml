@@ -1,0 +1,3 @@
+# Market rules tunable defaults (module-internal; no userspace override).
+period_provider:
+  default_ipo_open_days: 5

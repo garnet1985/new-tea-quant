@@ -7,7 +7,7 @@
 from typing import List
 
 from core.infra.utils.core.date.calculator import add_days_impl, diff_days_impl
-from core.infra.utils.core.date.constants import (
+from core.infra.utils.const import (
     FMT_YYYYMMDD,
     PERIOD_DAY,
     PERIOD_MONTH,

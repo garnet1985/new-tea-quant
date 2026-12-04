@@ -437,10 +437,10 @@ function AssistantChatDock() {
           glow
           quiet={open}
           mark={open ? '' : 'ai'}
-          icon={open ? 'cancel' : ''}
+          icon={open ? 'chevronRight' : ''}
           onClick={toggleOpen}
           aria-label={open
-            ? t('ui.assistant.aria_close', '关闭新茶')
+            ? t('ui.assistant.aria_close', '收起新茶')
             : t('ui.assistant.aria_open', '打开新茶')}
           aria-expanded={open}
           aria-controls="ntq-assistant-dialog"
@@ -455,6 +455,13 @@ function AssistantChatDock() {
           aria-modal="false"
           aria-label={t('ui.assistant.dialog_aria', '新茶')}
         >
+          <button
+            type="button"
+            className="ntq-assistant-dock__window-close"
+            onClick={close}
+            aria-label={t('ui.assistant.aria_close', '收起新茶')}
+            title={t('ui.assistant.aria_close', '收起新茶')}
+          />
           <header className="ntq-assistant-dock__head">
             <div className="ntq-assistant-dock__brand">
               <img
@@ -488,13 +495,6 @@ function AssistantChatDock() {
               >
                 {t('ui.assistant.clear_chat', '清空会话')}
               </button>
-              <Button
-                variant="ghost"
-                icon="close"
-                className="ntq-assistant-dock__close"
-                onClick={close}
-                aria-label={t('ui.assistant.aria_close', '关闭新茶')}
-              />
             </div>
           </header>
 

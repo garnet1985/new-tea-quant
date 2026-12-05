@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from core.modules.agent.contracts import AgentError
 from core.modules.agent.core.code.conf.conf import (
@@ -15,8 +15,12 @@ from core.modules.agent.core.code.conf.conf import (
     CLASSIFIER_TEMPERATURE,
     PRODUCT_PROVIDER_ID,
 )
-from core.modules.agent.core.code.executor.shared.complete import complete_result
+from core.modules.agent.core.code.executor.shared.complete import (
+    accumulate_billing,
+    complete_result,
+)
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_prompt
+from core.modules.agent.core.code.executor.shared.turn_context import get_turn_id
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +43,7 @@ def classify_route(
     text: str,
     *,
     provider_id: str = PRODUCT_PROVIDER_ID,
+    billing: Optional[Dict[str, Any]] = None,
 ) -> Optional[List[str]]:
     """返回有序 kinds；失败返回 None（由调用方正则兜底）。
 
@@ -58,7 +63,15 @@ def classify_route(
     try:
         extra = None
         if pid == PRODUCT_PROVIDER_ID:
-            extra = {"ntq": {"phase": "navigate", "intent": None}}
+            ntq: Dict[str, Any] = {"phase": "navigate", "intent": None}
+            turn_id = ""
+            if isinstance(billing, dict):
+                turn_id = str(billing.get("turn_id") or "").strip()
+            if not turn_id:
+                turn_id = get_turn_id()
+            if turn_id:
+                ntq["turn_id"] = turn_id
+            extra = {"ntq": ntq}
         result = complete_result(
             [
                 {
@@ -73,6 +86,9 @@ def classify_route(
             max_tokens=max_tokens,
             temperature=CLASSIFIER_TEMPERATURE,
             extra_body=extra,
+        )
+        accumulate_billing(
+            billing, result.ntq if isinstance(result.ntq, dict) else None
         )
         kinds = parse_kinds(result.reply)
         if kinds:

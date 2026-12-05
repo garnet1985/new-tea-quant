@@ -6,16 +6,22 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS
+from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
 from core.modules.agent.core.code.executor.guider import pipeline as guide_role
+from core.modules.agent.core.code.executor.shared.complete import apply_turn_settlement
 from core.modules.agent.core.code.executor.shared.present import (
     resolve_present_scenario,
     run_present,
 )
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_prompt, load_reply
+from core.modules.agent.core.code.executor.shared.turn_context import (
+    reset_turn_id,
+    set_turn_id,
+)
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker import pipeline as worker_role
 from core.modules.agent.core.code.navigator.advice_reply import format_strategy_summaries_reply
@@ -64,6 +70,68 @@ class RunLoop:
             )
         pid = provider.id
         billing: Dict[str, Any] = {"catfood_spent": 0.0, "balance": None}
+        turn_token = None
+        turn_id = ""
+        if pid == PRODUCT_PROVIDER_ID:
+            turn_id = str(uuid.uuid4())
+            billing["turn_id"] = turn_id
+            turn_token = set_turn_id(turn_id)
+        closed = False
+        try:
+            result = self._run_body(
+                text,
+                steps=steps,
+                sid=sid,
+                pid=pid,
+                billing=billing,
+            )
+            if turn_id:
+                _close_turn(
+                    turn_id,
+                    question=text,
+                    billing=billing,
+                    abort=False,
+                )
+                closed = True
+                # settle 覆盖 billing 后，气泡总额与流水对齐
+                result = _run_result(
+                    str(result.get("reply") or ""),
+                    handoff=bool(result.get("handoff")),
+                    billing=billing,
+                )
+            return result
+        except AgentError:
+            if turn_id and not closed:
+                _close_turn(
+                    turn_id,
+                    question=text,
+                    billing=billing,
+                    abort=True,
+                )
+                closed = True
+            raise
+        except Exception:
+            if turn_id and not closed:
+                _close_turn(
+                    turn_id,
+                    question=text,
+                    billing=billing,
+                    abort=True,
+                )
+                closed = True
+            raise
+        finally:
+            reset_turn_id(turn_token)
+
+    def _run_body(
+        self,
+        text: str,
+        *,
+        steps: int,
+        sid: str,
+        pid: str,
+        billing: Dict[str, Any],
+    ) -> Dict[str, Any]:
         # 长会话：先尝试 LLM 压缩摘要（失败则抽取式），再组 memory
         if should_llm_compact(sid):
             maybe_llm_compact(sid, provider_id=pid, billing=billing)
@@ -71,7 +139,7 @@ class RunLoop:
 
         # 准则：框架态用本地 md（可改）；产品态（Provider=ntq）由官网在
         # chat/completions 服务端强制注入，不依赖本机拉 policy API。
-        decision = navigate(text, provider_id=pid)
+        decision = navigate(text, provider_id=pid, billing=billing)
 
         if decision.kind == "identity":
             reply = load_reply("intro")
@@ -211,6 +279,39 @@ def _maybe_present(
         provider_id=provider_id,
         billing=billing,
     )
+
+
+def _close_turn(
+    turn_id: str,
+    *,
+    question: str,
+    billing: Dict[str, Any],
+    abort: bool,
+) -> None:
+    """成功 settle / 失败 abort；回包覆盖气泡猫粮。not_found（无 hold）静默。"""
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.ai import member_channel
+
+        if not ntq_enabled() or not member_channel.member_token():
+            if abort:
+                billing["catfood_spent"] = 0.0
+            return
+        if abort:
+            snap = member_channel.abort_turn(
+                turn_id, question=question, outcome="error"
+            )
+            apply_turn_settlement(billing, snap, aborted=True)
+            return
+        snap = member_channel.settle_turn(turn_id, question=question, outcome="ok")
+        if isinstance(snap, dict) and snap.get("ok"):
+            apply_turn_settlement(billing, snap, aborted=False)
+        elif isinstance(snap, dict) and (snap.get("error") or "") == "not_found":
+            # 本轮无 upstream hold（纯本地文案）
+            billing["catfood_spent"] = 0.0
+    except Exception:
+        if abort:
+            billing["catfood_spent"] = 0.0
 
 
 def _track_local_prompt(

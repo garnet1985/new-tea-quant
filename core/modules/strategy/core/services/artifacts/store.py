@@ -524,9 +524,11 @@ class ArtifactStore:
             shutil.rmtree(group_dir)
         registry.pop(group_id, None)
         meta["registry"] = registry
+        from core.infra.locale import resolve_localized
+
         meta_path.parent.mkdir(parents=True, exist_ok=True)
         meta_path.write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False),
+            json.dumps(resolve_localized(meta), indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
         logger.info("pruned attribution group=%s env=%s", group_id, fp[:8])

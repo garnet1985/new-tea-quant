@@ -56,9 +56,15 @@ def read_json(path: Path) -> Dict[str, Any]:
 
 
 def write_json(path: Path, payload: Dict[str, Any]) -> None:
+    from core.infra.locale import resolve_localized
+
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False),
+        json.dumps(
+            resolve_localized(payload),
+            indent=2,
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
 

@@ -35,20 +35,31 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+def _ntq_rebind_userspace() -> None:
+    """丢掉外置绑定并绑回当前 env / 默认根（含 modules、extensions）。"""
+    from core.infra.project_context import ProjectContext
+
+    ProjectContext.cache.clear_userspace_cache()
+    ProjectContext.path.get_userspace_root()
+
+
 @pytest.fixture(autouse=True)
 def ntq_reset_userspace_bind():
     """各用例结束后解绑外置 userspace，避免 ``import userspace.extensions`` 落到空临时根。"""
     yield
     try:
-        from core.infra.project_context import ProjectContext
-
-        ProjectContext.cache.clear_userspace_cache()
+        _ntq_rebind_userspace()
     except Exception:
         pass
 
 
 @pytest.fixture(autouse=True)
 def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 先复位绑定，再 import 官网层（避免上一例的空临时根仍占着 ``userspace``）。
+    try:
+        _ntq_rebind_userspace()
+    except Exception:
+        pass
     try:
         from userspace.modules.ntq_external.track import register_trace_endpoint
 

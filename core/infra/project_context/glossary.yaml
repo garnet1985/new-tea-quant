@@ -1,6 +1,6 @@
 # Project Context 术语表
-# Version: 0.2.1
-# Compatible-Core: >=0.5.0
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # aliases / avoid 只做命名纪律，不能代替解释。
@@ -39,7 +39,7 @@ terms:
 
   meta:
     definition: |
-      元信息命名空间：读 core_meta.json（可选回退 core.system），例如版本、最低 Python 等核心元数据。
+      元信息命名空间：读 core/system.json（与 core.system 同源），例如版本、最低 Python 等核心元数据。
     in_code: "ProjectContext.meta.*"
     aliases:
       - "MetaNamespace"
@@ -68,11 +68,22 @@ terms:
     definition: |
       与 contracts 同源的异常、常量与类型挂载点。优先 contracts 或 ProjectContext.types，
       不要从包根 import 个别异常类当长期习惯。
+      含 DATA_PACKAGE_KINDS、MEMBERSHIP_TOKEN_FILE_NAME 等跨模块常量。
     in_code: "ProjectContext.types.*；contracts"
     aliases:
       - "TypesNamespace"
     avoid:
       - "from core.infra.project_context import OverridableConfigNotFoundError（优先 contracts / types）"
+      - "为取 DATA_PACKAGE_KINDS 深导入 PathManager"
+
+  DATA_PACKAGE_KINDS:
+    definition: |
+      静态数据包类型元组：demo / member / full。导出、下载、导入共用；目录在
+      userspace/.ntq/packages/{kind}/。
+    in_code: "contracts.DATA_PACKAGE_KINDS；ProjectContext.types.DATA_PACKAGE_KINDS"
+    aliases: []
+    avoid:
+      - "从 PathManager 取数据包类型常量（用 contracts）"
 
   userspace_root:
     definition: |
@@ -116,6 +127,18 @@ terms:
       - "get_tag_scenario_directory（PathManager 内部名）"
     avoid:
       - "ProjectContext.path.get_tag_scenario_directory（门面已移除）"
+
+  llm_providers_directory:
+    definition: |
+      大模型用户扩展根：userspace/extensions/llm_providers/；单供应商为 get_llm_provider_directory(id)。
+      供 infra.ai 等发现 config.py。旧路径 extensions/ai 与 get_ai_* 别名已在 0.2.2 移除。
+    in_code: "ProjectContext.path.get_llm_providers_directory；get_llm_provider_directory"
+    aliases:
+      - "get_llm_providers_directory"
+    avoid:
+      - "get_ai_root"
+      - "get_ai_providers_directory"
+      - "get_ai_provider_directory"
 
   default_start_date:
     definition: |

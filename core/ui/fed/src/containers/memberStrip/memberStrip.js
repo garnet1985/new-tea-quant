@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import MemberStripView from 'ntq-ui/memberStrip';
 import {
   fetchMemberProfile,
@@ -6,6 +6,9 @@ import {
   MEMBERSHIP_CHANGED_EVENT,
 } from 'api/settingsApi';
 import { FALLBACK_REGISTER_URL, resolveRegisterUrl } from 'api/siteApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const SHELL_PREFIX = 'ui.shell.';
 
 function guestProfile(reason = 'missing') {
   return {
@@ -25,6 +28,7 @@ function guestProfile(reason = 'missing') {
  * 顶栏会员条 container：拉 profile / 事件同步 → ntq-ui/memberStrip。
  */
 function MemberStrip() {
+  const { t } = useLocaleMessages(SHELL_PREFIX);
   const [profile, setProfile] = useState(null);
 
   useEffect(() => {
@@ -98,7 +102,24 @@ function MemberStrip() {
     };
   }, []);
 
+  const labels = useMemo(() => ({
+    catfoodDetailTitle: t('ui.shell.member.catfood_detail_title', '查看猫粮明细'),
+    catfoodBefore: t('ui.shell.member.catfood_before', '还有'),
+    catfoodAfter: t('ui.shell.member.catfood_after', '猫粮'),
+    pointsSuffix: t('ui.shell.member.points_suffix', '点数'),
+    guestUnreachable: t('ui.shell.member.guest_unreachable', '暂时连不上官网'),
+    guestRejected: t('ui.shell.member.guest_rejected', '凭证无效，请到设置重新装载'),
+    guestMissing: t('ui.shell.member.guest_missing', '注册可以获得更多功能'),
+    settingsLink: t('ui.shell.member.settings_link', '会员设置'),
+    registerLink: t('ui.shell.member.register_link', '成为会员'),
+  }), [t]);
+
   if (!profile) return null;
+
+  // ntq_external 关闭：profile.reason=unavailable；不展示顶栏会员条（含「成为会员」）
+  if (!profile.signed_in && profile.reason === 'unavailable') {
+    return null;
+  }
 
   const signedIn = Boolean(profile.signed_in);
   const isPro = Boolean(profile.is_pro || profile.tier === 'pro');
@@ -113,11 +134,17 @@ function MemberStrip() {
   const expiresAt = String(profile.catfood_free_expires_at || '').trim();
   const chipTitle = [
     profile.name,
-    `${profile.points ?? 0} 点数`,
-    isPro ? 'Pro' : '标准',
-    catfoodText != null ? `还有 ${catfoodText} 猫粮` : null,
+    t('ui.shell.member.points', '{count} 点数', { count: profile.points ?? 0 }),
+    isPro ? 'Pro' : t('ui.shell.member.tier_standard', '标准'),
+    catfoodText != null
+      ? t('ui.shell.member.catfood_remaining', '还有 {amount} 猫粮', { amount: catfoodText })
+      : null,
     freeText != null && Number(freeText) > 0 && expiresAt
-      ? `其中 ${freeText} 在 ${expiresAt} 过期`
+      ? t(
+        'ui.shell.member.catfood_expire_part',
+        '其中 {free} 在 {expire} 过期',
+        { free: freeText, expire: expiresAt },
+      )
       : null,
   ]
     .filter(Boolean)
@@ -134,6 +161,7 @@ function MemberStrip() {
       chipTitle={chipTitle}
       guestReason={signedIn ? '' : (profile.reason || 'missing')}
       registerUrl={resolveRegisterUrl(profile.register_url)}
+      labels={labels}
     />
   );
 }

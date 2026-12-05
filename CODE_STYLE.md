@@ -1,7 +1,8 @@
 # New Tea Quant 代码风格规范
 
-> 最后更新：2026-10-08
-> 适用范围：core/infra, core/modules
+> 最后更新：2026-12-04
+> 适用范围：`core/infra`、`core/modules`；`userspace/modules/*`（`package: custom`）写代码时同样遵守导入 / 0.x / 清理约定。
+> 给 agent / 人写代码用：错误与类型以本节现网约定为准，勿另造全库异常树或未启用的类型检查器政策。
 
 ---
 
@@ -12,9 +13,14 @@
 - [3. 代码组织](#3-代码组织)
 - [4. 类的设计原则](#4-类的设计原则)
 - [5. API 设计规范](#5-api-设计规范)
-- [6. API 契约规范](#6-api-契约规范)
+  - [5.5 类型注解（公开面）](#55-类型注解公开面)
+  - [5.6 返回值与失败形态](#56-返回值与失败形态)
+- [6. API 契约规范](#6-api-契约规范)（`API.md` SSOT；无 `api.yaml`）
 - [7. 错误处理](#7-错误处理)
+  - [7.1 分层约定](#71-分层约定)
+  - [7.2 异常怎么选、怎么抛](#72-异常怎么选怎么抛)
   - [7.3 日志通道](#73-日志通道)
+  - [7.4 错误日志规范](#74-错误日志规范)
 - [8. 测试规范](#8-测试规范)
   - [8.4 TEST_CASES.md 测试索引](#84-test_casesmd-测试索引)
 - [9. 文档规范](#9-文档规范)
@@ -53,7 +59,7 @@
 |---------|---------|------|------|
 | 模块主文件 | 模块名.py | `discovery.py`, `project_context.py` | 对外暴露API |
 | 内部实现文件夹 | `core/` | `core/file_manager.py`, `core/config_manager.py` | 不要使用 `_impl/`, `modules/` |
-| 根目录文件 | 只保留必需文件 | `discovery.py`, `api.yaml`, `module_info.yaml`, `glossary.yaml`, `__init__.py` | 不保留冗余文件 |
+| 根目录文件 | 只保留必需文件 | Facade `.py`、`module_info.yaml`、`API.md`、`glossary.yaml`、`__init__.py` | 不保留 `api.yaml` / 冗余文件 |
 
 **API命名规范：**
 
@@ -72,7 +78,7 @@ discovery/
 ├── core/                 # 内部实现目录（不要用_impl/）
 │   ├── file_manager.py
 │   └── config_manager.py
-├── api.yaml
+├── API.md
 ├── module_info.yaml
 ├── glossary.yaml
 └── __init__.py          # 只导出 Discovery
@@ -176,7 +182,7 @@ def validate_config(config: dict) -> None:
     pass
 
 def validate_schema(data: dict, schema: dict) -> None:
-    """验证数据结构，失败抛出 ValidationError"""
+    """验证数据结构，失败抛出 ValueError"""
     pass
 ```
 
@@ -462,9 +468,9 @@ module_name/
 | `manager.py` | 管理器类 | `DatabaseManager`, `ConfigManager` |
 | `utils.py` / `helpers.py` | 工具函数 | `Utils.deep_merge()`, `format_date()` |
 | `constants.py` | 常量定义 | `MAX_RETRY = 3`, `DEFAULT_TIMEOUT = 30` |
-| `types.py` | 类型定义 | `TypedDict`, `NamedTuple`, 自定义类型 |
-| `models.py` | 数据模型 | `@dataclass`, `pydantic.BaseModel` |
-| `exceptions.py` | 自定义异常 | `class ValidationError(Exception)` |
+| `types.py` | 类型定义（少用；优先模块根 `contracts.py`） | `TypedDict`, `NamedTuple` |
+| `models.py` | 数据模型 | `@dataclass` |
+| `contracts.py` | 跨模块契约（类型 + 领域异常） | `@dataclass`, `Enum`, `class FooError(ValueError)` |
 
 ### 3.3 导入顺序
 
@@ -474,7 +480,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, ClassVar  # 新建优先内置泛型：list/dict/tuple、X | None
 
 # 2. 第三方库
 import numpy as np
@@ -526,7 +532,7 @@ class CalendarService:
         pass
 ```
 
-**不写：** 使用示例、`Args`/`Returns` 复述签名、方法列表（对外 API 见 `api.yaml` / `OVERVIEW.md`）。
+**不写：** 使用示例、`Args`/`Returns` 复述签名、方法列表（对外 API 见模块根 `API.md`）。
 
 ### 4.3 类的构造方式
 
@@ -721,353 +727,170 @@ def fetch_stock_data(
 **规范要点：**
 - 必选参数在前，可选参数在后
 - 必选参数后加 `*,` 强制使用关键字参数
-- 类型注解必须完整
+- 类型注解必须完整（见 5.5）
 - docstring 说明「做什么」；签名和类型已表达的信息不必重复
 
-### 5.2 返回值规范
+### 5.5 类型注解（公开面）
 
-#### 4.2.1 单一数据
+公开 Facade / `contracts` 方法：**参数与返回值都要有注解**。本仓库暂不上 mypy/pyright；以注解完整 + `pyproject.toml` 里已开的 ruff 正确性规则为准（含 RUF012 / RUF013）。
+
+| 约定 | 说明 |
+|------|------|
+| 新建代码 | 优先 `list` / `dict` / `tuple`、`X \| None`；默认值 `None` 时注解必须含 `None`（RUF013） |
+| 旧代码 | 不强制全量 `Optional`→`\| None`、`Dict`→`dict`（与 ruff 未开 UP 一致）；**同一文件内不要混两套拼写** |
+| 结构 | 稳定结构用 `@dataclass` / `TypedDict` 放 `contracts`；少用 `Dict[str, Any]` 当长期契约 |
+| 类属性 | 有意共享的可变类属性标 `ClassVar[...]`（RUF012）；实例可变默认仍走 B006 / `default_factory` |
+| `Any` | 仅用于真正异构的 payload / 透传；新 API 能收窄就收窄 |
+
 ```python
-def get_stock_name(stock_id: str) -> str:
-    """返回股票名称"""
-    return "平安银行"
+# ✅ 新建
+def get_sim_max() -> int | None: ...
+
+# ✅ 类级共享表
+class Registry:
+    _items: ClassVar[dict[str, object]] = {}
+
+# ❌ 隐式 Optional（RUF013）
+def bad(x: int = None) -> int: ...
 ```
 
-#### 4.2.2 多个数据
-```python
-def get_stock_info(stock_id: str) -> Dict[str, Any]:
-    """返回股票信息字典"""
-    return {
-        "stock_id": "000001.SZ",
-        "name": "平安银行",
-        "industry": "银行",
-    }
+### 5.6 返回值与失败形态
 
-# 或使用 TypedDict
+#### 5.6.1 单一 / 多个数据
+```python
+def get_stock_name(stock_id: str) -> str:
+    """返回股票名称。"""
+    return "平安银行"
+
+
 class StockInfo(TypedDict):
     stock_id: str
     name: str
     industry: str
 
+
 def get_stock_info(stock_id: str) -> StockInfo:
-    pass
+    ...
 ```
 
-#### 4.2.3 可能失败的操作
+优先 `TypedDict` / dataclass，而不是无文档的 `dict[str, Any]`。
+
+#### 5.6.2 可能失败的操作（与第 7 节一致）
+
+| 场景 | 做法 |
+|------|------|
+| Facade / 库内业务失败 | **raise**（默认） |
+| 「没有」是正常结果（查找未命中） | 返回 `None`，注解含 `None` |
+| HTTP / BFF 适配 | 可用 `(data, err[, status])`；**仅限 BFF**，core 不要推广 |
+| 需要结构化成败 | 模块 `contracts` 里的 dataclass / 命名结果类型；不要发明全库统一的 `FetchResult` |
+
 ```python
-# 方式1: 抛出异常
+# ✅ Facade：失败 raise
 def fetch_data(url: str) -> dict:
-    """获取数据，失败抛出异常"""
     if not url:
-        raise ValueError("URL不能为空")
+        raise ValueError("URL 不能为空")
     return requests.get(url).json()
 
-# 方式2: 返回 None
-def find_stock(stock_id: str) -> Optional[Stock]:
-    """查找股票，不存在返回 None"""
-    pass
+# ✅ 查找未命中
+def find_stock(stock_id: str) -> Stock | None:
+    ...
 
-# 方式3: 返回结果对象
-@dataclass
-class FetchResult:
-    success: bool
-    data: Optional[dict]
-    error: Optional[str]
-
-def fetch_data_safe(url: str) -> FetchResult:
-    """安全获取数据"""
-    try:
-        data = requests.get(url).json()
-        return FetchResult(success=True, data=data, error=None)
-    except Exception as e:
-        return FetchResult(success=False, data=None, error=str(e))
+# ✅ BFF 边界（不要拷到 core Facade）
+def bff_load(...) -> tuple[dict | None, str | None, int]:
+    ...
 ```
 
 ---
 
 ## 6. API 契约规范
 
-### 6.1 API契约文件定义
+人读公开契约 **SSOT = 模块根 `API.md`**（与 `__test__/test_api.py` 成对）。版式、字段、稳定性与禁止项见 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) §2；模块硬性指标见 [`CORE_MODULE_STANDARDS.md`](CORE_MODULE_STANDARDS.md) 指标 2 / 5。
 
-每个模块必须在根目录包含 `api.yaml`，定义所有公开API：
+### 6.1 文件与职责
 
-**文件结构：**
 ```
 module_name/
-├── module_info.yaml      # 模块元数据（名称、版本、依赖）
-├── api.yaml              # API契约定义（签名、参数、返回值、异常）
-├── api_test/             # API测试目录（优先级高于UT）
-├── __test__/             # 单元测试目录
+├── module_info.yaml   # 元数据 SSOT（name / package / version / …）
+├── API.md             # 公开 API（模块根；禁止只放 docs/API.md）
+├── __test__/
+│   ├── test_api.py    # 覆盖 API.md 公开入口
+│   └── TEST_CASES.md  # 用例索引（对齐 pytest）
 └── docs/
-    └── API.md            # 详细文档（使用说明、最佳实践）
+    ├── ARCHITECTURE.md
+    └── DECISIONS.md
 ```
 
-**职责分离：**
-- `module_info.yaml`：模块元数据（name, version, dependencies）
-- `api.yaml`：API契约（签名、参数、返回值、异常、测试要求）
-- `docs/API.md`：详细文档（使用说明、最佳实践、示例）
+| 文件 | 职责 |
+|------|------|
+| `module_info.yaml` | 名称、`package`/`group`、版本、依赖、changelog |
+| `API.md` | 签名、参数表、稳定性、示例（人读契约） |
+| `__test__/test_api.py` | 公开面冒烟 / 契约测试 |
 
-### 6.2 api.yaml 文件格式
+**遗留（须删）：** `api.yaml`、`docs/API.md`、`api_test/`。迁移完成后不得保留双源。
 
-```yaml
-# API Contract - infra.project_context
-# Version: 0.3.1
-# Last Updated: 2026-06-26
-#
-# 目的：
-#   - 为所有API建立快捷目录
-#   - 让开发者和自动测试一目了然
-#   - 用户知道有哪些API和怎么用
-#   - 测试知道有哪些对外接口和用法，快速覆盖
+### 6.2 API 稳定性分级
 
-module: infra.project_context
-version: 0.3.1
+与 `API.md` / 文档规范一致。**core 仍为 `0.x` 时，公开入口最高 `beta`，禁止标 `stable`。**
 
----
+| 级别 | 描述 | 使用场景 | Breaking 风险 |
+|------|------|----------|---------------|
+| `stable` | 稳定，不轻易改 | 仅 1.x+ 产品面 | 低 |
+| `beta` | 可能调整 | 现行 0.x 公开面默认上限 | 中 |
+| `experimental` | 随时可改 | 实验能力 | 高 |
+| `deprecated` | 将删除 | 0.x **不**为兼容而长期保留；应删而非挂 deprecated | 高 |
 
-ProjectContextManager:
-  layer: orchestrator
-  description: "Facade，组合各Manager提供统一入口"
+### 6.3 API 测试覆盖
 
-  apis:
-    core_info():
-      description: "获取 core meta 信息"
-      stability: stable
-      binding: instance
-      parameters:
-        - "无参数"
-      returns: Optional[Dict[str, Any]]
-      throws: []
-      example: |
-        ctx = ProjectContextManager()
-        info = ctx.core_info()
-        # {"version": "0.4.1", "release_date": "2026-06-26"}
+优先级：**公开 API 测试（`test_api.py`）> 包内 UT**。
 
-    core_version():
-      description: "获取 core 版本号"
-      stability: stable
-      binding: instance
-      parameters:
-        - "无参数"
-      returns: Optional[str]
-      throws: []
-      example: |
-        ctx = ProjectContextManager()
-        version = ctx.core_version()  # "0.4.1"
-
----
-
-PathManager:
-  layer: implementation
-  description: "路径管理器 - 提供项目常用路径的快捷访问"
-
-  apis:
-    get_root():
-      description: "获取项目根目录的绝对路径"
-      stability: stable
-      binding: static
-      parameters:
-        - "无参数"
-      returns: Path
-      throws: []
-      example: |
-        root = PathManager.get_root()  # /path/to/new-tea-quant
-
----
-
-# API稳定性分级定义
-api_stability_levels:
-  stable:
-    description: "API稳定，不会轻易修改"
-    breaking_change_risk: low
-
-  beta:
-    description: "API可能调整，但会提前通知"
-    breaking_change_risk: medium
-
-  experimental:
-    description: "API可能随时修改，仅供实验"
-    breaking_change_risk: high
-
-  deprecated:
-    description: "API已废弃，将在未来版本删除"
-    breaking_change_risk: high
-```
-
-### 6.3 API定义字段说明
-
-**核心字段（每个API必须包含）：**
-
-| 字段 | 类型 | 说明 | 是否必需 |
-|------|------|------|---------|
-| `description` | string | API功能描述 | ✅ 必需 |
-| `stability` | enum | API稳定性级别（stable/beta/experimental/deprecated） | ✅ 必需 |
-| `binding` | enum | 方法绑定方式：`static` / `class` / `instance` | ✅ 必需 |
-| `parameters` | list | 参数列表（带注释） | ✅ 必需 |
-| `returns` | type | 返回值类型（带注释） | ✅ 必需 |
-| `throws` | list | 异常列表 | ✅ 必需 |
-| `example` | string | 使用示例 | ✅ 必需 |
-
-**binding 取值说明：**
-
-| 值 | 含义 | 典型用法 |
-|----|------|---------|
-| `static` | 静态方法或类命名空间函数 | `@staticmethod`、`Class.method()` |
-| `class` | 类方法 | `@classmethod` |
-| `instance` | 实例方法 | `self.method()` |
-
-> 历史字段 `is_static` 已废弃，请改用 `binding`。迁移：`is_static: true` → `binding: static`；`is_static: false` → `binding: instance`（若为 `@classmethod` 则用 `class`）。
-
-**可选字段（根据需要添加）：**
-
-| 字段 | 类型 | 说明 | 使用场景 |
-|------|------|------|---------|
-| `environment_dependencies` | list | 环境变量依赖 | 有环境变量依赖时添加 |
-
-**类级别字段：**
-
-| 字段 | 类型 | 说明 | 是否必需 |
-|------|------|------|---------|
-| `layer` | enum | 层次（orchestrator/implementation） | ✅ 必需 |
-| `description` | string | 类描述 | ✅ 必需 |
-
-### 6.4 参数格式定义
-
-**无参数：**
-```yaml
-parameters:
-  - "无参数"
-```
-
-**有参数：**
-```yaml
-parameters:
-  - default_path: Path  # 默认配置文件路径
-  - user_path: Path  # 用户配置文件路径（可选）
-  - deep_merge_fields: Optional[Set[str]] = None  # 深度合并字段
-```
-
-**参数格式规范：**
-- 格式：`name: type = default_value  # comment`
-- 默认值：可选参数必须标注默认值（`= None`, `= "json"`）
-- 注释：每个参数必须添加简短注释
-
-### 6.5 异常格式定义
-
-**无异常：**
-```yaml
-throws: []
-```
-
-**有异常：**
-```yaml
-throws:
-  - type: ValueError
-    condition: "domain包含非法路径（如'..')"
-  - type: OverridableConfigNotFoundError
-    condition: "core和userspace均未找到配置"
-```
-
-### 6.6 API稳定性分级
-
-| 级别 | 描述 | 使用场景 | Breaking Change风险 |
-|------|------|---------|-------------------|
-| `stable` | API稳定，不会轻易修改 | 已验证的核心API | 低 |
-| `beta` | API可能调整，但会提前通知 | 新功能测试阶段 | 中 |
-| `experimental` | API可能随时修改，仅供实验 | 实验性功能 | 高 |
-| `deprecated` | API已废弃，将在未来版本删除 | 旧API，保留向后兼容 | 高 |
-
-### 6.7 API测试覆盖要求
-
-**测试优先级：**
-```
-API测试 > UT测试
-```
-
-**API测试必须覆盖：**
-1. API签名正确性
-2. 参数验证（正常、边界、非法）
-3. 返回值类型和格式
-4. 异常处理（预期异常、未预期异常）
-5. 使用示例验证
-
-**测试目录结构：**
-```
-module_name/
-├── api_test/                    # API测试（优先级高于UT）
-│   ├── __init__.py
-│   ├── test_api_class1.py
-│   ├── test_api_class2.py
-│   └── api_test_runner.py      # 基于api.yaml自动生成测试
-├── __test__/                    # 单元测试
-│   ├── test_class1.py
-│   └── test_class2.py
-```
-
----
+必须覆盖：签名可用、参数边界/非法、返回形态、预期失败路径。用例名与落点写入 `__test__/TEST_CASES.md`（见 §8.4）。
 
 ## 7. 错误处理
 
-### 7.1 自定义异常类
+**原则：** 分层一致，不建全库根异常树。文档示例必须能在仓库里找到对应类型；禁止只写在规范里、代码里不存在的 `NewTeaQuantError` 一类基类。
+
+### 7.1 分层约定
+
+| 层 | 失败怎么表达 | 说明 |
+|----|--------------|------|
+| Facade / `contracts` / 库内服务 | **raise** | 公开入口在模块根 `API.md` 写清「错误与异常」 |
+| 模块领域错误 | 放在该模块 **`contracts.py`**（或极少数已有的邻近契约文件） | 如 `AiError`、`AgentError`、`JobRunningBusyError`；薄包装即可，常继承 `ValueError` / `RuntimeError` / `Exception` |
+| BFF / HTTP | `(data, err[, status])` 或框架响应 | 适配层专用；**不要**当成 core 通用返回约定 |
+| CLI 命令入口 | 捕获后 `print` 结论 + 适当 exit；意外失败再 `logger.exception` | 见 7.3 |
+
+### 7.2 异常怎么选、怎么抛
+
+1. **参数 / 状态不合法**：默认 `ValueError` / `TypeError`，消息带上下文。
+2. **调用方需要按类型分支**（重试、HTTP 映射、CLI 分行处理）：再在模块 `contracts` 定义领域异常；不要为「好看」每个模块都套一层。
+3. **`except` 里再 raise**：必须 `raise ... from e` 或故意切断时用 `from None`（B904）。
+4. **`except Exception`**：只放在进程 / 请求 / 作业边界（CLI main、BFF 路由、worker 顶层）；库内优先具体异常。
+5. **禁止**：裸 `except:`；全库统一 `exceptions.py` 基类树；在 core Facade 上推广 `(None, err)` 元组返回。
 
 ```python
-# exceptions.py
-class NewTeaQuantError(Exception):
-    """New Tea Quant 基础异常"""
-    pass
-
-class ValidationError(NewTeaQuantError):
-    """数据验证错误"""
-    pass
-
-class DataNotFoundError(NewTeaQuantError):
-    """数据不存在错误"""
-    pass
-
-class ConfigurationError(NewTeaQuantError):
-    """配置错误"""
-    pass
-
-class BacktestError(NewTeaQuantError):
-    """回测错误"""
-    pass
-```
-
-### 7.2 异常使用规范
-
-```python
-# ✅ 推荐：使用具体的异常类型
+# ✅ 默认：内置异常 + 上下文
 def validate_stock_id(stock_id: str) -> None:
     if not stock_id:
-        raise ValidationError("股票代码不能为空")
-    if not stock_id.endswith(('.SZ', '.SH')):
-        raise ValidationError(f"无效的股票代码格式: {stock_id}")
+        raise ValueError("股票代码不能为空")
+    if not stock_id.endswith((".SZ", ".SH")):
+        raise ValueError(f"无效的股票代码格式: {stock_id}")
 
-# ✅ 推荐：提供上下文信息
-def load_config(path: str) -> dict:
+# ✅ 需要分支时：模块 contracts 里的领域异常
+def load_settings(path: Path) -> dict:
     try:
-        with open(path) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        raise ConfigurationError(f"配置文件不存在: {path}")
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as e:
+        raise OverridableConfigNotFoundError(f"配置不存在: {path}") from e
     except json.JSONDecodeError as e:
-        raise ConfigurationError(f"配置文件格式错误: {path}, {e}")
+        raise ValueError(f"配置不是合法 JSON: {path}") from e
 
-# ❌ 避免：裸异常和过于宽泛的异常捕获
+# ✅ 边界宽捕
 try:
-    do_something()
-except:  # 太宽泛
-    pass
-
-# ✅ 推荐：捕获具体异常
-try:
-    data = fetch_data(url)
-except requests.Timeout:
-    logger.error(f"请求超时: {url}")
-    raise
-except requests.RequestException as e:
-    logger.error(f"请求失败: {url}, {e}")
-    raise DataNotFoundError(f"无法获取数据: {url}") from e
+    return run_job()
+except JobRunningBusyError as e:
+    return None, str(e), 409
+except Exception as e:
+    logger.exception("job failed")
+    return None, str(e) or "执行失败", 502
 ```
 
 ### 7.3 日志通道
@@ -1131,11 +954,11 @@ def process_data(data: dict) -> None:
     try:
         validate_data(data)
         save_data(data)
-    except ValidationError as e:
+    except ValueError as e:
         logger.warning("数据验证失败: %s", e)
         raise
-    except Exception as e:
-        logger.error("处理数据失败: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("处理数据失败")
         raise
 ```
 
@@ -1244,7 +1067,7 @@ class TestCalendarService:
 |----|------|
 | 一句话职责 / 行为 | `Args` / `Returns` 复述签名 |
 | 非显而易见的约束、算法要点 | `Examples` / 用法示例 |
-| 仅在异常含义不直观时写 `Raises` | 对外 API 的完整契约（见 `api.yaml`） |
+| 仅在异常含义不直观时写 `Raises` | 对外 API 的完整契约（见模块根 `API.md`） |
 
 ```python
 def calculate_return(prices: pd.Series, method: str = "simple") -> pd.Series:
@@ -1261,7 +1084,7 @@ def resolve_for_planning(performance: dict, capacity: MachineCapacity) -> dict:
 
 ### 9.2 类文档
 
-与函数相同：类 docstring 一句话说明职责；公开 Facade 的用法与参数见 `api.yaml`、模块 `OVERVIEW.md`。
+与函数相同：类 docstring 一句话说明职责；公开 Facade 的用法与参数见模块根 `API.md`。
 
 ```python
 class BacktestEngine:
@@ -1330,21 +1153,21 @@ import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Any, ClassVar  # 新建优先 list/dict、X | None
 
 # 2. 第三方库
 import numpy as np
 import pandas as pd
 from sqlalchemy import create_engine
 
-# 3. 本项目内部模块
-from core.infra.db.contracts import DatabaseManager
-from core.infra.utils.utils import Utils
-from core.exceptions import ValidationError
+# 3. 本项目内部模块（Facade / contracts，勿深挖 core.* 实现）
+from core.infra.db import DatabaseManager
+from core.infra.utils import Utils
+from core.infra.ai.contracts import AiError  # 领域异常：仅当确需按类型分支
 
-# 4. 常量和类型定义
+# 4. 本包常量与契约类型
 from .constants import MAX_RETRY, DEFAULT_TIMEOUT
-from .types import BacktestResult, StockInfo
+from .contracts import BacktestResult, StockInfo
 
 # 模块级常量
 MODULE_VERSION = "1.0.0"
@@ -1372,7 +1195,7 @@ logger = logging.getLogger(__name__)
 
 ### 文档
 - [ ] 公开类/方法有一句 docstring（说明做什么，不重复签名）
-- [ ] 不在代码里写 Examples；对外契约在 `api.yaml`
+- [ ] 不在代码里写 Examples；对外契约在模块根 `API.md`
 - [ ] 复杂逻辑有行内/块注释说明
 
 ### 测试
@@ -1381,14 +1204,17 @@ logger = logging.getLogger(__name__)
 - [ ] 边界条件有测试
 
 ### 错误处理
-- [ ] 使用自定义异常类
-- [ ] 异常信息提供上下文
-- [ ] 操作者要看的结果用 print，开发诊断用 logger
+- [ ] Facade / 库内失败用 raise；未发明全库根异常树
+- [ ] 领域异常在模块 contracts，且调用方确有按类型分支的需要
+- [ ] 异常信息有上下文；`except` 内 raise 带 `from`
+- [ ] `except Exception` 仅在边界；操作者结论用 print，诊断用 logger
+- [ ] BFF 元组返回未渗进 core Facade
 
 ### 类型注解
-- [ ] 函数参数和返回值有类型注解
-- [ ] 使用 Optional 表示可能为 None 的返回值
-- [ ] 复杂类型使用 TypedDict 或 NamedTuple
+- [ ] 公开 Facade / contracts 方法参数与返回值有注解
+- [ ] `= None` 的注解含 `None`；共享可变类属性用 `ClassVar`
+- [ ] 新建代码优先内置泛型与 `X | None`；同文件不混旧拼写
+- [ ] 稳定结构用 dataclass / TypedDict，少用长期 `Dict[str, Any]`
 
 ---
 
@@ -1396,6 +1222,7 @@ logger = logging.getLogger(__name__)
 
 | 版本 | 日期 | 修改内容 |
 |------|------|----------|
+| 1.6 | 2026-11-30 | 第 5.5–5.6、第 7.1–7.2：按现网约定统一错误分层与类型注解；删除文档-only 全库异常树 |
 | 1.5 | 2026-10-08 | 第 7.3 节：print 给终端操作者，logger 给开发诊断 |
 | 1.4 | 2026-10-07 | 第 13 节：旧键的拒绝分支和点名旧键的测试一并删除 |
 | 1.2 | 2026-10-07 | 增加第 13 节：定期代码清理 |
@@ -1489,9 +1316,9 @@ def find_file(*args, **kwargs):
 | 模块文档 | ✅ 保留 | 模块级别的说明 | 模块功能、依赖关系 |
 | 类文档 | ✅ 保留 | 类职责、使用方式 | 类的主要功能 |
 | 函数文档 | ✅ 保留 | 简短功能说明 | 函数的主要目的 |
-| 冗余参数注释（Args） | ❌ 删除 | 参数已在api.yaml中说明 | 参数类型和说明 |
-| 冗余返回值注释（Returns） | ❌ 删除 | 返回值已在api.yaml中说明 | 返回值类型和说明 |
-| 冗余示例注释（Examples） | ❌ 删除 | 示例已在api.yaml中提供 | 使用示例 |
+| 冗余参数注释（Args） | ❌ 删除 | 参数已在 `API.md` / 类型注解中说明 | 参数类型和说明 |
+| 冗余返回值注释（Returns） | ❌ 删除 | 返回值已在 `API.md` / 注解中说明 | 返回值类型和说明 |
+| 冗余示例注释（Examples） | ❌ 删除 | 示例应在 `API.md`，不写进 docstring | 使用示例 |
 | 冗余注意事项（Note） | ❌ 删除 | 注意事项应在文档中说明 | 使用注意 |
 | 行内注释 | ⚠️ 谨慎使用 | 仅解释复杂逻辑 | 解释特殊处理 |
 
@@ -1521,12 +1348,12 @@ def find_file(filename: str) -> Path:
     查找文件
 
     Args:
-        filename: 文件名  # ❌ 冗余，已在 api.yaml 中说明
+        filename: 文件名  # ❌ 冗余，已在 API.md / 注解中说明
 
     Returns:
-        文件路径  # ❌ 冗余，已在 api.yaml 中说明
+        文件路径  # ❌ 冗余，已在 API.md / 注解中说明
 
-    Examples:  # ❌ 冗余，已在 api.yaml 中提供
+    Examples:  # ❌ 冗余，应写在 API.md
         >>> find_file("config.yaml")
         /path/to/config.yaml
 
@@ -1542,13 +1369,14 @@ def find_file(filename: str) -> Path:
 
 | 文档位置 | 内容 | 示例 |
 |---------|------|------|
-| `api.yaml` | 对外 API：签名、参数、返回值、异常、示例 | Facade 契约 |
-| `OVERVIEW.md` | 使用者快速入门 | 集成示例、边界说明 |
-| `docs/ARCHITECTURE.md` | 架构与目录 | 维护者 |
+| 模块根 `API.md` | 对外 API：签名、参数、返回值、稳定性、示例 | Facade 契约 |
+| 模块根 `README.md` | 使用者快速入门（文字，少代码块） | 场景与边界 |
+| `docs/ARCHITECTURE.md` | 架构与目录（Mermaid） | 维护者 |
+| `docs/DECISIONS.md` | 设计目标与拍板 | 维护者 |
 | 代码 docstring | 一句话说明做什么；非显而易见的行为 | 内部 helper |
 
 **避免重复：**
-- ❌ docstring 里写 `Args`/`Returns`/`Examples` 复述签名或 `api.yaml`
+- ❌ docstring 里写 `Args`/`Returns`/`Examples` 复述签名或 `API.md`
 - ✅ 类型注解 + 命名自解释时，docstring 可仅一行
 - ✅ 行内注释只解释复杂逻辑
 
@@ -1560,15 +1388,15 @@ def find_file(filename: str) -> Path:
 
 一次只做可复查的一步。标了 TODO 的未来工作留着。UI 和 CLI 都没有入口的旧逻辑，先列清单，确认后再删。
 
-范围：`core/modules`、`core/infra`。判断「有没有人用」时，把 UI（`core/ui`）和 CLI（`core/modules/cli`、BFF 路由）算进调用方。
+范围：`core/modules`、`core/infra`；官方 / 用户 `userspace/modules/*`（custom）一并按同规则扫。判断「有没有人用」时，把 UI（`core/ui`）、CLI（`core/modules/cli`）、BFF 路由算进调用方。
 
 ### 13.1 思路
 
 - 先标未来要做的，再删没有标记、也没有调用的代码。
 - 0.x 不保留旧形状、旧字段、旧入口。细则见 [11.3](#113-0x版本兼容性规则) 与 [`CORE_MODULE_STANDARDS.md`](CORE_MODULE_STANDARDS.md) 指标 13。
-- 引用方向先看清楚，再谈抽公共实现。`infra` 不引用 `modules`。跨模块只走对方的模块级 API。
+- 引用方向先看清楚，再谈抽公共实现。`infra` 不引用 `modules`；**`package: core` 不得硬依赖 `package: custom`**（软 `import` + gate / 降级可以）。跨模块只走对方的模块级 API。
 - 同一概念先统一名字，再决定要不要抽一份实现。名字不同、其实是两件事的，保持分开。
-- 文档按 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) 收口。
+- 文档按 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) 收口；勿再写 `api.yaml` / `docs/API.md`。
 - 骨架相同、载荷不同的平行实现记下来，不抽一个大基类。
 - 测试跟着生产代码一起看。只为 legacy、兼容垫片或已删功能而存在的用例，不算「还有人调用」。
 

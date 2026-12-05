@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple, Type
 
-from .constants import TAG_FILE_NAME
+from core.modules.tag.constants.discovery import TAG_FILE_NAME
 from .path_rules import TagPathRules
 
 logger = logging.getLogger(__name__)

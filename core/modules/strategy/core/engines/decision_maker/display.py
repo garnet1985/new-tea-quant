@@ -12,8 +12,12 @@ from typing import Optional
 
 def format_date(value: str) -> str:
     raw = str(value or "").strip()
-    if len(raw) == 8 and raw.isdigit():
-        return f"{raw[:4]}-{raw[4:6]}-{raw[6:]}"
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) >= 12:
+        d = digits[:12]
+        return f"{d[:4]}-{d[4:6]}-{d[6:8]} {d[8:10]}:{d[10:12]}"
+    if len(digits) == 8:
+        return f"{digits[:4]}-{digits[4:6]}-{digits[6:]}"
     return raw or "—"
 
 

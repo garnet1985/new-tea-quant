@@ -1,18 +1,20 @@
 import React, { useMemo } from 'react';
 import { DataGrid as MuiDataGrid, GridRow } from '@mui/x-data-grid';
-import { zhCN } from '@mui/x-data-grid/locales';
+import { enUS, zhCN } from '@mui/x-data-grid/locales';
 import {
   DATA_GRID_CELL_LAYOUT_TOKENS,
   DATA_GRID_DENSITY_TOKENS,
   pickToken,
 } from 'ui/tokens';
+import { useLocaleContext } from 'service/locale/LocaleBootstrap';
 import {
   DataGridLoadingOverlay,
   NTQ_DATA_GRID_LOADING_SLOTS,
 } from './dataGridLoadingOverlay';
 import './style.scss';
 
-const LOCALE_TEXT = zhCN.components.MuiDataGrid.defaultProps.localeText;
+const LOCALE_TEXT_ZH = zhCN.components.MuiDataGrid.defaultProps.localeText;
+const LOCALE_TEXT_EN = enUS.components.MuiDataGrid.defaultProps.localeText;
 
 const DENSITY_TO_MUI = {
   sm: 'compact',
@@ -31,9 +33,15 @@ const DENSITY_HEADER_HEIGHT = {
   md: 40,
 };
 
+function resolveGridLocaleText(lang) {
+  const code = String(lang || '').trim().toLowerCase();
+  if (code === 'en') return LOCALE_TEXT_EN;
+  return LOCALE_TEXT_ZH;
+}
+
 /**
  * NTQ 表格（MUI DataGrid 封装）。
- * - 默认中文 locale、Loading 覆盖层、描边边框、禁用点击选行
+ * - 按当前语言切换 MUI locale（分页等）；Loading 覆盖层、描边边框、禁用点击选行
  * - density：sm（紧凑）/ md（标准）
  * - cellLayout：center（单行垂直居中）/ wrap（多行换行顶齐）
  * - bordered：默认 true；嵌在已有描边容器内时可传 false
@@ -56,6 +64,7 @@ function DataGrid({
   sx,
   ...rest
 }) {
+  const { lang } = useLocaleContext();
   const densityToken = pickToken(density, DATA_GRID_DENSITY_TOKENS, 'md');
   const cellLayoutToken = pickToken(cellLayout, DATA_GRID_CELL_LAYOUT_TOKENS, 'center');
 
@@ -80,7 +89,7 @@ function DataGrid({
       className={rootClass}
       density={DENSITY_TO_MUI[densityToken]}
       disableRowSelectionOnClick={disableRowSelectionOnClick}
-      localeText={localeText || LOCALE_TEXT}
+      localeText={localeText || resolveGridLocaleText(lang)}
       slots={mergedSlots}
       slotProps={slotProps}
       sx={sx}
@@ -92,7 +101,7 @@ export default DataGrid;
 export {
   DataGridLoadingOverlay,
   NTQ_DATA_GRID_LOADING_SLOTS,
-  LOCALE_TEXT,
+  LOCALE_TEXT_ZH as LOCALE_TEXT,
   /** 自定义行渲染时用（如行内进度条），避免业务直连 @mui/x-data-grid */
   GridRow,
 };

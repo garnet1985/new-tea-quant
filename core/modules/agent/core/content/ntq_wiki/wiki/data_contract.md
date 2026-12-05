@@ -78,4 +78,4 @@ summary: 用数据键声明依赖；策略里 ctx.data.items 走契约而不是�
 
 逐股合约必须指出对应的列表键（通常是 `stock.list`），用来确定覆盖哪些实体。
 
-自定义契约放在 `userspace/extensions/data_contract/<key>/`：`declaration.py` + `loader.py`，并在 `data_keys.py` 注册。声明和加载器必须成对；键不能重复。
+自定义契约放在 `userspace/extensions/data_contract/<key>/`：`declaration.py` + `contract.py`，并在 `data_keys.py` 注册。声明和加载器必须成对；键不能重复。

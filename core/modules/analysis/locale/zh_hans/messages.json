@@ -1,0 +1,4 @@
+{
+  "modules.analysis.module_description": "分析模块：无 I/O 的统计/ML 原语（分桶、相关、回归、run 对照、可选 XGBoost），供 strategy analyzer 等调用。",
+  "modules.analysis.module_title": "分析工具箱"
+}

@@ -78,12 +78,18 @@ class TagUiCatalog:
         truncation_hint: str,
     ) -> Dict[str, Any]:
         tag_key = str(item.id())
+        from core.infra.locale import resolve_localized
+
         settings = item.settings if isinstance(item.settings, dict) else {}
         meta = settings.get("meta") or {}
         if not isinstance(meta, dict):
             meta = {}
-        display_name = str(meta.get("display_name") or "").strip()
-        description = str(meta.get("description") or "").strip()
+        display_name = str(
+            resolve_localized(meta.get("display_name") or "") or ""
+        ).strip()
+        description = str(
+            resolve_localized(meta.get("description") or "") or ""
+        ).strip()
         last_computed_as_of = cls._last_computed_as_of(tag_key, tag_svc)
         # 水位可能标成 data.json 配置日（非交易日）；展示/状态按有效交易日截断对齐
         end = str(effective_end or "").strip()
@@ -130,6 +136,8 @@ class TagUiCatalog:
     def _tag_definitions_from_settings(
         cls, settings: Dict[str, Any]
     ) -> List[Dict[str, str]]:
+        from core.infra.locale import resolve_localized
+
         out: List[Dict[str, str]] = []
         tags = settings.get("tag_definitions") or []
         if not isinstance(tags, list):
@@ -140,13 +148,17 @@ class TagUiCatalog:
             name = str(item.get("name") or "").strip()
             if not name:
                 continue
-            display = str(item.get("display_name") or name).strip()
+            display = str(
+                resolve_localized(item.get("display_name") or name) or name
+            ).strip()
             out.append({"name": name, "display_name": display})
         return out
 
     @classmethod
     def _category(cls, meta: Dict[str, Any]) -> str:
-        raw = meta.get("category")
+        from core.infra.locale import resolve_localized
+
+        raw = resolve_localized(meta.get("category"))
         if isinstance(raw, list):
             parts = [str(x).strip() for x in raw if str(x).strip()]
             return parts[0] if parts else ""

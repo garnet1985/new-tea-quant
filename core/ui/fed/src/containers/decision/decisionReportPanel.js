@@ -3,9 +3,8 @@ import { fetchDecisionReport } from '../../api/decisionApi';
 import { Loading } from 'ui';
 import { Button, Dialog, Message, Select } from 'ui';
 import { isHttpStatusError } from 'service/request';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
-  COMPARE_EMPTY_OTHER_VERSION_ZH,
-  COMPARE_NO_REPORT_FOR_SNAPSHOT_ZH,
   CapitalAllocationReport,
   normalizeCapitalMetricsFromSummary,
   slotFromResultReport,
@@ -13,6 +12,7 @@ import {
 import './decisionReportPanel.scss';
 
 const PORTFOLIO_COMPARE_ID = 'portfolio';
+const LOCALE_PREFIX = 'ui.decision.';
 
 function errorMessage(err, fallback) {
   if (isHttpStatusError(err) && err.message) return err.message;
@@ -34,6 +34,7 @@ export default function DecisionReportPanel({
   sessions = [],
   workbenchSnapshot = null,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [slot, setSlot] = useState(null);
@@ -56,12 +57,18 @@ export default function DecisionReportPanel({
   );
 
   const compareOptions = useMemo(() => {
-    const rows = [{ value: PORTFOLIO_COMPARE_ID, label: '投资模拟' }];
+    const rows = [{
+      value: PORTFOLIO_COMPARE_ID,
+      label: t('ui.decision.report.portfolio', '投资模拟'),
+    }];
     completedOthers.forEach((row) => {
-      rows.push({ value: `session:${row.dmId}`, label: `模拟回测 #${row.dmId}` });
+      rows.push({
+        value: `session:${row.dmId}`,
+        label: t('ui.decision.report.session_opt', '模拟回测 #{id}', { id: row.dmId }),
+      });
     });
     return rows;
-  }, [completedOthers]);
+  }, [completedOthers, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +87,7 @@ export default function DecisionReportPanel({
       .catch((err) => {
         if (cancelled) return;
         setSlot(null);
-        setError(errorMessage(err, '无法加载决策报告'));
+        setError(errorMessage(err, t('ui.decision.report.load_failed', '无法加载决策报告')));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -88,7 +95,7 @@ export default function DecisionReportPanel({
     return () => {
       cancelled = true;
     };
-  }, [sessionId, strategyName, versionId]);
+  }, [sessionId, strategyName, versionId, t]);
 
   useEffect(() => {
     if (!compareOpen) {
@@ -104,7 +111,10 @@ export default function DecisionReportPanel({
     if (!compareOpen) return undefined;
     if (compareId === PORTFOLIO_COMPARE_ID) {
       setCompareBusy(false);
-      setCompareError(portfolioSlot ? '' : COMPARE_NO_REPORT_FOR_SNAPSHOT_ZH);
+      setCompareError(portfolioSlot ? '' : t(
+        'ui.decision.report.compare_no_report',
+        '无可对比结果，没有可用的报告，请使用相应版本生成报告后再试',
+      ));
       setCompareSlot(portfolioSlot);
       return undefined;
     }
@@ -123,7 +133,10 @@ export default function DecisionReportPanel({
       .catch((err) => {
         if (cancelled) return;
         setCompareSlot(null);
-        setCompareError(errorMessage(err, COMPARE_NO_REPORT_FOR_SNAPSHOT_ZH));
+        setCompareError(errorMessage(err, t(
+          'ui.decision.report.compare_no_report',
+          '无可对比结果，没有可用的报告，请使用相应版本生成报告后再试',
+        )));
       })
       .finally(() => {
         if (!cancelled) setCompareBusy(false);
@@ -131,15 +144,22 @@ export default function DecisionReportPanel({
     return () => {
       cancelled = true;
     };
-  }, [compareId, compareOpen, portfolioSlot, strategyName, versionId]);
+  }, [compareId, compareOpen, portfolioSlot, strategyName, t, versionId]);
 
   const current = metricsFromSlot(slot);
   const compared = metricsFromSlot(compareSlot);
-  const compareLabel = compareOptions.find((row) => row.value === compareId)?.label || '对比';
+  const compareLabel = compareOptions.find((row) => row.value === compareId)?.label
+    || t('ui.decision.report.compare_fallback', '对比');
   const canCompare = Boolean(portfolioSlot) || completedOthers.length > 0;
 
   if (loading) {
-    return <Loading variant="inline" message="正在加载决策报告…" className="is-block" />;
+    return (
+      <Loading
+        variant="inline"
+        message={t('ui.decision.report.loading', '正在加载决策报告…')}
+        className="is-block"
+      />
+    );
   }
   if (error) {
     return <Message status="error">{error}</Message>;
@@ -149,7 +169,9 @@ export default function DecisionReportPanel({
     <div className="ntq-design-step-report ntq-design-decision-report">
       <div className="ntq-design-decision-report__head">
         <h3 className="ntq-design-decision-report__title">
-          决策模拟回测报告 · #{sessionId}
+          {t('ui.decision.report.title_session', '决策模拟回测报告 · #{id}', {
+            id: sessionId,
+          })}
         </h3>
         {canCompare ? (
           <Button
@@ -157,12 +179,12 @@ export default function DecisionReportPanel({
             variant="attention"
             onClick={() => setCompareOpen(true)}
           >
-            对比结果
+            {t('ui.decision.report.compare', '对比结果')}
           </Button>
         ) : null}
       </div>
       <CapitalAllocationReport
-        title="决策模拟报告"
+        title={t('ui.decision.report.panel_title', '决策模拟报告')}
         hideTitle
         metrics={current.capitalMetrics}
         stockRows={current.stockRows}
@@ -174,16 +196,16 @@ export default function DecisionReportPanel({
         size="lg"
         title={(
           <span className="ntq-design-decision-report__compare-title">
-            <span>对比结果</span>
+            <span>{t('ui.decision.report.compare', '对比结果')}</span>
             <Select
-              label="对比对象"
+              label={t('ui.decision.report.compare_target', '对比对象')}
               labelPlacement="none"
               maxWidth={false}
               className="ntq-design-decision-report__compare-select"
               value={compareId}
               options={compareOptions}
               onChange={(e) => setCompareId(e.target.value)}
-              aria-label="对比对象"
+              aria-label={t('ui.decision.report.compare_target', '对比对象')}
             />
           </span>
         )}
@@ -191,7 +213,9 @@ export default function DecisionReportPanel({
         <div className="ntq-report-compare__grid">
           <div>
             <h4 className="ntq-design-decision-report__col-title">
-              当前模拟回测（#{sessionId}）
+              {t('ui.decision.report.current_col', '当前模拟回测（#{id}）', {
+                id: sessionId,
+              })}
             </h4>
             <CapitalAllocationReport
               hideTitle
@@ -204,7 +228,11 @@ export default function DecisionReportPanel({
               {compareLabel}
             </h4>
             {compareBusy ? (
-              <Loading variant="inline" message="正在加载对比报告…" className="is-block" />
+              <Loading
+                variant="inline"
+                message={t('ui.decision.report.compare_loading', '正在加载对比报告…')}
+                className="is-block"
+              />
             ) : null}
             {compareError ? (
               <p className="ntq-muted">{compareError}</p>
@@ -218,7 +246,10 @@ export default function DecisionReportPanel({
             ) : null}
             {!compareBusy && !compareError && !compared.capitalMetrics && compareId === PORTFOLIO_COMPARE_ID ? (
               <p className="ntq-muted">
-                {COMPARE_EMPTY_OTHER_VERSION_ZH}
+                {t(
+                  'ui.decision.report.compare_empty',
+                  '无可对比结果，请选择不同版本',
+                )}
               </p>
             ) : null}
           </div>

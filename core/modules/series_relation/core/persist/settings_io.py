@@ -5,7 +5,7 @@ from __future__ import annotations
 import pprint
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any, Dict, Mapping
+from typing import Any, Mapping
 
 
 def write_settings_py(path: Path, settings: Mapping[str, Any]) -> Path:

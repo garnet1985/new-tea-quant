@@ -11,7 +11,7 @@ settings = {
         ),
         "keywords": ["be_perf", "entity_based"],
     },
-    "market_profile": "china_a_stock",
+    "market_id": "china_a_stock",
     "core": {"rebalance_period": "year"},
     "data": {
         "base": {
@@ -62,12 +62,6 @@ settings = {
         "pool": {"stock_ids": []},
     },
     "enumerator": {"is_verbose": False},
-    "fees": {
-        "commission_rate": 0.0,
-        "min_commission": 0.0,
-        "stamp_duty_rate": 0.0,
-        "transfer_fee_rate": 0.0,
-    },
     "portfolio": {
         "base_version": "latest",
         "initial_capital": 100000,

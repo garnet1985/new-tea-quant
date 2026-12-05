@@ -1,0 +1,5 @@
+{
+  "_comment": "UI 栈端口约定（launcher / BFF / setup / cli uk）。开发 FED 的 CRA proxy 须与 bff_port 一致（见 core/ui/fed/package.json）。",
+  "dev_port": 8000,
+  "bff_port": 8888
+}

@@ -14,7 +14,7 @@ class JsonField(Field):
         is_jsonb: bool = False,
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         nullable: bool = True,
     ):
         self.is_jsonb = is_jsonb

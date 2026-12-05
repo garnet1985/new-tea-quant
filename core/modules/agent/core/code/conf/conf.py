@@ -4,14 +4,19 @@ from __future__ import annotations
 
 from typing import Any, Dict, FrozenSet
 
-# --- Provider ---
-PRODUCT_PROVIDER_ID = "ntq"
-DEV_OWN_DEFAULT_PROVIDER_ID = "deepseek"
-OWN_KEYS_ENV = "NTQ_AGENT_OWN_KEYS"
-NAVIGATOR_MODE_ENV = "NTQ_AGENT_NAVIGATOR_MODE"
+# 再导出：大量代码从 conf.conf 取常量（SSOT 在 agent.constants）
+from core.modules.agent.constants import (  # noqa: F401
+    DEFAULT_SESSION_ID,
+    DEV_OWN_DEFAULT_PROVIDER_ID,
+    NAVIGATOR_MODE_ENV,
+    OWN_KEYS_ENV,
+    PRODUCT_PROVIDER_ID,
+)
 
 # --- Pipeline / executor 步数 ---
-PIPELINE_MAX_STEPS = 14
+# Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
+# 防死循环的后续手段见 docs/backlog/agent_worker_limits/TODO.md。
+PIPELINE_MAX_STEPS = 64
 GUIDER_MAX_STEPS = 6
 
 # --- 补全 ---
@@ -34,8 +39,7 @@ TOOL_AWAIT_SECONDS = 45 * 60
 TOOL_POLL_INTERVAL_SECONDS = 8
 
 # --- 会话 / context 打包 ---
-DEFAULT_SESSION_ID = "default"
-SESSION_RECENT_TURNS = 6  # 兼容旧调用；打包改用 VERBATIM + DIGEST
+SESSION_RECENT_TURNS = 6  # session_history 默认条数；打包另见 VERBATIM / DIGEST
 SESSION_VERBATIM_TURNS = 3
 SESSION_DIGEST_TURNS = 12
 SESSION_DIGEST_USER_CHARS = 80
@@ -88,7 +92,7 @@ WRITE_DATA_SOURCE_ALLOWED_FIELDS: FrozenSet[str] = frozenset(
 )
 WRITE_DATA_CONTRACT_MAX_CHARS = 200_000
 WRITE_DATA_CONTRACT_ALLOWED_FIELDS: FrozenSet[str] = frozenset(
-    {"key", "declaration_py", "loader_py", "contract_py"}
+    {"key", "declaration_py", "contract_py", "issued_py", "schema_py"}
 )
 WRITE_SERIES_RELATION_MAX_CHARS = 200_000
 WRITE_SERIES_RELATION_ALLOWED_FIELDS: FrozenSet[str] = frozenset(

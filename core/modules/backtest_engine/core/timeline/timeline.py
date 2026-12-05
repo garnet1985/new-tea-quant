@@ -128,16 +128,26 @@ class Timeline:
         }
 
     def clipped(self) -> "Timeline":
-        """按 start/end 裁剪 points（空界表示不裁该侧）。"""
+        """按 start/end 裁剪 points（空界表示不裁该侧）。
+
+        ``kind=clock`` 且窗界为 ``YYYYMMDD`` 时，按交易日（前 8 位）比较，
+        避免 ``…1500 > end`` 误裁掉末日 bars。
+        """
         start = self.start
         end = self.end
         if not start and not end:
             return self
+        day_bounds = self.kind == "clock" and (
+            (not start or len(start) == 8) and (not end or len(end) == 8)
+        )
         out: List[str] = []
         for point in self.points:
-            if start and point < start:
+            key = point[:8] if day_bounds and len(point) >= 8 else point
+            s = start
+            e = end
+            if start and key < s:
                 continue
-            if end and point > end:
+            if end and key > e:
                 continue
             out.append(point)
         return Timeline(
@@ -221,8 +231,12 @@ class Timeline:
         cls._window = None
 
     @classmethod
-    def system_bounds(cls, *, market: str = "SSE") -> Tuple[str, str]:
-        """data.json 系统合法窗：default_start_date → latest completed。"""
+    def system_bounds(cls, *, market: str = "") -> Tuple[str, str]:
+        """data.json 系统合法窗：default_start_date → latest completed。
+
+        ``market`` 保留给调用方显式传入；空则日历读路径走
+        ``MarketRules.resolve_calendar_market_id()``。
+        """
         from core.infra.project_context import ProjectContext
         from core.modules.data_manager import DataManager
 
@@ -261,26 +275,83 @@ class Timeline:
         start: str,
         end: str,
         *,
-        market: str = "SSE",
+        market: str = "",
     ) -> "Timeline":
-        """按 window 从 CalendarService 建开市日轴（先校验 data.json 范围）。"""
+        """按 window 从 CalendarService 建开市日轴（先校验 data.json 范围）。
+
+        空 ``market`` → ``MarketRules.resolve_calendar_market_id()``。
+        """
         from core.modules.data_manager import DataManager
+        from core.modules.market_rules import MarketRules
 
         s, e = cls.validate_window(start, end)
+        cal_market = str(market or "").strip() or MarketRules.resolve_calendar_market_id()
         data_mgr = DataManager(is_verbose=False)
         points = list(
-            data_mgr.service.calendar.load_open_dates(s, e, market=market) or []
+            data_mgr.service.calendar.load_open_dates(s, e, market=cal_market) or []
         )
         if not points:
             raise ValueError(
-                f"CalendarService 未返回开市日：start={s} end={e} market={market}"
+                f"CalendarService 未返回开市日：start={s} end={e} market={cal_market}"
             )
         return cls.from_points(
             points,
             start=s,
             end=e,
             kind="calendar",
-            meta={"source": "calendar_service", "market": market},
+            meta={"source": "calendar_service", "market": cal_market},
+        )
+
+    @classmethod
+    def from_session_bars(
+        cls,
+        start: str,
+        end: str,
+        *,
+        bar_interval: str = "1d",
+        market: str = "",
+        session: Optional[Dict[str, Any]] = None,
+    ) -> "Timeline":
+        """开市日 × MarketRules.session × ``bar_interval`` 生成 tick 轴。
+
+        - ``1d``：等价 ``from_calendar_window``（``kind=calendar``）
+        - 亚日：``kind=clock``，points 为 ``YYYYMMDDHHMM``；窗界仍是交易日
+        """
+        from core.modules.market_rules import MarketRules
+        from core.modules.market_rules.core.session_bars import expand_session_bar_times
+
+        s, e = cls.validate_window(start, end)
+        interval = str(bar_interval or "1d").strip().lower() or "1d"
+        base = cls.from_calendar_window(s, e, market=market)
+        if interval in ("1d", "d", "day", "daily"):
+            return base
+
+        sess = session
+        if sess is None:
+            try:
+                sess = MarketRules.current().session()
+            except Exception:
+                mid = str(market or "").strip() or MarketRules.resolve_market_id()
+                sess = MarketRules.for_market(mid).session()
+
+        points = expand_session_bar_times(base.points, sess, interval)
+        if not points:
+            raise ValueError(
+                f"from_session_bars 未生成 points：interval={interval!r} "
+                f"open_days={len(base.points)}"
+            )
+        cal_market = str((base.meta or {}).get("market") or market or "").strip()
+        return cls.from_points(
+            points,
+            start=s,
+            end=e,
+            kind="clock",
+            meta={
+                "source": "session_bars",
+                "market": cal_market,
+                "bar_interval": interval,
+                "open_date_count": len(base.points),
+            },
         )
 
     @classmethod

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from core.infra.db.core.migration.execution_plan import (
     ExecutionPlan,
@@ -13,7 +12,6 @@ from core.infra.db.core.migration.execution_plan import (
 from core.infra.db.core.migration.migration_history import (
     create_history_table_sql,
     is_step_applied,
-    record_step_applied,
 )
 from core.infra.db.core.migration.plan_executor import execute_plan
 from core.infra.updater import Updater

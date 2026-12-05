@@ -12,9 +12,7 @@ from core.modules.post_process.core.post_processor_types import (
     PostProcessorDefinition,
 )
 
-_DEF_FILENAMES = (
-    "post_processor.json",
-)
+from core.modules.post_process.constants.artifacts import POST_PROCESSOR_DEF_FILENAMES
 
 
 class PostProcessorLoader:
@@ -31,7 +29,7 @@ class PostProcessorLoader:
                 keys.append(child.stem)
                 continue
             if child.is_dir():
-                for fname in _DEF_FILENAMES:
+                for fname in POST_PROCESSOR_DEF_FILENAMES:
                     if (child / fname).is_file():
                         keys.append(child.name)
                         break
@@ -46,7 +44,7 @@ class PostProcessorLoader:
         flat = root / f"{name}.json"
         if flat.is_file():
             return flat
-        for fname in _DEF_FILENAMES:
+        for fname in POST_PROCESSOR_DEF_FILENAMES:
             path = root / name / fname
             if path.is_file():
                 return path
@@ -85,8 +83,6 @@ class PostProcessorLoader:
             on_empty = "run"
 
         adapters_raw = raw.get("adapters")
-        if adapters_raw is None:
-            adapters_raw = raw.get("components")
         adapters: Dict[str, AdapterBinding] = {}
         if isinstance(adapters_raw, dict):
             for adapter_name, body in adapters_raw.items():

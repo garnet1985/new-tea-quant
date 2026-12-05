@@ -1,18 +1,19 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ChartPanel, MetricCard, MetricGrid } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import '../reportBlock.scss';
 import {
-  CAPITAL_CHART_TIPS,
-  CAPITAL_METRIC_TIPS,
-  CAPITAL_SECTION_TIPS,
-  REPORT_STOCK_GRID_TIPS,
+  buildCapitalChartTips,
+  buildCapitalMetricTips,
+  buildCapitalSectionTips,
+  buildReportStockGridTips,
 } from '../reportMetricTips';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import ReportStockGridSection from '../reportStockGridSection';
 import ExecutionSkipCards from '../executionSkipCards';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
-import { STOCK_NAME_COLUMN, stockCodeColumn } from '../lib/reportStockColumns';
+import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { buildPortfolioEventChartOption } from '../lib/portfolioEventChart';
 import PortfolioTradeLifecycleTable from '../portfolioTradeLifecycleTable';
@@ -25,35 +26,43 @@ function formatRiskRatio(value) {
 function CapitalAllocationReport({
   metrics,
   stockRows,
-  title = '投资模拟报告',
+  title,
   showStockGrid = true,
   showTradeChart = true,
   hideTitle = false,
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const resolvedTitle = title != null && title !== ''
+    ? title
+    : t('ui.strategy.report.capital.title', '投资模拟报告');
+  const gridTips = useMemo(() => buildReportStockGridTips(t), [t]);
+  const sectionTips = useMemo(() => buildCapitalSectionTips(t), [t]);
+  const metricTips = useMemo(() => buildCapitalMetricTips(t), [t]);
+  const chartTips = useMemo(() => buildCapitalChartTips(t), [t]);
   const { stockSearch, setStockSearch, derivedStockRows, filteredRows } = useReportStockSearch(stockRows);
 
-  const stockColumns = [
-    stockCodeColumn(),
-    STOCK_NAME_COLUMN,
+  const stockColumns = useMemo(() => [
+    stockCodeColumn({ t }),
+    stockNameColumn(t),
     {
       field: 'tradeCount',
-      headerName: '交易次数',
+      headerName: t('ui.strategy.report.capital.col_trades', '交易次数'),
       width: 110,
-      valueFormatter: (params) => `${params.value} 次`,
+      valueFormatter: (params) => t('ui.strategy.report.fmt.trades', '{n} 次', { n: params.value }),
     },
     {
       field: 'pnl',
-      headerName: '累计盈亏',
+      headerName: t('ui.strategy.report.capital.col_pnl', '累计盈亏'),
       width: 130,
       valueFormatter: (params) => `${params.value >= 0 ? '+' : ''}${formatReportMoney(params.value)}`,
     },
     {
       field: 'winRate',
-      headerName: '胜率',
+      headerName: t('ui.strategy.report.capital.col_win_rate', '胜率'),
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
-  ];
+  ], [t]);
 
   if (!metrics || typeof metrics !== 'object') {
     return <ReportUnavailableHint />;
@@ -66,7 +75,7 @@ function CapitalAllocationReport({
   return (
     <div className="ntq-report-step-stack">
       {!hideTitle ? (
-        <h3 className="ntq-report-step-stack__title">{title}</h3>
+        <h3 className="ntq-report-step-stack__title">{resolvedTitle}</h3>
       ) : null}
 
       <PortfolioTradeLifecycleTable
@@ -78,8 +87,8 @@ function CapitalAllocationReport({
         <ReportStockGridSection
           filteredRows={filteredRows}
           hideWhenEmpty={false}
-          title="逐股样本"
-          tip={REPORT_STOCK_GRID_TIPS.portfolio}
+          title={t('ui.strategy.report.stock_sample', '逐股样本')}
+          tip={gridTips.portfolio}
           searchValue={stockSearch}
           onSearchChange={setStockSearch}
           columns={stockColumns}
@@ -87,177 +96,177 @@ function CapitalAllocationReport({
       ) : null}
 
       <ReportBlock
-        title="投资模拟总览"
-        tip={CAPITAL_SECTION_TIPS.overview}
+        title={t('ui.strategy.report.capital.sec_overview', '投资模拟总览')}
+        tip={sectionTips.overview}
       >
         <MetricGrid columns={3}>
           <MetricCard
-            title="初始资金"
-            titleTip={CAPITAL_METRIC_TIPS.initialCapital}
+            title={t('ui.strategy.report.capital.initial', '初始资金')}
+            titleTip={metricTips.initialCapital}
             value={formatReportMoney(metrics.initialCapital)}
           />
           <MetricCard
-            title="最终总资产"
-            titleTip={CAPITAL_METRIC_TIPS.finalEquity}
+            title={t('ui.strategy.report.capital.final_equity', '最终总资产')}
+            titleTip={metricTips.finalEquity}
             value={formatReportMoney(metrics.finalEquity)}
           />
           <MetricCard
-            title="总收益率"
-            titleTip={CAPITAL_METRIC_TIPS.totalReturnPct}
+            title={t('ui.strategy.report.capital.total_return', '总收益率')}
+            titleTip={metricTips.totalReturnPct}
             value={`${metrics.totalReturnPct}%`}
           />
           <MetricCard
-            title="卡玛比率"
-            titleTip={CAPITAL_METRIC_TIPS.calmarRatio}
+            title={t('ui.strategy.report.capital.calmar', '卡玛比率')}
+            titleTip={metricTips.calmarRatio}
             value={formatRiskRatio(metrics.calmarRatio)}
           />
           <MetricCard
-            title="夏普比率"
-            titleTip={CAPITAL_METRIC_TIPS.sharpeRatio}
+            title={t('ui.strategy.report.capital.sharpe', '夏普比率')}
+            titleTip={metricTips.sharpeRatio}
             value={formatRiskRatio(metrics.sharpeRatio)}
           />
           <MetricCard
-            title="索提诺比率"
-            titleTip={CAPITAL_METRIC_TIPS.sortinoRatio}
+            title={t('ui.strategy.report.capital.sortino', '索提诺比率')}
+            titleTip={metricTips.sortinoRatio}
             value={formatRiskRatio(metrics.sortinoRatio)}
           />
         </MetricGrid>
         <ChartPanel
-          title="资产与回撤"
-          note="上：总资产 · 下：回撤（相对历史最高净值，不是本金）"
-          tip={CAPITAL_CHART_TIPS.equityEventCurve}
-          option={buildPortfolioEventChartOption(metrics)}
+          title={t('ui.strategy.report.capital.equity_chart', '资产与回撤')}
+          note={t('ui.strategy.report.capital.equity_note', '上：总资产 · 下：回撤（相对历史最高净值，不是本金）')}
+          tip={chartTips.equityEventCurve}
+          option={buildPortfolioEventChartOption(metrics, t)}
           height={380}
         />
       </ReportBlock>
 
       <ReportBlock
-        title="交易质量"
-        tip={CAPITAL_SECTION_TIPS.tradeQuality}
+        title={t('ui.strategy.report.capital.sec_quality', '交易质量')}
+        tip={sectionTips.tradeQuality}
       >
         <MetricGrid>
           <MetricCard
-            title="总交易次数"
-            titleTip={CAPITAL_METRIC_TIPS.totalTrades}
+            title={t('ui.strategy.report.capital.total_trades', '总交易次数')}
+            titleTip={metricTips.totalTrades}
             value={metrics.totalTrades.toLocaleString()}
-            hint={`买入 ${metrics.buyTrades} / 卖出 ${metrics.sellTrades}`}
+            hint={t('ui.strategy.report.capital.buy_sell_hint', '买入 {buy} / 卖出 {sell}', { buy: metrics.buyTrades, sell: metrics.sellTrades })}
           />
           <MetricCard
-            title="胜率"
-            titleTip={CAPITAL_METRIC_TIPS.winRate}
+            title={t('ui.strategy.report.capital.win_rate', '胜率')}
+            titleTip={metricTips.winRate}
             value={`${metrics.winRatePct}%`}
-            hint={`盈利 ${metrics.winTrades} / 亏损 ${metrics.lossTrades}`}
+            hint={t('ui.strategy.report.capital.win_loss_hint', '盈利 {win} / 亏损 {loss}', { win: metrics.winTrades, loss: metrics.lossTrades })}
           />
           <MetricCard
-            title="总盈亏金额"
-            titleTip={CAPITAL_METRIC_TIPS.totalProfit}
+            title={t('ui.strategy.report.capital.total_profit', '总盈亏金额')}
+            titleTip={metricTips.totalProfit}
             value={formatReportMoney(metrics.totalProfit)}
           />
           <MetricCard
-            title="单笔平均盈亏"
-            titleTip={CAPITAL_METRIC_TIPS.avgPnlPerTrade}
+            title={t('ui.strategy.report.capital.avg_pnl', '单笔平均盈亏')}
+            titleTip={metricTips.avgPnlPerTrade}
             value={formatReportMoney(metrics.avgPnlPerTrade)}
           />
         </MetricGrid>
       </ReportBlock>
 
       <ReportBlock
-        title="成交跳过统计"
-        tip={CAPITAL_SECTION_TIPS.executionSkips}
+        title={t('ui.strategy.report.sec_skips', '成交跳过统计')}
+        tip={sectionTips.executionSkips}
       >
         {executionSkipsAvail ? (
           <ExecutionSkipCards
             metrics={metrics}
-            tips={CAPITAL_METRIC_TIPS}
+            tips={metricTips}
             includeParticipation
           />
         ) : <ReportUnavailableHint />}
       </ReportBlock>
 
       <ReportBlock
-        title="仓位与资金利用率"
-        tip={CAPITAL_SECTION_TIPS.utilization}
+        title={t('ui.strategy.report.capital.sec_util', '仓位与资金利用率')}
+        tip={sectionTips.utilization}
       >
         <MetricGrid>
           <MetricCard
-            title="平均持仓数"
-            titleTip={CAPITAL_METRIC_TIPS.avgOpenPositions}
+            title={t('ui.strategy.report.capital.avg_positions', '平均持仓数')}
+            titleTip={metricTips.avgOpenPositions}
             value={`${metrics.avgOpenPositions} / ${metrics.peakPositions}`}
           />
           <MetricCard
-            title="满仓天数占比"
-            titleTip={CAPITAL_METRIC_TIPS.fullExposureDaysRatio}
+            title={t('ui.strategy.report.capital.full_exposure', '满仓天数占比')}
+            titleTip={metricTips.fullExposureDaysRatio}
             value={`${metrics.fullExposureDaysRatio}%`}
           />
           <MetricCard
-            title="平均现金占比"
-            titleTip={CAPITAL_METRIC_TIPS.avgCashRatio}
+            title={t('ui.strategy.report.capital.avg_cash', '平均现金占比')}
+            titleTip={metricTips.avgCashRatio}
             value={`${metrics.avgCashRatio}%`}
           />
           <MetricCard
-            title="平均资金利用率"
-            titleTip={CAPITAL_METRIC_TIPS.capitalUtilization}
+            title={t('ui.strategy.report.capital.avg_util', '平均资金利用率')}
+            titleTip={metricTips.capitalUtilization}
             value={`${metrics.capitalUtilizationRatio}%`}
           />
           <MetricCard
-            title="最高资金利用率"
-            titleTip={CAPITAL_METRIC_TIPS.peakCapitalUtilization}
+            title={t('ui.strategy.report.capital.peak_util', '最高资金利用率')}
+            titleTip={metricTips.peakCapitalUtilization}
             value={`${metrics.peakCapitalUtilizationRatio}%`}
           />
         </MetricGrid>
       </ReportBlock>
 
       <ReportBlock
-        title="风险结构"
-        tip={CAPITAL_SECTION_TIPS.risk}
+        title={t('ui.strategy.report.capital.sec_risk', '风险结构')}
+        tip={sectionTips.risk}
       >
         <MetricGrid>
           <MetricCard
-            title="最大回撤"
-            titleTip={CAPITAL_METRIC_TIPS.maxDrawdown}
+            title={t('ui.strategy.report.capital.max_dd', '最大回撤')}
+            titleTip={metricTips.maxDrawdown}
             value={`${metrics.maxDrawdownPct}%`}
           />
           <MetricCard
-            title="最大回撤持续天数"
-            titleTip={CAPITAL_METRIC_TIPS.maxDrawdownDuration}
-            value={`${metrics.maxDrawdownDurationDays} 天`}
+            title={t('ui.strategy.report.capital.max_dd_days', '最大回撤持续天数')}
+            titleTip={metricTips.maxDrawdownDuration}
+            value={t('ui.strategy.report.fmt.days', '{n} 天', { n: metrics.maxDrawdownDurationDays })}
           />
           <MetricCard
-            title="最长连续亏损"
-            titleTip={CAPITAL_METRIC_TIPS.maxLossStreak}
-            value={`${metrics.maxLossStreak} 笔`}
+            title={t('ui.strategy.report.capital.max_loss_streak', '最长连续亏损')}
+            titleTip={metricTips.maxLossStreak}
+            value={t('ui.strategy.report.fmt.streak', '{n} 笔', { n: metrics.maxLossStreak })}
           />
           <MetricCard
-            title="Top3 最低盈亏"
-            titleTip={CAPITAL_METRIC_TIPS.worstTradePnls}
+            title={t('ui.strategy.report.capital.worst3', 'Top3 最低盈亏')}
+            titleTip={metricTips.worstTradePnls}
             value={metrics.worstTradePnls.map((value) => formatReportMoney(value)).join(' / ')}
           />
         </MetricGrid>
       </ReportBlock>
 
       <ReportBlock
-        title="股票集中度"
-        tip={CAPITAL_SECTION_TIPS.concentration}
+        title={t('ui.strategy.report.capital.sec_conc', '股票集中度')}
+        tip={sectionTips.concentration}
       >
         <MetricGrid>
           <MetricCard
-            title="触发股票数"
-            titleTip={CAPITAL_METRIC_TIPS.stockCount}
+            title={t('ui.strategy.report.capital.stock_count', '触发股票数')}
+            titleTip={metricTips.stockCount}
             value={metrics.stockCount.toLocaleString()}
           />
           <MetricCard
-            title="每股平均交易次数"
-            titleTip={CAPITAL_METRIC_TIPS.avgTradesPerStock}
+            title={t('ui.strategy.report.capital.avg_trades_stock', '每股平均交易次数')}
+            titleTip={metricTips.avgTradesPerStock}
             value={metrics.avgTradesPerStock.toFixed(2)}
           />
           <MetricCard
-            title="前 5 股票收益贡献占比"
-            titleTip={CAPITAL_METRIC_TIPS.top5ContributionRatio}
-            value={`${metrics.top5ContributionRatio}%（共 ${metrics.stockCount.toLocaleString()} 股）`}
+            title={t('ui.strategy.report.capital.top5', '前 5 股票收益贡献占比')}
+            titleTip={metricTips.top5ContributionRatio}
+            value={t('ui.strategy.report.capital.top5_val', '{pct}%（共 {n} 股）', { pct: metrics.top5ContributionRatio, n: metrics.stockCount.toLocaleString() })}
           />
           <MetricCard
-            title="股票收益离散系数（CV）"
-            titleTip={CAPITAL_METRIC_TIPS.stockPnlCv}
+            title={t('ui.strategy.report.capital.pnl_cv', '股票收益离散系数（CV）')}
+            titleTip={metricTips.stockPnlCv}
             value={metrics.stockPnlCv}
           />
         </MetricGrid>

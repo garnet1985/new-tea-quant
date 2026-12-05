@@ -25,6 +25,13 @@
     gap: var(--ui-space-xs);
   }
 
+  .tag-list-cell-status {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+  }
+
   .tag-list-cell-tags {
     display: flex;
     flex-wrap: wrap;

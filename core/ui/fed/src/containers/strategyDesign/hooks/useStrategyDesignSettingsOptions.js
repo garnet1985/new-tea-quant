@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
   fetchCapitalAllocationModeConfig,
-  fetchMarketProfileOptions,
   fetchSamplingStrategyConfig,
   fetchSimulationTemplateConfig,
   fetchSkipInvestmentWhenOptions,
 } from '../../../api/strategyApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const LOCALE_PREFIX = 'ui.strategy.';
 
 /** 制定策略设置面板：下拉/模板等选项。 */
 export function useStrategyDesignSettingsOptions() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [allocationModeOptions, setAllocationModeOptions] = useState([]);
   const [samplingStrategyOptions, setSamplingStrategyOptions] = useState([]);
   const [simulationTemplateOptions, setSimulationTemplateOptions] = useState([]);
   const [simulationTemplateProfiles, setSimulationTemplateProfiles] = useState({});
   const [skipInvestmentWhenOptions, setSkipInvestmentWhenOptions] = useState([]);
-  const [marketProfileOptions, setMarketProfileOptions] = useState([]);
   const [optionsError, setOptionsError] = useState('');
 
   useEffect(() => {
@@ -24,32 +26,31 @@ export function useStrategyDesignSettingsOptions() {
       fetchSamplingStrategyConfig(),
       fetchSimulationTemplateConfig(),
       fetchSkipInvestmentWhenOptions(),
-      fetchMarketProfileOptions(),
     ])
-      .then(([allocationConfig, samplingConfig, simulationConfig, skipWhenOptions, marketProfiles]) => {
+      .then(([allocationConfig, samplingConfig, simulationConfig, skipWhenOptions]) => {
         if (cancelled) return;
         setAllocationModeOptions(allocationConfig?.options || []);
         setSamplingStrategyOptions(samplingConfig?.options || []);
         setSimulationTemplateOptions(simulationConfig?.options || []);
         setSimulationTemplateProfiles(simulationConfig?.profiles || {});
         setSkipInvestmentWhenOptions(skipWhenOptions || []);
-        setMarketProfileOptions(Array.isArray(marketProfiles) ? marketProfiles : []);
         setOptionsError('');
       })
       .catch((err) => {
         if (cancelled) return;
-        setOptionsError(err?.message || '读取设置选项失败');
+        setOptionsError(
+          err?.message || t('ui.strategy.settings.options_failed', '读取设置选项失败'),
+        );
         setAllocationModeOptions([]);
         setSamplingStrategyOptions([]);
         setSimulationTemplateOptions([]);
         setSimulationTemplateProfiles({});
         setSkipInvestmentWhenOptions([]);
-        setMarketProfileOptions([]);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   return {
     allocationModeOptions,
@@ -57,7 +58,6 @@ export function useStrategyDesignSettingsOptions() {
     simulationTemplateOptions,
     simulationTemplateProfiles,
     skipInvestmentWhenOptions,
-    marketProfileOptions,
     optionsError,
   };
 }

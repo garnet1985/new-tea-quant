@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchAppHealth } from 'api/healthApi';
+import { probeAppUpdate } from 'api/updateApi';
 
 /** 展示用：``0.3.0`` → ``v0.3.0`` */
 export function formatAppVersionLabel(version) {
@@ -9,10 +10,27 @@ export function formatAppVersionLabel(version) {
 }
 
 /**
- * 系统版本：优先 ``GET /api/health``，失败时保留空串（不展示占位假版本）。
+ * 系统版本 + 安静探测是否有更新（失败不打扰）。
  */
 export function useAppVersion() {
   const [versionLabel, setVersionLabel] = useState('');
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [remoteVersion, setRemoteVersion] = useState('');
+
+  const refreshProbe = useCallback(() => {
+    return probeAppUpdate()
+      .then((probe) => {
+        const available = Boolean(probe?.update_available);
+        setUpdateAvailable(available);
+        setRemoteVersion(String(probe?.remote_version || '').trim());
+        return probe;
+      })
+      .catch(() => {
+        setUpdateAvailable(false);
+        setRemoteVersion('');
+        return null;
+      });
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -25,10 +43,16 @@ export function useAppVersion() {
         if (!alive) return;
         setVersionLabel('');
       });
+    refreshProbe();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [refreshProbe]);
 
-  return versionLabel;
+  return {
+    versionLabel,
+    updateAvailable,
+    remoteVersion,
+    refreshProbe,
+  };
 }

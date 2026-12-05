@@ -88,22 +88,24 @@ def test_save_is_idempotent_and_preserves_others(ledger_dir):
 
 
 def test_save_rejects_bad_payload(ledger_dir):
+    from core.bff.APIs.platform.locale_text import t
+
     _, err = ui_helper.save_ui_helper({"version": 1, "source": "ack"})
-    assert err == "缺少 helpId"
+    assert err == t("bff.settings.ui_helper.help_id_required")
     _, err = ui_helper.save_ui_helper(
         {"helpId": "../etc", "version": 1, "source": "ack"},
     )
-    assert "helpId" in err
+    assert err == t("bff.settings.ui_helper.help_id_invalid")
     _, err = ui_helper.save_ui_helper({"helpId": "strategy-design", "source": "ack"})
-    assert err == "缺少 version"
+    assert err == t("bff.settings.ui_helper.version_required")
     _, err = ui_helper.save_ui_helper(
         {"helpId": "strategy-design", "version": 0, "source": "ack"},
     )
-    assert err == "version 须为正整数"
+    assert err == t("bff.settings.ui_helper.version_positive")
     _, err = ui_helper.save_ui_helper(
         {"helpId": "strategy-design", "version": 1, "source": "later"},
     )
-    assert err == "source 须为 ack 或 skip"
+    assert err == t("bff.settings.ui_helper.source_invalid")
 
 
 def test_skips_corrupt_entries_keeps_valid(ledger_dir):

@@ -1,30 +1,34 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   importStrategyPackage,
   previewStrategyPackageImport,
 } from 'api/strategyApi';
 import { useAsyncAction } from 'service/useAsyncAction';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { Button, Dialog, Message, RadioGroup } from 'ui';
 import './style.scss';
 
-const POLICY_OPTIONS = [
-  { value: 'reject', label: '重名拒绝' },
-  { value: 'skip_existing', label: '跳过已存在' },
-  { value: 'overwrite', label: '覆盖已存在' },
-];
-
-function statusLabel(status) {
-  if (status === 'will_install') return '将安装';
-  if (status === 'exists_skip') return '跳过（已存在）';
-  if (status === 'conflict') return '冲突';
-  return status || '—';
-}
+const LOCALE_PREFIX = 'ui.strategy.';
 
 function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [file, setFile] = useState(null);
   const [policy, setPolicy] = useState('reject');
   const [preview, setPreview] = useState(null);
+
+  const policyOptions = useMemo(() => ([
+    { value: 'reject', label: t('ui.strategy.import.policy_reject', '重名拒绝') },
+    { value: 'skip_existing', label: t('ui.strategy.import.policy_skip', '跳过已存在') },
+    { value: 'overwrite', label: t('ui.strategy.import.policy_overwrite', '覆盖已存在') },
+  ]), [t]);
+
+  const statusLabel = useCallback((status) => {
+    if (status === 'will_install') return t('ui.strategy.import.status_install', '将安装');
+    if (status === 'exists_skip') return t('ui.strategy.import.status_skip', '跳过（已存在）');
+    if (status === 'conflict') return t('ui.strategy.import.status_conflict', '冲突');
+    return status || '—';
+  }, [t]);
 
   const previewAction = useAsyncAction(
     useCallback(
@@ -86,7 +90,7 @@ function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
     <Dialog
       open={open}
       onClose={busy ? undefined : onClose}
-      title="导入策略包"
+      title={t('ui.strategy.import.title', '导入策略包')}
       size="sm"
       className="strategy-package-import-dialog"
       actions={(
@@ -97,7 +101,7 @@ function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
             disabled={busy}
             className="strategy-package-import-dialog__btn"
           >
-            取消
+            {t('ui.strategy.import.cancel', '取消')}
           </Button>
           <Button
             variant="glass"
@@ -105,7 +109,7 @@ function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
             disabled={!file || busy}
             className="strategy-package-import-dialog__btn"
           >
-            预览
+            {t('ui.strategy.import.preview', '预览')}
           </Button>
           <Button
             variant="primary"
@@ -113,14 +117,17 @@ function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
             disabled={!file || busy}
             className="strategy-package-import-dialog__btn strategy-package-import-dialog__btn--primary"
           >
-            导入策略包
+            {t('ui.strategy.import.submit', '导入策略包')}
           </Button>
         </div>
       )}
     >
       <div className="strategy-package-import-dialog__body">
         <p className="ntq-muted">
-          仅支持策略交流包（策略目录及依赖的标签与适配器），文件格式为 .zip。
+          {t(
+            'ui.strategy.import.hint',
+            '仅支持策略交流包（策略目录及依赖的标签与适配器），文件格式为 .zip。',
+          )}
         </p>
         <Button
           variant="glass"
@@ -128,19 +135,18 @@ function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
           disabled={busy}
           className="strategy-package-import-dialog__file"
         >
-          选择策略包文件
+          {t('ui.strategy.import.pick_file', '选择策略包文件')}
           <input type="file" accept=".zip,application/zip" hidden onChange={handleFileChange} />
         </Button>
         {file ? (
           <p className="ntq-muted">
-            已选：
-            {file.name}
+            {t('ui.strategy.import.selected', '已选：{name}', { name: file.name })}
           </p>
         ) : null}
 
         <RadioGroup
-          label="重名处理"
-          options={POLICY_OPTIONS}
+          label={t('ui.strategy.import.policy_label', '重名处理')}
+          options={policyOptions}
           value={policy}
           disabled={busy}
           onChange={(e) => {
@@ -154,9 +160,15 @@ function StrategyPackageImportDialog({ open, onClose, onSuccess = null }) {
         {preview?.items?.length ? (
           <div className="strategy-package-import-dialog__preview">
             <h4 className="strategy-package-import-dialog__preview-title">
-              预览（
-              {preview.ok ? '可导入' : '存在冲突'}
-              ）
+              {t(
+                'ui.strategy.import.preview_title',
+                '预览（{status}）',
+                {
+                  status: preview.ok
+                    ? t('ui.strategy.import.preview_ok', '可导入')
+                    : t('ui.strategy.import.preview_conflict', '存在冲突'),
+                },
+              )}
             </h4>
             <ul className="strategy-package-import-dialog__list">
               {preview.items.map((row) => (

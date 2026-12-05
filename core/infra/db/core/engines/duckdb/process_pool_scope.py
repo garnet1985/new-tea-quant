@@ -25,9 +25,19 @@ from contextlib import contextmanager
 from copy import deepcopy
 from typing import Any, Callable, Iterator, Literal, Optional, Tuple
 
+from core.infra.db.conf import defaults as db_defaults
+from core.infra.db.constants import CONFIG_OVERLAY_ENV
+
 logger = logging.getLogger(__name__)
 
 DuckdbProcessPoolScopeMode = Literal["auto", "on", "off"]
+
+_wp_conf = db_defaults().get("duckdb_worker_pool") or {}
+_WAIT_MAIN_END_TIMEOUT_SEC = float(_wp_conf.get("wait_main_end_timeout_sec", 30.0))
+_WAIT_CHILDREN_TIMEOUT_SEC = float(_wp_conf.get("wait_children_timeout_sec", 15.0))
+_RESUME_ATTEMPTS = int(_wp_conf.get("resume_attempts", 8))
+_RESUME_DELAY_SEC = float(_wp_conf.get("resume_delay_sec", 0.25))
+_RECOVER_CHILDREN_TIMEOUT_SEC = float(_wp_conf.get("recover_children_timeout_sec", 30.0))
 
 # 由上层（通常 DataManager）注册：resolve(*, allow_create: bool) -> holder | None
 _HolderResolver = Callable[..., Any]
@@ -36,7 +46,7 @@ _HolderResolver = Callable[..., Any]
 class DuckdbWorkerPool:
     """DuckDB ProcessPool 主/子进程文件锁协作（实现类；公开入口 Db.duckdb.worker_pool）。"""
 
-    CONFIG_OVERLAY_ENV = "NTQ_DATABASE_CONFIG_JSON"
+    CONFIG_OVERLAY_ENV = CONFIG_OVERLAY_ENV
     _main_suspend_depth = 0
     _suspend_thread_ident: Optional[int] = None
     _holder_resolver: Optional[_HolderResolver] = None
@@ -67,7 +77,9 @@ class DuckdbWorkerPool:
 
 
     @staticmethod
-    def wait_for_main_duckdb_worker_pool_end(*, timeout_sec: float = 30.0) -> None:
+    def wait_for_main_duckdb_worker_pool_end(
+        *, timeout_sec: float = _WAIT_MAIN_END_TIMEOUT_SEC
+    ) -> None:
         """其它线程在 suspend 期间不得打开 DuckDB 写连接；阻塞直到 worker 池结束。
 
         持有 suspend 的同一线程再 ``DataManager()`` 会自锁，直接失败（勿长时间 sleep）。
@@ -83,9 +95,9 @@ class DuckdbWorkerPool:
         deadline = time.monotonic() + max(0.0, float(timeout_sec))
         while DuckdbWorkerPool._main_suspend_depth > 0:
             try:
-                from core.ui.process_cleanup import interrupt_requested
+                from core.infra.utils import Utils
 
-                if interrupt_requested():
+                if Utils.process.interrupt_requested():
                     raise KeyboardInterrupt
             except ImportError:
                 pass
@@ -305,7 +317,7 @@ class DuckdbWorkerPool:
         """进程内 holder / DatabaseManager 句柄（BFF refresh / 并发工作台）。"""
         from core.infra.db.core.db_manager import DatabaseManager
 
-        DuckdbWorkerPool.wait_pool_children_done(timeout_sec=30.0)
+        DuckdbWorkerPool.wait_pool_children_done(timeout_sec=_RECOVER_CHILDREN_TIMEOUT_SEC)
         holders: list[Any] = []
         if data_mgr is not None:
             holders.append(data_mgr)
@@ -395,8 +407,8 @@ class DuckdbWorkerPool:
     def resume_main_database_with_retry(
         data_mgr: Any = None,
         *,
-        attempts: int = 8,
-        delay_sec: float = 0.25,
+        attempts: int = _RESUME_ATTEMPTS,
+        delay_sec: float = _RESUME_DELAY_SEC,
         tag_write_only: bool = False,
     ) -> None:
         """worker 退出后偶发仍占 DuckDB 锁，短暂重试 resume。"""
@@ -433,7 +445,7 @@ class DuckdbWorkerPool:
 
 
     @staticmethod
-    def wait_pool_children_done(*, timeout_sec: float = 15.0) -> None:
+    def wait_pool_children_done(*, timeout_sec: float = _WAIT_CHILDREN_TIMEOUT_SEC) -> None:
         deadline = time.monotonic() + timeout_sec
         while time.monotonic() < deadline:
             alive = [p for p in mp.active_children() if p.is_alive()]
@@ -444,9 +456,9 @@ class DuckdbWorkerPool:
         if alive:
             logger.warning("进程池子进程仍未退出（可能影响 DuckDB 锁）: %s", alive[:8])
             try:
-                from core.ui.process_cleanup import terminate_multiprocessing_children
+                from core.infra.utils import Utils
 
-                terminate_multiprocessing_children(grace_sec=2.0)
+                Utils.process.terminate_multiprocessing_children(grace_sec=2.0)
             except Exception as exc:
                 logger.debug("terminate_multiprocessing_children: %s", exc)
 
@@ -485,34 +497,29 @@ class DuckdbWorkerPool:
         DuckdbWorkerPool.resume_main_database_with_retry(dm)
         return dm
 
-    # 兼容旧名
-    ensure_data_manager_restored = ensure_holder_restored
-
-
     @staticmethod
     def recover_after_worker_pool_interrupt(data_mgr: Any = None) -> None:
         """CLI / 工作台 Ctrl+C：终止遗留 worker、恢复 auto_init 与主库连接。"""
-        
+
         DuckdbWorkerPool._main_suspend_depth = 0
         DuckdbWorkerPool._suspend_thread_ident = None
         try:
-            from core.ui.process_cleanup import terminate_multiprocessing_children
+            from core.infra.utils import Utils
 
-            terminate_multiprocessing_children(grace_sec=2.0)
+            Utils.process.terminate_multiprocessing_children(grace_sec=2.0)
         except Exception as exc:
             logger.debug("terminate_multiprocessing_children: %s", exc)
-        DuckdbWorkerPool.wait_pool_children_done(timeout_sec=30.0)
+        DuckdbWorkerPool.wait_pool_children_done(timeout_sec=_RECOVER_CHILDREN_TIMEOUT_SEC)
         DuckdbWorkerPool.restore_after_worker_pool()
         if not DuckdbWorkerPool.is_duckdb_backend(data_mgr):
             return
         try:
-            dm = DuckdbWorkerPool.ensure_data_manager_restored(data_mgr)
+            dm = DuckdbWorkerPool.ensure_holder_restored(data_mgr)
             db = getattr(dm, "db", None)
             if db is not None and hasattr(db, "checkpoint_duckdb"):
                 db.checkpoint_duckdb()
         except Exception as exc:
             logger.warning("DuckDB 中断恢复未完成: %s", exc)
-
 
     @staticmethod
     def _finalize_worker_pool_main_process(
@@ -521,7 +528,6 @@ class DuckdbWorkerPool:
         resume_main_after: bool,
         wait_children_timeout_sec: float,
     ) -> None:
-        
         DuckdbWorkerPool._main_suspend_depth = 0
         DuckdbWorkerPool._suspend_thread_ident = None
         try:
@@ -531,7 +537,7 @@ class DuckdbWorkerPool:
         if not resume_main_after:
             return
         try:
-            dm = DuckdbWorkerPool.ensure_data_manager_restored(data_mgr)
+            dm = DuckdbWorkerPool.ensure_holder_restored(data_mgr)
             db = getattr(dm, "db", None)
             if db is not None and hasattr(db, "checkpoint_duckdb"):
                 db.checkpoint_duckdb()
@@ -597,7 +603,7 @@ class DuckdbWorkerPool:
         data_mgr: Optional[Any] = None,
         *,
         resume_main_after: bool = True,
-        wait_children_timeout_sec: float = 30.0,
+        wait_children_timeout_sec: float = _RECOVER_CHILDREN_TIMEOUT_SEC,
     ) -> Iterator[Any]:
         """
         包裹一次 ProcessPool 调度：进入前释放主进程锁，退出后等待子进程并可选 resume。

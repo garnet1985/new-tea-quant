@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from core.modules.strategy.core.enums import SimulateKind
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     EFFECTIVE_SETTINGS_FILE,
     RUNTIME_ENV_FILE,
     SCOPE_FILE,
@@ -158,7 +158,7 @@ def test_enum_report_manager_begin_reuses_fingerprint_vid(tmp_path: Path, monkey
         effective_settings=settings,
         settings_diff={},
         execution_mode="entity_based",
-        market_profile="cn",
+        market_id="cn",
         strategy_path="demo",
         strategy_folder=tmp_path,
     )

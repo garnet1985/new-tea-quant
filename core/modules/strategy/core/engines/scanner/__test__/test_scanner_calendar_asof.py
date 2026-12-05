@@ -32,7 +32,7 @@ def test_build_calendar_view_year_end() -> None:
 
 def test_filter_stock_ids_passthrough_without_asof_override() -> None:
     class _Hooks(StrategyHooks):
-        def is_opportunity(self, ctx, records):  # noqa: ANN001
+        def is_opportunity(self, ctx, records):
             _ = records
             return False
 

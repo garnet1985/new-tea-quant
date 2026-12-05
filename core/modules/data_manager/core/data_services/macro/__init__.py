@@ -1,9 +1,3 @@
-"""
-宏观经济服务模块（MacroService）
+"""宏观经济 DM service 已 prune；业务读走 data_contract ``macro.*``。"""
 
-职责：
-- 提供宏观经济数据（GDP、CPI、PPI、PMI、Shibor、LPR等）
-"""
-from .macro_service import MacroService
-
-__all__ = ['MacroService']
+__all__: list[str] = []

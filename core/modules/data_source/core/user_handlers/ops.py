@@ -12,7 +12,7 @@ from core.infra.project_context import ProjectContext
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 from core.modules.data_source.core.data_class.error import DataSourceConfigError
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
-from core.modules.data_source.core.reserved_dependencies import RESERVED_DEPENDENCY_KEYS
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.service.manager_helper import DataSourceManagerHelper
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")

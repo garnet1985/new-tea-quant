@@ -2,7 +2,8 @@
 
 本文件:
 - DecisionEngine: start / pick / done / reset / next / holdings / info / 终局 finalize
-  边界: 人只改选谁和股数；时钟在事件日暂停（机会或仓位变化）；不把日净值写入存档
+  边界: 人只改选谁和股数；时钟在事件点暂停（机会或仓位变化；轴=bar_interval）；
+  不把盯市曲线写入存档
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.decision_maker.broker import DecisionBroker
 from core.modules.strategy.core.engines.decision_maker.data_class import (
     AdvanceResult,
@@ -120,13 +121,13 @@ class DecisionEngine:
         strategy_key: str = "",
         version_id: str = "",
         enum_output_dir: str = "",
-        market_profile: str = "",
+        market_id: str = "",
         name_lookup: Optional[NameLookup] = None,
         load_bars: Optional[LoadBars] = None,
         load_close: Optional[LoadClose] = None,
         load_open_dates: Optional[ReportLoader] = None,
         load_hfq_closes: Optional[ReportLoader] = None,
-        load_shibor_overnight: Optional[ReportLoader] = None,
+        load_risk_free_overnight: Optional[ReportLoader] = None,
     ) -> None:
         self.store = store
         self.dm_id = str(dm_id)
@@ -140,13 +141,27 @@ class DecisionEngine:
         self.strategy_key = str(strategy_key or "").strip()
         self.version_id = str(version_id or "").strip()
         self.enum_output_dir = str(enum_output_dir or "").strip()
-        self.market_profile = str(market_profile or "").strip() or "china_a_stock"
+        self.market_id = MarketRules.resolve_market_id(market_id)
         self._name_lookup = name_lookup or _default_name
-        self._load_bars = load_bars or default_load_bars
+        if load_bars is None:
+            from core.modules.strategy.core.helpers.kline_contract import (
+                base_data_key_from_settings,
+            )
+
+            data_key = base_data_key_from_settings(settings)
+
+            def _bars_for_settings(
+                entity_id: str, as_of: str, limit: int
+            ) -> List[Dict[str, Any]]:
+                return default_load_bars(entity_id, as_of, limit, data_key=data_key)
+
+            self._load_bars = _bars_for_settings
+        else:
+            self._load_bars = load_bars
         self._load_close = load_close
         self._load_open_dates = load_open_dates
         self._load_hfq_closes = load_hfq_closes
-        self._load_shibor_overnight = load_shibor_overnight
+        self._load_risk_free_overnight = load_risk_free_overnight
         self.account = Account(
             initial_cash=float(settings.portfolio.initial_capital),
             cash=float(settings.portfolio.initial_capital),
@@ -194,7 +209,7 @@ class DecisionEngine:
             strategy_key=bundle["strategy_key"],
             version_id=bundle["version_id"],
             enum_output_dir=bundle["enum_output_dir"],
-            market_profile=bundle["market_profile"],
+            market_id=bundle["market_id"],
             name_lookup=name_lookup,
             load_bars=load_bars,
             load_close=load_close,
@@ -211,7 +226,7 @@ class DecisionEngine:
             enum_output_dir=engine.enum_output_dir,
             start_date=engine.timeline.start_date,
             end_date=engine.timeline.end_date,
-            market_profile=engine.market_profile,
+            market_id=engine.market_id,
         )
         engine._walk_to_next_decision(after_date="", include_sells_on_after=False)
         engine.save()
@@ -358,13 +373,13 @@ class DecisionEngine:
             start_date=enum_store.start_date,
             end_date=enum_store.end_date,
         )
-        market = (
-            str(enum_store.runtime.market_profile or "").strip() or "china_a_stock"
+        market = MarketRules.resolve_market_id(
+            str(enum_store.runtime.market_id or "").strip()
         )
-        fees = FeeCalculator.from_fees(settings)
+        MarketRules.mount(market)
+        fees = FeeCalculator.from_mounted_market_rules()
         allocation = AllocationStrategy.create(
             settings=settings,
-            market_rules=MarketRulesProxy.for_market(market),
             fee_calculator=fees,
         )
         strategy_key = str(getattr(info, "key", "") or key_or_id).strip()
@@ -383,7 +398,7 @@ class DecisionEngine:
             "version_id": vid,
             "version_dir": version_dir,
             "enum_output_dir": str(enum_store.output_dir),
-            "market_profile": market,
+            "market_id": market,
         }
 
     # ------------------------------------------------------------------ 存档
@@ -822,8 +837,8 @@ class DecisionEngine:
             extra["load_open_dates"] = self._load_open_dates
         if self._load_hfq_closes is not None and "load_hfq_closes" not in extra:
             extra["load_hfq_closes"] = self._load_hfq_closes
-        if self._load_shibor_overnight is not None and "load_shibor_overnight" not in extra:
-            extra["load_shibor_overnight"] = self._load_shibor_overnight
+        if self._load_risk_free_overnight is not None and "load_risk_free_overnight" not in extra:
+            extra["load_risk_free_overnight"] = self._load_risk_free_overnight
         return finalize_decision_report(
             self.store.session_dir(self.dm_id),
             self.sim_result(),
@@ -831,7 +846,7 @@ class DecisionEngine:
             start_date=self.timeline.start_date,
             end_date=self.timeline.end_date,
             strategy_key=self.strategy_key,
-            market_profile=self.market_profile,
+            market_id=self.market_id,
             **extra,
         )
 
@@ -926,7 +941,7 @@ class DecisionEngine:
         after_date: str,
         include_sells_on_after: bool,
     ) -> List[ExitNotice]:
-        """推进到下一事件日：仓位变化（成交的卖出）或新的可交易机会。"""
+        """推进到下一事件点：仓位变化（成交的卖出）或新的可交易机会。"""
         logs: List[ExitNotice] = []
         if include_sells_on_after and after_date:
             logs.extend(self._apply_sells(after_date))
@@ -1055,17 +1070,23 @@ class DecisionEngine:
 
     def _held_span(self, buy_date: str, current: str) -> Tuple[int, str]:
         """持有时长与到期用同一把尺子；日历不可用时退回自然日。"""
+        from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
         exp = self.settings.goal.expiration
         mode = str(getattr(exp, "mode", "") or "").strip().lower()
+        buy_day = trade_date_of(buy_date) or str(buy_date or "").strip()
+        cur_day = trade_date_of(current) or str(current or "").strip()
         if mode in {"trading_day", "open_day"}:
-            counted = self._inclusive_open_days(buy_date, current)
+            counted = self._inclusive_open_days(buy_day, cur_day)
             if counted > 0:
                 return counted, mode
-        return _hold_days(buy_date, current), "natural_day"
+        return _hold_days(buy_day, cur_day), "natural_day"
 
     def _inclusive_open_days(self, start: str, end: str) -> int:
-        begin = str(start or "").strip()
-        stop = str(end or "").strip()
+        from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+        begin = trade_date_of(start) or str(start or "").strip()
+        stop = trade_date_of(end) or str(end or "").strip()
         if not begin or not stop or begin > stop:
             return 0
         loader = self._load_open_dates or _default_load_open_dates
@@ -1074,7 +1095,13 @@ class DecisionEngine:
         except Exception as exc:
             logger.debug("开市日不可用 %s–%s: %s", begin, stop, exc)
             return 0
-        dates = sorted({str(item or "").strip() for item in rows if str(item or "").strip()})
+        dates = sorted(
+            {
+                trade_date_of(item) or str(item or "").strip()
+                for item in rows
+                if str(item or "").strip()
+            }
+        )
         if begin not in dates or stop not in dates:
             return 0
         return sum(1 for item in dates if begin <= item <= stop)
@@ -1100,18 +1127,28 @@ class DecisionEngine:
         )
 
     def _bar_on(self, entity_id: str, date: str) -> Optional[Dict[str, Any]]:
+        from core.modules.strategy.core.engines.shared.services.as_of_slice import (
+            AsOfSlice,
+        )
+
         try:
             rows = self._load_bars(entity_id, date, 8)
         except Exception as exc:
             logger.debug("持仓 K 线失败 %s %s: %s", entity_id, date, exc)
             return None
+        cutoff = str(date or "").strip()
         chosen: Optional[Dict[str, Any]] = None
         for row in rows or []:
-            if str(row.get("date") or "") <= str(date or ""):
+            key = AsOfSlice.bar_time_key(row)
+            if key and key <= cutoff:
                 chosen = row
         return chosen
 
     def _close_on(self, entity_id: str, date: str) -> Optional[float]:
+        from core.modules.strategy.core.engines.shared.services.as_of_slice import (
+            AsOfSlice,
+        )
+
         if self._load_close is not None:
             try:
                 value = self._load_close(entity_id, date)
@@ -1127,13 +1164,16 @@ class DecisionEngine:
         except Exception as exc:
             logger.debug("收盘价 K 线失败 %s %s: %s", entity_id, date, exc)
             return None
+        cutoff = str(date or "").strip()
         close = None
         for row in rows or []:
-            if str(row.get("date") or "") <= str(date or ""):
-                try:
-                    close = float(row.get("close"))
-                except (TypeError, ValueError):
-                    continue
+            key = AsOfSlice.bar_time_key(row)
+            if not key or key > cutoff:
+                continue
+            try:
+                close = float(row.get("close"))
+            except (TypeError, ValueError):
+                continue
         return close
 
     def _name(self, entity_id: str, investment_id: str = "") -> str:
@@ -1188,8 +1228,10 @@ def _stage_line(kind: str, stage: Any) -> str:
 
 
 def _hold_days(buy_date: str, current: str) -> int:
-    a = _parse_ymd(buy_date)
-    b = _parse_ymd(current)
+    from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+    a = _parse_ymd(trade_date_of(buy_date) or buy_date)
+    b = _parse_ymd(trade_date_of(current) or current)
     if a is None or b is None:
         return 0
     return max(0, (b - a).days)
@@ -1205,23 +1247,19 @@ def _hold_unit_label(unit: str) -> str:
 
 
 def _default_load_open_dates(start: str, end: str) -> List[str]:
-    try:
-        from core.modules.data_manager import DataManager
+    from core.modules.strategy.core.helpers.trade_date import load_trade_open_dates
 
-        dm = DataManager()
-        if getattr(dm, "_data_service", None) is None:
-            dm.initialize()
-        cal = getattr(getattr(dm, "service", None), "calendar", None)
-        if cal is None or not callable(getattr(cal, "load_open_dates", None)):
-            return []
-        return list(cal.load_open_dates(start, end, market="SSE") or [])
+    try:
+        return load_trade_open_dates(start, end)
     except Exception as exc:
         logger.debug("交易日历加载失败 %s–%s: %s", start, end, exc)
         return []
 
 
 def _parse_ymd(value: str) -> Optional[datetime]:
-    raw = str(value or "").strip()
+    from core.modules.strategy.core.helpers.trade_date import trade_date_of
+
+    raw = trade_date_of(value) or str(value or "").strip()
     if len(raw) != 8 or not raw.isdigit():
         return None
     try:
@@ -1232,15 +1270,11 @@ def _parse_ymd(value: str) -> Optional[datetime]:
 
 def _default_name(entity_id: str) -> str:
     try:
-        from core.modules.data_manager import DataManager
+        from core.modules.strategy.core.helpers.stock_meta import StockMetaHelper
+        from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
 
-        dm = DataManager()
-        if getattr(dm, "_data_service", None) is None:
-            dm.initialize()
-        info = dm.stock.load_info(entity_id)
+        info = StockMetaHelper.load(entity_id)
         if isinstance(info, dict):
-            from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
-
             return bare_stock_name(str(info.get("name") or ""))
     except Exception as exc:
         logger.debug("证券名称加载失败 %s: %s", entity_id, exc)

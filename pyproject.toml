@@ -9,12 +9,16 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-# 当前仓库已经能通过的一小套。只检查，不格式化。
-# 每个版本再收 1～2 条。
-# 仍关着：F401 / F841（未使用 import 与变量）、I（导入排序）、
-# E/W（格式与行宽）、UP（pyupgrade）、ruff format。
+# 只检查正确性相关规则，不格式化。
+# 明确不做：E402（延后 import 惯例）、I / E501 / W（风格）、UP（海量注解改写）、ruff format。
+# 不做：RUF001–003（中文文档假阳性）、S/PT/TRY 等风格或高噪声族。
 select = [
+    "E721", # 类型比较用 is / isinstance
     "E722", # 裸 except
+    "E731", # 不要把 lambda 赋给变量
+    "E741", # 易混单字母变量名（l/O/I）
+    "F401", # 未使用的 import
+    "F541", # f-string 没有占位符
     "F601", # dict 字面量重复键
     "F602", # dict 键在构造时被覆盖
     "F631", # assert 的对象是元组
@@ -23,14 +27,23 @@ select = [
     "F707", # except 写在裸 except 后面，永远走不到
     "F821", # 使用了未定义的名字
     "F823", # 局部变量使用前未定义
+    "F841", # 赋值了未使用的局部变量
     "F402", # 循环变量盖住了 import
     "F811", # 重复定义了还没用到的名字
     "B007", # 循环变量没用到
     "B006", # 可变对象当默认参数
     "B008", # 默认参数里调用函数（dataclass 字段除外）
+    "B009", # getattr/setattr 用常量名时写成属性访问
+    "B011", # assert False 在 -O 下会被剥掉，应 raise
+    "B012", # finally 里 return/break/continue 会吞异常
     "B015", # 比较语句没有用在判断里
     "B018", # 无用表达式
     "B020", # 循环变量覆盖了外层同名变量
     "B023", # 闭包绑了循环变量
     "B033", # set 字面量里有重复元素
+    "B904", # except 里 raise 要带 from，保留因果链
+    "B905", # zip 显式 strict=，避免长短不齐静默截断
+    "RUF012", # 类属性可变默认值（与 B006 同类）
+    "RUF013", # 默认值为 None 时注解须含 | None
+    "RUF100", # 失效的 noqa
 ]

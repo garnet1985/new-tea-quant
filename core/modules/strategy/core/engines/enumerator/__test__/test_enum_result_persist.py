@@ -52,7 +52,7 @@ def _investment(entity_id: str = "600000.SH", investment_id: str = "7") -> Inves
         trigger_price=10.0,
         trigger_price_raw=10.1,
         trigger_price_hfq=10.2,
-        market_profile="china_a_stock",
+        market_id="china_a_stock",
         meta=OpportunityMeta(opportunity_id=investment_id),
         signal_snapshot={"rsi": 31.0},
     )

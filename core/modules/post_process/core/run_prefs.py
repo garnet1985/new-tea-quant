@@ -11,19 +11,21 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-logger = logging.getLogger(__name__)
+from core.modules.post_process.constants.artifacts import (
+    RUN_PREFS_ENABLE_KEY,
+    RUN_PREFS_FILENAME,
+)
 
-_FILENAME = "post_process_run.json"
-_KEY = "enable_post_process"
+logger = logging.getLogger(__name__)
 
 
 class RunPrefs:
     @staticmethod
     def is_enabled() -> bool:
         raw = RunPrefs._read() or {}
-        if _KEY not in raw:
+        if RUN_PREFS_ENABLE_KEY not in raw:
             return True
-        return bool(raw.get(_KEY))
+        return bool(raw.get(RUN_PREFS_ENABLE_KEY))
 
     @staticmethod
     def set_enabled(enabled: bool) -> bool:
@@ -33,9 +35,9 @@ class RunPrefs:
                 return False
             data = dict(RunPrefs._read() or {})
             if enabled:
-                data.pop(_KEY, None)
+                data.pop(RUN_PREFS_ENABLE_KEY, None)
             else:
-                data[_KEY] = False
+                data[RUN_PREFS_ENABLE_KEY] = False
             if not data:
                 if path.is_file():
                     path.unlink()
@@ -55,7 +57,7 @@ class RunPrefs:
         try:
             from core.infra.project_context import ProjectContext
 
-            return ProjectContext.path.get_user_prefs_root() / _FILENAME
+            return ProjectContext.path.get_user_prefs_root() / RUN_PREFS_FILENAME
         except Exception as exc:
             logger.debug("post_process run prefs path unavailable: %s", exc)
             return None

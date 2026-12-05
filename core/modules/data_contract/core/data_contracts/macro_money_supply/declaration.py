@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
-from .loader import MacroMoneySupplyLoader
+from .contract import MacroMoneySupplyContract
 
 
 MACRO_MONEY_SUPPLY_DECLARATION: Dict[str, Any] = {
@@ -12,9 +14,14 @@ MACRO_MONEY_SUPPLY_DECLARATION: Dict[str, Any] = {
         "key": SYS_DATA_KEY.MACRO_MONEY_SUPPLY,
         "type": "time_series",
         "scope": "global",
-        "display_name": "货币供应量",
+        "display_name": loc(
+            zh_hans="货币供应量",
+            en="Money supply",
+            default="zh_hans",
+        ),
         "unique_keys": ["date"],
-        "loader": MacroMoneySupplyLoader,
+        "base_time_field": "date",
+        "contract": MacroMoneySupplyContract,
     },
     "specific": {},
 }

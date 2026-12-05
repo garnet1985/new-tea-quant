@@ -1,6 +1,6 @@
 # Data Contract 术语表
-# Version: 0.4.3
-# Compatible-Core: >=0.5.0
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # aliases / avoid 只做命名纪律，不能代替解释。
@@ -25,7 +25,7 @@ terms:
     definition: |
       契约种类的稳定字符串标识（如 stock.kline.daily、macro.gdp）。它标识「要哪一种数据」，
       不是某一次签发的实例。同一 data key 可以 issue 多次，每次得到不同的 contract_id，
-      但都指向同一套 declaration / loader。系统 key 在 DATA_KEY / SYS_DATA_KEY；userspace 用 USER_DATA_KEY。
+      但都指向同一套 declaration / contract。系统 key 在 DATA_KEY / SYS_DATA_KEY；userspace 用 USER_DATA_KEY。
     in_code: "contracts.DATA_KEY / SYS_DATA_KEY；meta.key；declaration 包名"
     aliases:
       - "DATA_KEY"
@@ -61,7 +61,7 @@ terms:
   ContractMeta:
     definition: |
       声明期元数据：描述这一种契约「是什么」。典型字段包括 key、type（时序与否）、
-      scope（全局或按实体）、loader、以及 PER_ENTITY 时的 list_data_key；可选 contract_class
+      scope（全局或按实体）、contract、以及 PER_ENTITY 时的 list_data_key；可选 issued_class
       指向自定义子类。meta 在 declaration 里写死，issue 时拷进实例。
     in_code: "declaration.meta；contract.meta"
     aliases:
@@ -111,7 +111,7 @@ terms:
   list_data_key:
     definition: |
       PER_ENTITY meta 上的字段：所属实体宇宙的那个 GLOBAL list 的 data key。
-      例如个股行情挂 stock.list。Issuer / loader 用它解析「有哪些 entity、批处理怎么切」。
+      例如个股行情挂 stock.list。Issuer / contract 用它解析「有哪些 entity、批处理怎么切」。
       GLOBAL 契约不需要此字段。
     in_code: "meta.list_data_key"
     aliases:
@@ -168,7 +168,7 @@ terms:
     definition: |
       一次签发或查询关心的时间范围（起止及中间点）。时序契约用它界定要装载 / 可见的区间，
       与 as_of（PIT 上界）配合：window 是区间，as_of 是「此刻」截止。
-    in_code: "issue / loader 的时间窗参数；TimeWindow 相关类型"
+    in_code: "issue / contract 的时间窗参数；TimeWindow 相关类型"
     aliases:
       - "时间范围"
       - "time window"
@@ -185,7 +185,7 @@ terms:
 
   TimeAxisFormat:
     definition: |
-      主时间轴字段的字符串格式约定；常见默认 YYYYMMDD。loader 与 until 解析日期时遵循此格式。
+      主时间轴字段的字符串格式约定；常见默认 YYYYMMDD。contract 与 until 解析日期时遵循此格式。
     in_code: "meta 时间轴格式"
     aliases:
       - "时间格式"
@@ -216,7 +216,7 @@ terms:
 
   Fill_in_Data:
     definition: |
-      对已签发契约调用 loader，把 data 物化出来。GLOBAL 走 load；PER_ENTITY 可单实体或批
+      对已签发契约调用 meta.contract，把 data 物化出来。GLOBAL 走 load；PER_ENTITY 可单实体或批
       （load_batch）。issue(..., fill_in_data=True) 可在签发时立即填充。
     in_code: "contract.fill_in_data(...)；issue(..., fill_in_data=True)"
     aliases:
@@ -234,11 +234,11 @@ terms:
     avoid:
       - "用 until 代替 fill_in_data"
 
-  contract_class:
+  issued_class:
     definition: |
       declaration.meta 可选字段：指向自定义 BaseDataContract 子类（通常同 key 包内 contract.py）。
       用于在通用句柄上挂领域 API（如 ST 区间查询）。未指定则用默认基类。
-    in_code: "meta.contract_class；<key>/contract.py"
+    in_code: "meta.issued_class；<key>/contract.py"
     aliases:
       - "自定义契约类"
       - "contract.py"
@@ -246,12 +246,25 @@ terms:
       - "从 contracts 导入 ContractIssuer"
       - "deep-import 具体 contract 模块代替 Issuer"
 
-  StockStPeriodsContract:
+  StockStPeriodsIssued:
     definition: |
-      stock.st_periods 的专用时序契约子类：在通用时序句柄上提供 ST / *ST 区间查询 API。
-      经 contracts 导出；不要 deep-import 实现包。
-    in_code: "contracts 导出的 StockStPeriodsContract"
+      stock.st_periods 的专用时序句柄：在通用时序句柄上提供 ST / *ST 区间查询 API
+      （``status_tags_at`` / ``level_at``）。经 contracts 导出；不要 deep-import 实现包。
+      取数实现类是同包 ``StockStPeriodsContract``（``meta.contract``），对外 issue 返回本句柄。
+    in_code: "contracts 导出的 StockStPeriodsIssued"
     aliases:
       - "ST 区间契约"
+      - "StockStPeriodsContract"
     avoid:
-      - "deep-import core.data_contracts.stock_st_periods.contract"
+      - "deep-import core.data_contracts.stock_st_periods.issued"
+      - "从 contracts 导入已更名的 StockStPeriodsContract（实现类不对外导出）"
+
+  StockHaltPeriodsIssued:
+    definition: |
+      stock.halt_periods 的专用时序句柄：``is_halted_on(entity_id, trade_date)``。
+      经 contracts 导出；默认 MarketRules period_provider 也可直读表。
+    in_code: "contracts 导出的 StockHaltPeriodsIssued"
+    aliases:
+      - "停牌区间契约"
+    avoid:
+      - "deep-import core.data_contracts.stock_halt_periods.issued"

@@ -456,10 +456,6 @@ function StrategySettingsContainer({ initialSettings, children }) {
     (nextSampling) => updateSection('sampling', nextSampling),
     [updateSection],
   );
-  const onFeesChange = useCallback(
-    (nextFees) => updateSection('fees', nextFees),
-    [updateSection],
-  );
   const onSimulationChange = useCallback(
     (nextSimulation) => updateSection('simulation', nextSimulation),
     [updateSection],
@@ -480,7 +476,6 @@ function StrategySettingsContainer({ initialSettings, children }) {
     coreEditor,
     onGoalChange,
     onSamplingChange,
-    onFeesChange,
     onSimulationChange,
     onPriceSimulatorChange,
     onPortfolioChange,

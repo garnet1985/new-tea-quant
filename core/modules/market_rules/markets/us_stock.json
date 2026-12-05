@@ -1,0 +1,81 @@
+{
+  "market_id": "us_stock",
+  "meta": {
+    "name": "美股市场",
+    "description": "美国上市普通股；无 A 股式涨跌停与整手",
+    "location": "US",
+    "currency": "USD",
+    "calendar": "NYSE",
+    "timezone": "America/New_York",
+    "pnl_color_rule": "green_up",
+    "trading_days_per_year": 252,
+    "risk_free_key": "macro.sofr"
+  },
+  "trading": {
+    "sell_restriction_t_plus": 0,
+    "settlement_t_plus": 1,
+    "allow_short": true,
+    "min_notional": 0
+  },
+  "data": {
+    "required_contract_keys": [
+      "stock.list",
+      "stock.kline.daily",
+      "trade.calendar"
+    ],
+    "auto_inject_contract_keys": [],
+    "universe_id_pattern": "\\.US$"
+  },
+  "amplitude_limit": {
+    "mode": "ratio",
+    "default_ratio": 0.0,
+    "price_round_decimals": 2,
+    "allow_enter_at_limit_up": true,
+    "allow_exit_at_limit_down": true,
+    "default_risk": {},
+    "rules": []
+  },
+  "lot_size": {
+    "default_min_lot": 1,
+    "default_lot_step": 1,
+    "rules": []
+  },
+  "tick": {
+    "size": 0.01
+  },
+  "instrument_maps": {
+    "lot": {
+      "source": "rules_only"
+    }
+  },
+  "costs": {
+    "fee_components": [
+      {
+        "key": "commission",
+        "description": "券商佣金；零售常近 0",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0,
+        "min_amount": 0,
+        "is_tax": false
+      }
+    ]
+  },
+  "risk_tags": [
+    {
+      "id": "trading_halt",
+      "description": "停牌/halt（演示）",
+      "matching": {
+        "match_on": "data_period",
+        "data_key": "stock.halt_periods"
+      },
+      "rules": [
+        {
+          "type": "tradable",
+          "allow_enter": false,
+          "allow_exit": false
+        }
+      ]
+    }
+  ]
+}

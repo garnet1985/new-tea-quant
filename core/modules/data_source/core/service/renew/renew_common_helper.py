@@ -33,7 +33,7 @@ class RenewCommonHelper:
             return ""
     
     @staticmethod
-    def get_default_date_range(data_manager, date_format: str, context: Dict[str, Any] = None) -> Tuple[str, str]:
+    def get_default_date_range(data_manager, date_format: str, context: Dict[str, Any] | None = None) -> Tuple[str, str]:
         """
         获取默认日期范围（数据库为空 / force 时使用）
         

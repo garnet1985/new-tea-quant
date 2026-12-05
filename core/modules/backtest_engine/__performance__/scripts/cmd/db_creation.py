@@ -13,7 +13,7 @@ from typing import Any, Dict, Optional
 _CMD = Path(__file__).resolve().parent
 if str(_CMD) not in sys.path:
     sys.path.insert(0, str(_CMD))
-from common import (  # noqa: E402
+from common import (
     allocate_duckdb_base_name,
     dataset_fingerprint,
     desired_dataset_meta,
@@ -23,15 +23,15 @@ from common import (  # noqa: E402
     repo_root,
     utc_now_iso,
 )
-from config import (  # noqa: E402
+from config import (
     DEFAULT_END_DATE,
     DEFAULT_KLINE_TERM,
     DEFAULT_SEED,
     DEFAULT_START_DATE,
     DEFAULT_STOCK_COUNT,
 )
-from progress import Progress, step  # noqa: E402
-from synthetic import (  # noqa: E402
+from progress import Progress, step
+from synthetic import (
     build_calendar,
     build_stock_list,
     iter_kline_batches,
@@ -115,6 +115,7 @@ def _seed_tables(dm, *, meta: Dict[str, Any]) -> Dict[str, int]:
     prog.finish()
     counts["sys_data_stock_klines"] = n_kline
     counts["sys_data_stock_st_periods"] = 0  # skipped; empty table is fine
+    counts["sys_data_stock_halt_periods"] = 0  # skipped; empty table is fine
     return counts
 
 

@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Callable, Dict, Optional
+from typing import ClassVar, TYPE_CHECKING, Callable, Dict, Optional
 
 from core.infra.updater.contracts import MigrationScriptFn, RegisteredMigrationScript
 
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 class DataScriptRegistry:
     """数据迁移脚本注册表（方法挂靠本类）。"""
 
-    _REGISTRY: Dict[str, RegisteredMigrationScript] = {}
+    _REGISTRY: ClassVar[Dict[str, RegisteredMigrationScript]] = {}
 
     @staticmethod
     def register(

@@ -1,5 +1,3 @@
-"""申万行业读取。"""
+"""申万行业 DM service 已 prune；业务读走 data_contract ``sw.*`` / ``stock.sw_industry``。"""
 
-from .sw_industry_service import SwIndustryService
-
-__all__ = ["SwIndustryService"]
+__all__: list[str] = []

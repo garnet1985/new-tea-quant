@@ -1,8 +1,13 @@
 import React, { useMemo } from 'react';
 import { Stepper } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { setupStepName } from './setupStepLocale';
 import './setupStepper.scss';
 
+const LOCALE_PREFIX = 'ui.setup.';
+
 function SetupStepper({ definition, completedIds, activeStep }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const completed = useMemo(() => new Set(completedIds), [completedIds]);
   const activeId = activeStep >= 0 && definition[activeStep]
     ? definition[activeStep].id
@@ -16,11 +21,11 @@ function SetupStepper({ definition, completedIds, activeStep }) {
       return {
         id: step.id,
         no: index + 1,
-        label: step.name,
+        label: setupStepName(step, t),
         status,
       };
     }),
-    [activeStep, completed, definition],
+    [activeStep, completed, definition, t],
   );
 
   return (
@@ -32,7 +37,7 @@ function SetupStepper({ definition, completedIds, activeStep }) {
         activeId={activeId}
         items={items}
         showProgress={false}
-        aria-label="安装步骤"
+        aria-label={t('ui.setup.stepper.aria', '安装步骤')}
       />
     </div>
   );

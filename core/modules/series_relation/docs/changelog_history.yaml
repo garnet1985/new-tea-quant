@@ -1,0 +1,20 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.2.0
+  changes:
+  - 移除 strategy_sim 输入/输出字段 strategy（仅 strategy_key；0.x 不保留兼容）
+  - ARCHITECTURE 校正目录与依赖、数据流改 Mermaid
+- version: 0.1.0
+  changes:
+  - Facade：list/find/validate/run；MAX_SERIES=6 为代码常量
+  - userspace：extensions/series_relation/<key>/settings.py → results/
+  - 产物：meta.json / series.json / summary.json / findings.md
+  - CLI：series_relation / srel（sr 已占用）；本波无 BFF/UI
+  - 分析主轴：相关 + 领先滞后 + 幅度系数（原始值 OLS β/α）；弱相关时先后/幅度降可信度
+  - 示例场景：userspace/extensions/series_relation/cn_index_vs_lpr
+  - CLI 跑完打印 report（并落盘 report.txt）：核心相关/先后/幅度结论
+  - series 源 strategy_sim：引用回测 portfolio.equity / price.cum_exit_roi（version 默认 latest；可
+    transform=returns）
+  - 示例：demo_portfolio_vs_hs300（组合权益 vs 沪深300，仅示范）
+  - Facade：save / load_results；BFF `/v1/series-relations/*`

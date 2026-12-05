@@ -1,14 +1,15 @@
 import React from 'react';
 import { MARKET_CHART_GRID_LEFT, MARKET_CHART_GRID_RIGHT } from './theme';
 import { formatMarketChartDateLabel } from './dateFormat';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './financePitCard.scss';
 
 const METRIC_DEFS = [
-  ['ROE', 'roe'],
-  ['EPS', 'eps'],
-  ['毛利率', 'gross_profit_margin'],
-  ['营收同比', 'or_yoy'],
-  ['净利同比', 'netprofit_yoy'],
+  ['ROE', 'roe', null],
+  ['EPS', 'eps', null],
+  ['毛利率', 'gross_profit_margin', 'ui.chart.finance.metric.gross_margin'],
+  ['营收同比', 'or_yoy', 'ui.chart.finance.metric.or_yoy'],
+  ['净利同比', 'netprofit_yoy', 'ui.chart.finance.metric.netprofit_yoy'],
 ];
 
 /**
@@ -20,10 +21,19 @@ export default function FinancePitCard({
   pointerAsOf = '',
   snapshot = null,
 }) {
+  const { t } = useLocaleMessages('ui.chart.');
   if (!visible) return null;
   const snap = snapshot?.snapshot || {};
   const asOfLabel = formatMarketChartDateLabel(pointerAsOf);
   const annLabel = formatMarketChartDateLabel(snapshot?.date);
+  const captionLive = [
+    t('ui.chart.finance.caption_live', '财报快照（PIT）'),
+    asOfLabel ? `as-of ${asOfLabel}` : '',
+    snapshot?.quarter || '',
+    annLabel
+      ? t('ui.chart.finance.ann', '公告 {date}', { date: annLabel })
+      : '',
+  ].filter(Boolean).join(' · ');
   return (
     <div
       className="ntq-finance-pit-card"
@@ -34,16 +44,12 @@ export default function FinancePitCard({
     >
       <p className="ntq-finance-pit-card__caption">
         {live
-          ? [
-            '财报快照（PIT）',
-            asOfLabel ? `as-of ${asOfLabel}` : '',
-            snapshot?.quarter || '',
-            annLabel ? `公告 ${annLabel}` : '',
-          ].filter(Boolean).join(' · ')
-          : '财报快照（悬停 K 线查看 PIT）'}
+          ? captionLive
+          : t('ui.chart.finance.caption_idle', '财报快照（悬停 K 线查看 PIT）')}
       </p>
       <div className="ntq-finance-pit-card__metrics">
-        {METRIC_DEFS.map(([name, key]) => {
+        {METRIC_DEFS.map(([fallbackName, key, localeKey]) => {
+          const name = localeKey ? t(localeKey, fallbackName) : fallbackName;
           const raw = live ? snap?.[key] : null;
           const n = Number(raw);
           const filled = live && raw != null && Number.isFinite(n);
@@ -54,7 +60,7 @@ export default function FinancePitCard({
             filled && n < 0 ? 'is-neg' : '',
           ].filter(Boolean).join(' ');
           return (
-            <div key={name} className="ntq-finance-pit-card__metric">
+            <div key={key} className="ntq-finance-pit-card__metric">
               <span className="ntq-finance-pit-card__metric-name">{name}</span>
               <span className={valueClass}>{text}</span>
             </div>

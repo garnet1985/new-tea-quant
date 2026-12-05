@@ -168,17 +168,17 @@ def test_parse_sdv_requires_strategy() -> None:
 
 
 def test_parse_strategy_version_spec() -> None:
-    from core.modules.cli.user.handlers import UserHandlers
+    from core.modules.strategy import Strategy
 
-    assert UserHandlers.parse_strategy_version_spec("rsi_v1:3") == ("rsi_v1", 3)
-    assert UserHandlers.parse_strategy_version_spec("rsi_v1:v3") == ("rsi_v1", 3)
-    assert UserHandlers.parse_strategy_version_spec("demo/foo:v6") == ("demo/foo", 6)
+    assert Strategy.parse_version_spec("rsi_v1:3") == ("rsi_v1", 3)
+    assert Strategy.parse_version_spec("rsi_v1:v3") == ("rsi_v1", 3)
+    assert Strategy.parse_version_spec("demo/foo:v6") == ("demo/foo", 6)
     with pytest.raises(ValueError, match="策略:版本"):
-        UserHandlers.parse_strategy_version_spec("rsi_v1")
+        Strategy.parse_version_spec("rsi_v1")
     with pytest.raises(ValueError, match="策略:版本"):
-        UserHandlers.parse_strategy_version_spec("rsi_v1:0")
+        Strategy.parse_version_spec("rsi_v1:0")
     with pytest.raises(ValueError, match="策略:版本"):
-        UserHandlers.parse_strategy_version_spec(":3")
+        Strategy.parse_version_spec(":3")
 
 
 def test_is_help_argv() -> None:

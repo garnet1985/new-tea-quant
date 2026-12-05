@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Field from 'ui/input/field';
 import TextField from 'ui/input/textField';
+import NumberField from 'ui/input/numberField';
 import TextArea from 'ui/input/textArea';
 import Checkbox from 'ui/input/checkbox';
 import RadioGroup from 'ui/input/radio';
@@ -128,6 +129,75 @@ function TextFieldShowcase() {
         <SampleRow label='type="password"' block>
           <TextField label="密码" type="password" value="secret" onChange={() => {}} />
         </SampleRow>
+      </SampleDim>
+    </Showcase>
+  );
+}
+
+function NumberFieldShowcase() {
+  const [shares, setShares] = useState(100);
+  const [rate, setRate] = useState(0.15);
+
+  return (
+    <Showcase>
+      <SampleDim title="1. 形态">
+        <SampleRow label="integer + min/step（股数）" block>
+          <NumberField
+            label="股数"
+            tip="整数；清空为 null"
+            value={shares}
+            onChange={setShares}
+            integer
+            min={0}
+            step={100}
+          />
+        </SampleRow>
+        <SampleRow label="小数" block>
+          <NumberField
+            label="费率"
+            value={rate}
+            onChange={setRate}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+        </SampleRow>
+        <SampleRow label="error" block>
+          <NumberField
+            label="数量"
+            value={null}
+            onChange={() => {}}
+            error="必填"
+            placeholder="0"
+          />
+        </SampleRow>
+      </SampleDim>
+
+      <SampleDim title="2. 大小">
+        <SampleRow label="maxWidth={false}" block>
+          <NumberField
+            label="拉满"
+            maxWidth={false}
+            value={shares}
+            onChange={setShares}
+            integer
+          />
+        </SampleRow>
+      </SampleDim>
+
+      <SampleDim title="3. 间距">
+        <SampleNA>由 Field 控制；与 TextField 相同。</SampleNA>
+      </SampleDim>
+
+      <SampleDim title="4. 颜色">
+        <SampleRow label="disabled" block>
+          <NumberField label="可填" value={shares} onChange={setShares} integer />
+          <NumberField label="禁用" value={shares} disabled onChange={() => {}} integer />
+        </SampleRow>
+      </SampleDim>
+
+      <SampleDim title="5. 外观">
+        <SampleNA>与 TextField 同壳（solid / glass / radius）。</SampleNA>
       </SampleDim>
     </Showcase>
   );
@@ -720,6 +790,7 @@ function DateRangeShowcase() {
 const inputShowcases = {
   field: FieldShowcase,
   textField: TextFieldShowcase,
+  numberField: NumberFieldShowcase,
   textArea: TextAreaShowcase,
   checkbox: CheckboxShowcase,
   radio: RadioShowcase,

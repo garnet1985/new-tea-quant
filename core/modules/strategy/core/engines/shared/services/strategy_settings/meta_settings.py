@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict
 
+from core.infra.locale import (
+    resolve_localized,
+)
+
 from .settings_base import SettingsBase
 from .validation_report import ValidationReport
 
@@ -25,24 +29,27 @@ class MetaSettings(SettingsBase):
 
     @property
     def display_name(self) -> str:
-        return str(self.meta.get("display_name") or "").strip()
+        return str(resolve_localized(self.meta.get("display_name") or "")).strip()
 
     @property
     def description(self) -> str:
         desc = self.meta.get("description")
         if desc is None:
             return ""
-        if isinstance(desc, str):
-            return desc.strip()
-        if isinstance(desc, list):
-            parts = [str(item).strip() for item in desc if item and str(item).strip()]
+        resolved = resolve_localized(desc)
+        if isinstance(resolved, str):
+            return resolved.strip()
+        if isinstance(resolved, list):
+            parts = [
+                str(item).strip() for item in resolved if item and str(item).strip()
+            ]
             return "".join(parts)
-        return str(desc).strip()
+        return str(resolved).strip()
 
     @property
     def category(self) -> str:
         """UI 归类标签（选填；空则 FED 归入「未知归类」）。"""
-        return str(self.meta.get("category") or "").strip()
+        return str(resolve_localized(self.meta.get("category") or "")).strip()
 
     @property
     def keywords(self) -> list:
@@ -53,7 +60,7 @@ class MetaSettings(SettingsBase):
         for item in raw:
             if item is None:
                 continue
-            text = str(item).strip()
+            text = str(resolve_localized(item)).strip()
             if text:
                 out.append(text)
         return out

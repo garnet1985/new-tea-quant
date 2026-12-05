@@ -19,14 +19,20 @@ import {
   saveAgentSettings,
 } from '../../../api/agentApi';
 import { persistDockSelectedId } from '../../../containers/assistantChatDock/dockChatStore';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const LOCALE_PREFIX = 'ui.settings.agent.';
 
 export function SettingsAgentPanel() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saveOk, setSaveOk] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [providerOptions, setProviderOptions] = useState([{ id: 'ntq', label: 'NTQ AI' }]);
+  const [providerOptions, setProviderOptions] = useState([
+    { id: 'ntq', label: 'NTQ AI' },
+  ]);
   const [defaultProviderId, setDefaultProviderId] = useState('ntq');
   const [contextPrompt, setContextPrompt] = useState('');
   const [contextPromptMaxChars, setContextPromptMaxChars] = useState(2000);
@@ -57,7 +63,10 @@ export function SettingsAgentPanel() {
     ])
       .then(([settings, providers, membership]) => {
         applySettings(settings);
-        const options = [{ id: 'ntq', label: membership?.configured ? 'NTQ AI（已配置）' : 'NTQ AI' }];
+        const ntqLabel = membership?.configured
+          ? t('ui.settings.agent.ntq_ready', 'NTQ AI（已配置）')
+          : t('ui.settings.agent.ntq_label', 'NTQ AI');
+        const options = [{ id: 'ntq', label: ntqLabel }];
         (Array.isArray(providers) ? providers : []).forEach((item) => {
           if (!item?.providerId || !item.enabled || !item.hasApiKey) return;
           options.push({ id: String(item.providerId), label: String(item.providerId) });
@@ -68,10 +77,10 @@ export function SettingsAgentPanel() {
         }
       })
       .catch((e) => {
-        setLoadError(e?.message || '读取 Agent 设置失败');
+        setLoadError(e?.message || t('ui.settings.agent.load_failed', '读取 Agent 设置失败'));
       })
       .finally(() => setLoading(false));
-  }, [applySettings]);
+  }, [applySettings, t]);
 
   useEffect(() => {
     load();
@@ -85,7 +94,9 @@ export function SettingsAgentPanel() {
       return;
     }
     if (preferences.length >= preferenceMaxRules) {
-      setSaveError(`最多 ${preferenceMaxRules} 条偏好`);
+      setSaveError(
+        t('ui.settings.agent.prefs_max', '最多 {count} 条偏好', { count: preferenceMaxRules }),
+      );
       return;
     }
     setPreferences((prev) => [...prev, text]);
@@ -109,9 +120,9 @@ export function SettingsAgentPanel() {
       });
       applySettings(next);
       persistDockSelectedId(next.defaultProviderId);
-      setSaveOk('已保存 Agent 设置。');
+      setSaveOk(t('ui.settings.agent.saved', '已保存 Agent 设置。'));
     } catch (e) {
-      setSaveError(e?.message || '保存失败');
+      setSaveError(e?.message || t('ui.settings.common.save_failed', '保存失败'));
     } finally {
       setSaving(false);
     }
@@ -123,16 +134,26 @@ export function SettingsAgentPanel() {
     setClearError('');
     try {
       await clearAgentSession();
-      setClearOk('已清空本机会话对话与局部任务状态。跨会话偏好与策略文件未改动。');
+      setClearOk(
+        t(
+          'ui.settings.agent.clear_ok',
+          '已清空本机会话对话与局部任务状态。跨会话偏好与策略文件未改动。',
+        ),
+      );
     } catch (e) {
-      setClearError(e?.message || '清空会话失败');
+      setClearError(e?.message || t('ui.settings.agent.clear_failed', '清空会话失败'));
     } finally {
       setClearBusy(false);
     }
   };
 
   if (loading) {
-    return <Loading variant="inline" message="正在加载 Agent 设置…" />;
+    return (
+      <Loading
+        variant="inline"
+        message={t('ui.settings.agent.loading', '正在加载 Agent 设置…')}
+      />
+    );
   }
 
   const selectValue = providerOptions.some((item) => item.id === defaultProviderId)
@@ -147,10 +168,14 @@ export function SettingsAgentPanel() {
   return (
     <Section className="settings-agent" gap="lg">
       <Section className="settings-agent__channel" gap="md">
-        <Heading level="h3" gap="none">默认 AI 通道</Heading>
+        <Heading level="h3" gap="none">
+          {t('ui.settings.agent.section_channel', '默认 AI 通道')}
+        </Heading>
         <p className="ntq-muted">
-          设定助手默认使用的 AI 通道，以及跨会话偏好与补充说明。通道密钥在「AI 配置」，会员凭证在「会员」。
-          打开聊天框且尚未手动切换时使用本通道；可随时在聊天框里改选。
+          {t(
+            'ui.settings.agent.channel_intro',
+            '设定助手默认使用的 AI 通道，以及跨会话偏好与补充说明。通道密钥在「AI 配置」，会员凭证在「会员」。打开聊天框且尚未手动切换时使用本通道；可随时在聊天框里改选。',
+          )}
         </p>
         {loadError ? <Message status="error">{loadError}</Message> : null}
         {saveError ? <Message status="error">{saveError}</Message> : null}
@@ -158,7 +183,7 @@ export function SettingsAgentPanel() {
         {clearError ? <Message status="error">{clearError}</Message> : null}
         {clearOk ? <Message status="success">{clearOk}</Message> : null}
         <UiSelect
-          label="默认通道"
+          label={t('ui.settings.agent.channel_label', '默认通道')}
           value={selectValue}
           onChange={(e) => setDefaultProviderId(e.target.value)}
           options={selectOptions}
@@ -166,16 +191,20 @@ export function SettingsAgentPanel() {
       </Section>
 
       <Section className="settings-agent__prefs" gap="md">
-        <Heading level="h3" gap="none">跨会话偏好</Heading>
+        <Heading level="h3" gap="none">
+          {t('ui.settings.agent.section_prefs', '跨会话偏好')}
+        </Heading>
         <p className="ntq-muted">
-          每条会长期带入对话（最多
-          {preferenceMaxRules}
-          条，每条
-          {preferenceMaxChars}
-          字）。清空会话不会删这些。
+          {t(
+            'ui.settings.agent.prefs_intro',
+            '每条会长期带入对话（最多 {rules} 条，每条 {chars} 字）。清空会话不会删这些。',
+            { rules: preferenceMaxRules, chars: preferenceMaxChars },
+          )}
         </p>
         {preferences.length === 0 ? (
-          <p className="ntq-muted">还没有偏好。</p>
+          <p className="ntq-muted">
+            {t('ui.settings.agent.prefs_empty', '还没有偏好。')}
+          </p>
         ) : (
           <ul className="settings-agent__pref-list">
             {preferences.map((rule) => (
@@ -185,7 +214,7 @@ export function SettingsAgentPanel() {
                   variant="ghost"
                   onClick={() => handleRemovePreference(rule)}
                 >
-                  删除
+                  {t('ui.settings.agent.pref_delete', '删除')}
                 </Button>
               </li>
             ))}
@@ -193,8 +222,8 @@ export function SettingsAgentPanel() {
         )}
         <div className="settings-agent__pref-add">
           <UiTextField
-            label="新增偏好"
-            placeholder="例如：回答尽量简短"
+            label={t('ui.settings.agent.pref_add_label', '新增偏好')}
+            placeholder={t('ui.settings.agent.pref_add_ph', '例如：回答尽量简短')}
             value={draftRule}
             onChange={(e) => setDraftRule(e.target.value.slice(0, preferenceMaxChars))}
             onKeyDown={(e) => {
@@ -210,36 +239,46 @@ export function SettingsAgentPanel() {
             disabled={!draftRule.trim() || preferences.length >= preferenceMaxRules}
             onClick={handleAddPreference}
           >
-            添加
+            {t('ui.settings.agent.pref_add', '添加')}
           </Button>
         </div>
       </Section>
 
       <Section className="settings-agent__context" gap="md">
-        <Heading level="h3" gap="none">补充说明</Heading>
+        <Heading level="h3" gap="none">
+          {t('ui.settings.agent.section_context', '补充说明')}
+        </Heading>
         <p className="ntq-muted">
-          追加到助理上下文（不会覆盖产品红线）。适合写风格或常用约定，最多
-          {' '}
-          {contextPromptMaxChars}
-          {' '}
-          字。
+          {t(
+            'ui.settings.agent.context_intro',
+            '追加到助理上下文（不会覆盖产品红线）。适合写风格或常用约定，最多 {chars} 字。',
+            { chars: contextPromptMaxChars },
+          )}
         </p>
         <UiTextArea
-          label="补充说明"
+          label={t('ui.settings.agent.context_label', '补充说明')}
           labelPlacement="none"
           rows={4}
           value={contextPrompt}
           onChange={(e) => setContextPrompt(e.target.value.slice(0, contextPromptMaxChars))}
-          placeholder="例如：优先用中文解释；涉及回测先确认区间。"
+          placeholder={t(
+            'ui.settings.agent.context_ph',
+            '例如：优先用中文解释；涉及回测先确认区间。',
+          )}
           hint={`${contextPrompt.length}/${contextPromptMaxChars}`}
-          aria-label="补充说明"
+          aria-label={t('ui.settings.agent.context_label', '补充说明')}
         />
       </Section>
 
       <Section className="settings-agent__session" gap="md">
-        <Heading level="h3" gap="none">会话</Heading>
+        <Heading level="h3" gap="none">
+          {t('ui.settings.agent.section_session', '会话')}
+        </Heading>
         <p className="ntq-muted">
-          清空本机当前会话的对话记录与局部任务状态。不会删除跨会话偏好、策略代码或回测报告。
+          {t(
+            'ui.settings.agent.session_intro',
+            '清空本机当前会话的对话记录与局部任务状态。不会删除跨会话偏好、策略代码或回测报告。',
+          )}
         </p>
         <div className="settings-agent__actions">
           <Button
@@ -247,7 +286,9 @@ export function SettingsAgentPanel() {
             disabled={clearBusy || saving}
             onClick={handleClearSession}
           >
-            {clearBusy ? '清空中…' : '清空本机会话'}
+            {clearBusy
+              ? t('ui.settings.agent.clearing', '清空中…')
+              : t('ui.settings.agent.clear_session', '清空本机会话')}
           </Button>
         </div>
       </Section>
@@ -255,7 +296,9 @@ export function SettingsAgentPanel() {
       <Section className="settings-agent__form-actions" gap="md">
         <div className="settings-agent__actions">
           <Button variant="primary" onClick={handleSave} disabled={saving}>
-            {saving ? '保存中…' : '保存 Agent 设置'}
+            {saving
+              ? t('ui.settings.common.saving', '保存中…')
+              : t('ui.settings.agent.save', '保存 Agent 设置')}
           </Button>
           <Button
             variant="glass"
@@ -264,7 +307,7 @@ export function SettingsAgentPanel() {
             onClick={load}
             disabled={saving || clearBusy}
           >
-            重新读取
+            {t('ui.settings.common.reload', '重新读取')}
           </Button>
         </div>
       </Section>

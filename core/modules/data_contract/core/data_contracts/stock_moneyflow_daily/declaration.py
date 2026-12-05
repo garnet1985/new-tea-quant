@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import Dict, Any
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
-from .loader import StockMoneyflowDailyLoader
+from .contract import StockMoneyflowDailyContract
 
 
 STOCK_MONEYFLOW_DAILY_DECLARATION: Dict[str, Any] = {
@@ -13,9 +15,15 @@ STOCK_MONEYFLOW_DAILY_DECLARATION: Dict[str, Any] = {
         "type": "time_series",
         "scope": "per_entity",
         "list_data_key": SYS_DATA_KEY.STOCK_LIST,
-        "display_name": "个股日频资金流向",
-        "unique_keys": ["id", "date"],
-        "loader": StockMoneyflowDailyLoader,
+        "display_name": loc(
+            zh_hans="个股日频资金流向",
+            en="Stock daily money flow",
+            default="zh_hans",
+        ),
+        "unique_keys": ["date"],
+        "entity_keys": ["id", "stock_id"],
+        "base_time_field": "date",
+        "contract": StockMoneyflowDailyContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

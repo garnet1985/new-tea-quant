@@ -7,8 +7,8 @@ import {
   DividerField,
   FieldCollectionField,
   FieldGroupField,
-  FeesOverrideField,
   InputField,
+  NumberField,
   SectionField,
   SelectField,
   SwitchField,
@@ -63,10 +63,6 @@ function renderNode(node, value, onChange, errors, emitChangeMeta, context) {
     );
   }
 
-  if (node.type === 'feesOverride') {
-    return <FeesOverrideField field={node} value={value} onChange={onChange} errors={errors} emitChangeMeta={emitChangeMeta} />;
-  }
-
   if (node.type === 'switch') {
     return (
       <SwitchField
@@ -109,6 +105,19 @@ function renderNode(node, value, onChange, errors, emitChangeMeta, context) {
   if (node.type === 'select') {
     return (
       <SelectField
+        field={node}
+        value={value}
+        onChange={onChange}
+        errors={errors}
+        emitChangeMeta={emitChangeMeta}
+        context={context}
+      />
+    );
+  }
+
+  if (node.type === 'number') {
+    return (
+      <NumberField
         field={node}
         value={value}
         onChange={onChange}

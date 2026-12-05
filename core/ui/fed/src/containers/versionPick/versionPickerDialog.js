@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Dialog, TextField } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import VersionPickLabel from './versionPickLabel';
 import { versionPickSearchText } from './versionPickMarks';
 import { formatVersionPickTime } from 'service/format/formatDateTime';
 import './style.scss';
 
 export const VERSION_PICKER_PAGE_SIZE = 8;
+
+const LOCALE_PREFIX = 'ui.version_pick.';
 
 function VersionPickerDialog({
   open,
@@ -16,14 +19,18 @@ function VersionPickerDialog({
   onSelect,
   title,
   titleExtra,
-  emptyHint = '暂无可选版本。',
-  noMatchHint = '没有匹配的版本。',
+  emptyHint,
+  noMatchHint,
   allowClear = false,
-  clearLabel = '不对比',
+  clearLabel,
   renderSecondaryAction,
   closeOnSelect = true,
   dialogSx,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const resolvedEmptyHint = emptyHint ?? t('ui.version_pick.empty', '暂无可选版本。');
+  const resolvedNoMatchHint = noMatchHint ?? t('ui.version_pick.no_match', '没有匹配的版本。');
+  const resolvedClearLabel = clearLabel ?? t('ui.version_pick.clear', '不对比');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
@@ -48,8 +55,8 @@ function VersionPickerDialog({
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return pool;
-    return pool.filter((version) => versionPickSearchText(version).toLowerCase().includes(keyword));
-  }, [pool, search]);
+    return pool.filter((version) => versionPickSearchText(version, t).toLowerCase().includes(keyword));
+  }, [pool, search, t]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / VERSION_PICKER_PAGE_SIZE) || 1);
   const currentPage = Math.min(page, totalPages);
@@ -73,6 +80,13 @@ function VersionPickerDialog({
     </div>
   );
 
+  const countLabel = filtered.length !== pool.length
+    ? t('ui.version_pick.count_filtered', '共 {n} 条（已筛选，全部 {total} 条）', {
+      n: filtered.length,
+      total: pool.length,
+    })
+    : t('ui.version_pick.count', '共 {n} 条', { n: filtered.length });
+
   return (
     <Dialog
       open={open}
@@ -81,14 +95,16 @@ function VersionPickerDialog({
       size="sm"
       sx={dialogSx}
       actions={(
-        <Button variant="ghost" onClick={onClose}>关闭</Button>
+        <Button variant="ghost" onClick={onClose}>
+          {t('ui.version_pick.close', '关闭')}
+        </Button>
       )}
     >
       <div className="ntq-version-picker-dialog__body">
         <TextField
           labelPlacement="none"
           maxWidth={false}
-          placeholder="搜索版本 ID、时间或标记"
+          placeholder={t('ui.version_pick.search_ph', '搜索版本 ID、时间或标记')}
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -96,9 +112,7 @@ function VersionPickerDialog({
           }}
         />
         <p className="ntq-version-picker-dialog__meta">
-          {pool.length > 0
-            ? `共 ${filtered.length} 条${filtered.length !== pool.length ? `（已筛选，全部 ${pool.length} 条）` : ''}`
-            : emptyHint}
+          {pool.length > 0 ? countLabel : resolvedEmptyHint}
         </p>
         <ul className="ntq-version-picker-dialog__list">
           {allowClear ? (
@@ -111,7 +125,7 @@ function VersionPickerDialog({
                 ].filter(Boolean).join(' ')}
                 onClick={() => pick('')}
               >
-                <span className="ntq-version-picker-dialog__primary">{clearLabel}</span>
+                <span className="ntq-version-picker-dialog__primary">{resolvedClearLabel}</span>
               </button>
             </li>
           ) : null}
@@ -142,7 +156,7 @@ function VersionPickerDialog({
           )) : null}
           {slice.length === 0 && !(allowClear && pool.length === 0) ? (
             <li className="ntq-version-picker-dialog__empty">
-              <p>{pool.length > 0 ? noMatchHint : emptyHint}</p>
+              <p>{pool.length > 0 ? resolvedNoMatchHint : resolvedEmptyHint}</p>
             </li>
           ) : null}
         </ul>
@@ -153,7 +167,7 @@ function VersionPickerDialog({
               disabled={currentPage <= 1}
               onClick={() => setPage((prev) => Math.max(1, prev - 1))}
             >
-              上一页
+              {t('ui.version_pick.prev', '上一页')}
             </Button>
             <span className="ntq-version-picker-dialog__page-label">
               {currentPage} / {totalPages}
@@ -163,7 +177,7 @@ function VersionPickerDialog({
               disabled={currentPage >= totalPages}
               onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
             >
-              下一页
+              {t('ui.version_pick.next', '下一页')}
             </Button>
           </div>
         ) : null}

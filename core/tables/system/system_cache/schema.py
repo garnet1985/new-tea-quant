@@ -1,7 +1,8 @@
 """
-系统缓存（sys_cache_kv）：key-value，value 存文本。
+sys_cache_kv 表结构定义（Python，变量名 schema）
 
-与 sys_meta_info 区分：本表 value 为 text；meta_info 为 json。二者均有 created_at、last_updated。
+系统缓存：key-value；``text`` 与 ``json`` 两列并存（按写入方选用）。
+与 sys_meta_info 区分：meta_info 偏元数据 JSON。二者均有 created_at、last_updated。
 主键 key nullable=false；其余 nullable=true。
 """
 schema = {
@@ -10,6 +11,10 @@ schema = {
     "kind": "cache",
     "name": "sys_cache_kv",
     "primaryKey": "key",
+    # 旧 lab 库可能无 PK；补 UNIQUE 索引以便 ON CONFLICT
+    "indexes": [
+        {"name": "uk_key", "fields": ["key"], "unique": True},
+    ],
     "fields": [
         {
             "name": "key",

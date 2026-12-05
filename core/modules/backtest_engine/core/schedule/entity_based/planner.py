@@ -24,7 +24,6 @@ from core.modules.backtest_engine.core.schedule.entity_based.probe import (
     WorkerProbe,
     DEFAULT_PROBE_ENTITIES,
 )
-from core.modules.backtest_engine.core.shared.jobs import BacktestJob
 from core.modules.backtest_engine.core.schedule.entity_based.monitor import (
     MonitorPlanSnapshot,
     EntityMonitorConfig,

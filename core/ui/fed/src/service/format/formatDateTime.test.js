@@ -1,4 +1,5 @@
 import {
+  calendarDayKey,
   formatCalendarDate,
   formatDateTime,
   formatVersionPickTime,
@@ -26,6 +27,15 @@ describe('parseDateTime', () => {
     expect(d.getDate()).toBe(2);
   });
 
+  it('parses YYYYMMDDHHMM as local datetime', () => {
+    const d = parseDateTime('202501021500');
+    expect(d.getFullYear()).toBe(2025);
+    expect(d.getMonth()).toBe(0);
+    expect(d.getDate()).toBe(2);
+    expect(d.getHours()).toBe(15);
+    expect(d.getMinutes()).toBe(0);
+  });
+
   it('parses date-only ISO as local calendar date', () => {
     const d = parseDateTime('2024-09-02');
     expect(d.getFullYear()).toBe(2024);
@@ -48,6 +58,20 @@ describe('formatCalendarDate', () => {
     expect(formatCalendarDate('')).toBe('');
     expect(formatCalendarDate('', { empty: '—' })).toBe('—');
     expect(formatCalendarDate('T0')).toBe('T0');
+  });
+
+  it('formats YYYYMMDDHHMM with clock time', () => {
+    expect(formatCalendarDate('202501021500')).toBe('2025-01-02 15:00');
+    expect(formatCalendarDate('2025-01-02 09:30')).toBe('2025-01-02 09:30');
+  });
+});
+
+describe('calendarDayKey', () => {
+  it('floors event stamps to YYYY-MM-DD', () => {
+    expect(calendarDayKey('202501021500')).toBe('2025-01-02');
+    expect(calendarDayKey('2025-01-02 15:00')).toBe('2025-01-02');
+    expect(calendarDayKey('20250102')).toBe('2025-01-02');
+    expect(calendarDayKey('')).toBe('');
   });
 });
 

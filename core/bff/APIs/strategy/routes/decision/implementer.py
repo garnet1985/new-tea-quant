@@ -237,16 +237,22 @@ class StrategyDecisionImplementer:
         ]
         if not lots:
             return []
-        prefer = str(buy_date or "").replace("-", "").strip()
+        prefer = "".join(ch for ch in str(buy_date or "") if ch.isdigit())
         lots.sort(key=lambda item: str(getattr(item, "buy_date", "") or ""))
         lot = lots[0]
         if prefer:
             for item in lots:
-                day = str(getattr(item, "buy_date", "") or "").replace("-", "").strip()
-                if day == prefer:
+                day = "".join(
+                    ch for ch in str(getattr(item, "buy_date", "") or "") if ch.isdigit()
+                )
+                if day == prefer or (
+                    len(day) >= 8 and len(prefer) >= 8 and day[:8] == prefer[:8]
+                ):
                     lot = item
                     break
-        buy_day = str(getattr(lot, "buy_date", "") or "").replace("-", "").strip()
+        buy_day = "".join(
+            ch for ch in str(getattr(lot, "buy_date", "") or "") if ch.isdigit()
+        )
         basis = StrategyDecisionImplementer._qfq_basis_for_buy(
             engine, sid=sid, buy_day=buy_day, candles=candles
         )
@@ -273,13 +279,22 @@ class StrategyDecisionImplementer:
         candles: List[Any],
     ) -> Optional[float]:
         """止盈/止损基准必须与主图前复权同尺度；不用打印价兜底（会偏轴看不见）。"""
-        day = str(buy_day or "").replace("-", "").strip()
+        day = "".join(ch for ch in str(buy_day or "") if ch.isdigit())
         if not day:
             return None
+
+        def _match(stamp: str) -> bool:
+            digits = "".join(ch for ch in str(stamp or "") if ch.isdigit())
+            if not digits:
+                return False
+            if digits == day:
+                return True
+            return digits[:8] == day[:8] and (len(digits) == 8 or len(day) == 8)
+
         for row in candles or []:
             if not isinstance(row, dict):
                 continue
-            if str(row.get("date") or "").replace("-", "").strip() != day:
+            if not _match(str(row.get("date") or "")):
                 continue
             try:
                 close = float(row.get("close"))
@@ -296,17 +311,10 @@ class StrategyDecisionImplementer:
         if not isinstance(bar, dict):
             return None
         try:
-            from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
-                SafeBarValue,
-            )
-
-            close = SafeBarValue.optional_float(bar, "close", use_hfq=False)
-        except Exception:
-            try:
-                close = float(bar.get("close"))
-            except (TypeError, ValueError):
-                close = None
-        if close is None or close <= 0:
+            close = float(bar.get("close"))
+        except (TypeError, ValueError):
+            return None
+        if close <= 0:
             return None
         return float(close)
 
@@ -351,17 +359,58 @@ class StrategyDecisionImplementer:
         stock_ids: Optional[List[str]] = None,
         date: str = "",
     ) -> Dict[str, Any]:
-        """批量查询某日股票状态（DataManager.stock.query_status_by_ids）。"""
-        from core.modules.data_manager import DataManager
+        """批量查询某日股票状态（``stock.st_periods`` + ``stock.list``）。"""
+        from core.modules.data_contract import ContractIssuer
+        from core.modules.data_contract.contracts import DATA_KEY
+        from core.modules.data_manager.contracts import normalize_delist_date
         from core.tables.stock.stock_st_periods.st_period_rules import (
+            merge_status_tags_by_ids,
             normalize_yyyymmdd,
         )
 
         day = normalize_yyyymmdd(date)
         if not day:
-            raise ValueError("date 须为 YYYYMMDD 或 YYYY-MM-DD")
+            raise ValueError("date 须为 YYYYMMDD、YYYY-MM-DD 或 YYYYMMDDHHMM")
         ids = [str(x or "").strip() for x in (stock_ids or []) if str(x or "").strip()]
-        statuses = DataManager().stock.query_status_by_ids(ids, day)
+        periods_by_id: Dict[str, List[Dict[str, Any]]] = {sid: [] for sid in ids}
+        delist_by_id: Dict[str, Any] = {}
+        if ids:
+            st_contract = ContractIssuer.issue(
+                DATA_KEY.STOCK_ST_PERIODS,
+                entity_ids=ids,
+                runtime={"start": day, "end": day},
+                fill_in_data=True,
+            )
+            st_data = st_contract.get_data() if st_contract.is_loaded else None
+            if isinstance(st_data, dict):
+                for sid in ids:
+                    rows = st_data.get(sid) or []
+                    periods_by_id[sid] = (
+                        list(rows) if isinstance(rows, list) else []
+                    )
+
+            list_contract = ContractIssuer.issue(
+                DATA_KEY.STOCK_LIST, fill_in_data=True
+            )
+            list_rows = (
+                list_contract.get_data() if list_contract.is_loaded else None
+            )
+            wanted = set(ids)
+            for row in list_rows or []:
+                if not isinstance(row, dict):
+                    continue
+                sid = str(row.get("id") or "").strip()
+                if sid in wanted:
+                    delist_by_id[sid] = normalize_delist_date(
+                        row.get("delist_date")
+                    )
+
+        statuses = merge_status_tags_by_ids(
+            ids,
+            day,
+            periods_by_id=periods_by_id,
+            delist_date_by_id=delist_by_id,
+        )
         return {
             "date": day,
             "statuses": {
@@ -383,12 +432,6 @@ class StrategyDecisionImplementer:
         from core.bff.APIs.strategy.helpers.portfolio_event_timeline import (
             attach_portfolio_event_timeline,
         )
-        from core.modules.strategy.core.engines.portfolio.report_manager.overall_report import (
-            OverallReport,
-        )
-        from core.modules.strategy.core.services.artifacts.consts import (
-            OVERALL_REPORT_FILE,
-        )
 
         dm_id = str(session_id or "").strip()
         if not dm_id:
@@ -401,14 +444,17 @@ class StrategyDecisionImplementer:
         if not engine.is_completed:
             raise ValueError("本次模拟回测尚未走完，没有报告")
         session_dir = Path(engine.store.session_dir(engine.dm_id))
-        if not (session_dir / OVERALL_REPORT_FILE).is_file():
+        slot = Strategy.load_overall_report_ui("portfolio", session_dir)
+        if slot is None:
             engine.finalize()
-        slot = OverallReport.load(session_dir).to_ui_dict()
+            slot = Strategy.load_overall_report_ui("portfolio", session_dir)
+        if not isinstance(slot, dict):
+            slot = {}
         slot = attach_portfolio_event_timeline(slot, [session_dir])
         return {
             "dm_id": str(engine.dm_id or ""),
             "version_id": str(engine.version_id or ""),
-            "report": slot if isinstance(slot, dict) else {},
+            "report": slot,
         }
 
 

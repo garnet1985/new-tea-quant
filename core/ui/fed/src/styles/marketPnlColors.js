@@ -1,7 +1,7 @@
 /**
- * 盈亏色随 market_profile.ui.pnl_polarity：
- * - cn：红赚绿亏（A 股习惯）
- * - intl：绿赚红亏
+ * 盈亏色随 pnl_color_rule：
+ * - red_up：红赚绿亏（A 股习惯）
+ * - green_up：绿赚红亏
  */
 
 const RED = '#FF4D67';
@@ -12,24 +12,14 @@ const BUY = '#00E5FF';
 const SELL = '#FF9100';
 const NEUTRAL = '#90A4AE';
 
-/** 已知 profile → polarity；与 market_profile.settings.ui 对齐。 */
-const PROFILE_POLARITY = {
-  china_a_stock: 'cn',
-  hong_kong: 'intl',
-  us_stock: 'intl',
-  forex: 'intl',
-  crypto: 'intl',
-  commodity_future: 'intl',
-};
-
-function buildPalette(polarity) {
-  const isCn = polarity !== 'intl';
-  const profit = isCn ? RED : GREEN;
-  const loss = isCn ? GREEN : RED;
-  const profitMuted = isCn ? RED_MUTED : GREEN_MUTED;
-  const lossMuted = isCn ? GREEN_MUTED : RED_MUTED;
+function buildPalette(rule) {
+  const isRedUp = rule !== 'green_up';
+  const profit = isRedUp ? RED : GREEN;
+  const loss = isRedUp ? GREEN : RED;
+  const profitMuted = isRedUp ? RED_MUTED : GREEN_MUTED;
+  const lossMuted = isRedUp ? GREEN_MUTED : RED_MUTED;
   return {
-    polarity: isCn ? 'cn' : 'intl',
+    pnl_color_rule: isRedUp ? 'red_up' : 'green_up',
     profit,
     loss,
     profitMuted,
@@ -39,28 +29,28 @@ function buildPalette(polarity) {
     neutral: NEUTRAL,
     candleUp: profit,
     candleDown: loss,
-    /** RGB 阴影片段，给 pin 用 */
     shadow: {
       buy: '0, 229, 255',
-      profit: isCn ? '255, 77, 103' : '0, 217, 165',
-      loss: isCn ? '0, 217, 165' : '255, 77, 103',
-      profitMuted: isCn ? '255, 138, 101' : '102, 187, 106',
-      lossMuted: isCn ? '102, 187, 106' : '255, 138, 101',
+      profit: isRedUp ? '255, 77, 103' : '0, 217, 165',
+      loss: isRedUp ? '0, 217, 165' : '255, 77, 103',
+      profitMuted: isRedUp ? '255, 138, 101' : '102, 187, 106',
+      lossMuted: isRedUp ? '102, 187, 106' : '255, 138, 101',
       sell: '255, 145, 0',
       neutral: '144, 164, 174',
     },
   };
 }
 
-export function resolvePnlPolarity(marketProfileOrPolarity) {
-  const raw = String(marketProfileOrPolarity || '').trim().toLowerCase();
-  if (raw === 'cn' || raw === 'intl') return raw;
-  if (PROFILE_POLARITY[raw]) return PROFILE_POLARITY[raw];
-  return 'cn';
+/**
+ * @param {string} ruleOrPolarity pnl_color_rule（red_up / green_up）
+ */
+export function resolvePnlPolarity(ruleOrPolarity) {
+  const raw = String(ruleOrPolarity || '').trim().toLowerCase();
+  return raw === 'green_up' ? 'green_up' : 'red_up';
 }
 
-export function resolveMarketPnlPalette(marketProfileOrPolarity) {
-  return buildPalette(resolvePnlPolarity(marketProfileOrPolarity));
+export function resolveMarketPnlPalette(ruleOrPolarity) {
+  return buildPalette(resolvePnlPolarity(ruleOrPolarity));
 }
 
-export const DEFAULT_MARKET_PNL_PALETTE = buildPalette('cn');
+export const DEFAULT_MARKET_PNL_PALETTE = buildPalette('red_up');

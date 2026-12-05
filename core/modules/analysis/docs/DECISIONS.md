@@ -1,8 +1,8 @@
 # Analysis — 设计与决策
 
-**模块：** `modules.analysis` · **版本：** `0.1.0`
+**模块：** `modules.analysis` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录本模块的设计目标、方案思路与拍板决策；三个仍未决的设计点保留为待决，不写成假结论。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -25,7 +25,7 @@
 
 | 方案 | 做法摘要 | 优点 | 缺点 |
 |------|----------|------|------|
-| A：独立 `modules.analysis` | 只读产物，门面独立 | 边界清；strategy 不再膨胀 | 多一个模块的文档/契约成本 |
+| A：独立 `modules.analysis` | 无 I/O 数学工具箱，门面独立 | 边界清；strategy 不再膨胀 | 多一个模块的文档/契约成本 |
 | B：放进 strategy | 在 strategy 里做归因入口 | 路径短 | 职责轴错；以后难抽 |
 
 已拍板，见下文 DEC-01。
@@ -99,9 +99,9 @@ strategy 的 outputs 按 enumerate / price_factor / portfolio 分家，解释层
 
 ## DEC-04：设计点 4：如何归因（待决）
 
-- **采用：** 待决
+- **采用：** 待决（产品叙事）
 - **理由：** 方法取决于 inputs 怎么定义；先定对象再定算法
-- **影响：** Facade 暂无 `attribute` / `compare` 方法，避免先锁 API
+- **影响：** Facade **不**提供业务级 `attribute()`；已提供可复用原语 `Analysis.Classical.*` / `Analysis.ML.*`（含 `compare_run_summaries`），由 strategy analyzer 编排
 
 ---
 
@@ -109,6 +109,14 @@ strategy 的 outputs 按 enumerate / price_factor / portfolio 分家，解释层
 
 - **采用：** 待决
 - **理由：** 取决于第一期要回答哪一句话；不要因为模拟分三层就默认分析也分三层
+
+---
+
+## DEC-06：去掉未接线的 reserved API 与过期 TODO
+
+- **采用：** 删除 `ml_appendix_skip`；去掉 Facade 上未文档的 `ColumnProfiler` 类暴露；模块根 `TODO.md` 迁入全局 backlog
+- **理由：** 0.x 不留无调用方垫片；API 以 `API.md` 为准
+- **影响：** 版本仍为 `0.1.1`（本分支已 bump）
 
 ---
 

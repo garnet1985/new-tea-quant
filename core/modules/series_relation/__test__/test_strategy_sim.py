@@ -14,12 +14,11 @@ from core.modules.series_relation.core.pipeline.load_strategy_sim import (
 from core.modules.series_relation.core.pipeline.runner import run_relation
 from core.modules.series_relation.core.pipeline.transform import apply_transform
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
-from core.modules.strategy.core.services.artifacts.consts import (
-    EQUITY_CURVE_FILE,
-    PRICE_INVESTMENTS_SUFFIX,
-)
 
 pytestmark = pytest.mark.force_run
+
+_EQUITY_CURVE_FILE = "equity_curve.json"
+_PRICE_INVESTMENTS_SUFFIX = "_investments.csv"
 
 
 def _lookup(key: str):
@@ -53,13 +52,13 @@ def test_validate_strategy_sim_defaults_version_and_transform() -> None:
     sim = settings["series"][0]
     assert sim["source"] == "strategy_sim"
     assert sim["strategy_key"] == "my_strategy_key"
-    assert sim["strategy"] == "my_strategy_key"
+    assert "strategy" not in sim
     assert sim["version"] == "latest"
     assert sim["transform"] == "returns"
     assert settings["series"][1]["transform"] == "none"
 
 
-def test_validate_strategy_alias_still_works() -> None:
+def test_reject_strategy_sim_without_strategy_key() -> None:
     raw = {
         "meta": {"key": "demo"},
         "series": [
@@ -71,10 +70,8 @@ def test_validate_strategy_alias_still_works() -> None:
             }
         ],
     }
-    settings, errors = validate_settings(raw, declaration_lookup=_lookup)
-    assert errors == []
-    assert settings is not None
-    assert settings["series"][0]["strategy_key"] == "path/like/id"
+    _, errors = validate_settings(raw, declaration_lookup=_lookup)
+    assert any("strategy_key" in e for e in errors)
 
 
 def test_reject_portfolio_equity_with_entity_id() -> None:
@@ -113,7 +110,7 @@ def test_load_portfolio_equity_and_price_cum(tmp_path: Path) -> None:
     (strategy_folder / "results" / "simulations" / "meta.json").write_text(
         json.dumps({"next_version_id": 4}), encoding="utf-8"
     )
-    (port_dir / EQUITY_CURVE_FILE).write_text(
+    (port_dir / _EQUITY_CURVE_FILE).write_text(
         json.dumps(
             [
                 {"date": "20240102", "equity": 100.0},
@@ -123,7 +120,7 @@ def test_load_portfolio_equity_and_price_cum(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    inv = price_dir / "entities" / f"600199.SH{PRICE_INVESTMENTS_SUFFIX}"
+    inv = price_dir / "entities" / f"600199.SH{_PRICE_INVESTMENTS_SUFFIX}"
     inv.write_text(
         "opportunity_id,enter_date,enter_price,enter_price_hfq,exit_date,"
         "exit_price,exit_price_hfq,roi,holding_days,holding_trading_days,"
@@ -151,7 +148,7 @@ def test_load_portfolio_equity_and_price_cum(tmp_path: Path) -> None:
 
     roi_pts, _ = load_strategy_sim_points(
         {
-            "strategy": "demo/x",
+            "strategy_key": "demo/x",
             "version": "3",
             "layer": "price",
             "metric": "cum_exit_roi",
@@ -172,7 +169,7 @@ def test_load_missing_layer_hard_fails(tmp_path: Path) -> None:
     with pytest.raises(StrategySimLoadError):
         load_strategy_sim_points(
             {
-                "strategy": "demo/x",
+                "strategy_key": "demo/x",
                 "version": "latest",
                 "layer": "portfolio",
                 "metric": "equity",

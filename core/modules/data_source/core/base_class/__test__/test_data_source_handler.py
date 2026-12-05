@@ -1,7 +1,6 @@
 """
 BaseHandler 单元测试（当前 API：data_source_key, schema dict, config, providers）
 """
-from unittest.mock import MagicMock, Mock
 
 
 class TestBaseHandler:

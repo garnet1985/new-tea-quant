@@ -1,8 +1,8 @@
 # Export / Import（`infra.export_import`）
 
-**模块：** `infra.export_import` · **版本：** `0.2.0`
+**模块：** `infra.export_import` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 ## 简介
 

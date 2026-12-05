@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, Dialog, Icon, TextArea } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { formatMoney } from './decisionFormat';
 import {
   cashFromShares,
@@ -9,8 +10,10 @@ import {
 } from './decisionPlayHelpers';
 
 export const NOTE_MAX = 2000;
+const LOCALE_PREFIX = 'ui.decision.';
 
 export function SuggestedSharesCell({ suggestedCash, suggestedShares, basis, held }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   if (held) return '—';
   const hasCash = suggestedCash != null && suggestedCash > 0;
   const hasShares = suggestedShares != null && suggestedShares > 0;
@@ -25,9 +28,15 @@ export function SuggestedSharesCell({ suggestedCash, suggestedShares, basis, hel
   }
   return (
     <span className="decision-suggest-cell">
-      {`${Number(suggestedShares).toLocaleString()} 股`}
+      {t('ui.decision.invest.shares_unit', '{n} 股', {
+        n: Number(suggestedShares).toLocaleString(),
+      })}
       {hasCash ? (
-        <span className="decision-suggest-shares">约 {Number(suggestedCash).toLocaleString()} 元</span>
+        <span className="decision-suggest-shares">
+          {t('ui.decision.invest.about_cash', '约 {n} 元', {
+            n: Number(suggestedCash).toLocaleString(),
+          })}
+        </span>
       ) : null}
       {basisEl}
     </span>
@@ -43,6 +52,7 @@ export function ShareCapsule({
   onDraftChange,
   onStep,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const jump = shareStepJump(lotStep);
   const stopRow = (event) => event.stopPropagation();
   return (
@@ -51,7 +61,7 @@ export function ShareCapsule({
         type="button"
         className="decision-capsule-btn"
         disabled={disabled}
-        aria-label={`减少 ${jump} 股`}
+        aria-label={t('ui.decision.invest.dec_aria', '减少 {n} 股', { n: jump })}
         onClick={(event) => {
           event.stopPropagation();
           onStep(-1);
@@ -69,8 +79,10 @@ export function ShareCapsule({
         inputMode="numeric"
         disabled={disabled}
         value={draft}
-        placeholder="股数"
-        aria-label={`投资股数 ${ticker || ''}`}
+        placeholder={t('ui.decision.invest.shares_ph', '股数')}
+        aria-label={t('ui.decision.invest.shares_aria', '投资股数 {ticker}', {
+          ticker: ticker || '',
+        })}
         onClick={stopRow}
         onMouseDown={stopRow}
         onChange={(event) => onDraftChange(event.target.value)}
@@ -89,7 +101,7 @@ export function ShareCapsule({
         type="button"
         className="decision-capsule-btn"
         disabled={disabled}
-        aria-label={`增加 ${jump} 股`}
+        aria-label={t('ui.decision.invest.inc_aria', '增加 {n} 股', { n: jump })}
         onClick={(event) => {
           event.stopPropagation();
           onStep(1);
@@ -106,6 +118,7 @@ export function ShareCapsule({
 }
 
 export function InvestOpenCell({ disabled, shares, note, onOpen }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const n = Number(shares) || 0;
   const noteText = String(note || '').trim();
   return (
@@ -119,13 +132,17 @@ export function InvestOpenCell({ disabled, shares, note, onOpen }) {
           onOpen();
         }}
       >
-        {n > 0 ? `已投 ${n.toLocaleString()} 股` : '投资'}
+        {n > 0
+          ? t('ui.decision.invest.invested', '已投 {n} 股', {
+            n: n.toLocaleString(),
+          })
+          : t('ui.decision.invest.open', '投资')}
       </Button>
       {n > 0 && noteText ? (
         <span
           className="decision-invest-note-icon"
           title={noteText}
-          aria-label="买入笔记"
+          aria-label={t('ui.decision.invest.note_aria', '买入笔记')}
           onClick={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.stopPropagation()}
         >
@@ -151,6 +168,7 @@ export function InvestDialog({
   onCancel,
   onConfirm,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const { lotStep } = lotRule(row || {});
   const parsed = Number(shares);
   const notional = Number.isFinite(parsed) && parsed > 0
@@ -161,21 +179,26 @@ export function InvestDialog({
     ? Number(row.suggestedCash)
     : null;
   const picked = Number(row?.pickedShares || 0) > 0;
+  const namePart = row
+    ? t('ui.decision.invest.title_name', ' {label}', {
+      label: opportunityStockLabel(row),
+    })
+    : '';
   return (
     <Dialog
       open={open}
       onClose={submitting ? undefined : onCancel}
-      title={`投资${row ? ` ${opportunityStockLabel(row)}` : ''}`}
+      title={t('ui.decision.invest.title', '投资{name}', { name: namePart })}
       size="sm"
       actions={(
         <>
           {picked ? (
             <Button variant="glass" onClick={onClear} disabled={submitting}>
-              取消本次投资
+              {t('ui.decision.invest.clear', '取消本次投资')}
             </Button>
           ) : null}
           <Button variant="primary" onClick={onConfirm} disabled={submitting}>
-            确认
+            {t('ui.decision.invest.confirm', '确认')}
           </Button>
         </>
       )}
@@ -183,17 +206,27 @@ export function InvestDialog({
       {row ? (
         <div className="ntq-decision-stack ntq-decision-stack--gap-lg">
           <span className="ntq-muted">
-            成交价 {formatMoney(row.price)}
-            {notional ? ` · 约 ${notional}` : ''}
+            {t('ui.decision.invest.price_line', '成交价 {price}', {
+              price: formatMoney(row.price),
+            })}
+            {notional
+              ? t('ui.decision.invest.price_about', ' · 约 {notional}', { notional })
+              : ''}
           </span>
           {hasSuggested ? (
             <div>
               <span className="ntq-decision-subtitle ntq-decision-strong">
-                推荐买入
+                {t('ui.decision.invest.suggest', '推荐买入')}
               </span>
               <Button variant="glass" onClick={onApplySuggested} disabled={submitting}>
-                {`${Number(row.suggestedShares).toLocaleString()} 股`}
-                {suggestedCash != null ? `（约 ${Number(suggestedCash).toLocaleString()} 元）` : ''}
+                {t('ui.decision.invest.suggest_btn', '{shares} 股', {
+                  shares: Number(row.suggestedShares).toLocaleString(),
+                })}
+                {suggestedCash != null
+                  ? t('ui.decision.invest.suggest_cash', '（约 {cash} 元）', {
+                    cash: Number(suggestedCash).toLocaleString(),
+                  })
+                  : ''}
               </Button>
               {row.suggestedBasis ? (
                 <div className="ntq-caption ntq-muted">
@@ -202,11 +235,13 @@ export function InvestDialog({
               ) : null}
             </div>
           ) : (
-            <span className="ntq-muted">暂无推荐买入</span>
+            <span className="ntq-muted">
+              {t('ui.decision.invest.no_suggest', '暂无推荐买入')}
+            </span>
           )}
           <div>
             <span className="ntq-decision-subtitle ntq-decision-strong">
-              股数
+              {t('ui.decision.invest.shares_label', '股数')}
             </span>
             <ShareCapsule
               disabled={submitting}
@@ -223,7 +258,21 @@ export function InvestDialog({
               </div>
             ) : null}
           </div>
-          <TextArea label="买入笔记（可选）" placeholder="为什么买、仓位想法、风险…" value={note} onChange={(event) => onNoteChange(event.target.value)} fullWidth disabled={submitting} inputProps={{ maxLength: NOTE_MAX }} maxWidth={false} hint={`${String(note || '').length}/${NOTE_MAX}`} rows={3} />
+          <TextArea
+            label={t('ui.decision.invest.note_label', '买入笔记（可选）')}
+            placeholder={t(
+              'ui.decision.invest.note_ph',
+              '为什么买、仓位想法、风险…',
+            )}
+            value={note}
+            onChange={(event) => onNoteChange(event.target.value)}
+            fullWidth
+            disabled={submitting}
+            inputProps={{ maxLength: NOTE_MAX }}
+            maxWidth={false}
+            hint={`${String(note || '').length}/${NOTE_MAX}`}
+            rows={3}
+          />
         </div>
       ) : null}
     </Dialog>

@@ -3,19 +3,16 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from core.infra.project_context import ProjectContext
-from core.modules.series_relation.core.constants import MAX_SERIES
+from core.modules.series_relation.const import MAX_SERIES
 from core.modules.series_relation.core.discovery.discovered import DiscoveredRelation
 from core.modules.series_relation.core.discovery.discovery_service import DiscoveryService
 from core.modules.series_relation.core.persist.settings_io import write_settings_py
 from core.modules.series_relation.core.pipeline.runner import run_relation
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
-
-_SAFE_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./-]*$")
 
 
 class SeriesRelation:
@@ -59,8 +56,12 @@ class SeriesRelation:
 
         ``meta.key`` 强制与路径 key 一致；目录不存在则创建。
         """
+        from core.modules.series_relation.core.user_relations import UserSeriesRelationOps
+
         key = str(key_or_id or "").strip().strip("/")
-        if not key or not _SAFE_KEY.match(key) or ".." in key:
+        if not key or ".." in key.split("/") or not UserSeriesRelationOps.is_valid_folder_key(
+            key
+        ):
             return {
                 "success": False,
                 "error": f"非法 key: {key_or_id!r}",
@@ -168,7 +169,7 @@ class SeriesRelation:
                 issuer = ContractIssuer()
                 issuer.discover(user_space_path=PC.path.get_data_contract_root())
                 if not issuer.is_available(data_key):
-                    pass
+                    return None
                 try:
                     return issuer.get_declaration(data_key)
                 except Exception:

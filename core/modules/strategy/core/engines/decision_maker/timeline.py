@@ -1,8 +1,9 @@
-"""决策者时间线：枚举事件按日索引 + as-of 胜率。
+"""决策者时间线：枚举事件按事件戳索引 + as-of 胜率。
 
 本文件:
-- DecisionTimeline: buy/sell 按日、机会展示投影、截止 D 的策略胜率
-  边界: 引擎可用完整 EnumResult 排程；展示字段不含本笔未来
+- DecisionTimeline: buy/sell 按事件戳、机会展示投影、截止 as-of 的策略胜率
+  边界: 引擎可用完整 EnumResult 排程；展示字段不含本笔未来；
+  事件轴跟 version 的 ``bar_interval``（日=8 位，亚日=12 位），不锁死 ≥1 日
 """
 
 from __future__ import annotations
@@ -25,18 +26,20 @@ def lot_key(entity_id: str, investment_id: str) -> str:
     return f"{str(entity_id or '').strip()}\t{str(investment_id or '').strip()}"
 
 
-def _as_ymd(raw: Any) -> str:
-    """统一成 YYYYMMDD，避免 ``2023-05-04`` 与 ``20230504`` 字符串比较失真。"""
+def _event_stamp(raw: Any) -> str:
+    """事件时钟键：保留 8 位日或 12 位 ``YYYYMMDDHHMM``（不截成日）。"""
     text = str(raw or "").strip()
     if not text:
         return ""
     normalized = Utils.date.normalize_str(text)
-    if normalized:
-        digits = "".join(ch for ch in str(normalized) if ch.isdigit())
-        if len(digits) >= 8:
-            return digits[:8]
-    digits = "".join(ch for ch in text if ch.isdigit())
-    return digits[:8] if len(digits) >= 8 else ""
+    digits = "".join(
+        ch for ch in str(normalized or text) if ch.isdigit()
+    )
+    if len(digits) >= 12:
+        return digits[:12]
+    if len(digits) >= 8:
+        return digits[:8]
+    return ""
 
 
 _STATUS_LABELS = {"st": "ST", "star_st": "*ST", "delisted": "退"}
@@ -234,11 +237,11 @@ class DecisionTimeline:
         return [item for item in self.dates if item > cur]
 
     def asof_stats(self, as_of: str, *, entity_id: str = "") -> AsOfStats:
-        """该标的（或全策略）在 D 之前已完成进场的枚举：``exit_date < D``。
+        """该标的（或全策略）在 as-of 之前已完成进场的枚举：``exit_stamp < as_of``。
 
-        未卖完（持仓未归零）不计胜率 / ROI。
+        未卖完（持仓未归零）不计胜率 / ROI。比较用完整事件戳（可为亚日 12 位）。
         """
-        cutoff = _as_ymd(as_of)
+        cutoff = _event_stamp(as_of)
         eid = str(entity_id or "").strip()
         rois: List[float] = []
         wins = 0
@@ -249,10 +252,10 @@ class DecisionTimeline:
             lifecycle = str(getattr(row, "lifecycle", "") or "").strip().lower()
             if lifecycle in {"open", "pending_to_enter", "pending_to_exit"}:
                 continue
-            if not _as_ymd(getattr(row, "entry_date", "")):
+            if not _event_stamp(getattr(row, "entry_date", "")):
                 continue
-            exit_date = _as_ymd(getattr(row, "exit_date", ""))
-            if not cutoff or not exit_date or not (exit_date < cutoff):
+            exit_stamp = _event_stamp(getattr(row, "exit_date", ""))
+            if not cutoff or not exit_stamp or not (exit_stamp < cutoff):
                 continue
             roi = float(getattr(row, "weighted_roi", 0.0) or 0.0)
             rois.append(roi)

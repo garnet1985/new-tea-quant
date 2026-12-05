@@ -3,7 +3,7 @@ Numeric Field Types - 数值字段类型
 
 包含 INT, BIGINT, SMALLINT, FLOAT, DOUBLE, DECIMAL 等数值类型。
 """
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 from .base import Field
 
 
@@ -89,10 +89,10 @@ class DecimalField(Field):
     def __init__(
         self,
         name: str,
-        length: Optional[str] = None,
+        length: str | None = None,
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         nullable: bool = True,
     ):
         self.length = length  # 可以是 "10,2" 或 "10"

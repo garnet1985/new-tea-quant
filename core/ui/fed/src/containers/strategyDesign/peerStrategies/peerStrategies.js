@@ -6,16 +6,24 @@ import {
   getStrategyDesignPath,
   getStrategyDisplayLabel,
 } from '../../../api/strategyApi';
-import { getStrategyListPath, listPeerStrategies } from 'containers/strategyCategory';
+import {
+  formatStrategyCategoryLabel,
+  getStrategyListPath,
+  listPeerStrategies,
+} from 'containers/strategyCategory';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { buildStrategyDesignNavState } from '../strategyDesignSessionState';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
 import {
-  STRATEGY_DESIGN_SETTINGS_PEERS_TITLE,
-  STRATEGY_DESIGN_SETTINGS_PEERS_TOOLTIP,
+  settingsPeersTitle,
+  settingsPeersTooltip,
 } from '../constants/strategyDesignSettingsLayout';
 import './style.scss';
 
+const LOCALE_PREFIX = 'ui.strategy.';
+
 function StrategyDesignPeerStrategies() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const wb = useStrategyDesignWorkbenchContext();
   const [rows, setRows] = useState([]);
   const [ready, setReady] = useState(false);
@@ -54,8 +62,8 @@ function StrategyDesignPeerStrategies() {
   return (
     <Accordion
       className="ntq-design-peer-strategies"
-      title={STRATEGY_DESIGN_SETTINGS_PEERS_TITLE}
-      tooltip={STRATEGY_DESIGN_SETTINGS_PEERS_TOOLTIP}
+      title={settingsPeersTitle(t)}
+      tooltip={settingsPeersTooltip(t)}
       shine
       defaultExpanded={false}
     >
@@ -72,7 +80,9 @@ function StrategyDesignPeerStrategies() {
             >
               <span className="ntq-design-peer-strategies__name">{label}</span>
               {row.is_enabled ? null : (
-                <span className="ntq-muted ntq-design-peer-strategies__badge">未启用</span>
+                <span className="ntq-muted ntq-design-peer-strategies__badge">
+                  {t('ui.strategy.settings.peer_disabled', '未启用')}
+                </span>
               )}
             </RouterLink>
           );
@@ -82,7 +92,11 @@ function StrategyDesignPeerStrategies() {
             to={moreTo}
             className="ntq-link ntq-design-peer-strategies__more"
           >
-            更多{listed.categoryLabel ? ` · ${listed.categoryLabel}` : ''}
+            {listed.categoryLabel
+              ? t('ui.strategy.settings.peers_more_cat', '更多 · {category}', {
+                category: formatStrategyCategoryLabel(listed.categoryLabel, t),
+              })
+              : t('ui.strategy.settings.peers_more', '更多')}
           </RouterLink>
         ) : null}
       </div>

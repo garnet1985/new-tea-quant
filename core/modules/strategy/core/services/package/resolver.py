@@ -6,7 +6,7 @@ from typing import Dict, List, Set
 
 from core.infra.export_import import ExportImport
 from core.infra.project_context import ProjectContext
-from core.modules.data_contract.contracts import SYS_DATA_KEY
+from core.modules.data_contract.contracts import DATA_KEY
 
 from .paths import (
     strategy_artifact_spec,
@@ -15,7 +15,7 @@ from .paths import (
 from .settings_loader import load_settings_dict_from_folder
 
 
-def resolve_strategy_bundle_specs(strategy_name: str) -> List[ExportImport.types.ArtifactSpec]:
+def resolve_strategy_bundle_specs(strategy_key: str) -> List[ExportImport.types.ArtifactSpec]:
     """
     Collect exportable artifacts for a strategy share bundle.
 
@@ -24,9 +24,9 @@ def resolve_strategy_bundle_specs(strategy_name: str) -> List[ExportImport.types
 
     PostProcess 为全局 ``is_enabled`` 配置，不随策略包导出。
     """
-    name = str(strategy_name or "").strip()
+    name = str(strategy_key or "").strip()
     if not name:
-        raise ValueError("strategy_name is required")
+        raise ValueError("strategy_key is required")
 
     strategy_dir = ProjectContext.path.get_strategy_directory(name)
     if not strategy_dir.is_dir():
@@ -58,12 +58,11 @@ def _tag_dependencies(settings: Dict) -> List[str]:
 
     names: List[str] = []
     seen: Set[str] = set()
-    tag_key = str(SYS_DATA_KEY.TAG.value if hasattr(SYS_DATA_KEY.TAG, "value") else SYS_DATA_KEY.TAG)
     for item in required:
         if not isinstance(item, dict):
             continue
         data_key = str(item.get("data_key") or "").strip()
-        if data_key not in (tag_key, "tag"):
+        if data_key != DATA_KEY.TAG:
             continue
         params = item.get("params") if isinstance(item.get("params"), dict) else {}
         scenario = ""

@@ -85,7 +85,7 @@ def _investment() -> Investment:
         trigger_price=10.0,
         trigger_price_raw=10.1,
         trigger_price_hfq=10.2,
-        market_profile="china_a_stock",
+        market_id="china_a_stock",
         meta=OpportunityMeta(opportunity_id="7"),
         signal_snapshot={"rsi": 31.0},
         metadata={Opportunity.STATUS_AT_TRIGGER_KEY: ["st"]},

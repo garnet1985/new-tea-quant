@@ -3,14 +3,17 @@ import { Tag } from 'ui';
 import { isHttpStatusError } from 'service/request';
 import { resolveMarketPnlPalette } from 'styles/marketPnlColors';
 import {
+  applyT,
   formatMoney,
   formatSignedMoney,
   mapStockStatusTags,
   statusChipClassName,
 } from './decisionFormat';
 
-/** 决策者默认按 A 股习惯：涨红跌绿（可用 market profile polarity 覆盖）。 */
-const DECISION_PNL_PALETTE = resolveMarketPnlPalette('cn');
+export { applyT };
+
+/** 决策者默认红涨绿跌；有 market pnl_color_rule 时再覆盖。 */
+const DECISION_PNL_PALETTE = resolveMarketPnlPalette('red_up');
 
 export function prefersReducedMotion() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -26,8 +29,10 @@ export function resolveLiveStatus(ticker, liveById, loading) {
   return { tags: [], loading: Boolean(loading) };
 }
 
-export function formatDrawdown(value) {
-  if (value == null || !Number.isFinite(Number(value))) return '至今无回撤';
+export function formatDrawdown(value, t) {
+  if (value == null || !Number.isFinite(Number(value))) {
+    return applyT(t, 'ui.decision.helper.no_drawdown', '至今无回撤');
+  }
   return `${(Number(value) * 100).toFixed(1)}%`;
 }
 
@@ -89,15 +94,22 @@ export function formatMarketValueWithPnl(marketValue, unrealized) {
   );
 }
 
-export function StockStatusChips({ tags, loading = false }) {
+export function StockStatusChips({ tags, loading = false, statusLoadingTitle, t }) {
   if (loading) {
     return (
-      <span className="decision-status-chips is-loading" aria-busy="true" title="状态确认中">
+      <span
+        className="decision-status-chips is-loading"
+        aria-busy="true"
+        title={
+          statusLoadingTitle
+          || applyT(t, 'ui.decision.helper.status_loading', '状态确认中')
+        }
+      >
         <span className="decision-status-chip-skeleton" />
       </span>
     );
   }
-  const items = mapStockStatusTags(tags);
+  const items = mapStockStatusTags(tags, t);
   if (!items.length) return null;
   return (
     <span className="decision-status-chips">
@@ -122,24 +134,15 @@ export function opportunityStockLabel(row) {
   return name || ticker || '—';
 }
 
-export function inferAShareLot(ticker) {
-  // 与 china_a_stock 手数表对齐：现场 lot_step 未到时也能步进。
-  const id = String(ticker || '').split('.')[0];
-  if (/^688/.test(id)) return { minLot: 200, lotStep: 1 };
-  if (/^(8|43|92)/.test(id)) return { minLot: 100, lotStep: 1 };
-  return { minLot: 100, lotStep: 100 };
-}
-
+/** 手数只信 BFF/引擎下发的 lotSize/lotStep（来自 MarketRules）；缺省按 1 股。 */
 export function lotRule(row) {
-  const inferred = inferAShareLot(row?.ticker);
-  const minLot = Number(row?.lotSize) > 0 ? Number(row.lotSize) : inferred.minLot;
-  const lotStep = Number(row?.lotStep) > 0 ? Number(row.lotStep) : inferred.lotStep;
+  const minLot = Number(row?.lotSize) > 0 ? Number(row.lotSize) : 1;
+  const lotStep = Number(row?.lotStep) > 0 ? Number(row.lotStep) : minLot;
   return { minLot, lotStep };
 }
 
 export function shareStepJump(lotStep) {
-  const step = Math.max(1, Number(lotStep) || 1);
-  return step >= 100 ? step : 100;
+  return Math.max(1, Number(lotStep) || 1);
 }
 
 export function stepShares(current, direction, minLot, lotStep) {
@@ -155,18 +158,41 @@ export function stepShares(current, direction, minLot, lotStep) {
   return next < min ? min : next;
 }
 
-export function validateShareDraft(raw, minLot, lotStep) {
+export function validateShareDraft(raw, minLot, lotStep, t) {
   const text = String(raw ?? '').trim();
   if (!text) return { ok: true, shares: 0 };
-  if (!/^\d+$/.test(text)) return { ok: false, message: '股数须为整数' };
+  if (!/^\d+$/.test(text)) {
+    return {
+      ok: false,
+      message: applyT(t, 'ui.decision.helper.shares_int', '股数须为整数'),
+    };
+  }
   const shares = Number(text);
-  if (!Number.isInteger(shares) || shares < 0) return { ok: false, message: '股数须为整数' };
+  if (!Number.isInteger(shares) || shares < 0) {
+    return {
+      ok: false,
+      message: applyT(t, 'ui.decision.helper.shares_int', '股数须为整数'),
+    };
+  }
   if (shares === 0) return { ok: true, shares: 0 };
   const min = Math.max(1, Number(minLot) || 1);
   const step = Math.max(1, Number(lotStep) || min);
-  if (shares < min) return { ok: false, message: `最少 ${min} 股` };
+  if (shares < min) {
+    return {
+      ok: false,
+      message: applyT(t, 'ui.decision.helper.shares_min', '最少 {min} 股', { min }),
+    };
+  }
   if ((shares - min) % step !== 0) {
-    return { ok: false, message: `须为 ${min} 起、每 ${step} 股` };
+    return {
+      ok: false,
+      message: applyT(
+        t,
+        'ui.decision.helper.shares_step',
+        '须为 {min} 起、每 {step} 股',
+        { min, step },
+      ),
+    };
   }
   return { ok: true, shares };
 }
@@ -184,12 +210,24 @@ export function headerWithTooltip(label, title) {
   );
 }
 
-export function suggestedBuyTooltip(mode) {
+export function suggestedBuyTooltip(mode, t) {
   if (mode === 'equal_shares') {
-    return '等股：每次买入手数 × 最小交易单位。投资弹窗里可填入该建议。';
+    return applyT(
+      t,
+      'ui.decision.helper.tip_equal_shares',
+      '等股：每次买入手数 × 最小交易单位。投资弹窗里可填入该建议。',
+    );
   }
   if (mode === 'kelly') {
-    return '凯利：当前现金 × 该标的截至当前日的胜率 × 凯利折扣。无已完成样本为 —。投资弹窗里可填入该建议。';
+    return applyT(
+      t,
+      'ui.decision.helper.tip_kelly',
+      '凯利：当前现金 × 该标的截至当前事件点的胜率 × 凯利折扣。无已完成样本为 —。投资弹窗里可填入该建议。',
+    );
   }
-  return '等价资金：初始资金 ÷ 最大持股数，再按手数折股。投资弹窗里可填入该建议。';
+  return applyT(
+    t,
+    'ui.decision.helper.tip_equal_cash',
+    '等价资金：初始资金 ÷ 最大持股数，再按手数折股。投资弹窗里可填入该建议。',
+  );
 }

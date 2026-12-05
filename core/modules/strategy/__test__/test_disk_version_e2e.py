@@ -10,7 +10,7 @@ import pytest
 
 import core.modules.strategy.core.strategy as strategy_module
 from core.modules.strategy.core.enums import SimulateKind
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     EFFECTIVE_SETTINGS_FILE,
     RUNTIME_ENV_FILE,
     SCOPE_FILE,

@@ -25,16 +25,16 @@ class TestOpportunityBindScanContext(unittest.TestCase):
         self.assertEqual(opp.stock.id, "600000.SH")
         self.assertEqual(opp.meta.opportunity_id, "1")
 
-    def test_bind_scan_context_sets_market_profile(self) -> None:
+    def test_bind_scan_context_sets_market_id(self) -> None:
         opp = Opportunity(stock={}, record_of_today={"close": 10.0})
         opp.bind_scan_context(
             strategy_name="demo",
             stock_id="600000.SH",
             trigger_date="20240102",
             trigger_price=10.0,
-            market_profile="china_a_stock",
+            market_id="china_a_stock",
         )
-        self.assertEqual(opp.market_profile, "china_a_stock")
+        self.assertEqual(opp.market_id, "china_a_stock")
 
     def test_goal_exit_ratio_from_settings(self) -> None:
         settings = StrategySettings(

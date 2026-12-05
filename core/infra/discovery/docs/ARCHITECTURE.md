@@ -1,8 +1,8 @@
 # Discovery — 架构
 
-**模块：** `infra.discovery` · **版本：** `0.2.1`
+**模块：** `infra.discovery` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 统一发现基础设施：门面 `Discovery` + 实现包 `core/`。词条见 [glossary.yaml](../glossary.yaml)。
 
@@ -34,6 +34,7 @@ core/infra/discovery/
 ├── API.md / QUICKSTART.md / glossary.yaml / module_info.yaml
 ├── core/                 # 实现
 │   ├── namespaces.py
+│   ├── discovery_constants.py
 │   ├── file_utils.py
 │   ├── file_discovery.py
 │   ├── class_discovery.py
@@ -47,37 +48,46 @@ core/infra/discovery/
 
 ## 架构图
 
-```text
-调用方
-  → Discovery（门面）
-       ├── file        → FileUtils
-       ├── discover    → FileDiscovery / ClassDiscovery / ModuleDiscovery
-       └── class_discovery → ClassDiscovery + DiscoveryConfig
-```
-
 ```mermaid
-flowchart LR
-  Caller --> Discovery
-  Discovery --> FileNS[file]
-  Discovery --> DiscoverNS[discover]
-  Discovery --> ClassNS[class_discovery]
+flowchart TB
+  Caller["调用方<br/>modules / bff / infra.ai"] --> Facade[Discovery]
+  Facade --> FileNS[file]
+  Facade --> DiscoverNS[discover]
+  Facade --> ClassNS[class_discovery]
   FileNS --> FileUtils
   DiscoverNS --> FileDiscovery
   DiscoverNS --> ClassDiscovery
   DiscoverNS --> ModuleDiscovery
   ClassNS --> ClassDiscovery
+  Caller -.->|类型注解| Contracts[contracts]
 ```
+
+跨模块契约类型走 `contracts`；运行时扫描统一走 `Discovery` 命名空间。
 
 ---
 
-## 数据流（若有）
+## 数据流
 
-```text
-Discovery.discover.subclasses(...)
-  → DiscoveryConfig
-  → ClassDiscovery.discover(base_module_path)
-  → 子包 import + 子类筛选
-  → {key: class}
+```mermaid
+flowchart LR
+  subgraph subclasses["子类发现"]
+    S1["Discovery.discover.subclasses"] --> S2[DiscoveryConfig]
+    S2 --> S3["ClassDiscovery.discover"]
+    S3 --> S4["子包 import + 筛选"]
+    S4 --> S5["dict key to class"]
+  end
+
+  subgraph find_in_tree["按 key 定位文件"]
+    F1["Discovery.file.find_in_tree"] --> F2["直达 base/key/file"]
+    F2 --> F3["或 rglob **/key/file"]
+    F3 --> F4["Path or None"]
+  end
+
+  subgraph py_load["受信 Python 加载"]
+    P1["load_python_namespace"] --> P2["exec 命名空间"]
+    P3["load_python_config"] --> P1
+    P2 --> P4["提取 var_name"]
+  end
 ```
 
 ---

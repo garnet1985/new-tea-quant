@@ -1,3 +1,4 @@
+import { applyReportT } from './reportLocale';
 import { formatReportMoney } from './formatReportMoney';
 import { formatReportChartDateLabel } from './reportDateFormat';
 import {
@@ -20,7 +21,7 @@ const DRAWDOWN_LINE = '#EF5350';
 const DRAWDOWN_AREA = 'rgba(239, 83, 80, 0.10)';
 
 function equityPalette(metrics) {
-  return resolveMarketPnlPalette(metrics?.marketProfile || metrics?.market_profile);
+  return resolveMarketPnlPalette(metrics?.pnlColorRule || metrics?.pnl_color_rule);
 }
 
 export function equityResultIsPositive(metrics) {
@@ -133,11 +134,17 @@ function tooltipPinSvg(isSell, palette) {
   );
 }
 
-function formatEventLine(row, palette) {
+function formatEventLine(row, palette, t) {
   const isSell = String(row?.side || '').toLowerCase() === 'sell';
   const shares = Number(row?.shares);
-  const shareText = Number.isFinite(shares) ? `${shares.toLocaleString()}股` : '—股';
-  const action = isSell ? '卖出' : '买入';
+  const shareText = Number.isFinite(shares)
+    ? applyReportT(t, 'ui.strategy.report.trade.shares', '{n}股', {
+      n: shares.toLocaleString(),
+    })
+    : applyReportT(t, 'ui.strategy.report.trade.shares_na', '—股');
+  const action = isSell
+    ? applyReportT(t, 'ui.strategy.report.chart.sell', '卖出')
+    : applyReportT(t, 'ui.strategy.report.chart.buy', '买入');
   const head = `${action} ${stockLabel(row)} ${shareText}`;
   const parts = [head];
   if (isSell) {
@@ -145,16 +152,36 @@ function formatEventLine(row, palette) {
       ? formatReportMoney(row.buyPrice)
       : '--';
     const exitPx = formatReportMoney(Math.max(0, Number(row?.price) || 0));
-    parts.push(`入价: ${entry} 出价:${exitPx}`);
+    parts.push(applyReportT(
+      t,
+      'ui.strategy.report.chart.tip_exit',
+      '入价: {entry} 出价:{exit}',
+      { entry, exit: exitPx },
+    ));
     const profit = Number(row?.profit);
     if (Number.isFinite(profit)) {
-      parts.push(`盈利: ${formatReportMoney(profit)}`);
+      parts.push(applyReportT(
+        t,
+        'ui.strategy.report.chart.tip_profit',
+        '盈利: {n}',
+        { n: formatReportMoney(profit) },
+      ));
     }
   } else {
-    parts.push(`价格: ${formatReportMoney(row?.price)}`);
+    parts.push(applyReportT(
+      t,
+      'ui.strategy.report.chart.tip_price',
+      '价格: {n}',
+      { n: formatReportMoney(row?.price) },
+    ));
     const cost = Number(row?.cost);
     if (Number.isFinite(cost)) {
-      parts.push(`成本: ${formatReportMoney(cost)}`);
+      parts.push(applyReportT(
+        t,
+        'ui.strategy.report.chart.tip_cost',
+        '成本: {n}',
+        { n: formatReportMoney(cost) },
+      ));
     }
   }
   return (
@@ -201,7 +228,14 @@ function sharedCategoryAxis(labels, { showLabels }) {
   };
 }
 
-export function buildPortfolioEventChartOption(metrics) {
+export function buildPortfolioEventChartOption(metrics, t) {
+  const L_EQUITY = applyReportT(t, 'ui.strategy.report.chart.equity', '总资产');
+  const L_BUY = applyReportT(t, 'ui.strategy.report.chart.buy', '买入');
+  const L_SELL = applyReportT(t, 'ui.strategy.report.chart.sell', '卖出');
+  const L_DD = applyReportT(t, 'ui.strategy.report.chart.drawdown', '回撤');
+  const L_RESTORE = applyReportT(t, 'ui.strategy.report.chart.restore', '还原缩放');
+  const L_UNKNOWN = applyReportT(t, 'ui.strategy.report.chart.unknown', '未知');
+
   const { labels, values, drawdown } = pickCurve(metrics);
   if (!labels.length || values.length !== labels.length) return null;
 
@@ -222,13 +256,13 @@ export function buildPortfolioEventChartOption(metrics) {
   const hasBuys = buyData.some((cell) => cell != null);
   const hasSells = sellData.some((cell) => cell != null);
 
-  const legendData = ['总资产'];
-  if (hasBuys) legendData.push('买入');
-  if (hasSells) legendData.push('卖出');
+  const legendData = [L_EQUITY];
+  if (hasBuys) legendData.push(L_BUY);
+  if (hasSells) legendData.push(L_SELL);
 
   const series = [
     {
-      name: '总资产',
+      name: L_EQUITY,
       type: 'line',
       data: values,
       smooth: true,
@@ -240,7 +274,7 @@ export function buildPortfolioEventChartOption(metrics) {
       areaStyle: { color: areaColor },
     },
     {
-      name: '回撤',
+      name: L_DD,
       type: 'line',
       data: drawdown,
       smooth: true,
@@ -254,7 +288,7 @@ export function buildPortfolioEventChartOption(metrics) {
   ];
   if (hasBuys) {
     series.push({
-      name: '买入',
+      name: L_BUY,
       type: 'scatter',
       data: buyData,
       xAxisIndex: 0,
@@ -273,7 +307,7 @@ export function buildPortfolioEventChartOption(metrics) {
   }
   if (hasSells) {
     series.push({
-      name: '卖出',
+      name: L_SELL,
       type: 'scatter',
       data: sellData,
       xAxisIndex: 0,
@@ -315,7 +349,7 @@ export function buildPortfolioEventChartOption(metrics) {
       },
       feature: {
         restore: {
-          title: '还原缩放',
+          title: L_RESTORE,
         },
       },
     },
@@ -403,16 +437,16 @@ export function buildPortfolioEventChartOption(metrics) {
         const equity = idx >= 0 ? Number(values[idx]) : NaN;
         const dd = idx >= 0 ? Number(drawdown[idx]) : NaN;
         if (Number.isFinite(equity)) {
-          lines.push(`总资产：${equity.toLocaleString()}`);
+          lines.push(`${L_EQUITY}：${equity.toLocaleString()}`);
         }
         if (Number.isFinite(dd)) {
-          lines.push(`回撤：${dd.toFixed(2)}%`);
+          lines.push(`${L_DD}：${dd.toFixed(2)}%`);
         }
         const day = byDate.get(String(date));
         const events = [...(day?.buys || []), ...(day?.sells || [])];
         if (events.length) {
           lines.push('');
-          lines.push(events.map((row) => formatEventLine(row, palette)).join(EVENT_ROW_DIVIDER));
+          lines.push(events.map((row) => formatEventLine(row, palette, t)).join(EVENT_ROW_DIVIDER));
         }
         return lines.join('<br/>');
       },

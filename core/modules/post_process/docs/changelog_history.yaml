@@ -1,0 +1,30 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.3.4
+  changes:
+  - ntq_email POLICY_TEXT 懒导入；去掉 JSON components 读兼容
+  - Facade resolve_post_processor_path；strategy 导出改走门面
+  - API / README / POST_PROCESSOR 术语与返回类型对齐
+- version: 0.3.3
+  changes:
+  - ARCHITECTURE / DECISIONS 去掉旧 Adapter 模块命名与错误的 userspace 路径
+- version: 0.3.2
+  changes:
+  - BaseAdapter 增加就绪声明与 check_readiness；Facade check_adapter_readiness
+  - 目录 status 接入 readiness（宽规则：dry_run 不卡真发配置）
+- version: 0.3.1
+  changes:
+  - 新增目录摘要 API（summarize / list_*_summaries）
+  - 新增 set_enabled / update_post_processor_adapters 写入 YAML
+- version: 0.3.0
+  changes:
+  - 由 modules.adapter 重命名为 modules.post_process（不兼容）
+  - Facade PostProcess；积木 BaseAdapter；声明 PostProcessorDefinition
+  - userspace：extensions/post_process/{adapters,post_processors}
+- version: 0.2.0
+  changes:
+  - （历史，原 modules.adapter）标准化模块与对外 API
+- version: 0.1.0
+  changes:
+  - （历史，原 modules.adapter）初始化

@@ -1,5 +1,4 @@
 """ProjectContext 门面行为补充测试（详细断言；契约 smoke 见 __test__/test_api.py）。"""
-import pytest
 from pathlib import Path
 
 from core.infra.project_context import ProjectContext

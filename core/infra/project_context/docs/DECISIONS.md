@@ -1,8 +1,8 @@
 # Project Context — 设计与决策
 
-**模块：** `infra.project_context` · **版本：** `0.2.1`
+**模块：** `infra.project_context` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录项目上下文模块的设计目标、方案思路与拍板决策。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -34,7 +34,7 @@
 **配置加载与发现：**
 
 - `load_core_config` 委托 `DiscoveryManager.load_overridable_config("", name)`，缺文件返回空 dict；`load_database_config` 合并 `database/common` + `database/{type}` + userspace + `DB_*` env；`load_data_config` 及访问器读合并后的 `data.json` 字段。
-- `discover_configs(domain)` 取 core ∪ userspace 下 id 并集排序；`load_overridable_config` 默认 `ConfigManager.load_with_defaults`，可注入自定义 `merge_fn`（如 `merge_market_profile_dicts` 做市场 profile 规则深度合并）。
+- `discover_configs(domain)` 取 core ∪ userspace 下 id 并集排序；`load_overridable_config` 默认 `ConfigManager.load_with_defaults`，可注入自定义 `merge_fn`（如 `merge_market_rules_dicts` 做市场规则深度合并）。
 - 配置缺失按"可选 / 强依赖"分级处理（见下文 DEC-03）。
 
 **测试策略：** `__test__/test_api.py` 做公开 Facade / contracts 契约 smoke（`force_run`）；`core/__test__/` 测内部 Manager 行为。
@@ -139,6 +139,34 @@
 **放弃了什么：**
 
 - **project_context 自带 find_in_tree：** 调用方少 import 一层 — 职责越界，长期会成为杂货铺
+
+---
+
+## DEC-07：数据包类型与会员文件名进 contracts
+
+**是什么：** `DATA_PACKAGE_KINDS`、`MEMBERSHIP_TOKEN_FILE_NAME` 放在 `contracts.py`（并挂 `ProjectContext.types`）；setup / membership 经 contracts 或 Facade 取用，生产代码不再深导入 `PathManager` 仅为常量。
+
+**为什么选它：** 消除「读一个元组就必须穿透 PathManager」；membership 已依赖 project_context，文件名可单真源。
+
+**影响：** 不在 `PathManager` 上留兼容别名；测试侧 PathManager mock 逐步改 Facade（backlog）。
+
+---
+
+## DEC-08：core_info 只读 system.json，不 import core.system
+
+**是什么：** `ProjectContext.meta.core_info` / `core_version` 直接解析 `core/system.json`；去掉已不存在的 `core_meta.json` 路径与对 `core.system` 的可选 import。
+
+**为什么选它：** `system.json` 已是 `core.system` 的单一事实来源；门面读同文件即可，避免 infra 为版本信息去 import 包根模块。0.x 不保留死文件名兼容。
+
+**放弃了什么：** `core_meta.json` 兜底、`system_meta.to_dict()` 回退。
+
+---
+
+## DEC-09：bind_userspace_package 不 drop 已对准 target 的包
+
+**是什么：** `clear_userspace_cache` 会清 `_bound_userspace_root`；随后 `import userspace…` 途中若再次 `bind`（如 ntq_external 注册 trace 取路径），若 `userspace.__path__` 已指向当前 target，只恢复 `_bound`，不 `_drop_userspace_modules`。
+
+**为什么选它：** 否则会删掉正在加载的父包，触发 `KeyError: 'userspace....provider'`。切换外置根时 `__path__` 不同，仍会 drop 再绑。
 
 ---
 

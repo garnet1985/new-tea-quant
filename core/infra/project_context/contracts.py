@@ -15,11 +15,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-from core.infra.project_context.core.database_defaults import (
-    DEFAULT_DUCKDB_DOMAINS,
+from core.infra.project_context.const import (
+    DATA_PACKAGE_KINDS,
     DUCKDB_DOMAIN_FILES,
+    MEMBERSHIP_TOKEN_FILE_NAME,
     SUPPORTED_DB_TYPES,
 )
+from core.infra.project_context.core.database_defaults import DEFAULT_DUCKDB_DOMAINS
 
 
 class OverridableConfigNotFoundError(FileNotFoundError):
@@ -49,4 +51,6 @@ __all__ = [
     "DEFAULT_DUCKDB_DOMAINS",
     "DUCKDB_DOMAIN_FILES",
     "SUPPORTED_DB_TYPES",
+    "DATA_PACKAGE_KINDS",
+    "MEMBERSHIP_TOKEN_FILE_NAME",
 ]

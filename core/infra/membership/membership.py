@@ -2,25 +2,37 @@
 
 from __future__ import annotations
 
-import re
-from typing import Optional
+from pathlib import Path
 
+from core.infra.membership.constants import RELATIVE_PATH, TOKEN_PATTERN
 from core.infra.project_context import ProjectContext
 
-TOKEN_FILE_NAME = "membership_token.txt"
-RELATIVE_PATH = f"userspace/system/membership/{TOKEN_FILE_NAME}"
-TOKEN_PATTERN = re.compile(r"^ntq_[0-9a-f]{48}$")
+_INVALID_TOKEN_KEY = "infra.membership.err.invalid_token"
+_INVALID_TOKEN_ZH = "凭证格式不对。请粘贴官网会员中心显示的通用凭证。"
+
+
+def _invalid_token_message() -> str:
+    """当前语言错误文案；缺 key 时中文兜底。"""
+    try:
+        from core.infra.locale import Locale
+
+        text = Locale.t(_INVALID_TOKEN_KEY)
+        if text and text != _INVALID_TOKEN_KEY:
+            return text
+    except Exception:
+        pass
+    return _INVALID_TOKEN_ZH
 
 
 class Membership:
     """装载状态与读写。HTTP 层只暴露 status / save / clear，不回传明文。"""
 
     @staticmethod
-    def token_file():
+    def token_file() -> Path:
         return ProjectContext.path.get_membership_token_file()
 
     @staticmethod
-    def read() -> Optional[str]:
+    def read() -> str | None:
         """有效凭证。文件不存在或内容不是通用凭证时返回 None。"""
         path = Membership.token_file()
         if not path.is_file():
@@ -48,11 +60,11 @@ class Membership:
         }
 
     @staticmethod
-    def save(token: str) -> Optional[str]:
+    def save(token: str) -> str | None:
         """写入凭证。格式不对时返回错误文案，成功返回 None。"""
         value = str(token or "").strip()
         if not TOKEN_PATTERN.fullmatch(value):
-            return "凭证格式不对。请粘贴官网会员中心显示的通用凭证。"
+            return _invalid_token_message()
         path = Membership.token_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(value + "\n", encoding="utf-8")

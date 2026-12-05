@@ -108,6 +108,7 @@ export const UI_CATALOG = [
       { id: 'avatar', label: 'avatar', origin: 'new', source: null, status: 'ready', uiPath: 'avatar/avatar' },
       { id: 'tag', label: 'tag', origin: 'new', source: null, status: 'ready', uiPath: 'tag/tag' },
       { id: 'definitionList', label: 'definitionList', origin: 'migrate', source: null, status: 'ready', uiPath: 'display/definitionList' },
+      { id: 'showMoreList', label: 'showMoreList', origin: 'new', source: null, status: 'ready', uiPath: 'display/showMoreList' },
     ],
   },
   {
@@ -148,10 +149,11 @@ export const UI_CATALOG = [
   {
     id: 'input',
     label: '输入',
-    description: '表单字段与控件；number 暂用 TextField type="number"。',
+    description: '表单字段与控件；数字用 numberField。',
     widgets: [
       { id: 'field', label: 'field', origin: 'new', source: null, status: 'ready' },
       { id: 'textField', label: 'textField', origin: 'new', source: null, status: 'ready' },
+      { id: 'numberField', label: 'numberField', origin: 'new', source: null, status: 'ready', uiPath: 'input/numberField' },
       { id: 'textArea', label: 'textArea', origin: 'new', source: null, status: 'ready' },
       { id: 'checkbox', label: 'checkbox', origin: 'new', source: null, status: 'ready' },
       { id: 'radio', label: 'radio', origin: 'new', source: null, status: 'ready' },

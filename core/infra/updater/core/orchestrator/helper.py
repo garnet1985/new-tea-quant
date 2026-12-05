@@ -19,32 +19,43 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.infra.updater.conf import (
+    request_timeout_sec_default,
+    zip_download_timeout_sec_default,
+)
+from core.infra.updater.constants import (
+    DEFAULT_REMOTE_REF,
+    ENV_UPDATE_CHECK_TIMEOUT,
+    ENV_UPDATE_ZIP_TIMEOUT,
+    PIPELINE_STEP_TOTAL,
+    PRE_MIRROR_CORE_TABLE_SCHEMAS_FILE,
+    REMOTE_REPO,  # noqa: F401 — pipeline 经 helper.REMOTE_REPO 使用
+    SUPPORTED_PLAN_SCHEMA_VERSIONS,
+    UPDATE_PLAN_FILE,
+    VERSION_FILE,
+)
 from core.infra.utils import Utils
 
-REMOTE_REPO = ("https://gitee.com/garnet/new-tea-quant", "https://github.com/garnet1985/new-tea-quant")
-VERSION_FILE = "core/system.json"
-UPDATE_PLAN_FILE = "update_plan.json"
-SUPPORTED_PLAN_SCHEMA_VERSIONS = frozenset({1, 2})
-_DEFAULT_REMOTE_REF = "master"
-DEFAULT_REMOTE_REF = _DEFAULT_REMOTE_REF
 
-_raw_timeout = (os.environ.get("NTQ_UPDATE_CHECK_TIMEOUT") or "15").strip() or "15"
-try:
-    REQUEST_TIMEOUT_SEC = float(_raw_timeout)
-except ValueError:
-    REQUEST_TIMEOUT_SEC = 15.0
-if REQUEST_TIMEOUT_SEC <= 0:
-    REQUEST_TIMEOUT_SEC = 15.0
+def _timeout_from_env(env_key: str, default: float) -> float:
+    raw = (os.environ.get(env_key) or "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
 
-_zip_raw = (os.environ.get("NTQ_UPDATE_ZIP_TIMEOUT") or "300").strip() or "300"
-try:
-    ZIP_DOWNLOAD_TIMEOUT_SEC = float(_zip_raw)
-except ValueError:
-    ZIP_DOWNLOAD_TIMEOUT_SEC = 300.0
-if ZIP_DOWNLOAD_TIMEOUT_SEC <= 0:
-    ZIP_DOWNLOAD_TIMEOUT_SEC = 300.0
 
-PIPELINE_STEP_TOTAL = 12
+REQUEST_TIMEOUT_SEC = _timeout_from_env(
+    ENV_UPDATE_CHECK_TIMEOUT,
+    request_timeout_sec_default(),
+)
+ZIP_DOWNLOAD_TIMEOUT_SEC = _timeout_from_env(
+    ENV_UPDATE_ZIP_TIMEOUT,
+    zip_download_timeout_sec_default(),
+)
 
 
 def pipeline_step_begin(step: int, message: str) -> None:
@@ -88,9 +99,6 @@ def update_bundle_dir(repo_root: Path) -> Path:
     return (root / "userspace" / ".ntq" / "update").resolve()
 
 
-PRE_MIRROR_CORE_TABLE_SCHEMAS_FILE = "pre_mirror_core_table_schemas.json"
-
-
 def snapshot_core_table_schemas_for_migration(repo_root: Path) -> Optional[Path]:
     """
     在 ``managed_scope`` 覆盖本地 ``core/`` **之前**，把当前 ``core/tables`` 下全部 ``schema.py``
@@ -128,7 +136,7 @@ def snapshot_core_table_schemas_for_migration(repo_root: Path) -> Optional[Path]
 
 
 def default_remote_ref() -> str:
-    return (os.environ.get("NTQ_REMOTE_REF") or _DEFAULT_REMOTE_REF).strip() or _DEFAULT_REMOTE_REF
+    return (os.environ.get("NTQ_REMOTE_REF") or DEFAULT_REMOTE_REF).strip() or DEFAULT_REMOTE_REF
 
 
 def dev_force_newer_version(local_ver: str) -> Optional[str]:
@@ -274,6 +282,121 @@ def download_url_to_file(url: str, dest: Path, timeout_sec: float) -> bool:
     """HTTP GET 写入 ``dest``（先写同目录 ``.part`` 再 ``replace``）。成功返回 True。"""
     ok, _ = download_url_to_file_detail(url, dest, timeout_sec)
     return ok
+
+
+class UpgradeBusyError(RuntimeError):
+    """已有升级进程持有锁。"""
+
+
+_active_upgrade_lock = None
+
+
+def resolve_userspace_root(repo_root: Path) -> Path:
+    """
+    解析 userspace 根：外置路径（env / userspace-path.json）或 ``<repo>/userspace``。
+
+    仅当 ``repo_root`` 为当前 ProjectContext 项目根时走 ProjectContext；
+    异根（沙盒）回退 ``repo_root/userspace``。
+    """
+    root = repo_root.resolve()
+    try:
+        from core.infra.project_context import ProjectContext
+
+        if ProjectContext.path.get_project_root().resolve() == root:
+            return ProjectContext.path.get_userspace_root().resolve()
+    except Exception:
+        pass
+    return (root / "userspace").resolve()
+
+
+def acquire_upgrade_lock(repo_root: Path):
+    """
+    独占 ``userspace/.ntq/update/upgrade.lock``。
+    返回带 ``release()`` 的句柄；非阻塞，冲突抛 ``UpgradeBusyError``。
+    """
+    global _active_upgrade_lock
+    lock_path = update_bundle_dir(repo_root) / "upgrade.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(lock_path, "a+", encoding="utf-8")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        fh.close()
+        raise UpgradeBusyError("已有升级进程在运行（upgrade.lock）") from exc
+
+    class _Lock:
+        def release(self) -> None:
+            """幂等：handoff 已释锁后，upgrade_entry.finally 再调也安全。"""
+            global _active_upgrade_lock
+            if fh.closed:
+                if _active_upgrade_lock is self:
+                    _active_upgrade_lock = None
+                return
+            try:
+                if os.name == "nt":
+                    import msvcrt
+
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            except (OSError, ValueError):
+                pass
+            try:
+                fh.close()
+            except OSError:
+                pass
+            if _active_upgrade_lock is self:
+                _active_upgrade_lock = None
+
+    lock = _Lock()
+    _active_upgrade_lock = lock
+    return lock
+
+
+def release_active_upgrade_lock() -> None:
+    """handoff re-exec 前释放锁（主要为 Windows 同步子进程）。"""
+    global _active_upgrade_lock
+    lock = _active_upgrade_lock
+    if lock is not None:
+        lock.release()
+        _active_upgrade_lock = None
+
+
+def file_sha256_hex(path: Path) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_file_sha256(path: Path, expected: str) -> None:
+    """与探测响应 sha256 比对；不符则删除文件并抛错。"""
+    exp = (expected or "").strip().lower()
+    if not exp:
+        return
+    got = file_sha256_hex(path).lower()
+    if got == exp:
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+    raise RuntimeError(
+        f"NTQ updater: zip sha256 不匹配（expected={exp[:16]}… got={got[:16]}…）"
+    )
 
 
 def download_url_to_file_detail(
@@ -508,6 +631,14 @@ def semver_gt(a: str, b: str) -> bool:
     if ta is None or tb is None:
         return False
     return ta > tb
+
+
+def semver_ge(a: str, b: str) -> bool:
+    """若 ``a`` 不低于 ``b`` 则 True；解析失败则 False。"""
+    ta, tb = semver_tuple(a), semver_tuple(b)
+    if ta is None or tb is None:
+        return False
+    return ta >= tb
 
 
 def semver_tuple(version: str) -> Optional[tuple[int, ...]]:
@@ -785,6 +916,28 @@ def kill_main_app_hooks(repo_root: Path) -> None:
             if pid > 0:
                 _terminate_pid(pid, max(w, 0.5))
         return
+
+
+def start_progress_ui_hooks(repo_root: Path) -> None:
+    """
+    镜像后可选拉起升级进度 UI（新 BFF + ``/update``）。
+
+    ``NTQ_UPDATE_START_PROGRESS_UI_CMD``：``shlex.split`` 后在 ``repo_root`` 下
+    ``Popen``（不等待结束）。未配置则 no-op。
+    """
+    cmd = os.environ.get("NTQ_UPDATE_START_PROGRESS_UI_CMD", "").strip()
+    if not cmd:
+        pipeline_step_note("未配置 NTQ_UPDATE_START_PROGRESS_UI_CMD，跳过拉起进度 UI")
+        return
+    try:
+        subprocess.Popen(
+            shlex.split(cmd),
+            cwd=str(repo_root.resolve()),
+            start_new_session=True,
+        )
+        pipeline_step_note(f"已启动进度 UI 钩子：{cmd}")
+    except OSError as exc:
+        pipeline_step_note(f"进度 UI 钩子启动失败：{exc}")
 
 
 def _norm_rel_posix(s: str) -> str:

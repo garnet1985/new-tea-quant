@@ -16,8 +16,10 @@ import {
   resolveLiveSteps,
 } from './helpTarget';
 import { GlobalHelperButton, GlobalHelperOverlay } from 'ntq-ui/globalHelper';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 const CARD_FALLBACK = { width: 360, height: 220 };
+const LOCALE_PREFIX = 'ui.help.';
 
 function prefersReducedMotion() {
   try {
@@ -28,6 +30,7 @@ function prefersReducedMotion() {
 }
 
 function GlobalHelperHost() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const location = useLocation();
   const matchingHelps = useMemo(
     () => findHelpsForPath(location.pathname),
@@ -336,8 +339,8 @@ function GlobalHelperHost() {
           hole={hole}
           cardRef={cardRef}
           cardStyle={{ left: `${cardPos.left}px`, top: `${cardPos.top}px` }}
-          title={page.title || ''}
-          body={page.body || ''}
+          title={page.titleKey ? t(page.titleKey, page.title || '') : (page.title || '')}
+          body={page.bodyKey ? t(page.bodyKey, page.body || '') : (page.body || '')}
           image={page.image || ''}
           stepLabel={totalTicks > 1 ? `${currentTick} / ${totalTicks}` : ''}
           isFirst={isFirst}

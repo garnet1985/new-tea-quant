@@ -1,0 +1,4 @@
+{
+  "modules.post_process.module_description": "Handle opportunities found by strategy scans.",
+  "modules.post_process.module_title": "Post-scan opportunity handling"
+}

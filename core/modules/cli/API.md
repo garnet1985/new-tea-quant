@@ -1,8 +1,8 @@
 # CLI API 文档
 
-**模块：** `modules.cli` · **版本：** `0.4.5`
+**模块：** `modules.cli` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 > 须与 `module_info.yaml` 的 `version` / `compatible_core_versions` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**；内部私有实现不写入。  
@@ -117,6 +117,15 @@ from core.modules.cli import Cli
 
 raise SystemExit(Cli.dev.main())
 ```
+
+#### run_temp_cleanup
+
+`Cli.dev.run_temp_cleanup(*, clear_backtest_results=False, clear_scan_results=False, clear_userspace_ntq=False, clear_static_packages=False) -> dict`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.4.5`（本分支扩展，不升号）
+- **描述：** 设置页缓存清理；委托 `TempCleanup.run`。跨模块请用本入口，勿深导入 `dev.scripts.temp_cleanup`
 
 ---
 

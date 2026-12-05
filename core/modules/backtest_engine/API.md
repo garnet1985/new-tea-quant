@@ -1,8 +1,8 @@
 # Backtest Engine API 文档
 
-**模块：** `modules.backtest_engine` · **版本：** `0.2.0`
+**模块：** `modules.backtest_engine` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -84,6 +84,9 @@ result = BacktestEngine.entity_based.run(
 | `Timeline` / `TimelineInput` | 日历轴发布与读取 |
 | `EntityMonitorStats` / `WorkerTaskPerf` | 调度监控与 worker 性能快照类型 |
 | `ENGINE_PERF_KEY` / `ENUM_PERF_KEY` | performance.json 键名常量 |
+| `attach_round` / `phase_steps` | 多轮回测挂接到 `Progress` 树 |
+| `phase_probe_percent_range` | 探针阶段占用的 0–100 进度区间（CLI 提示） |
+| `create_owned_shared_memory` / `attach_shared_memory` / `close_and_unlink` | 进程间 SharedMemory 生命周期（与 Timeline 同源） |
 
 Job 校验：`BacktestJob.validate_many(jobs, mode=...)` — entity_based 需 `entity_specified`；slice_based 需 `entity_ids` + `timeline_point_count`。
 
@@ -153,4 +156,24 @@ from core.modules.backtest_engine import BacktestEngine
 
 perf = BacktestEngine.Performance
 performance = perf.resolve_entity_based_for_profile(perf.Profiles.TAG)
+```
+
+---
+
+## BacktestEngine.Bench
+
+**状态：** `beta`  
+**描述：** ``__performance__`` 开发基准（CLI ``be_perf_*``）。产品路径勿用；sys.path 插入仅发生在本模块内部。
+
+| 符号 | 说明 |
+|------|------|
+| `seed_db(db, *, reuse=True)` | 注入临时库（duckdb / mysql / postgresql） |
+| `run(mode, *, db="duckdb")` | 跑 ``entity_based`` / ``slice_based`` 分档基准 |
+| `clear_all()` | 清理 ``__performance__`` 生成物 |
+
+```python
+from core.modules.backtest_engine import BacktestEngine
+
+BacktestEngine.Bench.seed_db("duckdb", reuse=True)
+BacktestEngine.Bench.run("entity_based", db="duckdb")
 ```

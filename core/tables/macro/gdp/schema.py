@@ -1,5 +1,5 @@
 """
-data_gdp 表结构定义（Python，变量名 schema）
+sys_data_gdp 表结构定义（Python，变量名 schema）
 
 国内生产总值。主键 quarter nullable=false；其余 nullable=true。
 """

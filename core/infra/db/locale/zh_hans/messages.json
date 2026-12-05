@@ -1,0 +1,4 @@
+{
+  "infra.db.module_description": "数据库模块：解析用户数据表声明，提供数据库操作接口，对多数据库进行统一管理。",
+  "infra.db.module_title": "数据库的驱动与操作"
+}

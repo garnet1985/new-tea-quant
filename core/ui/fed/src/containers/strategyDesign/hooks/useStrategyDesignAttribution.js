@@ -35,6 +35,15 @@ export function useStrategyDesignAttribution({
   versionId = '',
   /** 草稿指纹已离开当前版本时，归因回到未执行。恢复设置或版本后再显示。 */
   settingsApplied = true,
+  t = (key, fallback, vars) => {
+    let text = String(fallback || '');
+    if (vars && typeof vars === 'object') {
+      Object.keys(vars).forEach((name) => {
+        text = text.split(`{${name}}`).join(String(vars[name]));
+      });
+    }
+    return text;
+  },
 }) {
   const [status, setStatus] = useState(EMPTY_STATUS);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -71,7 +80,7 @@ export function useStrategyDesignAttribution({
     } catch (err) {
       logClientError('design.attributeReport', err);
       setReport(null);
-      setAttrError(err?.message || '读取归因报告失败');
+      setAttrError(err?.message || t('ui.strategy.wb.attr_report_failed', '读取归因报告失败'));
     } finally {
       setReportLoading(false);
     }
@@ -81,7 +90,7 @@ export function useStrategyDesignAttribution({
     if (!settingsApplied) {
       setStatus({
         ...EMPTY_STATUS,
-        tooltip: '设置已变更。恢复设置或版本后，这一版的归因才会再出现。',
+        tooltip: t('ui.strategy.wb.attr_settings_changed', '设置已变更。恢复设置或版本后，这一版的归因才会再出现。'),
       });
       setReport(null);
       return;
@@ -107,7 +116,7 @@ export function useStrategyDesignAttribution({
     } finally {
       setStatusLoading(false);
     }
-  }, [activeStep, isLoadingSettings, loadReport, settingsApplied, strategyName]);
+  }, [activeStep, isLoadingSettings, loadReport, settingsApplied, strategyName, t]);
 
   useEffect(() => {
     setReport(null);
@@ -146,17 +155,17 @@ export function useStrategyDesignAttribution({
         showToast({
           status: 'info',
           duration: 5000,
-          content: started.reason || '已加入管道队列，当前任务结束后将自动执行',
+          content: started.reason || t('ui.strategy.wb.queued', '已加入管道队列，当前任务结束后将自动执行'),
         });
         setActiveJobId('');
         return;
       }
       const jobId = started?.job_id || started?.run_id;
-      if (!jobId) throw new Error('启动归因失败：缺少 job_id');
+      if (!jobId) throw new Error(t('ui.strategy.wb.attr_missing_job', '启动归因失败：缺少 job_id'));
       setActiveJobId(jobId);
       setReportTab('attribute');
     } catch (err) {
-      setAttrError(err?.message || '启动归因失败');
+      setAttrError(err?.message || t('ui.strategy.wb.attr_start_failed', '启动归因失败'));
       setActiveJobId('');
     } finally {
       attributeStartLockRef.current = false;
@@ -206,7 +215,7 @@ export function useStrategyDesignAttribution({
         refreshStatus();
       } else if (mapped?.state === 'failed' || mapped?.state === 'cancelled') {
         setActiveJobId('');
-        setAttrError(mapped?.fail_reason || '归因失败，请检查后端日志。');
+        setAttrError(mapped?.fail_reason || t('ui.strategy.wb.attr_failed', '归因失败，请检查后端日志。'));
       }
     };
 
@@ -219,17 +228,17 @@ export function useStrategyDesignAttribution({
         if (stopped) return;
         failCount = 0;
         setAttrError((prev) => (
-          prev && String(prev).includes('仍在后台执行') ? '' : prev
+          prev === t('ui.strategy.wb.poll_soft', '进度读取暂缓，任务仍在后台执行…') ? '' : prev
         ));
         applyStatus(mapped);
       } catch (err) {
         if (stopped) return;
         failCount += 1;
         if (failCount < MAX_POLL_FAILS) {
-          setAttrError('进度读取暂缓，任务仍在后台执行…');
+          setAttrError(t('ui.strategy.wb.poll_soft', '进度读取暂缓，任务仍在后台执行…'));
           return;
         }
-        setAttrError(err?.message || '读取归因进度失败');
+        setAttrError(err?.message || t('ui.strategy.wb.attr_poll_failed', '读取归因进度失败'));
         setActiveJobId('');
       }
     };

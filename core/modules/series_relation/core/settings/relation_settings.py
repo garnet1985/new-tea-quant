@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
-from core.modules.series_relation.core.constants import (
+from core.modules.series_relation.const import (
     FILL_MODES,
     MAX_SERIES,
     NORMALIZE_MODES,
     SOURCE_DATA_KEY,
+    SERIES_SOURCES,
     SOURCE_STRATEGY_SIM,
     STRATEGY_SIM_LAYER_METRICS,
     TRANSFORM_MODES,
@@ -51,6 +52,11 @@ def validate_settings(
             errors.append(f"series[{index}] 必须是 dict")
             continue
         source = _infer_source(item)
+        if source not in SERIES_SOURCES:
+            errors.append(
+                f"series[{index}] source 非法: {source!r}（允许 {sorted(SERIES_SOURCES)}）"
+            )
+            continue
         if source == SOURCE_STRATEGY_SIM:
             row, row_errors = _normalize_strategy_sim(index, item, seen)
         else:
@@ -83,10 +89,18 @@ def validate_settings(
     if errors:
         return None, errors
 
+    from core.infra.locale import LocalizedText
+
+    raw_display = meta.get("display_name")
+    if isinstance(raw_display, LocalizedText):
+        display_name: Any = raw_display
+    else:
+        display_name = str(raw_display or "").strip() or key
+
     return {
         "meta": {
             "key": key,
-            "display_name": str(meta.get("display_name") or "").strip() or key,
+            "display_name": display_name,
         },
         "series": normalized_series,
         "range": {"start_date": start_date, "end_date": end_date},
@@ -102,17 +116,14 @@ def _infer_source(item: Mapping[str, Any]) -> str:
         return explicit
     if str(item.get("data_key") or "").strip():
         return SOURCE_DATA_KEY
-    if (
-        str(item.get("strategy_key") or item.get("strategy") or "").strip()
-        or str(item.get("layer") or "").strip()
-    ):
+    if str(item.get("strategy_key") or "").strip() or str(item.get("layer") or "").strip():
         return SOURCE_STRATEGY_SIM
     return SOURCE_DATA_KEY
 
 
 def _strategy_ref(item: Mapping[str, Any]) -> str:
-    """优先 ``strategy_key``（meta.key），``strategy`` 为别名（key 或相对路径均可）。"""
-    return str(item.get("strategy_key") or item.get("strategy") or "").strip()
+    """策略 ``meta.key`` 或相对路径 id（字段 ``strategy_key``）。"""
+    return str(item.get("strategy_key") or "").strip()
 
 
 def _normalize_transform(
@@ -210,7 +221,7 @@ def _normalize_strategy_sim(
     if not strategy_key:
         errors.append(
             f"series[{index}] strategy_sim 缺少 strategy_key"
-            f"（推荐填策略 meta.key；也可用相对路径，别名字段 strategy）"
+            f"（填策略 meta.key 或相对路径）"
         )
     if not layer:
         errors.append(f"series[{index}] strategy_sim 缺少 layer")
@@ -246,9 +257,7 @@ def _normalize_strategy_sim(
         return None, errors
     return {
         "source": SOURCE_STRATEGY_SIM,
-        # 规范字段；strategy 同步保留，便于旧读写
         "strategy_key": strategy_key,
-        "strategy": strategy_key,
         "version": version,
         "layer": layer,
         "metric": metric,

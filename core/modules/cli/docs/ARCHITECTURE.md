@@ -1,8 +1,8 @@
 # CLI — 架构
 
-**模块：** `modules.cli` · **版本：** `0.4.5`
+**模块：** `modules.cli` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 双入口命令行门面（Facade：对外统一入口类 `Cli`）：用户侧与开发侧分入口，共享命令行参数（argv）脚手架；业务处理函数留在各自包内，不对外导出。词条见 [glossary.yaml](../glossary.yaml)。
 
@@ -22,7 +22,7 @@
 **不负责**
 
 - 具体业务动作的实现（交给 `infra.setup`、`infra.updater`、各业务模块等）
-- 把 `user/`、`dev/`、`shared/` 作为跨模块公开 import 面（设置页清理走 `dev/scripts/temp_cleanup` 除外）
+- 把 `user/`、`dev/`、`shared/` 作为跨模块公开 import 面（设置页清理走 `Cli.dev.run_temp_cleanup`）
 - 合成单一 CLI 二进制（见 [DECISIONS.md](./DECISIONS.md)）
 
 ---
@@ -38,15 +38,14 @@ core/modules/cli/
 ├── glossary.yaml
 ├── module_info.yaml
 ├── user/                  # 用户 CLI 实现（非公开 import）
-│   ├── scripts/           # 用户命令实现（薄壳；脚手架走 Strategy/Tag Facade）
-│   └── __test__/          # user abbrev / parser unit
+│   ├── handlers.py / main.py / list_catalog.py …
+│   └── __test__/
 ├── dev/                   # 开发 CLI 实现（非公开 import）
-│   └── __test__/          # dev abbrev / parser unit
-├── shared/                # 共用 argv 脚手架实现
+│   ├── scripts/           # py311 / pack / temp_cleanup …
+│   └── __test__/
+├── shared/                # 共用 argv 脚手架
 ├── __test__/              # 公开 API（test_api.py）
 └── docs/
-    ├── ARCHITECTURE.md
-    └── DECISIONS.md
 ```
 
 仓库根：`cli.py` → `Cli.user`；`devcli.py` → `Cli.dev`。
@@ -91,10 +90,11 @@ argv
 
 ## 依赖（结论）
 
-- `infra.project_context`：项目根与路径
-- `infra.job_pipeline`：长任务互斥与队列
-- `infra.setup`：安装
-- `infra.updater`：应用升级
+与 `module_info.yaml` 对齐（此处摘要）：
+
+- `infra.project_context` / `job_pipeline` / `db` / `trace` / `setup` / `updater` / `cmd_layout` / `utils`
+- 业务：`strategy` / `tag` / `data_*` / `indicator` / `series_relation` / `agent`
+- 开发侧：`infra.utils`（`Utils.process`）、`BacktestEngine.Bench`（`be_perf_*`）；UI 端口经 `ProjectContext.config`（`ui.json`）
 
 ---
 

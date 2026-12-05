@@ -1,0 +1,4 @@
+# 内部 tunables（不进设置页）。可选覆盖：userspace/system/config/modules/infra.progress.yaml
+flush_delay_sec: 0.2
+keep_finished_roots: 20
+keep_finished_days: 14

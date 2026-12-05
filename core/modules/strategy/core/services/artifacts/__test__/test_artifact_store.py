@@ -70,7 +70,7 @@ def test_open_reads_runtime(tmp_path: Path) -> None:
         {
             "strategy_key": "demo",
             "period": {"start_date": "20240102", "end_date": "20240131"},
-            "market_profile": "china_a_stock",
+            "market_id": "china_a_stock",
         },
     )
     ArtifactStore.clear_cache()
@@ -99,7 +99,7 @@ def test_open_hydrates_runtime_from_version_archive(tmp_path: Path) -> None:
     store = EnumerateStore.at(step_dir, version_id="2")
     store.write_json(
         "runtime_env",
-        {"strategy_key": "demo", "market_profile": "china_a_stock"},
+        {"strategy_key": "demo", "market_id": "china_a_stock"},
     )
     ArtifactStore.clear_cache()
     opened = EnumerateStore.open(step_dir, version_id="2")

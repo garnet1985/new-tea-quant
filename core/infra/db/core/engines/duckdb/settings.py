@@ -3,10 +3,13 @@ DuckdbSettings — merge 后 duckdb 块（含三域）的结构化配置。
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional
 
+from core.infra.db.conf import defaults as db_defaults
 from core.infra.db.core.storage_registry import STORAGE_DOMAINS
+
+_DUCK_CONF = db_defaults().get("duckdb") or {}
 
 
 @dataclass(frozen=True)
@@ -35,12 +38,16 @@ class DuckdbSettings:
     domains: Dict[str, DuckdbDomainSettings]
     threads: Optional[int] = None
     memory_limit: Optional[str] = None
-    wal_autocheckpoint: str | bool = "4MB"
-    checkpoint_after_batch_save: bool = True
-    checkpoint_after_tag_run: bool = True
-    checkpoint_on_sigint: bool = True
-    checkpoint_after_persist: bool = False
-    recover_wal_on_replay_failure: bool = False
+    wal_autocheckpoint: str | bool = _DUCK_CONF.get("wal_autocheckpoint", "4MB")
+    checkpoint_after_batch_save: bool = bool(
+        _DUCK_CONF.get("checkpoint_after_batch_save", True)
+    )
+    checkpoint_after_tag_run: bool = bool(_DUCK_CONF.get("checkpoint_after_tag_run", True))
+    checkpoint_on_sigint: bool = bool(_DUCK_CONF.get("checkpoint_on_sigint", True))
+    checkpoint_after_persist: bool = bool(_DUCK_CONF.get("checkpoint_after_persist", False))
+    recover_wal_on_replay_failure: bool = bool(
+        _DUCK_CONF.get("recover_wal_on_replay_failure", False)
+    )
 
     @property
     def checkpoint_after_write(self) -> bool:
@@ -66,20 +73,35 @@ class DuckdbSettings:
                 memory_limit=block.get("memory_limit"),
             )
 
-        wal_ac = d.get("wal_autocheckpoint", "4MB")
+        wal_ac = d.get("wal_autocheckpoint", _DUCK_CONF.get("wal_autocheckpoint", "4MB"))
         return cls(
             domains=domains,
             threads=d.get("threads"),
             memory_limit=d.get("memory_limit"),
             wal_autocheckpoint=wal_ac if wal_ac is not False else False,
             checkpoint_after_batch_save=bool(
-                d.get("checkpoint_after_batch_save", d.get("checkpoint_after_write", True))
+                d.get(
+                    "checkpoint_after_batch_save",
+                    d.get(
+                        "checkpoint_after_write",
+                        _DUCK_CONF.get("checkpoint_after_batch_save", True),
+                    ),
+                )
             ),
-            checkpoint_after_tag_run=bool(d.get("checkpoint_after_tag_run", True)),
-            checkpoint_on_sigint=bool(d.get("checkpoint_on_sigint", True)),
-            checkpoint_after_persist=bool(d.get("checkpoint_after_persist", False)),
+            checkpoint_after_tag_run=bool(
+                d.get("checkpoint_after_tag_run", _DUCK_CONF.get("checkpoint_after_tag_run", True))
+            ),
+            checkpoint_on_sigint=bool(
+                d.get("checkpoint_on_sigint", _DUCK_CONF.get("checkpoint_on_sigint", True))
+            ),
+            checkpoint_after_persist=bool(
+                d.get("checkpoint_after_persist", _DUCK_CONF.get("checkpoint_after_persist", False))
+            ),
             recover_wal_on_replay_failure=bool(
-                d.get("recover_wal_on_replay_failure", False)
+                d.get(
+                    "recover_wal_on_replay_failure",
+                    _DUCK_CONF.get("recover_wal_on_replay_failure", False),
+                )
             ),
         )
 

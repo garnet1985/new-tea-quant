@@ -9,7 +9,7 @@ from core.modules.data_manager import DataManager
 from core.modules.data_source.core.base_class.base_provider import BaseProvider
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
 from core.modules.data_source.core.execution_scheduler import DataSourceExecutionScheduler
-from core.modules.data_source.core.reserved_dependencies import RESERVED_DEPENDENCY_KEYS
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.service.manager_helper import DataSourceManagerHelper
 from core.modules.data_source.core.service.provider_helper import DataSourceProviderHelper
 from core.modules.data_source.core.base_class.base_handler import BaseHandler, format_run_seconds
@@ -59,7 +59,7 @@ class DataSourceManager:
 
     def sources_needing_renew(self) -> List[str]:
         """按依赖顺序返回当前需要更新的数据源。已经跟上的不在里面。"""
-        from core.modules.data_manager.core.data_manager import DataManager
+        from core.modules.data_manager import DataManager
         from core.modules.data_source.core.service.run_status import ordered_source_keys
 
         self._flush_cache()
@@ -112,8 +112,8 @@ class DataSourceManager:
         )
 
     def task_catalog(self, *, force: bool = False) -> List[Dict[str, Any]]:
-        """任务栏清单：依赖顺序、表名、中文名、更新模式。不含接口配置。"""
-        from core.modules.data_source.core.catalog.display_names import DEFAULT_DISPLAY_NAMES
+        """任务栏清单：依赖顺序、表名、展示名、更新模式。不含接口配置。"""
+        from core.modules.data_source.core.catalog.display_names import resolve_display_name
         from core.modules.data_source.core.service.run_status import ordered_source_keys
 
         self._flush_cache()
@@ -133,7 +133,7 @@ class DataSourceManager:
                     "order": index,
                     "source": key,
                     "table": str(cfg.get_table_name() if cfg else ""),
-                    "name": DEFAULT_DISPLAY_NAMES.get(key, key),
+                    "name": resolve_display_name(key),
                     "mode": mode,
                 }
             )
@@ -217,13 +217,6 @@ class DataSourceManager:
             handler_instances, mappings, force=force, progress_id=progress_id
         )
 
-    @staticmethod
-    def list_enabled_source_keys() -> List[str]:
-        """返回 mapping 中已启用的 data source key 列表。"""
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        mapping = DataSourceManagerHelper.discover_mappings(mapping_path)
-        return sorted(HandlerMapping(data_sources=mapping).get_enabled().keys())
-
     def _clear_force_refresh_caches(
         self,
         sources: Optional[Sequence[str]],
@@ -261,7 +254,7 @@ class DataSourceManager:
                 raise ValueError("；".join(detail))
             raise ValueError(f"Handler 未就绪: {missing}")
 
-        dm = self._ensure_data_manager()
+        self._ensure_data_manager()
 
         scheduler = self._execution_scheduler
         scheduler.mappings = mappings
@@ -271,7 +264,12 @@ class DataSourceManager:
             for k in keys
         )
         if need_list and "stock_list" not in keys:
-            rows = dm.stock.list.load_all()
+            from core.modules.data_contract import ContractIssuer
+            from core.modules.data_contract.contracts import DATA_KEY
+
+            contract = ContractIssuer.issue(DATA_KEY.STOCK_LIST, fill_in_data=True)
+            raw = contract.get_data() if contract.is_loaded else None
+            rows = list(raw) if isinstance(raw, list) else []
             scheduler._dependency_cache["stock_list"] = rows
             suffix = "（样本）" if DataManager.sample_universe.is_active() else ""
             logger.info("从 DB 注入 stock_list 依赖：%s 只%s", len(rows), suffix)
@@ -283,7 +281,14 @@ class DataSourceManager:
         if need_sw and "sw_industry" not in keys:
             # 分类树已在 sys_data_sw_industry。单独 renew 日线时不再重拉分类。
             try:
-                rows = dm.sw.load_quote_list() or []
+                from core.modules.data_contract import ContractIssuer
+                from core.modules.data_contract.contracts import DATA_KEY
+
+                contract = ContractIssuer.issue(
+                    DATA_KEY.SW_INDUSTRY_LIST, fill_in_data=True
+                )
+                raw = contract.get_data() if contract.is_loaded else None
+                rows = list(raw) if isinstance(raw, list) else []
             except Exception:
                 rows = []
             scheduler._dependency_cache["sw_industry"] = rows
@@ -448,7 +453,7 @@ class DataSourceManager:
             data_manager = self._ensure_data_manager()
             model = data_manager.get_table(table_name)
             if not model:
-                data_manager._discover_tables()
+                data_manager.rediscover_tables()
                 model = data_manager.get_table(table_name)
             if not model:
                 logger.warning(f"表 '{table_name}' 未注册，无法加载 schema")
@@ -640,11 +645,12 @@ class DataSourceManager:
 
     @staticmethod
     def default_display_names() -> Dict[str, str]:
+        """Built-in source keys → display names for the current language."""
         from core.modules.data_source.core.catalog.display_names import (
-            DEFAULT_DISPLAY_NAMES,
+            localized_display_names,
         )
 
-        return DEFAULT_DISPLAY_NAMES
+        return localized_display_names()
 
     def discover_mappings(self):
         """公开映射发现（原 ``_discover_mappings``）。"""
@@ -692,6 +698,13 @@ class DataSourceManager:
         from core.modules.data_source.core.service.renew_ui import read_renew_ui_progress
 
         return read_renew_ui_progress()
+
+    @staticmethod
+    def clear_finished_runs(parent: Optional[Path] = None) -> List[str]:
+        """删掉已结束的运行目录；返回被删目录名。正在跑的那次留下。"""
+        from core.modules.data_source.core.service.run_status import clear_finished_runs
+
+        return clear_finished_runs(parent=parent)
 
     # ------------------------------------------------------------------
     # Userspace handler 用例（脚手架 / 写文件 / mapping / 校验）

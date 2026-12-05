@@ -1,5 +1,5 @@
 """
-data_money_supply 表结构定义（Python，变量名 schema）
+sys_data_money_supply 表结构定义（Python，变量名 schema）
 
 货币供应量（原 price_indexes 拆分），月度，YYYYMM。
 主键 date nullable=false；其余 nullable=true。

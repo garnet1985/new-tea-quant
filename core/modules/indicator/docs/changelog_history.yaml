@@ -1,0 +1,20 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.2.1
+  changes:
+  - compute_batch 使用包内相对导入 field_naming（避免冗长绝对路径）
+- version: 0.2.0
+  changes:
+  - 标准化模块，标准化文档以及对外API
+  - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
+  - 正式版本之前所有API标注beta状态
+- version: 0.1.1
+  changes:
+  - 使用了pandas-ta-classic的快捷指标计算入口，提高了计算效率
+  - 对数据格式进行优化，减少了数据转换的次数，提高了计算效率
+- version: 0.1.0
+  changes:
+  - 初始化模块，完成基础功能
+  - 集成pandas-ta-classic 计算指标
+  - 提供了 AVAILABLE_INDICATORS 文档，方便用户查看可用的指标

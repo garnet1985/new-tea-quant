@@ -1,14 +1,16 @@
 name: modules.analysis
-version: "0.1.0"
-compatible_core_versions: ">=0.5.0"
-package: core.modules
-description: "分析模块：回测完成后，解释策略 inputs 与 outputs 的关系（骨架，行为 API 未定）。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "分析模块 (Analysis)"
-site_display_title: "分析工具箱 - Analysis模块"
+package: core
+group: core
+version: 0.6.1
+min_core_version: 0.6.1
+description: 分析模块：无 I/O 的统计/ML 原语（分桶、相关、回归、run 对照、可选 XGBoost），供 strategy analyzer 等调用。
+display_title: 分析工具箱 - Analysis模块
 dependencies: []
 changelog:
-  - version: "0.1.0"
-    changes:
-      - 建立空模块骨架（Facade / 文档 / 公开 API 契约测）
-      - 明确与 factor 研究平台分家；归因方法与输入判定仍待设计
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
+- version: 0.6.0
+  changes:
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 抽取 analysis conf/constants SSOT

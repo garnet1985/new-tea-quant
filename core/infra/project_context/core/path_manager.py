@@ -7,6 +7,16 @@ import os
 import sys
 import types
 
+from core.infra.project_context.constants import (
+    ENV_NEW_TEA_QUANT_USERSPACE_ROOT,
+    ENV_NTQ_USERSPACE_ROOT,
+    PROJECT_ROOT_MARKERS,
+)
+from core.infra.project_context.contracts import (
+    DATA_PACKAGE_KINDS,
+    MEMBERSHIP_TOKEN_FILE_NAME,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -38,13 +48,19 @@ class PathManager:
 
         仓库根常在 ``sys.path`` 上，默认会优先吃到 ``<repo>/userspace``；
         外置 userspace 时必须把包 ``__path__`` 绑到实际根，否则扩展/适配器导入失败。
+
+        若 ``userspace`` 已在 ``sys.modules`` 且 ``__path__`` 已指向 target
+        （例如 ``clear_userspace_cache`` 后、子模块 import 途中又触发 bind），
+        只恢复 ``_bound_userspace_root``，**不得** ``_drop_userspace_modules``，
+        否则会删掉正在加载的父包并触发 ``KeyError``。
         """
         target = (root or PathManager.get_userspace_root()).resolve()
-        if PathManager._bound_userspace_root == target:
-            existing = sys.modules.get("userspace")
-            paths = list(getattr(existing, "__path__", []) or []) if existing else []
-            if paths and Path(paths[0]).resolve() == target:
-                return target
+        existing = sys.modules.get("userspace")
+        paths = list(getattr(existing, "__path__", []) or []) if existing else []
+        already_on_target = bool(paths) and Path(paths[0]).resolve() == target
+        if already_on_target:
+            PathManager._bound_userspace_root = target
+            return target
 
         PathManager._drop_userspace_modules()
         root_s = str(target)
@@ -80,16 +96,8 @@ class PathManager:
         current_file = Path(__file__).resolve()
         current_dir = current_file.parent
 
-        root_markers = [
-            ".git",
-            "pyproject.toml",
-            "setup.py",
-            "requirements.txt",
-            "start.py",
-        ]
-
         for parent in [current_dir] + list(current_dir.parents):
-            for marker in root_markers:
+            for marker in PROJECT_ROOT_MARKERS:
                 if (parent / marker).exists():
                     PathManager._root_cache = parent
                     return parent
@@ -203,8 +211,8 @@ class PathManager:
             return PathManager._userspace_cache
 
         for env_path in (
-            os.getenv("NEW_TEA_QUANT_USERSPACE_ROOT"),
-            os.getenv("NTQ_USERSPACE_ROOT"),
+            os.getenv(ENV_NEW_TEA_QUANT_USERSPACE_ROOT),
+            os.getenv(ENV_NTQ_USERSPACE_ROOT),
         ):
             text = (env_path or "").strip()
             if text:
@@ -277,8 +285,8 @@ class PathManager:
 
     @staticmethod
     def get_membership_token_file() -> Path:
-        """官网通用凭证：userspace/system/membership/membership_token.txt"""
-        return PathManager.get_membership_directory() / "membership_token.txt"
+        """官网通用凭证：userspace/system/membership/{MEMBERSHIP_TOKEN_FILE_NAME}"""
+        return PathManager.get_membership_directory() / MEMBERSHIP_TOKEN_FILE_NAME
 
     @staticmethod
     def get_default_config_root() -> Path:
@@ -332,9 +340,6 @@ class PathManager:
         """获取临时目录：userspace/.ntq/tmp/"""
         return PathManager.get_userspace_ntq_directory() / "tmp"
 
-    # 静态数据包：demo / member / full（导出、下载、导入共用）
-    DATA_PACKAGE_KINDS = ("demo", "member", "full")
-
     @staticmethod
     def get_packages_root() -> Path:
         """静态数据包根目录：userspace/.ntq/packages/"""
@@ -344,9 +349,9 @@ class PathManager:
     def get_data_package_directory(kind: str = "demo") -> Path:
         """按类型返回数据包目录：userspace/.ntq/packages/{demo|member|full}/。"""
         key = str(kind or "demo").strip().lower() or "demo"
-        if key not in PathManager.DATA_PACKAGE_KINDS:
+        if key not in DATA_PACKAGE_KINDS:
             raise ValueError(
-                f"未知数据包类型: {kind!r}（可选: {', '.join(PathManager.DATA_PACKAGE_KINDS)}）"
+                f"未知数据包类型: {kind!r}（可选: {', '.join(DATA_PACKAGE_KINDS)}）"
             )
         return PathManager.get_packages_root() / key
 
@@ -565,20 +570,6 @@ class PathManager:
     def get_llm_provider_directory(provider_id: str) -> Path:
         """指定供应商目录：.../llm_providers/{provider_id}/"""
         return PathManager.get_llm_providers_directory() / provider_id
-
-    # 旧名兼容（曾为 extensions/ai/providers）
-    @staticmethod
-    def get_ai_providers_directory() -> Path:
-        return PathManager.get_llm_providers_directory()
-
-    @staticmethod
-    def get_ai_provider_directory(provider_id: str) -> Path:
-        return PathManager.get_llm_provider_directory(provider_id)
-
-    @staticmethod
-    def get_ai_root() -> Path:
-        """兼容旧名：现等于 llm_providers 根。"""
-        return PathManager.get_llm_providers_directory()
 
     # ========== extensions: Agent（modules.agent） ==========
 

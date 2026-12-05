@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Button, DataGrid, Dialog } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
   OpportunityDetailMeta,
   buildOpportunityColumns,
@@ -12,6 +13,8 @@ import {
   readWorkbenchVersion,
 } from './scanHelpers';
 
+const LOCALE_PREFIX = 'ui.scan.';
+
 /** 机会明细弹层。 */
 export default function ScanDetailDialog({
   open,
@@ -21,18 +24,31 @@ export default function ScanDetailDialog({
   detailStrategyName,
   detailPresenterHistory,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const strategyVersion = formatStrategyVersionLabel(readWorkbenchVersion(detailPayload))
     || String(detailPayload?.strategy_version || detailPayload?.strategyVersion || '').trim();
+
+  const columns = useMemo(
+    () => buildOpportunityColumns({
+      withPresenter: Boolean(detailPresenterUi),
+      t,
+    }),
+    [detailPresenterUi, t],
+  );
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="机会明细"
+      title={t('ui.scan.detail.title', '机会明细')}
       size="lg"
       maxWidth={detailPresenterUi ? 'lg' : 'md'}
       className="scan-detail-dialog"
-      actions={<Button variant="glass" onClick={onClose}>关闭</Button>}
+      actions={(
+        <Button variant="glass" onClick={onClose}>
+          {t('ui.scan.detail.close', '关闭')}
+        </Button>
+      )}
     >
       <div className="scan-detail__body">
         {detailPayload ? (
@@ -49,13 +65,17 @@ export default function ScanDetailDialog({
               })()}
               presenterLine={
                 detailPresenterUi && !detailPresenterHistory.error
-                  ? (formatSessionSummaryLine(detailPresenterHistory.sessionSummary)
-                    || '（无 price 层 overall_report / 尚未回测）')
+                  ? (formatSessionSummaryLine(detailPresenterHistory.sessionSummary, t)
+                    || t(
+                      'ui.scan.detail.no_presenter',
+                      '（无 price 层 overall_report / 尚未回测）',
+                    ))
                   : ''
               }
               presenterError={
                 detailPresenterUi ? detailPresenterHistory.error : ''
               }
+              t={t}
             />
             <div className="scan-detail__grid">
               <DataGrid
@@ -76,7 +96,7 @@ export default function ScanDetailDialog({
                     byStock,
                   ));
                 })()}
-                columns={buildOpportunityColumns({ withPresenter: Boolean(detailPresenterUi) })}
+                columns={columns}
                 getRowHeight={() => 'auto'}
                 pageSizeOptions={[10, 25, 50]}
                 initialState={{
@@ -86,7 +106,7 @@ export default function ScanDetailDialog({
             </div>
           </>
         ) : (
-          <p className="ntq-muted">暂无明细。</p>
+          <p className="ntq-muted">{t('ui.scan.detail.empty', '暂无明细。')}</p>
         )}
       </div>
     </Dialog>

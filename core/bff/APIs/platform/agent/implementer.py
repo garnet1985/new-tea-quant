@@ -34,20 +34,23 @@ class AgentImplementer:
         return self
 
     def ntq_quota(self) -> Dict[str, Any]:
-        """会员猫粮余额快照（产品 NTQ dock 用）。"""
-        from core.modules.ntq_external.ai.member_channel import fetch_member_quota
-
+        """会员猫粮余额快照（产品 NTQ dock 用）。无官网层时 available=False。"""
+        unavailable = {
+            "available": False,
+            "balance": None,
+            "token_balance": None,
+            "currency": "猫粮",
+        }
+        try:
+            from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+            from userspace.modules.ntq_external.ai.member_channel import fetch_member_quota
+        except ImportError:
+            return unavailable
+        if not ntq_enabled():
+            return unavailable
         snap = fetch_member_quota()
         if not snap:
-            return {
-                "available": False,
-                "limit": None,
-                "remaining": None,
-                "used": None,
-                "balance": None,
-                "token_balance": None,
-                "currency": "猫粮",
-            }
+            return unavailable
         return {"available": True, **snap}
 
     def run(
@@ -67,7 +70,7 @@ class AgentImplementer:
             outcome = self._Agent.run(text, session_id=sid, provider_id=pid)
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001 — surface unexpected failures to the dock
+        except Exception as exc:
             return None, str(exc) or "Agent 执行失败", 502
         if isinstance(outcome, dict):
             reply = str(outcome.get("reply") or "")
@@ -120,7 +123,7 @@ class AgentImplementer:
             outcome = self._Agent.session_history(sid, limit=limit)
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return None, str(exc) or "读取会话失败", 502
         messages = outcome.get("messages") if isinstance(outcome, dict) else []
         if not isinstance(messages, list):
@@ -144,7 +147,7 @@ class AgentImplementer:
             raw = self._Agent.get_settings()
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return None, str(exc) or "读取 Agent 设置失败", 502
         return self._settings_payload(raw), None, 200
 
@@ -179,7 +182,7 @@ class AgentImplementer:
             return None, str(exc), 400
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return None, str(exc) or "保存 Agent 设置失败", 502
         return self._settings_payload(raw), None, 200
 

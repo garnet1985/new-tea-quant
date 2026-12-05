@@ -2,27 +2,24 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
-from core.infra.job_pipeline.core import queue_store, registry_store
+from core.infra.job_pipeline.core.store_io import atomic_write_json
 
 
 @pytest.fixture
-def pipeline_runtime(tmp_path, monkeypatch):
+def pipeline_runtime(tmp_path):
     runtime = tmp_path / "runtime"
     runtime.mkdir()
-    monkeypatch.setattr(registry_store, "_runtime_dir", lambda: runtime)
-    monkeypatch.setattr(queue_store, "queue_path", lambda: runtime / "job_pipeline_queue.json")
-    # 清空进程内 handler，避免跨用例污染
-    from core.infra.job_pipeline import job_pipeline as jp_mod
-
-    jp_mod._HANDLERS.clear()
+    JobPipeline.reset_for_tests()
+    JobPipeline.use_runtime_dir_for_tests(runtime)
     yield runtime
-    jp_mod._HANDLERS.clear()
+    JobPipeline.reset_for_tests()
 
 
 def test_facade_importable() -> None:
@@ -42,6 +39,9 @@ def test_facade_importable() -> None:
         "recover",
         "abandon",
         "register_handler",
+        "set_import_progress_reader",
+        "use_runtime_dir_for_tests",
+        "reset_for_tests",
     ):
         assert callable(getattr(JobPipeline, name))
 
@@ -161,7 +161,7 @@ def test_recover_dead_pid_and_advance(pipeline_runtime) -> None:
         "pid": 1_000_000_009,
         "started_at": "2020-01-01T00:00:00+00:00",
     }
-    registry_store._atomic_write(pipeline_runtime / "job_pipeline_running.json", dead)
+    atomic_write_json(pipeline_runtime / "job_pipeline_running.json", dead)
     JobPipeline.enqueue(
         {
             "kind": "tag_run",
@@ -220,9 +220,9 @@ def test_get_running_job_not_stale_within_wall_clock(pipeline_runtime) -> None:
     )
     lease.acquire()
     path = pipeline_runtime / "job_pipeline_running.json"
-    raw = registry_store._read_json(path)
+    raw = json.loads(path.read_text(encoding="utf-8"))
     raw["started_at"] = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
-    registry_store._atomic_write(path, raw)
+    atomic_write_json(path, raw)
     job = JobPipeline.get_running_job()
     assert job is not None
     assert job.get("status") == "running"

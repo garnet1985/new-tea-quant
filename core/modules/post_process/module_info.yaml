@@ -1,30 +1,21 @@
 name: modules.post_process
-version: "0.3.2"
-compatible_core_versions: ">=0.5.0"
-package: core.modules
-description: "后续处理模块：扫描机会协议规范化，以及 PostProcessor / Adapter 发现与执行。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "扫描机会处理模块 (Post Process)"
-site_display_title: "处理策略扫描到的机会 - Post Process 模块"
+package: core
+group: core
+version: 0.6.1
+min_core_version: 0.6.1
+description: 后续处理模块：扫描机会协议规范化，以及 PostProcessor / Adapter 发现与执行。
+display_title: 处理策略扫描到的机会 - Post Process 模块
 dependencies:
-  - infra.project_context
+- infra.project_context
 changelog:
-  - version: "0.3.2"
-    changes:
-      - BaseAdapter 增加就绪声明与 check_readiness；Facade check_adapter_readiness
-      - 目录 status 接入 readiness（宽规则：dry_run 不卡真发配置）
-  - version: "0.3.1"
-    changes:
-      - 新增目录摘要 API（summarize / list_*_summaries）
-      - 新增 set_enabled / update_post_processor_adapters 写入 YAML
-  - version: "0.3.0"
-    changes:
-      - 由 modules.adapter 重命名为 modules.post_process（不兼容）
-      - Facade PostProcess；积木 BaseAdapter；声明 PostProcessorDefinition
-      - userspace：extensions/post_process/{adapters,post_processors}
-  - version: "0.2.0"
-    changes:
-      - （历史，原 modules.adapter）标准化模块与对外 API
-  - version: "0.1.0"
-    changes:
-      - （历史，原 modules.adapter）初始化
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
+- version: 0.6.0
+  changes:
+  - is_enabled 经 ModuleManager typed 适配器（typed.post_process.*）
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 抽取 post_process conf/const/constants SSOT
+hooks:
+  provides:
+  - post_processor

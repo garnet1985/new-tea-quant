@@ -15,35 +15,29 @@ from __future__ import annotations
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Union
 import logging
 
+from core.modules.data_manager.base_tables import BaseTableNames
+
 from ... import BaseDataService
 
 
 logger = logging.getLogger(__name__)
 
-_LIST_STATUS_LISTED = "L"
-_LIST_STATUS_DELISTED = "D"
-_LIST_STATUS_SUSPENDED = "P"
-
-# 策略 settings.data.stock_list_filter 与本 API 共用的维度名
-FILTER_DIMENSIONS = frozenset(
-    {"area", "industry", "board", "market", "list_status"}
+from core.modules.data_manager.const import SURVIVORSHIP_PIT, SURVIVORSHIP_SURVIVOR
+from core.modules.data_manager.constants import (
+    FILTER_DIMENSIONS,
+    LIST_STATUS_DELISTED,
+    LIST_STATUS_LISTED,
+    LIST_STATUS_SUSPENDED,
+    PIT_DELIST_EMPTY_SQL,
 )
 
 _LIST_STATUS_OPTIONS: List[Dict[str, str]] = [
-    {"value": _LIST_STATUS_LISTED, "label": "上市"},
-    {"value": _LIST_STATUS_DELISTED, "label": "退市"},
-    {"value": _LIST_STATUS_SUSPENDED, "label": "暂停上市"},
+    {"value": LIST_STATUS_LISTED, "label": "上市"},
+    {"value": LIST_STATUS_DELISTED, "label": "退市"},
+    {"value": LIST_STATUS_SUSPENDED, "label": "暂停上市"},
 ]
 
-# Tushare 等源对「未退市」常写入 0 / 0.0，须视为无退市日（否则 PIT 会漏掉全体 L 股）
-_PIT_DELIST_EMPTY_SQL = (
-    "delist_date IS NULL OR delist_date = '' "
-    "OR delist_date IN ('0', '0.0')"
-)
-_PERIOD_WHERE = f"list_date <= %s AND ({_PIT_DELIST_EMPTY_SQL} OR delist_date > %s)"
-
-SURVIVORSHIP_PIT = "pit"
-SURVIVORSHIP_SURVIVOR = "survivor"
+_PERIOD_WHERE = f"list_date <= %s AND ({PIT_DELIST_EMPTY_SQL} OR delist_date > %s)"
 
 
 class ListService(BaseDataService):
@@ -52,15 +46,17 @@ class ListService(BaseDataService):
     def __init__(self, data_manager: Any):
         super().__init__(data_manager)
 
-        self._stock_list = data_manager.get_table("sys_data_stock_list")
-        self._boards = data_manager.get_table("sys_data_boards")
-        self._markets = data_manager.get_table("sys_data_markets")
-        self._areas = data_manager.get_table("sys_data_areas")
-        self._sw_industry = data_manager.get_table("sys_data_sw_industry")
-        self._sw_stock_industry = data_manager.get_table("sys_map_sw_stock_industry")
-        self._board_map = data_manager.get_table("sys_map_stock_board")
-        self._market_map = data_manager.get_table("sys_map_stock_market")
-        self._area_map = data_manager.get_table("sys_map_stock_area")
+        self._stock_list = data_manager.get_table(BaseTableNames.STOCK_LIST.value)
+        self._boards = data_manager.get_table(BaseTableNames.BOARDS.value)
+        self._markets = data_manager.get_table(BaseTableNames.MARKETS.value)
+        self._areas = data_manager.get_table(BaseTableNames.AREAS.value)
+        self._sw_industry = data_manager.get_table(BaseTableNames.SW_INDUSTRY.value)
+        self._sw_stock_industry = data_manager.get_table(
+            BaseTableNames.MAP_SW_STOCK_INDUSTRY.value
+        )
+        self._board_map = data_manager.get_table(BaseTableNames.MAP_STOCK_BOARD.value)
+        self._market_map = data_manager.get_table(BaseTableNames.MAP_STOCK_MARKET.value)
+        self._area_map = data_manager.get_table(BaseTableNames.MAP_STOCK_AREA.value)
 
     @property
     def sw_industry_model(self):
@@ -120,13 +116,13 @@ class ListService(BaseDataService):
         return self._sort_stocks(self._stock_list.load_all_stocks(), order_by)
 
     def load_listed(self, order_by: str = "id") -> List[Dict[str, Any]]:
-        return self.load(list_status=_LIST_STATUS_LISTED, order_by=order_by)
+        return self.load(list_status=LIST_STATUS_LISTED, order_by=order_by)
 
     def load_delisted(self, order_by: str = "id") -> List[Dict[str, Any]]:
-        return self.load(list_status=_LIST_STATUS_DELISTED, order_by=order_by)
+        return self.load(list_status=LIST_STATUS_DELISTED, order_by=order_by)
 
     def load_suspended(self, order_by: str = "id") -> List[Dict[str, Any]]:
-        return self.load(list_status=_LIST_STATUS_SUSPENDED, order_by=order_by)
+        return self.load(list_status=LIST_STATUS_SUSPENDED, order_by=order_by)
 
     # ---------- 统一集合入口（仅关键字参数）----------
 
@@ -498,10 +494,9 @@ class ListService(BaseDataService):
     @staticmethod
     def _normalize_delist_date(raw: Any) -> Optional[str]:
         """将源数据中的占位退市日（0 / 0.0）视为未退市。"""
-        s = str(raw or "").strip()
-        if not s or s.lower() in ("none", "nan", "0", "0.0"):
-            return None
-        return s
+        from core.modules.data_manager.contracts import normalize_delist_date
+
+        return normalize_delist_date(raw)
 
     @staticmethod
     def is_tradable_on(stock: Dict[str, Any], trade_date: str) -> bool:

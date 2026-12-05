@@ -59,6 +59,13 @@ schema = {
             "description": "退市日期 YYYYMMDD，未退市为空",
         },
         {
+            "name": "board_lot",
+            "type": "int",
+            "isRequired": False,
+            "nullable": True,
+            "description": "每手股数（港股等标的级手数；A 股可空，由 market_rules 板块规则兜底）",
+        },
+        {
             "name": "last_update",
             "type": "datetime",
             "isRequired": True,

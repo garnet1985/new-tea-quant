@@ -13,10 +13,12 @@ DEFAULT_DISPLAY_NAMES: Dict[str, str] = {
     "stock_market": "股票-交易所映射",
     "stock_area": "股票-地域映射",
     "stock_klines": "股票 K 线",
+    "stock_intraday_klines": "股票亚日 K 线（演示 1h，默认可空）",
     "stock_indicators": "股票日频指标",
     "stock_moneyflow": "个股资金流向",
     "corporate_finance": "公司财报",
     "stock_st_periods": "股票 ST 时段",
+    "stock_halt_periods": "股票停牌时段",
     "trade_calendar": "交易日历",
     "adj_factor_event": "复权因子事件",
     "sw_industry": "申万行业分类",
@@ -33,3 +35,27 @@ DEFAULT_DISPLAY_NAMES: Dict[str, str] = {
     "lpr": "宏观 LPR",
     "ntq": "官网行情",
 }
+
+_DISPLAY_KEY_PREFIX = "data_source.display."
+
+
+def resolve_display_name(source_key: str) -> str:
+    """``Locale.t(data_source.display.<key>)`` first; ``DEFAULT_DISPLAY_NAMES`` as zh fallback."""
+    key = str(source_key or "").strip()
+    if not key:
+        return key
+    locale_key = f"{_DISPLAY_KEY_PREFIX}{key}"
+    try:
+        from core.infra.locale import Locale
+
+        text = Locale.t(locale_key)
+        if text and text != locale_key:
+            return text
+    except Exception:
+        pass
+    return DEFAULT_DISPLAY_NAMES.get(key, key)
+
+
+def localized_display_names() -> Dict[str, str]:
+    """All built-in keys resolved for the current language."""
+    return {key: resolve_display_name(key) for key in DEFAULT_DISPLAY_NAMES}

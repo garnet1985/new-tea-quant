@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from core.bff.APIs.tag.routes.runner.tag_run import TagRunLauncher
 

@@ -1,37 +1,43 @@
 name: bff
-version: "0.2.1"
-compatible_core_versions: ">=0.5.0"
-description: "FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。"
-# 站点文档（可选；Drupal title / display title）
-site_title: ""
-site_display_title: ""
+package: core
+group: system
+version: 0.6.1
+min_core_version: 0.6.1
+description: FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。
 dependencies:
-  - modules.strategy
-  - infra.ai
-  - modules.agent
-  - modules.tag
-  - modules.data_manager
-  - modules.data_source
-  - modules.data_contract
-  - modules.indicator
-  - modules.market_profile
-  - infra.project_context
-  - infra.membership
-  - modules.ntq_external
-  - infra.job_pipeline
-  - infra.discovery
-  - infra.trace
-  - infra.db
-  - ui
+- modules.strategy
+- infra.ai
+- modules.agent
+- modules.tag
+- modules.data_manager
+- modules.data_source
+- modules.data_contract
+- modules.indicator
+- modules.market_rules
+- infra.project_context
+- infra.membership
+- modules.series_relation
+- infra.job_pipeline
+- infra.discovery
+- infra.module_manager
+- infra.locale
+- infra.trace
+- infra.db
+- infra.setup
+- modules.cli
+- ui
 changelog:
-  - version: "0.2.1"
-    changes:
-      - 增加决策者模式的API接口
-      - 增加AI provider API接口
-  - version: "0.2.0"
-    changes:
-      - 从 core/ui 独立为顶层模块；取消 modules 内 launcher，BFF 专有逻辑收口到本目录
-      - 按 platform / data / strategy / tag 分域注册 Flask blueprint
-  - version: "0.1.0"
-    changes:
-      - 初始化模块，完成基础功能
+- version: 0.6.1
+  changes:
+  - 启动装配 activate_custom；settings slots 从 list_active 聚合
+  - 模块 disable-preview / cascade API
+- version: 0.6.0
+  changes:
+  - 去掉对 modules.ntq_external 的硬依赖（可关；调用方 gate 软降级）
+  - BFF 运行参数入 conf/defaults；HTTP 与作业 resource_key 入 constants/
+  - /api/v1/modules catalog 与 settings 槽位聚合
+  - /api/v1/modules/<name>/conf GET/PUT
+  - catalog/enabled 改走 ModuleManager
+  - slots 出站文案走 Locale.t
+  - GET/PUT /api/v1/locale 语言切换
+  - slots 登记 infra.trace / job_pipeline / progress

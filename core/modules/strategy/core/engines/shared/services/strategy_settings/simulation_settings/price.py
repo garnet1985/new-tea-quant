@@ -1,7 +1,7 @@
 """``settings.simulation.price`` — 价格回放去噪。
 
 本文件:
-- PriceReplaySettings: opportunity_merge_gap
+- PriceReplaySettings: opportunity_merge_gap（**base 轴 bar 步**，默认 1；非日历日）
   边界: 负责价格层合并间隔；不负责成交回放或钩子
 """
 

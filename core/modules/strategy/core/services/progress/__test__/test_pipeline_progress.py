@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from core.infra.progress import Progress
 from core.modules.strategy.core.services.progress import PipelineProgress
 
 
@@ -13,11 +14,10 @@ from core.modules.strategy.core.services.progress import PipelineProgress
 def progress_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("NTQ_PROGRESS_DIR", str(tmp_path / "progress"))
     monkeypatch.setenv("NTQ_PROGRESS_FLUSH_DELAY", "0")
-    from core.infra.progress.core import store
 
-    store.reset()
+    Progress.reset_for_tests()
     yield tmp_path
-    store.reset()
+    Progress.reset_for_tests()
 
 
 def test_seed_enter_tick_complete():
@@ -104,7 +104,9 @@ def test_stale_running_marked_failed():
 
     doc = PipelineProgress.get("demo/x", "job3", apply_stale=True)
     assert doc["status"] == "failed"
-    assert "超时" in doc["error"]
+    from core.infra.locale import Locale
+
+    assert doc["error"] == Locale.t("strategy.progress.stale")
 
 
 def test_bound_facades_noop_without_bind():
@@ -124,10 +126,14 @@ def test_attribute_pipeline_uses_shared_steps():
         pipeline_name=ATTRIBUTE_PIPELINE,
         pipeline_description="枚举归因",
     )
+    from core.infra.locale import Locale
+
     with PipelineProgress.bind("demo/x", "job-attr") as prog:
         prog.mark_running()
         prog.enter_step("load")
-        assert prog.to_dict()["step"]["description"] == "准备任务"
+        assert prog.to_dict()["step"]["description"] == Locale.t(
+            "strategy.progress.attribute.step.load"
+        )
         prog.complete_step("load")
         # 5/95
         assert float(prog.to_dict()["progress"]) == 5.26
@@ -143,7 +149,9 @@ def test_attribute_pipeline_uses_shared_steps():
         assert shared["steps"][1]["done"] == 1
         assert shared["steps"][1]["total"] == 4
         assert prog.to_dict()["step"]["counters"] == {"done": 1, "total": 4}
-        assert prog.to_dict()["step"]["description"] == "对照回测"
+        assert prog.to_dict()["step"]["description"] == Locale.t(
+            "strategy.progress.attribute.step.execute"
+        )
 
         assert PipelineProgress.drives_pipeline("enum") is False
         assert PipelineProgress.drives_pipeline(ATTRIBUTE_PIPELINE) is True
@@ -151,7 +159,9 @@ def test_attribute_pipeline_uses_shared_steps():
         prog.tick_execute(4, 4)
         prog.complete_step("execute")
         prog.enter_step("report")
-        assert prog.to_dict()["step"]["description"] == "归因与报告"
+        assert prog.to_dict()["step"]["description"] == Locale.t(
+            "strategy.progress.attribute.step.report"
+        )
         # (5+85)/95
         assert float(prog.to_dict()["progress"]) == 94.74
         prog.complete_step("report")

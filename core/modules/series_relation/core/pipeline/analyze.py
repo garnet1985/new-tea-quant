@@ -5,14 +5,12 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-# 交集至少这么多点才报「可靠」相关/滞后
-MIN_OVERLAP_RELIABLE = 20
-# 低于此不报相关数字
-MIN_OVERLAP_REPORT = 8
-# |corr| 低于此视为弱相关
-WEAK_CORR = 0.2
-# 默认滚动窗（交集有序点个数，非自然日）
-DEFAULT_ROLL_WINDOW = 60
+from core.modules.series_relation.constants.pairwise import (
+    DEFAULT_ROLL_WINDOW,
+    MIN_OVERLAP_RELIABLE,
+    MIN_OVERLAP_REPORT,
+    WEAK_CORR,
+)
 
 
 def pairwise_summary(
@@ -147,7 +145,7 @@ def _pair(
         paired = _lag_pairs(left_n, right_n, lag)
         if len(paired) < MIN_OVERLAP_REPORT:
             continue
-        px, py = zip(*paired)
+        px, py = zip(*paired, strict=False)
         c = _corr(list(px), list(py))
         if c is None:
             continue
@@ -224,13 +222,13 @@ def _ols_alpha_beta_r2(
     var_x = sum((x - mean_x) ** 2 for x in xs)
     if var_x < 1e-18:
         return None, None, None
-    cov = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    cov = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=False))
     beta = cov / var_x
     alpha = mean_y - beta * mean_x
     ss_tot = sum((y - mean_y) ** 2 for y in ys)
     if ss_tot < 1e-18:
         return beta, alpha, 1.0
-    ss_res = sum((y - (alpha + beta * x)) ** 2 for x, y in zip(xs, ys))
+    ss_res = sum((y - (alpha + beta * x)) ** 2 for x, y in zip(xs, ys, strict=False))
     r2 = 1.0 - ss_res / ss_tot
     return beta, alpha, r2
 
@@ -469,7 +467,7 @@ def _corr(xs: Sequence[float], ys: Sequence[float]) -> Optional[float]:
         return None
     mean_x = sum(xs) / n
     mean_y = sum(ys) / n
-    num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=False))
     den_x = math.sqrt(sum((x - mean_x) ** 2 for x in xs))
     den_y = math.sqrt(sum((y - mean_y) ** 2 for y in ys))
     if den_x < 1e-12 or den_y < 1e-12:
@@ -485,8 +483,4 @@ def _ranks(values: Sequence[float]) -> List[float]:
     return ranks
 
 
-__all__ = [
-    "pairwise_summary",
-    "MIN_OVERLAP_RELIABLE",
-    "MIN_OVERLAP_REPORT",
-]
+__all__ = ["pairwise_summary"]

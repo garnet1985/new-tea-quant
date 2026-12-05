@@ -40,7 +40,7 @@ class StockSampler:
 
         采样策略：
         - uniform：均匀采样（固定间隔）
-        - stratified：分层采样（按市场分层）
+        - stratified：分层采样（按当前挂载市场 ``sampling.strata``）
         - random：随机采样（可设置 seed）
         - weighted：加权无放回（``weighted.weights`` / ``weighted.seed``）
         - continuous：连续采样（从 start_idx 开始）
@@ -156,52 +156,57 @@ class StockSampler:
         stock_list: List[str],
         sampling_config: Dict[str, Any],
     ) -> List[str]:
-        """分层采样（按市场分层：科创板、沪市主板、创业板、深市主板等）。
+        """分层采样：分组键来自 ``MarketRules.current().sampling_strata()``。
 
-        注意：stock_list 是 ID 列表，需要额外的股票信息进行分层。
-        如果只有 ID，无法准确分层，会退化到均匀采样。
+        当前市场未声明 strata → 抛错（禁止静默退化成均匀采样）。
+        未命中任何 stratum 的 id 归入 ``other``。
         """
-        seed = sampling_config.get("stratified", {}).get("seed")
-        amount = sampling_config.get("sampling_amount", 10)
-        
-        # 简化实现：根据股票代码前缀进行粗略分层
+        from core.modules.market_rules import MarketRules
+
+        rules = MarketRules.current()
+        strata = rules.sampling_strata()
+        if not strata:
+            raise ValueError(
+                f"market {rules.market_id!r} 未配置 sampling.strata，无法使用 "
+                "sampling.strategy=stratified；请改用 uniform/random，"
+                "或在该市场 JSON 声明 sampling.strata（id_pattern）。"
+            )
+
+        seed = (sampling_config.get("stratified") or {}).get("seed")
+        amount = int(sampling_config.get("sampling_amount", 10) or 10)
+        if amount <= 0 or not stock_list:
+            return []
         if seed is not None:
             random.seed(seed)
-        
-        # 按市场粗略分组（基于股票代码前缀）
-        market_groups = {}
-        for stock_id in stock_list:
-            if stock_id.endswith(".SH"):
-                if stock_id.startswith("688"):
-                    market = "科创板"
-                elif stock_id.startswith("60"):
-                    market = "沪市主板"
-                else:
-                    market = "其他沪市"
-            elif stock_id.endswith(".SZ"):
-                if stock_id.startswith("300"):
-                    market = "创业板"
-                elif stock_id.startswith("002"):
-                    market = "中小板"
-                elif stock_id.startswith("000"):
-                    market = "深市主板"
-                else:
-                    market = "其他深市"
-            else:
-                market = "其他"
-            market_groups.setdefault(market, []).append(stock_id)
 
-        result = []
+        market_groups: Dict[str, List[str]] = {}
+        for stock_id in stock_list:
+            key = rules.classify_sampling_stratum(str(stock_id))
+            market_groups.setdefault(key, []).append(stock_id)
+
+        if len(market_groups) <= 1:
+            only = next(iter(market_groups.keys()), "other")
+            logger.warning(
+                "stratified 仅形成 1 组 %r（market=%s strata=%s）；"
+                "样本仍按比例抽取，但无跨层代表性。检查宇宙是否匹配该市场 id_pattern。",
+                only,
+                rules.market_id,
+                [s.get("id") for s in strata],
+            )
+
+        result: List[str] = []
         total_stocks = len(stock_list)
-        for _market, ids in market_groups.items():
+        for _bucket, ids in market_groups.items():
             market_ratio = len(ids) / total_stocks
             market_amount = max(1, int(amount * market_ratio))
             result.extend(random.sample(ids, min(market_amount, len(ids))))
-        
+
         if len(result) < amount:
             remaining = [sid for sid in stock_list if sid not in result]
-            result.extend(random.sample(remaining, min(amount - len(result), len(remaining))))
-        
+            need = amount - len(result)
+            if remaining and need > 0:
+                result.extend(random.sample(remaining, min(need, len(remaining))))
+
         return result[:amount]
 
     @staticmethod

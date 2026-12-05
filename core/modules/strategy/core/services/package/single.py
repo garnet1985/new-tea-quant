@@ -7,7 +7,7 @@ from typing import Tuple, Union
 
 from core.infra.export_import import ExportImport
 from core.infra.project_context import ProjectContext
-from core.modules.post_process.core.post_processor_loader import PostProcessorLoader
+from core.modules.post_process import PostProcess
 
 from .bundle import _read_core_version
 from .paths import (
@@ -52,7 +52,7 @@ def resolve_single_entity_spec(kind: str, name: str) -> ExportImport.types.Artif
             raise FileNotFoundError(f"adapter not found: {source}")
         return adapter_artifact_spec(n, source)
 
-    resolved = PostProcessorLoader.resolve_path(n)
+    resolved = PostProcess.resolve_post_processor_path(n)
     if resolved is None:
         raise FileNotFoundError(f"post_processor not found: {n}")
     source_dir = resolved.parent if resolved.is_file() else resolved

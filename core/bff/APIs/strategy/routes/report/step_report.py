@@ -10,9 +10,9 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.modules.data_manager import DataManager
 from core.modules.strategy import Strategy
 from core.modules.strategy.contracts import WorkbenchStep
+from core.modules.strategy.core.helpers.stock_meta import StockMetaHelper
 from core.bff.APIs.strategy.helpers.report_hydrate import (
     attach_enum_opportunities_field,
     hydrate_enum_slot,
@@ -192,29 +192,23 @@ class WorkbenchReports:
 
     @staticmethod
     def _batch_load_stock_display_names(codes: List[str]) -> Dict[str, str]:
-        model = DataManager().get_table("sys_data_stock_list")
-        if model is None or not codes:
-            return {}
-        out: Dict[str, str] = {}
         deduped = list(dict.fromkeys(c for c in codes if c))
-        chunk_size = 500
-        for i in range(0, len(deduped), chunk_size):
-            chunk = deduped[i : i + chunk_size]
-            ph = ",".join(["%s"] * len(chunk))
-            try:
-                rows = model.load(f"id IN ({ph})", tuple(chunk))
-            except Exception as exc:
-                from core.bff.shared.client_log import log_degraded
+        if not deduped:
+            return {}
+        try:
+            meta = StockMetaHelper.load_map(deduped)
+        except Exception as exc:
+            from core.bff.shared.client_log import log_degraded
 
-                log_degraded("report.step.stockDisplayNames", exc, f"chunk={len(chunk)}")
-                continue
-            for r in rows or []:
-                rec = dict(r or {})
-                sid = str(rec.get("id") or "").strip()
-                nm = str(rec.get("name") or "").strip()
-                if sid and nm:
-                    out[sid] = nm
-        return out
+            log_degraded(
+                "report.step.stockDisplayNames", exc, f"n={len(deduped)}"
+            )
+            return {}
+        return {
+            sid: nm
+            for sid in deduped
+            if (nm := str((meta.get(sid) or {}).get("name") or "").strip())
+        }
 
     @classmethod
     def _enrich_stock_ref_with_list_names(

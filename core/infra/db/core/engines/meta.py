@@ -74,7 +74,6 @@ class EngineConfigMeta:
         )
 
     def require_mysql(self) -> "MysqlSettings":
-        from core.infra.db.core.engines.mysql.settings import MysqlSettings
 
         if self.engine_key != "mysql":
             raise TypeError(f"当前 backend 不是 mysql: {self.engine_key!r}")

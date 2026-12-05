@@ -1,8 +1,8 @@
 # Strategy（`modules.strategy`）
 
-**模块：** `modules.strategy` · **版本：** `0.12.2`
+**模块：** `modules.strategy` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 ## 简介
 
@@ -29,7 +29,7 @@
 - `modules.data_manager`：底层数据读取
 - `modules.data_source`：外部数据源抓取
 - `modules.indicator`：技术指标计算
-- `modules.market_profile`：市场交易规则
+- `modules.market_rules`：市场交易规则（mount / current）
 - `modules.post_process`：扫描结果分发
 
 ## 设计初衷

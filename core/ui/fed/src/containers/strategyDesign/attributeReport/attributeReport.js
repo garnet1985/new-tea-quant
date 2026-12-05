@@ -13,7 +13,10 @@ import {
   REPORT_CHART_SPLIT_LINE,
   REPORT_CHART_TOOLTIP,
 } from 'containers/strategyReport';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.strategy.attr.';
 
 const SECTION_ORDER = [
   'opportunity',
@@ -26,7 +29,18 @@ const SECTION_ORDER = [
   'exit_profit',
 ];
 
-const SECTION_TITLES = {
+const SECTION_TITLE_KEYS = {
+  opportunity: 'ui.strategy.attr.section.opportunity',
+  stock_distribution: 'ui.strategy.attr.section.stock_distribution',
+  dispersion: 'ui.strategy.attr.section.dispersion',
+  exit_quality: 'ui.strategy.attr.section.exit_quality',
+  after_take_profit: 'ui.strategy.attr.section.after_take_profit',
+  edge: 'ui.strategy.attr.section.edge',
+  profit_concentration: 'ui.strategy.attr.section.profit_concentration',
+  exit_profit: 'ui.strategy.attr.section.exit_profit',
+};
+
+const SECTION_TITLE_FALLBACKS = {
   opportunity: '各个参数是如何影响回测找到的机会总数？',
   stock_distribution: '各个参数是如何影响机会在股票间的分布？',
   dispersion: '各个参数是如何影响单只票的所有机会在回测区间的分散度？',
@@ -36,6 +50,12 @@ const SECTION_TITLES = {
   profit_concentration: '利润是不是靠少数几笔 / 少数票撑起来的（是否普遍）？',
   exit_profit: '钱从止盈 / 止损 / 到期哪边来？（只描述结构）',
 };
+
+function sectionTitle(sectionKey, t) {
+  const key = SECTION_TITLE_KEYS[sectionKey];
+  if (!key) return sectionKey;
+  return t(key, SECTION_TITLE_FALLBACKS[sectionKey] || sectionKey);
+}
 
 function asList(value) {
   return Array.isArray(value) ? value : [];
@@ -63,13 +83,6 @@ function resolveSections(payload, summary) {
   return {};
 }
 
-const PORTFOLIO_SCOPE_NOTE = (
-  '本层只归因资金分配（槽位、单票上限、分配方式）。'
-  + '策略参数是否普遍能赚钱，看上一层价格报告；'
-  + '这里看这些分配设置有没有让账户抓住价格层里能赚钱的机会。'
-);
-const PORTFOLIO_SKIPPED_STRATEGY = '信号、过滤、止盈止损的对照不在本层排名。';
-
 function isPortfolioReport(payload) {
   const step = String(payload?.step || payload?.layer || '').trim();
   return step === 'portfolio';
@@ -79,7 +92,7 @@ function isAllocationKnob(knob) {
   return String(knob || '').startsWith('portfolio.');
 }
 
-function resolveScopeNote(payload, summary) {
+function resolveScopeNote(payload, summary, t) {
   const fromReport = String(
     payload?.scope_note || summary?.scope_note || '',
   ).trim();
@@ -93,9 +106,15 @@ function resolveScopeNote(payload, summary) {
   ).trim();
   if (mode === 'cross') {
     // TODO: 全轴 cross 能展开，但报告仍按单因素讲，产品还没完成。
-    return '联合/交叉扫描：多个参数同时变化时的共同影响。';
+    return t(
+      'ui.strategy.attr.scope_cross',
+      '联合/交叉扫描：多个参数同时变化时的共同影响。',
+    );
   }
-  return '单因素扫描：每次只改一个参数，其余保持当前配置；看曲线与敏感度排名决定该调多少。';
+  return t(
+    'ui.strategy.attr.scope_single',
+    '单因素扫描：每次只改一个参数，其余保持当前配置；看曲线与敏感度排名决定该调多少。',
+  );
 }
 
 function resolveSweeps(payload, summary) {
@@ -108,10 +127,10 @@ function resolveSensitivityRank(payload, summary) {
   return Array.isArray(rank) ? rank : [];
 }
 
-function EffectConclusion({ effect }) {
+function EffectConclusion({ effect, t }) {
   const label = String(effect?.knob_label || '').trim()
     || String(effect?.knob || '').split('.').pop()
-    || '参数';
+    || t('ui.strategy.attr.param_fallback', '参数');
   const outcome = String(effect?.outcome_label || '').trim();
   const lines = [
     String(effect?.max_line || '').trim(),
@@ -143,15 +162,17 @@ function EffectConclusion({ effect }) {
 
 EffectConclusion.propTypes = {
   effect: PropTypes.object.isRequired,
+  t: PropTypes.func.isRequired,
 };
 
-function EffectTable({ effect }) {
+function EffectTable({ effect, t }) {
   const table = asList(effect?.table).filter((row) => row && typeof row === 'object');
   if (!table.length) return null;
   const knob = String(effect?.knob_label || '').trim()
     || String(effect?.knob || '').split('.').pop()
-    || '参数';
-  const outcome = String(effect?.outcome_label || effect?.outcome || '').trim() || '结果';
+    || t('ui.strategy.attr.param_fallback', '参数');
+  const outcome = String(effect?.outcome_label || effect?.outcome || '').trim()
+    || t('ui.strategy.attr.outcome_fallback', '结果');
 
   return (
     <div className="ntq-design-attr-report__effect-table">
@@ -163,9 +184,9 @@ function EffectTable({ effect }) {
         <table className="ntq-design-attr-report__table">
           <thead>
             <tr>
-              <th>{`当${knob}为`}</th>
+              <th>{t('ui.strategy.attr.col_when_param', '当{knob}为', { knob })}</th>
               <th>{outcome}</th>
-              <th>与当前策略配置的变化</th>
+              <th>{t('ui.strategy.attr.col_delta', '与当前策略配置的变化')}</th>
             </tr>
           </thead>
           <tbody>
@@ -188,9 +209,10 @@ function EffectTable({ effect }) {
 
 EffectTable.propTypes = {
   effect: PropTypes.object.isRequired,
+  t: PropTypes.func.isRequired,
 };
 
-function DetailsBlock({ effects }) {
+function DetailsBlock({ effects, t }) {
   const [open, setOpen] = useState(false);
   const usable = asList(effects).filter(
     (item) => item && typeof item === 'object' && asList(item.table).length > 0,
@@ -200,7 +222,7 @@ function DetailsBlock({ effects }) {
   return (
     <Accordion
       variant="nested"
-      title="具体细节"
+      title={t('ui.strategy.attr.details', '具体细节')}
       expanded={open}
       onExpandedChange={setOpen}
       className="ntq-design-attr-report__details"
@@ -210,6 +232,7 @@ function DetailsBlock({ effects }) {
           <EffectTable
             key={`${effect.knob || ''}-${effect.outcome || ''}`}
             effect={effect}
+            t={t}
           />
         ))}
       </div>
@@ -219,12 +242,13 @@ function DetailsBlock({ effects }) {
 
 DetailsBlock.propTypes = {
   effects: PropTypes.array,
+  t: PropTypes.func.isRequired,
 };
 
-function ThemeSection({ sectionKey, block }) {
+function ThemeSection({ sectionKey, block, t }) {
   const [open, setOpen] = useState(true);
   const title = String(block?.question || '').trim()
-    || SECTION_TITLES[sectionKey]
+    || sectionTitle(sectionKey, t)
     || sectionKey;
   const effects = asList(block?.effects).filter((item) => item && typeof item === 'object');
   const baselineFacts = asList(block?.facts)
@@ -248,7 +272,9 @@ function ThemeSection({ sectionKey, block }) {
     >
       <div className="ntq-design-attr-report__theme-body">
         <div className="ntq-design-attr-report__conclusion-block">
-          <p className="ntq-design-attr-report__label">结论</p>
+          <p className="ntq-design-attr-report__label">
+            {t('ui.strategy.attr.conclusion', '结论')}
+          </p>
           {summaryFacts.length ? (
             <ul className="ntq-design-attr-report__list">
               {summaryFacts.map((line) => (
@@ -264,16 +290,17 @@ function ThemeSection({ sectionKey, block }) {
                 <EffectConclusion
                   key={`${effect.knob || ''}-${effect.outcome || ''}`}
                   effect={effect}
+                  t={t}
                 />
               ))}
             </div>
           ) : (!summaryFacts.length ? (
             <p className="ntq-muted">
-              {fallback || baselineFacts[0] || '暂无结论。'}
+              {fallback || baselineFacts[0] || t('ui.strategy.attr.no_conclusion', '暂无结论。')}
             </p>
           ) : null)}
         </div>
-        <DetailsBlock effects={effects} />
+        <DetailsBlock effects={effects} t={t} />
       </div>
     </Accordion>
   );
@@ -282,11 +309,12 @@ function ThemeSection({ sectionKey, block }) {
 ThemeSection.propTypes = {
   sectionKey: PropTypes.string.isRequired,
   block: PropTypes.object.isRequired,
+  t: PropTypes.func.isRequired,
 };
 
-function displayKnobValue(value) {
+function displayKnobValue(value, t) {
   const text = value == null ? '' : String(value).trim();
-  if (text === '未使用') return '不使用';
+  if (text === '未使用') return t('ui.strategy.attr.unused_display', '不使用');
   return text || '—';
 }
 
@@ -294,10 +322,11 @@ function sweepKey(knob, outcome) {
   return `${String(knob || '')}::${String(outcome || '')}`;
 }
 
-function trendForSweep(sweep, sections) {
+function trendForSweep(sweep, sections, t) {
   const knob = String(sweep?.knob || '');
   const outcome = String(sweep?.primary_outcome || '');
   if (!knob || !sections || typeof sections !== 'object') return '';
+  const unused = t('ui.strategy.attr.unused_display', '不使用');
   const blocks = Object.values(sections);
   for (let i = 0; i < blocks.length; i += 1) {
     const block = blocks[i];
@@ -308,7 +337,7 @@ function trendForSweep(sweep, sections) {
       && String(effect?.trend_line || '').trim()
     ));
     if (hit) {
-      return String(hit.trend_line).trim().split('未使用').join('不使用');
+      return String(hit.trend_line).trim().split('未使用').join(unused);
     }
   }
   return '';
@@ -373,8 +402,15 @@ const SWEEP_LINE = '#93c5fd';
 const SWEEP_CURRENT = '#fcd34d';
 const SWEEP_BEST = '#4ade80';
 
-function buildSweepChartOption(sweep, levels, outcome) {
-  const metricLabel = sweep?.primary_outcome_label || outcome || '指标';
+function buildSweepChartOption(sweep, levels, outcome, t) {
+  const metricLabel = sweep?.primary_outcome_label
+    || outcome
+    || t('ui.strategy.attr.metric_fallback', '指标');
+  const legendCurrent = t('ui.strategy.attr.legend_current', '当前取值');
+  const legendBest = t('ui.strategy.attr.legend_best', '最佳取值');
+  const tagBestCurrent = t('ui.strategy.attr.tag_best_current', '（当前，最佳）');
+  const tagBest = t('ui.strategy.attr.tag_best', '（最佳）');
+  const tagCurrent = t('ui.strategy.attr.tag_current', '（当前）');
   const lineData = [];
   const currentData = [];
   const bestData = [];
@@ -397,7 +433,7 @@ function buildSweepChartOption(sweep, levels, outcome) {
       icon: 'circle',
       selectedMode: false,
       textStyle: { color: 'rgba(255, 255, 255, 0.84)', fontSize: 12 },
-      data: ['当前取值', '最佳取值'],
+      data: [legendCurrent, legendBest],
     },
     tooltip: {
       ...REPORT_CHART_TOOLTIP,
@@ -411,11 +447,20 @@ function buildSweepChartOption(sweep, levels, outcome) {
         if (!level) return '';
         const mark = levelMark(level, sweep.best);
         let tag = '';
-        if (mark === 'best' && level.is_baseline) tag = '（当前，最佳）';
-        else if (mark === 'best') tag = '（最佳）';
-        else if (mark === 'baseline') tag = '（当前）';
+        if (mark === 'best' && level.is_baseline) tag = tagBestCurrent;
+        else if (mark === 'best') tag = tagBest;
+        else if (mark === 'baseline') tag = tagCurrent;
         const raw = point.value && typeof point.value === 'object' ? point.value.value : point.value;
-        return `${displayKnobValue(level.value_label)}${tag}<br/>${metricLabel}：${raw}`;
+        return t(
+          'ui.strategy.attr.tooltip_line',
+          '{label}{tag}<br/>{metric}：{value}',
+          {
+            label: displayKnobValue(level.value_label, t),
+            tag,
+            metric: metricLabel,
+            value: raw,
+          },
+        );
       },
     },
     xAxis: {
@@ -428,7 +473,7 @@ function buildSweepChartOption(sweep, levels, outcome) {
         formatter: (raw) => {
           const level = levels[Number(raw)];
           if (!level) return '';
-          const text = displayKnobValue(level.value_label);
+          const text = displayKnobValue(level.value_label, t);
           const mark = levelMark(level, sweep.best);
           if (mark === 'best') return `{best|${text}}`;
           if (mark === 'baseline') return `{current|${text}}`;
@@ -461,7 +506,7 @@ function buildSweepChartOption(sweep, levels, outcome) {
         z: 2,
       },
       {
-        name: '当前取值',
+        name: legendCurrent,
         type: 'scatter',
         data: currentData,
         symbol: 'circle',
@@ -470,7 +515,7 @@ function buildSweepChartOption(sweep, levels, outcome) {
         z: 3,
       },
       {
-        name: '最佳取值',
+        name: legendBest,
         type: 'scatter',
         data: bestData,
         symbol: 'circle',
@@ -482,7 +527,7 @@ function buildSweepChartOption(sweep, levels, outcome) {
   };
 }
 
-function SweepCurve({ sweep }) {
+function SweepCurve({ sweep, t }) {
   const outcome = sweep?.primary_outcome || '';
   const levels = asList(sweep?.levels).filter((level) => {
     const metrics = level?.metrics && typeof level.metrics === 'object' ? level.metrics : {};
@@ -492,7 +537,7 @@ function SweepCurve({ sweep }) {
 
   return (
     <ChartPanel
-      option={buildSweepChartOption(sweep, levels, outcome)}
+      option={buildSweepChartOption(sweep, levels, outcome, t)}
       height={200}
       framed={false}
     />
@@ -501,9 +546,10 @@ function SweepCurve({ sweep }) {
 
 SweepCurve.propTypes = {
   sweep: PropTypes.object.isRequired,
+  t: PropTypes.func.isRequired,
 };
 
-function SweepPanel({ rank, sweeps, scopeNote, sections }) {
+function SweepPanel({ rank, sweeps, scopeNote, sections, t }) {
   const usableRank = asList(rank).filter((item) => item && typeof item === 'object');
   const usableSweeps = asList(sweeps).filter(
     (item) => item && typeof item === 'object' && asList(item.levels).length >= 2,
@@ -520,7 +566,10 @@ function SweepPanel({ rank, sweeps, scopeNote, sections }) {
   const outcomeLabel = String(
     usableSweeps.find((item) => item.primary_outcome_label)?.primary_outcome_label
     || '',
-  ).trim() || '主指标';
+  ).trim() || t('ui.strategy.attr.primary_metric', '主指标');
+  const tagBestCurrent = t('ui.strategy.attr.tag_best_current', '（当前，最佳）');
+  const tagBest = t('ui.strategy.attr.tag_best', '（最佳）');
+  const tagCurrent = t('ui.strategy.attr.tag_current', '（当前）');
 
   return (
     <div className="ntq-design-attr-report__sweeps">
@@ -532,23 +581,27 @@ function SweepPanel({ rank, sweeps, scopeNote, sections }) {
       {usableRank.length ? (
         <div>
           <TipLabel
-            tip={`当其余参数不变，只变动当前的参数时，「${outcomeLabel}」在不同取值间的差异，影响程度以及最优的取值。`}
+            tip={t(
+              'ui.strategy.attr.rank_tip',
+              '当其余参数不变，只变动当前的参数时，「{outcome}」在不同取值间的差异，影响程度以及最优的取值。',
+              { outcome: outcomeLabel },
+            )}
             shine
             component="h3"
             className="ntq-design-attr-report__rank-heading-row"
             textClassName="ntq-design-attr-report__rank-heading"
           >
-            敏感度排名
+            {t('ui.strategy.attr.rank_heading', '敏感度排名')}
           </TipLabel>
           <div className="ntq-design-attr-report__table-wrap">
             <table className="ntq-design-attr-report__table">
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>参数</th>
-                  <th>{`${outcomeLabel}的差异`}</th>
-                  <th>{`对${outcomeLabel}的影响`}</th>
-                  <th>{`${outcomeLabel}最优取值`}</th>
+                  <th>{t('ui.strategy.attr.col_param', '参数')}</th>
+                  <th>{t('ui.strategy.attr.rank_diff', '{outcome}的差异', { outcome: outcomeLabel })}</th>
+                  <th>{t('ui.strategy.attr.impact_header', '对{outcome}的影响', { outcome: outcomeLabel })}</th>
+                  <th>{t('ui.strategy.attr.rank_opt', '{outcome}最优取值', { outcome: outcomeLabel })}</th>
                 </tr>
               </thead>
               <tbody>
@@ -559,7 +612,7 @@ function SweepPanel({ rank, sweeps, scopeNote, sections }) {
                     <td>{item.span_label ?? item.span ?? '—'}</td>
                     <td>{item.impact || '—'}</td>
                     <td>
-                      {displayKnobValue(item.best_value_label ?? item.best_value)}
+                      {displayKnobValue(item.best_value_label ?? item.best_value, t)}
                     </td>
                   </tr>
                 ))}
@@ -571,21 +624,30 @@ function SweepPanel({ rank, sweeps, scopeNote, sections }) {
       {usableSweeps.map((sweep, index) => {
         const outcome = sweep.primary_outcome || '';
         const levels = asList(sweep.levels);
-        const knobLabel = sweep.knob_label || sweep.knob || '参数';
+        const knobLabel = sweep.knob_label
+          || sweep.knob
+          || t('ui.strategy.attr.param_fallback', '参数');
         const metricLabel = sweep.primary_outcome_label || outcome || outcomeLabel;
-        const trend = trendForSweep(sweep, sections);
+        const trend = trendForSweep(sweep, sections, t);
         return (
           <div key={sweep.knob || sweep.knob_label} className="ntq-design-attr-report__sweep-block">
             <TipLabel
-              tip={`只改这个参数时，「${metricLabel}」怎么变`}
+              tip={t(
+                'ui.strategy.attr.sweep_tip',
+                '只改这个参数时，「{metric}」怎么变',
+                { metric: metricLabel },
+              )}
               shine
               component="h3"
               className="ntq-design-attr-report__sweep-head"
               textClassName="ntq-design-attr-report__sweep-title"
             >
-              {`参数 ${index + 1}: ${knobLabel}`}
+              {t('ui.strategy.attr.param_n', '参数 {n}: {knob}', {
+                n: index + 1,
+                knob: knobLabel,
+              })}
             </TipLabel>
-            <SweepCurve sweep={sweep} />
+            <SweepCurve sweep={sweep} t={t} />
             {trend ? (
               <p className="ntq-design-attr-report__sweep-trend">{trend}</p>
             ) : null}
@@ -593,7 +655,7 @@ function SweepPanel({ rank, sweeps, scopeNote, sections }) {
               <table className="ntq-design-attr-report__table">
                 <thead>
                   <tr>
-                    <th>取值</th>
+                    <th>{t('ui.strategy.attr.col_value', '取值')}</th>
                     <th>{metricLabel}</th>
                   </tr>
                 </thead>
@@ -605,16 +667,16 @@ function SweepPanel({ rank, sweeps, scopeNote, sections }) {
                     const metric = metrics[outcome];
                     const mark = levelMark(level, sweep.best);
                     let tag = '';
-                    if (mark === 'best' && level.is_baseline) tag = '（当前，最佳）';
-                    else if (mark === 'best') tag = '（最佳）';
-                    else if (mark === 'baseline') tag = '（当前）';
+                    if (mark === 'best' && level.is_baseline) tag = tagBestCurrent;
+                    else if (mark === 'best') tag = tagBest;
+                    else if (mark === 'baseline') tag = tagCurrent;
                     return (
                       <tr
                         key={`${String(level.value_label)}-${String(metric)}`}
                         className={mark ? `ntq-design-attr-report__row--${mark}` : undefined}
                       >
                         <td>
-                          {displayKnobValue(level.value_label)}
+                          {displayKnobValue(level.value_label, t)}
                           {tag}
                         </td>
                         <td>{metric == null ? '—' : String(metric)}</td>
@@ -636,9 +698,10 @@ SweepPanel.propTypes = {
   sweeps: PropTypes.array,
   scopeNote: PropTypes.string,
   sections: PropTypes.object,
+  t: PropTypes.func.isRequired,
 };
 
-function QuestionSections({ sections, sweeps }) {
+function QuestionSections({ sections, sweeps, t }) {
   const known = SECTION_ORDER
     .map((key) => ({ key, block: omitSweepEffects(sections[key], sweeps) }))
     .filter(({ key, block }) => {
@@ -656,9 +719,11 @@ function QuestionSections({ sections, sweeps }) {
 
   return (
     <div className="ntq-design-attr-report__sections">
-      <h3 className="ntq-design-attr-report__section-title">层内诊断</h3>
+      <h3 className="ntq-design-attr-report__section-title">
+        {t('ui.strategy.attr.diagnosis', '层内诊断')}
+      </h3>
       {ordered.map(({ key, block }) => (
-        <ThemeSection key={key} sectionKey={key} block={block} />
+        <ThemeSection key={key} sectionKey={key} block={block} t={t} />
       ))}
     </div>
   );
@@ -667,6 +732,7 @@ function QuestionSections({ sections, sweeps }) {
 QuestionSections.propTypes = {
   sections: PropTypes.object.isRequired,
   sweeps: PropTypes.array,
+  t: PropTypes.func.isRequired,
 };
 
 /**
@@ -678,16 +744,25 @@ function StrategyDesignAttributeReport({
   error = '',
   busy = false,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const summary = useMemo(() => nestedReport(payload), [payload]);
   const portfolioLayer = isPortfolioReport(payload);
   const scopeNote = useMemo(() => {
-    if (!portfolioLayer) return resolveScopeNote(payload, summary);
+    if (!portfolioLayer) return resolveScopeNote(payload, summary, t);
     const rawRank = resolveSensitivityRank(payload, summary);
     const dropped = rawRank.some((item) => item && !isAllocationKnob(item.knob));
-    return dropped
-      ? `${PORTFOLIO_SCOPE_NOTE}${PORTFOLIO_SKIPPED_STRATEGY}`
-      : PORTFOLIO_SCOPE_NOTE;
-  }, [payload, portfolioLayer, summary]);
+    const portfolioScope = t(
+      'ui.strategy.attr.portfolio_scope',
+      '本层只归因资金分配（槽位、单票上限、分配方式）。'
+      + '策略参数是否普遍能赚钱，看上一层价格报告；'
+      + '这里看这些分配设置有没有让账户抓住价格层里能赚钱的机会。',
+    );
+    const portfolioSkipped = t(
+      'ui.strategy.attr.portfolio_skipped',
+      '信号、过滤、止盈止损的对照不在本层排名。',
+    );
+    return dropped ? `${portfolioScope}${portfolioSkipped}` : portfolioScope;
+  }, [payload, portfolioLayer, summary, t]);
   const sections = useMemo(
     () => resolveSections(payload, summary),
     [payload, summary],
@@ -711,7 +786,10 @@ function StrategyDesignAttributeReport({
   if (loading) {
     return (
       <div className="ntq-design-attr-report ntq-design-attr-report--center">
-        <Loading variant="inline" message="正在读取归因报告…" />
+        <Loading
+          variant="inline"
+          message={t('ui.strategy.attr.loading', '正在读取归因报告…')}
+        />
       </div>
     );
   }
@@ -729,8 +807,11 @@ function StrategyDesignAttributeReport({
       <div className="ntq-design-attr-report ntq-design-attr-report--empty">
         <p className="ntq-muted">
           {busy
-            ? '归因进行中，完成后会显示在这里。'
-            : '尚未运行归因。配置 attribution.py 后，点击上方「开始归因」。'}
+            ? t('ui.strategy.attr.empty_busy', '归因进行中，完成后会显示在这里。')
+            : t(
+              'ui.strategy.attr.empty_idle',
+              '尚未运行归因。配置 attribution.py 后，点击上方「开始归因」。',
+            )}
         </p>
       </div>
     );
@@ -749,14 +830,18 @@ function StrategyDesignAttributeReport({
           sweeps={sweeps}
           scopeNote={scopeNote}
           sections={sections}
+          t={t}
         />
       ) : null}
       {hasSections ? (
-        <QuestionSections sections={sections} sweeps={sweeps} />
+        <QuestionSections sections={sections} sweeps={sweeps} t={t} />
       ) : null}
       {!hasSweeps && !hasSections ? (
         <p className="ntq-muted">
-          已有归因产物，但没有可展示的摘要字段。重新跑一遍归因后会按扫描与主题展示。
+          {t(
+            'ui.strategy.attr.no_summary',
+            '已有归因产物，但没有可展示的摘要字段。重新跑一遍归因后会按扫描与主题展示。',
+          )}
         </p>
       ) : null}
     </div>

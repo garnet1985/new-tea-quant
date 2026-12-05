@@ -25,6 +25,7 @@ import {
   setStrategyEnabled,
 } from '../../api/strategyApi';
 import {
+  formatStrategyCategoryLabel,
   groupStrategiesByCategory,
   readStrategyListCategoryQuery,
   STRATEGY_LIST_CATEGORY_PARAM,
@@ -35,6 +36,7 @@ import {
   buildStrategyDesignNavState,
   STRATEGY_DESIGN_DEFAULT_STEP,
 } from 'containers/strategyDesign';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './strategyListPage.scss';
 
 /**
@@ -45,9 +47,7 @@ import './strategyListPage.scss';
  * @param {string} [props.bannerTitle]
  * @param {string} [props.bannerDescription]
  */
-const STRATEGY_LIST_BANNER_TITLE = '所有策略';
-const STRATEGY_LIST_BANNER_DESCRIPTION =
-  '显示当前所有策略，可以在表格内选择一个进行参数调试与分步回测。';
+const LOCALE_PREFIX = 'ui.strategy.';
 
 /** 列表进入固定机会盘点；不带 step 会恢复 session 里上次停留的步。 */
 function defaultEnterPath(name) {
@@ -57,10 +57,17 @@ function defaultEnterPath(name) {
 function StrategyListPage({
   listBasePath = '/strategy-design',
   getEnterPath = defaultEnterPath,
-  navLabel = '制定策略',
-  bannerTitle = STRATEGY_LIST_BANNER_TITLE,
-  bannerDescription = STRATEGY_LIST_BANNER_DESCRIPTION,
+  navLabel,
+  bannerTitle,
+  bannerDescription,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const resolvedNav = navLabel ?? t('ui.strategy.design.nav_label', '制定策略');
+  const resolvedBannerTitle = bannerTitle ?? t('ui.strategy.list.banner_title', '所有策略');
+  const resolvedBannerDescription = bannerDescription ?? t(
+    'ui.strategy.list.banner_description',
+    '显示当前所有策略，可以在表格内选择一个进行参数调试与分步回测。',
+  );
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState([]);
@@ -144,14 +151,14 @@ function StrategyListPage({
         setRows(res.data);
       })
       .catch((e) => {
-        setLoadError(e?.message || '加载失败');
+        setLoadError(e?.message || t('ui.strategy.list.load_failed', '加载失败'));
         setRows([]);
       })
       .finally(() => {
         setLoading(false);
         setPageReady(true);
       });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -171,11 +178,14 @@ function StrategyListPage({
     try {
       await downloadStrategyPackage(strategyName, { scope: 'bundle' });
     } catch (e) {
-      showToast({ status: 'error', content: e?.message || '导出失败' });
+      showToast({
+        status: 'error',
+        content: e?.message || t('ui.strategy.list.export_failed', '导出失败'),
+      });
     } finally {
       setExportingName('');
     }
-  }, [exportingName]);
+  }, [exportingName, t]);
 
   const handleToggleEnabled = useCallback(async (row, nextEnabled) => {
     const name = String(row?.name || '').trim();
@@ -194,18 +204,21 @@ function StrategyListPage({
       setRows((list) => list.map((r) => (
         r.name === name ? { ...r, is_enabled: prev } : r
       )));
-      showToast({ status: 'error', content: e?.message || '更新可用状态失败' });
+      showToast({
+        status: 'error',
+        content: e?.message || t('ui.strategy.list.toggle_failed', '更新可用状态失败'),
+      });
     } finally {
       setTogglingName('');
     }
-  }, [togglingName]);
+  }, [t, togglingName]);
 
   const enterNavState = useCallback((row) => buildStrategyDesignNavState(row), []);
 
   const columns = useMemo(() => ([
     {
       field: 'display_name',
-      headerName: '策略名',
+      headerName: t('ui.strategy.list.col_name', '策略名'),
       minWidth: 220,
       flex: 1.2,
       valueGetter: (params) => getStrategyDisplayLabel(params.row),
@@ -231,7 +244,7 @@ function StrategyListPage({
                 <HelpTooltip
                   title={description}
                   shine
-                  ariaLabel={`${label} 简介`}
+                  ariaLabel={t('ui.strategy.list.desc_aria', '{name} 简介', { name: label })}
                 />
               </span>
             ) : null}
@@ -241,7 +254,7 @@ function StrategyListPage({
     },
     {
       field: 'actions',
-      headerName: '操作',
+      headerName: t('ui.strategy.list.col_actions', '操作'),
       width: 220,
       sortable: false,
       filterable: false,
@@ -261,7 +274,7 @@ function StrategyListPage({
               className="ntq-link strategy-list-enter"
               onClick={(e) => e.stopPropagation()}
             >
-              进入制定
+              {t('ui.strategy.list.enter', '进入制定')}
               <Icon name="chevronRight" size="sm" />
             </RouterLink>
             <span className="strategy-list-actions-sep" aria-hidden>|</span>
@@ -274,7 +287,9 @@ function StrategyListPage({
                 handleExportStrategyPackage(exportId);
               }}
             >
-              {isExporting ? '导出中…' : '导出'}
+              {isExporting
+                ? t('ui.strategy.list.exporting', '导出中…')
+                : t('ui.strategy.list.export', '导出')}
             </button>
           </div>
         );
@@ -282,7 +297,7 @@ function StrategyListPage({
     },
     {
       field: 'is_enabled',
-      headerName: '可用',
+      headerName: t('ui.strategy.list.col_enabled', '可用'),
       width: 120,
       sortable: false,
       filterable: false,
@@ -297,8 +312,12 @@ function StrategyListPage({
             <Switch
               checked={enabled}
               disabled={Boolean(togglingName)}
-              label={enabled ? '可用' : '不可用'}
-              aria-label={enabled ? '设为不可用' : '设为可用'}
+              label={enabled
+                ? t('ui.strategy.list.enabled', '可用')
+                : t('ui.strategy.list.disabled', '不可用')}
+              aria-label={enabled
+                ? t('ui.strategy.list.set_disabled', '设为不可用')
+                : t('ui.strategy.list.set_enabled', '设为可用')}
               onChange={(e) => {
                 handleToggleEnabled(params.row, e.target.checked);
               }}
@@ -309,7 +328,7 @@ function StrategyListPage({
     },
     {
       field: 'keywords',
-      headerName: '关键词',
+      headerName: t('ui.strategy.list.col_keywords', '关键词'),
       minWidth: 180,
       flex: 1,
       sortable: false,
@@ -337,18 +356,20 @@ function StrategyListPage({
     getEnterPath,
     handleExportStrategyPackage,
     handleToggleEnabled,
+    t,
     togglingName,
   ]);
 
   return (
     <PageLayout
       className="strategy-list-page"
-      breadcrumbsItems={[{ label: navLabel, to: listBasePath }]}
-      breadcrumbsCurrent="所有策略"
-      bannerTitle={bannerTitle}
-      bannerDescription={bannerDescription}
+      localePrefix={LOCALE_PREFIX}
+      breadcrumbsItems={[{ label: resolvedNav, to: listBasePath }]}
+      breadcrumbsCurrent={t('ui.strategy.list.breadcrumb_current', '所有策略')}
+      bannerTitle={resolvedBannerTitle}
+      bannerDescription={resolvedBannerDescription}
       loading={!pageReady}
-      loadingMessage="正在加载策略列表…"
+      loadingMessage={t('ui.strategy.list.loading', '正在加载策略列表…')}
     >
       <Section className="strategy-list-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
@@ -360,8 +381,8 @@ function StrategyListPage({
               <SearchField
                 fluid
                 surface="glass"
-                placeholder="输入策略名称搜索"
-                label="按策略名搜索"
+                placeholder={t('ui.strategy.list.search_ph', '输入策略名称搜索')}
+                label={t('ui.strategy.list.search_label', '按策略名搜索')}
                 value={nameQuery}
                 onChange={(e) => setNameQuery(e.target.value)}
               />
@@ -377,7 +398,7 @@ function StrategyListPage({
                   onClick={load}
                   disabled={loading}
                 >
-                  刷新策略
+                  {t('ui.strategy.list.refresh', '刷新策略')}
                 </Button>
                 <Button
                   variant="primary"
@@ -385,7 +406,7 @@ function StrategyListPage({
                   onClick={() => setImportOpen(true)}
                   disabled={loading}
                 >
-                  导入策略包
+                  {t('ui.strategy.list.import', '导入策略包')}
                 </Button>
               </div>
             )}
@@ -395,19 +416,22 @@ function StrategyListPage({
             <div data-ntq-help="strategy-list-filter">
               <CategoryChipStrip
                 all={{
-                  label: '全部',
+                  label: t('ui.strategy.list.all', '全部'),
                   count: rows.length,
                   selected: !categoryQuery,
                   onClick: () => setCategoryQuery(''),
                 }}
-                items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => ({
-                  key: queryValue,
-                  label: category,
-                  count: categoryRows.length,
-                  title: category,
-                  selected: categoryQuery === queryValue,
-                  onClick: () => toggleCategoryQuery(queryValue),
-                }))}
+                items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => {
+                  const label = formatStrategyCategoryLabel(category, t);
+                  return {
+                    key: queryValue,
+                    label,
+                    count: categoryRows.length,
+                    title: label,
+                    selected: categoryQuery === queryValue,
+                    onClick: () => toggleCategoryQuery(queryValue),
+                  };
+                })}
                 selectedItemRef={selectedChipRef}
               />
             </div>
@@ -420,16 +444,25 @@ function StrategyListPage({
             ].filter(Boolean).join(' ')}
           >
             {loading && rows.length === 0 ? (
-              <Loading variant="inline" message="正在加载策略列表…" />
+              <Loading
+                variant="inline"
+                message={t('ui.strategy.list.loading', '正在加载策略列表…')}
+              />
             ) : !loading && categoryQuery && !catalogHasSelectedCategory ? (
-              <p className="ntq-muted strategy-list-category-empty">没有该归类的策略</p>
+              <p className="ntq-muted strategy-list-category-empty">
+                {t('ui.strategy.list.empty_category', '没有该归类的策略')}
+              </p>
             ) : groupedRows.length === 0 ? (
               <p className="ntq-muted strategy-list-category-empty">
-                {nameQuery.trim() ? '没有匹配的策略' : '暂无策略'}
+                {nameQuery.trim()
+                  ? t('ui.strategy.list.empty_match', '没有匹配的策略')
+                  : t('ui.strategy.list.empty', '暂无策略')}
               </p>
             ) : (
               <div className="strategy-list-category-stack">
-                {groupedRows.map(({ category, queryValue, rows: categoryRows }, index) => (
+                {groupedRows.map(({ category, queryValue, rows: categoryRows }, index) => {
+                  const categoryLabel = formatStrategyCategoryLabel(category, t);
+                  return (
                   <div
                     key={queryValue}
                     className="strategy-list-category-section"
@@ -441,12 +474,18 @@ function StrategyListPage({
                         className="strategy-list-category-header-btn"
                         onClick={() => toggleCategoryQuery(queryValue)}
                         aria-pressed={categoryQuery === queryValue}
-                        title={categoryQuery === queryValue ? '显示全部归类' : `只看${category}`}
+                        title={categoryQuery === queryValue
+                          ? t('ui.strategy.list.show_all_categories', '显示全部归类')
+                          : t('ui.strategy.list.show_only', '只看{category}', { category: categoryLabel })}
                       >
-                        <span className="strategy-list-category-header-label">{category}</span>
+                        <span className="strategy-list-category-header-label">{categoryLabel}</span>
                         <CountBadge
                           count={categoryRows.length}
-                          label={`${categoryRows.length} 个策略`}
+                          label={t(
+                            'ui.strategy.list.count',
+                            '{count} 个策略',
+                            { count: categoryRows.length },
+                          )}
                         />
                       </button>
                     </div>
@@ -468,7 +507,8 @@ function StrategyListPage({
                       }}
                     />
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -479,8 +519,16 @@ function StrategyListPage({
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onSuccess={(result) => {
-          const name = result?.strategy_name || '策略包';
-          showToast({ status: 'success', content: `已导入 ${name}，列表已刷新` });
+          const name = result?.strategy_name
+            || t('ui.strategy.list.import_fallback_name', '策略包');
+          showToast({
+            status: 'success',
+            content: t(
+              'ui.strategy.list.import_ok',
+              '已导入 {name}，列表已刷新',
+              { name },
+            ),
+          });
           load();
         }}
       />

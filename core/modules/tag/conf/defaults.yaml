@@ -1,0 +1,3 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+# Extract tunable settings into this file over time.
+{}

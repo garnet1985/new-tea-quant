@@ -6,7 +6,7 @@
 from datetime import datetime, timedelta
 from typing import Optional
 
-from core.infra.utils.core.date.constants import FMT_YYYYMMDD
+from core.infra.utils.const import FMT_YYYYMMDD
 from core.infra.utils.core.date.parser import normalize_date_str
 
 

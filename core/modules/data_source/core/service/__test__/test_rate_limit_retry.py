@@ -67,6 +67,6 @@ def test_rate_limit_gives_up_after_two_waits():
 
     try:
         provider.invoke_with_retry("get_namechange", fn)
-        assert False, "expected ProviderError"
+        raise AssertionError("expected ProviderError")
     except ProviderError as error:
         assert "频率超限" in str(error.original_error)

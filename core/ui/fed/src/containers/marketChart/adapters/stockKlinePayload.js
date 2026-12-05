@@ -20,62 +20,73 @@ function pinStyle(color, shadowRgb) {
   return marketMarkerPinStyle(color, shadowRgb);
 }
 
+/** @param {(key: string, fallback?: string, vars?: object) => string} [t] */
+function chartT(t, key, fallback, vars) {
+  if (typeof t === 'function') return t(key, fallback, vars);
+  if (!vars || typeof vars !== 'object') return fallback;
+  let text = String(fallback || '');
+  Object.keys(vars).forEach((name) => {
+    text = text.split(`{${name}}`).join(String(vars[name]));
+  });
+  return text;
+}
+
 /** 按 market profile 调色的图例定义。 */
-function markerLegendDefs(palette) {
+function markerLegendDefs(palette, t) {
   const p = palette || DEFAULT_MARKET_PNL_PALETTE;
   const buyStyle = () => pinStyle(p.buy, p.shadow.buy);
   return {
     opportunity: {
-      label: '机会',
+      label: chartT(t, 'ui.chart.marker.opportunity', '机会'),
       symbol: MARKER_BELOW,
       y: 'low',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_UP],
       style: buyStyle,
     },
     buy: {
-      label: '买入',
+      label: chartT(t, 'ui.chart.marker.buy', '买入'),
       symbol: MARKER_BELOW,
       y: 'low',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_UP],
       style: buyStyle,
     },
     current_day: {
-      label: '当前日',
+      label: chartT(t, 'ui.chart.marker.current_day', '当前日'),
       symbol: MARKER_BELOW,
       y: 'low',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_UP],
       style: () => pinStyle(p.neutral, p.shadow.neutral),
     },
     take_profit: {
-      label: '止盈',
+      label: chartT(t, 'ui.chart.marker.take_profit', '止盈'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.profit, p.shadow.profit),
     },
     dynamic_loss: {
-      label: '动态止损',
+      label: chartT(t, 'ui.chart.marker.dynamic_loss', '动态止损'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.profitMuted, p.shadow.profitMuted),
     },
     stop_loss: {
-      label: '止损',
+      label: chartT(t, 'ui.chart.marker.stop_loss', '止损'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.loss, p.shadow.loss),
     },
     protect_loss: {
-      label: '保护止损',
+      label: chartT(t, 'ui.chart.marker.protect_loss', '保护止损'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.lossMuted, p.shadow.lossMuted),
     },
     exit_end: {
-      label: '交易完成',
+      label: chartT(t, 'ui.chart.marker.exit_end', '交易完成'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
@@ -87,28 +98,28 @@ function markerLegendDefs(palette) {
       },
     },
     expired: {
-      label: '到期',
+      label: chartT(t, 'ui.chart.marker.expired', '到期'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.neutral, p.shadow.neutral),
     },
     simulate_end: {
-      label: '回测结束',
+      label: chartT(t, 'ui.chart.marker.simulate_end', '回测结束'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.neutral, p.shadow.neutral),
     },
     period_end: {
-      label: '换仓清仓',
+      label: chartT(t, 'ui.chart.marker.period_end', '换仓清仓'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
       style: () => pinStyle(p.sell, p.shadow.sell),
     },
     sell: {
-      label: '卖出',
+      label: chartT(t, 'ui.chart.marker.sell', '卖出'),
       symbol: MARKER_ABOVE,
       y: 'high',
       symbolOffset: [0, MARKET_MARKER_PIN_OFFSET_DOWN],
@@ -117,24 +128,24 @@ function markerLegendDefs(palette) {
   };
 }
 
-const MARKER_DETAIL_LABELS = {
-  investment_id: '投资 ID',
-  opportunity_id: '机会 ID',
-  trigger_date: '触发日',
-  chart_close: '图上收盘价',
-  engine_trigger_price: '引擎记录价',
-  entry_date: '入场日',
-  entry_price: '入场价',
-  exit_date: '出场日',
-  exit_price: '出场价',
-  lifecycle: '生命周期',
-  result: '结果',
-  exit_reason: '出场原因',
-  goal_name: '目标',
-  exit_ratio: '卖出比例',
-  roi: '收益率',
-  is_final: '是否平仓',
-  is_profit: '是否盈利',
+const MARKER_DETAIL_KEY_MAP = {
+  investment_id: ['ui.chart.detail.investment_id', '投资 ID'],
+  opportunity_id: ['ui.chart.detail.opportunity_id', '机会 ID'],
+  trigger_date: ['ui.chart.detail.trigger_date', '触发日'],
+  chart_close: ['ui.chart.detail.chart_close', '图上收盘价'],
+  engine_trigger_price: ['ui.chart.detail.engine_trigger_price', '引擎记录价'],
+  entry_date: ['ui.chart.detail.entry_date', '入场日'],
+  entry_price: ['ui.chart.detail.entry_price', '入场价'],
+  exit_date: ['ui.chart.detail.exit_date', '出场日'],
+  exit_price: ['ui.chart.detail.exit_price', '出场价'],
+  lifecycle: ['ui.chart.detail.lifecycle', '生命周期'],
+  result: ['ui.chart.detail.result', '结果'],
+  exit_reason: ['ui.chart.detail.exit_reason', '出场原因'],
+  goal_name: ['ui.chart.detail.goal_name', '目标'],
+  exit_ratio: ['ui.chart.detail.exit_ratio', '卖出比例'],
+  roi: ['ui.chart.detail.roi', '收益率'],
+  is_final: ['ui.chart.detail.is_final', '是否平仓'],
+  is_profit: ['ui.chart.detail.is_profit', '是否盈利'],
 };
 
 /** pandas-ta 辅助列：方向/长短轨副本、加速因子、反转标记 — 不进图 */
@@ -227,14 +238,21 @@ function formatMarkerDetailValue(key, value) {
   return String(value);
 }
 
-function formatMarkerTooltipHtml(marker) {
-  const lines = [marker.label || marker.type || '标记'];
+function formatMarkerTooltipHtml(marker, t) {
+  const lines = [
+    marker.label
+    || marker.type
+    || chartT(t, 'ui.chart.marker.fallback', '标记'),
+  ];
   const detail = marker.detail && typeof marker.detail === 'object' ? marker.detail : {};
   Object.entries(detail).forEach(([k, v]) => {
     if (v == null || v === '') return;
     if (k === 'planned_levels') return;
     if (k === 'is_final' || k === 'is_profit') return;
-    const label = MARKER_DETAIL_LABELS[k] || k;
+    const mapped = MARKER_DETAIL_KEY_MAP[k];
+    const label = mapped
+      ? chartT(t, mapped[0], mapped[1])
+      : k;
     lines.push(`${label}: ${formatMarkerDetailValue(k, v)}`);
   });
   if (marker.date) lines.unshift(formatMarketChartDateLabel(marker.date));
@@ -351,13 +369,13 @@ function heightRatiosForPanes(paneIds) {
   return ratios;
 }
 
-function titleForPane(paneId, rows) {
+function titleForPane(paneId, rows, t) {
   const id = String(paneId || '');
   if (id === 'price') return '';
-  if (id === 'volume') return '成交量';
+  if (id === 'volume') return chartT(t, 'ui.chart.pane.volume', '成交量');
   if (id.startsWith('macd')) return 'MACD';
   if (id === 'osc:bbp') return 'BB %B';
-  if (id === 'osc:bbb') return 'BB 带宽';
+  if (id === 'osc:bbb') return chartT(t, 'ui.chart.pane.bb_bandwidth', 'BB 带宽');
   if (id.startsWith('volind:')) return id.slice('volind:'.length).toUpperCase();
   if (id.startsWith('osc:')) return id.slice('osc:'.length).toUpperCase();
   const labels = [...new Set(
@@ -369,11 +387,11 @@ function titleForPane(paneId, rows) {
     if (roots.length === 1) return roots[0];
     return labels.slice(0, 3).join(' · ');
   }
-  return '副图';
+  return chartT(t, 'ui.chart.pane.sub', '副图');
 }
 
-function businessMarkersToSpecs(markers, palette) {
-  const defs = markerLegendDefs(palette);
+function businessMarkersToSpecs(markers, palette, t) {
+  const defs = markerLegendDefs(palette, t);
   const out = [];
   collapseOverlappingMarkers(markers).forEach((item) => {
     const type = String(item?.type || '').trim();
@@ -381,7 +399,9 @@ function businessMarkersToSpecs(markers, palette) {
     const date = String(item?.date || '').trim();
     if (!def || !date) return;
     const fallbackLabel = type === 'exit_end'
-      ? (item?.detail?.is_profit === true ? '交易完成·盈利' : '交易完成·亏损')
+      ? (item?.detail?.is_profit === true
+        ? chartT(t, 'ui.chart.marker.exit_profit', '交易完成·盈利')
+        : chartT(t, 'ui.chart.marker.exit_loss', '交易完成·亏损'))
       : def.label;
     out.push({
       key: type === 'exit_end'
@@ -395,7 +415,10 @@ function businessMarkersToSpecs(markers, palette) {
       symbolSize: MARKET_MARKER_PIN_SIZE,
       symbolOffset: def.symbolOffset,
       itemStyle: typeof def.style === 'function' ? def.style(item) : def.style,
-      tooltipHtml: formatMarkerTooltipHtml({ ...item, label: item.label || def.label }),
+      tooltipHtml: formatMarkerTooltipHtml(
+        { ...item, label: item.label || def.label },
+        t,
+      ),
       tooltipKey: item.detail?.opportunity_id || item.detail?.investment_id
         || item.opportunity_id || `${type}|${date}`,
       groupId: String(
@@ -458,7 +481,7 @@ function segmentsToMask(categories, segments) {
   });
 }
 
-function applyChartLayers(model, layers, baseMarkers, palette) {
+function applyChartLayers(model, layers, baseMarkers, palette, t) {
   const categories = model.categories || [];
   const series = [...(model.series || [])];
   const panes = [...(model.panes || [])];
@@ -580,22 +603,38 @@ function applyChartLayers(model, layers, baseMarkers, palette) {
     ...model,
     panes: nextPanes,
     series,
-    markers: businessMarkersToSpecs(markers, palette),
+    markers: businessMarkersToSpecs(markers, palette, t),
     financeEvents,
     financeDates,
   };
 }
 
+function chartCopyFromT(t) {
+  return {
+    seriesKline: chartT(t, 'ui.chart.series.kline', 'K线'),
+    seriesVolume: chartT(t, 'ui.chart.series.volume', '成交量'),
+    finance: chartT(t, 'ui.chart.layer.finance', '财报'),
+    takeProfit: chartT(t, 'ui.chart.goal.take_profit', '止盈'),
+    stopLoss: chartT(t, 'ui.chart.goal.stop_loss', '止损'),
+    ohlcLine: chartT(
+      t,
+      'ui.chart.ohlc.line',
+      '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}',
+    ),
+  };
+}
+
 /**
  * 报告 / 决策 K 线 payload → 中性 MarketChartModel。
+ * @param {object} payload
+ * @param {{ t?: (key: string, fallback?: string, vars?: object) => string }} [options]
  */
-export function stockKlinePayloadToMarketChartModel(payload) {
+export function stockKlinePayloadToMarketChartModel(payload, options = {}) {
   if (!payload || !Array.isArray(payload.candles) || payload.candles.length === 0) {
     return null;
   }
-  const palette = resolveMarketPnlPalette(
-    payload.pnl_polarity || payload.market_profile,
-  );
+  const t = typeof options?.t === 'function' ? options.t : undefined;
+  const palette = resolveMarketPnlPalette(payload.pnl_color_rule);
   const {
     dates,
     candleData,
@@ -623,17 +662,18 @@ export function stockKlinePayloadToMarketChartModel(payload) {
   const ratios = heightRatiosForPanes(paneOrder);
   const panes = paneOrder.map((id) => ({
     id,
-    title: titleForPane(id, rowsByPane.get(id) || []),
+    title: titleForPane(id, rowsByPane.get(id) || [], t),
     heightRatio: ratios.get(id) || 0.2,
     yAxis: defaultYAxisForPane(id, rowsByPane.get(id) || []),
   }));
 
+  const copy = chartCopyFromT(t);
   const series = [
     {
       type: 'candlestick',
       paneId: 'price',
       key: 'kline',
-      label: 'K线',
+      label: copy.seriesKline,
       data: candleData,
     },
   ];
@@ -654,7 +694,7 @@ export function stockKlinePayloadToMarketChartModel(payload) {
       type: 'bar',
       paneId: 'volume',
       key: 'volume',
-      label: '成交量',
+      label: copy.seriesVolume,
       color: 'candle',
       data: volumes,
     });
@@ -683,6 +723,7 @@ export function stockKlinePayloadToMarketChartModel(payload) {
     series,
     markers: [],
     palette,
+    copy,
     hoverGoalLevels: Array.isArray(payload.hoverGoalLevels)
       ? payload.hoverGoalLevels
       : null,
@@ -695,12 +736,13 @@ export function stockKlinePayloadToMarketChartModel(payload) {
     payload.chart_layers,
     payload.markers || [],
     palette,
+    t,
   );
 }
 
 /** 报告 / 决策 K 线 payload → ECharts option。 */
-export function buildMarketChartOptionFromStockPayload(payload) {
-  const model = stockKlinePayloadToMarketChartModel(payload);
+export function buildMarketChartOptionFromStockPayload(payload, options = {}) {
+  const model = stockKlinePayloadToMarketChartModel(payload, options);
   if (!model) return {};
   return buildMarketChartOption(model);
 }

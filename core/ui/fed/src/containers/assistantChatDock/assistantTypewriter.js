@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import AssistantMarkdown from './assistantMarkdown';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+
+const LOCALE_PREFIX = 'ui.assistant.';
 
 const CJK = /[\u4e00-\u9fff]/;
 const WORD = /[a-zA-Z0-9_]/;
@@ -97,6 +100,7 @@ function AssistantTypewriter({ text = '', animate = false, onProgress, onDone })
   }, [source, shouldType]);
 
   const typing = shouldType && shownCount < source.length;
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const visible = source.slice(0, typing ? shownCount : source.length);
 
   const skip = () => {
@@ -115,7 +119,7 @@ function AssistantTypewriter({ text = '', animate = false, onProgress, onDone })
       }}
       role={typing ? 'button' : undefined}
       tabIndex={typing ? 0 : undefined}
-      title={typing ? '点击显示全文' : undefined}
+      title={typing ? t('ui.assistant.show_full_title', '点击显示全文') : undefined}
     >
       <AssistantMarkdown text={visible} />
     </div>

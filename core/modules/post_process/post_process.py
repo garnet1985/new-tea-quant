@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Type
 
 from core.modules.post_process.core.adapter_loader import AdapterLoader
@@ -20,7 +21,6 @@ from core.modules.post_process.core.post_processor_loader import PostProcessorLo
 from core.modules.post_process.core.post_processor_types import PostProcessorDefinition
 from core.modules.post_process.core.post_processor_validator import PostProcessorValidator
 from core.modules.post_process.core.post_processor_writer import (
-    set_enabled as write_set_enabled,
     update_adapters as write_update_adapters,
 )
 from core.modules.post_process.core.protocol import Opportunity, ScanSessionReport
@@ -130,6 +130,11 @@ class PostProcess:
         return PostProcessorLoader.load(key)
 
     @staticmethod
+    def resolve_post_processor_path(key: str) -> Path | None:
+        """解析 PostProcessor 声明文件路径（扁平 json 或目录内 json）；不存在则 None。"""
+        return PostProcessorLoader.resolve_path(key)
+
+    @staticmethod
     def summarize_post_processor(key: str) -> Optional[Dict[str, Any]]:
         """PostProcessor 摘要（adapters、拓扑序、校验、dry_run 汇总）。"""
         return summarize_post_processor(key)
@@ -141,8 +146,19 @@ class PostProcess:
 
     @staticmethod
     def set_enabled(key: str, enabled: bool) -> PostProcessorDefinition:
-        """写入 JSON ``is_enabled``。"""
-        return write_set_enabled(key, enabled)
+        """写入 JSON ``is_enabled``（经 ModuleManager typed 写路径）。"""
+        name = str(key or "").strip()
+        if not name:
+            raise ValueError("PostProcessor key 不能为空")
+        from core.infra.module_manager import ModuleManager
+        from core.modules.post_process.manager_bridge import KIND, wire_module_manager
+
+        wire_module_manager()
+        ModuleManager.set_enabled(ModuleManager.typed_name(KIND, name), bool(enabled))
+        loaded = PostProcessorLoader.load(name)
+        if loaded is None:
+            raise ValueError(f"写入后无法加载 PostProcessor: {name}")
+        return loaded
 
     @staticmethod
     def update_post_processor_adapters(

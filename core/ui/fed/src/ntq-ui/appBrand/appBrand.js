@@ -21,6 +21,7 @@ function AppBrand({
   version = null,
   linkComponent: Link = RouterLink,
   className = '',
+  'aria-label': ariaLabel,
   ...rest
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
@@ -30,7 +31,7 @@ function AppBrand({
     <Link
       to={to}
       className={rootClass}
-      aria-label={`返回 ${name} 首页`}
+      aria-label={ariaLabel || `${name} home`}
       {...rest}
     >
       {logoFailed ? (

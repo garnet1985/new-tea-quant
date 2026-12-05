@@ -1,0 +1,21 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.1.2
+  changes:
+  - P0：官网发版探测（含 min_upgrade_from）+ zip 下载主路径
+  - P0：停服后 updater 备份/覆盖/re-exec handoff；upgrade marker 续跑与回滚
+  - P1：语意 upgrade_plans（Fast 排队 / Slow coalesce）+ 幂等日志；挂接镜像后流水线
+  - P2：Updater.ux + progress_ui 阶段；BFF/FED 探测、确认、进度页与 session 恢复
+- version: 0.1.1
+  changes:
+  - ARCHITECTURE 补全职责边界、模块结构图与 Mermaid；DECISIONS 增加 DEC-02（预生产 / 后续重做范围）
+- version: 0.1.0
+  changes:
+  - 初始化模块，完成基础功能
+  - 标准化模块，标准化文档以及对外API
+  - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
+  - 正式版本之前所有API标注beta状态
+  - 编排源码迁入 core/orchestrator；Setup 不再包含 updater
+  - 增加 Updater.runtime.sync_orchestrator 与内置 post-upgrade sync_userspace_updater
+  - 依赖声明补上 infra.utils（升级时重装依赖走 Utils.pkg）

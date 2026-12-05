@@ -100,8 +100,17 @@ class EnumeratorPipeline:
         )
 
         if not stock_ids:
-            # 未走 Strategy.simulate 指纹前解析时的兜底：全宇宙 + sampling
+            # 未走 Strategy.simulate 指纹前解析时的兜底：市场宇宙 + sampling
+            from core.modules.strategy.core.services.entity_loader.market_universe_filter import (
+                filter_entity_ids_for_market,
+                market_id_from_settings,
+            )
+
             stock_ids = cls.global_entity_cache.get_stock_ids()
+            stock_ids = filter_entity_ids_for_market(
+                stock_ids,
+                market_id=market_id_from_settings(effective_settings_obj),
+            )
             stock_ids = cls._resolve_entity_ids(
                 stock_ids,
                 effective_settings_obj,
@@ -231,12 +240,20 @@ class EnumeratorPipeline:
         )
         task_name = f"strategy_{report_manager.strategy_key}"
         period = effective_settings_obj.resolve_period()
+        from core.modules.strategy.core.helpers.run_timeline import resolve_run_timeline
+
+        timeline = resolve_run_timeline(
+            period.start_date,
+            period.end_date,
+            bar_interval=effective_settings_obj.simulation.bar_interval,
+        )
 
         if execution_mode == _MODE_SLICE:
             run_result = BacktestEngine.slice_based.run(
                 jobs=jobs,
                 start=period.start_date,
                 end=period.end_date,
+                timeline=timeline,
                 performance=performance,
                 callbacks=callbacks,
                 task_name=task_name,
@@ -246,6 +263,7 @@ class EnumeratorPipeline:
                 jobs=jobs,
                 start=period.start_date,
                 end=period.end_date,
+                timeline=timeline,
                 performance=performance,
                 callbacks=callbacks,
                 task_name=task_name,
@@ -305,9 +323,9 @@ class EnumeratorPipeline:
             effective_settings=effective_settings_obj,
             settings_diff=settings_diff,
             execution_mode=strategy_info.get_execution_mode(),
-            market_profile=str(
-                effective_settings_obj.raw_settings.get("market_profile")
-                or ProjectContext.config.get_default_market_profile_key()
+            market_id=str(
+                effective_settings_obj.raw_settings.get("market_id")
+                or ProjectContext.config.get_default_market_id()
             ),
             version_id=version_id,
         )

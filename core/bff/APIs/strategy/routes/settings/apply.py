@@ -9,9 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Dict, Optional, Tuple
 
-from core.modules.strategy.core.engines.shared.services.strategy_settings import (
-    StrategySettings,
-)
+from core.modules.strategy.contracts import StrategySettings
 from core.bff.APIs.strategy.helpers.settings_occupancy import (
     SettingsOccupancy,
 )
@@ -83,7 +81,7 @@ class WorkbenchApplySettings:
             )
             return None, f"写盘失败: {exc}"
 
-        occupancy = SettingsOccupancy.read(name)
+        occupancy = SettingsOccupancy.for_client(SettingsOccupancy.read(name))
         return (
             {
                 "applied": True,
@@ -136,7 +134,7 @@ class WorkbenchApplySettings:
         except Exception as exc:
             logger.exception("persist editor settings 写盘失败 strategy=%s", name)
             return None, f"写盘失败: {exc}"
-        occupancy = SettingsOccupancy.read(name)
+        occupancy = SettingsOccupancy.for_client(SettingsOccupancy.read(name))
         return (
             {
                 "settings_rev": occupancy["settings_rev"],
@@ -177,16 +175,24 @@ class WorkbenchApplySettings:
     def _write_settings_py(
         cls, strategy_name: str, settings: Dict[str, Any], pretty: bool
     ) -> None:
+        from core.infra.locale import (
+            tree_has_localized,
+        )
+
         settings_file = cls._settings_path(strategy_name)
+        payload = dict(settings or {})
         if pretty:
-            literal = pprint.pformat(dict(settings or {}), width=88, sort_dicts=False)
+            literal = pprint.pformat(payload, width=88, sort_dicts=False)
         else:
-            literal = repr(dict(settings or {}))
-        content = (
+            literal = repr(payload)
+        header = (
             "# Restored / persisted by Strategy Workbench into userspace settings.py.\n"
             "# Manual edits are allowed; next save from Workbench may reformat this file.\n\n"
-            f"settings = {literal}\n"
         )
+        import_block = ""
+        if tree_has_localized(payload):
+            import_block = "from core.infra.locale import loc\n\n"
+        content = f"{header}{import_block}settings = {literal}\n"
         if pretty:
             content = cls._format_settings_py(content)
         cls._atomic_write_text(settings_file, content)

@@ -6,7 +6,7 @@ import pytest
 
 pytestmark = pytest.mark.force_run
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.portfolio.allocation_strategy import (
     AllocationStrategy,
 )
@@ -60,7 +60,8 @@ def test_apply_clip_and_skip() -> None:
     skip = LiquidityConfig(
         max_participation_rate=0.1, participation_on_exceed="skip"
     )
-    floor = lambda n, _eid: (n // 100) * 100
+    def floor(n, _eid):
+        return (n // 100) * 100
 
     shares, tag = clip.apply_to_shares(
         5000, tick_volume=10_000, floor_shares_fn=floor, entity_id="600000.SH"
@@ -113,9 +114,9 @@ def _allocation(liquidity: LiquidityConfig) -> AllocationStrategy:
         }
     )
     settings.apply_defaults()
+    MarketRules.mount("china_a_stock")
     return AllocationStrategy.create(
         settings=settings,
-        market_rules=MarketRulesProxy.for_market("china_a_stock"),
         fee_calculator=FeeCalculator(
             commission_rate=0.0,
             min_commission=0.0,

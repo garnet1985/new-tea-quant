@@ -30,7 +30,7 @@ class DatabaseManager:
     _default_instance = None
     _auto_init_enabled = True
 
-    def __init__(self, config: Dict = None, is_verbose: bool = False):
+    def __init__(self, config: Dict | None = None, is_verbose: bool = False):
         if config is None:
             # 迁移：通过 ProjectContext.config 调用
             config = ProjectContext.config.load_database_config()
@@ -277,7 +277,7 @@ class DatabaseManager:
         table_name: str,
         data_list: List[Dict],
         unique_keys: List[str],
-        callback: Callable = None,
+        callback: Callable | None = None,
     ):
         self._require_engine().queue_write(
             table_name, data_list, unique_keys, callback

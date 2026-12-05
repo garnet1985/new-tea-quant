@@ -11,17 +11,15 @@ import logging
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator, List, Optional
 
-import psycopg2
 from psycopg2 import pool
 from psycopg2.extras import RealDictCursor, execute_batch
 
 from core.infra.db.core.engines.shared.query_rows import normalize_query_rows
 from core.infra.db.core.engines.pgsql.settings import PgsqlSettings
+from core.infra.db.conf import statement_timeout_seconds_default
 from core.infra.db.core.engines.pgsql.sql_adapter import PgsqlSqlAdapter
 
 logger = logging.getLogger(__name__)
-
-_DEFAULT_STATEMENT_TIMEOUT_SECONDS = 300
 
 
 def statement_timeout_sql(seconds: int) -> Optional[str]:
@@ -50,7 +48,7 @@ class PgsqlConnector:
         self._timeout_unsupported = False
         self._initialized = False
     
-    def connect(self, config: Dict[str, Any] = None) -> pool.ThreadedConnectionPool:
+    def connect(self, config: Dict[str, Any] | None = None) -> pool.ThreadedConnectionPool:
         """
         建立 PostgreSQL 连接池
         
@@ -112,11 +110,11 @@ class PgsqlConnector:
         return self._connection_pool.getconn()
 
     def _statement_timeout_seconds(self) -> int:
-        raw = self.config.get("statement_timeout_seconds", _DEFAULT_STATEMENT_TIMEOUT_SECONDS)
+        raw = self.config.get("statement_timeout_seconds", statement_timeout_seconds_default())
         try:
             return max(0, int(raw))
         except (TypeError, ValueError):
-            return _DEFAULT_STATEMENT_TIMEOUT_SECONDS
+            return statement_timeout_seconds_default()
 
     def _arm_select_timeout(self, cursor) -> bool:
         """给接下来的读语句加上限时。statement_timeout 也限制写入，所以读完要清掉。"""
@@ -277,7 +275,7 @@ class PgsqlConnector:
             with conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 yield cursor
                 conn.commit()
-        except Exception as e:
+        except Exception:
             if conn:
                 conn.rollback()
             raise

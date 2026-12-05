@@ -1,8 +1,8 @@
 # Data Manager API 文档
 
-**模块：** `modules.data_manager` · **版本：** `0.2.3`
+**模块：** `modules.data_manager` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -41,6 +41,13 @@
 
 - **状态：** `beta`
 - **描述：** 已发现并注册的逻辑表名（排序）。CLI：`python cli.py list tables`
+
+### rediscover_tables
+
+`DataManager().rediscover_tables() -> None`
+
+- **状态：** `beta`
+- **描述：** 重新扫描 `core/tables` 与 `userspace/extensions/tables` 并刷新 `_table_cache`。跨模块（如 data_source 加载 schema）请用本方法，勿调用 `_discover_tables`
 
 ### get_table / register_table
 
@@ -130,13 +137,14 @@
 
 | 属性 | 说明 |
 |------|------|
-| `stock` | K 线、列表、指标、tag、财务等 |
-| `macro` | 宏观序列 |
+| `stock` | 列表（含 filter DSL）、K 线原语、tag 写 |
 | `calendar` | 交易日历（CalendarService） |
-| `index` | 指数 |
+| `index` | 指数列表配置同步（业务行读走 data_contract） |
 | `db_cache` | 仿真/工作台等缓存表 |
 | `backup_restore` | 跨表备份与恢复 |
 | `service` | `DataService` 容器（与上列属性同源） |
+
+macro / sw / 财务 / ST 等业务行读已上交 `data_contract`（`ContractIssuer` + `DATA_KEY`）。
 
 **举例：**
 
@@ -205,4 +213,7 @@ ids = DataManager.sample_universe.ids()
 
 | 符号 | 说明 |
 |------|------|
-| `BaseTableNames` | 与 `core/tables` schema.name 对齐的 `sys_*` 枚举（运行时以 discovery 为准） |
+| `BaseTableNames` | 与 `core/tables` schema.name 对齐的 `sys_*` 枚举（定义在 `base_tables.py`，经 contracts 再导出；UT 校验 ⊆ schema） |
+| `TagDataService` | Tag 域 DB 服务类；首选 `DataManager().stock.tags`，tag 等模块仅类型/静态方法经此导入 |
+| `TagDbUnavailable` | ProcessPool 期间主库不可用异常（tag flush 延后写入） |
+| `normalize_delist_date` | 退市日占位清洗；`DataManager.normalize_delist_date` 与此同源 |

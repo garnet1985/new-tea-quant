@@ -6,13 +6,15 @@ import { getStrategyDesignPath } from '../../../api/strategyApi';
 import {
   STRATEGY_DESIGN_RUN_STEP_KEYS,
   STRATEGY_DESIGN_STEPS,
+  strategyStepExecutionTitle,
+  strategyStepLabel,
 } from '../constants/strategyDesignSteps';
 import { EXECUTION_PANEL_TITLE } from 'containers/strategyExecution';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
 import './style.scss';
 
-const ATTRIBUTE_IDLE_TOOLTIP = '请先完成本层回测。需要在策略目录配置 attribution.py 才能开始归因。';
-const ROLLING_IDLE_TOOLTIP = '请先完成机会盘点、价格回测与投资模拟。需要在策略目录配置 rolling.py 才能开始滚动对照。';
+const LOCALE_PREFIX = 'ui.strategy.';
 
 function resolveExecutionStatusCopy({
   activeStep,
@@ -27,9 +29,12 @@ function resolveExecutionStatusCopy({
   attributeProgressPct,
   rollingProgressDetail,
   rollingProgressPct,
+  t,
 }) {
-  const step = STRATEGY_DESIGN_STEPS.find((item) => item.key === activeStep);
-  const stepLabel = step?.label || activeStep;
+  const stepLabel = strategyStepLabel(activeStep, t);
+  const pctText = (pct) => (pct > 0
+    ? t('ui.strategy.design.exec.progress_pct', '进度 {pct}%', { pct })
+    : t('ui.strategy.design.exec.preparing', '准备中…'));
 
   if (rollingBusy) {
     const detailText = [
@@ -39,8 +44,8 @@ function resolveExecutionStatusCopy({
     ].filter(Boolean).join(' · ');
     const pct = Math.min(100, Math.max(0, Math.round(Number(rollingProgressPct ?? 0))));
     return {
-      primary: '正在滚动对照',
-      secondary: detailText || (pct > 0 ? `进度 ${pct}%` : '准备中…'),
+      primary: t('ui.strategy.design.exec.rolling', '正在滚动对照'),
+      secondary: detailText || pctText(pct),
       showProgress: true,
       progress: pct,
     };
@@ -54,8 +59,8 @@ function resolveExecutionStatusCopy({
     ].filter(Boolean).join(' · ');
     const pct = Math.min(100, Math.max(0, Math.round(Number(attributeProgressPct ?? 0))));
     return {
-      primary: `正在归因「${stepLabel}」`,
-      secondary: detailText || (pct > 0 ? `进度 ${pct}%` : '准备中…'),
+      primary: t('ui.strategy.design.exec.attr_running', '正在归因「{step}」', { step: stepLabel }),
+      secondary: detailText || pctText(pct),
       showProgress: true,
       progress: pct,
     };
@@ -72,9 +77,9 @@ function resolveExecutionStatusCopy({
       progressDetail?.stageLabel,
       progressDetail?.counterText,
     ].filter(Boolean).join(' · ');
-    const secondary = detailText || (pct > 0 ? `进度 ${pct}%` : '准备中…');
+    const secondary = detailText || pctText(pct);
     return {
-      primary: `正在执行「${stepLabel}」`,
+      primary: t('ui.strategy.design.exec.running', '正在执行「{step}」', { step: stepLabel }),
       secondary,
       showProgress: true,
       progress: pct,
@@ -83,16 +88,16 @@ function resolveExecutionStatusCopy({
 
   if (status === 'done') {
     return {
-      primary: `「${stepLabel}」已完成`,
-      secondary: '可查看下方报告，或进入下一步',
+      primary: t('ui.strategy.design.exec.done', '「{step}」已完成', { step: stepLabel }),
+      secondary: t('ui.strategy.design.exec.done_hint', '可查看下方报告，或进入下一步'),
       showProgress: false,
       progress: 0,
     };
   }
 
   return {
-    primary: `当前步骤：${stepLabel}`,
-    secondary: '点击左侧「开始模拟」运行本步回测',
+    primary: t('ui.strategy.design.exec.idle', '当前步骤：{step}', { step: stepLabel }),
+    secondary: t('ui.strategy.design.exec.idle_hint', '点击左侧「开始模拟」运行本步回测'),
     showProgress: false,
     progress: 0,
   };
@@ -101,6 +106,7 @@ function resolveExecutionStatusCopy({
 function StrategyDesignExecutionPanel() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const wb = useStrategyDesignWorkbenchContext();
 
   const prevStep = useMemo(() => {
@@ -134,8 +140,10 @@ function StrategyDesignExecutionPanel() {
       attributeProgressPct: wb.attributeProgressPct,
       rollingProgressDetail: wb.rollingProgressDetail,
       rollingProgressPct: wb.rollingProgressPct,
+      t,
     }),
     [
+      t,
       wb.activeStep,
       wb.attributeBusy,
       wb.attributeProgressDetail,
@@ -162,14 +170,23 @@ function StrategyDesignExecutionPanel() {
   }, [currentStepDone, location.state, navigate, nextStep, panelBusy, wb.strategyName]);
 
   const panelTitle = useMemo(() => {
-    const step = STRATEGY_DESIGN_STEPS.find((item) => item.key === wb.activeStep);
-    const stepTitle = step?.executionPanelTitle || step?.label || '';
-    return stepTitle ? `${EXECUTION_PANEL_TITLE} - ${stepTitle}` : EXECUTION_PANEL_TITLE;
-  }, [wb.activeStep]);
+    const stepTitle = strategyStepExecutionTitle(wb.activeStep, t);
+    const base = t('ui.strategy.design.exec.panel_title', EXECUTION_PANEL_TITLE);
+    return stepTitle ? `${base} - ${stepTitle}` : base;
+  }, [t, wb.activeStep]);
+
+  const attrIdleTip = t(
+    'ui.strategy.design.exec.attr_idle_tip',
+    '请先完成本层回测。需要在策略目录配置 attribution.py 才能开始归因。',
+  );
+  const rollingIdleTip = t(
+    'ui.strategy.design.exec.rolling_idle_tip',
+    '请先完成机会盘点、价格回测与投资模拟。需要在策略目录配置 rolling.py 才能开始滚动对照。',
+  );
 
   const showAttributeButton = STRATEGY_DESIGN_RUN_STEP_KEYS.has(wb.activeStep);
   const attributeHowTo = !wb.attributeEnabled
-    ? (wb.attributeTooltip || ATTRIBUTE_IDLE_TOOLTIP)
+    ? (wb.attributeTooltip || attrIdleTip)
     : '';
   const attributeControl = showAttributeButton ? (
     <RainbowButton
@@ -179,16 +196,20 @@ function StrategyDesignExecutionPanel() {
       tooltip={attributeHowTo}
       disabled={wb.disableMetaActions || panelBusy || !wb.attributeEnabled}
       onClick={wb.handleAttributeRun}
-      aria-label={attributeDone ? '重新归因' : '开始归因'}
+      aria-label={attributeDone
+        ? t('ui.strategy.design.exec.attr_rerun', '重新归因')
+        : t('ui.strategy.design.exec.attr_start', '开始归因')}
       data-ntq-help="start-attribution"
     >
-      {attributeDone ? '重新归因' : '开始归因'}
+      {attributeDone
+        ? t('ui.strategy.design.exec.attr_rerun', '重新归因')
+        : t('ui.strategy.design.exec.attr_start', '开始归因')}
     </RainbowButton>
   ) : null;
 
   const showRollingButton = wb.activeStep === 'portfolio';
   const rollingHowTo = !wb.rollingEnabled
-    ? (wb.rollingTooltip || ROLLING_IDLE_TOOLTIP)
+    ? (wb.rollingTooltip || rollingIdleTip)
     : '';
   const rollingControl = showRollingButton ? (
     <RainbowButton
@@ -198,10 +219,14 @@ function StrategyDesignExecutionPanel() {
       tooltip={rollingHowTo}
       disabled={wb.disableMetaActions || panelBusy || !wb.rollingEnabled}
       onClick={wb.handleRollingRun}
-      aria-label={rollingDone ? '重新滚动对照' : '开始滚动对照'}
+      aria-label={rollingDone
+        ? t('ui.strategy.design.exec.rolling_rerun', '重新滚动对照')
+        : t('ui.strategy.design.exec.rolling_start', '开始滚动对照')}
       data-ntq-help="start-rolling"
     >
-      {rollingDone ? '重新滚动对照' : '开始滚动对照'}
+      {rollingDone
+        ? t('ui.strategy.design.exec.rolling_rerun', '重新滚动对照')
+        : t('ui.strategy.design.exec.rolling_start', '开始滚动对照')}
     </RainbowButton>
   ) : null;
 
@@ -240,14 +265,18 @@ function StrategyDesignExecutionPanel() {
             onClick={wb.handleRunCurrentStep}
             aria-label={
               wb.executionBusy
-                ? '加入队列'
-                : (currentStepDone ? '重新模拟' : '开始模拟')
+                ? t('ui.strategy.design.exec.queue', '加入队列')
+                : (currentStepDone
+                  ? t('ui.strategy.design.exec.rerun', '重新模拟')
+                  : t('ui.strategy.design.exec.start', '开始模拟'))
             }
             data-ntq-help="start-simulation"
           >
             {wb.executionBusy
-              ? '加入队列'
-              : (currentStepDone ? '重新模拟' : '开始模拟')}
+              ? t('ui.strategy.design.exec.queue', '加入队列')
+              : (currentStepDone
+                ? t('ui.strategy.design.exec.rerun', '重新模拟')
+                : t('ui.strategy.design.exec.start', '开始模拟'))}
           </RainbowButton>
           {attributeControl}
           {rollingControl}
@@ -258,7 +287,7 @@ function StrategyDesignExecutionPanel() {
               disabled={wb.disableMetaActions || panelBusy}
               onClick={handleGoPrevStep}
             >
-              上一步
+              {t('ui.strategy.design.exec.prev', '上一步')}
             </RainbowButton>
           ) : null}
           {nextStep ? (
@@ -268,7 +297,7 @@ function StrategyDesignExecutionPanel() {
               disabled={!currentStepDone || panelBusy}
               onClick={handleGoNextStep}
             >
-              下一步
+              {t('ui.strategy.design.exec.next', '下一步')}
             </RainbowButton>
           ) : null}
         </div>
@@ -291,7 +320,7 @@ function StrategyDesignExecutionPanel() {
                 'ntq-design-exec-panel__progress',
                 statusCopy.showProgress ? 'ntq-design-exec-panel__progress--visible' : '',
               ].filter(Boolean).join(' ')}
-              aria-label="执行进度"
+              aria-label={t('ui.strategy.design.exec.progress_aria', '执行进度')}
             />
           </div>
         </div>

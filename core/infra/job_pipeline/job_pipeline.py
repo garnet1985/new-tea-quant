@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from .contracts import JobStatus, VALID_KINDS
@@ -12,8 +13,10 @@ from .core import liveness
 from .core import queue_store
 from .core import progress_view
 from .core import registry_store
+from .core.progress_view import ImportProgressReader
 from .core.running_lease import RunningLease
 from .core.running_reader import read_running_job
+from .core.store_io import set_runtime_dir_override
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +28,22 @@ _ADVANCE_LOCK = threading.Lock()
 
 class JobPipeline:
     """长任务登记 / 排队 / 进度视图的唯一对外入口。"""
+
+    @staticmethod
+    def set_import_progress_reader(reader: Optional[ImportProgressReader]) -> None:
+        """注入 ``import_data`` 进度读函数（避免本模块硬依赖 ``infra.setup``）。"""
+        progress_view.set_import_progress_reader(reader)
+
+    @staticmethod
+    def use_runtime_dir_for_tests(path: Optional[Path] = None) -> None:
+        """覆盖队列 / running 落盘目录。仅单测；传 ``None`` 清除。"""
+        set_runtime_dir_override(path)
+
+    @staticmethod
+    def reset_for_tests() -> None:
+        """清空 handler 与 runtime 覆盖。仅单测；生产勿调用。"""
+        _HANDLERS.clear()
+        set_runtime_dir_override(None)
 
     @staticmethod
     def register_handler(kind: str, handler: Handler) -> None:
@@ -191,7 +210,7 @@ class JobPipeline:
             }
         try:
             return dict(handler(dict(spec)) or {})
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("JobPipeline.submit handler failed kind=%s", kind)
             return {"is_triggered": False, "queued": False, "reason": str(exc)}
 
@@ -269,7 +288,7 @@ class JobPipeline:
                 }
             try:
                 return dict(handler(dict(head)) or {})
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.exception(
                     "JobPipeline.advance handler failed kind=%s job_id=%s",
                     kind,

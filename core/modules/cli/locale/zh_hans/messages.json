@@ -1,0 +1,4 @@
+{
+  "modules.cli.module_description": "客户端模块：在命令行工具内为用户或开发者提供一系列边界操作命令的模块。",
+  "modules.cli.module_title": "提供命令行快捷指令"
+}

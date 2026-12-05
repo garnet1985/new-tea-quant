@@ -1,4 +1,4 @@
-/** 无 ``meta.category`` 时的 UI 归类名。 */
+/** 无 ``meta.category`` 时的内部哨兵（展示请用 ``formatStrategyCategoryLabel``）。 */
 export const UNKNOWN_STRATEGY_CATEGORY = '未知归类';
 
 /** URL query 哨兵：``?category=__unknown__`` 表示无归类，不使用展示文案。 */
@@ -6,7 +6,7 @@ export const UNKNOWN_STRATEGY_CATEGORY_QUERY = '__unknown__';
 
 export const STRATEGY_LIST_CATEGORY_PARAM = 'category';
 
-/** 策略归类展示名：有 category 用原文，否则「未知归类」。 */
+/** 策略归类分组键：有 category 用原文，否则内部哨兵。 */
 export function getStrategyCategoryLabel(itemOrCategory) {
   if (itemOrCategory && typeof itemOrCategory === 'object') {
     const category = String(itemOrCategory.category || '').trim();
@@ -14,6 +14,21 @@ export function getStrategyCategoryLabel(itemOrCategory) {
   }
   const label = String(itemOrCategory || '').trim();
   return label || UNKNOWN_STRATEGY_CATEGORY;
+}
+
+/**
+ * 归类展示名（当前语言）。未知归类走 locale；命名类用原文（可含 loc 已解析结果）。
+ * @param {string} category
+ * @param {(key: string, fallback?: string, vars?: object) => string} t
+ */
+export function formatStrategyCategoryLabel(category, t) {
+  const raw = String(category || '').trim();
+  if (!raw || raw === UNKNOWN_STRATEGY_CATEGORY || raw === UNKNOWN_STRATEGY_CATEGORY_QUERY) {
+    return typeof t === 'function'
+      ? t('ui.strategy.category.unknown', '未知归类')
+      : UNKNOWN_STRATEGY_CATEGORY;
+  }
+  return raw;
 }
 
 /**

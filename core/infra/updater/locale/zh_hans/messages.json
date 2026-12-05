@@ -1,0 +1,4 @@
+{
+  "infra.updater.module_description": "应用升级：编排源码、数据迁移脚本注册表、post-upgrade 收尾、同步 userspace updater。",
+  "infra.updater.module_title": "自动升级"
+}

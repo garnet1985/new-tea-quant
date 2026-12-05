@@ -58,7 +58,7 @@ Tag 配置编辑、tag 结果预览等均 **不在 MVP**。
 ### 第 1 层 — Tag ↔ Tag（简单）
 
 - **FED**：任一 tag 在跑 → 所有行的「运行」disabled（仅当前 job 可显示进度）。
-- **BFF**：进程内 tag run 锁 + 活跃 `job_id`（对齐 `scanner_run._ACTIVE_JOB_ID`）。
+- **BFF**：进程内 tag run 锁 + 活跃 `job_id`（与 `ScannerRunLauncher` 同形兜底；全局互斥走 `JobPipeline`）。
 - **Progress**：仍按 job 分文件 `userspace/.ntq/tmp/progress/tag-run/{tag_key}__{job_id}.json`（与 scan 同形）。
 
 ### 第 2 层 — DuckDB 全局长任务互斥（跨模块）

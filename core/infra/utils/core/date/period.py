@@ -4,16 +4,14 @@
 职责：周期的加减、比较、转换（最复杂的逻辑），所有周期值用字符串表示。
 日期/季度解析复用 ``parser``；日级加减复用 ``calculator``。
 """
-from datetime import datetime, timedelta
-from typing import List, Optional
+from typing import List
 
 from core.infra.utils.core.date.calculator import add_days_impl, diff_days_impl
-from core.infra.utils.core.date.constants import (
+from core.infra.utils.const import (
     FMT_YYYYMMDD,
     PERIOD_DAY,
     PERIOD_MONTH,
     PERIOD_QUARTER,
-    PERIOD_YEAR,
 )
 from core.infra.utils.core.date.parser import (
     date_to_quarter_str,

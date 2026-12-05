@@ -519,6 +519,14 @@ class ScannerPipeline:
         scan_date, stock_ids, date_meta = resolver.resolve_scan_date_with_meta(
             use_strict=use_strict
         )
+        from core.modules.strategy.core.services.entity_loader.market_universe_filter import (
+            filter_entity_ids_for_market,
+            market_id_from_settings,
+        )
+
+        stock_ids = filter_entity_ids_for_market(
+            stock_ids, market_id=market_id_from_settings(settings)
+        )
 
         scan_max = ProjectContext.config.get_scan_results_max_versions()
         ArtifactStore.prune_scan(strategy_folder, max_versions=scan_max)
@@ -611,14 +619,26 @@ class ScannerPipeline:
         performance = BacktestEngine.Performance.resolve_entity_based_for_profile(
             BacktestEngine.Performance.Profiles.SCANNER
         )
-        run_result = BacktestEngine.entity_based.run(
-            jobs=jobs,
-            start=scan_date,
-            end=scan_date,
-            performance=performance,
-            callbacks=ScannerJobExecutor.build_run_callbacks(),
-            task_name=f"scanner_{strategy_info.key or 'run'}",
+        from core.modules.strategy.core.helpers.run_timeline import resolve_run_timeline
+
+        timeline = resolve_run_timeline(
+            scan_date,
+            scan_date,
+            bar_interval=settings.simulation.bar_interval,
         )
+        ScannerJobExecutor.bind_progress(on_progress)
+        try:
+            run_result = BacktestEngine.entity_based.run(
+                jobs=jobs,
+                start=scan_date,
+                end=scan_date,
+                timeline=timeline,
+                performance=performance,
+                callbacks=ScannerJobExecutor.build_run_callbacks(),
+                task_name=f"scanner_{strategy_info.key or 'run'}",
+            )
+        finally:
+            ScannerJobExecutor.clear_progress()
 
         if callable(on_progress) and run_result is not None:
             try:

@@ -17,9 +17,25 @@ pytestmark = pytest.mark.force_run
 
 
 def test_split_windows_covers_all_points() -> None:
-    assert SliceOrchestrator.split_windows(0, 20) == []
-    assert SliceOrchestrator.split_windows(10, 20) == [(0, 9)]
-    assert SliceOrchestrator.split_windows(45, 20) == [(0, 19), (20, 39), (40, 44)]
+    assert SliceOrchestrator.split_windows([], 20) == []
+    days10 = [f"d{i}" for i in range(10)]
+    assert SliceOrchestrator.split_windows(days10, 20) == [(0, 9)]
+    days45 = [f"d{i}" for i in range(45)]
+    assert SliceOrchestrator.split_windows(days45, 20) == [(0, 19), (20, 39), (40, 44)]
+
+
+def test_split_windows_groups_intraday_by_trade_date() -> None:
+    """8h：两 tick/日；slice_open_days=2 → 每窗 4 个 point。"""
+    points = [
+        "202501020930",
+        "202501021500",
+        "202501030930",
+        "202501031500",
+        "202501060930",
+        "202501061500",
+    ]
+    assert SliceOrchestrator.split_windows(points, 2) == [(0, 3), (4, 5)]
+    assert SliceOrchestrator.split_windows(points, 1) == [(0, 1), (2, 3), (4, 5)]
 
 
 def test_lookback_start_index() -> None:

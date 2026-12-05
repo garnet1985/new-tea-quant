@@ -2,7 +2,7 @@
 
 本目录用于存放 **updater 说明与后续入口脚本约定**。用户业务数据在 **`userspace/`**，升级**不覆盖**该目录。
 
-**本文档已固化讨论结论**，并与当前 **`pipeline.py` / `helper.py` 骨架** 对齐；未实现的步骤在文中标明「规划中」。
+**本文档与当前 `pipeline.py` / `handoff.py` / `helper.py` 对齐。** 产品 UX 见模块 `docs/notes/auto_upgrade_design.md` §10。
 
 ---
 
@@ -10,12 +10,12 @@
 
 | # | 内容 |
 |---|------|
-| 探测新版本 | **HTTP GET** 远端仓库 **`core/system.json`**（GitHub raw / Gitee raw 互为备份），与本地 **`<repo>/core/system.json`** 的 **`version`** 做 semver 比较。 |
+| 探测新版本 | **官网** `GET /api/v1/ntq-release/latest`（`version` / `zip` / **`min_upgrade_from`** / 可选 sha256）；本地 `core/system.json` 做 semver 比较。`NTQ_UPDATE_ALLOW_GIT_FALLBACK=1` 时可回退 git raw（非生产主路径）。 |
 | 升级框架 | 以 **发版 zip + 自带管辖地图** 为真源，**不动** `userspace/` 与用户约定保留路径。 |
 | 执行者 | 始终 **`userspace/system/updater`**；zip 内 **不执行任意未校验脚本**（迁移入口由 updater **spawn 新解释器**调用新 `core` 中的模块）。 |
-| 异步探测 | 启动 / 周期探测 **不阻塞**其它请求（后台线程或队列）。 |
+| 产品入口 | BFF / Header 探测不阻塞；编排走 userspace 子进程。 |
 
-规模化后可再引入 CDN、独立 manifest、sha256 表等；当前以 **repo + zip** 为主路径。
+规模化后可再引入 CDN、独立 manifest 等；当前以 **官网 zip** 为主路径。
 
 ---
 
@@ -100,30 +100,33 @@
 
 ## 7. 版本探测（简要）
 
-- **本地**：`core/system.json` → `version`  
-- **远端**：同上路径 **raw URL**（分支或 tag）  
-- **缓存**：可写入 `userspace/.ntq/update/cache/`，减轻请求频率  
-
-zip 下载 URL：Release 固定命名或由版本号推导；可选后续再加校验和。
+- **本地**：`core/system.json` → `version`
+- **远端**：官网 latest（见 `site_release.py`）；下载前用响应里的 `min_upgrade_from` 拒绝过旧安装
+- **校验**：可选 zip sha256；包内 `system.json` 二次校验版本 / `min_upgrade_from`
+- **状态**：marker / session / plan 日志落在 `userspace/.ntq/update/cache/`
 
 ---
 
 ## 8. 流水线顺序（`run_upgrade_pipeline`，与代码一致）
 
+探测与下载以**官网**为准（`site_release.py`：`version` / `min_upgrade_from` / `zip_url`）。续跑见 `handoff.py` marker。
+
 | 顺序 | 步骤 | 说明 |
 |------|------|------|
-| 1 | `_download_latest_version_package` | 分支源码 zip → `userspace/.ntq/update/inbox/` |
-| 2 | `_extract_zip_to_staging` | 解压至 `staging/current`，`ctx.staging_dir` |
-| 3 | `_load_update_plan` | `update_plan.json` 或 staging 内 `core/system.json` |
-| 4 | `_kill_running_app` | 环境变量钩子（`NTQ_UPDATE_KILL_CMD` 等），未配置则 no-op |
-| 5 | `_backup_exceptions` | lift-out → `lift-out/<UTC>/` + manifest |
-| 6 | `_snapshot_core_table_schemas_before_managed_scope` | **在镜像 `managed_scope` 之前** 将当前 `core/tables` 全量 schema 写入 `userspace/.ntq/update/cache/pre_mirror_core_table_schemas.json`，供 DB 迁移 diff 对照「升级前代码期望」（否则 `_update_managed_scope` 后磁盘上的旧版 `schema.py` 可能已不存在）。可选跳过：`NTQ_UPDATE_SKIP_SCHEMA_SNAPSHOT=1` |
-| 7 | `_update_managed_scope` | 删 obsolete 顶层项 + 从 staging 安装新 map |
-| 8 | `_restore_exceptions` | 按 manifest 还原 lift-out |
-| 9 | `_reinstall_dependencies` | **CLI** `reinstall_runtime_dependencies_cli`（见 §6） |
-| 10 | `_run_database_migrations` | 子进程 ``python -m core.infra.db.core.migrate_manager apply``；日志 ``userspace/.ntq/update/logs/migrate-<UTC>.log``；摘要 ``cache/last_migration_result.json`` → ``ctx.database_migration``。无快照默认 **失败**；``NTQ_UPDATE_ALLOW_MISSING_SCHEMA_SNAPSHOT=1`` 可跳过；``NTQ_UPDATE_SKIP_DB_MIGRATION=1`` 跳过整步 |
-| 11 | `_trigger_core_extra_actions` | 子进程 ``python -m core.infra.updater.core.post_upgrade run``；``core/infra/updater/core/post_upgrade`` 注册表 **为空则跳过**；日志 ``logs/post-upgrade-<UTC>.log`` → ``ctx.post_upgrade``；``NTQ_UPDATE_SKIP_POST_UPGRADE=1`` 可跳过整步 |
-| 12 | `_cleanup_staging` | ``helper.cleanup_after_upgrade``：删 ``staging/``、``inbox`` zip、已还原的 ``lift-out/``、``pre_mirror`` 快照；**保留** ``logs/`` 与 ``last_*_result.json``；``NTQ_UPDATE_SKIP_CLEANUP=1`` 可跳过 |
+| 1 | `_download_latest_version_package` | 官网 zip（或 `NTQ_UPDATE_LOCAL_ZIP`）→ `inbox/` |
+| 2 | `_extract_zip_to_staging` | 解压至 `staging/current` |
+| 3 | `_load_update_plan` | 读 plan；包内 `min_upgrade_from` 二次校验 |
+| 4 | `_kill_running_app` | **旧进程**停服（钩子不承诺跨版本） |
+| 5 | handoff | 备份 `userspace/system/updater` → 从 staging 覆盖 → **re-exec**（`NTQ_UPDATE_SKIP_REEXEC=1` 可同进程） |
+| 6 | `_backup_exceptions` | lift-out |
+| 7 | `_snapshot_core_table_schemas_before_managed_scope` | 镜像前 schema 快照 |
+| 8 | `_update_managed_scope` | 镜像 managed_scope |
+| 9 | `_restore_exceptions` | 还原 lift-out |
+| 10 | `_reinstall_dependencies` | CLI 依赖重装 |
+| 11 | `_run_database_migrations` | migrate_manager 子进程 |
+| 12 | 语意 upgrade plan | Fast 排队 + Slow coalesce（`upgrade_plans/`）；`NTQ_UPDATE_SKIP_SEMANTIC_PLANS` / `NTQ_UPDATE_SKIP_SLOW_RENEW` |
+| 13 | `_trigger_core_extra_actions` | post_upgrade 子进程 |
+| 14 | `_cleanup_staging` | 清理临时文件并清除 marker |
 
 **禁止**：在 zip 内执行未校验脚本承担 schema 迁移；迁移与 DDL 在 **`core/infra/db`**（及受信任的子进程）内完成。
 
@@ -165,21 +168,22 @@ zip 下载 URL：Release 固定命名或由版本号推导；可选后续再加�
 
 ---
 
-## 12. 代码入口（骨架）
+## 12. 代码入口
 
 ### 为何必须在 ``userspace/system/updater/``，而不是 ``core/`` 或 ``setup/``？
 
 应用升级会替换 ``managed_scope`` 下的 ``core/``、``setup/``；若在**正在执行的那份代码路径**里跑镜像，会遇到 **文件占用 / 无法覆盖**（尤其 Windows）。因此：
 
 - **写盘升级**的编排脚本放在 **`userspace/system/updater/`**，由 ``Updater.runtime.sync_orchestrator`` 写入。
-- **版本探测**（只 GET 远端 ``system.json``）仍可由旧版 **launcher / BFF** 调用（可与 ``pipeline.check_remote_has_newer_version`` 同逻辑；实现占位）。
+- **版本探测 / 触发**：`Updater.ux` / BFF；编排子进程入口 `upgrade_entry.py`（续跑 `NTQ_UPDATE_CONTINUE=1`）。
 
 ### 仓库里的源文件在哪？
 
 | 路径 | 说明 |
 |------|------|
 | **`core/infra/updater/core/orchestrator/pipeline.py`** | 与运行时 **`userspace/system/updater/pipeline.py`** 同源。 |
-| **`core/infra/updater/core/orchestrator/run_apply.py`** | 开发调试：``python core/infra/updater/core/orchestrator/run_apply.py``。 |
+| **`…/handoff.py` / `upgrade_plan.py` / `site_release.py`** | handoff、语意 plan、官网探测。 |
+| **`…/run_apply.py` / `upgrade_entry.py`** | 续跑 / CLI 入口。 |
 
 ---
 
@@ -193,3 +197,4 @@ zip 下载 URL：Release 固定命名或由版本号推导；可选后续再加�
 | 2026-05-15 | 对齐已实现步骤：顶层 ``managed_scope`` 镜像、lift-out、CLI 依赖重装接口；补充与 ``core/infra/db`` 迁移分工及 §8 流水线表 |
 | 2026-05-12 | §8：在 ``_update_managed_scope`` 前增加 ``core/tables`` schema 快照，保证迁移 diff 能拿到升级前代码期望 |
 | 2026-05-15 | §8 步骤 10：DB 迁移子进程日志、结果 JSON、无快照默认失败策略 |
+| 2026-12-02 | 对齐官网探测、handoff、语意 plan；去掉「规划中 / git raw 主路径」过时表述 |

@@ -12,9 +12,11 @@ import {
   SearchField,
   Section,
 } from 'ui';
+import { formatStrategyCategoryLabel } from 'containers/strategyCategory';
 
-/** 策略搜索 / 归类 / 表格列表。 */
+/** 策略搜索 / 归类 / 表格列表。``t`` 由父页注入。 */
 export default function ScanStrategyListSection({
+  t,
   nameQuery,
   onNameQueryChange,
   running,
@@ -40,16 +42,20 @@ export default function ScanStrategyListSection({
   groupedRows,
   columns,
 }) {
+  const translate = typeof t === 'function' ? t : (key, fallback = '') => fallback;
+
   return (
     <Section className="scan-section scan-section--list" gap="md">
-      <Heading level="h3" gap="none">选择一个策略来扫描机会</Heading>
+      <Heading level="h3" gap="none">
+        {translate('ui.scan.list.title', '选择一个策略来扫描机会')}
+      </Heading>
       <ListToolbar
         search={(
           <SearchField
             fluid
             surface="glass"
-            placeholder="输入策略名称搜索"
-            label="按策略名搜索"
+            placeholder={translate('ui.scan.list.search_ph', '输入策略名称搜索')}
+            label={translate('ui.scan.list.search_label', '按策略名搜索')}
             value={nameQuery}
             onChange={onNameQueryChange}
           />
@@ -61,7 +67,7 @@ export default function ScanStrategyListSection({
             disabled={running || loading}
             onClick={onRefresh}
           >
-            刷新策略列表
+            {translate('ui.scan.list.refresh', '刷新策略列表')}
           </Button>
         )}
       />
@@ -69,19 +75,22 @@ export default function ScanStrategyListSection({
       {catalogGroups.length > 0 ? (
         <CategoryChipStrip
           all={{
-            label: '全部',
+            label: translate('ui.scan.list.all', '全部'),
             count: rows.length,
             selected: !categoryQuery,
             onClick: () => setCategoryQuery(''),
           }}
-          items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => ({
-            key: queryValue,
-            label: category,
-            count: categoryRows.length,
-            title: category,
-            selected: categoryQuery === queryValue,
-            onClick: () => toggleCategoryQuery(queryValue),
-          }))}
+          items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => {
+            const label = formatStrategyCategoryLabel(category, translate);
+            return {
+              key: queryValue,
+              label,
+              count: categoryRows.length,
+              title: label,
+              selected: categoryQuery === queryValue,
+              onClick: () => toggleCategoryQuery(queryValue),
+            };
+          })}
           selectedItemRef={selectedChipRef}
         />
       ) : null}
@@ -95,7 +104,10 @@ export default function ScanStrategyListSection({
       {mode === 'demo' ? (
         <Message status="warning" className="scan-demo-mode-alert">
           {contextLoading ? (
-            <Loading variant="inlineRow" message="正在确认假定最新完成交易日…" />
+            <Loading
+              variant="inlineRow"
+              message={translate('ui.scan.list.loading_cutoff', '正在确认假定最新完成交易日…')}
+            />
           ) : (
             demoModeHint
           )}
@@ -124,16 +136,25 @@ export default function ScanStrategyListSection({
       ].filter(Boolean).join(' ')}
       >
         {loading && rows.length === 0 ? (
-          <Loading variant="inline" message="正在加载策略列表…" />
+          <Loading
+            variant="inline"
+            message={translate('ui.scan.list.loading', '正在加载策略列表…')}
+          />
         ) : !loading && categoryQuery && !catalogHasSelectedCategory ? (
-          <p className="ntq-muted scan-category-empty">没有该归类的策略</p>
+          <p className="ntq-muted scan-category-empty">
+            {translate('ui.scan.list.empty_category', '没有该归类的策略')}
+          </p>
         ) : groupedRows.length === 0 ? (
           <p className="ntq-muted scan-category-empty">
-            {nameQuery.trim() ? '没有匹配的策略' : '暂无策略'}
+            {nameQuery.trim()
+              ? translate('ui.scan.list.empty_match', '没有匹配的策略')
+              : translate('ui.scan.list.empty', '暂无策略')}
           </p>
         ) : (
           <div className="scan-category-stack">
-            {groupedRows.map(({ category, queryValue, rows: categoryRows }, index) => (
+            {groupedRows.map(({ category, queryValue, rows: categoryRows }, index) => {
+              const categoryLabel = formatStrategyCategoryLabel(category, translate);
+              return (
               <div
                 key={queryValue}
                 className="scan-category-section"
@@ -145,12 +166,18 @@ export default function ScanStrategyListSection({
                     className="scan-category-header-btn"
                     onClick={() => toggleCategoryQuery(queryValue)}
                     aria-pressed={categoryQuery === queryValue}
-                    title={categoryQuery === queryValue ? '显示全部归类' : `只看${category}`}
+                    title={categoryQuery === queryValue
+                      ? translate('ui.scan.list.show_all', '显示全部归类')
+                      : translate('ui.scan.list.show_only', '只看{category}', { category: categoryLabel })}
                   >
-                    <span className="scan-category-header-label">{category}</span>
+                    <span className="scan-category-header-label">{categoryLabel}</span>
                     <CountBadge
                       count={categoryRows.length}
-                      label={`${categoryRows.length} 个策略`}
+                      label={translate(
+                        'ui.scan.list.count',
+                        '{count} 个策略',
+                        { count: categoryRows.length },
+                      )}
                     />
                   </button>
                 </div>
@@ -165,7 +192,8 @@ export default function ScanStrategyListSection({
                   cellLayout="wrap"
                 />
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

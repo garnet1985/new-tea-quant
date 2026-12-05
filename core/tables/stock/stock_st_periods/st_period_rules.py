@@ -3,19 +3,17 @@ ST / *ST 简称解析与时段判定（与数据源无关，供 core 与 handler
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
 from core.infra.utils import Utils
-
-ST_LEVEL_STAR_ST = "STAR_ST"
-ST_LEVEL_S_STAR_ST = "S_STAR_ST"
-ST_LEVEL_SST = "SST"
-ST_LEVEL_ST = "ST"
-
-ALL_ST_LEVELS = (
-    ST_LEVEL_STAR_ST,
-    ST_LEVEL_S_STAR_ST,
+from core.tables.const import (
     ST_LEVEL_SST,
+    ST_LEVEL_S_STAR_ST,
+    ST_LEVEL_STAR_ST,
     ST_LEVEL_ST,
+    TAG_DELISTED,
+    TIER_STAR_ST,
+    TIER_ST,
 )
 
 
@@ -63,8 +61,9 @@ def bare_stock_name(name: str) -> str:
 
 
 def normalize_yyyymmdd(value: Any) -> str:
-    text = str(value or "").strip().replace("-", "")
-    return text if len(text) == 8 and text.isdigit() else ""
+    """接受 ``YYYYMMDD`` / ``YYYY-MM-DD`` / 更长事件戳；日历粒度只取前 8 位。"""
+    text = "".join(ch for ch in str(value or "").strip() if ch.isdigit())
+    return text[:8] if len(text) >= 8 else ""
 
 
 def is_active_on(
@@ -201,11 +200,6 @@ def consolidate_st_periods(periods: List[Dict[str, Any]]) -> List[Dict[str, Any]
     return ordered
 
 
-TIER_ST = "st"
-TIER_STAR_ST = "star_st"
-# 退市不是 namechange 戴帽档，但与 ST 标签共用口语 status tag 空间
-TAG_DELISTED = "delisted"
-
 _LEVEL_TO_TIER: Dict[str, str] = {
     ST_LEVEL_ST: TIER_ST,
     ST_LEVEL_SST: TIER_ST,
@@ -237,6 +231,42 @@ def active_status_tags(
         out.append(TIER_ST)
     if TIER_STAR_ST in found:
         out.append(TIER_STAR_ST)
+    return out
+
+
+def merge_status_tags_by_ids(
+    stock_ids: Sequence[str],
+    trade_date: str,
+    *,
+    periods_by_id: Mapping[str, Sequence[Mapping[str, Any]]],
+    delist_date_by_id: Mapping[str, Any],
+) -> Dict[str, List[str]]:
+    """合并 ST 区间标签与退市日 → ``st`` / ``star_st`` / ``delisted``。
+
+    ``delist_date_by_id`` 的值应为已清洗退市日（空 / None = 未退市）。
+    """
+    day = normalize_yyyymmdd(trade_date)
+    ids: List[str] = []
+    seen = set()
+    for raw in stock_ids or ():
+        sid = str(raw or "").strip()
+        if not sid or sid in seen:
+            continue
+        seen.add(sid)
+        ids.append(sid)
+    out: Dict[str, List[str]] = {sid: [] for sid in ids}
+    if not day or not ids:
+        return out
+
+    for sid in ids:
+        tags = active_status_tags(list(periods_by_id.get(sid) or []), day)
+        if tags:
+            out[sid] = list(tags)
+
+    for sid in ids:
+        delist = normalize_yyyymmdd(delist_date_by_id.get(sid))
+        if delist and day >= delist and TAG_DELISTED not in out[sid]:
+            out[sid] = list(out[sid]) + [TAG_DELISTED]
     return out
 
 

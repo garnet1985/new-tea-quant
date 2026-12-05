@@ -31,7 +31,7 @@ class ScanProgress:
     def seed(self, *, demo: bool, force: bool, run_post_process: bool = True) -> None:
         self._recorder().record(
             {
-                "strategy_name": self.strategy_key,
+                "strategy_key": self.strategy_key,
                 "run_id": self.job_id,
                 "phase": "queued",
                 "status": "queued",
@@ -46,13 +46,18 @@ class ScanProgress:
         base = self._load()
         base.update(
             {
-                "strategy_name": self.strategy_key,
+                "strategy_key": self.strategy_key,
                 "run_id": self.job_id,
                 "phase": "running",
                 "status": "running",
             }
         )
         self._recorder().record(base)
+        # 刷新 JobPipeline 心跳，避免准备阶段过长被标 stale
+        self._publish(
+            int(base.get("done_jobs") or 0),
+            int(base.get("total_jobs") or 0),
+        )
 
     def tick(self, payload: Dict[str, Any]) -> None:
         """ScannerPipeline ``on_progress`` payload → disk."""
@@ -66,7 +71,7 @@ class ScanProgress:
         base = self._load()
         base.update(
             {
-                "strategy_name": self.strategy_key,
+                "strategy_key": self.strategy_key,
                 "run_id": self.job_id,
                 "phase": "running",
                 "status": "running",
@@ -83,7 +88,7 @@ class ScanProgress:
         base = self._load()
         base.update(
             {
-                "strategy_name": self.strategy_key,
+                "strategy_key": self.strategy_key,
                 "run_id": self.job_id,
                 "phase": "failed",
                 "status": "failed",
@@ -118,7 +123,7 @@ class ScanProgress:
             packed_report["opportunities"] = self.opportunity_rows(opportunities)
         base.update(
             {
-                "strategy_name": self.strategy_key,
+                "strategy_key": self.strategy_key,
                 "run_id": self.job_id,
                 "phase": "completed",
                 "status": "completed",
@@ -139,7 +144,11 @@ class ScanProgress:
             or str(existing.get("status") or "") in _TERMINAL
             or str(existing.get("job") or "") != "scan"
         ):
-            Progress.start(root, job="scan", label="扫描")
+            from core.infra.locale import Locale
+
+            Progress.start(
+                root, job="scan", label=Locale.t("strategy.progress.scan")
+            )
         return root
 
     def _publish(self, done: int, total: int) -> None:
@@ -175,7 +184,7 @@ class ScanProgress:
         disk = ProgressRecorder.for_scanner_run(sn, jid).get_progress()
         if not isinstance(disk, dict) or not disk:
             return None
-        stored = str(disk.get("strategy_name") or "").strip()
+        stored = str(disk.get("strategy_key") or "").strip()
         if stored and sn and stored != sn:
             return None
         return disk
@@ -240,9 +249,9 @@ _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
 
 def _root_id(strategy_key: str, job_id: str) -> str:
-    raw = f"scan-{strategy_key}-{job_id}"
-    safe = raw.replace("/", "-").replace("\\", "-").replace("\x00", "").strip()
-    return safe or "scan"
+    from core.infra.progress import Progress
+
+    return Progress.tree.safe_id(f"scan-{strategy_key}-{job_id}") or "scan"
 
 
 def _shared_percent(strategy_key: str, job_id: str) -> Optional[float]:

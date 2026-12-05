@@ -132,6 +132,12 @@ class DevParser:
         p_cd.add_argument("--verbose", "-v", action="store_true", help="显示详细信息")
         p_cd.set_defaults(handler=DevHandlers.cmd_check_deps)
 
+        sub.add_parser(
+            "fed_build",
+            aliases=DevCommands.aliases_for("fed_build"),
+            help="FED 前端生产构建（core/ui/fed：npm run build）",
+        ).set_defaults(handler=DevHandlers.cmd_fed_build)
+
         p_ssp = sub.add_parser(
             "sample_stock_pool",
             aliases=DevCommands.aliases_for("sample_stock_pool"),

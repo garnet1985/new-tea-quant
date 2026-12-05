@@ -7,8 +7,9 @@ from unittest.mock import patch
 
 import pytest
 
-from core.modules.cli.dev.scripts.temp_cleanup import TempCleanup
 from core.infra.job_pipeline import JobPipeline
+from core.infra.project_context import ProjectContext
+from core.modules.cli.dev.scripts.temp_cleanup import TempCleanup
 
 pytestmark = pytest.mark.force_run
 
@@ -39,18 +40,8 @@ def userspace_layout(tmp_path, monkeypatch):
         encoding="utf-8",
     )
 
-    monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_strategies_root",
-        lambda: tmp_path / "strategies",
-    )
-    monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_userspace_ntq_directory",
-        lambda: tmp_path / ".ntq",
-    )
-    monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.clear_userspace_cache",
-        lambda: None,
-    )
+    monkeypatch.setenv("NTQ_USERSPACE_ROOT", str(tmp_path))
+    ProjectContext.cache.clear_userspace_cache()
     return tmp_path
 
 
@@ -109,14 +100,10 @@ def test_run_temp_cleanup_nothing_selected():
     assert out["error"] == "nothing_selected"
 
 
-def test_run_temp_cleanup_static_packages_only(userspace_layout, monkeypatch):
+def test_run_temp_cleanup_static_packages_only(userspace_layout):
     packages = userspace_layout / ".ntq" / "packages" / "demo"
     packages.mkdir(parents=True)
     (packages / "data_demo.zip").write_bytes(b"PK\x03\x04")
-    monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_packages_root",
-        lambda: userspace_layout / ".ntq" / "packages",
-    )
     with patch.object(JobPipeline, "get_running_job", return_value=None):
         out = TempCleanup.run(clear_static_packages=True)
     assert out["ok"] is True

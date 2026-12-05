@@ -8,7 +8,7 @@ from core.modules.data_source import DataSourceManager
 from core.modules.data_source.contracts import DataSourceConfig, UpdateMode
 from core.modules.data_manager import DataManager
 
-_RENEW_TYPE_LABELS: Dict[str, str] = {
+_RENEW_TYPE_FALLBACKS: Dict[str, str] = {
     UpdateMode.INCREMENTAL.value: "增量",
     UpdateMode.ROLLING.value: "滚动",
     UpdateMode.REFRESH.value: "全量刷新",
@@ -17,7 +17,18 @@ _RENEW_TYPE_LABELS: Dict[str, str] = {
 
 def _renew_type_label(renew_type: str) -> str:
     key = str(renew_type or "").strip().lower()
-    return _RENEW_TYPE_LABELS.get(key, key or "—")
+    if not key:
+        return "—"
+    locale_key = f"data_source.renew_type.{key}"
+    try:
+        from core.infra.locale import Locale
+
+        text = Locale.t(locale_key)
+        if text and text != locale_key:
+            return text
+    except Exception:
+        pass
+    return _RENEW_TYPE_FALLBACKS.get(key, key)
 
 
 def _resolve_display_name(source_key: str, mapping_info: Dict[str, Any]) -> str:

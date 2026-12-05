@@ -1,12 +1,12 @@
 """演示导出：ST 时段按与日期窗相交，不按 start_date BETWEEN；预设解析。"""
 
+from core.infra.setup.contracts import TARGET_STOCK_COUNT
 from core.infra.setup.core.steps.import_data.export.config import (
     DEFAULT_END_DATE,
     DEFAULT_END_QUARTER,
     DEFAULT_START_DATE,
     DEFAULT_START_QUARTER,
     EXPORT_TABLES,
-    TARGET_STOCK_COUNT,
 )
 from core.infra.setup.core.steps.import_data.export.demo_data_exporter import (
     build_date_condition,

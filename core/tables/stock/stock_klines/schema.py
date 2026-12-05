@@ -1,5 +1,5 @@
 """
-data_stock_kline_daily 表结构定义（Python，变量名 schema）
+sys_data_stock_klines 表结构定义（Python，变量名 schema）
 
 仅 K 线价格与成交量字段，不含 term、不含 daily_basic 指标。
 主键、时序列 id/date nullable=false；其余 nullable=true。

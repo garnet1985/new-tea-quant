@@ -5,23 +5,26 @@ import { abandonPipelineJob, cancelPipelineJob } from 'api/runtimeApi';
 import { jobDeepLink, jobDisplayName } from 'service/jobPipelineLinks';
 import { publishPipelineSnapshot, subscribePipelineSnapshot } from 'service/jobPipelineBus';
 import { dismissUnreadJob, subscribeUnreadJobs } from 'service/jobPipelineUnread';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import logClientError from 'service/logClientError';
 import './style.scss';
+
+const SHELL_PREFIX = 'ui.shell.';
 
 function statusKey(row) {
   if (row?.cancel_requested) return 'cancelling';
   return String(row?.status || '').trim().toLowerCase() || '';
 }
 
-function statusLabel(row) {
+function statusLabel(row, t) {
   const s = statusKey(row);
-  if (s === 'cancelling') return '取消中';
-  if (s === 'stale') return '超时';
-  if (s === 'running') return '运行中';
-  if (s === 'pending') return '排队中';
-  if (s === 'completed') return '成功';
-  if (s === 'failed') return '失败';
-  if (s === 'cancelled') return '取消';
+  if (s === 'cancelling') return t('ui.shell.pipeline.status_cancelling', '取消中');
+  if (s === 'stale') return t('ui.shell.pipeline.status_stale', '超时');
+  if (s === 'running') return t('ui.shell.pipeline.status_running', '运行中');
+  if (s === 'pending') return t('ui.shell.pipeline.status_pending', '排队中');
+  if (s === 'completed') return t('ui.shell.pipeline.status_completed', '成功');
+  if (s === 'failed') return t('ui.shell.pipeline.status_failed', '失败');
+  if (s === 'cancelled') return t('ui.shell.pipeline.status_cancelled', '取消');
   return s || '—';
 }
 
@@ -74,6 +77,7 @@ function formatElapsed(row, nowMs) {
 }
 
 function JobPipelineDock() {
+  const { t } = useLocaleMessages(SHELL_PREFIX);
   const [snap, setSnap] = useState(null);
   const [unread, setUnread] = useState([]);
   const [open, setOpen] = useState(false);
@@ -132,19 +136,19 @@ function JobPipelineDock() {
       showToast({
         status: 'info',
         duration: 3200,
-        content: out?.reason || '已从队列取消该任务',
+        content: out?.reason || t('ui.shell.pipeline.toast_cancel_queued', '已从队列取消该任务'),
       });
     } catch (error) {
       logClientError('jobPipelineDock.cancel', error, id);
       showToast({
         status: 'error',
         duration: 4200,
-        content: error?.message || '取消失败',
+        content: error?.message || t('ui.shell.pipeline.toast_cancel_failed', '取消失败'),
       });
     } finally {
       setCancellingId('');
     }
-  }, [cancellingId]);
+  }, [cancellingId, t]);
 
   const handleAbandon = useCallback(async (jobId) => {
     const id = String(jobId || '').trim();
@@ -156,40 +160,51 @@ function JobPipelineDock() {
       showToast({
         status: 'info',
         duration: 3200,
-        content: out?.reason || '已取消该任务，管道已释放',
+        content: out?.reason || t('ui.shell.pipeline.toast_abandon', '已取消该任务，管道已释放'),
       });
     } catch (error) {
       logClientError('jobPipelineDock.abandon', error, id);
       showToast({
         status: 'error',
         duration: 4200,
-        content: error?.message || '取消失败',
+        content: error?.message || t('ui.shell.pipeline.toast_cancel_failed', '取消失败'),
       });
     } finally {
       setCancellingId('');
     }
-  }, [cancellingId]);
+  }, [cancellingId, t]);
 
   const handleView = useCallback((jobId) => {
     dismissUnreadJob(jobId);
     setOpen(false);
   }, []);
 
-  let markerText = '无任务';
+  let markerText = t('ui.shell.pipeline.marker_idle', '无任务');
   if (running) {
     if (String(running.status || '') === 'stale') {
-      markerText = pendingCount > 0 ? `超时 · 排队 ${pendingCount}` : '超时';
+      markerText = pendingCount > 0
+        ? t('ui.shell.pipeline.marker_stale_queued', '超时 · 排队 {count}', { count: pendingCount })
+        : t('ui.shell.pipeline.marker_stale', '超时');
     } else if (running.cancel_requested) {
-      markerText = '取消中';
+      markerText = t('ui.shell.pipeline.marker_cancelling', '取消中');
     } else {
       const pct = Number(running?.progress?.percent);
-      const runLabel = Number.isFinite(pct) && pct > 0 ? `运行中 ${pct}%` : '运行中';
-      markerText = pendingCount > 0 ? `${runLabel} · 排队 ${pendingCount}` : runLabel;
+      const runLabel = Number.isFinite(pct) && pct > 0
+        ? t('ui.shell.pipeline.marker_running_pct', '运行中 {pct}%', { pct })
+        : t('ui.shell.pipeline.marker_running', '运行中');
+      markerText = pendingCount > 0
+        ? t('ui.shell.pipeline.marker_running_queued', '{run} · 排队 {count}', {
+          run: runLabel,
+          count: pendingCount,
+        })
+        : runLabel;
     }
   } else if (pendingCount > 0) {
-    markerText = `排队 ${pendingCount}`;
+    markerText = t('ui.shell.pipeline.marker_queued', '排队 {count}', { count: pendingCount });
   } else if (unreadCount > 0) {
-    markerText = unreadCount > 1 ? `待查看 · ${unreadCount}` : '待查看';
+    markerText = unreadCount > 1
+      ? t('ui.shell.pipeline.marker_unread_n', '待查看 · {count}', { count: unreadCount })
+      : t('ui.shell.pipeline.marker_unread', '待查看');
   }
 
   return (
@@ -197,28 +212,40 @@ function JobPipelineDock() {
       {open ? (
         <div className="ntq-job-pipeline-dock__panel">
           <div className="ntq-job-pipeline-dock__panel-head">
-            <h3 className="ntq-job-pipeline-dock__panel-title">任务管道</h3>
+            <h3 className="ntq-job-pipeline-dock__panel-title">
+              {t('ui.shell.pipeline.title', '任务管道')}
+            </h3>
             <Button
               variant="ghost"
               icon="expandMore"
-              aria-label="收起管道"
+              aria-label={t('ui.shell.pipeline.collapse_aria', '收起管道')}
               onClick={() => setOpen(false)}
             />
           </div>
           {jobs.length === 0 ? (
             <p className="ntq-job-pipeline-dock__empty">
-              当前没有运行、排队或待查看的任务
+              {t('ui.shell.pipeline.empty', '当前没有运行、排队或待查看的任务')}
             </p>
           ) : (
             <table className="ntq-job-pipeline-dock__table">
               <thead>
                 <tr>
-                  <th>任务</th>
-                  <th className="ntq-job-pipeline-dock__col-status">状态</th>
-                  <th className="ntq-job-pipeline-dock__col-progress">进度</th>
-                  <th className="ntq-job-pipeline-dock__col-elapsed">已运行</th>
-                  <th className="ntq-job-pipeline-dock__col-page">页面</th>
-                  <th className="ntq-job-pipeline-dock__col-actions">操作</th>
+                  <th>{t('ui.shell.pipeline.col_job', '任务')}</th>
+                  <th className="ntq-job-pipeline-dock__col-status">
+                    {t('ui.shell.pipeline.col_status', '状态')}
+                  </th>
+                  <th className="ntq-job-pipeline-dock__col-progress">
+                    {t('ui.shell.pipeline.col_progress', '进度')}
+                  </th>
+                  <th className="ntq-job-pipeline-dock__col-elapsed">
+                    {t('ui.shell.pipeline.col_elapsed', '已运行')}
+                  </th>
+                  <th className="ntq-job-pipeline-dock__col-page">
+                    {t('ui.shell.pipeline.col_page', '页面')}
+                  </th>
+                  <th className="ntq-job-pipeline-dock__col-actions">
+                    {t('ui.shell.pipeline.col_actions', '操作')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -230,7 +257,7 @@ function JobPipelineDock() {
                   const stale = key === 'stale';
                   const live = key === 'running' || stale || key === 'cancelling';
                   const href = jobDeepLink(row);
-                  const name = jobDisplayName(row);
+                  const name = jobDisplayName(row, t);
                   const detail = String(row?.progress?.detail || '').trim();
                   const pct = live ? progressPercent(row) : (completed ? progressPercent(row) : null);
                   const showBar = pct != null && (live || completed);
@@ -243,7 +270,7 @@ function JobPipelineDock() {
                       </td>
                       <td>
                         <span className={['ntq-job-pipeline-dock__status', statusClass(row)].join(' ')}>
-                          {statusLabel(row)}
+                          {statusLabel(row, t)}
                         </span>
                       </td>
                       <td>
@@ -277,7 +304,7 @@ function JobPipelineDock() {
                               else setOpen(false);
                             }}
                           >
-                            进入页面
+                            {t('ui.shell.pipeline.enter_page', '进入页面')}
                           </RouterLink>
                         ) : (
                           <span className="ntq-job-pipeline-dock__empty-cell">—</span>
@@ -290,7 +317,9 @@ function JobPipelineDock() {
                             disabled={Boolean(cancellingId)}
                             onClick={() => handleCancel(id)}
                           >
-                            {cancellingId === id ? '取消中…' : '取消'}
+                            {cancellingId === id
+                              ? t('ui.shell.pipeline.cancelling', '取消中…')
+                              : t('ui.shell.pipeline.cancel', '取消')}
                           </Button>
                         ) : null}
                         {stale ? (
@@ -299,7 +328,9 @@ function JobPipelineDock() {
                             disabled={Boolean(cancellingId)}
                             onClick={() => handleAbandon(id)}
                           >
-                            {cancellingId === id ? '取消中…' : '取消'}
+                            {cancellingId === id
+                              ? t('ui.shell.pipeline.cancelling', '取消中…')
+                              : t('ui.shell.pipeline.cancel', '取消')}
                           </Button>
                         ) : null}
                         {completed && !href ? (
@@ -307,7 +338,7 @@ function JobPipelineDock() {
                             variant="ghost"
                             onClick={() => dismissUnreadJob(id)}
                           >
-                            知道了
+                            {t('ui.shell.pipeline.dismiss', '知道了')}
                           </Button>
                         ) : null}
                       </td>
@@ -337,11 +368,15 @@ function JobPipelineDock() {
             : '',
         ].filter(Boolean).join(' ')}
         aria-expanded={open}
-        aria-label="打开任务管道"
+        aria-label={t('ui.shell.pipeline.open_aria', '打开任务管道')}
         onClick={() => setOpen((v) => !v)}
       >
         {running && String(running.status || '') !== 'stale' ? (
-          <Loading variant="inline" className="ntq-job-pipeline-dock__spin" aria-label="加载中" />
+          <Loading
+            variant="inline"
+            className="ntq-job-pipeline-dock__spin"
+            aria-label={t('ui.shell.pipeline.loading_aria', '加载中')}
+          />
         ) : (
           <Icon name="syncAlt" size="sm" className="ntq-job-pipeline-dock__marker-icon" />
         )}

@@ -5,19 +5,20 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from core.modules.analysis.constants.ml import (
+    DEPENDENCE_BINS,
+    DEPENDENCE_TOP,
+    DIRECTION_FLAT,
+    TEST_RATIO,
+)
+from core.modules.analysis.core.validation import validate_feature_matrix
+
 from .availability import missing_ml_packages
-from .xgb_regressor import _validate_inputs
 
 try:
     import xgboost as xgb
 except Exception:  # pragma: no cover
     xgb = None  # type: ignore
-
-_TEST_RATIO = 0.2
-_DIRECTION_FLAT = 0.005
-_DEPENDENCE_TOP = 3
-_DEPENDENCE_BINS = 5
-
 
 def xgb_win_classifier(
     feature_matrix: Sequence[Sequence[float]],
@@ -25,7 +26,7 @@ def xgb_win_classifier(
     is_win: Sequence[bool],
     *,
     min_samples: int = 80,
-    test_ratio: float = _TEST_RATIO,
+    test_ratio: float = TEST_RATIO,
     groups: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     missing = missing_ml_packages()
@@ -37,8 +38,10 @@ def xgb_win_classifier(
             "dependency": "、".join(names),
         }
 
-    validation = _validate_inputs(
-        feature_matrix, feature_names, [1.0 if flag else 0.0 for flag in is_win],
+    validation = validate_feature_matrix(
+        feature_matrix,
+        feature_names,
+        [1.0 if flag else 0.0 for flag in is_win],
         min_samples=min_samples,
     )
     if not validation.get("ok"):
@@ -276,7 +279,7 @@ def _shap_summary(
     ranked = sorted(
         [
             {"feature": name, "mean_abs_shap": float(score)}
-            for name, score in zip(feature_names, mean_abs)
+            for name, score in zip(feature_names, mean_abs, strict=False)
         ],
         key=lambda item: item["mean_abs_shap"],
         reverse=True,
@@ -306,7 +309,7 @@ def _shap_directions(
             continue
         low_mean = float(np.mean(low))
         high_mean = float(np.mean(high))
-        if abs(low_mean) < _DIRECTION_FLAT and abs(high_mean) < _DIRECTION_FLAT:
+        if abs(low_mean) < DIRECTION_FLAT and abs(high_mean) < DIRECTION_FLAT:
             sign = "flat"
         elif low_mean > high_mean:
             sign = "low_positive"
@@ -340,7 +343,7 @@ def _shap_dependence(
     index = {str(name): i for i, name in enumerate(feature_names)}
     out: List[Dict[str, Any]] = []
     for name in order:
-        if len(out) >= _DEPENDENCE_TOP:
+        if len(out) >= DEPENDENCE_TOP:
             break
         i = index.get(name)
         if i is None:
@@ -361,7 +364,7 @@ def _dependence_bins(col: np.ndarray, shap_col: np.ndarray) -> List[Dict[str, An
     sh = shap_col[finite]
     if len(set(np.round(xs, 8).tolist())) < 3:
         return []
-    edges = np.unique(np.quantile(xs, np.linspace(0.0, 1.0, _DEPENDENCE_BINS + 1)))
+    edges = np.unique(np.quantile(xs, np.linspace(0.0, 1.0, DEPENDENCE_BINS + 1)))
     if len(edges) < 3:
         return []
     bins: List[Dict[str, Any]] = []

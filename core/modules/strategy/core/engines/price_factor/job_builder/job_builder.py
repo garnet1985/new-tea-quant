@@ -61,8 +61,8 @@ class PriceFactorJobBuilder:
         strategy_key = str(runtime.strategy_key or "").strip()
         strategy_path = str(runtime.strategy_path or strategy_key).strip()
         settings = dict(runtime.settings_snapshot.effective_settings or {})
-        if not settings.get("market_profile") and runtime.market_profile:
-            settings["market_profile"] = str(runtime.market_profile).strip()
+        if not settings.get("market_id") and runtime.market_id:
+            settings["market_id"] = str(runtime.market_id).strip()
 
         price_meta: Dict[str, Any] = {
             "enum_output_dir": str(data.output_dir),

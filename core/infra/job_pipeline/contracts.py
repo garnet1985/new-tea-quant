@@ -3,7 +3,7 @@
 推荐::
 
     from core.infra.job_pipeline import JobPipeline
-    from core.infra.job_pipeline.contracts import JobStatus
+    from core.infra.job_pipeline.contracts import JobStatus, JobRunningBusyError, VALID_KINDS
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 # 长任务 kind；并行扩容时再拆锁粒度。
+# ``strategy_scan``：agent lease + BFF ``register_handler`` / ``submit``（见 DECISIONS DEC-08）。
 VALID_KINDS = frozenset(
     {
         "tag_run",
@@ -43,3 +44,10 @@ class JobRunningBusyError(RuntimeError):
         kind = self.existing.get("kind") or "unknown"
         jid = self.existing.get("job_id") or ""
         super().__init__(f"系统任务进行中（{kind}）" + (f" job_id={jid}" if jid else ""))
+
+
+__all__ = [
+    "VALID_KINDS",
+    "JobStatus",
+    "JobRunningBusyError",
+]

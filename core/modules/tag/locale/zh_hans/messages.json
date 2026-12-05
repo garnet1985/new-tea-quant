@@ -1,0 +1,10 @@
+{
+  "modules.tag.module_description": "标签资产层：按 data.base 路由；per_entity 经 BacktestEngine；global / non_time_series 主进程推进器。execute 同步；异步壳在 BFF/agent。",
+  "modules.tag.module_title": "给任何对象打个标签",
+  "tag.progress.computing": "执行计算…",
+  "tag.progress.computing_count": "执行计算 {finished}/{total}",
+  "tag.progress.done": "完成",
+  "tag.progress.job": "标签计算",
+  "tag.progress.loading_scene": "加载场景…",
+  "tag.progress.preparing": "准备中…"
+}

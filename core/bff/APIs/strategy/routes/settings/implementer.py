@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from core.modules.strategy.core.helpers.version_id import WorkbenchVersionId
 from core.modules.strategy import Strategy
+from core.modules.strategy.contracts import WorkbenchVersionId
 
 
 class StrategySettingsImplementer:
@@ -91,7 +91,7 @@ class StrategySettingsImplementer:
             SettingsOccupancy,
         )
 
-        occupancy = SettingsOccupancy.read(name)
+        occupancy = SettingsOccupancy.for_client(SettingsOccupancy.read(name))
         occupancy["strategy_name"] = name
         return occupancy
 

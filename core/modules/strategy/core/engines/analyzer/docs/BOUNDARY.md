@@ -41,3 +41,5 @@ Analyzer.attribute_* → pipeline → steps/campaign → modules.analysis（统�
 ```
 
 ``modules.analysis`` 禁止 import strategy。
+
+**接线现状：** 生产代码目前主要调用 ``Analysis.Classical.coerce_float``（metrics / contrasts）；分桶、相关、回归、XGB 等原语已在 analysis 侧实现，attribute 步可逐步接入。

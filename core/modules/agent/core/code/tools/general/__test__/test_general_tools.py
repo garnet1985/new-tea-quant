@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.modules.agent.core.code.tools.general.calculator_tool import calculator
+from core.modules.agent.core.code.tools.general.fs_read_cache import clear_fs_read_cache
 from core.modules.agent.core.code.tools.general.fs_tools import (
     list_dir,
     read_file,
@@ -74,9 +75,16 @@ def userspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_list_search_read(userspace: Path) -> None:
+    clear_fs_read_cache()
     listed = list_dir({"path": "strategies"})
     assert listed.get("ok") is True, listed
     assert any(e["name"] == "demo_s" for e in listed.get("entries") or [])
+    assert listed.get("already_done") is not True
+
+    again = list_dir({"path": "strategies/"})
+    assert again.get("ok") is True
+    assert again.get("already_done") is True
+    assert "禁止再 list_dir" in str(again.get("note") or "")
 
     found = search_files({"query": "is_opportunity", "path": "strategies"})
     assert found.get("ok") is True, found
@@ -85,6 +93,8 @@ def test_list_search_read(userspace: Path) -> None:
     read = read_file({"path": "strategies/demo_s/settings.py"})
     assert read.get("ok") is True, read
     assert "demo_s" in str(read.get("content") or "")
+    reread = read_file({"path": "strategies/demo_s/settings.py"})
+    assert reread.get("already_done") is True
 
 
 def test_read_denies_secrets(userspace: Path) -> None:

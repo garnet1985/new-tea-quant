@@ -10,9 +10,13 @@ from core.modules.agent.contracts import AgentError
 from core.modules.agent.core.code.conf.conf import (
     PRODUCT_PROVIDER_ID,
     WORKER_MAX_TOKENS,
+    WORKER_NO_PROGRESS_LIMIT,
     WORKER_OWN_EXTRA_BODY,
     WORKER_OWN_EXTRA_PROVIDER_ID,
+    WORKER_REPEAT_TOOL_LIMIT,
+    WORKER_REPEAT_TOOL_NAME_LIMIT,
     WORKER_TIMEOUT_SECONDS,
+    WORKER_TRIED_BOARD_MAX_ITEMS,
 )
 from core.modules.agent.core.code.executor.shared.complete import ask
 from core.modules.agent.core.code.executor.shared.decision import decision, usable_reply
@@ -21,8 +25,14 @@ from core.modules.agent.core.code.executor.shared.prompt_loader import load_nudg
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker.prompt import worker_system_prompt
 from core.modules.agent.core.code.session.context_pack import (
+    build_tried_board,
     clip_tool_result_content,
     compact_working_messages,
+    strip_tried_board,
+)
+from core.modules.agent.core.code.tools.general.fs_read_cache import (
+    clear_fs_read_cache,
+    normalize_userspace_rel,
 )
 from core.modules.agent.core.code.session.session_store import (
     PENDING_PLAN_CONFIRM,
@@ -56,6 +66,7 @@ def run(
     billing: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """返回 ``{reply, tools_seen}``，供 pipeline 的 present 阶段解析 scenario。"""
+    clear_fs_read_cache()
     messages: List[Dict[str, str]] = [
         {"role": "system", "content": worker_system_prompt(catalog)},
         *memory,
@@ -70,8 +81,22 @@ def run(
     tools_seen: List[Dict[str, Any]] = []
     zero_heal_active = False
     saw_rerun_after_zero = False
+    tried_fps: set[str] = set()
+    nudged_fps: set[str] = set()
+    tried_briefs: Dict[str, str] = {}
+    no_progress = 0
+    last_fp: Optional[str] = None
+    fp_streak = 0
+    last_tool_name = ""
+    name_streak = 0
     for _ in range(max_steps):
         messages = compact_working_messages(messages)
+        messages = strip_tried_board(messages)
+        board = build_tried_board(
+            tried_briefs, max_items=WORKER_TRIED_BOARD_MAX_ITEMS
+        )
+        if board:
+            messages.append(board)
         raw = ask(
             messages,
             provider_id=provider_id,
@@ -87,6 +112,12 @@ def run(
         if not tool:
             reply = usable_reply(chosen.get("reply"))
             if reply and zero_heal_active and not saw_rerun_after_zero:
+                no_progress += 1
+                if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                    return {
+                        "reply": _no_progress_stop_reply(),
+                        "tools_seen": tools_seen,
+                    }
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 messages.append(
                     {
@@ -111,6 +142,12 @@ def run(
             if reply and (
                 asks_user_permission(reply) or is_deferred_plan_reply(reply)
             ):
+                no_progress += 1
+                if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                    return {
+                        "reply": _no_progress_stop_reply(),
+                        "tools_seen": tools_seen,
+                    }
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 messages.append(
                     {"role": "user", "content": load_nudge("worker", "no_permission")}
@@ -118,14 +155,76 @@ def run(
                 continue
             if reply:
                 return {"reply": reply, "tools_seen": tools_seen}
+            no_progress += 1
+            if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                return {
+                    "reply": _no_progress_stop_reply(),
+                    "tools_seen": tools_seen,
+                }
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
                 {"role": "user", "content": load_nudge("worker", "empty_reply")}
             )
             continue
-        result = use_tool(catalog, str(tool), chosen.get("arguments") or {})
         tool_name = str(tool)
+        arguments = chosen.get("arguments") or {}
+        if not isinstance(arguments, dict):
+            arguments = {}
+        arguments = _normalize_tool_arguments(tool_name, arguments)
+        fp = tool_call_fingerprint(tool_name, arguments)
+        if fp in tried_fps:
+            if fp in nudged_fps:
+                return {
+                    "reply": _repeat_tool_stop_reply(tool_name),
+                    "tools_seen": tools_seen,
+                }
+            no_progress += 1
+            if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                return {
+                    "reply": _no_progress_stop_reply(),
+                    "tools_seen": tools_seen,
+                }
+            nudged_fps.add(fp)
+            messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": _reroute_tried_nudge(
+                        tool_name,
+                        arguments,
+                        tried_briefs.get(fp, ""),
+                    ),
+                }
+            )
+            continue
+        if fp == last_fp:
+            fp_streak += 1
+        else:
+            last_fp = fp
+            fp_streak = 1
+        if tool_name == last_tool_name:
+            name_streak += 1
+        else:
+            last_tool_name = tool_name
+            name_streak = 1
+        if fp_streak > WORKER_REPEAT_TOOL_LIMIT or name_streak > WORKER_REPEAT_TOOL_NAME_LIMIT:
+            return {
+                "reply": _repeat_tool_stop_reply(tool_name),
+                "tools_seen": tools_seen,
+            }
+        result = use_tool(catalog, tool_name, arguments)
+        tried_fps.add(fp)
+        tried_briefs[fp] = _result_brief(tool_name, result)
         record_tool_seen(tools_seen, tool_name, result)
+        if result.get("already_done") or not result.get("ok"):
+            no_progress += 1
+            if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                return {
+                    "reply": _no_progress_stop_reply(),
+                    "tools_seen": tools_seen,
+                }
+        else:
+            no_progress = 0
         if zero_heal_active and tool_name.startswith("start_"):
             if str(result.get("status") or "") == "completed":
                 saw_rerun_after_zero = True
@@ -151,6 +250,132 @@ def run(
 
 def _zero_opportunity_heal_nudge() -> str:
     return load_nudge("worker", "zero_opportunity")
+
+
+def _reroute_tried_nudge(
+    tool_name: str,
+    arguments: Dict[str, Any],
+    tried_brief: str,
+) -> str:
+    return load_nudge(
+        "worker",
+        "reroute_tried",
+        variables={
+            "tool": tool_name or "工具",
+            "args": _args_brief(arguments) or "{}",
+            "tried": str(tried_brief or "").strip() or "（见上文工具结果）",
+        },
+    )
+
+
+def _args_brief(arguments: Dict[str, Any]) -> str:
+    try:
+        text = json.dumps(arguments, ensure_ascii=False, sort_keys=True)
+    except (TypeError, ValueError):
+        text = str(arguments)
+    text = re.sub(r"\s+", " ", text.strip())
+    if len(text) <= 80:
+        return text
+    return text[:79].rstrip() + "…"
+
+
+def _result_brief(tool_name: str, result: Dict[str, Any]) -> str:
+    if not isinstance(result, dict):
+        return ""
+    bits: List[str] = []
+    if "ok" in result:
+        bits.append(f"ok={result.get('ok')}")
+    err = str(result.get("error") or "").strip()
+    if err:
+        bits.append(f"error={err[:40]}")
+    if tool_name == "list_dir":
+        path = str(result.get("path") or "").strip()
+        if path:
+            bits.append(f"path={path}")
+        if result.get("count") is not None:
+            bits.append(f"count={result.get('count')}")
+        entries = result.get("entries")
+        names: List[str] = []
+        if isinstance(entries, list):
+            for row in entries[:5]:
+                if not isinstance(row, dict):
+                    continue
+                name = str(row.get("name") or "").strip()
+                if not name:
+                    continue
+                kind = str(row.get("kind") or "").strip()
+                names.append(f"{name}/" if kind == "dir" else name)
+        if names:
+            bits.append("例:" + ",".join(names))
+        return " ".join(bits)
+    status = str(result.get("status") or "").strip()
+    if status:
+        bits.append(f"status={status}")
+    for key in ("key", "path", "task_id", "version_id"):
+        val = result.get(key)
+        if val is None or val == "":
+            continue
+        bits.append(f"{key}={val}")
+        break
+    return " ".join(bits)
+
+
+def tool_call_fingerprint(tool: str, arguments: Dict[str, Any]) -> str:
+    """稳定指纹：同名 + 规范化 arguments → 用于连击检测。"""
+    name = str(tool or "").strip()
+    try:
+        body = json.dumps(
+            _normalize_for_fingerprint(arguments),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+    except (TypeError, ValueError):
+        body = str(arguments)
+    return f"{name}|{body}"
+
+
+def _normalize_for_fingerprint(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            str(k): _normalize_for_fingerprint(value[k])
+            for k in sorted(value.keys(), key=lambda x: str(x))
+        }
+    if isinstance(value, (list, tuple)):
+        return [_normalize_for_fingerprint(v) for v in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
+def _repeat_tool_stop_reply(tool_name: str) -> str:
+    name = str(tool_name or "").strip() or "该工具"
+    return (
+        f"我连续多次调用了「{name}」却没有推进任务，已先停住以免空耗额度。"
+        "请换个更具体的指示（例如直接说要改哪个文件、跑哪一步），或说「继续」并补充目标。"
+    )
+
+
+def _no_progress_stop_reply() -> str:
+    return (
+        "这一段我反复空转（无效回复、重复探路或修错未推进），已先停住以免空耗额度。"
+        "请给更具体的下一步（例如策略名、要改的文件、或直接说「执行」确认计划）。"
+    )
+
+
+def _normalize_tool_arguments(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """规范化易漂移参数，避免 strategies/ vs strategies 绕过已试审查。"""
+    out = dict(arguments)
+    name = str(tool or "").strip()
+    if name == "list_dir":
+        raw = out.get("path", "strategies")
+        if isinstance(raw, str):
+            out["path"] = normalize_userspace_rel(raw, default="strategies") or "strategies"
+    elif name in {"read_file", "search_files"}:
+        raw = out.get("path")
+        if isinstance(raw, str) and raw.strip():
+            out["path"] = normalize_userspace_rel(raw)
+    return out
 
 
 def is_test_plan_confirm(reply: str) -> bool:

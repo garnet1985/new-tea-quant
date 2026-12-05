@@ -182,6 +182,8 @@ def is_opportunity(self, ctx: StrategyContext, records: Records) -> bool:
 ## 通用工具
 
 - 改策略前可用 `list_dir` / `search_files` / `read_file` 查看本机文件（只读；密钥与 system 不可读）。
+- **`list_dir` 只探一次**：同一 `path` 已成功返回条目后，禁止再对该 path（或没有新目标的父目录）调用 `list_dir`。下一步必须是 `search_files` / `read_file` / 写改类工具，或直接对用户 `reply`。上下文里若已有「本轮已试工具」或「已完成工具：list_dir…」摘要，或工具返回 `already_done`，视为已知，不要为「再摸清目录」重复 list。
+- **先审查再调用**：每步会附带「本轮已试工具」清单；选工具前先核对，已出现过的 tool+参数禁止无新信息地再调。
 - 产品说明书用 `search_wiki`；外网新闻/名词/公开策略背景用 `web_search`（会员通道走远端 knowledge_brief；否则本机 deepseek）；用户给的链接用 `read_url`（本机 deepseek）。对用户可不强制贴链接；禁止荐股或当实时报价。
 - 算术用 `calculator`；列表/分位/复利等用 `run_python_snippet`（须赋给 `result`）。回测数字仍以 `read_*_report` 为准。
 - 问今天是否开市、下一交易日、区间开市日：用 `trading_calendar`（本机日历，不是实时盘口）。

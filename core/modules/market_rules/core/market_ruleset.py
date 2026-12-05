@@ -155,6 +155,12 @@ class MarketRuleset:
         """日内时段模板（``segments``: ``[{start,end},…]`` HHMM）；无配置则空 dict。"""
         return dict(self._session)
 
+    def is_regular_session_closed(self, *, now=None) -> bool:
+        """常规连续竞价是否已收盘（见 ``session_bars.is_regular_session_closed``）。"""
+        from core.modules.market_rules.core.session_bars import is_regular_session_closed
+
+        return bool(is_regular_session_closed(self._session, now=now))
+
     def currency(self) -> str:
         return str(self._meta.get("currency") or "").strip()
 

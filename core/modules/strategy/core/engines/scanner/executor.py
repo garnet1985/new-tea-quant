@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, Callable, ClassVar, Dict, List, Optional
 
 from core.modules.backtest_engine.contracts import RunCallbacks
 from core.modules.data_contract.contracts import DATA_KEY
@@ -41,9 +41,23 @@ class ScannerJobExecutor:
     边界:
     - 负责: 装载 lookback contracts、调用 scan hooks、回传 opportunities
     - 不负责: 调度 / 切 batch（BE）、cache / post_process（Pipeline）
+
+    主进程进度：``bind_progress`` 注入 ``on_progress``；``on_receive_task_result``
+    按 BE batch 心跳（ClassVar，保证 RunCallbacks 可 pickle）。
     """
 
     task_log_label = "scanner task"
+    _on_progress: ClassVar[Optional[Callable[[Dict[str, Any]], None]]] = None
+
+    @classmethod
+    def bind_progress(
+        cls, on_progress: Optional[Callable[[Dict[str, Any]], None]]
+    ) -> None:
+        cls._on_progress = on_progress
+
+    @classmethod
+    def clear_progress(cls) -> None:
+        cls._on_progress = None
 
     @classmethod
     def build_run_callbacks(cls) -> RunCallbacks:
@@ -55,6 +69,31 @@ class ScannerJobExecutor:
             on_receive_task_result=cls.on_receive_task_result,
             on_tick=cls.on_tick,
         )
+
+    @classmethod
+    def _emit_progress(cls, progress: Any) -> None:
+        cb = cls._on_progress
+        if not callable(cb) or progress is None:
+            return
+        total = max(0, int(getattr(progress, "total", 0) or 0))
+        ok = max(0, int(getattr(progress, "ok", 0) or 0))
+        fail = max(0, int(getattr(progress, "fail", 0) or 0))
+        finished = max(0, int(getattr(progress, "finished", 0) or 0))
+        # ScanProgress.tick 用 completed+failed+cancelled 作 done；与 BE batch 对齐
+        if total <= 0 and finished <= 0:
+            return
+        try:
+            cb(
+                {
+                    "total_jobs": total if total > 0 else finished,
+                    "completed_jobs": ok if (ok or fail) else finished,
+                    "failed_jobs": fail,
+                    "cancelled_jobs": 0,
+                    "last_job_status": "running",
+                }
+            )
+        except Exception:
+            logger.exception("scanner batch on_progress failed")
 
     @classmethod
     def on_before_all_tasks_start(cls, plan: Any, batches: List[Any]) -> None:
@@ -245,6 +284,7 @@ class ScannerJobExecutor:
             report.job_id,
             report.success,
         )
+        cls._emit_progress(progress)
 
 
 __all__ = ["ScannerJobExecutor"]

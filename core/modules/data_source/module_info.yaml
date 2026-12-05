@@ -16,6 +16,7 @@ dependencies:
 changelog:
 - version: 0.6.1
   changes:
+  - 真实世界最新交易日：收盘后可将今日计为已完成（修周末严格扫描误判）
   - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:

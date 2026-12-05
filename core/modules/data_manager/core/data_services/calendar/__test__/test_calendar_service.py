@@ -46,6 +46,47 @@ def test_derive_completed_pushes_back_when_cal_max_equals_as_of():
     )
 
 
+def test_derive_completed_keeps_today_after_session_close(monkeypatch):
+    cal = MagicMock()
+    cal.load_db_latest_trading_date.return_value = "20250523"
+    cal.load_db_latest_completed_trading_date.return_value = "20250523"
+    svc = _service_with_calendar(cal)
+
+    monkeypatch.setattr(
+        "core.infra.utils.Utils.date.today",
+        staticmethod(lambda: "20250523"),
+    )
+    monkeypatch.setattr(
+        CalendarService,
+        "_regular_session_closed",
+        staticmethod(lambda: True),
+    )
+
+    assert svc._derive_completed_from_trade_calendar(as_of_date="20250523") == "20250523"
+    cal.load_previous_open_date_before.assert_not_called()
+
+
+def test_derive_completed_pushes_back_today_before_session_close(monkeypatch):
+    cal = MagicMock()
+    cal.load_db_latest_trading_date.return_value = "20250523"
+    cal.load_db_latest_completed_trading_date.return_value = "20250523"
+    cal.load_previous_open_date_before.return_value = "20250522"
+    svc = _service_with_calendar(cal)
+
+    monkeypatch.setattr(
+        "core.infra.utils.Utils.date.today",
+        staticmethod(lambda: "20250523"),
+    )
+    monkeypatch.setattr(
+        CalendarService,
+        "_regular_session_closed",
+        staticmethod(lambda: False),
+    )
+
+    assert svc._derive_completed_from_trade_calendar(as_of_date="20250523") == "20250522"
+
+
+
 def test_stale_calendar_does_not_freeze_the_end_date():
     cal = MagicMock()
     cal.load_db_latest_trading_date.return_value = "20261015"

@@ -9,10 +9,16 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from zoneinfo import ZoneInfo
 
 _HHMM = re.compile(r"^(\d{1,2}):(\d{2})$")
 _INTERVAL = re.compile(r"^(\d+)(m|h|d)$", re.IGNORECASE)
+
+# 未挂载市场 / 无 session 时的 A 股常规收盘兜底（与 china_a_stock.json 对齐）
+_FALLBACK_TZ = "Asia/Shanghai"
+_FALLBACK_SESSION_END = "15:00"
 
 
 def parse_session(raw: Any) -> Dict[str, Any]:
@@ -41,6 +47,40 @@ def parse_session(raw: Any) -> Dict[str, Any]:
     if desc:
         out["description"] = desc
     return out
+
+
+def is_regular_session_closed(
+    session: Optional[Mapping[str, Any]] = None,
+    *,
+    now: Optional[datetime] = None,
+) -> bool:
+    """当前时刻是否已过常规连续竞价收盘（最后一段 ``end``）。
+
+    用于「今日日 K 是否可视为已完成」：收盘后可将今天计为最新已完成交易日。
+    ``session`` 空则按 A 股 ``Asia/Shanghai`` + ``15:00`` 兜底。
+    """
+    cfg = parse_session(session) if session is not None else {}
+    tz_name = str(cfg.get("timezone") or "").strip() or _FALLBACK_TZ
+    segments = cfg.get("segments") if isinstance(cfg.get("segments"), list) else []
+    end_hhmm = ""
+    for seg in segments:
+        if isinstance(seg, dict):
+            candidate = _norm_hhmm(seg.get("end"))
+            if candidate and candidate > end_hhmm:
+                end_hhmm = candidate
+    if not end_hhmm:
+        end_hhmm = _norm_hhmm(_FALLBACK_SESSION_END) or "1500"
+    try:
+        tz = ZoneInfo(tz_name)
+    except Exception:
+        tz = ZoneInfo(_FALLBACK_TZ)
+    current = now.astimezone(tz) if isinstance(now, datetime) else datetime.now(tz)
+    # 周末：没有「今日」连续竞价，视为已收盘（调用方通常也不会把今日当交易日）
+    if current.weekday() >= 5:
+        return True
+    end_minutes = _minutes(end_hhmm)
+    now_minutes = current.hour * 60 + current.minute
+    return now_minutes >= end_minutes
 
 
 def _norm_hhmm(value: Any) -> str:
@@ -135,4 +175,5 @@ def expand_session_bar_times(
 __all__ = [
     "parse_session",
     "expand_session_bar_times",
+    "is_regular_session_closed",
 ]

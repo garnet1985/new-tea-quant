@@ -53,6 +53,11 @@ class ScanProgress:
             }
         )
         self._recorder().record(base)
+        # 刷新 JobPipeline 心跳，避免准备阶段过长被标 stale
+        self._publish(
+            int(base.get("done_jobs") or 0),
+            int(base.get("total_jobs") or 0),
+        )
 
     def tick(self, payload: Dict[str, Any]) -> None:
         """ScannerPipeline ``on_progress`` payload → disk."""

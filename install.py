@@ -29,6 +29,21 @@ if sys.platform == "win32" and sys.stdout.encoding != "utf-8":
 from core.infra.setup import Setup
 
 
+def _ensure_bootstrap_yaml() -> None:
+    """空 venv 下 ``install_cli`` 编排链需要 PyYAML；resolve_deps 之前先装上。"""
+    try:
+        import yaml  # noqa: F401
+        return
+    except ModuleNotFoundError:
+        pass
+    from core.infra.utils import Utils
+
+    print("引导安装 PyYAML…", flush=True)
+    Utils.pkg.announce()
+    if Utils.pkg.run_pip(["install", "pyyaml==6.0.3"]) != 0:
+        raise RuntimeError("引导安装 PyYAML 失败\n" + Utils.pkg.pip_hint())
+
+
 def _wire_official_package_fetcher() -> None:
     """入口组装：官网下载接到 Setup（setup 包内不 import ntq_external）。
 
@@ -203,6 +218,17 @@ def main(argv: list[str] | None = None) -> int:
     Setup.env.ensure_venv(entry_script=Setup.env.repo_root() / "install.py")
     _wire_official_package_fetcher()
     _wire_setup_data_session()
+    try:
+        _ensure_bootstrap_yaml()
+    except Exception as e:
+        try:
+            from core.infra.cmd_layout import i
+
+            mark = i("error")
+        except Exception:
+            mark = "[FAIL]"
+        print(f"{mark} CLI 安装失败: {e}", flush=True)
+        return 1
 
     if args.if_needed:
         if not Setup.runtime.needs_install("cli"):

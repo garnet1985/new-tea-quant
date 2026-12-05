@@ -36,6 +36,18 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 @pytest.fixture(autouse=True)
+def ntq_reset_userspace_bind():
+    """各用例结束后解绑外置 userspace，避免 ``import userspace.extensions`` 落到空临时根。"""
+    yield
+    try:
+        from core.infra.project_context import ProjectContext
+
+        ProjectContext.cache.clear_userspace_cache()
+    except Exception:
+        pass
+
+
+@pytest.fixture(autouse=True)
 def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
     try:
         from userspace.modules.ntq_external.track import register_trace_endpoint

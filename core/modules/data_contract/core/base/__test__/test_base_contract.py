@@ -40,7 +40,7 @@ class TestBaseDataContractBasics:
 
         # 验证 meta 信息
         assert contract.meta.key == "stock.kline.daily"
-        assert contract.meta.display_name == "股票日K线"
+        assert str(contract.meta.display_name) == "股票日K线"
 
     def test_contract_meta_properties(self):
         """测试 contract meta 属性。"""

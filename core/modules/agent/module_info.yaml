@@ -22,6 +22,7 @@ changelog:
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1
+  - Prompt 级结算：Agent.run 生成 turn_id，成功 settle / 失败 abort，气泡用总结算猫粮
 - version: 0.6.0
   changes:
   - 去掉对 modules.ntq_external 的硬依赖（官网层可关，运行时软降级）

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.modules.agent.core.code.conf.conf import NAVIGATOR_MODE_ENV
 from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
@@ -29,6 +29,7 @@ def route(
     *,
     provider_id: str,
     mode: Optional[str] = None,
+    billing: Optional[Dict[str, Any]] = None,
 ) -> Route:
     """``provider_id`` 必须是本次锁定的唯一 Provider。"""
     raw = str(text or "").strip()
@@ -43,7 +44,7 @@ def route(
     if not pid:
         return regex_route(raw)
 
-    kinds = classify_route(raw, provider_id=pid)
+    kinds = classify_route(raw, provider_id=pid, billing=billing)
     if kinds:
         return route_from_kinds(_escalate_queue(raw, kinds))
     return regex_route(raw)

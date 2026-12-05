@@ -12,6 +12,11 @@ from core.modules.agent.core.code.conf.conf import (
     SEARCH_FILES_MAX_HITS,
     SEARCH_FILES_MAX_LINE_CHARS,
 )
+from core.modules.agent.core.code.tools.general.fs_read_cache import (
+    cache_get,
+    cache_put,
+    normalize_userspace_rel,
+)
 
 _TEXT_SUFFIXES = frozenset(
     {
@@ -35,10 +40,13 @@ def list_dir(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     extra = set(args) - {"path"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
-    rel = args.get("path", "strategies")
-    if not isinstance(rel, str):
+    rel_raw = args.get("path", "strategies")
+    if not isinstance(rel_raw, str):
         return {"ok": False, "error": "path 须为字符串"}
-    rel = rel.strip().strip("/") or "strategies"
+    rel = normalize_userspace_rel(rel_raw, default="strategies") or "strategies"
+    cached = cache_get("list_dir", rel)
+    if cached is not None:
+        return cached
     try:
         folder = resolve_user_read_path(rel)
     except AgentError as exc:
@@ -56,13 +64,15 @@ def list_dir(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
             continue
         kind = "dir" if child.is_dir() else "file"
         entries.append({"name": name, "kind": kind, "path": f"{rel}/{name}"})
-    return {
+    result = {
         "ok": True,
         "path": rel,
         "entries": entries,
         "count": len(entries),
         "note": "只读一层。接着可用 read_file 或 search_files。",
     }
+    cache_put("list_dir", rel, result)
+    return result
 
 
 def search_files(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
@@ -144,10 +154,10 @@ def read_file(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     extra = set(args) - {"path", "max_chars", "start_line"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
-    rel = args.get("path")
-    if not isinstance(rel, str) or not rel.strip():
+    rel_raw = args.get("path")
+    if not isinstance(rel_raw, str) or not rel_raw.strip():
         return {"ok": False, "error": "path 不能为空"}
-    rel = rel.strip().strip("/")
+    rel = normalize_userspace_rel(rel_raw)
     max_chars = args.get("max_chars", READ_FILE_MAX_CHARS)
     if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
         return {"ok": False, "error": "max_chars 须为正整数"}
@@ -155,6 +165,10 @@ def read_file(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     start_line = args.get("start_line", 1)
     if isinstance(start_line, bool) or not isinstance(start_line, int) or start_line < 1:
         return {"ok": False, "error": "start_line 须为正整数"}
+    cache_key = f"{rel}|{start_line}|{max_chars}"
+    cached = cache_get("read_file", cache_key)
+    if cached is not None:
+        return cached
     try:
         path = resolve_user_read_path(rel)
     except AgentError as exc:
@@ -173,7 +187,7 @@ def read_file(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     sliced = "".join(lines[start_line - 1 :]) if lines else text
     truncated = len(sliced) > max_chars
     body = sliced[:max_chars]
-    return {
+    result = {
         "ok": True,
         "path": rel,
         "start_line": start_line,
@@ -183,6 +197,8 @@ def read_file(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
         "content": body,
         "note": "只读。要改策略/标签请用对应 write_* 工具整文件覆盖。",
     }
+    cache_put("read_file", cache_key, result)
+    return result
 
 
 def _rel_under_userspace(path: Path) -> str:

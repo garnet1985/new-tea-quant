@@ -35,5 +35,6 @@
 ## DEC-04：`PIPELINE_MAX_STEPS` 是极端兜底，不是小任务预算
 
 - **采用：** Worker 单轮默认硬顶抬到 **64**（原 14）。计数范围仍是一次 `Agent.run` / 一条用户消息，不跨轮累积。
-- **理由：** 14 实际卡的是正经多工具任务，不是死循环。`ntq` 有猫粮成本闸；步数上限只防极端失控。真·防环（重复工具指纹、无进展预算、软停可续、设置可调、step trace）见 [`docs/backlog/agent_worker_limits/TODO.md`](../../../../docs/backlog/agent_worker_limits/TODO.md)。
+- **理由：** 14 实际卡的是正经多工具任务，不是死循环。`ntq` 有猫粮成本闸；步数上限只防极端失控。真·防环其余项（无进展预算、软停可续、设置可调、step trace）见 [`docs/backlog/agent_worker_limits/TODO.md`](../../../../docs/backlog/agent_worker_limits/TODO.md)。
 - **影响：** 满步仍抛 `AgentError("这一轮调用次数已到上限，已停止")`；本分支不升 `module_info` 号。
+- **补丁（宽闸 + 严审查）：** 每步注入「本轮已试」板；已试指纹软换路再硬停；无进展预算（`WORKER_NO_PROGRESS_LIMIT`）；`list_dir`/`read_file` 本轮 `already_done`；清扫带 outcome 摘要。步数闸只作极端兜底。

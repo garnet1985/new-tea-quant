@@ -92,6 +92,71 @@ def test_compact_working_keeps_last_tool_pairs() -> None:
     assert len(tool_results) == 2
 
 
+def test_build_tried_board() -> None:
+    board = cp.build_tried_board(
+        {"list_dir|{\"path\":\"strategies\"}": "path=strategies count=2"},
+        max_items=12,
+    )
+    assert board is not None
+    assert board["role"] == "user"
+    assert board["content"].startswith("本轮已试工具：")
+    assert "list_dir" in board["content"]
+    assert "path=strategies" in board["content"]
+    stripped = cp.strip_tried_board(
+        [{"role": "user", "content": "真问题"}, board, {"role": "assistant", "content": "{}"}]
+    )
+    assert len(stripped) == 2
+    assert stripped[0]["content"] == "真问题"
+
+
+def test_compact_dropped_note_keeps_list_dir_digest() -> None:
+    messages = [{"role": "system", "content": "sys"}]
+    messages.append({"role": "user", "content": "看看有哪些策略"})
+    for i in range(4):
+        path = "strategies" if i == 0 else f"strategies/s{i}"
+        entries = [
+            {"name": "demo", "kind": "dir", "path": f"{path}/demo"},
+            {"name": "chase_heat", "kind": "dir", "path": f"{path}/chase_heat"},
+        ]
+        messages.append(
+            {
+                "role": "assistant",
+                "content": json.dumps(
+                    {"tool": "list_dir", "arguments": {"path": path}},
+                    ensure_ascii=False,
+                ),
+            }
+        )
+        messages.append(
+            {
+                "role": "user",
+                "content": "工具结果：\n"
+                + json.dumps(
+                    {
+                        "ok": True,
+                        "path": path,
+                        "count": 2,
+                        "entries": entries,
+                    },
+                    ensure_ascii=False,
+                ),
+            }
+        )
+    out = cp.compact_working_messages(messages, keep_tool_pairs=1)
+    notes = [
+        str(m.get("content") or "")
+        for m in out
+        if str(m.get("content") or "").startswith("已完成工具：")
+    ]
+    assert notes
+    note = notes[0]
+    assert "path=strategies" in note
+    assert "count=2" in note
+    assert "demo/" in note or "chase_heat/" in note
+    assert "search_files" in note
+    assert "勿重复无意义调用" not in note
+
+
 def test_clip_tool_result() -> None:
     big = "工具结果：\n" + ("x" * 20_000)
     clipped = cp.clip_tool_result_content(big)

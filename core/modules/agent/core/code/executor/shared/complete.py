@@ -12,6 +12,7 @@ from core.modules.agent.core.code.conf.conf import (
     ASK_TEMPERATURE,
     PRODUCT_PROVIDER_ID,
 )
+from core.modules.agent.core.code.executor.shared.turn_context import get_turn_id
 
 
 def complete_result(
@@ -78,10 +79,14 @@ def ask(
         )
         if phase == "act" and not intent:
             intent = "guide"
-        body["ntq"] = {
+        ntq: Dict[str, Any] = {
             "phase": phase,
             "intent": intent,
         }
+        turn_id = _resolve_turn_id(billing)
+        if turn_id:
+            ntq["turn_id"] = turn_id
+        body["ntq"] = ntq
     result = complete_result(
         messages,
         provider_id=provider_id,
@@ -94,11 +99,22 @@ def ask(
     return result.reply
 
 
+def _resolve_turn_id(billing: Optional[Dict[str, Any]]) -> str:
+    if isinstance(billing, dict):
+        tid = str(billing.get("turn_id") or "").strip()
+        if tid:
+            return tid
+    return get_turn_id()
+
+
 def accumulate_billing(
     billing: Optional[Dict[str, Any]],
     ntq: Optional[Dict[str, Any]],
 ) -> None:
-    """Billing tracker：累加本轮 catfood_spent，刷新 balance 快照。"""
+    """Billing tracker：累加本轮 catfood_spent，刷新 balance 快照。
+
+    有 turn_id 时官网按 hold 预扣；最终以 settle/abort 覆盖总额。
+    """
     if billing is None or not isinstance(ntq, dict):
         return
     try:
@@ -111,5 +127,38 @@ def accumulate_billing(
             continue
         try:
             billing["balance"] = round(max(0.0, float(ntq.get(key))), 2)
+        except (TypeError, ValueError):
+            pass
+
+
+def apply_turn_settlement(
+    billing: Optional[Dict[str, Any]],
+    snapshot: Optional[Mapping[str, Any]],
+    *,
+    aborted: bool = False,
+) -> None:
+    """用 settle/abort 回包覆盖气泡总额。"""
+    if billing is None:
+        return
+    if aborted or not isinstance(snapshot, Mapping) or not snapshot.get("ok"):
+        billing["catfood_spent"] = 0.0
+        if isinstance(snapshot, Mapping):
+            for key in ("balance", "catfood"):
+                if snapshot.get(key) is None:
+                    continue
+                try:
+                    billing["balance"] = round(max(0.0, float(snapshot.get(key))), 2)
+                except (TypeError, ValueError):
+                    pass
+        return
+    try:
+        billing["catfood_spent"] = round(max(0.0, float(snapshot.get("catfood_spent") or 0)), 2)
+    except (TypeError, ValueError):
+        billing["catfood_spent"] = 0.0
+    for key in ("balance", "catfood"):
+        if snapshot.get(key) is None:
+            continue
+        try:
+            billing["balance"] = round(max(0.0, float(snapshot.get(key))), 2)
         except (TypeError, ValueError):
             pass

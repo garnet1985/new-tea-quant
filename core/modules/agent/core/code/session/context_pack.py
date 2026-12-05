@@ -33,6 +33,12 @@ logger = logging.getLogger(__name__)
 
 _TOOL_RESULT_PREFIX = "工具结果："
 _DONE_TOOLS_PREFIX = "已完成工具："
+_TRIED_BOARD_PREFIX = "本轮已试工具："
+_DONE_DIGEST_PER_ITEM = 120
+_DONE_DIGEST_TOTAL = 800
+_DONE_TRAILER = (
+    "禁止无新信息地重复同一调用；下一步用 search_files / read_file / 写文件或直接 reply。"
+)
 
 
 def compact_summary_path(session_id: str) -> Path:
@@ -181,12 +187,7 @@ def compact_working_messages(
 
     out = list(head) + list(prefix)
     if dropped:
-        names = _tool_names_from_pairs(dropped)
-        note = _DONE_TOOLS_PREFIX + (
-            ", ".join(names) if names else f"{len(dropped)} 步"
-        )
-        note += "（细节见任务状态/可再查报告；勿重复无意义调用）"
-        out.append({"role": "user", "content": note})
+        out.append({"role": "user", "content": _dropped_tools_note(dropped)})
     for pair in kept:
         out.extend(pair)
     out.extend(leftover)
@@ -311,12 +312,55 @@ def _one_line(text: str, limit: int) -> str:
 
 def _is_tool_or_nudge(content: str) -> bool:
     c = str(content or "")
-    if c.startswith(_TOOL_RESULT_PREFIX) or c.startswith(_DONE_TOOLS_PREFIX):
+    if (
+        c.startswith(_TOOL_RESULT_PREFIX)
+        or c.startswith(_DONE_TOOLS_PREFIX)
+        or c.startswith(_TRIED_BOARD_PREFIX)
+    ):
         return True
     # nudges / heal prompts are synthetic user turns
     if c.startswith("工具") and "结果" in c[:20]:
         return True
     return False
+
+
+def strip_tried_board(messages: Sequence[Dict[str, str]]) -> List[Dict[str, str]]:
+    """去掉旧的已试板，便于每步重写。"""
+    out: List[Dict[str, str]] = []
+    for item in messages:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("content") or "").startswith(_TRIED_BOARD_PREFIX):
+            continue
+        out.append(dict(item))
+    return out
+
+
+def build_tried_board(
+    tried_briefs: Dict[str, str],
+    *,
+    max_items: int = 12,
+) -> Optional[Dict[str, str]]:
+    """给模型看的本轮已试清单（审查材料，非闸门）。"""
+    if not tried_briefs:
+        return None
+    items = list(tried_briefs.items())
+    keep = max(1, int(max_items))
+    if len(items) > keep:
+        items = items[-keep:]
+    lines: List[str] = []
+    for fp, brief in items:
+        tool = str(fp).split("|", 1)[0].strip() or "工具"
+        detail = str(brief or "").strip()
+        lines.append(f"- {tool}: {detail}" if detail else f"- {tool}")
+    body = (
+        _TRIED_BOARD_PREFIX
+        + "\n"
+        + "\n".join(lines)
+        + "\n选工具前先核对上表；表中已出现过的 tool+参数禁止无新信息地再调，"
+        "应换 search_files / read_file / 写改或直接 reply。"
+    )
+    return {"role": "user", "content": body}
 
 
 def _split_pairs(
@@ -341,28 +385,51 @@ def _split_pairs(
     return pairs, leftover
 
 
+def _dropped_tools_note(pairs: Sequence[Sequence[Dict[str, str]]]) -> str:
+    """清扫笔记：工具名 + 短摘要，避免模型失忆后再 list_dir。"""
+    lines: List[str] = []
+    total = 0
+    for pair in pairs:
+        name = _tool_name_from_pair(pair) or "工具"
+        digest = _tool_outcome_digest(pair)
+        bit = f"{name}：{digest}" if digest else name
+        if len(bit) > _DONE_DIGEST_PER_ITEM:
+            bit = bit[: _DONE_DIGEST_PER_ITEM - 1].rstrip() + "…"
+        if total + len(bit) > _DONE_DIGEST_TOTAL and lines:
+            lines.append("…")
+            break
+        lines.append(bit)
+        total += len(bit)
+    body = "；".join(lines) if lines else f"{len(pairs)} 步"
+    return f"{_DONE_TOOLS_PREFIX}{body}。{_DONE_TRAILER}"
+
+
+def _tool_name_from_pair(pair: Sequence[Dict[str, str]]) -> str:
+    if not pair:
+        return ""
+    raw = str(pair[0].get("content") or "")
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        payload = None
+    if isinstance(payload, dict):
+        tool = str(payload.get("tool") or "").strip()
+        if tool:
+            return tool
+    if len(pair) > 1:
+        body = str(pair[1].get("content") or "")
+        m = re.search(r'"tool"\s*:\s*"([^"]+)"', body)
+        if m:
+            return m.group(1)
+    return ""
+
+
 def _tool_names_from_pairs(pairs: Sequence[Sequence[Dict[str, str]]]) -> List[str]:
     names: List[str] = []
     for pair in pairs:
-        if len(pair) < 1:
-            continue
-        raw = str(pair[0].get("content") or "")
-        try:
-            payload = json.loads(raw)
-        except json.JSONDecodeError:
-            payload = None
-        if isinstance(payload, dict):
-            tool = str(payload.get("tool") or "").strip()
-            if tool:
-                names.append(tool)
-                continue
-        # fallback: peek tool result user blob
-        if len(pair) > 1:
-            body = str(pair[1].get("content") or "")
-            m = re.search(r'"tool"\s*:\s*"([^"]+)"', body)
-            if m:
-                names.append(m.group(1))
-    # dedupe preserve order
+        name = _tool_name_from_pair(pair)
+        if name:
+            names.append(name)
     seen = set()
     out: List[str] = []
     for n in names:
@@ -371,3 +438,67 @@ def _tool_names_from_pairs(pairs: Sequence[Sequence[Dict[str, str]]]) -> List[st
         seen.add(n)
         out.append(n)
     return out
+
+
+def _parse_tool_result_payload(pair: Sequence[Dict[str, str]]) -> Optional[Dict[str, Any]]:
+    if len(pair) < 2:
+        return None
+    body = str(pair[1].get("content") or "")
+    if not body.startswith(_TOOL_RESULT_PREFIX):
+        return None
+    raw = body[len(_TOOL_RESULT_PREFIX) :].lstrip()
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _tool_outcome_digest(pair: Sequence[Dict[str, str]]) -> str:
+    payload = _parse_tool_result_payload(pair)
+    if not payload:
+        return ""
+    tool = _tool_name_from_pair(pair)
+    if tool == "list_dir":
+        path = str(payload.get("path") or "").strip() or "?"
+        try:
+            count = int(payload.get("count"))
+        except (TypeError, ValueError):
+            count = None
+        entries = payload.get("entries")
+        names: List[str] = []
+        if isinstance(entries, list):
+            for row in entries[:6]:
+                if not isinstance(row, dict):
+                    continue
+                name = str(row.get("name") or "").strip()
+                if not name:
+                    continue
+                kind = str(row.get("kind") or "").strip()
+                names.append(f"{name}/" if kind == "dir" else name)
+        bits = [f"path={path}"]
+        if count is not None:
+            bits.append(f"count={count}")
+        if names:
+            bits.append("例: " + ",".join(names))
+        if payload.get("ok") is False:
+            err = str(payload.get("error") or "").strip()
+            bits.append(f"error={err}" if err else "ok=false")
+        return " ".join(bits)
+
+    parts: List[str] = []
+    if "ok" in payload:
+        parts.append(f"ok={payload.get('ok')}")
+    err = str(payload.get("error") or "").strip()
+    if err:
+        parts.append(f"error={_one_line(err, 40)}")
+    status = str(payload.get("status") or "").strip()
+    if status:
+        parts.append(f"status={status}")
+    for key in ("key", "path", "task_id", "version_id"):
+        val = payload.get(key)
+        if val is None or val == "":
+            continue
+        parts.append(f"{key}={_one_line(str(val), 36)}")
+        break
+    return " ".join(parts)

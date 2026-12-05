@@ -18,13 +18,17 @@
 - 每次 `Agent.run` / worker 循环记录：总步数、工具步 vs nudge/空转步、停因（正常回复 / 触顶 / 重复工具停…）。
 - 先落本地（返回字段或会话旁路日志），便于调默认值与排障。
 
-### 重复工具指纹停
+### 重复工具指纹停 / 已试换路
 
-- 同一 `tool + arguments`（或同一失败结果）连续 / 窗口内重复 N 次 → 停或换策略，而不是烧满总量。
+- ~~同一 `tool + arguments` 连续重复 → 停~~ **已做**（连击闸 + `tried_fps`：首次重复软换路 nudge，再重复硬停；同名换参靠 `WORKER_REPEAT_TOOL_NAME_LIMIT`）。
+- ~~清扫失忆~~ **已做**（`compact_working_messages` dropped 笔记带 list_dir 等 outcome 摘要）。
+- ~~每步可见已试板~~ **已做**（`build_tried_board` 注入「本轮已试工具」供模型自审）。
+- ~~工具层 already_done~~ **已做**（`list_dir` / `read_file` 本轮缓存；path 规范化）。
+- 仍可加：同一失败结果窗口、软停可续文案与 step trace 对齐。
 
 ### 无进展预算（与总量分开）
 
-- `empty_reply` / `no_permission` / zero-heal 等无进展步单独小预算；正经工具成功则清零。
+- ~~`empty_reply` / `no_permission` / zero-heal / 软换路 / already_done~~ **已做**（`WORKER_NO_PROGRESS_LIMIT`；成功新工具清零）。
 - 总量保持较大；空转很快掐掉。
 
 ---

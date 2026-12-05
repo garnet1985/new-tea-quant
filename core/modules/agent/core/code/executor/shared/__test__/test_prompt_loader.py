@@ -56,3 +56,9 @@ def test_worker_and_guide_prompts_assemble() -> None:
 def test_nudges() -> None:
     assert "机会数为 0" in load_nudge("worker", "zero_opportunity")
     assert "策略 A/B/C" in load_nudge("guide", "fabricated_strategy")
+    reroute = load_nudge(
+        "worker",
+        "reroute_tried",
+        variables={"tool": "list_dir", "args": "{}", "tried": "ok=true"},
+    )
+    assert "换路线" in reroute or "search_files" in reroute

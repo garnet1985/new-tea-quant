@@ -15,9 +15,17 @@ from core.modules.agent.constants import (  # noqa: F401
 
 # --- Pipeline / executor 步数 ---
 # Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
-# 防死循环的后续手段见 docs/backlog/agent_worker_limits/TODO.md。
+# 防死循环：同指纹 / 同工具名连击见下方；其余见 docs/backlog/agent_worker_limits/TODO.md。
 PIPELINE_MAX_STEPS = 64
 GUIDER_MAX_STEPS = 6
+# 同一 tool+arguments 连续超过该次数 → 停（含即将执行的这一次决策，不再调用工具）
+WORKER_REPEAT_TOOL_LIMIT = 3
+# 同一工具名（参数可变）连续超过该次数 → 停，挡住 list_dir 换路径空转
+WORKER_REPEAT_TOOL_NAME_LIMIT = 6
+# empty_reply / no_permission / heal / 软换路 / already_done 等无进展步合计上限（宽总量下的严审查）
+WORKER_NO_PROGRESS_LIMIT = 4
+# 注入给模型的「本轮已试」板最多保留条数
+WORKER_TRIED_BOARD_MAX_ITEMS = 12
 
 # --- 补全 ---
 ASK_DEFAULT_MAX_TOKENS = 1024

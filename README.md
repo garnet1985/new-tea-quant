@@ -3,7 +3,7 @@
 <br/>
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/2026-01/logo_0.png" alt="New Tea Quant Logo" width="220" />
+  <img src="https://new-tea.cn/sites/default/files/readme/01_logo.png" alt="New Tea Quant Logo" width="220" />
 </p>
 
 <p align="center">
@@ -22,15 +22,27 @@
 <a href="https://gitee.com/garnet/new-tea-quant"><img alt="Gitee" src="https://img.shields.io/badge/Gitee-new--tea--quant-C71D23?logo=gitee&logoColor=white"></a>&nbsp;
 <a href="https://new-tea.cn"><img alt="Website" src="https://img.shields.io/badge/website-new--tea.cn-009688?logo=google-chrome&logoColor=white"></a>
 
+交流 QQ 群（扫码加入）：
+
+<p align="center">
+  <img src="https://new-tea.cn/sites/default/files/readme/qq_qr.png" alt="QQ 群二维码" width="220" />
+</p>
+
 想直接安装？→ [一键安装](#一键安装)　·　[为什么用](#为什么用新茶量化)　·　[用智能体](#用智能体使用新茶量化)　·　[官网安装说明](https://new-tea.cn/zh-hans/setup)　·　[快速了解（图文）](https://new-tea.cn/zh-hans/quick-intro)　·　[教程](https://new-tea.cn/zh-hans/more-examples)　·　[注册会员](https://new-tea.cn/zh-hans/user/register)
 
 ---
 
 ## 当前版本（v0.6.1）
 
-**使用条款更新**：0.5.3 及更早版本仍按 Apache-2.0，可自由使用。自 0.6.0 起采用 NTQ 条款：非商用沿用 Apache-2.0 的条款，但许可证本身不是 Apache-2.0；商用需作者授权。详见 [LICENSE](LICENSE) 与官网 [使用条款](https://new-tea.cn/zh-hans/disclaimer)。
+**支持双语**：0.6.1开始新茶量化支持中英双语，您可以在app内或者通过命令行切换语言。
+**多市场支持**：0.6.1开始新茶量化可以通过市场规则模块支持更多股票市场，例如美股，港股，澳股等等。并且可以通过配置市场规则来扩展支持大部分股票市场。
+**自动升级**：从0.6.1开始新茶量化支持UI一键升级（最低是从0.6.1升级到0.6.2），您不必再重新安装来升级
 
 **新茶量化 AI agent 上线了**：您只需要在 [官网注册会员](https://new-tea.cn/zh-hans/user/register) 后，每个月就会有一定额度的免费 AI agent 额度（猫粮）。新茶助手可以帮助您完成 app 里的大部分操作，也包括写代码。会员凭证如何装载，见下方 [导入会员凭证](#导入会员凭证)。
+
+**0.6.x 的重要更新**：
+- [使用条款](https://new-tea.cn/zh-hans/disclaimer)更新，0.6.0以前继续使用apache-2.0协议，0.6.0开始个人使用完全免费，商用需要作者授权。
+- 加入新茶agent：只要在[官网注册会员](https://new-tea.cn/zh-hans/user/register)，每月会有一定额度的免费AI用量，可以让agent通过与您对话的方式帮助您完成新茶量化里的大部分操作，您指挥就可以。
 
 摘要见 **[CHANGELOG.md](CHANGELOG.md)**。本版含破坏性改动（策略钩子、指标命名、库表、扫描后处理配置格式、Python ≥ 3.11、NTQ 许可证等）。
 
@@ -124,23 +136,23 @@ python3 launcher.py
 1. 完成 [注册](https://new-tea.cn/zh-hans/user/register) 后，在主页最右上角点击会员头像，进入个人主页：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.01.06.png" alt="进入个人主页" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/02_open_profile.jpg" alt="进入个人主页" width="800" />
 </p>
 
 2. 在个人信息下方可以看到猫粮（AI 额度）和**通用凭证**（官网展示可能已脱敏；您自己的应是一串随机文字）。复制通用凭证：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.02.22.png" alt="复制通用凭证" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/03_copy_credential.jpg" alt="复制通用凭证" width="800" />
 </p>
 
 3. 打开新茶量化应用，进入 **设置 → 会员**，找到通用凭证入口，粘贴后装载；成功时会有绿色标签提示：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.04.39.png" alt="设置中粘贴通用凭证" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/04_paste_credential_settings.jpg" alt="设置中粘贴通用凭证" width="800" />
 </p>
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.11.36.png" alt="凭证装载成功" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/05_credential_loaded.jpg" alt="凭证装载成功" width="800" />
 </p>
 
 **注意**：通用凭证相当于产品使用密码，请妥善保管。一旦泄漏，请马上回官网刷新凭证，再重新导入。
@@ -184,67 +196,67 @@ python3 launcher.py
 制定策略界面：顶部是策略信息，左侧是参数，右侧是执行面板与报告。
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.01.25.png" alt="制定策略界面" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/06_strategy_page.jpg" alt="制定策略界面" width="800" />
 </p>
 
 价格回测的报告：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.50.30.png" alt="价格回测报告" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/07_price_backtest_report.jpg" alt="价格回测报告" width="800" />
 </p>
 
 点开一只股票的回测结果，可清晰看到机会的入口与出口：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.51.15.png" alt="单股回测入口出口" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/08_single_name_entry_exit.jpg" alt="单股回测入口出口" width="800" />
 </p>
 
 对比相同策略不同版本之间的结果差异：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.52.03.png" alt="策略版本对比" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/09_version_compare.jpg" alt="策略版本对比" width="800" />
 </p>
 
 也可以对比改了哪些参数导致结果差异：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.53.13.png" alt="参数差异对比" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/10_parameter_diff.jpg" alt="参数差异对比" width="800" />
 </p>
 
 价格层归因报告示例——反映参数调成不同数字时结果会如何变化：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.55.02.png" alt="价格层归因报告" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/11_attribution_report.jpg" alt="价格层归因报告" width="800" />
 </p>
 
 滚动对照——在不同时间段回测并对比：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.56.08.png" alt="滚动对照" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/12_rolling_contrast.jpg" alt="滚动对照" width="800" />
 </p>
 
 决策者模式——模拟时间推进，由您亲自做投资决策：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.18.20.png" alt="决策者模式界面" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/13_decision_maker_mode.jpg" alt="决策者模式界面" width="800" />
 </p>
 
 随着时间推进，可看到决策在之后的盈亏状态，用自己的策略在历史中模拟实盘：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.19.57.png" alt="决策者模式盈亏推进" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/14_decision_maker_pnl.jpg" alt="决策者模式盈亏推进" width="800" />
 </p>
 
 也可以直接让新茶 AI 助手完成回测：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.57.02.png" alt="AI 助手回测对话" width="480" />
+  <img src="https://new-tea.cn/sites/default/files/readme/15_ai_assistant_chat.jpg" alt="AI 助手回测对话" width="480" />
 </p>
 
 AI 助手汇报的回测结果：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.58.07.png" alt="AI 助手回测结果" width="480" />
+  <img src="https://new-tea.cn/sites/default/files/readme/16_ai_assistant_results.jpg" alt="AI 助手回测结果" width="480" />
 </p>
 
 ### 策略选股
@@ -259,13 +271,13 @@ AI 助手汇报的回测结果：
 策略选股界面：演示模式会用配置的最新交易日扫描（模拟）；严格模式会探测现实中的最新交易日，数据不足则拒绝扫描。
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.09.37.png" alt="策略选股界面" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/17_strategy_scan_ui.jpg" alt="策略选股界面" width="800" />
 </p>
 
 扫描结果报告；可再经扫描后处理做过滤、通知、交易、分析等：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.12.59.png" alt="扫描结果报告" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/18_scan_report.jpg" alt="扫描结果报告" width="800" />
 </p>
 
 ### 特征标签
@@ -275,13 +287,13 @@ AI 助手汇报的回测结果：
 特征标签列表与可产出标签：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.14.58.png" alt="特征标签列表" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/19_feature_tag_list.jpg" alt="特征标签列表" width="800" />
 </p>
 
 产出标签可按类型可视化：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.15.21.png" alt="特征标签可视化" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/20_feature_tag_chart.jpg" alt="特征标签可视化" width="800" />
 </p>
 
 ### 数据源接入（外部）
@@ -291,7 +303,7 @@ AI 助手汇报的回测结果：
 数据源界面——可查看接入了哪些源、如何更新、是否最新：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.17.12.png" alt="数据源接入界面" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/21_data_source_ui.jpg" alt="数据源接入界面" width="800" />
 </p>
 
 ### 数据契约
@@ -301,7 +313,7 @@ AI 助手汇报的回测结果：
 数据契约列表——可声明注入的数据、key、类型等：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.19.03.png" alt="数据契约列表" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/22_data_contracts.jpg" alt="数据契约列表" width="800" />
 </p>
 
 ### 走势关联
@@ -311,13 +323,13 @@ AI 助手汇报的回测结果：
 走势关联界面（示例：两只银行股与一只酒股的收盘价）：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.20.56.png" alt="走势关联界面" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/23_series_relation_ui.jpg" alt="走势关联界面" width="800" />
 </p>
 
 对比结果：两只银行更接近同向（相关度约 0.73），酒与银行接近反向（相关度为负）：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.22.19.png" alt="走势关联结果" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/24_series_relation_result.jpg" alt="走势关联结果" width="800" />
 </p>
 
 ### 扫描机会后续处理
@@ -332,19 +344,19 @@ AI 助手汇报的回测结果：
 方案列表（含步骤与可用状态）：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.24.50.png" alt="扫描后处理方案列表" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/25_postprocess_plans.jpg" alt="扫描后处理方案列表" width="800" />
 </p>
 
 小处理单元列表：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.25.13.png" alt="扫描后处理单元列表" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/26_postprocess_units.jpg" alt="扫描后处理单元列表" width="800" />
 </p>
 
 制定方案并放入一个或多个单元，系统会按依赖自动排序执行：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.25.35.png" alt="扫描后处理方案编辑" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/27_edit_postprocess_plan.jpg" alt="扫描后处理方案编辑" width="800" />
 </p>
 
 ### 设置
@@ -363,13 +375,13 @@ python devcli.py  # 开发者：开发快捷指令，下图为帮助
 用户 `cli.py` 帮助：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.25.38.png" alt="cli.py 帮助" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/28_cli_help.jpg" alt="cli.py 帮助" width="800" />
 </p>
 
 开发者 `devcli.py` 帮助：
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.25.22.png" alt="devcli.py 帮助" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/29_devcli_help.jpg" alt="devcli.py 帮助" width="800" />
 </p>
 
 可脱离 UI 使用，或二次开发。

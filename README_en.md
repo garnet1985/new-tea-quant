@@ -3,7 +3,7 @@
 <br/>
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/2026-01/logo_0.png" alt="New Tea Quant Logo" width="220" />
+  <img src="https://new-tea.cn/sites/default/files/readme/01_logo.png" alt="New Tea Quant Logo" width="220" />
 </p>
 
 <p align="center">
@@ -22,15 +22,28 @@ Author: Garnet Xin & his AI companions
 <a href="https://gitee.com/garnet/new-tea-quant"><img alt="Gitee" src="https://img.shields.io/badge/Gitee-new--tea--quant-C71D23?logo=gitee&logoColor=white"></a>&nbsp;
 <a href="https://new-tea.cn"><img alt="Website" src="https://img.shields.io/badge/website-new--tea.cn-009688?logo=google-chrome&logoColor=white"></a>
 
+
+QQ group (scan to join):
+
+<p align="center">
+  <img src="https://new-tea.cn/sites/default/files/readme/qq_qr.png" alt="QQ group QR code" width="220" />
+</p>
+
 Install now? → [One-command install](#one-command-install) · [Why NTQ](#why-new-tea-quant) · [With AI agents](#using-ntq-with-ai-agents) · [Setup guide](https://new-tea.cn/zh-hans/setup) · [Quick intro (screenshots)](https://new-tea.cn/zh-hans/quick-intro) · [Tutorials](https://new-tea.cn/zh-hans/more-examples) · [Register](https://new-tea.cn/zh-hans/user/register)
 
 ---
 
 ## Current version (v0.6.1)
 
-**License update**: Through 0.5.3, NTQ used Apache-2.0 and could be used freely. From 0.6.0 onward it uses the NTQ terms: non-commercial use follows the Apache-2.0 terms, but the license itself is not Apache-2.0; commercial use needs the author’s authorization. See [LICENSE](LICENSE) and the site [terms](https://new-tea.cn/zh-hans/disclaimer).
+**Bilingual**: From 0.6.1, NTQ supports Chinese and English. Switch language in the app or via CLI.
+**Multi-market**: From 0.6.1, the market-rules module can cover more equity markets (e.g. US, HK, AU). Most stock markets can be extended by configuring market rules.
+**Auto-upgrade**: From 0.6.1, NTQ supports one-click UI upgrades (floor: 0.6.1 → 0.6.2). You no longer need a full reinstall to upgrade.
 
 **NTQ AI agent is live**: [Register as a member](https://new-tea.cn/zh-hans/user/register) and you get a monthly free AI quota (“cat food” / 猫粮). The New Tea assistant can help with in-app work, including writing code. How to load a membership credential: [Import membership credential](#import-membership-credential).
+
+**Important 0.6.x updates**:
+- [Terms of use](https://new-tea.cn/zh-hans/disclaimer): before 0.6.0, Apache-2.0; from 0.6.0, personal use is free, commercial use needs the author’s authorization.
+- New Tea agent: [register](https://new-tea.cn/zh-hans/user/register) for a monthly free AI quota; drive most NTQ workflows by chatting with the agent.
 
 Summary: **[CHANGELOG.md](CHANGELOG.md)**. This release includes breaking changes (strategy hooks, indicator naming, DB tables, post-process config format, Python ≥ 3.11, NTQ license, and more).
 
@@ -124,23 +137,23 @@ To unlock more NTQ services, including:
 1. After [registration](https://new-tea.cn/zh-hans/user/register), click your avatar at the top-right of the homepage to open your profile:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.01.06.png" alt="Open profile" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/02_open_profile.jpg" alt="Open profile" width="800" />
 </p>
 
 2. Below your profile info you will see cat food (AI quota) and the **universal credential** (the site may mask it; yours should be a random string). Copy it:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.02.22.png" alt="Copy universal credential" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/03_copy_credential.jpg" alt="Copy universal credential" width="800" />
 </p>
 
 3. In the NTQ app, go to **Settings → Membership**, paste the credential and load it. A green badge appears on success:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.04.39.png" alt="Paste credential in Settings" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/04_paste_credential_settings.jpg" alt="Paste credential in Settings" width="800" />
 </p>
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2012.11.36.png" alt="Credential loaded" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/05_credential_loaded.jpg" alt="Credential loaded" width="800" />
 </p>
 
 **Important**: Treat the universal credential like a product password. If it leaks, refresh it on the website immediately and re-import.
@@ -184,67 +197,67 @@ Also:
 Strategy page: header = strategy info, left = parameters, right = run panel and reports.
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.01.25.png" alt="Strategy page" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/06_strategy_page.jpg" alt="Strategy page" width="800" />
 </p>
 
 Price-backtest report:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.50.30.png" alt="Price backtest report" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/07_price_backtest_report.jpg" alt="Price backtest report" width="800" />
 </p>
 
 Open a single name to see entries and exits clearly:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.51.15.png" alt="Single-name entry/exit" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/08_single_name_entry_exit.jpg" alt="Single-name entry/exit" width="800" />
 </p>
 
 Compare results across strategy versions:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.52.03.png" alt="Version compare" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/09_version_compare.jpg" alt="Version compare" width="800" />
 </p>
 
 Or see which parameter changes drove the difference:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.53.13.png" alt="Parameter diff" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/10_parameter_diff.jpg" alt="Parameter diff" width="800" />
 </p>
 
 Price-layer attribution — how results change when parameters take different values:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.55.02.png" alt="Attribution report" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/11_attribution_report.jpg" alt="Attribution report" width="800" />
 </p>
 
 Rolling contrast across windows:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.56.08.png" alt="Rolling contrast" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/12_rolling_contrast.jpg" alt="Rolling contrast" width="800" />
 </p>
 
 Decision-maker mode — time advances; you make the investment calls:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.18.20.png" alt="Decision-maker mode" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/13_decision_maker_mode.jpg" alt="Decision-maker mode" width="800" />
 </p>
 
 As time moves on, you see P&L from your decisions — a historical live-trading rehearsal with your own strategy:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.19.57.png" alt="Decision-maker P&L" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/14_decision_maker_pnl.jpg" alt="Decision-maker P&L" width="800" />
 </p>
 
 Or let the New Tea AI assistant run the backtest:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.57.02.png" alt="AI assistant chat" width="480" />
+  <img src="https://new-tea.cn/sites/default/files/readme/15_ai_assistant_chat.jpg" alt="AI assistant chat" width="480" />
 </p>
 
 AI assistant reporting backtest results:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2015.58.07.png" alt="AI assistant results" width="480" />
+  <img src="https://new-tea.cn/sites/default/files/readme/16_ai_assistant_results.jpg" alt="AI assistant results" width="480" />
 </p>
 
 ### Strategy scanning (stock picking)
@@ -259,13 +272,13 @@ Use a tuned strategy to scan which names currently match; then wire [post-proces
 Scan UI: demo mode uses the configured latest trading day (simulated); strict mode probes the real latest day and refuses if data is short.
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.09.37.png" alt="Strategy scan UI" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/17_strategy_scan_ui.jpg" alt="Strategy scan UI" width="800" />
 </p>
 
 Scan report — then post-process for filter / notify / trade / analyze:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.12.59.png" alt="Scan report" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/18_scan_report.jpg" alt="Scan report" width="800" />
 </p>
 
 ### Feature tags
@@ -275,13 +288,13 @@ Think “factors”: abstract features in code and bind them to entities. E.g. m
 Tag list and outputs:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.14.58.png" alt="Feature tag list" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/19_feature_tag_list.jpg" alt="Feature tag list" width="800" />
 </p>
 
 Outputs can be visualized by type:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.15.21.png" alt="Feature tag chart" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/20_feature_tag_chart.jpg" alt="Feature tag chart" width="800" />
 </p>
 
 ### External data sources
@@ -291,7 +304,7 @@ Framework for plugging in external feeds: multithreading, your rate limits to av
 Data-source UI — which feeds, how they update, whether data is fresh:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.17.12.png" alt="Data source UI" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/21_data_source_ui.jpg" alt="Data source UI" width="800" />
 </p>
 
 ### Data contracts
@@ -301,7 +314,7 @@ A core piece of “config-driven” NTQ: contracts standardize structure and rea
 Contract list — injectable data, keys, types:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.19.03.png" alt="Data contracts" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/22_data_contracts.jpg" alt="Data contracts" width="800" />
 </p>
 
 ### Series relation
@@ -311,13 +324,13 @@ Correlation and lag across series: inverse moves, lead–lag, or how a macro eve
 UI example — two banks vs one liquor close price:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.20.56.png" alt="Series relation UI" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/23_series_relation_ui.jpg" alt="Series relation UI" width="800" />
 </p>
 
 Result: the two banks move together (~0.73); liquor vs banks is inverse (negative correlation):
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.22.19.png" alt="Series relation result" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/24_series_relation_result.jpg" alt="Series relation result" width="800" />
 </p>
 
 ### Post-scan opportunity handling
@@ -332,19 +345,19 @@ Also called scan post-processing: what to do after a scan. Create plans; each pl
 Plan list (steps and availability):
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.24.50.png" alt="Post-process plans" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/25_postprocess_plans.jpg" alt="Post-process plans" width="800" />
 </p>
 
 Small unit list:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.25.13.png" alt="Post-process units" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/26_postprocess_units.jpg" alt="Post-process units" width="800" />
 </p>
 
 Build a plan, drop in units; NTQ sorts and runs by dependency:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-24%2016.25.35.png" alt="Edit post-process plan" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/27_edit_postprocess_plan.jpg" alt="Edit post-process plan" width="800" />
 </p>
 
 ### Settings
@@ -363,13 +376,13 @@ python devcli.py  # developers: shortcuts (help below)
 User `cli.py` help:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.25.38.png" alt="cli.py help" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/28_cli_help.jpg" alt="cli.py help" width="800" />
 </p>
 
 Developer `devcli.py` help:
 
 <p align="center">
-  <img src="https://new-tea.cn/sites/default/files/inline-images/%E6%88%AA%E5%B1%8F2026-11-25%2011.25.22.png" alt="devcli.py help" width="800" />
+  <img src="https://new-tea.cn/sites/default/files/readme/29_devcli_help.jpg" alt="devcli.py help" width="800" />
 </p>
 
 Use without the UI, or build on top.

@@ -9,6 +9,9 @@ UI 最小依赖 import 冒烟：仅在 ``core/bff/requirements.txt`` 已安装�
     python devcli.py ic
 
 CI 见 ``.github/workflows/ci.yml`` 任务 ``minimal-ui-imports``。
+
+驱动脚本刻意不依赖 PyYAML / CmdLayout 全量门面：CI host 是裸 Python 3.11，
+仅创建隔离 venv 并安装 BFF requirements 后跑探针。
 """
 from __future__ import annotations
 
@@ -21,17 +24,10 @@ import venv
 from dataclasses import dataclass
 from pathlib import Path
 
-from core.infra.cmd_layout import CmdLayout
-from core.infra.project_context import ProjectContext
-from core.infra.setup import Setup
-from core.infra.utils import Utils
-
-from core.modules.cli.conf import defaults as cli_conf_defaults
-
-REPO_ROOT = ProjectContext.path.get_project_root()
-BFF_REQUIREMENTS = Setup.env.ui_bff_requirements()
-_MIC = cli_conf_defaults().get("minimal_import_check") or {}
-DEFAULT_VENV_DIR = REPO_ROOT / str(_MIC.get("venv_subdir", ".ntq/ci-minimal-venv"))
+# core/modules/cli/dev/scripts/minimal_import_check/minimal_import_check.py → repo root
+REPO_ROOT = Path(__file__).resolve().parents[6]
+BFF_REQUIREMENTS = REPO_ROOT / "core" / "bff" / "requirements.txt"
+DEFAULT_VENV_DIR = REPO_ROOT / ".ntq" / "ci-minimal-venv"
 
 
 @dataclass(frozen=True)
@@ -88,6 +84,63 @@ UI_BOOTSTRAP_CHECKS: tuple[ImportCheck, ...] = (
         "UI Setup 首步 install 脚本（sys_req_check）",
     ),
 )
+
+
+def _mark(ok: bool) -> str:
+    return "[OK]" if ok else "[FAIL]"
+
+
+def _pip_hint() -> str:
+    return (
+        "无法连接依赖源（或超时）。可强制镜像或官方源：\n"
+        "  USE_CHINA_MIRROR=1 python install.py\n"
+        "  USE_CHINA_MIRROR=0 python install.py"
+    )
+
+
+def _parse_pkg_version(raw: str) -> tuple:
+    parts: list[int] = []
+    for chunk in str(raw or "").strip().split("."):
+        digits = ""
+        for ch in chunk:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        if not digits:
+            break
+        parts.append(int(digits))
+    return tuple(parts)
+
+
+def _version_meets(installed: str, minimum: tuple) -> bool:
+    if not installed:
+        return False
+    got = _parse_pkg_version(installed)
+    n = max(len(got), len(minimum))
+    got = got + (0,) * (n - len(got))
+    need = minimum + (0,) * (n - len(minimum))
+    return got >= need
+
+
+def _run_pip(pip_argv: list[str], *, python: str) -> int:
+    """Host 可能无 Utils/PyYAML；用官方源直装（CI）。有 Utils 时走镜像重试。"""
+    try:
+        from core.infra.utils import Utils
+
+        return int(Utils.pkg.run_pip(pip_argv, python=python) or 0)
+    except ModuleNotFoundError:
+        cmd = [python, "-m", "pip", "--disable-pip-version-check", *pip_argv]
+        return int(subprocess.run(cmd).returncode or 0)
+
+
+def _announce_pkg() -> None:
+    try:
+        from core.infra.utils import Utils
+
+        Utils.pkg.announce()
+    except ModuleNotFoundError:
+        return
 
 
 def _probe_import(python: Path, repo_root: Path, check: ImportCheck) -> tuple[bool, str]:
@@ -176,17 +229,17 @@ def _ensure_venv(venv_dir: Path) -> Path:
     print(f"安装 BFF 依赖: {BFF_REQUIREMENTS}", flush=True)
     if not BFF_REQUIREMENTS.is_file():
         raise FileNotFoundError(BFF_REQUIREMENTS)
-    Utils.pkg.announce()
+    _announce_pkg()
     pip_ver = _venv_pip_version(vpy)
-    if Utils.pkg.version_meets(pip_ver, (24, 0)):
+    if _version_meets(pip_ver, (24, 0)):
         print(f"pip {pip_ver} 已满足，跳过升级。", flush=True)
     else:
         print("正在升级 pip…", flush=True)
-        if Utils.pkg.run_pip(["install", "--upgrade", "pip"], python=str(vpy)) != 0:
-            raise RuntimeError("升级 pip 失败\n" + Utils.pkg.pip_hint())
+        if _run_pip(["install", "--upgrade", "pip"], python=str(vpy)) != 0:
+            raise RuntimeError("升级 pip 失败\n" + _pip_hint())
     print("正在安装 BFF 依赖（已装过会很快）…", flush=True)
     if (
-        Utils.pkg.run_pip(
+        _run_pip(
             [
                 "install",
                 "--no-compile",
@@ -199,7 +252,7 @@ def _ensure_venv(venv_dir: Path) -> Path:
         )
         != 0
     ):
-        raise RuntimeError("安装 BFF 依赖失败\n" + Utils.pkg.pip_hint())
+        raise RuntimeError("安装 BFF 依赖失败\n" + _pip_hint())
     return vpy
 
 
@@ -207,8 +260,7 @@ def run_ui_bootstrap_checks(*, python: Path, repo_root: Path = REPO_ROOT) -> lis
     failures: list[tuple[ImportCheck, str]] = []
     for check in UI_BOOTSTRAP_CHECKS:
         ok, err = _probe_import(python, repo_root, check)
-        mark = CmdLayout.icon.i("success") if ok else CmdLayout.icon.i("error")
-        print(f"  {mark} {check.check_id}", flush=True)
+        print(f"  {_mark(ok)} {check.check_id}", flush=True)
         if not ok:
             failures.append((check, err))
     return failures
@@ -256,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
 
     failures = run_ui_bootstrap_checks(python=python, repo_root=repo_root)
     if not failures:
-        print(f"{CmdLayout.icon.i('success')} 全部通过。", flush=True)
+        print(f"{_mark(True)} 全部通过。", flush=True)
         return 0
 
     print(f"\n失败 {len(failures)} 项:", file=sys.stderr, flush=True)

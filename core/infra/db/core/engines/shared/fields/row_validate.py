@@ -113,7 +113,7 @@ def validate_row_dicts(
                 key = _unique_tuple(row, ukeys)
                 if key in seen:
                     raise RowValidationError(
-                        f"rows[{idx}] unique_keys 冲突: {dict(zip(ukeys, key))}"
+                        f"rows[{idx}] unique_keys 冲突: {dict(zip(ukeys, key, strict=False))}"
                     )
                 seen.add(key)
 

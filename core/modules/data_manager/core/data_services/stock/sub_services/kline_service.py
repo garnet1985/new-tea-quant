@@ -14,7 +14,6 @@ from typing import List, Dict, Any, Optional, Sequence, Union
 import logging
 
 from ... import BaseDataService
-from core.infra.utils import Utils
 from core.modules.data_contract.core.data_contracts import _kline_qfq_io as qfq_io
 
 logger = logging.getLogger(__name__)

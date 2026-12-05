@@ -36,7 +36,7 @@ def test_loc_repr_round_trip_source():
     assert src.startswith("loc(")
     assert "zh_hans=" in src and "en=" in src
     ns = {"loc": loc}
-    restored = eval(src, ns)  # noqa: S307 — controlled fixture
+    restored = eval(src, ns)
     assert restored.resolve("en") == "English"
 
 

@@ -8,9 +8,17 @@ from pathlib import Path
 from typing import Callable, Optional, Protocol
 
 # 环境变量：``module:callable``，子进程安装步骤可读（install.py / CLI 设置）。
-from core.infra.setup.constants import PACKAGE_FETCHER_ENV
+from core.infra.setup.constants import (
+    DEFAULT_PACKAGE_FETCHER_SPEC,
+    PACKAGE_FETCHER_ENV,
+)
 
 ProgressCallback = Callable[..., None]
+
+
+def ensure_default_fetcher_env() -> None:
+    """冷启动也可先写下默认 spec；userspace 解压后再 ``get_package_fetcher`` 懒加载。"""
+    os.environ.setdefault(PACKAGE_FETCHER_ENV, DEFAULT_PACKAGE_FETCHER_SPEC)
 
 
 class PackageFetcher(Protocol):

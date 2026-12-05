@@ -9,7 +9,6 @@ import sys
 from typing import Iterable, List, Optional
 
 from core.infra.locale.constants import (
-    FALLBACK_LANG,
     PRIMARY_LANGS,
     canonicalize_lang,
 )

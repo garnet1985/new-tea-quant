@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from core.infra.module_manager import ModuleManager
 from core.infra.module_manager.contracts import ModuleRecord

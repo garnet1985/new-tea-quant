@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from core.infra.module_manager import ModuleManager
 from core.infra.module_manager.core import typed_registry

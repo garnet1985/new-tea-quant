@@ -98,7 +98,7 @@ def test_enable_refuses_missing_and_disabled_dep(tmp_path, monkeypatch):
     # ext_b 仍启用并依赖 ext_a → 关 a 须 cascade
     try:
         ModuleManager.set_enabled("ext_a", False)
-        assert False, "expected cascade_required"
+        raise AssertionError("expected cascade_required")
     except ValueError as exc:
         assert str(exc).startswith("cascade_required:")
         assert "ext_b" in str(exc)
@@ -109,7 +109,7 @@ def test_enable_refuses_missing_and_disabled_dep(tmp_path, monkeypatch):
 
     try:
         ModuleManager.set_enabled("ext_b", True)
-        assert False, "expected dependencies_unmet"
+        raise AssertionError("expected dependencies_unmet")
     except ValueError as exc:
         assert str(exc).startswith("dependencies_unmet:")
         assert "ext_a:disabled" in str(exc)
@@ -148,7 +148,7 @@ def test_enable_refuses_custom_min_version(tmp_path, monkeypatch):
     ModuleManager.set_enabled("app_y", False)
     try:
         ModuleManager.set_enabled("app_y", True)
-        assert False, "expected version_too_low"
+        raise AssertionError("expected version_too_low")
     except ValueError as exc:
         assert "lib_x:version_too_low" in str(exc)
 

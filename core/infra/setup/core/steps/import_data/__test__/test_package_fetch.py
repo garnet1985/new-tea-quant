@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,15 @@ def test_member_parts_complete_local(userspace: Path) -> None:
         encoding="utf-8",
     )
     assert member_parts_complete(dest) is True
+
+
+def test_ensure_default_fetcher_env_sets_spec(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(pf.PACKAGE_FETCHER_ENV, raising=False)
+    pf.set_package_fetcher(None)
+    pf.ensure_default_fetcher_env()
+    from core.infra.setup.constants import DEFAULT_PACKAGE_FETCHER_SPEC
+
+    assert os.environ.get(pf.PACKAGE_FETCHER_ENV) == DEFAULT_PACKAGE_FETCHER_SPEC
 
 
 def test_ensure_demo_without_fetcher_errors(userspace: Path) -> None:

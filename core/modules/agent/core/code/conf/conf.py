@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, FrozenSet
 
-from core.modules.agent.constants import (
+# 再导出：大量代码从 conf.conf 取常量（SSOT 在 agent.constants）
+from core.modules.agent.constants import (  # noqa: F401
     DEFAULT_SESSION_ID,
     DEV_OWN_DEFAULT_PROVIDER_ID,
     NAVIGATOR_MODE_ENV,

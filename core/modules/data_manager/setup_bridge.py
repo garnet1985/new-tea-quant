@@ -5,14 +5,12 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from core.infra.setup.core.shared.data_session import (
-    DATA_SESSION_ENV,
-    set_data_session_provider,
-)
+from core.infra.setup.constants import DATA_SESSION_ENV, DEFAULT_DATA_SESSION_SPEC
+from core.infra.setup.core.shared.data_session import set_data_session_provider
 from core.modules.data_manager import DataManager
 
-# install.py / 子进程步骤默认加载本对象。
-PROVIDER_SPEC = "core.modules.data_manager.setup_bridge:provider"
+# install.py / 子进程步骤默认加载本对象（与 setup.constants SSOT 对齐）。
+PROVIDER_SPEC = DEFAULT_DATA_SESSION_SPEC
 
 
 class _DataSessionProvider:

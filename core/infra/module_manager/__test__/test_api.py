@@ -30,6 +30,6 @@ def test_set_enabled_rejects_system(tmp_path, monkeypatch):
     )
     try:
         ModuleManager.set_enabled("infra.ai", False)
-        assert False, "expected ValueError"
+        raise AssertionError("expected ValueError")
     except ValueError as exc:
         assert str(exc) == "module_not_custom"

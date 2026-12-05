@@ -46,7 +46,7 @@ def _ensure_repo_on_path() -> None:
 
 _ensure_repo_on_path()
 
-from upgrade_entry import main  # noqa: E402
+from upgrade_entry import main
 
 
 if __name__ == "__main__":

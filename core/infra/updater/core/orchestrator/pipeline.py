@@ -500,7 +500,7 @@ def _download_latest_version_package(ctx: UpgradeContext) -> None:
 
     if zip_url:
         dest = inbox / f"ntq-release-{ctx.target_version or 'latest'}.zip"
-        helper.pipeline_step_note(f"正在从官网下载更新包…")
+        helper.pipeline_step_note("正在从官网下载更新包…")
         ok, reason = helper.download_url_to_file_detail(
             zip_url, dest, helper.ZIP_DOWNLOAD_TIMEOUT_SEC
         )

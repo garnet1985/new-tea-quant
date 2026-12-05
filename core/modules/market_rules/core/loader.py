@@ -23,7 +23,7 @@ def userspace_markets_dir() -> Optional[Path]:
         from core.infra.project_context.core.path_manager import PathManager
 
         return PathManager.get_user_config_root() / MARKETS_DISCOVERY_DOMAIN
-    except Exception as exc:  # noqa: BLE001 — 无项目上下文时仅用 core
+    except Exception as exc:
         logger.debug("userspace markets path unavailable: %s", exc)
         return None
 

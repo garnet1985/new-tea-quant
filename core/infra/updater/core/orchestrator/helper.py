@@ -29,7 +29,7 @@ from core.infra.updater.constants import (
     ENV_UPDATE_ZIP_TIMEOUT,
     PIPELINE_STEP_TOTAL,
     PRE_MIRROR_CORE_TABLE_SCHEMAS_FILE,
-    REMOTE_REPO,
+    REMOTE_REPO,  # noqa: F401 — pipeline 经 helper.REMOTE_REPO 使用
     SUPPORTED_PLAN_SCHEMA_VERSIONS,
     UPDATE_PLAN_FILE,
     VERSION_FILE,
@@ -136,7 +136,7 @@ def snapshot_core_table_schemas_for_migration(repo_root: Path) -> Optional[Path]
 
 
 def default_remote_ref() -> str:
-    return (os.environ.get("NTQ_REMOTE_REF") or _DEFAULT_REMOTE_REF).strip() or _DEFAULT_REMOTE_REF
+    return (os.environ.get("NTQ_REMOTE_REF") or DEFAULT_REMOTE_REF).strip() or DEFAULT_REMOTE_REF
 
 
 def dev_force_newer_version(local_ver: str) -> Optional[str]:

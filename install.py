@@ -30,7 +30,13 @@ from core.infra.setup import Setup
 
 
 def _wire_official_package_fetcher() -> None:
-    """入口组装：官网下载接到 Setup（setup 包内不 import ntq_external）。"""
+    """入口组装：官网下载接到 Setup（setup 包内不 import ntq_external）。
+
+    冷启动时尚无 userspace 时也先写默认 env，等 init_userspace 解压后再由子步骤懒加载。
+    """
+    from core.infra.setup.core.shared.package_fetch import ensure_default_fetcher_env
+
+    ensure_default_fetcher_env()
     try:
         from userspace.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
 
@@ -41,6 +47,9 @@ def _wire_official_package_fetcher() -> None:
 
 def _wire_setup_data_session() -> None:
     """入口组装：导表会话接到 Setup（setup 包内不 import data_manager）。"""
+    from core.infra.setup.core.shared.data_session import ensure_default_session_env
+
+    ensure_default_session_env()
     try:
         from core.modules.data_manager.setup_bridge import wire_setup_data_session
 

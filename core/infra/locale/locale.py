@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List, Optional
 
 from core.infra.locale.constants import (
     FALLBACK_LANG,
@@ -18,7 +18,7 @@ from core.infra.locale.core import prefs as locale_prefs
 class Locale:
     """全局文案：只查当前语言包；缺 key 返回 ``⟪key⟫``（不静默串其它语言）。"""
 
-    _cache: Dict[str, Dict[str, str]] = {}
+    _cache: ClassVar[Dict[str, Dict[str, str]]] = {}
 
     @classmethod
     def reload(cls) -> None:

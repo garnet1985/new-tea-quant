@@ -385,12 +385,12 @@ def _assert_not_userspace_source(dsm: Any, target: str) -> None:
     except Exception:
         return
     try:
-        mappings = dsm._discover_mappings()  # noqa: SLF001 — 升级期守卫
+        mappings = dsm._discover_mappings()
         info = mappings.get_handler_info(key) if mappings else None
         blob = json.dumps(info, ensure_ascii=False, default=str) if info is not None else ""
         if "userspace" in blob.replace("\\", "/"):
             raise UpgradePlanError(f"拒绝 renew 用户空间数据源: {target!r}")
-        handler_cls = dsm._discover_handler(key, mappings)  # noqa: SLF001
+        handler_cls = dsm._discover_handler(key, mappings)
         mod = getattr(handler_cls, "__module__", "") or ""
         if "userspace" in mod.replace(".", "/"):
             raise UpgradePlanError(
@@ -543,7 +543,7 @@ def _ast_expr_to_value(node: ast.AST) -> Any:
         raise ValueError(f"unsupported unary - on {type(inner).__name__}")
     if isinstance(node, ast.Dict):
         out: Dict[Any, Any] = {}
-        for key_node, value_node in zip(node.keys, node.values):
+        for key_node, value_node in zip(node.keys, node.values, strict=False):
             if key_node is None:
                 raise ValueError("dict **unpack unsupported")
             key = _ast_expr_to_value(key_node)

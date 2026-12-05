@@ -254,7 +254,7 @@ class DataSourceManager:
                 raise ValueError("；".join(detail))
             raise ValueError(f"Handler 未就绪: {missing}")
 
-        dm = self._ensure_data_manager()
+        self._ensure_data_manager()
 
         scheduler = self._execution_scheduler
         scheduler.mappings = mappings

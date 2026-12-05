@@ -7,7 +7,7 @@ import os
 from typing import Any, Optional, Protocol
 
 # 环境变量：``module:attr``，子进程安装步骤可读（install.py / CLI 设置）。
-from core.infra.setup.constants import DATA_SESSION_ENV
+from core.infra.setup.constants import DATA_SESSION_ENV, DEFAULT_DATA_SESSION_SPEC
 
 
 class DataSessionProvider(Protocol):
@@ -19,6 +19,11 @@ class DataSessionProvider(Protocol):
 
 
 _provider: Optional[DataSessionProvider] = None
+
+
+def ensure_default_session_env() -> None:
+    """写入默认导表会话 spec，供子进程 / 深步骤懒加载。"""
+    os.environ.setdefault(DATA_SESSION_ENV, DEFAULT_DATA_SESSION_SPEC)
 
 
 def set_data_session_provider(provider: Optional[DataSessionProvider]) -> None:

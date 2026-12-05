@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
 
@@ -246,6 +245,6 @@ def test_unknown_op_rejected():
                 "fast": [{"op": "not_a_real_op"}],
             }
         )
-        assert False, "expected error"
+        raise AssertionError("expected error")
     except up.UpgradePlanError as exc:
         assert "未知 fast op" in str(exc)

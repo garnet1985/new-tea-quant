@@ -8,7 +8,6 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")

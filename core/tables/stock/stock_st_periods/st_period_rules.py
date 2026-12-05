@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from core.infra.utils import Utils
 from core.tables.const import (
-    ALL_ST_LEVELS,
     ST_LEVEL_SST,
     ST_LEVEL_S_STAR_ST,
     ST_LEVEL_STAR_ST,

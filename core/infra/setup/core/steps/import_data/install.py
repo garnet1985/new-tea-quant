@@ -36,10 +36,30 @@ def _parse_args() -> argparse.Namespace:
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = _parse_args()
-    # 子进程：从父进程环境变量懒加载 fetcher / 导表会话（由 install.py / CLI 写入）
-    from core.infra.setup.core.shared.data_session import get_data_session_provider
-    from core.infra.setup.core.shared.package_fetch import get_package_fetcher
+    # 深步骤 / CI 直跑：补默认 env；父进程已写入时 setdefault 不覆盖。
+    from core.infra.setup.core.shared.data_session import (
+        ensure_default_session_env,
+        get_data_session_provider,
+    )
+    from core.infra.setup.core.shared.package_fetch import (
+        ensure_default_fetcher_env,
+        get_package_fetcher,
+    )
 
+    ensure_default_fetcher_env()
+    ensure_default_session_env()
+    try:
+        from userspace.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
+
+        wire_setup_package_fetcher()
+    except ImportError:
+        pass
+    try:
+        from core.modules.data_manager.setup_bridge import wire_setup_data_session
+
+        wire_setup_data_session()
+    except ImportError:
+        pass
     get_package_fetcher()
     get_data_session_provider()
     inst = SetupDataInstaller(table_prefix="")

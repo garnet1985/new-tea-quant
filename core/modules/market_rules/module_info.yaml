@@ -10,6 +10,7 @@ dependencies:
 changelog:
 - version: 0.6.1
   changes:
+  - 新增 is_regular_session_closed（常规竞价收盘判定）
   - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:

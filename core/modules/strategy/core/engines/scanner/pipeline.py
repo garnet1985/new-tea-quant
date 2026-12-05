@@ -626,15 +626,19 @@ class ScannerPipeline:
             scan_date,
             bar_interval=settings.simulation.bar_interval,
         )
-        run_result = BacktestEngine.entity_based.run(
-            jobs=jobs,
-            start=scan_date,
-            end=scan_date,
-            timeline=timeline,
-            performance=performance,
-            callbacks=ScannerJobExecutor.build_run_callbacks(),
-            task_name=f"scanner_{strategy_info.key or 'run'}",
-        )
+        ScannerJobExecutor.bind_progress(on_progress)
+        try:
+            run_result = BacktestEngine.entity_based.run(
+                jobs=jobs,
+                start=scan_date,
+                end=scan_date,
+                timeline=timeline,
+                performance=performance,
+                callbacks=ScannerJobExecutor.build_run_callbacks(),
+                task_name=f"scanner_{strategy_info.key or 'run'}",
+            )
+        finally:
+            ScannerJobExecutor.clear_progress()
 
         if callable(on_progress) and run_result is not None:
             try:

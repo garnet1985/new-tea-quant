@@ -122,6 +122,20 @@ class CalendarService(BaseDataService):
         guess = self._guess_latest_trading_date()
         return guess, "guess"
 
+    @staticmethod
+    def _regular_session_closed() -> bool:
+        """今日常规竞价是否已收盘；未挂载市场时按 A 股 15:00 兜底。"""
+        try:
+            from core.modules.market_rules import MarketRules
+
+            return bool(MarketRules.current().is_regular_session_closed())
+        except Exception:
+            from core.modules.market_rules.core.session_bars import (
+                is_regular_session_closed,
+            )
+
+            return bool(is_regular_session_closed(None))
+
     def _derive_completed_from_trade_calendar(
         self, *, as_of_date: Optional[str] = None
     ) -> str:
@@ -148,6 +162,10 @@ class CalendarService(BaseDataService):
             if not cal_max:
                 return ""
             if cal_max == anchor:
+                # 截止日就是今天且已收盘 → 今日已完成，勿再回退（否则周五收盘后
+                # renew/严格扫描会卡在周四，周末再探测到周五就会误报未就绪）
+                if anchor == Utils.date.today() and self._regular_session_closed():
+                    return cal_max
                 prev = str(
                     self._trade_calendar.load_previous_open_date_before(
                         anchor, market=cal_market

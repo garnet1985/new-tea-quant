@@ -7,7 +7,10 @@ import pytest
 
 from core.modules.backtest_engine.contracts import Timeline
 from core.modules.market_rules import MarketRules
-from core.modules.market_rules.core.session_bars import expand_session_bar_times
+from core.modules.market_rules.core.session_bars import (
+    expand_session_bar_times,
+    is_regular_session_closed,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -91,3 +94,25 @@ def test_from_session_bars_loads_calendar(monkeypatch: pytest.MonkeyPatch) -> No
     assert tl.meta.get("bar_interval") == "8h"
     assert tl.meta.get("open_date_count") == 2
     assert len(tl.points) == 4
+
+
+def test_is_regular_session_closed_before_and_after_close() -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    session = {
+        "timezone": "Asia/Shanghai",
+        "segments": [
+            {"start": "09:30", "end": "11:30"},
+            {"start": "13:00", "end": "15:00"},
+        ],
+    }
+    tz = ZoneInfo("Asia/Shanghai")
+    # 2025-05-23 周五
+    before = datetime(2025, 5, 23, 14, 59, tzinfo=tz)
+    after = datetime(2025, 5, 23, 15, 0, tzinfo=tz)
+    weekend = datetime(2025, 5, 24, 10, 0, tzinfo=tz)
+    assert is_regular_session_closed(session, now=before) is False
+    assert is_regular_session_closed(session, now=after) is True
+    assert is_regular_session_closed(session, now=weekend) is True
+    assert MarketRules.mount("china_a_stock").is_regular_session_closed(now=after) is True

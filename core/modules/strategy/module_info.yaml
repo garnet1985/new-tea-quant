@@ -26,6 +26,7 @@ dependencies:
 changelog:
 - version: 0.6.1
   changes:
+  - scan：BE batch 级 Progress 心跳，避免长扫描被 JobPipeline 误标超时
   - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:

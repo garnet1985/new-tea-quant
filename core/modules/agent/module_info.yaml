@@ -1,7 +1,7 @@
 name: modules.agent
 package: core
 group: core
-version: 0.6.2
+version: 0.6.1
 min_core_version: 0.6.1
 description: AI agent：Provider、Navigator、流向、知识拼装与本机工具。
 display_title: 您的AI助手 - Agent模块
@@ -19,12 +19,10 @@ dependencies:
 - modules.series_relation
 - modules.post_process
 changelog:
-- version: 0.6.2
-  changes:
-  - Prompt 级结算：Agent.run 生成 turn_id，成功 settle / 失败 abort，气泡用总结算猫粮
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1
+  - Prompt 级结算：Agent.run 生成 turn_id，成功 settle / 失败 abort，气泡用总结算猫粮
 - version: 0.6.0
   changes:
   - 去掉对 modules.ntq_external 的硬依赖（官网层可关，运行时软降级）

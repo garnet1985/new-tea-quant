@@ -109,8 +109,8 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
             "request_count": 1,
         }
 
-    monkeypatch.setattr(mc, "settle_turn", fake_settle)
-    monkeypatch.setattr(mc, "abort_turn", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(mc, "settle_turn", fake_settle, raising=False)
+    monkeypatch.setattr(mc, "abort_turn", lambda *a, **k: {"ok": True}, raising=False)
 
     catalog = MagicMock()
     out = RunLoop(catalog).run("你是谁")
@@ -149,8 +149,8 @@ def test_run_aborts_on_agent_error(monkeypatch: pytest.MonkeyPatch) -> None:
         )
         return {"ok": True, "catfood_spent": 0.0, "balance": 10.0}
 
-    monkeypatch.setattr(mc, "abort_turn", fake_abort)
-    monkeypatch.setattr(mc, "settle_turn", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(mc, "abort_turn", fake_abort, raising=False)
+    monkeypatch.setattr(mc, "settle_turn", lambda *a, **k: {"ok": True}, raising=False)
 
     with pytest.raises(AgentError, match="远端挂了"):
         RunLoop(MagicMock()).run("帮我回测")

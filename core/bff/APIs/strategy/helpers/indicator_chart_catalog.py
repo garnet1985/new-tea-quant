@@ -283,6 +283,12 @@ def resolve_indicator_render(
     }
 
 
+def _t(key: str) -> str:
+    from core.infra.locale import Locale
+
+    return Locale.t(key)
+
+
 def format_indicator_label(
     name: str,
     *,
@@ -311,18 +317,18 @@ def format_indicator_label(
         "trixs": "SIGNAL",
         "kst": "KST",
         "ksts": "SIGNAL",
-        "bbl": "下轨",
-        "bbm": "中轨",
-        "bbu": "上轨",
-        "bbb": "带宽",
+        "bbl": _t("bff.chart.indicator.lower"),
+        "bbm": _t("bff.chart.indicator.mid"),
+        "bbu": _t("bff.chart.indicator.upper"),
+        "bbb": _t("bff.chart.indicator.bandwidth"),
         "bbp": "%B",
         "stochk": "K",
         "stochd": "D",
         "stochrsik": "K",
         "stochrsid": "D",
-        "supert": "主轨",
-        "psarl": "多",
-        "psars": "空",
+        "supert": _t("bff.chart.indicator.main_band"),
+        "psarl": _t("bff.chart.indicator.long"),
+        "psars": _t("bff.chart.indicator.short"),
         "vip": "VI+",
         "vim": "VI-",
         "vtxp": "VI+",

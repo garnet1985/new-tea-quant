@@ -2,26 +2,22 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any, Dict
 
-from core.modules.strategy.core.engines.rolling.readiness import report_path_for
+from core.modules.strategy import Strategy
 
 
 class RollingReportReader:
-    """从主 version 的 ``rolling/report.json`` 读报告。"""
+    """从主 version 的 ``rolling/report.json`` 读报告（经 Strategy Facade）。"""
 
     @classmethod
     def build(cls, *, strategy_name: str) -> Dict[str, Any]:
         """返回已落盘的滚动报告。"""
-        path = report_path_for(strategy_name)
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise FileNotFoundError(f"滚动报告无法读取: {path}") from exc
-        if not isinstance(payload, dict):
-            raise ValueError(f"滚动报告格式无效: {path}")
-        payload["report_path"] = str(path)
+        out = Strategy.read_rolling_report(key=strategy_name)
+        if not out.get("ok"):
+            raise FileNotFoundError(str(out.get("error") or "滚动报告无法读取"))
+        payload = dict(out.get("report") or {})
+        payload["report_path"] = str(out.get("path") or "")
         return payload
 
 

@@ -89,7 +89,7 @@ class RuntimeEnv:
     strategy_key: str
     version_id: Any
     execution_mode: str
-    market_profile: str
+    market_id: str
     entity_ids: List[str]
     execute_fp: str
     env_fp: str
@@ -115,14 +115,14 @@ class RuntimeEnv:
         effective_settings: StrategySettings,
         settings_diff: Dict[str, Any],
         execution_mode: str,
-        market_profile: str,
+        market_id: str,
         strategy_path: str = "",
     ) -> "RuntimeEnv":
         return cls(
             strategy_key=strategy_key,
             version_id=str(version_id or "").strip(),
             execution_mode=str(execution_mode or "").strip(),
-            market_profile=str(market_profile or "").strip(),
+            market_id=str(market_id or "").strip(),
             entity_ids=cls._normalize_entity_ids(entity_ids),
             execute_fp=str(execute_fp or ""),
             env_fp=str(env_fp or ""),
@@ -186,7 +186,7 @@ class RuntimeEnv:
             "strategy_path": self.strategy_path or self.strategy_key,
             "version_id": self.version_id,
             "execution_mode": self.execution_mode,
-            "market_profile": self.market_profile,
+            "market_id": self.market_id,
             "created_at": self.created_at,
         }
 
@@ -204,7 +204,7 @@ class RuntimeEnv:
             strategy_key=strategy_key,
             version_id=str(data.get("version_id") or "").strip(),
             execution_mode=str(data.get("execution_mode") or ""),
-            market_profile=str(data.get("market_profile") or ""),
+            market_id=str(data.get("market_id") or ""),
             entity_ids=cls._normalize_entity_ids(
                 entity_ids if entity_ids is not None else data.get("entity_ids") or []
             ),

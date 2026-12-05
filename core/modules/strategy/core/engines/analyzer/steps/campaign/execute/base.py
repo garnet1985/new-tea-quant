@@ -118,7 +118,7 @@ class ExecuteBase:
         raws = [
             row for row in executed.get("cells") or [] if isinstance(row, dict)
         ]
-        for cell, raw in zip(unique_cells, raws):
+        for cell, raw in zip(unique_cells, raws, strict=False):
             by_key[cell_identity(cell)] = raw
         out_cells: List[Dict[str, Any]] = []
         hits: List[int] = []

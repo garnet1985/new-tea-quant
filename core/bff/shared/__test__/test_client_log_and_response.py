@@ -7,7 +7,7 @@ import logging
 import pytest
 
 from core.bff.shared.client_log import log_degraded
-from core.bff.shared.response import from_payload, ok
+from core.bff.shared.response import from_payload
 
 
 def test_log_degraded_emits_warning(caplog):

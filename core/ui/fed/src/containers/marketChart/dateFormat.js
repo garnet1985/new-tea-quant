@@ -7,11 +7,18 @@ export function formatMarketChartDateLabel(value) {
   return formatCalendarDate(value);
 }
 
-/** 归一成 YYYYMMDD；无法识别则空串。 */
+/** 归一成 YYYYMMDD 或 YYYYMMDDHHMM；无法识别则空串。 */
 export function normalizeMarketChartDateToken(value) {
   const s = String(value ?? '').trim();
+  if (/^\d{12}$/.test(s)) return s;
   if (/^\d{8}$/.test(s)) return s;
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.replace(/-/g, '');
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s)) {
+    return `${s.slice(0, 10).replace(/-/g, '')}${s.slice(11, 13)}${s.slice(14, 16)}`;
+  }
+  const digits = s.replace(/\D/g, '');
+  if (digits.length >= 12) return digits.slice(0, 12);
+  if (digits.length === 8) return digits;
   return '';
 }
 

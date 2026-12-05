@@ -1,6 +1,6 @@
 # Data Manager 术语表
-# Version: 0.2.3
-# Compatible-Core: >=0.5.0
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # 本模块 = 统一读库/领域服务门面；声明式契约见 data_contract；外部抓取见 data_source。
@@ -9,7 +9,7 @@ terms:
   DataManager:
     definition: |
       统一数据访问 Facade：持有 DatabaseManager、表发现/注册，并挂各领域 DataService
-      （stock / macro / calendar / index / db_cache / backup_restore 等）。
+      （stock / sw / macro / calendar / index / db_cache / backup_restore 等）。
       上层读行情/日历/列表优先经此，不要 deep-import core.data_services，也不要从
       core.data_manager 深路径再导一次门面。
     in_code: "from core.modules.data_manager import DataManager"
@@ -25,12 +25,13 @@ terms:
     definition: |
       领域服务容器：按域聚合表访问与查询 API。经 DataManager.service 或
       DataManager.calendar / stock / … 属性访问；生产代码不要 deep-import
-      DataService / TagDataService / ListService。
+      DataService / ListService。Tag 域类型与异常见 contracts（TagDataService / TagDbUnavailable）。
     in_code: "DataManager.calendar / stock / …；DataManager.service"
     aliases:
       - "service 容器"
     avoid:
-      - "生产代码 deep-import DataService / TagDataService / ListService"
+      - "生产代码 deep-import DataService / ListService"
+      - "生产代码 deep-import TagDataService（改 contracts）"
 
   CalendarService:
     definition: |

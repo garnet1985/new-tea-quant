@@ -30,18 +30,6 @@ logger = logging.getLogger(__name__)
 _SUMMARY_RE = re.compile(
     r"(总结|解读|讲讲|讲清|分析|评语|成绩单|怎么样|如何看|帮我看|看看报告)"
 )
-_PRICE_SUMMARY_RE = _SUMMARY_RE  # 兼容旧引用
-
-
-def template_path(scenario: str) -> str:
-    """兼容旧调用：返回内置相对路径；未知且非 userspace 则 KeyError。"""
-    key = str(scenario or "").strip()
-    path = PRESENTATION_SCENARIOS.get(key)
-    if path:
-        return path
-    if key in merged_scenario_keys():
-        return f"userspace:{key}"
-    raise KeyError(f"unknown presentation scenario: {key}")
 
 
 def load_template(scenario: str) -> str:
@@ -102,16 +90,6 @@ def resolve_present_scenario(
     if "backtest_enum" in keys and saw_enum:
         return "backtest_enum"
     return match_userspace_scenario(user_text, tools_seen)
-
-
-def _match_backtest_price(
-    user_text: str,
-    tools_seen: Sequence[Mapping[str, Any]] | None,
-) -> bool:
-    """兼容测试：价格层 + 总结意图。"""
-    if not _saw_ok_tool(tools_seen, "read_execution_report", layer="price"):
-        return False
-    return bool(_SUMMARY_RE.search(str(user_text or "")))
 
 
 def _saw_ok_tool(
@@ -205,7 +183,7 @@ def run_present(
             ntq_intent="present" if provider_id == PRODUCT_PROVIDER_ID else None,
             billing=billing,
         )
-    except Exception:  # noqa: BLE001 — present 失败则透传结论
+    except Exception:
         logger.exception("present ask failed; falling back to conclusion")
         return text
     out = str(formatted or "").strip()

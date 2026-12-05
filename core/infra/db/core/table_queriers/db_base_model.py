@@ -47,8 +47,6 @@ DbBaseModel - 数据库表操作的通用基类
 import ast
 import json
 import logging
-import math
-import os
 import time
 from dataclasses import dataclass
 from enum import Enum
@@ -56,6 +54,12 @@ from pathlib import Path
 from contextlib import contextmanager
 from typing import Dict, List, Any, Optional, Literal, Tuple
 
+from core.infra.db.conf import defaults as db_defaults
+from core.infra.db.constants import (
+    MYSQL_INSERT_BATCH_ROW_CAP,
+    PG_INSERT_BATCH_ROW_CAP,
+    SQL_PLACEHOLDER_MAX,
+)
 from core.infra.db.core.engines.shared import dialect as db_dialect, row_sql
 from core.infra.db.core.table_queriers.services.batch_operation import BatchOperation
 
@@ -73,10 +77,6 @@ def latest_group_query(table_name: str, date_field: str, group_fields: List[str]
         f"FROM {table_name} "
         f"GROUP BY {group_fields_str}"
     )
-
-# MySQL 单条 INSERT 受 max_allowed_packet 限制；在占位符上限之外再限制每批行数
-_MYSQL_INSERT_BATCH_ROW_CAP = 1000
-
 
 class ExportTemplateKind(Enum):
     """
@@ -214,7 +214,7 @@ class DbBaseModel:
         logger.warning(f"Schema not found for table {self.table_name}")
         return None
 
-    def create_table(self, custom_table_name: str = None) -> None:
+    def create_table(self, custom_table_name: str | None = None) -> None:
         if not self.schema:
             logger.error(
                 f"Failed create table: {self.table_name}, because schema is not found"
@@ -362,12 +362,15 @@ class DbBaseModel:
         except Exception:
             total = 0
 
-        # 行数较大时，使用按行数分块导出的模板（预留接口，当前实现仍生成多文件）
-        ROW_CHUNK_THRESHOLD = 500_000
-        DEFAULT_CHUNK_ROWS = 500_000
+        exp_conf = db_defaults().get("export") or {}
+        row_chunk_threshold = int(exp_conf.get("row_chunk_threshold", 500_000))
+        default_chunk_rows = int(exp_conf.get("default_chunk_rows", 500_000))
 
-        if total > ROW_CHUNK_THRESHOLD:
-            return ExportTemplate(kind=ExportTemplateKind.ROW_CHUNK, chunk_rows=DEFAULT_CHUNK_ROWS)
+        if total > row_chunk_threshold:
+            return ExportTemplate(
+                kind=ExportTemplateKind.ROW_CHUNK,
+                chunk_rows=default_chunk_rows,
+            )
 
         return ExportTemplate(kind=ExportTemplateKind.FULL_TABLE)
 
@@ -637,15 +640,14 @@ class DbBaseModel:
         多行一条 INSERT 时的行数上限。
 
         PostgreSQL / MySQL：单语句占位符有上限（约 65535），实际为 min(上限, 65535//列数)。
-        MySQL 另受 max_allowed_packet 约束，再限制每批最多 ``_MYSQL_INSERT_BATCH_ROW_CAP`` 行。
+        MySQL 另受 max_allowed_packet 约束，再限制每批最多 ``MYSQL_INSERT_BATCH_ROW_CAP`` 行。
         """
         nc = max(num_columns, 1)
         t = db_dialect.normalize_database_type(self.db.config)
-        _cap_pg = 10_000
-        by_ph = max(1, 65535 // nc)
+        by_ph = max(1, SQL_PLACEHOLDER_MAX // nc)
         if t == "postgresql":
-            return max(1, min(_cap_pg, by_ph))
-        return max(1, min(_cap_pg, by_ph, _MYSQL_INSERT_BATCH_ROW_CAP))
+            return max(1, min(PG_INSERT_BATCH_ROW_CAP, by_ph))
+        return max(1, min(PG_INSERT_BATCH_ROW_CAP, by_ph, MYSQL_INSERT_BATCH_ROW_CAP))
 
     def _import_log_progress_after_chunk(
         self,
@@ -833,7 +835,8 @@ class DbBaseModel:
         pg_execute_values: bool,
     ) -> int:
         """在已清空的目标表上逐文件读 CSV 并批量插入。"""
-        _LARGE_IMPORT_HINT = 20_000
+        imp_conf = db_defaults().get("import") or {}
+        large_hint_threshold = int(imp_conf.get("large_hint_threshold", 20_000))
         field_names: Optional[List[str]] = None
         total_rows = 0
         for file in files:
@@ -877,7 +880,7 @@ class DbBaseModel:
                     field_names,
                     rows,
                     batch_size=bs,
-                    large_hint_threshold=_LARGE_IMPORT_HINT,
+                    large_hint_threshold=large_hint_threshold,
                     archive_name=path.name,
                 )
             else:
@@ -887,7 +890,7 @@ class DbBaseModel:
                     field_names,
                     rows,
                     batch_size=bs,
-                    large_hint_threshold=_LARGE_IMPORT_HINT,
+                    large_hint_threshold=large_hint_threshold,
                     archive_name=path.name,
                 )
         return total_rows
@@ -1043,7 +1046,7 @@ class DbBaseModel:
     #        data get operations
     # ***********************************
 
-    def load(self, condition: str = "1=1", params: tuple = (), order_by: str = None, limit: int = None, offset: int = None) -> List[Dict[str, Any]]:
+    def load(self, condition: str = "1=1", params: tuple = (), order_by: str | None = None, limit: int | None = None, offset: int | None = None) -> List[Dict[str, Any]]:
         """查找记录"""
         op = self._table_op()
         if op is not None:
@@ -1065,17 +1068,17 @@ class DbBaseModel:
             logger.error(f"Failed to load records from {self.table_name}: {e}")
             return []
 
-    def load_one(self, condition: str = "1=1", params: tuple = (), order_by: str = None) -> Optional[Dict[str, Any]]:
+    def load_one(self, condition: str = "1=1", params: tuple = (), order_by: str | None = None) -> Optional[Dict[str, Any]]:
         result = self.load(condition, params, order_by, limit=1)
         return result[0] if result else None
 
-    def load_all(self, condition: str = "1=1", params: tuple = (), order_by: str = None) -> List[Dict[str, Any]]:
+    def load_all(self, condition: str = "1=1", params: tuple = (), order_by: str | None = None) -> List[Dict[str, Any]]:
         return self.load(condition, params, order_by)
     
-    def load_many(self, condition: str = "1=1", params: tuple = (), limit: int = None, order_by: str = None, offset: int = None) -> List[Dict[str, Any]]:
+    def load_many(self, condition: str = "1=1", params: tuple = (), limit: int | None = None, order_by: str | None = None, offset: int | None = None) -> List[Dict[str, Any]]:
         return self.load(condition, params, order_by, limit, offset)
 
-    def load_paginated(self, page: int = 1, page_size: int = 20, order_by: str = None) -> Dict[str, Any]:
+    def load_paginated(self, page: int = 1, page_size: int = 20, order_by: str | None = None) -> Dict[str, Any]:
         """分页获取记录"""
         offset = (page - 1) * page_size
         
@@ -1169,7 +1172,7 @@ class DbBaseModel:
     #        data delete operations
     # ***********************************
     
-    def delete(self, condition: str, params: tuple = (), limit: int = None) -> int:
+    def delete(self, condition: str, params: tuple = (), limit: int | None = None) -> int:
         """删除数据（带重试机制）"""
         op = self._table_op()
         if op is not None:
@@ -1223,7 +1226,7 @@ class DbBaseModel:
         advanced_config = batch_config.get('_advanced', {})
         return advanced_config.get('insert_batch_size', 5000)
     
-    def insert(self, data_list: List[Dict[str, Any]], unique_keys: List[str] = None, use_batch: bool = False) -> int:
+    def insert(self, data_list: List[Dict[str, Any]], unique_keys: List[str] | None = None, use_batch: bool = False) -> int:
         """
         核心插入 API（同步）。
         
@@ -1236,7 +1239,7 @@ class DbBaseModel:
         # 统一走批次实现
         return self.batch_insert(data_list, unique_keys)
 
-    def insert_async(self, data_list: List[Dict[str, Any]], unique_keys: List[str] = None) -> int:
+    def insert_async(self, data_list: List[Dict[str, Any]], unique_keys: List[str] | None = None) -> int:
         """
         核心插入 API（异步，使用批量写入队列）。
         
@@ -1257,7 +1260,7 @@ class DbBaseModel:
             logger.error(f"Failed to insert data into {self.table_name} (async): {e}")
             return 0
     
-    def batch_insert(self, data_list: List[Dict[str, Any]], unique_keys: List[str] = None) -> int:
+    def batch_insert(self, data_list: List[Dict[str, Any]], unique_keys: List[str] | None = None) -> int:
         """
         显式批量插入数据（同步执行，内部批次实现）
         
@@ -1315,7 +1318,7 @@ class DbBaseModel:
         """插入单条数据（wrapper，内部调用 insert）"""
         return self.insert([data])
 
-    def insert_many(self, rows: List[Dict[str, Any]], unique_keys: List[str] = None) -> int:
+    def insert_many(self, rows: List[Dict[str, Any]], unique_keys: List[str] | None = None) -> int:
         """
         批量插入（同步）。
 
@@ -1325,7 +1328,7 @@ class DbBaseModel:
         """
         return self.insert(rows, unique_keys)
 
-    def insert_many_async(self, rows: List[Dict[str, Any]], unique_keys: List[str] = None) -> int:
+    def insert_many_async(self, rows: List[Dict[str, Any]], unique_keys: List[str] | None = None) -> int:
         """
         批量插入（异步，使用写入队列）。
 

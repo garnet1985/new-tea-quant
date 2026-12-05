@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask import Blueprint, request
 
+from core.bff.APIs.platform.locale_text import t
 from core.bff.shared.response import error, ok
 
 from . import service as settings_service
@@ -22,7 +23,7 @@ def post_database_settings():
     """写入 ``userspace/config/database/common.json`` 与 ``{type}.json``。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.save_database_settings(payload)
     if err:
         return error(err, 400)
@@ -40,7 +41,7 @@ def post_data_settings():
     """写入 ``userspace/config/data.json`` 中的数据范围字段。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.save_data_settings(payload)
     if err:
         return error(err, 400)
@@ -52,19 +53,22 @@ def post_cache_clear():
     """按勾选项清理 userspace 缓存；长任务忙时返回 409。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
 
     out = settings_service.run_cache_clear(payload)
     if not out.get("ok"):
-        err = str(out.get("error") or "清理失败")
+        err = str(out.get("error") or "")
         if err == "nothing_selected":
-            return error("请至少选择一项缓存", 400)
+            return error(t("bff.settings.cache.nothing_selected"), 400)
         if err == "task_busy":
             label = str(out.get("label") or "").strip()
-            msg = f"当前有任务进行中，请稍后再试{('：' + label) if label else ''}"
+            if label:
+                msg = t("bff.settings.cache.task_busy_with_label", label=label)
+            else:
+                msg = t("bff.settings.cache.task_busy")
             return error(msg, 409)
-        return error(err, 400)
-    return ok({"cleared": True, "message": str(out.get("message") or "缓存已经全部清理")})
+        return error(err or t("bff.settings.cache.clear_failed"), 400)
+    return ok({"cleared": True, "message": t("bff.settings.cache.cleared")})
 
 
 @settings_api_bp.route("/v1/settings/trace", methods=["GET"])
@@ -78,7 +82,7 @@ def post_trace_settings():
     """写入使用统计同意（``enabled`` 布尔值）。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.save_trace_settings(payload)
     if err:
         return error(err, 400)
@@ -94,28 +98,72 @@ def get_membership_settings():
 @settings_api_bp.route("/v1/membership/profile", methods=["GET"])
 def get_membership_profile():
     """用本地通用凭证向官网读取用户名、头像和点数。响应不含凭证。"""
-    from core.modules.ntq_external.member_profile import member_profile
-
+    _unavailable = {
+        "signed_in": False,
+        "register_url": "",
+        "name": None,
+        "avatar": None,
+        "points": None,
+        "tier": None,
+        "is_pro": False,
+        "catfood": None,
+        "catfood_free": None,
+        "catfood_paid": None,
+        "catfood_free_expires_at": None,
+        "token_balance": None,
+        "currency": None,
+        "sync_access": None,
+        "reason": "unavailable",
+    }
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_profile import member_profile
+    except ImportError:
+        return ok(_unavailable)
+    if not ntq_enabled():
+        return ok(_unavailable)
     return ok(member_profile())
 
 
 @settings_api_bp.route("/v1/membership/catfood-ledger", methods=["GET"])
 def get_membership_catfood_ledger():
     """用本地通用凭证向官网读取最近猫粮流水。"""
-    from core.modules.ntq_external.ai.member_channel import fetch_member_usage
-
     limit = request.args.get("limit", 40, type=int)
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.ai.member_channel import fetch_member_usage
+    except ImportError:
+        return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
+    if not ntq_enabled():
+        return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
     body = fetch_member_usage(limit=limit if limit else 40)
     if not body:
-        return ok({"items": [], "catfood": None, "currency": "猫粮", "available": False})
+        return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
+    # 官网可能仍回中文「猫粮」；统一成稳定 code，展示文案由 FED locale 负责
+    if isinstance(body, dict) and body.get("currency") in (None, "", "猫粮"):
+        body = {**body, "currency": "catfood"}
     return ok({**body, "available": True})
 
 
 @settings_api_bp.route("/v1/membership/mail-quota", methods=["GET"])
 def get_membership_mail_quota():
     """用本地通用凭证向官网读取会员邮件代发额度与规则说明。响应不含凭证。"""
-    from core.modules.ntq_external.member_mail_quota import member_mail_quota
-
+    _mail_unavailable = {
+        "available": False,
+        "reason": "unavailable",
+        "limit": None,
+        "used": None,
+        "remaining": None,
+        "unlimited": False,
+        "policy": "",
+    }
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_mail_quota import member_mail_quota
+    except ImportError:
+        return ok(_mail_unavailable)
+    if not ntq_enabled():
+        return ok(_mail_unavailable)
     return ok(member_mail_quota())
 
 
@@ -124,7 +172,7 @@ def put_membership_settings():
     """把官网通用凭证写入 userspace/system/membership/membership_token.txt。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.save_membership_settings(payload)
     if err:
         return error(err, 400)
@@ -148,7 +196,7 @@ def post_feedback_settings():
     """写入是否关闭反馈弹窗（``prompts_disabled``）。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.save_feedback_settings(payload)
     if err:
         return error(err, 400)
@@ -169,7 +217,7 @@ def post_feedback_submit():
     """用户主动提交 thumbs + 可选短文（无需 Trace consent）。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.submit_feedback(payload)
     if err:
         return error(err, 400)
@@ -181,7 +229,7 @@ def post_feedback_prompt_action():
     """弹窗动作：snooze / disable。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.feedback_prompt_action(payload)
     if err:
         return error(err, 400)
@@ -199,7 +247,7 @@ def post_ui_helper():
     """关闭一份 help（``helpId`` + ``version`` + ``source``）。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
-        return error("请求体须为 JSON 对象", 400)
+        return error(t("bff.platform.body_must_be_object"), 400)
     body, err = settings_service.save_ui_helper(payload)
     if err:
         return error(err, 400)

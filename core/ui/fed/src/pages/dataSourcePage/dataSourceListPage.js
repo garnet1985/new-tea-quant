@@ -18,7 +18,6 @@ import {
   fetchDataSourceList,
   fetchDataSourceRenewStatus,
   startDataSourceRenew,
-  getDataSourceAuthLabel,
   getDataSourceDisplayLabel,
   getDataSourceOriginLabel,
   getDataSourceRenewTypeIcon,
@@ -28,27 +27,51 @@ import {
 import DataEndTruncationAlert from 'containers/dataEndTruncation';
 import UpdateStatusChip from 'ntq-ui/updateStatusChip';
 import { progressRatio } from 'service/progress/ratio';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './dataSourceListPage.scss';
 
-function RenewAccessTip() {
+const LOCALE_PREFIX = 'ui.data_source.';
+
+function RenewAccessTip({ t }) {
   return (
     <div className="data-source-renew-tip">
-      <span>未注册：约 3 年、300 只股票的演示数据（至 2025 年底）。</span>
-      <span>注册后：约 3 年、全市场 5000+ 只股票数据（至 2025 年底）。</span>
-      <span>注册且有 1000 点数：全市场自 2008 年起的全部数据（每日更新）。</span>
+      <span>
+        {t(
+          'ui.data_source.list.renew_access_tip_1',
+          '未注册：约 3 年、300 只股票的演示数据（至 2025 年底）。',
+        )}
+      </span>
+      <span>
+        {t(
+          'ui.data_source.list.renew_access_tip_2',
+          '注册后：约 3 年、全市场 5000+ 只股票数据（至 2025 年底）。',
+        )}
+      </span>
+      <span>
+        {t(
+          'ui.data_source.list.renew_access_tip_3',
+          '注册且有 1000 点数：全市场自 2008 年起的全部数据（每日更新）。',
+        )}
+      </span>
     </div>
   );
 }
 
-function formatElapsed(seconds) {
+function formatElapsed(seconds, t) {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
-  if (total < 60) return `${total}秒`;
+  if (total < 60) return t('ui.data_source.list.elapsed_sec', '{n}秒', { n: total });
   const minutes = Math.floor(total / 60);
   const rest = total % 60;
-  if (minutes < 60) return rest ? `${minutes}分${rest}秒` : `${minutes}分`;
+  if (minutes < 60) {
+    return rest
+      ? t('ui.data_source.list.elapsed_min_sec', '{m}分{s}秒', { m: minutes, s: rest })
+      : t('ui.data_source.list.elapsed_min', '{m}分', { m: minutes });
+  }
   const hours = Math.floor(minutes / 60);
   const min = minutes % 60;
-  return min ? `${hours}小时${min}分` : `${hours}小时`;
+  return min
+    ? t('ui.data_source.list.elapsed_hours_min', '{h}小时{m}分', { h: hours, m: min })
+    : t('ui.data_source.list.elapsed_hours', '{h}小时', { h: hours });
 }
 
 function taskPercent(run, progress) {
@@ -60,16 +83,52 @@ function taskPercent(run, progress) {
   return Math.max(0, Math.min(100, (done / total) * 100));
 }
 
-function elapsedLabel(run, nowSec) {
+function elapsedLabel(run, nowSec, t) {
   if (!run) return '—';
   if (run.status === 'running' && run.startedAt > 0) {
-    return formatElapsed(Math.max(0, nowSec - run.startedAt));
+    return formatElapsed(Math.max(0, nowSec - run.startedAt), t);
   }
-  if (run.status === 'pending') return '等待';
+  if (run.status === 'pending') return t('ui.data_source.list.elapsed_pending', '等待');
   if (run.totalSeconds != null && Number.isFinite(run.totalSeconds)) {
-    return formatElapsed(run.totalSeconds);
+    return formatElapsed(run.totalSeconds, t);
   }
   return '—';
+}
+
+function resolveOriginLabel(origin, t) {
+  const key = String(origin || '').trim().toLowerCase();
+  if (key === 'userspace') return t('ui.data_source.list.origin_custom', '自定义');
+  if (key === 'system' || !key) return t('ui.data_source.list.origin_system', '系统');
+  return getDataSourceOriginLabel(origin);
+}
+
+function resolveAuthLabel(row, t) {
+  if (!row?.requires_auth) return t('ui.data_source.list.auth_no_token', '无需 Token');
+  return row.auth_ready
+    ? t('ui.data_source.list.auth_configured', '已配置')
+    : t('ui.data_source.list.auth_missing_token', '未配置 Token');
+}
+
+function resolveUpdateStatusLabel(row, t) {
+  if (row?.freshness_pending) {
+    return t('ui.data_source.list.status_computing', '计算中…');
+  }
+  const status = String(row?.update_status || '').trim();
+  if (status === 'needs_update') {
+    return t('ui.data_source.list.status_needs_update', '需要更新');
+  }
+  if (status === 'up_to_date') {
+    return t('ui.data_source.list.status_up_to_date', '已经更新');
+  }
+  return getDataSourceUpdateStatusLabel(row);
+}
+
+function resolveRenewTypeLabel(row, t) {
+  const key = String(row?.renew_type || '').trim().toLowerCase();
+  if (key === 'incremental') return t('ui.data_source.list.mode_incremental', '增量');
+  if (key === 'rolling') return t('ui.data_source.list.mode_rolling', '滚动');
+  if (key === 'refresh') return t('ui.data_source.list.mode_refresh', '全量刷新');
+  return getDataSourceRenewTypeLabel(row);
 }
 
 const EMPTY_JOB_PROGRESS = {
@@ -118,17 +177,18 @@ function sameRenewTasks(a, b) {
   return true;
 }
 
-function DataSourceUpdateStatusCell({ row }) {
+function DataSourceUpdateStatusCell({ row, label }) {
   return (
     <UpdateStatusChip
       status={row.update_status}
-      label={getDataSourceUpdateStatusLabel(row)}
+      label={label || getDataSourceUpdateStatusLabel(row)}
       pending={Boolean(row.freshness_pending)}
     />
   );
 }
 
 function DataSourceListPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [rows, setRows] = useState([]);
   const [dataEnd, setDataEnd] = useState({});
   const [loading, setLoading] = useState(true);
@@ -149,10 +209,12 @@ function DataSourceListPage() {
   const nowSecRef = useRef(nowSec);
   const renewingRef = useRef(renewing);
   const renewSourceRef = useRef(renewSource);
+  const tRef = useRef(t);
   jobProgressRef.current = jobProgress;
   nowSecRef.current = nowSec;
   renewingRef.current = renewing;
   renewSourceRef.current = renewSource;
+  tRef.current = t;
 
   const taskByName = useMemo(() => {
     const map = {};
@@ -218,14 +280,16 @@ function DataSourceListPage() {
         }
       })
       .catch(() => {
-        setFreshnessError('无法读取数据新鲜度，状态显示可能不准确。');
+        setFreshnessError(
+          t('ui.data_source.list.freshness_error', '无法读取数据新鲜度，状态显示可能不准确。'),
+        );
         setRows((prev) => prev.map((row) => ({
           ...row,
           freshness_pending: false,
         })));
       })
       .finally(() => setFreshnessLoading(false));
-  }, []);
+  }, [t]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -242,11 +306,11 @@ function DataSourceListPage() {
       .catch((e) => {
         setRows([]);
         setDataEnd({});
-        setLoadError(e?.message || '加载数据源列表失败');
+        setLoadError(e?.message || t('ui.data_source.list.load_failed', '加载数据源列表失败'));
         setLoading(false);
         setPageReady(true);
       });
-  }, [loadFreshness]);
+  }, [loadFreshness, t]);
 
   useEffect(() => {
     load();
@@ -276,7 +340,10 @@ function DataSourceListPage() {
       }
       showToast({
         status: status.message ? 'info' : 'success',
-        content: status.message || '数据更新已结束',
+        content: status.message || tRef.current(
+          'ui.data_source.list.renew_ended',
+          '数据更新已结束',
+        ),
       });
       loadFreshness();
     };
@@ -337,10 +404,14 @@ function DataSourceListPage() {
   const runningTask = renewTasks.find((task) => task.status === 'running') || null;
   const runningTitle = useMemo(() => {
     const key = runningTask?.source || renewSource;
-    if (!key) return renewing ? '需要更新的数据源' : '';
+    if (!key) {
+      return renewing
+        ? t('ui.data_source.list.renew_sources_needed', '需要更新的数据源')
+        : '';
+    }
     const row = rows.find((item) => item.name === key);
     return getDataSourceDisplayLabel(row) || key;
-  }, [renewSource, renewing, rows, runningTask]);
+  }, [renewSource, renewing, rows, runningTask, t]);
 
   useEffect(() => {
     const key = runningTask?.source;
@@ -359,7 +430,10 @@ function DataSourceListPage() {
           showToast({
             status: 'info',
             duration: 5000,
-            content: started.reason || '已加入管道队列，当前任务结束后将自动执行',
+            content: started.reason || t(
+              'ui.data_source.list.queue_toast',
+              '已加入管道队列，当前任务结束后将自动执行',
+            ),
           });
           return;
         }
@@ -369,31 +443,38 @@ function DataSourceListPage() {
         watchRef.current();
         showToast({
           status: 'info',
-          content: key ? '已开始更新这一项' : '已开始更新需要更新的数据源',
+          content: key
+            ? t('ui.data_source.list.renew_started_one', '已开始更新这一项')
+            : t('ui.data_source.list.renew_started_all', '已开始更新需要更新的数据源'),
         });
       })
       .catch((err) => {
-        showToast({ status: 'error', content: err?.message || '无法开始更新' });
+        showToast({
+          status: 'error',
+          content: err?.message || t('ui.data_source.list.renew_failed_start', '无法开始更新'),
+        });
       });
-  }, []);
+  }, [t]);
 
   const livePct = jobProgress.stepTotal > 0
     ? Math.round(progressRatio(jobProgress.ratio) * 100)
     : null;
   const liveLabelParts = [
-    `正在更新 ${jobProgress.source || runningTitle || '…'}`,
+    t('ui.data_source.list.live_updating', '正在更新 {name}', {
+      name: jobProgress.source || runningTitle || '…',
+    }),
     jobProgress.stepTotal > 0
       ? `${jobProgress.step}/${jobProgress.stepTotal}`
-      : '正在获取',
+      : t('ui.data_source.list.live_fetching', '正在获取'),
     jobProgress.subTotal > 0 ? `${jobProgress.sub}/${jobProgress.subTotal}` : '',
-    runningTask?.startedAt ? elapsedLabel(runningTask, nowSec) : '',
+    runningTask?.startedAt ? elapsedLabel(runningTask, nowSec, t) : '',
   ].filter(Boolean);
 
   // columns 身份保持稳定：进度/耗时走 ref，避免轮询重建列 → 单元格卸载 → Loading 动画重开
   const columns = useMemo(() => ([
     {
       field: 'display_name',
-      headerName: '名称',
+      headerName: t('ui.data_source.list.col_name', '名称'),
       minWidth: 160,
       flex: 0.4,
       valueGetter: (params) => getDataSourceDisplayLabel(params.row),
@@ -405,7 +486,7 @@ function DataSourceListPage() {
     },
     {
       field: 'providers_label',
-      headerName: '数据来源',
+      headerName: t('ui.data_source.list.col_providers', '数据来源'),
       minWidth: 120,
       flex: 0.25,
       renderCell: (params) => (
@@ -416,7 +497,7 @@ function DataSourceListPage() {
     },
     {
       field: 'update_action',
-      headerName: '更新',
+      headerName: t('ui.data_source.list.col_update', '更新'),
       width: 72,
       sortable: false,
       renderCell: (params) => {
@@ -424,22 +505,29 @@ function DataSourceListPage() {
         const isRenewing = renewingRef.current;
         const canUpdate = Boolean(row.can_renew) && !isRenewing;
         const runningThis = row.__run?.status === 'running';
-        let title = '只更新这一项';
+        let title = t('ui.data_source.list.renew_one', '只更新这一项');
         if (runningThis) {
-          title = '正在更新这一项';
+          title = t('ui.data_source.list.renew_running_this', '正在更新这一项');
         } else if (isRenewing) {
-          title = renewSourceRef.current ? '正在更新另一项' : '排队中';
+          title = renewSourceRef.current
+            ? t('ui.data_source.list.renew_running_other', '正在更新另一项')
+            : t('ui.data_source.list.renew_queued', '排队中');
         } else if (!row.can_renew && row.requires_auth && !row.auth_ready) {
-          title = row.auth_hint || '未配置 Token，无法更新';
+          title = row.auth_hint || t(
+            'ui.data_source.list.renew_needs_auth',
+            '未配置 Token，无法更新',
+          );
         } else if (!row.can_renew) {
-          title = '当前不可更新';
+          title = t('ui.data_source.list.renew_cannot', '当前不可更新');
         }
         return (
           <span className="data-source-list-update-btn-wrap" title={title}>
             <RainbowButton
               icon="play"
               disabled={!canUpdate}
-              aria-label={`更新${getDataSourceDisplayLabel(row)}`}
+              aria-label={t('ui.data_source.list.update_aria', '更新{name}', {
+                name: getDataSourceDisplayLabel(row),
+              })}
               onClick={(e) => {
                 e.stopPropagation();
                 if (!row.can_renew || renewingRef.current) return;
@@ -452,9 +540,9 @@ function DataSourceListPage() {
     },
     {
       field: 'update_status',
-      headerName: '数据状态',
+      headerName: t('ui.data_source.list.col_status', '数据状态'),
       width: 220,
-      valueGetter: (params) => getDataSourceUpdateStatusLabel(params.row),
+      valueGetter: (params) => resolveUpdateStatusLabel(params.row, t),
       renderCell: (params) => {
         const run = params.row.__run;
         const progress = jobProgressRef.current;
@@ -462,7 +550,7 @@ function DataSourceListPage() {
           const pct = taskPercent(run, progress);
           const detail = progress.subTotal > 0 && progress.source === run.source
             ? `${progress.sub}/${progress.subTotal}`
-            : '正在获取';
+            : t('ui.data_source.list.live_fetching', '正在获取');
           return (
             <span data-ntq-help="data-source-list-status">
               <ProgressBar
@@ -479,37 +567,42 @@ function DataSourceListPage() {
           return (
             <span
               className="data-source-list-status-failed"
-              title={run.error || '更新失败'}
+              title={run.error || t('ui.data_source.list.renew_failed', '更新失败')}
               data-ntq-help="data-source-list-status"
             >
-              <Tag status="error" variant="solid">更新失败</Tag>
+              <Tag status="error" variant="solid">
+                {t('ui.data_source.list.renew_failed', '更新失败')}
+              </Tag>
             </span>
           );
         }
         return (
           <span data-ntq-help="data-source-list-status">
-            <DataSourceUpdateStatusCell row={params.row} />
+            <DataSourceUpdateStatusCell
+              row={params.row}
+              label={resolveUpdateStatusLabel(params.row, t)}
+            />
           </span>
         );
       },
     },
     {
       field: 'elapsed',
-      headerName: '总耗时',
+      headerName: t('ui.data_source.list.col_elapsed', '总耗时'),
       width: 110,
       sortable: false,
-      valueGetter: (params) => elapsedLabel(params.row.__run, nowSecRef.current),
+      valueGetter: (params) => elapsedLabel(params.row.__run, nowSecRef.current, t),
       renderCell: (params) => (
         <span className="data-source-list-elapsed">
-          {elapsedLabel(params.row.__run, nowSecRef.current)}
+          {elapsedLabel(params.row.__run, nowSecRef.current, t)}
         </span>
       ),
     },
     {
       field: 'origin',
-      headerName: '来源',
+      headerName: t('ui.data_source.list.col_origin', '来源'),
       width: 100,
-      valueGetter: (params) => getDataSourceOriginLabel(params.row.origin),
+      valueGetter: (params) => resolveOriginLabel(params.row.origin, t),
       renderCell: (params) => (
         <span data-ntq-help="data-source-list-origin">
           {params.row.is_custom ? (
@@ -522,9 +615,9 @@ function DataSourceListPage() {
     },
     {
       field: 'renew_type',
-      headerName: '更新方式',
+      headerName: t('ui.data_source.list.col_renew_type', '更新方式'),
       width: 148,
-      valueGetter: (params) => getDataSourceRenewTypeLabel(params.row),
+      valueGetter: (params) => resolveRenewTypeLabel(params.row, t),
       renderCell: (params) => {
         const iconName = getDataSourceRenewTypeIcon(params.row.renew_type);
         return (
@@ -537,22 +630,22 @@ function DataSourceListPage() {
     },
     {
       field: 'renew_interval_days',
-      headerName: '更新间隔',
+      headerName: t('ui.data_source.list.col_interval', '更新间隔'),
       width: 110,
       valueGetter: (params) => {
         const days = params.row.renew_interval_days;
         if (days == null || days === '') return '—';
-        return `${days} 天`;
+        return t('ui.data_source.list.interval_days', '{n} 天', { n: days });
       },
     },
     {
       field: 'rate_limit_per_minute',
-      headerName: '限速',
+      headerName: t('ui.data_source.list.col_rate_limit', '限速'),
       width: 100,
       valueGetter: (params) => {
         const limit = params.row.rate_limit_per_minute;
         if (limit == null || limit === '') return '—';
-        return `${limit}/分钟`;
+        return t('ui.data_source.list.rate_per_min', '{n}/分钟', { n: limit });
       },
       renderCell: (params) => (
         <span data-ntq-help="data-source-list-rate-limit">{params.value}</span>
@@ -560,9 +653,9 @@ function DataSourceListPage() {
     },
     {
       field: 'auth_ready',
-      headerName: '认证',
+      headerName: t('ui.data_source.list.col_auth', '认证'),
       width: 120,
-      valueGetter: (params) => getDataSourceAuthLabel(params.row),
+      valueGetter: (params) => resolveAuthLabel(params.row, t),
       renderCell: (params) => {
         const row = params.row;
         if (!row.requires_auth) {
@@ -582,7 +675,7 @@ function DataSourceListPage() {
         return (
           <span
             className="data-source-list-auth-warn"
-            title={row.auth_hint || '未配置 Token'}
+            title={row.auth_hint || t('ui.data_source.list.auth_title_missing', '未配置 Token')}
             data-ntq-help="data-source-list-auth"
           >
             <Tag status="warning" variant="outline">{params.value}</Tag>
@@ -590,26 +683,41 @@ function DataSourceListPage() {
         );
       },
     },
-  ]), [beginRenew]);
+  ]), [beginRenew, t]);
 
   const statusTag = renewing
-    ? { label: '更新中…', status: 'warning', variant: 'solid' }
-    : { label: '就绪', status: 'neutral', variant: 'outline' };
+    ? {
+      label: t('ui.data_source.list.status_updating', '更新中…'),
+      status: 'warning',
+      variant: 'solid',
+    }
+    : {
+      label: t('ui.data_source.list.status_ready', '就绪'),
+      status: 'neutral',
+      variant: 'outline',
+    };
 
   return (
     <PageLayout
       className="data-source-list-page"
-      breadcrumbsItems={[{ label: '高级功能', to: '/advanced/tags' }]}
-      breadcrumbsCurrent="数据源接入"
-      bannerTitle="数据源接入"
-      bannerDescription="查看已接入的外部数据源，并更新本地行情与基础数据。"
+      localePrefix={LOCALE_PREFIX}
+      breadcrumbsItems={[{
+        label: t('ui.data_source.list.breadcrumb_advanced', '高级功能'),
+        to: '/advanced/tags',
+      }]}
+      breadcrumbsCurrent={t('ui.data_source.list.breadcrumb_current', '数据源接入')}
+      bannerTitle={t('ui.data_source.list.banner_title', '数据源接入')}
+      bannerDescription={t(
+        'ui.data_source.list.banner_description',
+        '查看已接入的外部数据源，并更新本地行情与基础数据。',
+      )}
       bannerRightSlot={(
         <Tag status={statusTag.status} variant={statusTag.variant}>
           {statusTag.label}
         </Tag>
       )}
       loading={!pageReady}
-      loadingMessage="正在加载数据源…"
+      loadingMessage={t('ui.data_source.list.loading', '正在加载数据源…')}
     >
       <Section className="data-source-list-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
@@ -626,8 +734,11 @@ function DataSourceListPage() {
               <SearchField
                 fluid
                 surface="glass"
-                placeholder="搜索名称、标识或数据供应商"
-                label="搜索数据源"
+                placeholder={t(
+                  'ui.data_source.list.search_ph',
+                  '搜索名称、标识或数据供应商',
+                )}
+                label={t('ui.data_source.list.search_label', '搜索数据源')}
                 value={nameQuery}
                 onChange={(e) => setNameQuery(e.target.value)}
               />
@@ -637,11 +748,13 @@ function DataSourceListPage() {
                 <Button
                   variant="primary"
                   icon="play"
-                  tooltip={<RenewAccessTip />}
+                  tooltip={<RenewAccessTip t={t} />}
                   onClick={() => beginRenew('')}
                   disabled={loading || renewing || rows.every((row) => !row.can_renew)}
                 >
-                  {renewing && !renewSource ? '更新中…' : '一键更新'}
+                  {renewing && !renewSource
+                    ? t('ui.data_source.list.renew_updating', '更新中…')
+                    : t('ui.data_source.list.renew_all', '一键更新')}
                 </Button>
                 <Button
                   variant="glass"
@@ -649,7 +762,7 @@ function DataSourceListPage() {
                   onClick={load}
                   disabled={loading || freshnessLoading}
                 >
-                  刷新列表
+                  {t('ui.data_source.list.refresh', '刷新列表')}
                 </Button>
               </>
             )}

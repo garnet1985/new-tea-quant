@@ -1,6 +1,6 @@
 # Post Process 术语表
-# Version: 0.3.2
-# Compatible-Core: >=0.5.0
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # 扫描结果出口协议 + userspace Adapter/PostProcessor；不要 deep-import core/*。

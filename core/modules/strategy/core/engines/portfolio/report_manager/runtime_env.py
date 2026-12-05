@@ -23,7 +23,7 @@ class PortfolioRuntimeEnv:
     env_fp: str
     period: Dict[str, str] = field(default_factory=dict)
     entity_ids: List[str] = field(default_factory=list)
-    market_profile: str = ""
+    market_id: str = ""
     engine_version: str = ""
     created_at: str = ""
 
@@ -34,7 +34,7 @@ class PortfolioRuntimeEnv:
             "version_id": str(self.version_id or "").strip(),
             "enum_version_id": self.enum_version_id,
             "enum_output_dir": self.enum_output_dir,
-            "market_profile": self.market_profile,
+            "market_id": self.market_id,
             "engine_version": self.engine_version or get_version(),
             "created_at": self.created_at or datetime.now().isoformat(),
             "kind": "portfolio",
@@ -60,7 +60,7 @@ class PortfolioRuntimeEnv:
                 "end_date": str(period.get("end_date") or "").strip(),
             },
             entity_ids=[str(x).strip() for x in entity_ids if str(x).strip()],
-            market_profile=str(data.get("market_profile") or "").strip(),
+            market_id=str(data.get("market_id") or "").strip(),
             engine_version=str(data.get("engine_version") or "").strip(),
             created_at=str(data.get("created_at") or "").strip(),
         )

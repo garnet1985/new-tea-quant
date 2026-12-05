@@ -1,8 +1,8 @@
 # Strategy — 用户指南
 
-**模块：** `modules.strategy` · **版本：** `0.12.2`
+**模块：** `modules.strategy` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 `Strategy 是策略执行核心——发现策略、加载配置、跑扫描和回测，把结果落到磁盘。`  
 相关：[README.md](../README.md) · [API.md](../API.md) · [ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -26,17 +26,16 @@
 | `is_enabled` | settings.py 根级 | `False` | 是否被框架发现；忘了开列表里看不到 |
 | `meta.key` | settings.py `meta` | 必填 | CLI `--strategy` 用的短名 |
 | `core` | settings.py `core` | `{}` | 策略私有参数（阈值、窗口等），键名自定 |
-| `data.base.data_key` | settings.py `data.base` | `stock.kline.daily` | 主时间轴数据（默认日 K） |
+| `data.base.data_key` | settings.py `data.base` | `stock.kline.daily` | 读哪路 bar（回放/DM 唯一取数身份；演示 1h 用 `stock.kline.1h`，表可空） |
 | `data.base.indicators` | settings.py `data.base` | `{}` | 要顺带算的技术指标（rsi / sma / macd 等） |
 | `data.min_required_records` | settings.py `data` | `100` | 至少多少根历史 K 线才参与回测 |
 | `data.stock_list_filter` | settings.py `data` | 无 | 按地域 / 行业 / 板块 / 交易所 / 上市状态过滤股票池 |
-| `sampling` | settings.py `sampling` | 不采样 | 想先在小样本上快跑时开启 |
+| `sampling` | settings.py `sampling` | 不采样 | 想先在小样本上快跑时开启；`stratified` 分层键来自当前市场 `sampling.strata`（未配置则校验失败） |
 | `simulation.execution.start_date` / `end_date` | settings.py `simulation.execution` | 空=用全量数据范围 | 回测区间（YYYYMMDD） |
+| `simulation.execution.bar_interval` | settings.py `simulation.execution` | `1d` | 推进轴粒度（形态 `Nm\|Nh\|Nd`，如 `1d`/`1h`/`5m`）；与 `data.base` 解耦，不反推契约 |
 | `simulation.execution.mode` | settings.py `simulation.execution` | `entity_based` | 逐股跑还是按日历切片跑 |
 | `goal.stop_loss` / `goal.take_profit` / `goal.expiration` | settings.py `goal` | 无 | 止损 / 止盈 / 最长持有天数 |
-| `fees.commission_rate` | settings.py `fees` | `0.00025` | 佣金率（万 2.5） |
-| `fees.min_commission` | settings.py `fees` | `5.0` | 单笔最低佣金 |
-| `fees.stamp_duty_rate` | settings.py `fees` | `0.001` | 印花税（卖出收） |
+| `market_id`（费率随之） | settings.py 可选；缺省用 `data.json` `default_market_id` | `china_a_stock` | 费率在 market_rules `costs.fee_components`，不在策略 settings |
 | `simulation.assumption.tradability.slippage` | settings.py `simulation.assumption.tradability` | 进出场各 `5.0` bps | 进出场滑点 |
 | `portfolio.initial_capital` | settings.py `portfolio` | `1_000_000` | 初始资金（100 万） |
 | `portfolio.allocation.max_portfolio_size` | settings.py `portfolio.allocation` | `10` | 同时最多持几只 |
@@ -82,6 +81,24 @@
    - `price/`：每只股两个 CSV（投资明细 + 目标达成）
    - `portfolio/`：组合层报告（`overall_report.json`、`equity_curve.json`、`trades.json`）
 3. 同目录的 `meta.json` 是版本索引，列出每个版本对应的配置快照。
+
+## 展示文案与多语言
+
+- 默认把 `meta.display_name` / `description` 等写成**普通字符串**即可（用户策略照旧）。
+- 需要中英双语时，在 `settings.py` 里用 **`loc`**（`from core.infra.locale import loc`；与产品 `Locale.t(key)` 不同。标签 / data_contract 等 userspace 配置也用这一处，不要从各业务模块各引一份）：
+
+```python
+from core.infra.locale import loc
+
+"display_name": loc(
+    zh_hans="我的策略",
+    en="My strategy",
+    default="zh_hans",
+),
+```
+
+- 语言码一律小写：`en` / `zh_hans` / `zh_hant`。文案就写在 `loc(...)` 参数里，没有第二份 locale 文件。
+- 注意：Workbench 若按当前语言展示串回写 `settings.py`，可能把 `loc(...)` 压成单语明文；完整双语以手改源码为准。
 
 ## 常见坑与注意事项
 

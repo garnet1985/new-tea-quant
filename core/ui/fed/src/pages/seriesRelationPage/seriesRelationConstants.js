@@ -26,33 +26,54 @@ export function findDataContractOption(ref, dataKeyOptions = []) {
   return dataKeyOptions.find((o) => o.key === key) || null;
 }
 
-export const NORMALIZE_OPTIONS = [
-  { value: 'zscore', label: zhEnLabel('标准化', 'zscore') },
-  { value: 'minmax', label: zhEnLabel('最大最小归一化', 'minmax') },
-  { value: 'index_100', label: zhEnLabel('指数基准 100', 'index_100') },
-  { value: 'none', label: zhEnLabel('不归一', 'none') },
-];
+export function getNormalizeOptions(t) {
+  return [
+    { value: 'zscore', label: zhEnLabel(t('ui.series_relation.constants.normalize_zscore', '标准化'), 'zscore') },
+    { value: 'minmax', label: zhEnLabel(t('ui.series_relation.constants.normalize_minmax', '最大最小归一化'), 'minmax') },
+    { value: 'index_100', label: zhEnLabel(t('ui.series_relation.constants.normalize_index_100', '指数基准 100'), 'index_100') },
+    { value: 'none', label: zhEnLabel(t('ui.series_relation.constants.normalize_none', '不归一'), 'none') },
+  ];
+}
 
-export const FILL_OPTIONS = [
-  { value: 'none', label: zhEnLabel('不填充', 'none') },
-  { value: 'ffill', label: zhEnLabel('向前填充', 'ffill') },
-];
+export function getFillOptions(t) {
+  return [
+    { value: 'none', label: zhEnLabel(t('ui.series_relation.constants.fill_none', '不填充'), 'none') },
+    { value: 'ffill', label: zhEnLabel(t('ui.series_relation.constants.fill_ffill', '向前填充'), 'ffill') },
+  ];
+}
 
-export const TRANSFORM_OPTIONS = [
-  { value: 'none', label: zhEnLabel('无变换', 'none') },
-  { value: 'returns', label: zhEnLabel('收益率', 'returns') },
-];
+export function getTransformOptions(t) {
+  return [
+    { value: 'none', label: zhEnLabel(t('ui.series_relation.constants.transform_none', '无变换'), 'none') },
+    { value: 'returns', label: zhEnLabel(t('ui.series_relation.constants.transform_returns', '收益率'), 'returns') },
+  ];
+}
 
-export const LAYER_OPTIONS = [
-  { value: 'portfolio', label: zhEnLabel('组合', 'portfolio') },
-  { value: 'price', label: zhEnLabel('单票', 'price') },
-];
+export function getLayerOptions(t) {
+  return [
+    { value: 'portfolio', label: zhEnLabel(t('ui.series_relation.constants.layer_portfolio', '组合'), 'portfolio') },
+    { value: 'price', label: zhEnLabel(t('ui.series_relation.constants.layer_price', '单票'), 'price') },
+  ];
+}
 
-/** layer → 允许的 metric（与后端 STRATEGY_SIM_LAYER_METRICS 对齐） */
+/** layer → 允许的 metric（与后端 STRATEGY_SIM_LAYER_METRICS 对齐；业务逻辑只用 value） */
 export const LAYER_METRICS = {
-  portfolio: [{ value: 'equity', label: zhEnLabel('净值', 'equity') }],
-  price: [{ value: 'cum_exit_roi', label: zhEnLabel('累计出场收益', 'cum_exit_roi') }],
+  portfolio: [{ value: 'equity' }],
+  price: [{ value: 'cum_exit_roi' }],
 };
+
+export function getLayerMetrics(t) {
+  return {
+    portfolio: [{
+      value: 'equity',
+      label: zhEnLabel(t('ui.series_relation.constants.metric_equity', '净值'), 'equity'),
+    }],
+    price: [{
+      value: 'cum_exit_roi',
+      label: zhEnLabel(t('ui.series_relation.constants.metric_cum_exit_roi', '累计出场收益'), 'cum_exit_roi'),
+    }],
+  };
+}
 
 function labelFromOptions(options, value, fallback = '') {
   const key = String(value || '').trim();
@@ -61,12 +82,12 @@ function labelFromOptions(options, value, fallback = '') {
   return fallback || key || '—';
 }
 
-export function getNormalizeLabel(value) {
-  return labelFromOptions(NORMALIZE_OPTIONS, value);
+export function getNormalizeLabel(value, t) {
+  return labelFromOptions(getNormalizeOptions(t), value);
 }
 
-export function getFillLabel(value) {
-  return labelFromOptions(FILL_OPTIONS, value);
+export function getFillLabel(value, t) {
+  return labelFromOptions(getFillOptions(t), value);
 }
 
 export const COMMON_FIELDS = ['close', 'open', 'high', 'low', 'volume', 'amount'];
@@ -200,8 +221,11 @@ export function resolveStrategyLabelForDisplay(ref, strategyOptions = []) {
  * 摘要副行：与契约源同 pattern——``身份 · 细节``。
  * 契约：``显示名 (data_key) · entity.field``；策略：``display_name · layer.metric``。
  */
-export function previewWho(item, strategyOptions = [], dataKeyOptions = []) {
-  if (!item || typeof item !== 'object') return '（未配置）';
+export function previewWho(item, strategyOptions = [], dataKeyOptions = [], t = null) {
+  const notConfigured = t
+    ? t('ui.series_relation.constants.not_configured', '（未配置）')
+    : '（未配置）';
+  if (!item || typeof item !== 'object') return notConfigured;
   if (item.source === 'strategy_sim') {
     const label = resolveStrategyLabelForDisplay(
       item.strategy_key || item.strategy,
@@ -209,14 +233,20 @@ export function previewWho(item, strategyOptions = [], dataKeyOptions = []) {
     );
     const layer = String(item.layer || '').trim() || '?';
     const metric = String(item.metric || '').trim() || '?';
-    const layerLabel = labelFromOptions(LAYER_OPTIONS, layer, layer);
-    const metrics = LAYER_METRICS[layer] || [];
-    const metricLabel = labelFromOptions(metrics, metric, metric);
+    const layerOpts = t ? getLayerOptions(t) : [];
+    const metricsMap = t ? getLayerMetrics(t) : {};
+    const layerLabel = t
+      ? labelFromOptions(layerOpts, layer, layer)
+      : layer;
+    const metrics = metricsMap[layer] || [];
+    const metricLabel = t
+      ? labelFromOptions(metrics, metric, metric)
+      : metric;
     const detail = item.entity_id
       ? `${layerLabel} · ${metricLabel} · ${item.entity_id}`
       : `${layerLabel} · ${metricLabel}`;
     if (label && detail) return `${label} · ${detail}`;
-    return label || detail || '（未配置）';
+    return label || detail || notConfigured;
   }
   const dataKey = String(item.data_key || '').trim();
   const contract = findDataContractOption(dataKey, dataKeyOptions);
@@ -225,7 +255,7 @@ export function previewWho(item, strategyOptions = [], dataKeyOptions = []) {
   const entityId = String(item.entity_id || '').trim();
   if (contractLabel && entityId && field) return `${contractLabel} · ${entityId}.${field}`;
   if (contractLabel && field) return `${contractLabel} · ${field}`;
-  return contractLabel || field || '（未配置）';
+  return contractLabel || field || notConfigured;
 }
 
 const CHART_LEGEND_TEXT = {
@@ -252,20 +282,35 @@ const CHART_TOOLTIP = {
   },
 };
 
-const NORMALIZE_AXIS_NAME = {
-  zscore: '标准化值 (z-score)',
-  minmax: '归一化值 (0–1)',
-  index_100: '指数基准 (=100)',
-  none: '原始值',
-};
+export function getNormalizeAxisName(normalize, t) {
+  const key = String(normalize || 'zscore').trim();
+  if (key === 'zscore') {
+    return t('ui.series_relation.constants.axis_zscore', '标准化值 (z-score)');
+  }
+  if (key === 'minmax') {
+    return t('ui.series_relation.constants.axis_minmax', '归一化值 (0–1)');
+  }
+  if (key === 'index_100') {
+    return t('ui.series_relation.constants.axis_index_100', '指数基准 (=100)');
+  }
+  if (key === 'none') {
+    return t('ui.series_relation.constants.axis_none', '原始值');
+  }
+  return t('ui.series_relation.constants.axis_default', '归一化值');
+}
 
-export function buildChartOption(chart, { normalize = 'zscore' } = {}) {
+export function buildChartOption(chart, { normalize = 'zscore', t } = {}) {
   const seriesList = Array.isArray(chart?.series) ? chart.series : [];
   if (!seriesList.length) return null;
   const dates = Array.isArray(chart?.calendar) && chart.calendar.length
     ? chart.calendar
     : (seriesList[0]?.points || []).map((p) => p.date);
-  const yName = NORMALIZE_AXIS_NAME[normalize] || '归一化值';
+  const yName = typeof t === 'function'
+    ? getNormalizeAxisName(normalize, t)
+    : (normalize === 'zscore' ? '标准化值 (z-score)'
+      : normalize === 'minmax' ? '归一化值 (0–1)'
+        : normalize === 'index_100' ? '指数基准 (=100)'
+          : normalize === 'none' ? '原始值' : '归一化值');
   return {
     tooltip: { trigger: 'axis', ...CHART_TOOLTIP },
     legend: {

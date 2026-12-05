@@ -39,19 +39,19 @@ def _goal_exit_ratio(goal: Dict[str, Any]) -> float:
         return 0.0
 
 
+def _bar_stamp(bar: Dict[str, Any]) -> str:
+    return str(bar.get("bar_time") or bar.get("date") or "").strip()
+
+
 def _ordered_kline_dates(klines: List[Dict[str, Any]]) -> List[str]:
-    dates = [
-        str(b.get("date") or "").strip()
-        for b in klines
-        if str(b.get("date") or "").strip()
-    ]
+    dates = [_bar_stamp(b) for b in klines if _bar_stamp(b)]
     return sorted(set(dates))
 
 
 def _klines_by_date(klines: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
     for bar in klines:
-        day = str(bar.get("date") or "").strip()
+        day = _bar_stamp(bar)
         if day:
             out[day] = bar
     return out
@@ -94,7 +94,14 @@ def _is_blocked_at_limit_down(
     if prev is None or prev <= 0 or not entity_id:
         return False
     try:
-        return bool(market_rules.is_at_limit_down(price, prev, entity_id))
+        as_of = _bar_stamp(bar or {})
+        if not market_rules.is_tradable(entity_id, as_of, side="exit"):
+            return True
+        return bool(
+            market_rules.is_at_limit_down(
+                price, prev, entity_id, as_of_date=as_of
+            )
+        )
     except Exception:
         return False
 
@@ -113,7 +120,7 @@ def _build_executed_goal(
     profit = HfqRoi.cash_profit(1.0, enter_price_hfq, roi)
     weighted_profit = profit * exit_ratio
     sell_hfq = float(exit_price_hfq or 0.0)
-    day = str(bar.get("date") or "").strip()
+    day = _bar_stamp(bar)
     return {
         "date": day,
         "exit_date": day,

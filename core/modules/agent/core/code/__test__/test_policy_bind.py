@@ -7,7 +7,9 @@ import pytest
 from core.modules.agent.core.code.executor.shared.prompt_common import product_identity_text
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
 from core.modules.agent.core.code.policy_bind import policy_sections_scope
-from core.modules.ntq_external.ai import agent_policy as ap
+
+pytest.importorskip("userspace.modules.ntq_external")
+from userspace.modules.ntq_external.ai import agent_policy as ap
 
 pytestmark = pytest.mark.force_run
 

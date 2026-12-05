@@ -3,7 +3,7 @@
 实体池复用 global 哨兵 ``GLOBAL_ENTITY_ID``；钩子复用 ``calculate_tag``。
 """
 
-from core.modules.tag.core.engines.global_based.constants import GLOBAL_ENTITY_ID
+from core.modules.tag.constants.global_entity import GLOBAL_ENTITY_ID
 from core.modules.tag.core.engines.non_time_series.data_loader import (
     TagNonTimeSeriesDataLoader,
 )

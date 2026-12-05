@@ -20,7 +20,7 @@ summary: 策略 settings.py 各块字段，以及 goal 止盈止损怎么写。
 settings = {
     "is_enabled": True,  # bool, 策略是否启用
     "meta": {...},  # 策略元信息
-    "market_profile": "china_a_stock",  # str, 市场画像
+    "market_id": "china_a_stock",  # str, 可选；缺省用系统设置 default_market_id
     "core": {...},  # 策略私有参数（自由定义）
     "data": {...},  # 数据声明
     "simulation": {...},  # 回测执行配置
@@ -28,11 +28,10 @@ settings = {
     "sampling": {...},  # 股票池采样
     "portfolio": {...},  # 资金管理
     "scanner": {...},  # 扫描配置
-    "fees": {...},  # 手续费
 }
 ```
 
-必须字段：`meta.key`（应与策略目录名一致）。加载时会对缺块补默认，所以省略某些块也能跑；新建策略请用模板写全 `data` / `goal` / `simulation` / `portfolio` / `fees`，不要只留 `meta`。settings **不和** `data.json` 合并。
+必须字段：`meta.key`（应与策略目录名一致）。加载时会对缺块补默认，所以省略某些块也能跑；新建策略请用模板写全 `data` / `goal` / `simulation` / `portfolio`，不要只留 `meta`。settings **不和** `data.json` 合并。费率不在策略 settings：见 market_rules `costs.fee_components`。
 
 ## meta
 
@@ -314,16 +313,10 @@ rsi14 = today.get("rsi14") if today else None  # 单列：{name}{length}；或�
 
 后续处理不在策略 settings：改 `userspace/extensions/post_process/post_processors/<key>/post_processor.json` 的 `is_enabled`。
 
-## fees
+## fees（已迁出）
 
-```python
-"fees": {
-    "commission_rate": 0.0003,     # float, 佣金费率（万三）
-    "min_commission": 5.0,         # float, 最低佣金（元）
-    "stamp_duty_rate": 0.001,      # float, 印花税（千一，卖出收）
-    "transfer_fee_rate": 0.00001,  # float, 过户费（万零点一）
-}
-```
+手续费 / 印花税等不在策略 `settings.py`。唯一来源是当前挂载市场的
+`market_rules` → `costs.fee_components`（系统「设置 → 数据范围」选默认市场规则后可只读查看）。
 
 ## 动态 settings
 

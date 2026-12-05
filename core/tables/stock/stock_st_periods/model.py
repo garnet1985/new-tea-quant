@@ -1,7 +1,7 @@
 """
 sys_data_stock_st_periods 表 Model
 """
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Sequence
 
 from core.infra.db.contracts import DbBaseModel
 

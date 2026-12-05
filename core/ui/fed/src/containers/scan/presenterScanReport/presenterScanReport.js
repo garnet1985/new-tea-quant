@@ -131,8 +131,19 @@ export function mapOpportunityRow(opp, idx, byStock = {}) {
   };
 }
 
+function applyT(t, key, fallback, vars) {
+  if (typeof t === 'function') return t(key, fallback, vars);
+  let text = String(fallback || '');
+  if (vars && typeof vars === 'object') {
+    Object.keys(vars).forEach((name) => {
+      text = text.split(`{${name}}`).join(String(vars[name]));
+    });
+  }
+  return text;
+}
+
 /** 回测整体结果文案（含区间） */
-export function formatSessionSummaryLine(sessionSummary) {
+export function formatSessionSummaryLine(sessionSummary, t) {
   if (!sessionSummary || typeof sessionSummary !== 'object') return '';
   const total = sessionSummary.total_investments ?? sessionSummary.totalInvestments;
   const winRate = sessionSummary.win_rate ?? sessionSummary.winRate;
@@ -144,11 +155,19 @@ export function formatSessionSummaryLine(sessionSummary) {
   const end = formatScanDateLabel(period.end_date || period.endDate || '');
   const range = (start !== '—' && end !== '—') ? `${start} ~ ${end}` : '';
   const parts = [
-    `胜率 ${formatPct(winRate, { assumeFraction: !winLooksPercent })}`,
-    `次数 ${total == null ? '—' : String(total)}`,
-    `平均收益 ${formatPct(avgRoi, { assumeFraction: true })}`,
+    applyT(t, 'ui.scan.summary.win_rate', '胜率 {value}', {
+      value: formatPct(winRate, { assumeFraction: !winLooksPercent }),
+    }),
+    applyT(t, 'ui.scan.summary.count', '次数 {value}', {
+      value: total == null ? '—' : String(total),
+    }),
+    applyT(t, 'ui.scan.summary.avg_return', '平均收益 {value}', {
+      value: formatPct(avgRoi, { assumeFraction: true }),
+    }),
   ];
-  if (range) parts.push(`区间 ${range}`);
+  if (range) {
+    parts.push(applyT(t, 'ui.scan.summary.range', '区间 {value}', { value: range }));
+  }
   return parts.join(' · ');
 }
 
@@ -162,13 +181,17 @@ export function OpportunityDetailMeta({
   opportunityCount = null,
   presenterLine = '',
   presenterError = '',
+  t,
 }) {
   const versionLabel = String(strategyVersion || '').trim();
+  const tr = (key, fallback, vars) => applyT(t, key, fallback, vars);
   return (
     <div className="scan-detail__meta">
       <div className="scan-detail__meta-strip">
         <div className="scan-detail__meta-cell">
-          <div className="scan-detail__meta-label">策略</div>
+          <div className="scan-detail__meta-label">
+            {tr('ui.scan.detail.meta.strategy', '策略')}
+          </div>
           <div className="scan-detail__meta-value">
             {strategyName || '—'}
             {versionLabel ? (
@@ -177,13 +200,17 @@ export function OpportunityDetailMeta({
           </div>
         </div>
         <div className="scan-detail__meta-cell">
-          <div className="scan-detail__meta-label">扫描日期</div>
+          <div className="scan-detail__meta-label">
+            {tr('ui.scan.detail.meta.scan_date', '扫描日期')}
+          </div>
           <div className="scan-detail__meta-value scan-detail__meta-value--accent">
             {formatScanDateLabel(scanDate)}
           </div>
         </div>
         <div className="scan-detail__meta-cell">
-          <div className="scan-detail__meta-label">总机会数</div>
+          <div className="scan-detail__meta-label">
+            {tr('ui.scan.detail.meta.count', '总机会数')}
+          </div>
           <div className="scan-detail__meta-value scan-detail__meta-value--strong">
             {opportunityCount == null ? '—' : String(opportunityCount)}
           </div>
@@ -193,15 +220,20 @@ export function OpportunityDetailMeta({
         <div className="scan-detail__bt-block">
           {presenterError ? (
             <div className="scan-detail__bt-line scan-detail__bt-line--warn">
-              回测整体结果：{presenterError}
+              {tr('ui.scan.detail.bt_prefix', '回测整体结果：')}
+              {presenterError}
             </div>
           ) : (
             <div className="scan-detail__bt-line">
-              回测整体结果：{presenterLine}
+              {tr('ui.scan.detail.bt_prefix', '回测整体结果：')}
+              {presenterLine}
             </div>
           )}
           <div className="scan-detail__bt-note">
-            （此处与表格中的回测信息由机会后处理「会话展示」提供）
+            {tr(
+              'ui.scan.detail.bt_note',
+              '（此处与表格中的回测信息由机会后处理「会话展示」提供）',
+            )}
           </div>
         </div>
       ) : null}
@@ -222,24 +254,33 @@ function StockCell({ row }) {
   );
 }
 
-function OpportunityInfoCell({ row }) {
+function OpportunityInfoCell({ row, t }) {
+  const tr = (key, fallback, vars) => applyT(t, key, fallback, vars);
   return (
     <div className="scan-detail__opp-info">
       <div className="scan-detail__opp-primary">
         <span className="scan-detail__opp-kv">
-          <span className="scan-detail__opp-k">进入价格</span>
+          <span className="scan-detail__opp-k">
+            {tr('ui.scan.detail.kv.entry_price', '进入价格')}
+          </span>
           <span className="scan-detail__opp-v">{formatPrice(row?.trigger_price)}</span>
         </span>
         <span className="scan-detail__opp-primary-sep">｜</span>
         <span className="scan-detail__opp-kv">
-          <span className="scan-detail__opp-k">股数</span>
+          <span className="scan-detail__opp-k">
+            {tr('ui.scan.detail.kv.qty', '股数')}
+          </span>
           <span className="scan-detail__opp-v">{formatQty(row?.qty)}</span>
         </span>
       </div>
       <div className="scan-detail__opp-cost">
-        <span className="scan-detail__opp-k">总投资成本</span>
+        <span className="scan-detail__opp-k">
+          {tr('ui.scan.detail.kv.cost', '总投资成本')}
+        </span>
         <span className="scan-detail__opp-v scan-detail__opp-v--muted">
-          {formatNotional(row?.notional)} 元
+          {tr('ui.scan.detail.kv.cost_unit', '{amount} 元', {
+            amount: formatNotional(row?.notional),
+          })}
         </span>
       </div>
     </div>
@@ -267,11 +308,12 @@ function avgReturnTone(raw) {
 }
 
 /** 默认两列（对齐邮件：股票 + 机会信息） */
-export function buildOpportunityColumns({ withPresenter = false } = {}) {
+export function buildOpportunityColumns({ withPresenter = false, t } = {}) {
+  const tr = (key, fallback) => applyT(t, key, fallback);
   const cols = [
     {
       field: 'stock',
-      headerName: '股票',
+      headerName: tr('ui.scan.detail.col.stock', '股票'),
       minWidth: 148,
       flex: withPresenter ? 0.7 : 0.85,
       sortable: false,
@@ -280,19 +322,19 @@ export function buildOpportunityColumns({ withPresenter = false } = {}) {
     },
     {
       field: 'opportunity',
-      headerName: '机会信息',
+      headerName: tr('ui.scan.detail.col.opportunity', '机会信息'),
       minWidth: 200,
       flex: withPresenter ? 1 : 1.2,
       sortable: false,
       valueGetter: (params) => params?.row?.trigger_price ?? '',
-      renderCell: (params) => <OpportunityInfoCell row={params.row} />,
+      renderCell: (params) => <OpportunityInfoCell row={params.row} t={t} />,
     },
   ];
   if (withPresenter) {
     cols.push(
       {
         field: 'bt_completed',
-        headerName: '回测次数',
+        headerName: tr('ui.scan.detail.col.bt_count', '回测次数'),
         width: 88,
         minWidth: 88,
         maxWidth: 100,
@@ -307,7 +349,7 @@ export function buildOpportunityColumns({ withPresenter = false } = {}) {
       },
       {
         field: 'bt_win_rate',
-        headerName: '胜率',
+        headerName: tr('ui.scan.detail.col.win_rate', '胜率'),
         width: 88,
         minWidth: 88,
         maxWidth: 100,
@@ -320,7 +362,7 @@ export function buildOpportunityColumns({ withPresenter = false } = {}) {
       },
       {
         field: 'bt_avg_return',
-        headerName: '平均收益',
+        headerName: tr('ui.scan.detail.col.avg_return', '平均收益'),
         width: 100,
         minWidth: 100,
         maxWidth: 120,

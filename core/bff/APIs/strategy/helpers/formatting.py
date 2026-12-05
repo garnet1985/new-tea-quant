@@ -43,13 +43,24 @@ def _rolling_status(raw: Any) -> Dict[str, Any]:
     return {"done": False}
 
 
+def _json_friendly_settings(raw: Any) -> Dict[str, Any]:
+    from core.infra.locale import (
+        resolve_localized,
+    )
+
+    resolved = resolve_localized(dict(raw or {}))
+    return dict(resolved) if isinstance(resolved, dict) else {}
+
+
 def workbench_snapshot_to_message(row: Dict[str, Any]) -> Dict[str, Any]:
     """``strategy_snapshot`` row → envelope ``message`` payload for GET …/version/latest."""
     sid = int(row.get("version") or 0)
     version_id = f"v{sid}" if sid > 0 else ""
-    settings = dict(row.get("settings_snapshot") or {})
-    disk_settings = dict(row.get("disk_settings") or settings)
-    effective_settings = dict(row.get("effective_settings") or {})
+    settings = _json_friendly_settings(row.get("settings_snapshot") or {})
+    disk_settings = _json_friendly_settings(
+        row.get("disk_settings") or row.get("settings_snapshot") or {}
+    )
+    effective_settings = _json_friendly_settings(row.get("effective_settings") or {})
     result_report = dict(row.get("result_report") or {})
     return {
         "version_id": version_id,

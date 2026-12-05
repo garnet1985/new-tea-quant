@@ -1,8 +1,4 @@
-"""Analysis Facade — stats/ML primitives for attribution (no I/O).
-
-# TODO: 归因统计的产品口径还没定。战役目前只用 coerce_float。
-# 分桶、相关、回归、两次 run 对照和 xgb 先留着，不要当已完成功能。
-"""
+"""Analysis Facade — 无 I/O 的统计/ML 原语（供 strategy analyzer 等调用）。"""
 from __future__ import annotations
 
 from core.modules.analysis.core.classical.column_profile import ColumnProfiler
@@ -22,8 +18,6 @@ from core.modules.analysis.core.ml.xgb_regressor import xgb_feature_importance
 class Classical:
     """Classical statistics attribution primitives."""
 
-    ColumnProfiler = ColumnProfiler
-    summarize_column = staticmethod(ColumnProfiler.summarize)
     coerce_float = staticmethod(ColumnProfiler.coerce_float)
     quantile_buckets = staticmethod(quantile_buckets)
     spearman_correlation = staticmethod(spearman_correlation)
@@ -46,4 +40,4 @@ class Analysis:
     ML = ML
 
 
-__all__ = ["Analysis", "Classical", "ML"]
+__all__ = ["Analysis"]

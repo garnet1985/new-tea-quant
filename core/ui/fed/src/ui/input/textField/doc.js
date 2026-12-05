@@ -57,11 +57,12 @@ const doc = {
     },
   ],
   scenarios: [
-    '表单短文本、数字、密码。',
+    '表单短文本、密码。',
     '直角：radius="none"。需玻璃时 surface="glass"。',
   ],
   antiPatterns: [
     '多行请用 TextArea。',
+    '数字请用 NumberField（不要靠 type="number" 凑合）。',
     '禁止传入像素 height。',
   ],
 };

@@ -1,91 +1,10 @@
-"""消费路径：infra 读出口已规范为 float，业务层不再处理 Decimal。"""
+"""Model 侧：join / save 路径按 float 消费，不处理 Decimal。"""
 import pytest
 
-from core.modules.data_manager.core.data_services.stock.sub_services.kline_service import (
-    KlineService,
-)
 from core.tables.stock.adj_factor_events.model import DataAdjFactorEventModel
 
 
 class TestFloatConsumePath:
-    def test_global_offset_on_latest_event_day(self):
-        events = [
-            {
-                "id": "000001.SZ",
-                "event_date": "20250105",
-                "factor": 2.0,
-                "qfq_anchor": 5.0,
-                "raw_anchor": 10.0,
-            }
-        ]
-        ctx = KlineService._resolve_global_qfq_context(events, factor_latest=2.0)
-        qfq = KlineService._qfq_price_global_offset(
-            10.0,
-            factor_eff=2.0,
-            factor_latest=2.0,
-            global_offset=ctx["global_offset"],
-        )
-        assert qfq == pytest.approx(5.0, abs=1e-6)
-
-    def test_global_offset_ignores_segment_qfq_diff(self):
-        kline = {
-            "id": "000001.SZ",
-            "open": 10.0,
-            "close": 10.0,
-            "high": 10.5,
-            "low": 9.5,
-            "pre_close": 9.8,
-        }
-        events = [
-            {
-                "id": "000001.SZ",
-                "event_date": "20250105",
-                "factor": 2.0,
-                "qfq_anchor": 5.0,
-                "raw_anchor": 10.0,
-                "qfq_diff": 99.0,
-            }
-        ]
-        ctx = KlineService._resolve_global_qfq_context(events, factor_latest=2.0)
-        info = {"event": events[0], "qfq_diff": 99.0}
-        KlineService._apply_qfq_from_event_info(
-            KlineService,
-            kline,
-            info,
-            factor_latest=2.0,
-            global_qfq_context=ctx,
-        )
-        assert kline["close"] == pytest.approx(5.0)
-
-    def test_apply_qfq_diff_fallback_only_without_anchors(self):
-        kline = {
-            "id": "000001.SZ",
-            "close": 10.0,
-            "open": 10.0,
-            "high": 10.0,
-            "low": 10.0,
-            "pre_close": 10.0,
-        }
-        info = {
-            "event": {
-                "id": "000001.SZ",
-                "event_date": "20250105",
-                "factor": 2.0,
-                "qfq_anchor": None,
-                "raw_anchor": None,
-                "qfq_diff": 1.5,
-            },
-            "qfq_diff": 1.5,
-        }
-        KlineService._apply_qfq_from_event_info(
-            KlineService,
-            kline,
-            info,
-            factor_latest=2.0,
-            global_qfq_context={"use_global_offset": False, "global_offset": 0.0},
-        )
-        assert kline["close"] == pytest.approx(11.5)
-
     def test_join_rows_with_float_adj_columns(self):
         model = DataAdjFactorEventModel(db=None)
         rows = [

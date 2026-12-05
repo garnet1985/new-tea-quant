@@ -1,8 +1,8 @@
 # Data Source — 设计与决策
 
-**模块：** `modules.data_source` · **版本：** `0.4.0`
+**模块：** `modules.data_source` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录本模块的设计目标、方案思路与拍板决策。API 以根目录 [API.md](../API.md) 为准。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -15,7 +15,8 @@
 
 ## 方案与思路
 
-- **配置驱动**：`DATA_SOURCES` 声明各数据源（`userspace/data_source/mapping.py`）；handler config 经约定路径或 `handlers/` 树内按 key 查找；Provider 扫描 `userspace.data_source.providers` 下 `BaseProvider` 子类（见 DEC-04）。
+- **配置驱动**：`DATA_SOURCES` 声明各数据源（`userspace/extensions/data_source/mapping.py`）；handler config 经约定路径或 `handlers/` 树内按 key 查找；Provider 扫描 `userspace.extensions.data_source.providers` 下 `BaseProvider` 子类（见 DEC-04）。
+- **双包**：本机默认 **官网续传**（ntq + `*Hooks`）；中转站 **crawl** 包在 Drupal `ntq_data/crawl_handlers.zip`（见 DEC-08）。同一 `data_source` key、两套运行时语义，靠部署的 mapping 区分。
 - **Schema 与表绑定**：不维护独立 schema 文件——`CONFIG.table` → `DataManager.get_table` → `load_schema()`，Handler 输出与 schema 对齐（见 DEC-01）。
 - **执行与 `is_dry_run`**：`is_dry_run` 为真时跳过写库，仍可抓取与标准化。
 - 其余选型——单一入口 `execute` / `renew`、数据源间串行 + 拓扑序、TQDM 在 import 时禁用、日期范围无独立 RenewManager、样本股票宇宙归属——见下文 DEC-02 ~ DEC-07。
@@ -61,6 +62,14 @@
 ## DEC-07：决策 7：样本股票宇宙不在本模块
 
 **决策：** 系统内保留哪些股票由 `DataManager.sample_universe` 决定。本模块只在抓取切片与写库过滤时消费，不持有名单文件或 Facade API。
+
+---
+
+## DEC-08：决策 8：官网续传与中转站 crawl 分 SSOT
+
+**决策：** Desktop / 用户机默认 userspace 走官网 `ntq` 续传；中转站 Tushare/AKShare crawl handlers 只以 Drupal `ntq_data/crawl_handlers.zip` 为部署包（覆盖 mapping + handlers，不改 providers）。两套不是「部署滞后」关系，勿在开发机无意覆盖。
+
+**影响：** 改 crawl 逻辑须改 zip（或未来可编辑源树后打 zip）；改续传逻辑只动 Desktop `userspace/extensions/data_source`。
 
 ---
 

@@ -1,8 +1,8 @@
 # 模块文档规范
 
-**版本：** 1.7.0  
-**最后更新：** 2026-11-19  
-**适用范围：** `core/modules/*`、`core/infra/*`（及其他按 core 模块标准收口的主模块）的**文档**
+**版本：** 1.7.1  
+**最后更新：** 2026-12-04  
+**适用范围：** `core/modules/*`、`core/infra/*`（及其他按 core 模块标准收口的主模块）的**文档**；`userspace/modules/*`（custom）文档文首 / `API.md` 约定相同（版本跟模块自身 semver）
 
 > **文档 SSOT：** 模块文档的格式、清单、位置与维护规则以**本文**为准。  
 > **模块规则（代码 / 测试结构 / 版本 / Facade 等）：** [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md)  
@@ -115,13 +115,14 @@
 
 | 位置 | 字段 | 例 |
 |------|------|----|
-| `module_info.yaml` | `version` / `changelog[0].version` | `0.4.0` |
-| `module_info.yaml` | `compatible_core_versions` | `>=0.4.5` |
+| `module_info.yaml` | `version`；（若有活跃条目）changelog 条目 version | `0.4.0`；无改动可为 `changelog: []` |
+| `module_info.yaml` | `min_core_version`（原 `compatible_core_versions`） | `0.4.5`（单一版本号，无 `>=`） |
+| `module_info.yaml` | `package` / `group` / `license` | 见 CORE 指标 4 |
 | `module_info.yaml` | `name` | `modules.strategy` / `modules.cli` / `ui` / `bff` / `tables` |
-| `module_info.yaml`（可选） | `site_title` / `site_display_title` | 站点文档 Title / Display title；见 CORE 指标 4 |
+| `module_info.yaml`（可选） | `display_title` | 站点/文档展示标题；见 CORE 指标 4 |
 | Markdown 文首第 1 行 | `**模块：**` · `**版本：**` | `**模块：** `modules.cli` · **版本：** `0.4.5`` |
-| Markdown 文首第 2 行 | `**最低支持核心版本：**` | `**最低支持核心版本：** `>=0.5.0`` |
-| `glossary.yaml` 头注释 | `# Version:` / `# Compatible-Core:` | `# Version: 0.4.0` / `# Compatible-Core: >=0.5.0` |
+| Markdown 文首第 2 行 | `**最低支持核心版本：**` | `**最低支持核心版本：** `0.5.0`` |
+| `glossary.yaml` 头注释 | `# Version:` / `# Compatible-Core:` | `# Version: 0.4.0` / `# Compatible-Core: 0.5.0` |
 
 禁止用 `**覆盖版本：**`、`**当前基线版本：**`、`**最低核心版本：**` 表示模块 / 核心兼容版本。
 
@@ -130,7 +131,7 @@
 ```markdown
 **模块：** `<module_info.name>` · **版本：** `<module_info.version>`
 
-**最低支持核心版本：** `<module_info.compatible_core_versions>`
+**最低支持核心版本：** `<module_info.min_core_version>`
 ```
 
 **须带标准文首的文件（存在则检查；范围与 `devcli.py p` 一致）：** `API.md`、`glossary.yaml`、`QUICKSTART.md`、`docs/ARCHITECTURE.md`、`docs/CONCEPTS.md`、`__performance__/README.md`、`__performance__/CASES.md`、模块内全部 `**/TEST_CASES.md`。`README.md` 与 `docs/` 根下其它 md（如 `USER_GUIDE` / `DECISIONS`）若文首已写版本字段，也必须是完整两行头且等于 SSOT。`docs/notes/` 不检查。

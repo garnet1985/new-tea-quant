@@ -1,0 +1,4 @@
+{
+  "tables.module_description": "数据表定义：统一 schema.py 发现与注册，按领域（stock/industry/macro/calendar/index/tag/system）组织。",
+  "tables.module_title": "数据表定义"
+}

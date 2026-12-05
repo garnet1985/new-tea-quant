@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 from core.infra.project_context import ProjectContext
 from core.infra.utils import Utils
 from core.modules.strategy.core.enums import SimulateKind
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     ENTITIES_SUBDIR,
     ENTITY_IDS_FILE,
     ENTITY_LIST_FILE,
@@ -137,7 +137,7 @@ class ArtifactRuntime:
 
     strategy_key: str = ""
     strategy_path: str = ""
-    market_profile: str = ""
+    market_id: str = ""
     settings_snapshot: _SettingsView = field(default_factory=_SettingsView)
 
 
@@ -352,7 +352,7 @@ class ArtifactStore:
         end_date: str = "",
         strategy_key: str = "",
         strategy_path: str = "",
-        market_profile: str = "",
+        market_id: str = "",
         effective_settings: Optional[Dict[str, Any]] = None,
     ) -> "ArtifactStore":
         """测试用：不读盘，填 identity。"""
@@ -364,7 +364,7 @@ class ArtifactStore:
         store.runtime = ArtifactRuntime(
             strategy_key=key,
             strategy_path=str(strategy_path or key).strip(),
-            market_profile=str(market_profile or "").strip(),
+            market_id=str(market_id or "").strip(),
             settings_snapshot=_SettingsView(
                 effective_settings=dict(effective_settings or {}),
             ),
@@ -524,9 +524,11 @@ class ArtifactStore:
             shutil.rmtree(group_dir)
         registry.pop(group_id, None)
         meta["registry"] = registry
+        from core.infra.locale import resolve_localized
+
         meta_path.parent.mkdir(parents=True, exist_ok=True)
         meta_path.write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False),
+            json.dumps(resolve_localized(meta), indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
         logger.info("pruned attribution group=%s env=%s", group_id, fp[:8])
@@ -742,7 +744,7 @@ class ArtifactStore:
         self.runtime = ArtifactRuntime(
             strategy_key=key,
             strategy_path=str(raw.get("strategy_path") or key).strip(),
-            market_profile=str(raw.get("market_profile") or "").strip(),
+            market_id=str(raw.get("market_id") or "").strip(),
             settings_snapshot=_SettingsView(
                 effective_settings=effective,
             ),

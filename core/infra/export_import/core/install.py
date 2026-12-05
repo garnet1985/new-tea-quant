@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import List, Optional, Union
 
 from ..contracts import (
-    BundleManifest,
     ConflictPolicy,
     InstallResult,
     ManifestEntry,

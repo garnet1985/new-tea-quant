@@ -47,6 +47,11 @@ class TestSetupApi(unittest.TestCase):
             "cli_install_scope",
             "install_cli",
             "ensure_cli_install",
+            "bind_install_progress_dir",
+            "read_import_progress",
+            "set_package_fetcher",
+            "set_data_session_provider",
+            "import_data_pack",
             "install_ui",
             "check_ui_prerequisites",
             "launch_ui",
@@ -56,20 +61,43 @@ class TestSetupApi(unittest.TestCase):
             "pipeline_ready",
             "mark_cli_ready",
             "mark",
+            "session_state_path",
+            "new_session_state",
+            "load_session_state",
+            "save_session_state",
+            "wants_skip_input",
+            "failure_message",
+            "write_database_install_config",
+            "build_import_plan",
+            "describe_data_packages",
+            "open_install",
+            "begin_install_step",
+            "finish_install_step",
+            "pause_install_step",
+            "close_install",
+            "fail_install",
         ):
             self.assertTrue(callable(getattr(Setup.runtime, name)))
 
     def test_artifacts_meta_trace(self):
         self.assertTrue(callable(Setup.artifacts.package_userspace))
         self.assertTrue(callable(Setup.artifacts.export_demo_data))
+        self.assertTrue(callable(Setup.artifacts.clear_static_data_packages))
+        self.assertTrue(callable(Setup.artifacts.load_stock_universe))
+        self.assertTrue(callable(Setup.artifacts.sample_stratified_stock_pool))
+        self.assertTrue(callable(Setup.artifacts.log_sampling_report))
         self.assertTrue(callable(Setup.meta.load_step_meta))
         self.assertTrue(callable(Setup.trace.install_complete))
         self.assertTrue(callable(Setup.trace.install_step_failed))
         self.assertTrue(callable(Setup.trace.app_start))
+        self.assertTrue(callable(Setup.trace.ensure_install_id))
         self.assertTrue(callable(Setup.license.is_accepted))
         self.assertTrue(callable(Setup.license.ensure_accepted))
         self.assertTrue(callable(Setup.license.entry_path))
         self.assertTrue(callable(Setup.license.apply_trace_consent))
+        self.assertTrue(callable(Setup.license.status_payload))
+        self.assertTrue(callable(Setup.license.accept))
+        self.assertTrue(callable(Setup.license.exit_process_soon))
 
     def test_types(self):
         self.assertIs(Setup.types.InstallProfileName, InstallProfileName)

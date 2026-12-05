@@ -10,11 +10,8 @@ import hashlib
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
-from core.modules.strategy.core.engines.shared.services.strategy_settings import (
-    StrategySettings,
-)
+from core.modules.strategy.contracts import StrategySettings
 
 
 class SettingsFileConflict(Exception):
@@ -48,7 +45,15 @@ class SettingsOccupancy:
     def load_disk_settings(cls, path: Path) -> Dict[str, Any]:
         if not path.is_file():
             return {}
-        loaded = Discovery.file.load_python_config(path, var_name="settings")
+        from core.modules.strategy.core.services.package.settings_loader import (
+            load_settings_dict_from_folder,
+        )
+
+        try:
+            loaded = load_settings_dict_from_folder(path.parent)
+        except Exception:
+            return {}
+        # 保留 loc 标记供指纹 / 写回；出站 JSON 前再 resolve（见 formatting）
         return dict(loaded) if isinstance(loaded, dict) else {}
 
     @classmethod
@@ -132,8 +137,20 @@ class SettingsOccupancy:
         return str(payload.get("settings_rev") or "")
 
     @staticmethod
-    def conflict_extra(occupancy: Dict[str, Any]) -> Dict[str, Any]:
+    def for_client(occupancy: Dict[str, Any]) -> Dict[str, Any]:
+        """出站：``disk_settings`` 中的 ``loc`` 收成当前语言字符串（JSON 友好）。"""
+        from core.infra.locale import (
+            resolve_localized,
+        )
+
         occ = dict(occupancy or {})
+        disk = resolve_localized(occ.get("disk_settings") or {})
+        occ["disk_settings"] = dict(disk) if isinstance(disk, dict) else {}
+        return occ
+
+    @classmethod
+    def conflict_extra(cls, occupancy: Dict[str, Any]) -> Dict[str, Any]:
+        occ = cls.for_client(occupancy)
         return {
             "settings_rev": str(occ.get("settings_rev") or ""),
             "disk_settings": dict(occ.get("disk_settings") or {}),

@@ -1,17 +1,17 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ChartPanel, MetricCard, MetricGrid } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import '../reportBlock.scss';
 import {
-  ENUM_CHART_TIPS,
-  ENUM_METRIC_TIPS,
-  ENUM_SECTION_TIPS,
-  REPORT_STOCK_GRID_TIPS,
+  buildEnumChartTips,
+  buildEnumMetricTips,
+  buildEnumSectionTips,
+  buildReportStockGridTips,
 } from '../reportMetricTips';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import ReportStockGridSection from '../reportStockGridSection';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
-import { STOCK_NAME_COLUMN, stockCodeColumn } from '../lib/reportStockColumns';
+import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
 import {
   REPORT_CHART_AXIS_LABEL,
   REPORT_CHART_AXIS_LINE,
@@ -21,8 +21,9 @@ import {
   REPORT_CHART_TOOLTIP,
   reportChartSignedBarData,
 } from '../lib/reportChartsTheme';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
-function buildStockDistributionOption(metrics) {
+function buildStockDistributionOption(metrics, t) {
   const xData = Array.isArray(metrics?.opportunityCountLabels) ? metrics.opportunityCountLabels : [];
   const countData = Array.isArray(metrics?.opportunityCountStockCounts)
     ? metrics.opportunityCountStockCounts
@@ -61,7 +62,11 @@ function buildStockDistributionOption(metrics) {
             const idx = Number(params?.dataIndex ?? -1);
             const count = idx >= 0 ? Number(countData[idx] ?? 0) : 0;
             const ratio = Number(params?.value ?? params?.data?.value ?? params?.data ?? 0);
-            return `${count}（${ratio}%）`;
+            return t(
+              'ui.strategy.report.enum.chart_bar_label',
+              '{count}（{ratio}%）',
+              { count, ratio },
+            );
           },
         },
       },
@@ -76,7 +81,11 @@ function buildStockDistributionOption(metrics) {
         const idx = Number(point?.dataIndex ?? -1);
         const count = idx >= 0 ? Number(countData[idx] ?? 0) : 0;
         const ratio = Number(point?.value ?? point?.data?.value ?? point?.data ?? 0);
-        return `${point.axisValue} 次机会<br/>股票数：${count}（${ratio}%）`;
+        return t(
+          'ui.strategy.report.enum.chart_tooltip',
+          '{axis} 次机会<br/>股票数：{count}（{ratio}%）',
+          { axis: point.axisValue, count, ratio },
+        );
       },
     },
   };
@@ -85,7 +94,7 @@ function buildStockDistributionOption(metrics) {
 function OpportunityEnumrateReport({
   metrics,
   stockRows,
-  title = '机会盘点报告',
+  title,
   showStockGrid = true,
   stockGridOverlay = null,
   enumRefStockTotal,
@@ -94,6 +103,14 @@ function OpportunityEnumrateReport({
   onStockSelect,
   stockLinkEnabled = false,
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const resolvedTitle = title != null && title !== ''
+    ? title
+    : t('ui.strategy.report.enum.title', '机会盘点报告');
+  const gridTips = useMemo(() => buildReportStockGridTips(t), [t]);
+  const sectionTips = useMemo(() => buildEnumSectionTips(t), [t]);
+  const metricTips = useMemo(() => buildEnumMetricTips(t), [t]);
+  const chartTips = useMemo(() => buildEnumChartTips(t), [t]);
   const { stockSearch, setStockSearch, filteredRows } = useReportStockSearch(stockRows);
 
   const avail = metrics?._availability ?? {
@@ -104,34 +121,48 @@ function OpportunityEnumrateReport({
     tradability: false,
   };
 
-  const stockColumns = [
-    stockCodeColumn({ onStockSelect, stockLinkEnabled }),
-    STOCK_NAME_COLUMN,
+  const stockColumns = useMemo(() => [
+    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockNameColumn(t),
     {
       field: 'opportunities',
-      headerName: '机会数',
+      headerName: t('ui.strategy.report.enum.col_ops', '机会数'),
       width: 110,
-      valueFormatter: (params) => `${params.value} 个`,
+      valueFormatter: (params) => t(
+        'ui.strategy.report.fmt.count_unit',
+        '{n} 个',
+        { n: params.value },
+      ),
     },
     {
       field: 'completionRate',
-      headerName: '完整度',
+      headerName: t('ui.strategy.report.enum.col_completeness', '完整度'),
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
     {
       field: 'triggerSpanDays',
-      headerName: '平均机会间隔',
+      headerName: t('ui.strategy.report.enum.col_gap', '平均机会间隔'),
       width: 130,
-      valueFormatter: (params) => `${params.value} 天`,
+      valueFormatter: (params) => t(
+        'ui.strategy.report.fmt.days',
+        '{n} 天',
+        { n: params.value },
+      ),
     },
-  ];
+  ], [onStockSelect, stockLinkEnabled, t]);
+
   const stockGridTip = [
-    REPORT_STOCK_GRID_TIPS.enum,
+    gridTips.enum,
     typeof enumRefStockTotal === 'number' && enumRefStockTotal > 0
-      ? `当前共 ${enumRefStockTotal} 只股票。`
+      ? t('ui.strategy.report.stock_total', '当前共 {n} 只股票。', { n: enumRefStockTotal })
       : '',
   ].filter(Boolean).join(' ');
+
+  const distributionOption = useMemo(
+    () => (avail.distribution ? buildStockDistributionOption(metrics, t) : null),
+    [avail.distribution, metrics, t],
+  );
 
   if (!metrics || typeof metrics !== 'object') {
     return <ReportUnavailableHint />;
@@ -140,7 +171,7 @@ function OpportunityEnumrateReport({
   return (
     <div className="ntq-report-step-stack">
       {!hideTitle ? (
-        <h3 className="ntq-report-step-stack__title">{title}</h3>
+        <h3 className="ntq-report-step-stack__title">{resolvedTitle}</h3>
       ) : null}
 
       {showStockGrid ? (
@@ -148,7 +179,7 @@ function OpportunityEnumrateReport({
           loading={stockGridLoading}
           overlay={stockGridOverlay}
           filteredRows={filteredRows}
-          title="逐股样本"
+          title={t('ui.strategy.report.stock_sample', '逐股样本')}
           tip={stockGridTip}
           searchValue={stockSearch}
           onSearchChange={setStockSearch}
@@ -159,19 +190,26 @@ function OpportunityEnumrateReport({
       ) : null}
 
       <ReportBlock
-        title="机会总体统计"
-        tip={ENUM_SECTION_TIPS.overview}
+        title={t('ui.strategy.report.enum.sec_overview', '机会总体统计')}
+        tip={sectionTips.overview}
       >
         {avail.overview ? (
           <MetricGrid>
             <MetricCard
-              title="机会总数"
-              titleTip={ENUM_METRIC_TIPS.totalOpportunities}
-              value={`${metrics.totalOpportunities.toLocaleString()}（共 ${metrics.totalStocks.toLocaleString()} 只股票）`}
+              title={t('ui.strategy.report.enum.total_ops', '机会总数')}
+              titleTip={metricTips.totalOpportunities}
+              value={t(
+                'ui.strategy.report.enum.total_ops_val',
+                '{ops}（共 {stocks} 只股票）',
+                {
+                  ops: metrics.totalOpportunities.toLocaleString(),
+                  stocks: metrics.totalStocks.toLocaleString(),
+                },
+              )}
             />
             <MetricCard
-              title="机会完整度"
-              titleTip={ENUM_METRIC_TIPS.completeness}
+              title={t('ui.strategy.report.enum.completeness', '机会完整度')}
+              titleTip={metricTips.completeness}
               value={`${metrics.completedCount.toLocaleString()} / ${metrics.totalOpportunities.toLocaleString()} (${metrics.completedRatio}%)`}
             />
           </MetricGrid>
@@ -179,27 +217,27 @@ function OpportunityEnumrateReport({
       </ReportBlock>
 
       <ReportBlock
-        title="股票机会统计"
-        tip={ENUM_SECTION_TIPS.stockStats}
+        title={t('ui.strategy.report.enum.sec_stock_stats', '股票机会统计')}
+        tip={sectionTips.stockStats}
       >
         {avail.stockStats ? (
           <MetricGrid>
             <MetricCard
-              title="触发机会的股票占比"
-              titleTip={ENUM_METRIC_TIPS.triggerStocksRatio}
+              title={t('ui.strategy.report.enum.trigger_ratio', '触发机会的股票占比')}
+              titleTip={metricTips.triggerStocksRatio}
               value={`${metrics.triggerStocks} / ${metrics.totalStocks} (${metrics.triggerRatio}%)`}
             />
             <MetricCard
-              title="平均每股产生机会数"
-              titleTip={ENUM_METRIC_TIPS.avgPerStock}
+              title={t('ui.strategy.report.enum.avg_per_stock', '平均每股产生机会数')}
+              titleTip={metricTips.avgPerStock}
               value={Number(metrics.avgPerStock).toFixed(2)}
             />
           </MetricGrid>
         ) : <ReportUnavailableHint />}
         <ChartPanel
-          title="每股机会数分布"
-          tip={ENUM_CHART_TIPS.opportunityDistribution}
-          option={avail.distribution ? buildStockDistributionOption(metrics) : null}
+          title={t('ui.strategy.report.enum.chart_dist', '每股机会数分布')}
+          tip={chartTips.opportunityDistribution}
+          option={distributionOption}
           height={170}
           fallback={<ReportUnavailableHint />}
           spaced={Boolean(avail.stockStats)}
@@ -207,53 +245,63 @@ function OpportunityEnumrateReport({
       </ReportBlock>
 
       <ReportBlock
-        title="涨跌停可成交性"
-        tip={ENUM_SECTION_TIPS.tradability}
+        title={t('ui.strategy.report.enum.sec_tradability', '涨跌停可成交性')}
+        tip={sectionTips.tradability}
       >
         {avail.tradability ? (
           <MetricGrid>
             <MetricCard
-              title="涨停无法买入"
-              titleTip={ENUM_METRIC_TIPS.limitUpBuy}
+              title={t('ui.strategy.report.enum.limit_up_buy', '涨停无法买入')}
+              titleTip={metricTips.limitUpBuy}
               value={`${metrics.buyAtLimitUpCount.toLocaleString()} / ${metrics.buyTradabilitySampleCount.toLocaleString()}`}
-              hint={`占比 ${metrics.limitUpBuyRatio}%`}
+              hint={t(
+                'ui.strategy.report.fmt.ratio_pct',
+                '占比 {n}%',
+                { n: metrics.limitUpBuyRatio },
+              )}
             />
             <MetricCard
-              title="跌停无法卖出"
-              titleTip={ENUM_METRIC_TIPS.limitDownSell}
+              title={t('ui.strategy.report.enum.limit_down_sell', '跌停无法卖出')}
+              titleTip={metricTips.limitDownSell}
               value={`${metrics.sellAtLimitDownCount.toLocaleString()} / ${metrics.sellTradabilitySampleCount.toLocaleString()}`}
-              hint={`占比 ${metrics.limitDownSellRatio}%`}
+              hint={t(
+                'ui.strategy.report.fmt.ratio_pct',
+                '占比 {n}%',
+                { n: metrics.limitDownSellRatio },
+              )}
             />
           </MetricGrid>
         ) : <ReportUnavailableHint />}
       </ReportBlock>
 
       <ReportBlock
-        title="机会出现"
-        tip={ENUM_SECTION_TIPS.timing}
+        title={t('ui.strategy.report.enum.sec_timing', '机会出现')}
+        tip={sectionTips.timing}
       >
         {avail.timing ? (
           <div className="ntq-report-step-stack__group">
             <MetricGrid>
               <MetricCard
-                title="平均每股机会间隔"
-                titleTip={ENUM_METRIC_TIPS.meanGap}
-                value={`${metrics.meanGap} 天`}
+                title={t('ui.strategy.report.enum.mean_gap', '平均每股机会间隔')}
+                titleTip={metricTips.meanGap}
+                value={t('ui.strategy.report.fmt.days', '{n} 天', { n: metrics.meanGap })}
               />
               <MetricCard
-                title="平均每股机会持续（天）"
-                titleTip={ENUM_METRIC_TIPS.meanDuration}
-                value={`${metrics.meanDuration} 天`}
+                title={t('ui.strategy.report.enum.mean_duration', '平均每股机会持续（天）')}
+                titleTip={metricTips.meanDuration}
+                value={t('ui.strategy.report.fmt.days', '{n} 天', { n: metrics.meanDuration })}
               />
             </MetricGrid>
             <MetricCard
-              title="机会分散度"
-              titleTip={ENUM_METRIC_TIPS.dispersion}
+              title={t('ui.strategy.report.enum.dispersion', '机会分散度')}
+              titleTip={metricTips.dispersion}
               value={Number.isFinite(Number(metrics.stdGap))
-                ? `标准差 ${metrics.stdGap} 天`
+                ? t('ui.strategy.report.enum.std_gap', '标准差 {n} 天', { n: metrics.stdGap })
                 : '—'}
               hint={[
-                Number.isFinite(Number(metrics.cv)) ? `变异系数 ${metrics.cv}` : null,
+                Number.isFinite(Number(metrics.cv))
+                  ? t('ui.strategy.report.enum.cv', '变异系数 {n}', { n: metrics.cv })
+                  : null,
                 (metrics.dispersionConclusion && String(metrics.dispersionConclusion).trim()) || null,
               ].filter(Boolean).join(' · ') || undefined}
             />

@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.price_factor.executor import PriceFactorJobExecutor
 from core.modules.strategy.core.engines.shared.enum_result_contract import EnumResult
 from core.modules.strategy.core.engines.price_factor.helpers.deferred_exit import (
@@ -50,7 +50,7 @@ def _bar(
     *,
     o: float,
     h: float,
-    l: float,
+    low: float,
     c: float,
     pre: float | None = None,
     hfq: Dict[str, float] | None = None,
@@ -59,13 +59,13 @@ def _bar(
         "date": date,
         "open": o,
         "high": h,
-        "low": l,
+        "low": low,
         "close": c,
     }
     if pre is not None:
         row["pre_close"] = pre
     if hfq is None:
-        hfq = {"open": o, "high": h, "low": l, "close": c}
+        hfq = {"open": o, "high": h, "low": low, "close": c}
         if pre is not None:
             hfq["pre_close"] = pre
     row["hfq"] = hfq
@@ -94,7 +94,7 @@ def _settings(**edge_overrides) -> StrategySettings:
 
 
 def test_retry_deferred_fills_on_next_non_limit_bar() -> None:
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
     skipped = [
         {
             "date": "20240110",
@@ -105,8 +105,8 @@ def test_retry_deferred_fills_on_next_non_limit_bar() -> None:
         }
     ]
     klines = [
-        _bar("20240110", o=9.0, h=9.0, l=9.0, c=9.0, pre=10.0),
-        _bar("20240111", o=9.5, h=9.7, l=9.4, c=9.6, pre=9.0),
+        _bar("20240110", o=9.0, h=9.0, low=9.0, c=9.0, pre=10.0),
+        _bar("20240111", o=9.5, h=9.7, low=9.4, c=9.6, pre=9.0),
     ]
     processed, pending, skips = retry_deferred_exits(
         enter_price=10.0,
@@ -147,9 +147,9 @@ def test_replay_deferred_exit_moves_sell_date() -> None:
         ),
     ]
     klines = [
-        _bar("20240110", o=9.0, h=9.0, l=9.0, c=9.0),
-        _bar("20240111", o=9.5, h=9.6, l=9.4, c=9.5),
-        _bar("20240115", o=11.0, h=11.1, l=10.9, c=11.0),
+        _bar("20240110", o=9.0, h=9.0, low=9.0, c=9.0),
+        _bar("20240111", o=9.5, h=9.6, low=9.4, c=9.5),
+        _bar("20240115", o=11.0, h=11.1, low=10.9, c=11.0),
     ]
 
     def _loader(_sid: str, *, start_date: str, end_date: str, **_kw) -> List[Dict[str, Any]]:
@@ -193,11 +193,11 @@ def test_replay_stuck_at_limit_keeps_later_episode() -> None:
     ]
     # 全程贴板：pre_close 与 close 构成跌停
     klines = [
-        _bar("20240110", o=9.0, h=9.0, l=9.0, c=9.0, pre=10.0),
-        _bar("20240111", o=8.1, h=8.1, l=8.1, c=8.1, pre=9.0),
-        _bar("20240120", o=7.29, h=7.29, l=7.29, c=7.29, pre=8.1),
+        _bar("20240110", o=9.0, h=9.0, low=9.0, c=9.0, pre=10.0),
+        _bar("20240111", o=8.1, h=8.1, low=8.1, c=8.1, pre=9.0),
+        _bar("20240120", o=7.29, h=7.29, low=7.29, c=7.29, pre=8.1),
     ]
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
 
     def _loader(_sid: str, *, start_date: str, end_date: str, **_kw) -> List[Dict[str, Any]]:
         _ = (start_date, end_date)
@@ -273,7 +273,7 @@ def test_replay_skips_buy_at_limit_up() -> None:
 
 def test_deferred_exit_roi_uses_hfq_not_qfq_split() -> None:
     """跌停顺延后的成交日若 10 送 10：qfq 腰斩，hfq 持平附近 → ROI 不能是 −50%。"""
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
     skipped = [
         {
             "date": "20240110",
@@ -285,12 +285,12 @@ def test_deferred_exit_roi_uses_hfq_not_qfq_split() -> None:
         }
     ]
     klines = [
-        _bar("20240110", o=9.0, h=9.0, l=9.0, c=9.0, pre=10.0),
+        _bar("20240110", o=9.0, h=9.0, low=9.0, c=9.0, pre=10.0),
         _bar(
             "20240111",
             o=5.0,
             h=5.1,
-            l=4.95,
+            low=4.95,
             c=5.05,
             pre=5.0,
             hfq={
@@ -358,7 +358,7 @@ def test_deferred_exit_roi_uses_hfq_not_qfq_split() -> None:
 
 
 def test_deferred_exit_missing_hfq_goal_roi_is_zero() -> None:
-    rules = MarketRulesProxy.for_market("china_a_stock")
+    rules = MarketRules.mount("china_a_stock")
     skipped = [
         {
             "date": "20240110",

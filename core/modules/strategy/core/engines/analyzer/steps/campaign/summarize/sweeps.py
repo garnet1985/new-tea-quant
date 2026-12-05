@@ -1,9 +1,8 @@
 """单因素参数扫描：每轴曲线 + 按主指标起伏的敏感度排名。"""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from ..contrasts import KnobContrasts
 from ..labels import CampaignLabels
 from . import value_ladders as ladders
 

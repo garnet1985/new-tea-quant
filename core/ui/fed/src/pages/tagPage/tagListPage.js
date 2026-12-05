@@ -17,7 +17,6 @@ import { TAG_COLORS } from 'ui/tokens';
 import { PageLayout, RainbowButton } from 'ntq-ui';
 import { showToast } from 'ui/message/toast';
 import {
-  fetchPipelineStatus,
   fetchTagList,
   fetchTagRunProgress,
   formatTagAsOfDate,
@@ -28,6 +27,7 @@ import {
   startTagRun,
 } from '../../api/tagApi';
 import {
+  formatStrategyCategoryLabel,
   groupStrategiesByCategory,
   readStrategyListCategoryQuery,
   STRATEGY_LIST_CATEGORY_PARAM,
@@ -35,8 +35,12 @@ import {
 import DescriptionText from 'ntq-ui/descriptionText';
 import UpdateStatusChip from 'ntq-ui/updateStatusChip';
 import { notifyTaskSuccess } from '../../service/feedbackPromptBus';
+import { subscribePipelineSnapshot } from '../../service/jobPipelineBus';
 import TagVisualization from '../../containers/tagVisualization';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './tagListPage.scss';
+
+const LOCALE_PREFIX = 'ui.tag.';
 
 /** 按名称稳定散列到装饰色（同名同色，刷新不跳） */
 function tagColorFromName(name) {
@@ -56,17 +60,36 @@ function clearRowProgress(rows) {
   });
 }
 
-function ComputeStatusChip({ row }) {
+function ComputeStatusChip({ row, label }) {
   return (
     <UpdateStatusChip
       status={row.compute_status}
-      label={getTagComputeStatusLabel(row)}
+      label={label || getTagComputeStatusLabel(row)}
       hint={row.compute_status_hint}
     />
   );
 }
 
+function resolveComputeStatusLabel(row, t) {
+  const status = String(row?.compute_status || '').trim();
+  if (status === 'needs_recompute') {
+    return t('ui.tag.list.status_needs_update', '需要更新');
+  }
+  if (status === 'up_to_date') {
+    return t('ui.tag.list.status_up_to_date', '已经更新');
+  }
+  return getTagComputeStatusLabel(row);
+}
+
+function resolveUpdateModeLabel(mode, t) {
+  const key = String(mode || '').trim().toLowerCase();
+  if (key === 'incremental') return t('ui.tag.list.mode_incremental', '增量');
+  if (key === 'refresh') return t('ui.tag.list.mode_refresh', '刷新');
+  return getTagUpdateModeLabel(mode);
+}
+
 function TagListPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +100,6 @@ function TagListPage() {
 
   const [pipelineBusy, setPipelineBusy] = useState(false);
   const [pipelineLabel, setPipelineLabel] = useState('');
-  const [pipelineError, setPipelineError] = useState('');
 
   const [runningTagId, setRunningTagId] = useState('');
   const [runningTagKey, setRunningTagKey] = useState('');
@@ -164,20 +186,6 @@ function TagListPage() {
     });
   }, [categoryFilteredRows, nameQuery]);
 
-  const refreshPipeline = useCallback(() => {
-    fetchPipelineStatus()
-      .then((st) => {
-        setPipelineBusy(Boolean(st.busy) && st.kind !== 'tag_run');
-        setPipelineLabel(String(st.label || st.kind || '').trim());
-        setPipelineError('');
-      })
-      .catch(() => {
-        setPipelineBusy(false);
-        setPipelineLabel('');
-        setPipelineError('无法读取数据管道状态，运行按钮可能不准确。');
-      });
-  }, []);
-
   const load = useCallback(() => {
     setLoading(true);
     setLoadError('');
@@ -187,14 +195,13 @@ function TagListPage() {
       })
       .catch((e) => {
         setRows([]);
-        setLoadError(e?.message || '加载 Tag 列表失败');
+        setLoadError(e?.message || t('ui.tag.list.load_failed', '加载 Tag 列表失败'));
       })
       .finally(() => {
         setLoading(false);
         setPageReady(true);
       });
-    refreshPipeline();
-  }, [refreshPipeline]);
+  }, [t]);
 
   const patchRunningRowProgress = useCallback((tagId, patch) => {
     setRows((prev) => prev.map((row) => {
@@ -209,6 +216,11 @@ function TagListPage() {
     load();
   }, [load]);
 
+  useEffect(() => subscribePipelineSnapshot((st) => {
+    setPipelineBusy(Boolean(st.busy) && st.kind !== 'tag_run');
+    setPipelineLabel(String(st.label || st.kind || '').trim());
+  }), []);
+
   useEffect(() => {
     setPaginationModel((m) => ({ ...m, page: 0 }));
   }, [nameQuery, categoryQuery]);
@@ -220,7 +232,7 @@ function TagListPage() {
   const columns = useMemo(() => ([
     {
       field: 'display_name',
-      headerName: '场景',
+      headerName: t('ui.tag.list.col_scene', '场景'),
       minWidth: 140,
       flex: 0.4,
       valueGetter: (params) => getTagDisplayLabel(params.row),
@@ -238,7 +250,7 @@ function TagListPage() {
                     empty=""
                   />
                 )}
-                ariaLabel={`${label} 简介`}
+                ariaLabel={t('ui.tag.list.desc_aria', '{name} 简介', { name: label })}
               />
             ) : null}
           </div>
@@ -247,7 +259,7 @@ function TagListPage() {
     },
     {
       field: 'data_key',
-      headerName: '贴标对象',
+      headerName: t('ui.tag.list.col_data_key', '贴标对象'),
       minWidth: 160,
       flex: 0.35,
       renderCell: (params) => {
@@ -261,17 +273,17 @@ function TagListPage() {
     },
     {
       field: 'is_enabled',
-      headerName: '启用状态',
+      headerName: t('ui.tag.list.col_enabled', '启用状态'),
       width: 110,
       renderCell: (params) => (params.value ? (
-        <Tag status="success" variant="solid">已启用</Tag>
+        <Tag status="success" variant="solid">{t('ui.tag.list.enabled', '已启用')}</Tag>
       ) : (
-        <Tag status="neutral" variant="outline">已禁用</Tag>
+        <Tag status="neutral" variant="outline">{t('ui.tag.list.disabled', '已禁用')}</Tag>
       )),
     },
     {
       field: 'actions',
-      headerName: '操作',
+      headerName: t('ui.tag.list.col_actions', '操作'),
       width: 72,
       sortable: false,
       filterable: false,
@@ -282,10 +294,16 @@ function TagListPage() {
         const isThisRunning = id === runningTagId;
         const disableRun = !enabled || Boolean(runningTagId);
         let title = '';
-        if (!enabled) title = '场景未启用';
-        else if (running && !isThisRunning) title = '已有标签任务在运行';
-        else if (pipelineBusy) title = pipelineLabel ? `系统忙时可加入队列：${pipelineLabel}` : '系统忙时可加入队列';
-        else title = '运行标签计算';
+        if (!enabled) title = t('ui.tag.list.run_disabled', '场景未启用');
+        else if (running && !isThisRunning) {
+          title = t('ui.tag.list.run_other_running', '已有标签任务在运行');
+        } else if (pipelineBusy) {
+          title = pipelineLabel
+            ? t('ui.tag.list.run_queue_busy_label', '系统忙时可加入队列：{label}', {
+              label: pipelineLabel,
+            })
+            : t('ui.tag.list.run_queue_busy', '系统忙时可加入队列');
+        } else title = t('ui.tag.list.run', '运行标签计算');
 
         return (
           <span
@@ -296,40 +314,57 @@ function TagListPage() {
             <RainbowButton
               icon="play"
               disabled={disableRun}
-              aria-label={pipelineBusy && !running ? '加入队列' : '运行标签计算'}
+              aria-label={
+                pipelineBusy && !running
+                  ? t('ui.tag.list.run_queue', '加入队列')
+                  : t('ui.tag.list.run', '运行标签计算')
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 setRunningTagId(id);
                 setRunningTagKey(params.row.name);
                 setRunningJobId('');
-                patchRunningRowProgress(id, { pct: 0, label: pipelineBusy ? '加入队列…' : '准备中…' });
+                patchRunningRowProgress(id, {
+                  pct: 0,
+                  label: pipelineBusy
+                    ? t('ui.tag.list.progress_queued', '加入队列…')
+                    : t('ui.tag.list.progress_preparing', '准备中…'),
+                });
                 startTagRun(params.row.name)
                   .then((res) => {
                     if (res?.queued) {
                       showToast({
                         status: 'info',
                         duration: 5000,
-                        content: res.reason || '已加入管道队列，当前任务结束后将自动执行',
+                        content: res.reason || t(
+                          'ui.tag.list.queue_toast',
+                          '已加入管道队列，当前任务结束后将自动执行',
+                        ),
                       });
                       setRunningTagId('');
                       setRunningTagKey('');
                       setRunningJobId('');
                       setRows((prev) => clearRowProgress(prev));
-                      refreshPipeline();
                       return;
                     }
                     const jobId = String(res?.job_id || '').trim();
-                    if (!jobId) throw new Error('启动失败：未返回 job_id');
+                    if (!jobId) {
+                      throw new Error(
+                        t('ui.tag.list.run_failed_no_job', '启动失败：未返回 job_id'),
+                      );
+                    }
                     setRunningTagId(id);
                     setRunningJobId(jobId);
                   })
                   .catch((err) => {
-                    showToast({ status: 'error', content: err?.message || '启动 Tag 计算失败' });
+                    showToast({
+                      status: 'error',
+                      content: err?.message || t('ui.tag.list.run_failed', '启动 Tag 计算失败'),
+                    });
                     setRunningTagId('');
                     setRunningTagKey('');
                     setRunningJobId('');
                     setRows((prev) => clearRowProgress(prev));
-                    refreshPipeline();
                   });
               }}
             />
@@ -339,7 +374,7 @@ function TagListPage() {
     },
     {
       field: 'visualize',
-      headerName: '可视化',
+      headerName: t('ui.tag.list.col_visualize', '可视化'),
       width: 88,
       sortable: false,
       filterable: false,
@@ -348,7 +383,9 @@ function TagListPage() {
       cellClassName: 'tag-list-cell--actions',
       renderCell: (params) => {
         const computed = Boolean(String(params.row.last_computed_as_of || '').trim());
-        const title = computed ? '打开标签可视化' : '尚未计算，无法可视化';
+        const title = computed
+          ? t('ui.tag.list.viz_open', '打开标签可视化')
+          : t('ui.tag.list.viz_disabled', '尚未计算，无法可视化');
         return (
           <span className="tag-list-run-btn-wrap" data-ntq-help="tag-list-visualize">
             <Button
@@ -374,11 +411,10 @@ function TagListPage() {
     },
     {
       field: 'update_mode',
-      headerName: '更新方式',
+      headerName: t('ui.tag.list.col_update_mode', '更新方式'),
       width: 110,
       renderCell: (params) => {
-        // 样式对齐数据源列表：青色 Icon + 文案（非 Tag 胶囊）
-        const label = getTagUpdateModeLabel(params.row.update_mode);
+        const label = resolveUpdateModeLabel(params.row.update_mode, t);
         const iconName = getTagUpdateModeIcon(params.row.update_mode);
         return (
           <div className="tag-list-cell-mode" data-ntq-help="tag-list-update-mode">
@@ -390,29 +426,34 @@ function TagListPage() {
     },
     {
       field: 'compute_status',
-      headerName: '数据状态',
-      width: 110,
-      valueGetter: (params) => getTagComputeStatusLabel(params.row),
+      headerName: t('ui.tag.list.col_status', '数据状态'),
+      // EN「Needs update」+ hint 图标需要比中文更宽，避免溢到「最后计算至」
+      minWidth: 168,
+      width: 168,
+      valueGetter: (params) => resolveComputeStatusLabel(params.row, t),
       renderCell: (params) => (
-        <span data-ntq-help="tag-list-status">
-          <ComputeStatusChip row={params.row} />
+        <span data-ntq-help="tag-list-status" className="tag-list-cell-status">
+          <ComputeStatusChip
+            row={params.row}
+            label={resolveComputeStatusLabel(params.row, t)}
+          />
         </span>
       ),
     },
     {
       field: 'last_computed_as_of',
-      headerName: '最后计算至',
-      width: 130,
+      headerName: t('ui.tag.list.col_last_computed', '最后计算至'),
+      width: 140,
       valueGetter: (params) => formatTagAsOfDate(params.row.last_computed_as_of),
     },
     {
       field: 'tag_definitions',
-      headerName: '可产生的标签',
+      headerName: t('ui.tag.list.col_tags', '可产生的标签'),
       minWidth: 160,
       flex: 0.55,
       sortable: false,
       valueGetter: (params) => (params.row.tag_definitions || [])
-        .map((t) => t.display_name || t.name)
+        .map((def) => def.display_name || def.name)
         .filter(Boolean)
         .join('、'),
       renderCell: (params) => {
@@ -422,9 +463,9 @@ function TagListPage() {
         }
         return (
           <div className="tag-list-cell-tags" data-ntq-help="tag-list-definitions">
-            {defs.map((t) => (
-              <Tag key={t.name} variant="solid" color={tagColorFromName(t.name)}>
-                {t.display_name || t.name}
+            {defs.map((def) => (
+              <Tag key={def.name} variant="solid" color={tagColorFromName(def.name)}>
+                {def.display_name || def.name}
               </Tag>
             ))}
           </div>
@@ -435,9 +476,9 @@ function TagListPage() {
     patchRunningRowProgress,
     pipelineBusy,
     pipelineLabel,
-    refreshPipeline,
     running,
     runningTagId,
+    t,
   ]);
 
   useEffect(() => {
@@ -453,7 +494,9 @@ function TagListPage() {
           const pct = Number(p?.progress ?? 0);
           const status = String(p?.status || '');
           const label = String(p?.label || '').trim()
-            || (status === 'completed' ? '完成' : '计算中…');
+            || (status === 'completed'
+              ? t('ui.tag.list.progress_complete', '完成')
+              : t('ui.tag.list.progress_computing', '计算中…'));
           patchRunningRowProgress(runningTagId, {
             pct: Number.isFinite(pct) ? pct : 0,
             label,
@@ -464,20 +507,20 @@ function TagListPage() {
             setRunningTagKey('');
             setRunningJobId('');
             load();
-            refreshPipeline();
             notifyTaskSuccess('tag');
             return;
           }
           if (status === 'failed') {
             showToast({
               status: 'error',
-              content: String(p?.reason || p?.label || 'Tag 计算失败'),
+              content: String(
+                p?.reason || p?.label || t('ui.tag.list.task_failed', 'Tag 计算失败'),
+              ),
             });
             setRunningTagId('');
             setRunningTagKey('');
             setRunningJobId('');
             setRows((prev) => clearRowProgress(prev));
-            refreshPipeline();
             return;
           }
 
@@ -485,7 +528,10 @@ function TagListPage() {
         })
         .catch((err) => {
           if (cancelled) return;
-          showToast({ status: 'error', content: err?.message || '轮询进度失败' });
+          showToast({
+            status: 'error',
+            content: err?.message || t('ui.tag.list.poll_failed', '轮询进度失败'),
+          });
           setRunningTagId('');
           setRunningTagKey('');
           setRunningJobId('');
@@ -498,39 +544,57 @@ function TagListPage() {
       cancelled = true;
       if (pollSlot.timeoutId) window.clearTimeout(pollSlot.timeoutId);
     };
-  }, [load, patchRunningRowProgress, refreshPipeline, running, runningJobId, runningTagId, runningTagKey]);
+  }, [load, patchRunningRowProgress, running, runningJobId, runningTagId, runningTagKey, t]);
 
   const statusTag = running
-    ? { label: '计算中…', status: 'warning', variant: 'solid' }
+    ? {
+      label: t('ui.tag.list.status_computing', '计算中…'),
+      status: 'warning',
+      variant: 'solid',
+    }
     : pipelineBusy
-      ? { label: '可排队', status: 'neutral', variant: 'outline' }
-      : { label: '就绪', status: 'neutral', variant: 'outline' };
+      ? {
+        label: t('ui.tag.list.status_queued', '可排队'),
+        status: 'neutral',
+        variant: 'outline',
+      }
+      : {
+        label: t('ui.tag.list.status_ready', '就绪'),
+        status: 'neutral',
+        variant: 'outline',
+      };
 
   return (
     <PageLayout
       className="tag-list-page"
-      breadcrumbsItems={[{ label: '高级功能', to: '/advanced/tags' }]}
-      breadcrumbsCurrent="特征标签"
-      bannerTitle="特征标签"
-      bannerDescription="为股票等对象计算特征标签，供回测分类与过滤使用。"
+      breadcrumbsItems={[{
+        label: t('ui.tag.list.breadcrumb_advanced', '高级功能'),
+        to: '/advanced/tags',
+      }]}
+      breadcrumbsCurrent={t('ui.tag.list.breadcrumb_current', '特征标签')}
+      bannerTitle={t('ui.tag.list.banner_title', '特征标签')}
+      bannerDescription={t(
+        'ui.tag.list.banner_description',
+        '为股票等对象计算特征标签，供回测分类与过滤使用。',
+      )}
       bannerRightSlot={(
         <Tag status={statusTag.status} variant={statusTag.variant}>
           {statusTag.label}
         </Tag>
       )}
+      localePrefix={LOCALE_PREFIX}
       loading={!pageReady}
-      loadingMessage="正在加载标签列表…"
+      loadingMessage={t('ui.tag.list.loading', '正在加载标签列表…')}
     >
       <Section className="tag-list-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
-        {pipelineError ? (
-          <Message status="warning" onClose={() => setPipelineError('')}>
-            {pipelineError}
-          </Message>
-        ) : null}
         {pipelineBusy && pipelineLabel ? (
           <Message status="info">
-            当前有其它任务占用数据管道（{pipelineLabel}）。仍可点运行，任务将加入队列。
+            {t(
+              'ui.tag.list.pipeline_busy',
+              '当前有其它任务占用数据管道（{label}）。仍可点运行，任务将加入队列。',
+              { label: pipelineLabel },
+            )}
           </Message>
         ) : null}
 
@@ -540,8 +604,8 @@ function TagListPage() {
               <SearchField
                 fluid
                 surface="glass"
-                placeholder="搜索场景名、标签或贴标对象"
-                label="搜索标签场景"
+                placeholder={t('ui.tag.list.search_ph', '搜索场景名、标签或贴标对象')}
+                label={t('ui.tag.list.search_label', '搜索标签场景')}
                 value={nameQuery}
                 onChange={(e) => setNameQuery(e.target.value)}
               />
@@ -553,7 +617,7 @@ function TagListPage() {
                 onClick={load}
                 disabled={loading || Boolean(runningTagId)}
               >
-                刷新列表
+                {t('ui.tag.list.refresh', '刷新列表')}
               </Button>
             )}
           />
@@ -562,19 +626,22 @@ function TagListPage() {
             <div data-ntq-help="tag-list-filter">
               <CategoryChipStrip
                 all={{
-                  label: '全部',
+                  label: t('ui.tag.list.all', '全部'),
                   count: rows.length,
                   selected: !categoryQuery,
                   onClick: () => setCategoryQuery(''),
                 }}
-                items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => ({
-                  key: queryValue,
-                  label: category,
-                  count: categoryRows.length,
-                  title: category,
-                  selected: categoryQuery === queryValue,
-                  onClick: () => toggleCategoryQuery(queryValue),
-                }))}
+                items={catalogGroups.map(({ category, queryValue, rows: categoryRows }) => {
+                  const label = formatStrategyCategoryLabel(category, t);
+                  return {
+                    key: queryValue,
+                    label,
+                    count: categoryRows.length,
+                    title: label,
+                    selected: categoryQuery === queryValue,
+                    onClick: () => toggleCategoryQuery(queryValue),
+                  };
+                })}
                 selectedItemRef={selectedChipRef}
               />
             </div>

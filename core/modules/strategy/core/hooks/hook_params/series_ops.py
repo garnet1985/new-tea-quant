@@ -281,7 +281,7 @@ def to_trend(
     if len(swings) < 2:
         return []
     segments: List[Dict[str, Any]] = []
-    for left, right in zip(swings, swings[1:]):
+    for left, right in zip(swings, swings[1:], strict=False):
         start_value = float(left["value"])
         end_value = float(right["value"])
         if abs(end_value - start_value) < _FLAT_EPS:

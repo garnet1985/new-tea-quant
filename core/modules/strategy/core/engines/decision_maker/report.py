@@ -31,7 +31,7 @@ def write_runtime_env(
     env_fp: str = "",
     start_date: str = "",
     end_date: str = "",
-    market_profile: str = "",
+    market_id: str = "",
 ) -> Path:
     vid = str(version_id or "").strip()
     try:
@@ -47,7 +47,7 @@ def write_runtime_env(
         execute_fp=str(execute_fp or ""),
         env_fp=str(env_fp or ""),
         period={"start_date": str(start_date or ""), "end_date": str(end_date or "")},
-        market_profile=str(market_profile or "").strip(),
+        market_id=str(market_id or "").strip(),
     )
     return env.save(Path(session_dir))
 
@@ -60,10 +60,10 @@ def finalize_decision_report(
     start_date: str = "",
     end_date: str = "",
     strategy_key: str = "",
-    market_profile: str = "",
+    market_id: str = "",
     load_open_dates: Optional[Callable[..., Any]] = None,
     load_hfq_closes: Optional[Callable[..., Any]] = None,
-    load_shibor_overnight: Optional[Callable[..., Any]] = None,
+    load_risk_free_overnight: Optional[Callable[..., Any]] = None,
 ) -> Dict[str, Any]:
     """把本局模拟结果写成与 portfolio 同结构的报告。"""
     output = Path(session_dir)
@@ -77,7 +77,7 @@ def finalize_decision_report(
         strategy_key=str(strategy_key or "").strip(),
         strategy_path=str(strategy_key or "").strip(),
         version_id=vid,
-        market_profile=str(market_profile or "").strip() or "china_a_stock",
+        market_id=_resolve_market_id(market_id),
         feature_action="strategy.decision",
     )
     extra: Dict[str, Any] = {}
@@ -85,8 +85,8 @@ def finalize_decision_report(
         extra["load_open_dates"] = load_open_dates
     if load_hfq_closes is not None:
         extra["load_hfq_closes"] = load_hfq_closes
-    if load_shibor_overnight is not None:
-        extra["load_shibor_overnight"] = load_shibor_overnight
+    if load_risk_free_overnight is not None:
+        extra["load_risk_free_overnight"] = load_risk_free_overnight
     portfolio = settings.portfolio
     return report.finalize(
         sim,
@@ -95,6 +95,12 @@ def finalize_decision_report(
         save_equity_curve=bool(portfolio.output.save_equity_curve),
         **extra,
     )
+
+
+def _resolve_market_id(raw: Any) -> str:
+    from core.modules.market_rules import MarketRules
+
+    return MarketRules.resolve_market_id(str(raw or "").strip())
 
 
 __all__ = ["finalize_decision_report", "write_runtime_env"]

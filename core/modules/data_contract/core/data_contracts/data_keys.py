@@ -16,11 +16,11 @@
     meta = {"key": SYS_DATA_KEY.STOCK_LIST, ...}
 
 新增系统 contract：
-1. ``core/data_contracts/<key>/declaration.py`` + ``loader.py``
+1. ``core/data_contracts/<key>/declaration.py`` + ``contract.py``
 2. 在本文件 ``SYS_DATA_KEY`` 增加常量
 3. declaration 的 ``meta.key`` 使用该常量
 
-用户扩展：在 userspace 定义 ``USER_DATA_KEY``，并提供对应 declaration/loader；
+用户扩展：在 userspace 定义 ``USER_DATA_KEY``，并提供对应 declaration/contract；
 未在 USER_DATA_KEY 注册的 key，discovery 会报错并提示补常量。
 """
 
@@ -32,11 +32,13 @@ class SYS_DATA_KEY:
     STOCK_KLINE_DAILY = "stock.kline.daily"     # 日K线（per_entity）
     STOCK_KLINE_WEEKLY = "stock.kline.weekly"   # 周K线（per_entity）
     STOCK_KLINE_MONTHLY = "stock.kline.monthly" # 月K线（per_entity）
+    STOCK_KLINE_1H = "stock.kline.1h"           # 1 小时 K 演示（per_entity，亚日表；默认可空）
     STOCK_FINANCE_QUARTERLY = "stock.finance.quarterly" # 季度财务数据（per_entity）
     STOCK_INDICATORS_DAILY = "stock.indicators.daily" # 日指标数据（per_entity）
     STOCK_ADJ_FACTOR_EVENTLOG = "stock.adj_factor.eventlog" # 复权因子（per_entity）
     STOCK_MONEYFLOW_DAILY = "stock.moneyflow.daily" # 资金流向（per_entity）
     STOCK_ST_PERIODS = "stock.st_periods"           # ST/*ST 警示时段（per_entity）
+    STOCK_HALT_PERIODS = "stock.halt_periods"       # 停牌/暂停交易时段（per_entity）
     STOCK_SW_INDUSTRY = "stock.sw_industry"         # 股票当前申万行业（per_entity）
 
     # 申万行业
@@ -66,33 +68,13 @@ class SYS_DATA_KEY:
     
     @classmethod
     def all_keys(cls) -> list:
-        """返回所有系统 key（字符串列表）。"""
-        return [
-            cls.STOCK_LIST,
-            cls.STOCK_KLINE_DAILY,
-            cls.STOCK_KLINE_WEEKLY,
-            cls.STOCK_KLINE_MONTHLY,
-            cls.STOCK_FINANCE_QUARTERLY,
-            cls.STOCK_INDICATORS_DAILY,
-            cls.STOCK_ADJ_FACTOR_EVENTLOG,
-            cls.STOCK_MONEYFLOW_DAILY,
-            cls.STOCK_ST_PERIODS,
-            cls.STOCK_SW_INDUSTRY,
-            cls.SW_INDUSTRY,
-            cls.SW_INDUSTRY_LIST,
-            cls.SW_INDUSTRY_KLINE_DAILY,
-            cls.INDEX_LIST,
-            cls.INDEX_KLINE_DAILY,
-            cls.INDEX_WEIGHT_DAILY,
-            cls.TRADE_CALENDAR,
-            cls.MACRO_GDP,
-            cls.MACRO_CPI,
-            cls.MACRO_PPI,
-            cls.MACRO_PMI,
-            cls.MACRO_LPR,
-            cls.MACRO_SHIBOR,
-            cls.MACRO_MONEY_SUPPLY,
-            cls.TAG,
-        ]
+        """返回所有系统 key（字符串列表；自类属性 introspection，避免双写）。"""
+        keys: list[str] = []
+        for name, value in vars(cls).items():
+            if name.startswith("_") or name == "all_keys":
+                continue
+            if isinstance(value, str):
+                keys.append(value)
+        return keys
 
 __all__ = ['SYS_DATA_KEY']

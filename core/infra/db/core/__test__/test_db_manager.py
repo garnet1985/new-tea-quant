@@ -1,8 +1,7 @@
 """
 DatabaseManager 单元测试
 """
-import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from core.infra.db.contracts import DatabaseManager
 
 

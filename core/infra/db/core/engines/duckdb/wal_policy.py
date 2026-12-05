@@ -3,12 +3,16 @@ DuckDB WAL 策略：尽量缩短 .wal 存在时间。
 
 - 连接时设置 wal_autocheckpoint（按 WAL 体积自动 CHECKPOINT）
 - 批量 renew 写入后、close() 时显式 CHECKPOINT
-- SIGINT 不再 CHECKPOINT（会与进行中的查询/进程池死锁）；由 process_cleanup 强制退出
+- SIGINT 不再 CHECKPOINT（会与进行中的查询/进程池死锁）；由 Utils.process 强制退出
 """
 from __future__ import annotations
 
 import threading
 from typing import Any, Dict, Optional
+
+from core.infra.db.conf import defaults as db_defaults
+
+_DUCK_CONF = db_defaults().get("duckdb") or {}
 
 
 class DuckdbWalPolicy:
@@ -28,7 +32,7 @@ class DuckdbWalPolicy:
         """连接建立后设置 WAL 自动 checkpoint 阈值；SET 失败直接抛出。"""
         wal_ac = adapter_config.get("wal_autocheckpoint")
         if wal_ac is None:
-            wal_ac = "4MB"
+            wal_ac = _DUCK_CONF.get("wal_autocheckpoint", "4MB")
         if wal_ac is False or wal_ac == "":
             return
         conn.execute(
@@ -39,7 +43,8 @@ class DuckdbWalPolicy:
     def should_checkpoint_after_batch(db_config: Dict[str, Any]) -> bool:
         return bool(
             DuckdbWalPolicy.shared_config(db_config).get(
-                "checkpoint_after_batch_save", True
+                "checkpoint_after_batch_save",
+                _DUCK_CONF.get("checkpoint_after_batch_save", True),
             )
         )
 
@@ -47,21 +52,26 @@ class DuckdbWalPolicy:
     def should_checkpoint_after_persist(db_config: Dict[str, Any]) -> bool:
         return bool(
             DuckdbWalPolicy.shared_config(db_config).get(
-                "checkpoint_after_persist", False
+                "checkpoint_after_persist",
+                _DUCK_CONF.get("checkpoint_after_persist", False),
             )
         )
 
     @staticmethod
     def should_checkpoint_on_sigint(db_config: Dict[str, Any]) -> bool:
         return bool(
-            DuckdbWalPolicy.shared_config(db_config).get("checkpoint_on_sigint", True)
+            DuckdbWalPolicy.shared_config(db_config).get(
+                "checkpoint_on_sigint",
+                _DUCK_CONF.get("checkpoint_on_sigint", True),
+            )
         )
 
     @staticmethod
     def should_checkpoint_after_tag_run(db_config: Dict[str, Any]) -> bool:
         return bool(
             DuckdbWalPolicy.shared_config(db_config).get(
-                "checkpoint_after_tag_run", True
+                "checkpoint_after_tag_run",
+                _DUCK_CONF.get("checkpoint_after_tag_run", True),
             )
         )
 
@@ -99,9 +109,9 @@ class DuckdbWalPolicy:
         with DuckdbWalPolicy._sigint_lock:
             if DuckdbWalPolicy._sigint_installed:
                 return
-            from core.ui.process_cleanup import install_interrupt_force_exit
+            from core.infra.utils import Utils
 
-            install_interrupt_force_exit()
+            Utils.process.install_interrupt_force_exit()
             DuckdbWalPolicy._sigint_installed = True
 
     @staticmethod

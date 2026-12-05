@@ -1,6 +1,6 @@
 """Attach full equity/drawdown series + trade markers to portfolio capitalMetrics.
 
-Build logic lives in the portfolio report_manager; this module merges into BFF slots.
+Build logic lives on ``Strategy``; this module merges into BFF slots.
 """
 
 from __future__ import annotations
@@ -9,9 +9,19 @@ from pathlib import Path
 from typing import Any, Dict, Sequence
 
 from core.bff.shared.client_log import log_degraded
-from core.modules.strategy.core.engines.portfolio.report_manager.event_timeline import (
-    build_portfolio_event_timeline,
-)
+from core.modules.strategy import Strategy
+
+
+def build_portfolio_event_timeline(
+    output_dir: Path,
+    *,
+    initial_capital: float = 0.0,
+):
+    """Facade thin: 测试与旧 import 仍可从本模块取时间线。"""
+    return Strategy.build_portfolio_event_timeline(
+        Path(output_dir),
+        initial_capital=float(initial_capital or 0.0),
+    )
 
 
 def attach_portfolio_event_timeline(
@@ -38,7 +48,7 @@ def attach_portfolio_event_timeline(
         initial_capital = 0.0
     for output_dir in output_dirs:
         try:
-            timeline = build_portfolio_event_timeline(
+            timeline = Strategy.build_portfolio_event_timeline(
                 Path(output_dir),
                 initial_capital=initial_capital,
             )

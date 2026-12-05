@@ -1,0 +1,3 @@
+# Module-internal tunables (no userspace override at runtime).
+minimal_import_check:
+  venv_subdir: ".ntq/ci-minimal-venv"

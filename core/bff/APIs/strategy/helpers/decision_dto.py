@@ -51,14 +51,24 @@ def _sanitize_row(row: Any) -> Dict[str, Any]:
 
 
 def _normalize_ymd(raw: Any) -> str:
-    text = str(raw or "").strip().replace("-", "")
-    if len(text) >= 8 and text[:8].isdigit():
+    text = "".join(ch for ch in str(raw or "").strip() if ch.isdigit())
+    if len(text) >= 8:
+        return text[:8]
+    return ""
+
+
+def _normalize_bar_stamp(raw: Any) -> str:
+    """K 线类别轴：优先完整事件戳 ``YYYYMMDDHHMM``，否则日历日 ``YYYYMMDD``。"""
+    text = "".join(ch for ch in str(raw or "").strip() if ch.isdigit())
+    if len(text) >= 12:
+        return text[:12]
+    if len(text) >= 8:
         return text[:8]
     return ""
 
 
 def _candle_from_row(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    date = _normalize_ymd(row.get("date"))
+    date = _normalize_bar_stamp(row.get("bar_time") or row.get("date"))
     open_ = _round_price(row.get("open"))
     close = _round_price(row.get("close"))
     if not date or open_ is None or close is None:
@@ -160,18 +170,23 @@ def _lot_step(engine: Any, entity_id: str, min_lot: Optional[int]) -> Optional[i
     return min_lot if min_lot and min_lot > 0 else None
 
 
-_ALLOCATION_BASIS = {
-    "equal_capital": "等价",
-    "equal_shares": "等股",
-    "kelly": "凯莉",
-}
+_ALLOCATION_MODES = frozenset({"equal_capital", "equal_shares", "kelly"})
+
+
+def _t(key: str, **vars: object) -> str:
+    from core.infra.locale import Locale
+
+    text = Locale.t(key)
+    for name, value in vars.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
 
 
 def _allocation_mode(alloc: Any) -> str:
     mode = str(getattr(alloc, "mode", "") or "").strip().lower()
     if mode == "custom":
         return "equal_capital"
-    return mode if mode in _ALLOCATION_BASIS else ""
+    return mode if mode in _ALLOCATION_MODES else ""
 
 
 def _ticker_win_rate(opp: Any) -> Optional[float]:
@@ -193,22 +208,35 @@ def _suggested_basis(alloc: Any, *, win_rate: Optional[float]) -> str:
     if mode == "equal_capital":
         capital = float(getattr(alloc, "per_trade_capital", 0.0) or 0.0)
         if capital > 0:
-            return f"等价（每笔 {capital:,.0f} 元）"
-        return "等价"
+            return _t(
+                "bff.decision.basis.equal_capital_cash",
+                capital=f"{capital:,.0f}",
+            )
+        return _t("bff.decision.basis.equal_capital")
     if mode == "equal_shares":
         lots = int(getattr(alloc, "lots_per_trade", 1) or 1)
-        return f"等股（{lots} 手）"
+        return _t("bff.decision.basis.equal_shares_lots", lots=lots)
     if mode == "kelly":
         frac = float(getattr(alloc, "kelly_fraction", 0.5) or 0.0)
         if win_rate is None:
             cash = float(getattr(alloc, "default_cash", 0.0) or 0.0)
             shares = int(getattr(alloc, "default_shares", 0) or 0)
             if cash > 0:
-                return f"凯莉（尚无样本，默认 {cash:,.0f} 元）"
+                return _t(
+                    "bff.decision.basis.kelly_default_cash",
+                    cash=f"{cash:,.0f}",
+                )
             if shares > 0:
-                return f"凯莉（尚无样本，默认 {shares} 股）"
-            return "凯莉（无 as-of 样本）"
-        return f"凯莉（胜率 {win_rate * 100:.0f}% × 折扣 {frac:g}）"
+                return _t(
+                    "bff.decision.basis.kelly_default_shares",
+                    shares=shares,
+                )
+            return _t("bff.decision.basis.kelly_no_sample")
+        return _t(
+            "bff.decision.basis.kelly_win_rate",
+            win_rate=f"{win_rate * 100:.0f}",
+            frac=f"{frac:g}",
+        )
     return ""
 
 
@@ -403,7 +431,7 @@ def session_snapshot(
     *,
     exits: Optional[Sequence[Any]] = None,
 ) -> Dict[str, Any]:
-    """一局现场：现金 / 机会 / 草稿。holdings 与 info 另接口，避免每次查收盘。"""
+    """一局现场：现金 / 机会 / 草稿。holdings 与 info 另接口，避免每次查点位价。"""
     account = getattr(engine, "account", None)
     cash = float(getattr(account, "cash", 0.0) or 0.0) if account is not None else 0.0
     initial = (

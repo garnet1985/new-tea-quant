@@ -15,6 +15,7 @@ from typing import List, Dict, Any, Mapping, Optional
 import logging
 from ... import BaseDataService
 from core.infra.utils import Utils
+from core.modules.data_manager.base_tables import BaseTableNames
 
 
 logger = logging.getLogger(__name__)
@@ -24,9 +25,9 @@ class TagDbUnavailable(RuntimeError):
     """主进程 DuckDB 连接已释放（ProcessPool 期间），调用方应延后写入。"""
 
 
-_TAG_VALUE_TABLE = "sys_data_tag_value"
-_TAG_DEFINITION_TABLE = "sys_data_tag_definition"
-_TAG_CALC_PROGRESS_TABLE = "sys_meta_tag_calc_progress"
+_TAG_VALUE_TABLE = BaseTableNames.TAG_VALUE.value
+_TAG_DEFINITION_TABLE = BaseTableNames.TAG_DEFINITION.value
+_TAG_CALC_PROGRESS_TABLE = BaseTableNames.META_TAG_CALC_PROGRESS.value
 
 
 class TagDataService(BaseDataService):
@@ -42,11 +43,15 @@ class TagDataService(BaseDataService):
         super().__init__(data_manager)
         
         # 获取相关 Model（表名由 DataManager 发现并注册）
-        self._tag_scenario_model = data_manager.get_table("sys_data_tag_scenario")
-        self._tag_definition_model = data_manager.get_table("sys_data_tag_definition")
-        self._tag_value_model = data_manager.get_table("sys_data_tag_value")
+        self._tag_scenario_model = data_manager.get_table(
+            BaseTableNames.TAG_SCENARIO.value
+        )
+        self._tag_definition_model = data_manager.get_table(
+            BaseTableNames.TAG_DEFINITION.value
+        )
+        self._tag_value_model = data_manager.get_table(BaseTableNames.TAG_VALUE.value)
         self._tag_calc_progress_model = data_manager.get_table(
-            "sys_meta_tag_calc_progress"
+            BaseTableNames.META_TAG_CALC_PROGRESS.value
         )
 
         from core.infra.db.contracts import DatabaseManager
@@ -67,9 +72,9 @@ class TagDataService(BaseDataService):
         dm = self.data_manager
         db = getattr(dm, "db", None) if dm is not None else None
         if db is None or not getattr(db, "_initialized", False):
-            from core.infra.db.core.db_manager import DatabaseManager
+            from core.infra.db import Db
 
-            db = DatabaseManager.peek_default()
+            db = Db.manager.peek_default()
         if db is None or not getattr(db, "_initialized", False):
             return False
         value_model = getattr(self, "_tag_value_model", None)
@@ -82,10 +87,12 @@ class TagDataService(BaseDataService):
         if dm is None:
             return False
         self.db = db
-        self._tag_scenario_model = dm.get_table("sys_data_tag_scenario")
-        self._tag_definition_model = dm.get_table("sys_data_tag_definition")
-        self._tag_value_model = dm.get_table("sys_data_tag_value")
-        self._tag_calc_progress_model = dm.get_table("sys_meta_tag_calc_progress")
+        self._tag_scenario_model = dm.get_table(BaseTableNames.TAG_SCENARIO.value)
+        self._tag_definition_model = dm.get_table(BaseTableNames.TAG_DEFINITION.value)
+        self._tag_value_model = dm.get_table(BaseTableNames.TAG_VALUE.value)
+        self._tag_calc_progress_model = dm.get_table(
+            BaseTableNames.META_TAG_CALC_PROGRESS.value
+        )
         if self._tag_value_model is None or getattr(self._tag_value_model, "db", None) is not db:
             raise RuntimeError("无法绑定 sys_data_tag_value")
         return True
@@ -122,11 +129,11 @@ class TagDataService(BaseDataService):
     def save_scenario(
         self,
         scenario_name: str,
-        display_name: str = None,
-        description: str = None,
+        display_name: str | None = None,
+        description: str | None = None,
         *,
-        key: str = None,
-        attach_to_data_key: str = None,
+        key: str | None = None,
+        attach_to_data_key: str | None = None,
     ) -> Dict[str, Any]:
         """
         创建新的 scenario
@@ -166,13 +173,13 @@ class TagDataService(BaseDataService):
     def update_scenario(
         self,
         scenario_id: int,
-        scenario_name: str = None,
-        display_name: str = None,
-        description: str = None,
-        current_scenario: Dict[str, Any] = None,
+        scenario_name: str | None = None,
+        display_name: str | None = None,
+        description: str | None = None,
+        current_scenario: Dict[str, Any] | None = None,
         *,
-        key: str = None,
-        attach_to_data_key: str = None,
+        key: str | None = None,
+        attach_to_data_key: str | None = None,
     ) -> Dict[str, Any]:
         """
         更新 scenario 信息
@@ -221,7 +228,7 @@ class TagDataService(BaseDataService):
     
     def list_scenarios(
         self,
-        scenario_name: str = None
+        scenario_name: str | None = None
     ) -> List[Dict[str, Any]]:
         """
         列出所有 scenarios（支持按名称过滤）
@@ -322,7 +329,7 @@ class TagDataService(BaseDataService):
     
     def get_tag_definitions(
         self,
-        scenario_id: int = None
+        scenario_id: int | None = None
     ) -> List[Dict[str, Any]]:
         """
         获取 tag definitions 列表
@@ -348,9 +355,9 @@ class TagDataService(BaseDataService):
     def update_tag_definition(
         self,
         tag_definition_id: int,
-        display_name: str = None,
-        description: str = None,
-        current_tag: Dict[str, Any] = None
+        display_name: str | None = None,
+        description: str | None = None,
+        current_tag: Dict[str, Any] | None = None
     ) -> Dict[str, Any]:
         """
         更新 tag definition 的非关键字段
@@ -767,75 +774,15 @@ class TagDataService(BaseDataService):
         start_date: str,
         end_date: str,
     ) -> List[Dict[str, Any]]:
-        """
-        加载某个实体在指定 scenario 下、指定时间区间内的所有 tag values。
+        """加载实体 tag values（实现已上交 ``_tag_io``；本方法为薄 shim）。"""
+        from core.modules.data_contract.core.data_contracts import _tag_io as tag_io
 
-        说明：
-        - 对外只暴露 scenario 维度，不暴露单个 tag definition 的加载接口
-        - 返回结果中会包含 tag_definition 的 name/display_name，方便上层策略按需使用
-        - attach_to_data_key 取自 scenario（value 表不重复该列）
-
-        Args:
-            entity_id: 实体 ID（例如股票代码）
-            scenario_name: Scenario 名称（例如 'momentum_mid_term'）
-            start_date: 开始日期（YYYYMMDD）
-            end_date: 结束日期（YYYYMMDD）
-
-        Returns:
-            List[Dict[str, Any]]: 标签值列表，按 as_of_date 升序、tag_name 升序排列
-        """
-        scenario = self.load_scenario(scenario_name)
-        if not scenario:
-            logger.warning(f"load_values_for_entity: scenario 不存在: {scenario_name}")
-            return []
-
-        scenario_id = scenario.get("id")
-        if not scenario_id:
-            logger.warning(f"load_values_for_entity: scenario 缺少 id 字段: {scenario}")
-            return []
-
-        try:
-            sql = """
-                SELECT
-                    tv.entity_id,
-                    tv.tag_definition_id,
-                    tv.as_of_date,
-                    tv.start_date,
-                    tv.end_date,
-                    tv.json_value,
-                    td.name AS tag_name,
-                    td.display_name AS tag_display_name,
-                    td.scenario_id,
-                    sc.attach_to_data_key AS attach_to_data_key
-                FROM sys_data_tag_value tv
-                INNER JOIN sys_data_tag_definition td
-                    ON tv.tag_definition_id = td.id
-                INNER JOIN sys_data_tag_scenario sc
-                    ON td.scenario_id = sc.id
-                WHERE
-                    tv.entity_id = %s
-                    AND td.scenario_id = %s
-                    AND tv.as_of_date >= %s
-                    AND tv.as_of_date <= %s
-                ORDER BY tv.as_of_date ASC, td.name ASC
-            """
-
-            params = (
-                entity_id,
-                scenario_id,
-                start_date,
-                end_date,
-            )
-
-            results = self.db.execute_sync_query_for_table(_TAG_VALUE_TABLE, sql, params)
-            return results or []
-        except Exception as e:
-            logger.error(
-                f"加载实体 Tag 数据失败: entity_id={entity_id}, "
-                f"scenario_name={scenario_name}, "
-                f"date_range={start_date}-{end_date}, error={e}"
-            )
-            return []
+        return tag_io.load_values_for_entity(
+            entity_id=entity_id,
+            scenario_name=scenario_name,
+            start_date=start_date,
+            end_date=end_date,
+        )
 
     def load_values_for_entities_batch(
         self,
@@ -844,81 +791,15 @@ class TagDataService(BaseDataService):
         start_date: str,
         end_date: str,
     ) -> Dict[str, List[Dict[str, Any]]]:
-        """
-        批量加载多个实体在指定 scenario 下、指定时间区间内的所有 tag values（优化：一次查询所有实体）。
+        """批量加载实体 tag values（实现已上交 ``_tag_io``；本方法为薄 shim）。"""
+        from core.modules.data_contract.core.data_contracts import _tag_io as tag_io
 
-        Args:
-            entity_ids: 实体 ID 列表（如股票代码）
-            scenario_name: Scenario 名称（例如 'momentum_mid_term'）
-            start_date: 开始日期（YYYYMMDD）
-            end_date: 结束日期（YYYYMMDD）
-
-        Returns:
-            Dict[entity_id, List[Dict]]: 每个实体的标签值列表，按 as_of_date 升序、tag_name 升序排列
-        """
-        if not entity_ids:
-            return {}
-
-        scenario = self.load_scenario(scenario_name)
-        if not scenario:
-            logger.warning(f"load_values_for_entities_batch: scenario 不存在: {scenario_name}")
-            return {eid: [] for eid in entity_ids}
-
-        scenario_id = scenario.get("id")
-        if not scenario_id:
-            logger.warning(f"load_values_for_entities_batch: scenario 缺少 id 字段: {scenario}")
-            return {eid: [] for eid in entity_ids}
-
-        try:
-            # 使用 IN 子句批量查询（一次查询所有实体）
-            placeholders = ','.join(['%s'] * len(entity_ids))
-            sql = f"""
-                SELECT
-                    tv.entity_id,
-                    tv.tag_definition_id,
-                    tv.as_of_date,
-                    tv.start_date,
-                    tv.end_date,
-                    tv.json_value,
-                    td.name AS tag_name,
-                    td.display_name AS tag_display_name,
-                    td.scenario_id,
-                    sc.attach_to_data_key AS attach_to_data_key
-                FROM sys_data_tag_value tv
-                INNER JOIN sys_data_tag_definition td
-                    ON tv.tag_definition_id = td.id
-                INNER JOIN sys_data_tag_scenario sc
-                    ON td.scenario_id = sc.id
-                WHERE
-                    tv.entity_id IN ({placeholders})
-                    AND td.scenario_id = %s
-                    AND tv.as_of_date >= %s
-                    AND tv.as_of_date <= %s
-                ORDER BY tv.entity_id ASC, tv.as_of_date ASC, td.name ASC
-            """
-
-            params = list(entity_ids) + [scenario_id, start_date, end_date]
-
-            all_results = self.db.execute_sync_query_for_table(_TAG_VALUE_TABLE, sql, tuple(params))
-
-            # 按 entity_id 分组
-            result: Dict[str, List[Dict[str, Any]]] = {eid: [] for eid in entity_ids}
-            if all_results:
-                for row in all_results:
-                    eid = row.get("entity_id", "")
-                    if eid in result:
-                        result[eid].append(row)
-
-            return result
-
-        except Exception as e:
-            logger.error(
-                f"批量加载实体 Tag 数据失败: entity_count={len(entity_ids)}, "
-                f"scenario_name={scenario_name}, "
-                f"date_range={start_date}-{end_date}, error={e}"
-            )
-            # 降级：返回空列表而非崩溃
-            return {eid: [] for eid in entity_ids}
+        return tag_io.load_values_for_entities_batch(
+            entity_ids=entity_ids,
+            scenario_name=scenario_name,
+            start_date=start_date,
+            end_date=end_date,
+        )
     
     def get_next_trading_date(self, date: str) -> str:
         """下一个开市日，读 ``sys_data_trade_calendar``。"""

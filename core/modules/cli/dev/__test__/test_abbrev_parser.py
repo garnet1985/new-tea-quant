@@ -20,6 +20,7 @@ pytestmark = pytest.mark.force_run
         (["uk"], ["ui_kill"]),
         (["csc"], ["clear_strategy_cache"]),
         (["cgc"], ["clear_global_cache"]),
+        (["fb"], ["fed_build"]),
         (["ssp", "500"], ["sample_stock_pool", "500"]),
         (["p", "-core_v0.3.2"], ["pack", "--version", "0.3.2"]),
         (["pack", "--version", "1.2.3"], ["pack", "--version", "1.2.3"]),
@@ -43,6 +44,12 @@ def test_parse_dash_v() -> None:
 def test_parse_csc() -> None:
     args = DevParser.parse_args(["csc"])
     assert args.command == "clear_strategy_cache"
+
+
+def test_parse_fb() -> None:
+    args = DevParser.parse_args(["fb"])
+    assert args.command == "fed_build"
+    assert args.handler is not None
 
 
 def test_parse_pack_core_version() -> None:

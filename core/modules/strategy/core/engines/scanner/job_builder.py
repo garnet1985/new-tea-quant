@@ -62,7 +62,7 @@ class ScannerJobBuilder:
                 "indicators": declaration.get("indicators", {}),
             }
 
-        market_profile = str(settings.raw_settings.get("market_profile") or "").strip()
+        market_id = str(settings.raw_settings.get("market_id") or "").strip()
         payload: Dict[str, Any] = {
             "entity_specified": [{"id": eid} for eid in ids],
             "entity_shared": entity_shared,
@@ -70,7 +70,7 @@ class ScannerJobBuilder:
                 SCANNER_GLOBAL_KEY: {
                     "scan_date": day,
                     "lookback": lookback,
-                    "market_profile": market_profile,
+                    "market_id": market_id,
                 }
             },
             "shm_info": {},

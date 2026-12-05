@@ -1,18 +1,18 @@
 # Updater 术语表
-# Version: 0.1.0
-# Compatible-Core: >=0.5.0
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块是「已装环境原地升级」编排；安装见 infra.setup；不检查远端新版本、不做回滚。
+# 本模块是「已装环境原地升级」编排；安装见 infra.setup。官网探测 + handoff 回滚见 DEC-03。
 
 terms:
   Updater:
     definition: |
-      升级域 Facade：登记/执行迁移数据脚本、跑 post_upgrade 收尾、暴露 runtime 类型。
-      挂载 data_scripts / post_upgrade / runtime / types。不要 deep-import core.db /
-      core.post_upgrade 当公开 API；也不要从当前 core import 整条 upgrade.run 流水线
-      （镜像后应跑 userspace 里的编排拷贝，避免版本漂移）。
+      升级域 Facade：登记/执行迁移数据脚本、跑 post_upgrade 收尾、同步 userspace 编排、
+      产品 UX（探测/状态/触发）。挂载 data_scripts / post_upgrade / runtime / ux / types。
+      不要 deep-import core 内部；也不要从当前 core import 整条 upgrade.run 流水线
+      （镜像后应跑 userspace 里的编排拷贝）。
     in_code: "from core.infra.updater import Updater"
     aliases:
       - "Update（旧口误，门面名是 Updater）"
@@ -56,3 +56,21 @@ terms:
     avoid:
       - "setup/updater"
       - "从 core import pipeline 执行升级"
+
+  handoff:
+    definition: |
+      停服后备份并覆盖 userspace updater，再 re-exec 新编排按 marker 续跑。
+      Windows 同步子进程前须释 upgrade.lock；POSIX 靠 execve。
+    in_code: "orchestrator/handoff.py；upgrade_marker.json"
+    aliases:
+      - "re-exec"
+      - "upgrade marker"
+
+  upgrade_plan:
+    definition: |
+      发版语意 YAML：Fast 排队（settings / run_python）与 Slow coalesce（renew_*）。
+      幂等日志在 userspace/.ntq/update/cache/upgrade_plan_log.json。
+    in_code: "core/infra/updater/upgrade_plans/；upgrade_plan.py"
+    aliases:
+      - "语意 plan"
+      - "Fast / Slow"

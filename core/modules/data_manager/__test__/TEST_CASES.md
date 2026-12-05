@@ -1,8 +1,8 @@
 # 测试用例 — `modules.data_manager`
 
-**模块：** `modules.data_manager` · **版本：** `0.2.3`
+**模块：** `modules.data_manager` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 ## Scope
 

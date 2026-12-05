@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.0-8A2BE2"></a>&nbsp;
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.1-8A2BE2"></a>&nbsp;
   <a href="#"><img alt="Platform" src="https://img.shields.io/badge/platform-mac%20%7C%20linux%20%7C%20win-4CAF50"></a>&nbsp;
   <a href="#"><img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white"></a>&nbsp;
   <a href="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml"><img alt="Build" src="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml/badge.svg"></a>&nbsp;
@@ -26,7 +26,7 @@ Install now? → [One-command install](#one-command-install) · [Why NTQ](#why-n
 
 ---
 
-## Current version (v0.6.0)
+## Current version (v0.6.1)
 
 **License update**: Through 0.5.3, NTQ used Apache-2.0 and could be used freely. From 0.6.0 onward it uses the NTQ terms: non-commercial use follows the Apache-2.0 terms, but the license itself is not Apache-2.0; commercial use needs the author’s authorization. See [LICENSE](LICENSE) and the site [terms](https://new-tea.cn/zh-hans/disclaimer).
 

@@ -30,9 +30,15 @@ _ROLE_BY_KEY: Dict[str, str] = {
     "stock.finance.quarterly": VIZ_EVENT_PINS,
 }
 
-_LABEL_BY_KEY: Dict[str, str] = {
-    "stock.kline.weekly": "周收",
-    "stock.kline.monthly": "月收",
+# 展示名走 locale；缩写类（GDP / CPI / ST）保持符号本身。
+_LABEL_LOCALE_BY_KEY: Dict[str, str] = {
+    "stock.kline.weekly": "bff.chart.layer.weekly_close",
+    "stock.kline.monthly": "bff.chart.layer.monthly_close",
+    "tag": "bff.chart.layer.tag",
+    "stock.finance.quarterly": "bff.chart.layer.finance",
+}
+
+_LABEL_LITERAL_BY_KEY: Dict[str, str] = {
     "macro.gdp": "GDP YoY",
     "macro.cpi": "CPI",
     "macro.ppi": "PPI",
@@ -40,8 +46,6 @@ _LABEL_BY_KEY: Dict[str, str] = {
     "macro.lpr": "LPR",
     "macro.shibor": "Shibor",
     "stock.st_periods": "ST",
-    "tag": "标签",
-    "stock.finance.quarterly": "财报",
 }
 
 
@@ -61,10 +65,17 @@ def resolve_viz_role(data_key: str) -> Optional[str]:
 
 
 def layer_label(data_key: str) -> str:
+    from core.infra.locale import Locale
+
     key = str(data_key or "").strip().lower()
-    if key in _LABEL_BY_KEY:
-        return _LABEL_BY_KEY[key]
-    return key.split(".")[-1].upper() if key else "LAYER"
+    locale_key = _LABEL_LOCALE_BY_KEY.get(key)
+    if locale_key:
+        return Locale.t(locale_key)
+    if key in _LABEL_LITERAL_BY_KEY:
+        return _LABEL_LITERAL_BY_KEY[key]
+    if key:
+        return key.split(".")[-1].upper()
+    return Locale.t("bff.chart.layer.default")
 
 
 def date_to_quarter(yyyymmdd: str) -> str:

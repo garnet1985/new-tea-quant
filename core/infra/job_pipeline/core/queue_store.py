@@ -4,51 +4,26 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Any, Dict, List, Optional
 
 from filelock import FileLock, Timeout
 
+from core.infra.job_pipeline.core import defaults as jp_defaults
+from core.infra.job_pipeline.core.store_io import atomic_write_json, iso_now, runtime_dir
+
 logger = logging.getLogger(__name__)
 
 _LOCK = threading.Lock()
-_LOCK_TIMEOUT_SEC = 5.0
-DEFAULT_MAX_PENDING = 8
-
-
-def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def queue_path() -> Path:
-    from core.infra.project_context import ProjectContext
-
-    return (
-        ProjectContext.path.get_userspace_ntq_directory()
-        / "runtime"
-        / "job_pipeline_queue.json"
-    )
+    return runtime_dir() / "job_pipeline_queue.json"
 
 
 def queue_lock_path() -> Path:
     return queue_path().with_suffix(".lock")
-
-
-def _atomic_write(path: Path, payload: Dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(
-        "w",
-        encoding="utf-8",
-        dir=path.parent,
-        delete=False,
-    ) as tmp:
-        tmp.write(json.dumps(payload, ensure_ascii=False, indent=2))
-        tmp_path = Path(tmp.name)
-    os.replace(str(tmp_path), str(path))
 
 
 def _read_unlocked(path: Path) -> Dict[str, Any]:
@@ -70,7 +45,7 @@ def _read_unlocked(path: Path) -> Dict[str, Any]:
 def _with_locks(fn):
     """进程内锁 + filelock，保证跨进程串行改队列。"""
     with _LOCK:
-        lock = FileLock(str(queue_lock_path()), timeout=_LOCK_TIMEOUT_SEC)
+        lock = FileLock(str(queue_lock_path()), timeout=jp_defaults.file_lock_timeout_sec())
         try:
             with lock:
                 return fn()
@@ -99,7 +74,7 @@ def get_pending(job_id: str) -> Optional[Dict[str, Any]]:
 def enqueue(
     row: Dict[str, Any],
     *,
-    max_pending: int = DEFAULT_MAX_PENDING,
+    max_pending: Optional[int] = None,
 ) -> Dict[str, Any]:
     """追加 pending。满员或同 kind+resource 已在队则返回拒绝结果。"""
     kind = str(row.get("kind") or "").strip()
@@ -107,15 +82,16 @@ def enqueue(
     jid = str(row.get("job_id") or "").strip()
     if not kind or not resource or not jid:
         return {"ok": False, "reason": "enqueue 需要 kind / resource_key / job_id"}
+    limit = int(jp_defaults.max_pending() if max_pending is None else max_pending)
 
     def _inner() -> Dict[str, Any]:
         path = queue_path()
         doc = _read_unlocked(path)
         pending: List[Dict[str, Any]] = list(doc.get("pending") or [])
-        if len(pending) >= int(max_pending):
+        if len(pending) >= limit:
             return {
                 "ok": False,
-                "reason": f"管道队列已满（最多 {max_pending} 条），请稍后再试",
+                "reason": f"管道队列已满（最多 {limit} 条），请稍后再试",
             }
         for old in pending:
             if (
@@ -129,9 +105,9 @@ def enqueue(
                 }
         entry = dict(row)
         entry["status"] = "pending"
-        entry.setdefault("enqueued_at", _iso_now())
+        entry.setdefault("enqueued_at", iso_now())
         pending.append(entry)
-        _atomic_write(path, {"pending": pending})
+        atomic_write_json(path, {"pending": pending})
         return {"ok": True, "job": dict(entry)}
 
     return _with_locks(_inner)
@@ -147,7 +123,7 @@ def pop_next() -> Optional[Dict[str, Any]]:
         if not pending:
             return None
         head = dict(pending[0])
-        _atomic_write(path, {"pending": pending[1:]})
+        atomic_write_json(path, {"pending": pending[1:]})
         return head
 
     return _with_locks(_inner)
@@ -172,7 +148,7 @@ def remove_pending(job_id: str) -> Dict[str, Any]:
             keep.append(row)
         if removed is None:
             return {"ok": False, "reason": "队列中无此任务（可能已开始执行）"}
-        _atomic_write(path, {"pending": keep})
+        atomic_write_json(path, {"pending": keep})
         return {"ok": True, "job": removed}
 
     return _with_locks(_inner)

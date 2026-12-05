@@ -1,12 +1,13 @@
 """collect_api_limits：限流仅从 Provider.api_limits 解析。"""
-from unittest.mock import MagicMock
+
+from typing import ClassVar
 
 from core.modules.data_source.core.data_class.api_job import ApiJob
 from core.modules.data_source.core.service.rate_limiter import collect_api_limits
 
 
 class _FakeProvider:
-    api_limits = {"get_daily_basic": 500}
+    api_limits: ClassVar[dict] = {"get_daily_basic": 500}
     default_rate_limit = 200
 
     def get_api_limit(self, api_name: str):
@@ -34,6 +35,6 @@ def test_rejects_max_per_minute_in_handler_config():
             {"provider_name": "tushare", "method": "get_daily_basic", "max_per_minute": 500},
             "test_ds",
         )
-        assert False, "expected DataSourceConfigError"
+        raise AssertionError("expected DataSourceConfigError")
     except DataSourceConfigError as e:
         assert "max_per_minute" in str(e)

@@ -39,11 +39,9 @@ def _mask_password(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _load_json_dict(path: Path) -> Dict[str, Any]:
-    import json
+    from core.infra.setup.core.steps.db_connection.db_install_config import load_json_dict
 
-    with open(path, "r", encoding="utf-8") as f:
-        v = json.load(f)
-    return v if isinstance(v, dict) else {}
+    return load_json_dict(path)
 
 def _postgres_database_exists(db_cfg: Dict[str, Any]) -> bool:
     import psycopg2
@@ -168,10 +166,10 @@ def main() -> int:
         "公用数据库配置 common.json 存在",
         "未找到公用数据库配置 common.json",
     ):
-        NewTeaQuantSetup.print_check_info(f"下一步的操作:")
+        NewTeaQuantSetup.print_check_info("下一步的操作:")
         NewTeaQuantSetup.print_check_info(f"复制: {USER_DB_CONFIG_DIR / 'common.example.json'} 并重新命名为 common.json")
-        NewTeaQuantSetup.print_check_info(f"修改 common.json 中的 database_type 为您当前使用的db种类(postgresql/mysql/duckdb)")
-        NewTeaQuantSetup.print_check_info(f"完成之后再次运行install.py脚本，直到这一步成功为止")
+        NewTeaQuantSetup.print_check_info("修改 common.json 中的 database_type 为您当前使用的db种类(postgresql/mysql/duckdb)")
+        NewTeaQuantSetup.print_check_info("完成之后再次运行install.py脚本，直到这一步成功为止")
         return 1
 
     common_cfg = _load_json_dict(common_json)
@@ -220,11 +218,11 @@ def main() -> int:
         f"{db_type} 数据库配置 {db_type}.json 存在",
         f"未找到 {db_type} 数据库配置 {db_type}.json",
     ):
-        NewTeaQuantSetup.print_check_info(f"下一步的操作:")
+        NewTeaQuantSetup.print_check_info("下一步的操作:")
         NewTeaQuantSetup.print_check_info(f"复制: {USER_DB_CONFIG_DIR / f'{db_type}.example.json'} 并重新命名为 {db_type}.json")
         NewTeaQuantSetup.print_check_info(f"修改 {db_type}.json 中的 user/password/database/host/port 等等信息")
-        NewTeaQuantSetup.print_check_info(f"请确保您的数据库已经创建并启动")
-        NewTeaQuantSetup.print_check_info(f"完成之后再次运行install.py脚本，直到这一步成功为止")
+        NewTeaQuantSetup.print_check_info("请确保您的数据库已经创建并启动")
+        NewTeaQuantSetup.print_check_info("完成之后再次运行install.py脚本，直到这一步成功为止")
         return 1
 
     # 文件存在性校验通过后，再按系统规则加载最终合并配置（默认 + userspace + env vars）

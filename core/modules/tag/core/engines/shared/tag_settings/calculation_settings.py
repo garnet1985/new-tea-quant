@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any, Dict
 
 from core.modules.backtest_engine.contracts import BacktestMode
-from core.modules.tag.core.enums import TagExecutionMode, TagUpdateMode
+from core.modules.tag.const import TagExecutionMode, TagUpdateMode
 
 from .settings_base import SettingsBase
 from .validation_report import ValidationReport

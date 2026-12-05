@@ -16,7 +16,6 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.valida
 _KNOWN_MODES = frozenset({"entity_based", "slice_based"})
 
 
-
 @dataclass(frozen=True)
 class BacktestPeriod:
     """已 resolve 的回测开市日区间（settings 空值已用系统默认补齐）。"""
@@ -66,6 +65,13 @@ class ExecutionSettings(SettingsBase):
     def mode(self) -> str:
         return str(self.execution.get("mode") or "").strip().lower()
 
+    @property
+    def bar_interval(self) -> str:
+        """推进轴粒度（``Nm|Nh|Nd``）；与 ``data.base`` 解耦。"""
+        from core.modules.strategy.core.helpers.run_timeline import normalize_bar_interval
+
+        return normalize_bar_interval(self.execution.get("bar_interval"))
+
     def apply_defaults(self) -> None:
         sim = self.raw_settings.setdefault("simulation", {})
         if not isinstance(sim, dict):
@@ -78,6 +84,7 @@ class ExecutionSettings(SettingsBase):
         execution.setdefault("start_date", "")
         execution.setdefault("end_date", "")
         execution.setdefault("mode", "entity_based")
+        execution.setdefault("bar_interval", "1d")
         # 历史误放的 steps 不再使用；避免残留误导
         execution.pop("steps", None)
 
@@ -102,6 +109,7 @@ class ExecutionSettings(SettingsBase):
         self.apply_defaults()
         self._validate_period(report)
         self._validate_mode(report)
+        self._validate_bar_interval(report)
         return report
 
     def _validate_period(self, report: ValidationReport) -> None:
@@ -148,6 +156,18 @@ class ExecutionSettings(SettingsBase):
                 suggested_fix=f"Use one of {sorted(_KNOWN_MODES)}",
             )
 
+    def _validate_bar_interval(self, report: ValidationReport) -> None:
+        from core.modules.strategy.core.helpers.run_timeline import is_known_bar_interval
+
+        interval = self.bar_interval
+        if not is_known_bar_interval(interval):
+            SettingsBase.add_critical(
+                report,
+                "simulation.execution.bar_interval",
+                f"unsupported bar_interval {interval!r}",
+                suggested_fix='Use shape Nm|Nh|Nd, e.g. "1d", "1h", "5m"',
+            )
+
     @staticmethod
     def _is_yyyymmdd(value: str) -> bool:
         if len(value) != 8 or not value.isdigit():
@@ -180,6 +200,7 @@ class ExecutionSettings(SettingsBase):
             "start_date": self.start_date,
             "end_date": self.end_date,
             "mode": self.mode or "entity_based",
+            "bar_interval": self.bar_interval or "1d",
         }
 
 

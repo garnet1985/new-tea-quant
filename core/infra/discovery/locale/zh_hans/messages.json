@@ -1,0 +1,4 @@
+{
+  "infra.discovery.module_description": "发现模块：自动发现一些带有特征的文件/类/文件夹的模块，用来服务于用户自定义的功能文件和类。",
+  "infra.discovery.module_title": "主动发现和探测"
+}

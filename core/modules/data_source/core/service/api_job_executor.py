@@ -129,7 +129,7 @@ class ApiJobExecutor:
         results_list = await asyncio.gather(*tasks, return_exceptions=True)
 
         results: Dict[str, Any] = {}
-        for job, result in zip(api_jobs, results_list):
+        for job, result in zip(api_jobs, results_list, strict=False):
             if isinstance(result, Exception):
                 logger.error("ApiJob %s 执行失败: %s", job.job_id, result)
                 results[job.job_id] = None

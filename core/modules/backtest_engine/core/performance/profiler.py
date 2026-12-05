@@ -5,8 +5,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional, Tuple
 
-ENGINE_PERF_KEY = "engine_perf"
-ENUM_PERF_KEY = "enum_perf"
+from core.modules.backtest_engine.const import ENGINE_PERF_KEY, ENUM_PERF_KEY
 
 
 @dataclass

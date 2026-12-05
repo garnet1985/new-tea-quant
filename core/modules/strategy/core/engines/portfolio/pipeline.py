@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
-from core.modules.market_profile import MarketRulesProxy
+from core.modules.market_rules import MarketRules
 from core.modules.strategy.core.engines.shared.enum_result_contract import (
     EnumResultsManager,
 )
@@ -269,11 +269,10 @@ class PortfolioPipeline:
                 counter_total=pt,
             )
 
-        fee_calculator = FeeCalculator.from_fees(settings)
-        market_rules = MarketRulesProxy.for_market(report.market_profile)
+        MarketRules.mount(MarketRules.resolve_market_id(report.market_id))
+        fee_calculator = FeeCalculator.from_mounted_market_rules()
         allocation = AllocationStrategy.create(
             settings=settings,
-            market_rules=market_rules,
             fee_calculator=fee_calculator,
         )
         portfolio = settings.portfolio

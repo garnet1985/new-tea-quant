@@ -1,0 +1,6 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+title_banner_pad: 16
+title_h2_min_width: 24
+indent: 3
+table_gap: 2
+bar_chart_width: 20

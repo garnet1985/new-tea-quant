@@ -38,7 +38,7 @@ def test_sigint_install_never_checkpoints_in_handler(monkeypatch):
         called.append(True)
 
     monkeypatch.setattr(
-        "core.ui.process_cleanup.install_interrupt_force_exit",
+        "core.infra.utils.core.process_cleanup.install_interrupt_force_exit",
         _install,
     )
     DuckdbWalPolicy.install_sigint_checkpoint_handler(

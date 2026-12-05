@@ -23,8 +23,8 @@ from core.modules.data_source.core.service.run_status import (
     ordered_source_keys,
 )
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.reserved_dependencies import (
-    RESERVED_DEPENDENCY_KEYS,
     resolve_reserved_dependency,
 )
 
@@ -32,12 +32,8 @@ from core.modules.data_source.core.reserved_dependencies import (
 logger = logging.getLogger(__name__)
 
 
-def _safe_id(value: str) -> str:
-    return str(value or "").replace("/", "-").replace("\\", "-").replace("\x00", "")
-
-
 def _progress_root_id(progress_id: Optional[str]) -> str:
-    cleaned = _safe_id(progress_id or "")
+    cleaned = Progress.tree.safe_id(progress_id or "")
     if cleaned and cleaned not in {".", ".."}:
         return cleaned
     return f"renew-{time.strftime('%Y%m%dT%H%M%S')}"
@@ -165,14 +161,21 @@ class DataSourceExecutionScheduler:
             key = str(handler.get_key() or "")
             if not key or key in nodes:
                 continue
-            node_id = f"{root}:{_safe_id(key)}"
+            node_id = Progress.tree.child_id(root, key)
             nodes[key] = node_id
             steps.append({"id": node_id, "label": key})
         self._progress_nodes = nodes
         if not steps:
             self._progress_root = ""
             return
-        Progress.start(root, job="renew", label="更新数据", steps=steps)
+        from core.infra.locale import Locale
+
+        Progress.start(
+            root,
+            job="renew",
+            label=Locale.t("data_source.progress.renew"),
+            steps=steps,
+        )
         self._progress_root = root
 
     def begin_source(self, key: str) -> None:

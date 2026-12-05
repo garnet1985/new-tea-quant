@@ -14,44 +14,13 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Union
 import logging
 
+from core.modules.indicator.constants.compute_routing import (
+    CLOSE_SERIES_INDICATORS,
+    OHLCV_DIRECT_INDICATORS,
+)
 from core.modules.indicator.contracts import BatchIndicatorResult
 
 logger = logging.getLogger(__name__)
-
-# 仅依赖 close 序列的 pandas-ta 指标（走 _ta_on_close，避免宽表 DataFrame）
-_CLOSE_SERIES_INDICATORS = frozenset(
-    {"sma", "ema", "wma", "rma", "roc", "mom", "hma", "zlma"}
-)
-
-# 需要 OHLC(V) 的高频指标：无单独便捷方法时走 _ta_on_ohlcv 裁剪通道
-_OHLCV_DIRECT_INDICATORS = frozenset(
-    {
-        "cci",
-        "willr",
-        "mfi",
-        "supertrend",
-        "vwma",
-        "cmf",
-        "ad",
-        "adosc",
-        "ppo",
-        "kc",
-        "donchian",
-        "natr",
-        "psar",
-        "stochrsi",
-        "uo",
-        "cmo",
-        "aroon",
-        "vortex",
-        "true_range",
-        "trix",
-        "kst",
-        "efi",
-        "pvt",
-        "eom",
-    }
-)
 
 
 @dataclass
@@ -319,11 +288,6 @@ class Indicator:
     # =========================================================================
     
     @classmethod
-    def warmup(cls) -> None:
-        """预加载 pandas-ta-classic（每个进程调用一次即可，重复调用无副作用）。"""
-        cls._init_ta()
-
-    @classmethod
     def compute(
         cls,
         indicator_name: str,
@@ -359,7 +323,7 @@ class Indicator:
         if ctx is None:
             return []
 
-        from core.modules.indicator.core.field_naming import compute_params
+        from .field_naming import compute_params
 
         results: List[BatchIndicatorResult] = []
         for name, configs in indicators_cfg.items():
@@ -428,6 +392,12 @@ class Indicator:
         if name == "ma":
             name = "sma"
 
+        from .field_naming import compute_params
+
+        cfg = compute_params(cfg)
+        if name == "rsi" and "length" not in cfg:
+            cfg = {**cfg, "length": 14}
+
         def close_call(method: str, **kwargs: Any) -> Optional[List[float]]:
             if batch_ctx is not None and batch_ctx.close_series is not None:
                 return cls._ta_on_close_series(method, batch_ctx.close_series, **kwargs)
@@ -439,9 +409,7 @@ class Indicator:
             return cls._ta_on_ohlcv(method, klines, **kwargs)
 
         # --- 1. 专通（close）---
-        if name == "rsi":
-            return close_call("rsi", length=int(cfg.get("length", 14)))
-        if name in _CLOSE_SERIES_INDICATORS:
+        if name in CLOSE_SERIES_INDICATORS:
             return close_call(name, **cfg)
 
         # --- 1b. 专通（OHLCV，带默认参数）---
@@ -473,7 +441,7 @@ class Indicator:
             return ohlcv_call("obv")
 
         # --- 2. 裁剪后普通 ---
-        if name in _OHLCV_DIRECT_INDICATORS:
+        if name in OHLCV_DIRECT_INDICATORS:
             return ohlcv_call(name, **cfg)
 
         cls._init_ta()
@@ -743,27 +711,3 @@ class Indicator:
             return None
         return sorted(str(name) for name in _INDICATOR_TO_CATEGORY if name)
 
-    @classmethod
-    def get_indicator_help(cls, indicator_name: str) -> str:
-        """
-        获取指标的帮助信息
-        
-        Args:
-            indicator_name: 指标名称
-        
-        Returns:
-            str: 帮助文档
-        """
-        if cls._ta is None:
-            cls._init_ta()
-
-        name = str(indicator_name or "").strip()
-        if not name:
-            return "指标不存在: "
-        try:
-            indicator_func = getattr(cls._ta, name)
-        except (AttributeError, ImportError, ModuleNotFoundError):
-            return f"指标不存在: {name}"
-        if not callable(indicator_func):
-            return f"指标不存在: {name}"
-        return indicator_func.__doc__ or "无文档"

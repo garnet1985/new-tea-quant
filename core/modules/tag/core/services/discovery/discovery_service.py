@@ -21,7 +21,7 @@ from core.modules.tag.core.services.discovery.data.discovered_tag import (
     TagDraft,
 )
 
-from .constants import TAG_FILE_NAME, TAG_SETTINGS_FILE_NAME
+from core.modules.tag.constants.discovery import TAG_FILE_NAME, TAG_SETTINGS_FILE_NAME
 from .path_rules import TagPathRules
 
 logger = logging.getLogger(__name__)

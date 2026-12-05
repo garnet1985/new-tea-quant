@@ -1,10 +1,13 @@
 import React, { useMemo } from 'react';
 import { Button, DataGrid, Dialog, Tag } from 'ui';
 import { formatDateTime } from '../../service/format/formatDateTime';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { unfinishedSessions } from './decisionSessionPick';
 import './decisionSessionDialogs.scss';
 
-function statusChip(status) {
+const LOCALE_PREFIX = 'ui.decision.';
+
+function statusChip(status, t) {
   const completed = status === 'completed';
   return (
     <Tag
@@ -12,7 +15,9 @@ function statusChip(status) {
       status={completed ? 'success' : 'warning'}
       variant="outline"
     >
-      {completed ? '已完成' : '进行中'}
+      {completed
+        ? t('ui.decision.session.status_done', '已完成')
+        : t('ui.decision.session.status_active', '进行中')}
     </Tag>
   );
 }
@@ -26,6 +31,7 @@ export default function DecisionSessionDialogs({
   onDelete,
   busy,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const unfinished = useMemo(() => unfinishedSessions(sessions), [sessions]);
   const rows = panel === 'continue' ? unfinished : sessions;
   const current = String(currentSessionId || '').trim();
@@ -35,14 +41,19 @@ export default function DecisionSessionDialogs({
       { field: 'dmId', headerName: '#', width: 72 },
       {
         field: 'status',
-        headerName: '状态',
+        headerName: t('ui.decision.session.col_status', '状态'),
         width: 120,
-        renderCell: (params) => statusChip(params.value),
+        renderCell: (params) => statusChip(params.value, t),
       },
-      { field: 'date', headerName: '停在', minWidth: 128, flex: 0.6 },
+      {
+        field: 'date',
+        headerName: t('ui.decision.session.col_date', '停在'),
+        minWidth: 128,
+        flex: 0.6,
+      },
       {
         field: 'updatedAt',
-        headerName: '更新',
+        headerName: t('ui.decision.session.col_updated', '更新'),
         minWidth: 140,
         flex: 0.8,
         valueFormatter: (params) => formatDateTime(params.value),
@@ -53,7 +64,7 @@ export default function DecisionSessionDialogs({
         ...base,
         {
           field: 'actions',
-          headerName: '操作',
+          headerName: t('ui.decision.session.col_actions', '操作'),
           sortable: false,
           minWidth: 120,
           flex: 0.5,
@@ -63,7 +74,9 @@ export default function DecisionSessionDialogs({
               disabled={busy || params.row.dmId === current}
               onClick={() => onSelect(params.row.dmId)}
             >
-              {params.row.dmId === current ? '当前' : '继续'}
+              {params.row.dmId === current
+                ? t('ui.decision.session.current', '当前')
+                : t('ui.decision.session.continue', '继续')}
             </Button>
           ),
         },
@@ -73,7 +86,7 @@ export default function DecisionSessionDialogs({
       ...base,
       {
         field: 'actions',
-        headerName: '操作',
+        headerName: t('ui.decision.session.col_actions', '操作'),
         sortable: false,
         minWidth: 220,
         flex: 1,
@@ -87,21 +100,25 @@ export default function DecisionSessionDialogs({
                 disabled={busy || isCurrent}
                 onClick={() => onSelect(params.row.dmId)}
               >
-                {isCurrent ? '当前' : (completed ? '回看' : '进入')}
+                {isCurrent
+                  ? t('ui.decision.session.current', '当前')
+                  : (completed
+                    ? t('ui.decision.session.review', '回看')
+                    : t('ui.decision.session.enter', '进入'))}
               </Button>
               <Button
                 variant="danger"
                 disabled={busy}
                 onClick={() => onDelete(params.row)}
               >
-                删除
+                {t('ui.decision.session.delete', '删除')}
               </Button>
             </div>
           );
         },
       },
     ];
-  }, [busy, current, onDelete, onSelect, panel]);
+  }, [busy, current, onDelete, onSelect, panel, t]);
 
   return (
     <Dialog
@@ -110,17 +127,27 @@ export default function DecisionSessionDialogs({
       title={(
         <span className="ntq-decision-session-dialog__title">
           <span>
-            {panel === 'continue' ? '选择要继续的模拟回测' : '管理模拟回测'}
+            {panel === 'continue'
+              ? t('ui.decision.session.title_continue', '选择要继续的模拟回测')
+              : t('ui.decision.session.title_manage', '管理模拟回测')}
           </span>
-          <Button variant="ghost" onClick={onClose}>关闭</Button>
+          <Button variant="ghost" onClick={onClose}>
+            {t('ui.decision.session.close', '关闭')}
+          </Button>
         </span>
       )}
       size="lg"
     >
       <p className="ntq-muted">
         {panel === 'continue'
-          ? '只能选择进行中的模拟回测继续。时钟停在该次回测上次停留的交易日。'
-          : '进入或回看会打开该次回测当时的时钟；删除不可恢复。'}
+          ? t(
+            'ui.decision.session.hint_continue',
+            '只能选择进行中的模拟回测继续。时钟停在该次回测上次停留的事件点。',
+          )
+          : t(
+            'ui.decision.session.hint_manage',
+            '进入或回看会打开该次回测当时的时钟；删除不可恢复。',
+          )}
       </p>
       <DataGrid
         autoHeight

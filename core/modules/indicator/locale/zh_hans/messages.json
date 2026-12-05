@@ -1,0 +1,4 @@
+{
+  "modules.indicator.module_description": "技术指标计算模块：使用pandas-ta-classic包提供技术指标计算服务，支持计算多种技术指标。",
+  "modules.indicator.module_title": "指标计算"
+}

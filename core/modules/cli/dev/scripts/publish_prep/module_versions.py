@@ -6,24 +6,29 @@
 统一 Markdown 文首（两行，硬性命名，禁止别名）：
 
 1. ``**模块：** `<name>` · **版本：** `<version>` ``
-2. ``**最低支持核心版本：** `<compatible_core_versions>` ``
+2. ``**最低支持核心版本：** `<min_core_version>` ``
 
 ``glossary.yaml`` 头注释：
 
 - ``# Version: <version>``
-- ``# Compatible-Core: <compatible_core_versions>``
+- ``# Compatible-Core: <min_core_version>``（写版本号本身，不写 ``>=``）
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import yaml
 
 from core.infra.project_context import ProjectContext
 
 REPO_ROOT = ProjectContext.path.get_project_root()
+
+_PACKAGE_ENUM = frozenset({"core", "custom"})
+_SEMVER_FULL = re.compile(r"^\d+\.\d+\.\d+$")
+_FORBIDDEN_ZH_LOCALE_DIRS = frozenset({"zh-CN", "zh-TW", "zh-HK", "zh", "zh-fan"})
+
 
 _MODULE_PACKAGE_ROOTS: Tuple[Tuple[str, Path], ...] = (
     ("core/modules", REPO_ROOT / "core" / "modules"),
@@ -194,6 +199,16 @@ def iter_versioned_doc_paths(module_root: Path) -> List[Tuple[Path, str]]:
     add(module_root / "README.md", "optional")
 
     for path in sorted(module_root.rglob("TEST_CASES.md")):
+        # 跳过嵌套模块（如 setup assets 里的 userspace/modules/*）
+        nested = False
+        for parent in path.parents:
+            if parent == module_root or parent == module_root.parent:
+                break
+            if (parent / "module_info.yaml").is_file():
+                nested = True
+                break
+        if nested:
+            continue
         add(path, "required")
 
     docs_root = module_root / "docs"
@@ -256,9 +271,14 @@ def validate_module_info_changelog(
             issues.append(err)
             continue
         ver = data.get("version")
-        changelog = data.get("changelog") or []
+        changelog = data.get("changelog")
+        if changelog is None:
+            issues.append(f"{rel}: 缺少 changelog（无改动须为 []）")
+            continue
+        if not isinstance(changelog, list):
+            issues.append(f"{rel}: changelog 须为 list")
+            continue
         if not changelog:
-            issues.append(f"{rel}: 缺少 changelog")
             continue
         head = changelog[0] if isinstance(changelog[0], dict) else {}
         if str(head.get("version")) != str(ver):
@@ -267,6 +287,103 @@ def validate_module_info_changelog(
             )
         if not head.get("changes"):
             issues.append(f"{rel}: changelog 首条 changes 为空")
+    return issues
+
+
+def _min_core_version(data: Dict[str, Any]) -> str:
+    """新字段 ``min_core_version``；兼容读旧 ``compatible_core_versions``（剥 ``>=``）。"""
+    raw = data.get("min_core_version")
+    if raw is None or str(raw).strip() == "":
+        raw = data.get("compatible_core_versions")
+    text = str(raw or "").strip()
+    if text.startswith(">="):
+        text = text[2:].strip()
+    elif text.startswith(">"):
+        text = text[1:].strip()
+    return text
+
+
+def validate_module_info_schema(
+    info_paths: Optional[Sequence[Path]] = None,
+) -> List[str]:
+    """新 schema：package / group / version / min_core_version / locale(en)。"""
+    issues: List[str] = []
+    core_system_versions: Dict[str, str] = {}
+    for info_path in info_paths or iter_module_info_paths():
+        if not info_path.is_file():
+            continue
+        rel = _rel(info_path)
+        data, err = _read_module_info(info_path)
+        if err:
+            issues.append(err)
+            continue
+        assert data is not None
+        package = str(data.get("package") or "").strip()
+        version = str(data.get("version") or "").strip()
+        min_core = _min_core_version(data)
+
+        for key in ("package", "group", "version", "min_core_version", "description", "dependencies", "changelog"):
+            if key == "min_core_version":
+                if not min_core and "min_core_version" not in data and "compatible_core_versions" not in data:
+                    issues.append(f"{rel}: 缺少 min_core_version")
+                continue
+            if key not in data:
+                issues.append(f"{rel}: 缺少必需字段 {key}")
+
+        if package and package not in _PACKAGE_ENUM:
+            issues.append(f"{rel}: package={package!r} 须为 core|custom")
+        # 位置 × package：core 树内必须 package:core；custom 只能 userspace/modules/
+        try:
+            info_path.parent.resolve().relative_to((REPO_ROOT / "core").resolve())
+            under_core = True
+        except ValueError:
+            under_core = False
+        if under_core and package and package != "core":
+            issues.append(
+                f"{rel}: package={package!r} 与路径不符（core 树内须为 'core'；"
+                f"custom 只能放在 userspace/modules/）"
+            )
+        if package == "core":
+            if version and min_core and version != min_core:
+                issues.append(
+                    f"{rel}: core 的 version={version!r} 须等于 min_core_version={min_core!r}"
+                )
+            if version:
+                core_system_versions[rel] = version
+        # group 为 UI 自由标签，不强制等于 package
+        if version and not _SEMVER_FULL.match(version):
+            issues.append(f"{rel}: version={version!r} 须为 MAJOR.MINOR.PATCH")
+        if min_core and not _SEMVER_FULL.match(min_core):
+            issues.append(
+                f"{rel}: min_core_version={min_core!r} 须为单一版本号（禁止 >= 等 range）"
+            )
+        if "compatible_core_versions" in data and "min_core_version" not in data:
+            issues.append(
+                f"{rel}: 请将 compatible_core_versions 迁移为 min_core_version（单一版本号）"
+            )
+
+        locale_en = info_path.parent / "locale" / "en"
+        if not locale_en.is_dir():
+            issues.append(f"{rel}: 缺少 locale/en/（英语 fallback 必选）")
+        else:
+            if not any(locale_en.glob("*.json")):
+                issues.append(f"{rel}: locale/en/ 下须有至少一个扁平 .json")
+        locale_root = info_path.parent / "locale"
+        if locale_root.is_dir():
+            for child in locale_root.iterdir():
+                if child.is_dir() and child.name in _FORBIDDEN_ZH_LOCALE_DIRS:
+                    issues.append(
+                        f"{rel}: 禁止中文地区码/笼统目录 locale/{child.name}/"
+                        f"（须用 zh_hans / zh_hant 等小写 script 码，禁止地区码）"
+                    )
+
+    # 全库 package:core version 彼此一致
+    uniq = sorted(set(core_system_versions.values()))
+    if len(uniq) > 1:
+        sample = ", ".join(f"{k}={v}" for k, v in sorted(core_system_versions.items())[:8])
+        issues.append(
+            f"core 模块 version 不一致: {uniq}；样例: {sample}"
+        )
     return issues
 
 
@@ -283,13 +400,13 @@ def validate_module_doc_versions(
             issues.append(err)
             continue
         ssot = str(data.get("version") or "").strip()
-        core_compat = str(data.get("compatible_core_versions") or "").strip()
+        core_compat = _min_core_version(data or {})
         mod_name = str(data.get("name") or "").strip()
         if not ssot:
             issues.append(f"{_rel(info_path)}: 缺少 version")
             continue
         if not core_compat:
-            issues.append(f"{_rel(info_path)}: 缺少 compatible_core_versions")
+            issues.append(f"{_rel(info_path)}: 缺少 min_core_version")
             continue
         if not mod_name:
             issues.append(f"{_rel(info_path)}: 缺少 name")
@@ -346,7 +463,7 @@ def validate_module_doc_versions(
             elif core_found != core_compat:
                 issues.append(
                     f"{rel}: 最低支持核心版本 {core_found!r} "
-                    f"≠ module_info.compatible_core_versions {core_compat!r}"
+                    f"≠ module_info.min_core_version {core_compat!r}"
                 )
     return issues
 
@@ -453,7 +570,7 @@ def sync_module_doc_versions(
         if err or not data:
             continue
         ssot = str(data.get("version") or "").strip()
-        core_compat = str(data.get("compatible_core_versions") or "").strip()
+        core_compat = _min_core_version(data)
         mod_name = str(data.get("name") or "").strip()
         if not ssot or not core_compat or not mod_name:
             continue

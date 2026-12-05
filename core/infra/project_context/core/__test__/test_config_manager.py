@@ -19,12 +19,12 @@ class TestConfigManager:
 
         assert isinstance(data_config, dict)
         assert "default_start_date" in data_config
-        assert "default_market_profile_key" in data_config
+        assert "default_market_id" in data_config
         assert "decimal_places" in data_config
 
-    def test_get_default_market_profile_key(self):
+    def test_get_default_market_id(self):
         """测试获取默认 market profile key"""
-        key = ProjectContext.config.get_default_market_profile_key()
+        key = ProjectContext.config.get_default_market_id()
 
         assert isinstance(key, str)
         assert key == "china_a_stock"
@@ -113,7 +113,7 @@ class TestConfigManagerInternal:
     def test_required_data_keys_from_defaults(self):
         start = ConfigManager.get_default_start_date()
         assert isinstance(start, str) and len(start) == 8 and start.isdigit()
-        assert ConfigManager.get_default_market_profile_key()
+        assert ConfigManager.get_default_market_id()
         assert ConfigManager.get_decimal_places() >= 0
         places = ConfigManager.get_adj_factor_event_decimal_places()
         assert set(places) == {"factor_places", "price_places", "diff_places"}
@@ -128,12 +128,12 @@ class TestConfigManagerInternal:
                 ConfigManager.get_default_start_date()
 
     @pytest.mark.force_run
-    def test_missing_market_profile_key_raises(self):
+    def test_missing_default_market_id_key_raises(self):
         from unittest.mock import patch
 
         with patch.object(ConfigManager, "load_data_config", return_value={}):
-            with pytest.raises(KeyError, match="default_market_profile_key"):
-                ConfigManager.get_default_market_profile_key()
+            with pytest.raises(KeyError, match="default_market_id"):
+                ConfigManager.get_default_market_id()
 
     @pytest.mark.force_run
     def test_missing_decimal_places_raises(self):

@@ -1,6 +1,6 @@
 # Series Relation 术语表
-# Version: 0.1.0
-# Compatible-Core: >=0.5.0
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # 多序列对齐与关系摘要；不做因果推断/预测；不是 factor 研究，也不是通用 UI 绘图库。

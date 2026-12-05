@@ -6,9 +6,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_MIN_SAMPLES_PER_FEATURE = 10
-_LOGISTIC_MAX_ITER = 100
-_LOGISTIC_TOL = 1e-8
+from core.modules.analysis.constants.classical import LOGISTIC_MAX_ITER, LOGISTIC_TOL
+from core.modules.analysis.core.validation import validate_feature_matrix
 
 
 def _validate_inputs(
@@ -18,35 +17,9 @@ def _validate_inputs(
     *,
     min_samples: int,
 ) -> Dict[str, Any]:
-    n = len(feature_matrix)
-    p = len(feature_names)
-    if p == 0:
-        return {"ok": False, "status": "skipped", "reason": "no_features"}
-    if n != len(target):
-        return {
-            "ok": False,
-            "status": "skipped",
-            "reason": "length_mismatch",
-            "n": n,
-        }
-    if n < min_samples:
-        return {
-            "ok": False,
-            "status": "skipped",
-            "reason": "insufficient_samples",
-            "n": n,
-            "min_samples": min_samples,
-        }
-    if n // p < _MIN_SAMPLES_PER_FEATURE:
-        return {
-            "ok": False,
-            "status": "skipped",
-            "reason": "insufficient_samples_per_feature",
-            "n": n,
-            "n_features": p,
-            "min_ratio": _MIN_SAMPLES_PER_FEATURE,
-        }
-    return {"ok": True, "n": n, "n_features": p}
+    return validate_feature_matrix(
+        feature_matrix, feature_names, target, min_samples=min_samples
+    )
 
 
 def _as_matrix(feature_matrix: Sequence[Sequence[float]]) -> np.ndarray:
@@ -85,7 +58,7 @@ def _fit_unregularized_logistic(
     """Newton / IRLS MLE. Returns ``(coefs, probs, hessian)`` or ``None``."""
     n_coef = design.shape[1]
     beta = np.zeros(n_coef, dtype=float)
-    for _ in range(_LOGISTIC_MAX_ITER):
+    for _ in range(LOGISTIC_MAX_ITER):
         probs = _sigmoid(design @ beta)
         weights = np.clip(probs * (1.0 - probs), 1e-12, None)
         hessian = design.T @ (design * weights[:, None])
@@ -95,7 +68,7 @@ def _fit_unregularized_logistic(
         except np.linalg.LinAlgError:
             return None
         beta = beta + step
-        if float(np.max(np.abs(step))) < _LOGISTIC_TOL:
+        if float(np.max(np.abs(step))) < LOGISTIC_TOL:
             break
     if not np.all(np.isfinite(beta)):
         return None

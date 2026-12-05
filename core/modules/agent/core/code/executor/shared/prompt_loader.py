@@ -29,11 +29,6 @@ def content_root() -> Path:
     return _CONTENT_ROOT
 
 
-def prompts_root() -> Path:
-    """兼容旧名：现为 content 根。"""
-    return _CONTENT_ROOT
-
-
 def load_prompt(rel_path: str, *, variables: Optional[Mapping[str, str]] = None) -> str:
     """Load ``content/<rel_path>`` and substitute ``{{name}}`` placeholders."""
     text = _read_file(rel_path)

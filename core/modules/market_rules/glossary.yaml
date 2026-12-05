@@ -1,0 +1,36 @@
+# Version: 0.6.1
+# Compatible-Core: 0.6.1
+version: "0.1.0"
+terms:
+  - id: market_id
+    term: market_id
+    definition: >
+      市场规则包主键（如 china_a_stock）。进程 mount 时使用；不是数据表字段。
+    code: MarketRules.mount / MarketRuleset.market_id
+    avoid: [profile_id, market_profile]
+
+  - id: MarketRules
+    term: MarketRules
+    definition: >
+      模块门面：挂载与查询当前规则。调用方应 current()，不要层层传 ruleset。
+    code: core.modules.market_rules.MarketRules
+
+  - id: MarketRuleset
+    term: MarketRuleset
+    definition: >
+      单市场已解析规则实例（涨跌停、手数、卖出限制、L1 getters）。
+    code: contracts.MarketRuleset
+    avoid: [MarketBaseRules, profile]
+
+  - id: mount
+    term: mount
+    definition: >
+      将某 market_id 设为进程当前规则；之后 current() 返回该套。
+    code: MarketRules.mount
+
+  - id: pnl_color_rule
+    term: pnl_color_rule
+    definition: >
+      UI 涨跌配色：red_up（红涨绿跌）或 green_up（绿涨红跌）。
+    code: MarketRuleset.pnl_color_rule
+    avoid: [pnl_polarity]

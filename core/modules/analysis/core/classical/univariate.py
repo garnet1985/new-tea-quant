@@ -34,7 +34,7 @@ def quantile_buckets(
         bucket_count -= 1
 
     rows = sorted(
-        zip(values, outcomes_roi, outcomes_is_win),
+        zip(values, outcomes_roi, outcomes_is_win, strict=False),
         key=lambda item: float(item[0]),
     )
     buckets: List[Dict[str, Any]] = []
@@ -129,7 +129,7 @@ def _pearson(xs: Sequence[float], ys: Sequence[float]) -> float:
         return 0.0
     mean_x = sum(xs) / n
     mean_y = sum(ys) / n
-    num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=False))
     den_x = math.sqrt(sum((x - mean_x) ** 2 for x in xs))
     den_y = math.sqrt(sum((y - mean_y) ** 2 for y in ys))
     if den_x == 0.0 or den_y == 0.0:

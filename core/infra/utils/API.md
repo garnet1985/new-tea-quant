@@ -1,8 +1,8 @@
 # Utils API 文档
 
-**模块：** `infra.utils` · **版本：** `0.2.2`
+**模块：** `infra.utils` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -17,7 +17,7 @@
 
 ## Utils
 
-**描述：** 通用无业务工具门面 — `date` / `types` / `io` / `math` / `markdown` / `locale`
+**描述：** 通用无业务工具门面 — `date` / `types` / `io` / `math` / `markdown` / `locale` / `pkg` / `net` / `process`
 
 ### date
 
@@ -60,8 +60,10 @@ Utils.date.diff_days("20240101", "20240116")
 | `write_dicts_to_csv` / `read_csv_to_dicts` | List[dict] ↔ CSV |
 | `dicts_to_csv_bytes` / `csv_bytes_to_dicts` | 内存 CSV |
 | `write_archive` / `read_archive_files` | zip / tar.gz / csv |
+| `atomic_write_bytes` / `atomic_write_json` | 同目录临时文件 + replace |
 
 - **状态：** `beta`
+- **引入版本（原子写）：** `0.2.3`
 
 ### math
 
@@ -132,6 +134,43 @@ Utils.pkg.announce()
 code = Utils.pkg.run_pip(["install", "-r", "requirements.txt"])
 npm_env = Utils.pkg.npm_env()
 ```
+
+### net
+
+`Utils.net.https_context() -> ssl.SSLContext`  
+`Utils.net.urlopen_https(req, *, timeout=None, **kwargs)`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`
+- **描述：** HTTPS 优先用 certifi CA（规避 macOS 官方 Python 缺系统证书）。调用方经门面使用，勿深导入 `core/net/ssl_context`
+- **举例：**
+
+```python
+from core.infra.utils import Utils
+from urllib.request import Request
+
+with Utils.net.urlopen_https(Request("https://example.com"), timeout=10) as resp:
+    ...
+```
+
+### process
+
+`Utils.process.interrupt_requested() -> bool`  
+`Utils.process.request_interrupt() -> None`  
+`Utils.process.kill_process_group(pid, *, grace_sec=5.0) -> None`  
+`Utils.process.terminate_multiprocessing_children(*, grace_sec=3.0) -> None`  
+`Utils.process.kill_pids_with_process_groups(pids, *, grace_sec=5.0) -> int`  
+`Utils.process.pids_listening_on(port) -> list[int]`  
+`Utils.process.process_cmdline(pid) -> str`  
+`Utils.process.windows_new_process_group_flag() -> int`  
+`Utils.process.install_interrupt_force_exit() -> None`  
+`Utils.process.interrupt_force_exit_installed() -> bool`
+
+- **类型：** `static`
+- **状态：** `beta`
+- **引入版本：** `0.2.3`（本分支从 `core.ui` 迁入，不升号）
+- **描述：** 进程组 / Ctrl+C / 监听端口；launcher、BFF、DuckDB、BE 共用
 
 ---
 

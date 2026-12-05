@@ -2,9 +2,11 @@ import React from 'react';
 import Button from 'ui/button/button';
 import Icon from 'ui/icon/icon';
 import { pickToken } from 'ui/tokens';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
 const VARIANTS = ['button', 'link'];
+const SHELL_PREFIX = 'ui.shell.';
 
 /**
  * 「成为会员」注册入口展示壳。
@@ -16,11 +18,16 @@ const VARIANTS = ['button', 'link'];
  */
 function BecomeMemberLink({
   href = '',
-  label = '成为会员',
+  label,
   variant = 'button',
   className = '',
   ...rest
 }) {
+  const { t } = useLocaleMessages(SHELL_PREFIX);
+  const resolvedLabel = label != null && label !== ''
+    ? label
+    : t('ui.shell.member.register_link', '成为会员');
+
   const url = String(href || '').trim();
   if (!url) return null;
 
@@ -35,7 +42,7 @@ function BecomeMemberLink({
         rel="noopener noreferrer"
         {...rest}
       >
-        <span>{label}</span>
+        <span>{resolvedLabel}</span>
         <Icon name="chevronRight" size="sm" />
       </a>
     );
@@ -50,7 +57,7 @@ function BecomeMemberLink({
       className={['ntq-become-member-link', className].filter(Boolean).join(' ')}
       {...rest}
     >
-      {label}
+      {resolvedLabel}
     </Button>
   );
 }

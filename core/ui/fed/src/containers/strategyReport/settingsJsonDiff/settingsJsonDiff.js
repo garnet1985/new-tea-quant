@@ -2,10 +2,13 @@ import React, { useMemo } from 'react';
 import ReactDiffViewer, { DiffMethod } from 'react-diff-viewer-continued';
 import { Tag } from 'ui';
 import { DICT_PARSER_TEXT_FONT } from 'containers/editor';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
 /** 与常见编辑器一致；过大缩进会加重横向滚动 */
 const JSON_INDENT = 2;
+
+const LOCALE_PREFIX = 'ui.strategy.report.';
 
 export function buildSettingsDiff(left, right) {
   if (left === undefined && right === undefined) {
@@ -81,9 +84,14 @@ function formatSettingsJson(obj) {
 function SettingsJsonDiff({
   left,
   right,
-  leftTitle = '当前版本',
-  rightTitle = '对比版本',
+  leftTitle,
+  rightTitle,
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const resolvedLeftTitle = leftTitle
+    ?? t('ui.strategy.report.settings_diff.left_title', '当前版本');
+  const resolvedRightTitle = rightTitle
+    ?? t('ui.strategy.report.settings_diff.right_title', '对比版本');
   const oldStr = useMemo(() => formatSettingsJson(left), [left]);
   const newStr = useMemo(() => formatSettingsJson(right), [right]);
   const structuralDiffs = useMemo(
@@ -94,26 +102,34 @@ function SettingsJsonDiff({
   return (
     <div className="ntq-settings-json-diff">
       <p className="ntq-settings-json-diff__meta ntq-muted">
-        基于
-        {' '}
-        <code className="ntq-settings-json-diff__code">react-diff-viewer-continued</code>
-        {' '}
-        + 行级 diff；缩进 {JSON_INDENT} 空格；字体同 Dict 编辑器。
+        {t(
+          'ui.strategy.report.settings_diff.meta',
+          '基于 react-diff-viewer-continued + 行级 diff；缩进 {n} 空格；字体同 Dict 编辑器。',
+          { n: JSON_INDENT },
+        )}
       </p>
       <div className="ntq-settings-json-diff__legend">
         <Tag
           status={structuralDiffs === 0 ? 'neutral' : 'warning'}
           variant={structuralDiffs === 0 ? 'outline' : 'solid'}
         >
-          {structuralDiffs === 0 ? '对象结构无差异' : `对象路径差异约 ${structuralDiffs} 处`}
+          {structuralDiffs === 0
+            ? t('ui.strategy.report.settings_diff.struct_none', '对象结构无差异')
+            : t('ui.strategy.report.settings_diff.struct_n', '对象路径差异约 {n} 处', {
+              n: structuralDiffs,
+            })}
         </Tag>
         <span className="ntq-settings-json-diff__swatch-row">
           <span className="ntq-settings-json-diff__swatch ntq-settings-json-diff__swatch--removed" />
-          <span className="ntq-caption ntq-muted">删除行（左）</span>
+          <span className="ntq-caption ntq-muted">
+            {t('ui.strategy.report.settings_diff.removed', '删除行（左）')}
+          </span>
         </span>
         <span className="ntq-settings-json-diff__swatch-row">
           <span className="ntq-settings-json-diff__swatch ntq-settings-json-diff__swatch--added" />
-          <span className="ntq-caption ntq-muted">新增行（右）</span>
+          <span className="ntq-caption ntq-muted">
+            {t('ui.strategy.report.settings_diff.added', '新增行（右）')}
+          </span>
         </span>
       </div>
 
@@ -122,8 +138,8 @@ function SettingsJsonDiff({
           oldValue={oldStr}
           newValue={newStr}
           splitView
-          leftTitle={leftTitle}
-          rightTitle={rightTitle}
+          leftTitle={resolvedLeftTitle}
+          rightTitle={resolvedRightTitle}
           compareMethod={DiffMethod.LINES}
           disableWordDiff
           showDiffOnly={false}

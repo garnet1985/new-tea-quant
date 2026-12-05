@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import Dict, Any
 
+from core.infra.locale import loc
+
 from ..data_keys import SYS_DATA_KEY
-from .loader import MacroLprLoader
+from .contract import MacroLprContract
 
 
 MACRO_LPR_DECLARATION: Dict[str, Any] = {
@@ -12,9 +14,14 @@ MACRO_LPR_DECLARATION: Dict[str, Any] = {
         "key": SYS_DATA_KEY.MACRO_LPR,
         "type": "time_series",
         "scope": "global",
-        "display_name": "宏观 LPR",
+        "display_name": loc(
+            zh_hans="宏观 LPR",
+            en="Macro LPR",
+            default="zh_hans",
+        ),
         "unique_keys": ["date"],
-        "loader": MacroLprLoader,
+        "base_time_field": "date",
+        "contract": MacroLprContract,
     },
     # runtime 在声明里不需要，运行时注入
     "specific": {},

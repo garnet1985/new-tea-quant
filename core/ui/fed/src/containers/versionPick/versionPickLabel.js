@@ -1,7 +1,10 @@
 import React from 'react';
 import HelpTooltip from 'ui/message/helpTooltip';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { versionPickMarks } from './versionPickMarks';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.version_pick.';
 
 function stopRowAction(event) {
   event.preventDefault();
@@ -22,8 +25,9 @@ function VersionMarkHints({ marks }) {
 }
 
 export default function VersionPickLabel({ version, id, suffix }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const vid = String(id || version?.id || '').trim() || '—';
-  const marks = versionPickMarks(version);
+  const marks = versionPickMarks(version, t);
   return (
     <span className="ntq-version-pick-label">
       <span className="ntq-version-pick-label__id">{vid}</span>
@@ -51,7 +55,7 @@ export default function VersionPickLabel({ version, id, suffix }) {
             variant="help"
             iconSize={18}
             placement="right"
-            ariaLabel="版本标记说明"
+            ariaLabel={t('ui.version_pick.mark.help_aria', '版本标记说明')}
           />
         </span>
       ) : null}

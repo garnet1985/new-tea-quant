@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo } from 'react';
 import Editor from 'containers/editor';
-import strategyGoalSchema from './editorSchemas/strategyGoal';
 import {
   applyGoalActions,
+  buildStrategyGoalSchema,
   normalizeGoalSettings,
 } from './editorSchemas/strategyGoal';
 import {
@@ -13,6 +13,7 @@ import {
   cleanupSimulationByTemplate,
   resolveSimulationDisplayValue,
 } from './editorSchemas/strategySimulation';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 const editorAreEqual = (prev, next) => (
   prev.schema === next.schema
@@ -33,6 +34,8 @@ export const GoalSettingsEditor = React.memo(function GoalSettingsEditor({
   onGoalChange,
   context,
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const schema = useMemo(() => buildStrategyGoalSchema(t), [t]);
   const value = useMemo(() => normalizeGoalSettings(goal), [goal]);
   const handleChange = useCallback(
     (nextValue) => onGoalChange(applyGoalActions(nextValue || {})),
@@ -41,7 +44,7 @@ export const GoalSettingsEditor = React.memo(function GoalSettingsEditor({
 
   return (
     <MemoEditor
-      schema={strategyGoalSchema}
+      schema={schema}
       value={value}
       onChange={handleChange}
       context={context}

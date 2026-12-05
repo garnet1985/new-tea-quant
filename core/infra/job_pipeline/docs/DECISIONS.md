@@ -1,8 +1,8 @@
 # Job Pipeline — 设计与决策
 
-**模块：** `infra.job_pipeline` · **版本：** `0.1.0`
+**模块：** `infra.job_pipeline` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录本模块的设计目标、方案思路与拍板决策。  
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -116,6 +116,42 @@
 **为什么选它：** 协作取消对正在跑的重任务体验差且难保证立即退出；僵死才需要用户强制释放管道。
 
 **放弃了什么：** 坞上对 running 暴露「取消 / 取消中」。
+
+---
+
+## DEC-08：`strategy_scan` 入 BFF 队列（已落地）
+
+**是什么：** `VALID_KINDS` 含 `strategy_scan`；agent 可用 `running_lease(kind=strategy_scan)`。BFF `ScannerRunLauncher` 现经 `JobPipeline.submit` / `register_handler("strategy_scan")` 入队，后台线程占 running 槽（与 tag_run 同形）。
+
+**曾暂留原因：** 扫描异步壳曾与其它 launcher 未统一。
+
+**现状：** BFF 与 agent 共用管道互斥；本地仅保留同 kind 单飞 `_ACTIVE_JOB_ID` 作进程内兜底。
+
+---
+
+## DEC-09：`import_data` 进度经注入读函数，不硬依赖 setup
+
+**是什么：** `progress_view` 不再 import `Setup`；BFF `register_job_pipeline_handlers` 调用 `JobPipeline.set_import_progress_reader(Setup.runtime.read_import_progress)`。
+
+**为什么选它：** 避免 `infra.job_pipeline → infra.setup`；setup 也不反向依赖 job_pipeline。
+
+---
+
+## DEC-10：`strategy_scan` 进度根 id 为 `scan-*`
+
+**是什么：** `progress_root_candidates` 对 `strategy_scan` 推断 `scan-{resource}-{jid}`；`strategy_run` / `attribute` / `rolling` 仍用 `pipeline-{resource}-{jid}`。
+
+**为什么选它：** 与 `strategy.scan_progress._root_id` 对齐；原先误猜 `pipeline-*` 会导致任务表挂不上扫描树进度。
+
+---
+
+## DEC-11：单测覆盖 runtime 走门面，不穿透 queue_store
+
+**是什么：** `JobPipeline.use_runtime_dir_for_tests` / `reset_for_tests`；跨模块单测优先 `NTQ_USERSPACE_ROOT` + `ProjectContext.cache.clear_userspace_cache`。
+
+**为什么选它：** 与 Progress DEC-05 一致；避免 BFF 等测实现路径 `queue_store.queue_path`。
+
+**放弃了什么：** 测试侧 monkeypatch `registry_store._runtime_dir` / `queue_store.queue_path`。
 
 ---
 

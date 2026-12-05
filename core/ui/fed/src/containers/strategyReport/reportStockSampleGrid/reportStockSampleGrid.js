@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataGrid, Select, TextField } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
 /**
@@ -12,11 +13,11 @@ function ReportStockSampleGrid({
   headerAction,
   searchValue,
   onSearchChange,
-  searchPlaceholder = '搜索代码或名称...',
+  searchPlaceholder,
   sortValue,
   onSortChange,
   sortSelectLabelId = 'report-stock-sort-label',
-  sortLabel = '排序',
+  sortLabel,
   sortMenuItems,
   rows,
   columns,
@@ -30,6 +31,13 @@ function ReportStockSampleGrid({
   defaultPageSize = 10,
   pageSizeOptions = [10, 25, 50, 100],
 }) {
+  const { t } = useLocaleMessages('ui.strategy.');
+  const resolvedSearchPh = searchPlaceholder != null && searchPlaceholder !== ''
+    ? searchPlaceholder
+    : t('ui.strategy.report.stock_search_ph', '搜索代码或名称...');
+  const resolvedSortLabel = sortLabel != null && sortLabel !== ''
+    ? sortLabel
+    : t('ui.strategy.report.stock_sort', '排序');
   const showSortSelect = Array.isArray(sortMenuItems)
     && sortMenuItems.length > 0
     && typeof onSortChange === 'function';
@@ -100,7 +108,7 @@ function ReportStockSampleGrid({
             className="ntq-report-stock-sample-grid__search"
             labelPlacement="none"
             maxWidth={false}
-            placeholder={searchPlaceholder}
+            placeholder={resolvedSearchPh}
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
           />
@@ -108,7 +116,7 @@ function ReportStockSampleGrid({
             <Select
               className="ntq-report-stock-sample-grid__sort"
               id={sortSelectLabelId}
-              label={sortLabel}
+              label={resolvedSortLabel}
               labelPlacement="none"
               maxWidth={false}
               value={sortValue}

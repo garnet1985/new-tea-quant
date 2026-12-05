@@ -1,0 +1,164 @@
+{
+  "market_id": "hong_kong",
+  "meta": {
+    "name": "港股市场",
+    "description": "联交所现货；无 A 式涨跌停；手数与 tick 按标的/价位表",
+    "location": "HK",
+    "currency": "HKD",
+    "calendar": "HKEX",
+    "timezone": "Asia/Hong_Kong",
+    "pnl_color_rule": "green_up",
+    "trading_days_per_year": 247,
+    "risk_free_key": "macro.hibor"
+  },
+  "trading": {
+    "sell_restriction_t_plus": 0,
+    "settlement_t_plus": 2,
+    "allow_short": true,
+    "min_notional": 0
+  },
+  "data": {
+    "required_contract_keys": [
+      "stock.list",
+      "stock.kline.daily",
+      "trade.calendar"
+    ],
+    "auto_inject_contract_keys": [],
+    "universe_id_pattern": "\\.HK$"
+  },
+  "amplitude_limit": {
+    "mode": "ratio",
+    "default_ratio": 0.0,
+    "price_round_decimals": 3,
+    "allow_enter_at_limit_up": true,
+    "allow_exit_at_limit_down": true,
+    "default_risk": {},
+    "rules": []
+  },
+  "lot_size": {
+    "default_min_lot": 100,
+    "default_lot_step": 100,
+    "rules": []
+  },
+  "tick": {
+    "description": "HKEX 价位表示意（简化）",
+    "size": 0.01,
+    "bands": [
+      {
+        "max_price": 0.25,
+        "tick": 0.001
+      },
+      {
+        "max_price": 0.5,
+        "tick": 0.005
+      },
+      {
+        "max_price": 10,
+        "tick": 0.01
+      },
+      {
+        "max_price": 20,
+        "tick": 0.02
+      },
+      {
+        "max_price": 100,
+        "tick": 0.05
+      },
+      {
+        "max_price": 200,
+        "tick": 0.1
+      },
+      {
+        "max_price": 500,
+        "tick": 0.2
+      },
+      {
+        "max_price": 1000,
+        "tick": 0.5
+      },
+      {
+        "max_price": 2000,
+        "tick": 1
+      },
+      {
+        "max_price": 5000,
+        "tick": 2
+      },
+      {
+        "tick": 5
+      }
+    ]
+  },
+  "instrument_maps": {
+    "lot": {
+      "description": "每股 board lot；优先 overrides / stock.list.board_lot",
+      "source": "data",
+      "data_key": "stock.list",
+      "field": "board_lot",
+      "overrides": {
+        "0700.HK": {
+          "min_lot": 100,
+          "lot_step": 100
+        },
+        "9988.HK": {
+          "min_lot": 100,
+          "lot_step": 100
+        },
+        "3690.HK": {
+          "min_lot": 100,
+          "lot_step": 100
+        },
+        "0005.HK": {
+          "min_lot": 400,
+          "lot_step": 400
+        }
+      }
+    }
+  },
+  "costs": {
+    "fee_components": [
+      {
+        "key": "commission",
+        "description": "券商佣金，买卖双边",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.00025,
+        "min_amount": 0,
+        "is_tax": false
+      },
+      {
+        "key": "stamp_duty",
+        "description": "印花税，买卖双方",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.001,
+        "is_tax": true
+      },
+      {
+        "key": "trading_fee",
+        "description": "交易所交易费等（示意合并）",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 5.65e-05,
+        "is_tax": false
+      }
+    ]
+  },
+  "risk_tags": [
+    {
+      "id": "trading_halt",
+      "description": "停牌日不可交易（演示）",
+      "matching": {
+        "match_on": "data_period",
+        "data_key": "stock.halt_periods"
+      },
+      "rules": [
+        {
+          "type": "tradable",
+          "allow_enter": false,
+          "allow_exit": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""回测前解析实入池：stock_list_filter → sampling → ``to_sample_list`` → 排序（指纹前）。
+"""回测前解析实入池：market 宇宙 → stock_list_filter → sampling → ``to_sample_list``。
 
 调用方: Strategy.simulate、DecisionMaker 找枚举 vid。
 维度查询只经 DataManager.stock.list.filter_ids。
@@ -21,13 +21,17 @@ from core.modules.strategy.core.services.discovery.data.discovered_strategy impo
 from core.modules.strategy.core.services.entity_loader.global_entity_loader import (
     GlobalEntityCache,
 )
+from core.modules.strategy.core.services.entity_loader.market_universe_filter import (
+    filter_entity_ids_for_market,
+    market_id_from_settings,
+)
 from core.modules.strategy.core.services.entity_loader.stock_sampling import StockSampler
 
 logger = logging.getLogger(__name__)
 
 
 class SampleListResolver:
-    """DB 宇宙 → data.stock_list_filter → settings.sampling → hooks.to_sample_list → sorted unique。"""
+    """DB 宇宙 → market_id 后缀宇宙 → stock_list_filter → sampling → hooks → sorted。"""
 
     @classmethod
     def resolve(
@@ -43,6 +47,9 @@ class SampleListResolver:
             else GlobalEntityCache.get_stock_list()
         )
         stock_list = cls._normalize_ids(raw_universe)
+        stock_list = filter_entity_ids_for_market(
+            stock_list, market_id=market_id_from_settings(settings)
+        )
         stock_list = cls._apply_stock_list_filter(settings, stock_list)
 
         if settings.sampling.use_sampling:

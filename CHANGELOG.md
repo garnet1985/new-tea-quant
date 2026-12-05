@@ -23,7 +23,15 @@
 
 ---
 
-### v0.6.0 (TBD)
+### v0.6.1 (2026-12-04)
+
+- Module Manager：统一模块清单、custom 开关与依赖闸门、位置 × package 双重校验、`activate_custom` 启动装配、disable 预览与 cascade
+- `package` 枚举收成 `core` \| `custom`（原 `system` 并入 `core`；UI 分区改由 `group`）
+- 设置页声明式 slots（模块根 `ui/settings_slots.yaml`，BFF 从 `list_active` 聚合）
+- `modules.ntq_external` 随 `userspace.zip`（`devcli pu`）安装；默认启用、可关
+- 自动升级地板：`min_upgrade_from = 0.6.1`（更旧安装需人工中间版或重装；自 0.6.2 起可官网探测自动升）
+
+### v0.6.0 (2026-11-25)
 
 - **破坏性改动** 0.6.0 起改用 NTQ 许可证。（见具体改动A，非商业可以随便玩，商用需授权）
 - **破坏性改动** 升级python最小支持到3.11，不再支持3.9和3.10，测试3.14和3.15版本python有安装问题，无法找到wheel（这个是package社区还没有更新，ntq无法解决）
@@ -42,6 +50,7 @@
 - 按照模块规范重新整理了安装模块
 - 演示数据包不再随仓库发布，改用使用官网下载，大幅度减小了安装包的大小。
 - 将所有和NTQ官网的通信收入ntq_external模块中；
+- `ntq_external` 迁至 `userspace/modules/`（`package: custom`），随 `userspace.zip`（`devcli pu`）安装；`import userspace.modules.ntq_external`；Module Manager 增加位置 × `package` 双重校验（路径与声明不一致则不可启用）
 - 重制了整个演示策略和标签生成，让用例更加有引导和演示能力
 - 增加了数据契约演示用例
 - 加强了演示的扫描后处理的两个适配器：回测历史呈现和ntq邮件报告，会员可以有一定的邮件汇报扫描结果的测试额度
@@ -54,7 +63,7 @@
 - 仓库不再附带 FED source map 与 README 配图（配图改挂官网）；前端生产构建关闭 source map，减小下载体积
 
 具体改动：
-- A 非商用沿用 Apache 2.0 条款，商用需书面授权，并须去掉 `core/modules/ntq_external`（会员 AI、反馈、使用统计等打到 new-tea.cn 的客户端）
+- A 非商用沿用 Apache 2.0 条款，商用需书面授权，并须去掉 `userspace/modules/ntq_external`（会员 AI、反馈、使用统计等打到 new-tea.cn 的客户端）
 - B 策略钩子改为显式载荷：`is_opportunity(ctx, records)`、`on_calendar_slice(ctx, calendar_slice)`、`select_portfolio_entries(ctx, opportunities)`。跨日状态用 `ctx.state`，归因仍用 `ctx.capture`。删除 `has_opportunity`、`on_calendar_asof`、`on_pick_portfolio_member`、`calendar_asof_needs_by_entity`、`on_before_scan` / `on_after_scan`，以及 `signal_date` / `core_int` / `core_float` / `deterministic_roll`。
 - C 升级的依赖为：duckdb 1.5.6、PyMySQL 1.2.3、psycopg2-binary 2.9.13、requests 2.34.2、urllib3 2.8、Flask-CORS 6.0.5、NumPy 2.4.6、SciPy 1.17.1、pandas-ta-classic 0.8.32。UI 最小依赖改为 Flask 3.1，不再单独锁 Flask 2.3
 - D ruff 本版新加入 F821（未定义名字）、F402（循环变量盖住 import）、F811（重复定义未使用的名字）、B007（循环变量没用到）

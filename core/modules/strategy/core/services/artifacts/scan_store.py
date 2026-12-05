@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from core.infra.utils import Utils
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     SCAN_OPPORTUNITIES_FILE,
     SCAN_SUMMARY_FILE,
 )

@@ -9,19 +9,25 @@ from __future__ import annotations
 
 from core.infra.cmd_layout import i
 
+import argparse
+import os
 import sys
 
 # Windows GBK 编码兼容：强制 UTF-8 输出，保留 emoji 符号
 if sys.platform == "win32" and sys.stdout.encoding != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
 
-import argparse
-
-from core.ui.ports import UI_BFF_PORT, UI_DEV_PORT
+from core.infra.project_context import ProjectContext
 from core.infra.setup import Setup
 
 
+def _env_truthy(name: str) -> bool:
+    return str(os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    dev_port = ProjectContext.config.get_ui_dev_port()
+    bff_port = ProjectContext.config.get_ui_bff_port()
     parser = argparse.ArgumentParser(description="New Tea Quant UI Launcher")
     parser.add_argument(
         "-d",
@@ -29,7 +35,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--dev",
         action="store_true",
         dest="dev",
-        help=f"开发模式（浏览器 :{UI_DEV_PORT}，共享 BFF :{UI_BFF_PORT}）",
+        help=f"开发模式（浏览器 :{dev_port}，共享 BFF :{bff_port}）",
     )
     return parser.parse_args(argv)
 
@@ -49,7 +55,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{i('error')} {msg}", flush=True)
         return 1
 
-    if Setup.runtime.needs_install("ui"):
+    # 升级进度 UI：流水线会自行装依赖；跳过以免与 upgrade pipeline 抢装
+    if _env_truthy("NTQ_LAUNCHER_SKIP_INSTALL"):
+        print("跳过依赖安装（NTQ_LAUNCHER_SKIP_INSTALL）", flush=True)
+    elif Setup.runtime.needs_install("ui"):
         print("正在安装 UI 依赖…", flush=True)
         try:
             Setup.runtime.install_ui(force=True)

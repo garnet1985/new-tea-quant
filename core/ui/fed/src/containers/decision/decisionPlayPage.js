@@ -60,10 +60,12 @@ import {
 } from './investControls';
 import { HoldingDetailDialog } from './holdingDetailDialog';
 import { CalendarActionDialog, MonthGrid } from './calendarWidgets';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
 
 const CLOCK_STEP_MS = 300;
 const CLOCK_FADE_OUT_MS = 100;
+const LOCALE_PREFIX = 'ui.decision.';
 
 export function DecisionPlaySession({
   strategyKey: strategyKeyProp,
@@ -74,6 +76,8 @@ export function DecisionPlaySession({
   onCompleted = null,
   render = null,
 } = {}) {
+  const { t, tRich } = useLocaleMessages(LOCALE_PREFIX);
+  const { t: tChart } = useLocaleMessages('ui.chart.');
   const [params] = useSearchParams();
   const strategyKey = String(strategyKeyProp || params.get('strategy') || '').trim();
   const readonlyQuery = readonlyProp != null ? Boolean(readonlyProp) : params.get('readonly') === '1';
@@ -146,7 +150,7 @@ export function DecisionPlaySession({
     anim.cancelled = false;
     if (!strategyKey || !sessionId) {
       if (!embedded) {
-        setLoadError('缺少策略或模拟回测');
+        setLoadError(t('ui.decision.play.missing', '缺少策略或模拟回测'));
         setPageReady(true);
       }
       return undefined;
@@ -164,7 +168,7 @@ export function DecisionPlaySession({
         if (cancelled) return;
         applyLive(snap, held, { hopEvents: [], keepPicks: false });
       } catch (err) {
-        if (!cancelled) setLoadError(errorMessage(err, '无法打开模拟回测'));
+        if (!cancelled) setLoadError(errorMessage(err, t('ui.decision.play.open_failed', '无法打开模拟回测')));
       } finally {
         if (!cancelled) setPageReady(true);
       }
@@ -373,10 +377,10 @@ export function DecisionPlaySession({
     const buyYmd = String(infoOpp?.buyDate || infoOpp?.heldBuyDate || '').replace(/-/g, '');
     const clockYmd = String(clockDate || '').replace(/-/g, '');
     if (buyYmd) {
-      markers.push({ type: 'buy', date: buyYmd, label: '买入' });
+      markers.push({ type: 'buy', date: buyYmd, label: t('ui.decision.play.marker_buy', '买入') });
     }
     if (clockYmd && clockYmd !== buyYmd) {
-      markers.push({ type: 'current_day', date: clockYmd, label: '当前日' });
+      markers.push({ type: 'current_day', date: clockYmd, label: t('ui.decision.play.marker_clock', '当前事件点') });
     }
     const fromApi = Array.isArray(infoPayload.plannedLevels) && infoPayload.plannedLevels.length
       ? infoPayload.plannedLevels
@@ -386,6 +390,7 @@ export function DecisionPlaySession({
       buyDate: buyYmd,
       goals: infoHoldingGoals,
       buyPrice: infoBuyPrice,
+      t,
     });
     return buildMarketChartOptionFromStockPayload({
       candles: infoPayload.candles,
@@ -393,8 +398,8 @@ export function DecisionPlaySession({
       chart_layers: infoPayload.chartLayers || [],
       markers,
       hoverGoalLevels: fromApi || fromGoals,
-    });
-  }, [infoPayload, clockDate, infoOpp, infoHoldingGoals, infoBuyPrice]);
+    }, { t: tChart });
+  }, [infoPayload, clockDate, infoOpp, infoHoldingGoals, infoBuyPrice, t, tChart]);
 
   const infoChartModel = useMemo(
     () => stockKlinePayloadToMarketChartModel({
@@ -402,8 +407,8 @@ export function DecisionPlaySession({
       indicator_series: infoPayload?.indicatorSeries || [],
       chart_layers: infoPayload?.chartLayers || [],
       markers: [],
-    }),
-    [infoPayload],
+    }, { t: tChart }),
+    [infoPayload, tChart],
   );
 
   const infoHasFinanceLayer = useMemo(() => {
@@ -487,7 +492,7 @@ export function DecisionPlaySession({
     const { minLot, lotStep } = lotRule(row);
     let clearing = Boolean(clear);
     if (!clearing) {
-      const result = validateShareDraft(shares, minLot, lotStep);
+      const result = validateShareDraft(shares, minLot, lotStep, t);
       if (!result.ok) {
         setInvestError(result.message);
         showToast({ status: 'warning', content: result.message });
@@ -498,8 +503,8 @@ export function DecisionPlaySession({
       } else {
         const occupying = Number(picks[row.id] || 0) > 0;
         if (!occupying && remainingSlots <= 0) {
-          setInvestError('已达组合上限');
-          showToast({ status: 'warning', content: '已达组合上限' });
+          setInvestError(t('ui.decision.play.cap_hit', '已达组合上限'));
+          showToast({ status: 'warning', content: t('ui.decision.play.cap_hit', '已达组合上限') });
           return;
         }
       }
@@ -514,7 +519,7 @@ export function DecisionPlaySession({
       applyLive(snap, undefined, { keepPicks: false });
       closeInvestDialog();
     } catch (err) {
-      const message = errorMessage(err, '无法下单');
+      const message = errorMessage(err, t('ui.decision.play.order_failed', '无法下单'));
       setInvestError(message);
       showToast({ status: 'error', content: message });
       setInvestBusy(false);
@@ -537,7 +542,7 @@ export function DecisionPlaySession({
       });
       setInfoPayload(payload);
     } catch (err) {
-      showToast({ status: 'error', content: errorMessage(err, '无法加载数据') });
+      showToast({ status: 'error', content: errorMessage(err, t('ui.decision.play.data_failed', '无法加载数据')) });
     } finally {
       setInfoLoading(false);
     }
@@ -554,7 +559,7 @@ export function DecisionPlaySession({
     { field: 'id', headerName: '#', width: 56 },
     {
       field: 'stock',
-      headerName: '股票',
+      headerName: t('ui.decision.play.col_stock', '股票'),
       minWidth: 200,
       flex: 1.2,
       valueGetter: (p) => opportunityStockLabel(p.row),
@@ -570,12 +575,17 @@ export function DecisionPlaySession({
             </button>
             <StockStatusChips
               {...resolveLiveStatus(grid.row.ticker, liveStatusById, statusLoading)}
+              t={t}
             />
           </span>
           {grid.row.held ? (
             <span className="decision-opp-held">
-              持有中
-              {grid.row.heldBuyPrice != null ? ` · 上次买入 ${formatMoney(grid.row.heldBuyPrice)}` : ''}
+              {t('ui.decision.play.holding_now', '持有中')}
+              {grid.row.heldBuyPrice != null
+                ? t('ui.decision.play.last_buy', ' · 上次买入 {price}', {
+                  price: formatMoney(grid.row.heldBuyPrice),
+                })
+                : ''}
             </span>
           ) : null}
         </span>
@@ -583,7 +593,7 @@ export function DecisionPlaySession({
     },
     {
       field: 'price',
-      headerName: '成交价',
+      headerName: t('ui.decision.play.col_price', '成交价'),
       width: 96,
       valueFormatter: (p) => formatMoney(p.value),
     },
@@ -591,16 +601,16 @@ export function DecisionPlaySession({
       field: 'wr',
       width: 108,
       renderHeader: headerWithTooltip(
-        '模拟胜率',
-        '该标的在当前日之前已经完成的机会盘点记录胜率（exit_date < 当天）。无样本为 —。',
+        t('ui.decision.play.col_win', '模拟胜率'),
+        t('ui.decision.play.col_win_tip', '该标的在当前事件点之前已经完成的机会盘点记录胜率（exit_stamp < 当前事件点）。无样本为 —。'),
       ),
     },
     {
       field: 'roi',
       width: 108,
       renderHeader: headerWithTooltip(
-        '模拟 ROI',
-        '该标的在当前日之前已经完成的机会盘点记录平均 ROI。无样本为 —。',
+        t('ui.decision.play.col_roi', '模拟 ROI'),
+        t('ui.decision.play.col_roi_tip', '该标的在当前事件点之前已经完成的机会盘点记录平均 ROI。无样本为 —。'),
       ),
     },
     {
@@ -608,8 +618,8 @@ export function DecisionPlaySession({
       width: 168,
       sortable: false,
       renderHeader: headerWithTooltip(
-        '建议买入',
-        suggestedBuyTooltip(snapshot?.allocationMode),
+        t('ui.decision.play.col_suggest', '建议买入'),
+        suggestedBuyTooltip(snapshot?.allocationMode, t),
       ),
       renderCell: (grid) => (
         <SuggestedSharesCell
@@ -622,13 +632,13 @@ export function DecisionPlaySession({
     },
     {
       field: 'shares',
-      headerName: '投资',
+      headerName: t('ui.decision.play.col_invest', '投资'),
       width: 196,
       minWidth: 176,
       sortable: false,
       renderCell: (grid) => {
         if (grid.row.held) {
-          return <Tag size="sm" status="neutral" variant="outline">已持有</Tag>;
+          return <Tag size="sm" status="neutral" variant="outline">{t('ui.decision.play.held', '已持有')}</Tag>;
         }
         return (
           <InvestOpenCell
@@ -673,7 +683,7 @@ export function DecisionPlaySession({
     setConfirmOpen(false);
     if (snapshot?.phase !== 'confirming') return;
     resumePicking().catch((err) => {
-      showToast({ status: 'error', content: errorMessage(err, '无法返回查看') });
+      showToast({ status: 'error', content: errorMessage(err, t('ui.decision.play.back_failed', '无法返回查看')) });
     });
   }, [resumePicking, snapshot?.phase]);
 
@@ -682,7 +692,10 @@ export function DecisionPlaySession({
     if (billExceedsCash) {
       showToast({
         status: 'warning',
-        content: `现金不足，可用 ${formatMoney(cashOnHand)} 元，本单约 ${formatMoney(billTotal)} 元`,
+        content: t('ui.decision.play.cash_short', '现金不足，可用 {cash} 元，本单约 {bill} 元', {
+          cash: formatMoney(cashOnHand),
+          bill: formatMoney(billTotal),
+        }),
       });
       return;
     }
@@ -716,7 +729,9 @@ export function DecisionPlaySession({
       setAdvancing(false);
       showToast({
         status: nextSnap.completed ? 'success' : 'info',
-        content: nextSnap.completed ? '本次模拟回测已走完' : '已提交当天，停在下一事件日',
+        content: nextSnap.completed
+          ? t('ui.decision.play.done', '本次模拟回测已走完')
+          : t('ui.decision.play.advanced', '已提交当前事件点，停在下一事件'),
       });
     } catch (err) {
       setClockMotion('is-landed');
@@ -726,7 +741,7 @@ export function DecisionPlaySession({
       } catch {
         /* 返回可改状态失败时仍提示推进错误 */
       }
-      showToast({ status: 'error', content: errorMessage(err, '推进失败') });
+      showToast({ status: 'error', content: errorMessage(err, t('ui.decision.play.advance_failed', '推进失败')) });
     }
   };
   runAdvanceRef.current = runAdvance;
@@ -788,12 +803,12 @@ export function DecisionPlaySession({
     return (
       <PageLayout
         className="decision-page"
-        breadcrumbsItems={[{ label: '制定策略', to: designHref }]}
-        breadcrumbsCurrent="模拟回测"
-        bannerTitle="决策模拟回测"
-        bannerDescription="正在打开本次模拟回测。"
+        breadcrumbsItems={[{ label: t('ui.decision.play.crumb_strategy', '制定策略'), to: designHref }]}
+        breadcrumbsCurrent={t('ui.decision.play.crumb_sim', '模拟回测')}
+        bannerTitle={t('ui.decision.play.banner_title', '决策模拟回测')}
+        bannerDescription={t('ui.decision.play.banner_opening', '正在打开本次模拟回测。')}
       >
-        <Loading variant="inline" message="正在加载模拟回测…" className="is-block" />
+        <Loading variant="inline" message={t('ui.decision.play.loading', '正在加载模拟回测…')} className="is-block" />
       </PageLayout>
     );
   }
@@ -802,7 +817,7 @@ export function DecisionPlaySession({
     if (embedded) {
       return render({
         loading: false,
-        error: loadError || '模拟回测不存在',
+        error: loadError || t('ui.decision.play.missing_body', '模拟回测不存在'),
         hud: null,
         status: null,
         board: null,
@@ -813,17 +828,17 @@ export function DecisionPlaySession({
     return (
       <PageLayout
         className="decision-page"
-        breadcrumbsItems={[{ label: '制定策略', to: designHref }]}
-        breadcrumbsCurrent="模拟回测"
-        bannerTitle="决策模拟回测"
-        bannerDescription="无法打开本次模拟回测。"
+        breadcrumbsItems={[{ label: t('ui.decision.play.crumb_strategy', '制定策略'), to: designHref }]}
+        breadcrumbsCurrent={t('ui.decision.play.crumb_sim', '模拟回测')}
+        bannerTitle={t('ui.decision.play.banner_title', '决策模拟回测')}
+        bannerDescription={t('ui.decision.play.banner_failed', '无法打开本次模拟回测。')}
         bannerRightSlot={(
           <Button component={RouterLink} to={designHref} variant="outlined" size="small">
-            返回制定策略
+            {t('ui.decision.play.back_strategy', '返回制定策略')}
           </Button>
         )}
       >
-        <Message status="error">{loadError || '模拟回测不存在'}</Message>
+        <Message status="error">{loadError || t('ui.decision.play.missing_body', '模拟回测不存在')}</Message>
       </PageLayout>
     );
   }
@@ -834,36 +849,36 @@ export function DecisionPlaySession({
   const rangeLabel = rangeStart && rangeEnd ? `${rangeStart} → ${rangeEnd}` : '—';
 
   const clockHud = (
-    <div className={`decision-hud${embedded ? ' decision-hud--embedded' : ''}`} aria-label="模拟回测时钟">
+    <div className={`decision-hud${embedded ? ' decision-hud--embedded' : ''}`} aria-label={t('ui.decision.play.hud_aria', '模拟回测时钟')}>
       <div className="decision-hud-main">
         <div className="decision-calendar-block" data-ntq-help="decision-clock">
           <h2 className="decision-calendar-title">
-            交易日历
+            {t('ui.decision.play.event_clock', '事件时钟')}
           </h2>
           <div className={`decision-clock ${clockMotion}`}>
             <span className="decision-clock__date">{shownClockDate || '—'}</span>
-            <span className="decision-clock__weekday">{weekdayLabel(shownClockDate)}</span>
+            <span className="decision-clock__weekday">{weekdayLabel(shownClockDate, t)}</span>
           </div>
         </div>
 
         <div className="decision-hud-actions" data-ntq-help="decision-advance">
           {completed && typeof onViewReport === 'function' ? (
             <Button className="decision-advance-btn" variant="primary" onClick={onViewReport}>
-              查看报告
+              {t('ui.decision.play.view_report', '查看报告')}
             </Button>
           ) : (
-            <Button className="decision-advance-btn" variant="primary" disabled={completed || advancing} onClick={requestAdvance} title="空格也可推进" aria-keyshortcuts="Space" icon="play" iconPlacement="start">
-              {advancing ? '推进中' : '下一个事件（空格键）'}
+            <Button className="decision-advance-btn" variant="primary" disabled={completed || advancing} onClick={requestAdvance} title={t('ui.decision.play.advance_tip', '空格也可推进')} aria-keyshortcuts="Space" icon="play" iconPlacement="start">
+              {advancing ? t('ui.decision.play.advancing', '推进中') : t('ui.decision.play.advance', '下一个事件（空格键）')}
             </Button>
           )}
           <Button variant="glass" className="decision-calendar-toggle" aria-haspopup="dialog" aria-expanded={calendarOpen} onClick={openCalendar}>
-            事件回溯
+            {t('ui.decision.play.event_history', '事件回溯')}
           </Button>
         </div>
 
         <div className="decision-hud-metrics" data-ntq-help="decision-metrics">
           <div className="decision-hud-metric">
-            <span className="ntq-caption ntq-muted">账户价值</span>
+            <span className="ntq-caption ntq-muted">{t('ui.decision.play.equity', '账户价值')}</span>
             <div className="decision-hud-metric__value ntq-decision-metric-value">
               {formatMoney(equity)}
               {showEquityDelta ? (
@@ -877,7 +892,7 @@ export function DecisionPlaySession({
             </div>
           </div>
           <div className="decision-hud-metric">
-            <span className="ntq-caption ntq-muted">可用资金</span>
+            <span className="ntq-caption ntq-muted">{t('ui.decision.play.cash', '可用资金')}</span>
             <div className="decision-hud-metric__value ntq-decision-metric-value">
               {formatMoney(snapshot.cash)}
               <span className="decision-hud-ratio">
@@ -890,13 +905,18 @@ export function DecisionPlaySession({
       </div>
 
       <div className="decision-progress">
-        <div className="decision-progress__track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(sessionPct)} aria-label="回测进度">
+        <div className="decision-progress__track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(sessionPct)} aria-label={t('ui.decision.play.progress_aria', '回测进度')}>
           <div className="decision-progress__fill" style={{ width: `${sessionPct}%` }} />
         </div>
         <span className="decision-progress__label ntq-caption">
           {totalDays > 0
-            ? `已走 ${elapsedDays} / ${totalDays} 个交易日`
-            : (shownClockDate ? `停在 ${shownClockDate}` : '区间未知')}
+            ? t('ui.decision.play.progress_days', '已走 {elapsed} / {total} 个交易日', {
+              elapsed: elapsedDays,
+              total: totalDays,
+            })
+            : (shownClockDate
+              ? t('ui.decision.play.progress_at', '停在 {date}', { date: shownClockDate })
+              : t('ui.decision.play.progress_unknown', '区间未知'))}
         </span>
       </div>
     </div>
@@ -906,7 +926,7 @@ export function DecisionPlaySession({
     <>
       {completed ? (
         <Message status="warning">
-          本次模拟回测已走完，只读回看。不能改股数，也不能再推进。
+          {t('ui.decision.play.readonly_done', '本次模拟回测已走完，只读回看。不能改股数，也不能再推进。')}
         </Message>
       ) : null}
 
@@ -928,13 +948,13 @@ export function DecisionPlaySession({
       >
         <div className="decision-month">
           <div className="decision-month-nav">
-            <Button aria-label="上个月" disabled={!canPrevMonth} onClick={() => {
+            <Button aria-label={t('ui.decision.play.prev_month', '上个月')} disabled={!canPrevMonth} onClick={() => {
                 const next = shiftMonth(viewYear, viewMonth, -1);
                 setViewYear(next.year);
                 setViewMonth(next.month);
               }} variant="ghost" icon="arrowBack" />
-            <span className="decision-month-title">{monthTitle(viewYear, viewMonth)}</span>
-            <Button aria-label="下个月" disabled={!canNextMonth} onClick={() => {
+            <span className="decision-month-title">{monthTitle(viewYear, viewMonth, t)}</span>
+            <Button aria-label={t('ui.decision.play.next_month', '下个月')} disabled={!canNextMonth} onClick={() => {
                 const next = shiftMonth(viewYear, viewMonth, 1);
                 setViewYear(next.year);
                 setViewMonth(next.month);
@@ -952,11 +972,11 @@ export function DecisionPlaySession({
             />
           ) : null}
           <span className="decision-month-legend ntq-caption">
-            <span className="decision-month-legend__now">当前停顿日</span>
-            <span className="decision-month-legend__opp">发现机会</span>
-            <span className="decision-month-legend__buy">买入</span>
-            <span className="decision-month-legend__sell">卖出</span>
-            未来日期不标注 · 不能点选跳转
+            <span className="decision-month-legend__now">{t('ui.decision.play.legend_now', '当前停顿日')}</span>
+            <span className="decision-month-legend__opp">{t('ui.decision.play.legend_opp', '发现机会')}</span>
+            <span className="decision-month-legend__buy">{t('ui.decision.play.legend_buy', '买入')}</span>
+            <span className="decision-month-legend__sell">{t('ui.decision.play.legend_sell', '卖出')}</span>
+            {t('ui.decision.play.legend_future', '未来日期不标注 · 不能点选跳转')}
           </span>
         </div>
       </Dialog>
@@ -968,15 +988,15 @@ export function DecisionPlaySession({
               {hideStrategyMeta ? null : (
               <div className="decision-aside-section">
                 <span className="decision-aside-title ntq-decision-subtitle ntq-decision-strong">
-                  策略与模拟
+                  {t('ui.decision.play.aside_strategy', '策略与模拟')}
                 </span>
                 <DefinitionList
                   items={[
-                    { label: '策略', value: snapshot.strategyKey || strategyKey },
-                    { label: '版本', value: snapshot.versionId || '—' },
-                    { label: '模拟回测', value: String(snapshot.dmId) },
-                    { label: '回测区间', value: rangeLabel },
-                    { label: '最大同时持有数', value: String(snapshot.maxPortfolioSize || '—') },
+                    { label: t('ui.decision.play.meta_strategy', '策略'), value: snapshot.strategyKey || strategyKey },
+                    { label: t('ui.decision.play.meta_version', '版本'), value: snapshot.versionId || '—' },
+                    { label: t('ui.decision.play.meta_sim', '模拟回测'), value: String(snapshot.dmId) },
+                    { label: t('ui.decision.play.meta_range', '回测区间'), value: rangeLabel },
+                    { label: t('ui.decision.play.meta_max', '最大同时持有数'), value: String(snapshot.maxPortfolioSize || '—') },
                   ]}
                 />
               </div>
@@ -984,19 +1004,19 @@ export function DecisionPlaySession({
 
               <div className="decision-aside-section" data-ntq-help="decision-holdings">
                 <span className="decision-aside-title ntq-decision-subtitle ntq-decision-strong">
-                  持仓状态
+                  {t('ui.decision.play.aside_holdings', '持仓状态')}
                 </span>
                 <DefinitionList
                   items={[
-                    { label: '持仓市值', value: formatMoney(holdingsValue) },
+                    { label: t('ui.decision.play.meta_holdings_value', '持仓市值'), value: formatMoney(holdingsValue) },
                   ]}
                 />
                 {holdings.length ? (
                   <>
                     <div className="decision-holding-head">
-                      <span>股票</span>
-                      <span>持有</span>
-                      <span>盈亏</span>
+                      <span>{t('ui.decision.play.hold_col_stock', '股票')}</span>
+                      <span>{t('ui.decision.play.hold_col_qty', '持有')}</span>
+                      <span>{t('ui.decision.play.hold_col_pnl', '盈亏')}</span>
                     </div>
                     <div className="decision-holding-list">
                       {holdings.map((row) => (
@@ -1011,12 +1031,15 @@ export function DecisionPlaySession({
                               {row.name || row.ticker || '—'}
                               <StockStatusChips
                                 {...resolveLiveStatus(row.ticker, liveStatusById, statusLoading)}
+                                t={t}
                               />
                             </strong>
                             {row.name && row.ticker ? <span>{row.ticker}</span> : null}
                           </span>
                           <span className="decision-holding-row__qty">
-                            {Number(row.shares).toLocaleString()} 股
+                            {t('ui.decision.play.shares_n', '{n} 股', {
+                              n: Number(row.shares).toLocaleString(),
+                            })}
                           </span>
                           <span
                             className={`decision-holding-row__pnl decision-pnl ${
@@ -1032,11 +1055,11 @@ export function DecisionPlaySession({
                       ))}
                     </div>
                     <span className="decision-holding-hint ntq-caption ntq-muted">
-                      点一行查看明细
+                      {t('ui.decision.play.hold_hint', '点一行查看明细')}
                     </span>
                   </>
                 ) : (
-                  <span className="ntq-muted">当前无持仓</span>
+                  <span className="ntq-muted">{t('ui.decision.play.hold_empty', '当前无持仓')}</span>
                 )}
               </div>
 
@@ -1048,17 +1071,17 @@ export function DecisionPlaySession({
                   onClick={() => setPositionOpen((open) => !open)}
                 >
                   <span className="decision-aside-title ntq-decision-subtitle ntq-decision-strong">
-                    持仓约束与策略统计
+                    {t('ui.decision.play.aside_stats', '持仓约束与策略统计')}
                   </span>
                   <Icon name="expandMore" size="sm" />
                 </button>
                 {positionOpen ? (
                   <DefinitionList
                     items={[
-                      { label: '持仓 / 上限', value: `${snapshot.openPositionCount} / ${snapshot.maxPortfolioSize || '—'}` },
-                      { label: '至今最大回撤', value: formatDrawdown(null) },
-                      { label: '策略至今胜率', value: strategyWin },
-                      { label: '策略平均回报率', value: strategyRoi },
+                      { label: t('ui.decision.play.meta_hold_cap', '持仓 / 上限'), value: `${snapshot.openPositionCount} / ${snapshot.maxPortfolioSize || '—'}` },
+                      { label: t('ui.decision.play.meta_dd', '至今最大回撤'), value: formatDrawdown(null, t) },
+                      { label: t('ui.decision.play.meta_win', '策略至今胜率'), value: strategyWin },
+                      { label: t('ui.decision.play.meta_roi', '策略平均回报率'), value: strategyRoi },
                     ]}
                   />
                 ) : null}
@@ -1070,7 +1093,7 @@ export function DecisionPlaySession({
         <div className="decision-right">
           <div data-ntq-help="decision-events" className="decision-card">
             <div className="decision-card__content">
-              <span className="ntq-decision-subtitle ntq-decision-strong">今日事件</span>
+              <span className="ntq-decision-subtitle ntq-decision-strong">{t('ui.decision.play.exits_title', '本事件点出场')}</span>
               {events.length ? (
                 <div className="ntq-decision-stack">
                   {events.map((row) => (
@@ -1082,7 +1105,7 @@ export function DecisionPlaySession({
                 </div>
               ) : (
                 <span className="ntq-muted">
-                  今日无出场结算。
+                  {t('ui.decision.play.exits_empty', '本事件点无出场结算。')}
                 </span>
               )}
             </div>
@@ -1092,18 +1115,24 @@ export function DecisionPlaySession({
             <div className="decision-card__content">
               <div className="decision-opp-head">
                 <h2 className={`decision-opp-title ${hasOpps ? 'is-hot' : 'is-empty'}`}>
-                  {hasOpps ? '发现了新的可交易机会' : '今日没有可交易的机会'}
+                  {hasOpps ? t('ui.decision.play.opp_found', '发现了新的可交易机会') : t('ui.decision.play.opp_none', '本事件点没有可交易的机会')}
                 </h2>
                 {hasOpps ? (
                   <span className="decision-opp-meta">
-                    点击股票名称查看当前状态。还可选择
-                    {' '}
-                    <span className="decision-opp-slots">{remainingSlots}</span>
-                    {' '}
-                    个机会
-                    {remainingSlots <= 0 ? (
-                      <span className="decision-opp-slots-full">（已达组合上限）</span>
-                    ) : null}
+                    {tRich(
+                      'ui.decision.play.opp_meta',
+                      '点击股票名称查看当前状态。还可选择 {slots} 个机会{cap}',
+                      {
+                        slots: <span className="decision-opp-slots">{remainingSlots}</span>,
+                        cap: remainingSlots <= 0
+                          ? (
+                            <span className="decision-opp-slots-full">
+                              {t('ui.decision.play.opp_cap', '（已达组合上限）')}
+                            </span>
+                          )
+                          : null,
+                      },
+                    )}
                   </span>
                 ) : null}
               </div>
@@ -1208,23 +1237,23 @@ export function DecisionPlaySession({
       <Dialog
         open={confirmOpen}
         onClose={cancelConfirm}
-        title="确认当天选择"
+        title={t('ui.decision.play.confirm_title', '确认当前事件点选择')}
         size="sm"
         actions={(
           <>
-            <Button variant="ghost" onClick={cancelConfirm}>返回查看</Button>
+            <Button variant="ghost" onClick={cancelConfirm}>{t('ui.decision.play.confirm_back', '返回查看')}</Button>
             <Button
               variant="primary"
               onClick={runAdvance}
               disabled={advancing || billExceedsCash}
             >
-              确认推进（空格键）
+              {t('ui.decision.play.confirm_go', '确认推进（空格键）')}
             </Button>
           </>
         )}
       >
         <p className="ntq-muted">
-          提交后不可改当日选择。空选择等于本日不买。空格确认后，日历会按交易日走到下一事件。
+          {t('ui.decision.play.confirm_body', '提交后不可改本次选择。空选择等于本事件点不买。空格确认后，时钟推进到下一事件。')}
         </p>
         {bill.length ? (
           bill.map((row) => (
@@ -1233,31 +1262,32 @@ export function DecisionPlaySession({
                 [{row.id}] {row.name}{' '}
                 <StockStatusChips
                   {...resolveLiveStatus(row.ticker, liveStatusById, statusLoading)}
+                  t={t}
                 />{' '}
-                {row.shares.toLocaleString()} 股
+                {t('ui.decision.play.shares_n', '{n} 股', { n: row.shares.toLocaleString() })}
                 {row.note ? (
                   <span className="decision-bill-note"> · {row.note}</span>
                 ) : null}
               </div>
-              <span>约 {formatMoney(row.notional)}</span>
+              <span>{t('ui.decision.play.about_money', '约 {n}', { n: formatMoney(row.notional) })}</span>
             </div>
           ))
         ) : (
-          <span>当前选择：（空，本日不买）</span>
+          <span>{t('ui.decision.play.confirm_empty', '当前选择：（空，本事件点不买）')}</span>
         )}
         <div className="ntq-decision-stack ntq-decision-stack--row ntq-decision-stack--ruled">
-          <span className="ntq-muted">可用资金</span>
-          <span>{formatMoney(cashOnHand)} 元</span>
+          <span className="ntq-muted">{t('ui.decision.play.cash', '可用资金')}</span>
+          <span>{t('ui.decision.play.money_cny', '{n} 元', { n: formatMoney(cashOnHand) })}</span>
         </div>
         <div className="ntq-decision-stack ntq-decision-stack--row">
-          <span className="ntq-decision-strong">合计（约）</span>
+          <span className="ntq-decision-strong">{t('ui.decision.play.confirm_total', '合计（约）')}</span>
           <span className="ntq-decision-strong">
-            {formatMoney(billTotal)} 元
+            {t('ui.decision.play.money_cny', '{n} 元', { n: formatMoney(billTotal) })}
           </span>
         </div>
         {billExceedsCash ? (
           <Message status="warning">
-            这几笔加起来超过可用资金。返回查看后减少买入，或卖掉持仓后再买。
+            {t('ui.decision.play.confirm_over', '这几笔加起来超过可用资金。返回查看后减少买入，或卖掉持仓后再买。')}
           </Message>
         ) : null}
       </Dialog>
@@ -1273,7 +1303,7 @@ export function DecisionPlaySession({
         title={(
           <span className="decision-info-dialog-title">
             <span className="decision-stock-with-status">
-              {infoOpp ? opportunityStockLabel(infoOpp) : '市场数据'}
+              {infoOpp ? opportunityStockLabel(infoOpp) : t('ui.decision.play.market_data', '市场数据')}
               {infoOpp ? (
                 <StockStatusChips
                   {...resolveLiveStatus(
@@ -1281,16 +1311,17 @@ export function DecisionPlaySession({
                     liveStatusById,
                     statusLoading,
                   )}
+                  t={t}
                 />
               ) : null}
               <span className="ntq-caption ntq-muted decision-info-title-hint">
-                查看 K 线
+                {t('ui.decision.play.view_kline', '查看 K 线')}
               </span>
             </span>
             <Button
               variant="ghost"
               icon="cancel"
-              aria-label="关闭"
+              aria-label={t('ui.decision.play.close_aria', '关闭')}
               onClick={() => {
                 setInfoOpp(null);
                 setInfoPointerAsOf('');
@@ -1302,7 +1333,7 @@ export function DecisionPlaySession({
         {infoOpp ? (
           <div className="ntq-decision-stack ntq-decision-stack--gap-md ntq-decision-stack--min0">
             <span className="ntq-muted">
-              截至 {clockDate} · 前复权数据停在当前日，不含未来
+              {t('ui.decision.play.asof_hint', '截至 {date} · 前复权数据停在当前事件点，不含未来', { date: clockDate })}
               {(() => {
                 const panels = new Set(
                   (infoPayload?.indicatorSeries || [])
@@ -1311,34 +1342,42 @@ export function DecisionPlaySession({
                 );
                 const names = [];
                 if (panels.has('macd')) names.push('MACD');
-                if (panels.has('oscillator')) names.push('振荡指标');
+                if (panels.has('oscillator')) names.push(t('ui.decision.play.oscillator', '振荡指标'));
                 const layerNames = (infoPayload?.chartLayers || [])
                   .map((l) => l.label || l.role)
                   .filter(Boolean);
-                if (names.length) return ` · 副图：${names.join(' / ')}`;
-                if (layerNames.length) return ` · 分层：${layerNames.join(' · ')}`;
+                if (names.length) {
+                  return t('ui.decision.play.subchart', ' · 副图：{names}', { names: names.join(' / ') });
+                }
+                if (layerNames.length) {
+                  return t('ui.decision.play.layers', ' · 分层：{names}', { names: layerNames.join(' · ') });
+                }
                 return '';
               })()}
             </span>
             <div className="ntq-decision-stack ntq-decision-stack--gap-sm">
               <div className="ntq-decision-stack ntq-decision-stack--row">
-                <span className="ntq-muted">策略截至当日</span>
+                <span className="ntq-muted">{t('ui.decision.play.stats_strategy', '策略截至当前事件点')}</span>
                 <span>
-                  胜率 {strategyWin}  平均ROI {strategyRoi}
+                  {t('ui.decision.play.stats_line', '胜率 {win}  平均ROI {roi}', {
+                    win: strategyWin,
+                    roi: strategyRoi,
+                  })}
                   {asof?.sampleSize != null ? `  n=${asof.sampleSize}` : ''}
                 </span>
               </div>
               <div className="ntq-decision-stack ntq-decision-stack--row">
-                <span className="ntq-muted">本标的截至当日</span>
+                <span className="ntq-muted">{t('ui.decision.play.stats_ticker', '本标的截至当前事件点')}</span>
                 <span>
-                  胜率 {infoPayload?.tickerStats?.winRateLabel || infoOpp.wr}
-                  {' '}
-                  平均ROI {infoPayload?.tickerStats?.avgRoiLabel || infoOpp.roi}
+                  {t('ui.decision.play.stats_line', '胜率 {win}  平均ROI {roi}', {
+                    win: infoPayload?.tickerStats?.winRateLabel || infoOpp.wr,
+                    roi: infoPayload?.tickerStats?.avgRoiLabel || infoOpp.roi,
+                  })}
                 </span>
               </div>
             </div>
             {infoLoading ? (
-              <Loading variant="inline" message="正在加载市场数据…" className="is-block" />
+              <Loading variant="inline" message={t('ui.decision.play.market_loading', '正在加载市场数据…')} className="is-block" />
             ) : (
               <div className="ntq-decision-stack ntq-decision-stack--gap-md ntq-decision-stack--grow ntq-decision-stack--min0">
                 <div>
@@ -1349,8 +1388,8 @@ export function DecisionPlaySession({
                     framed={false}
                     onEvents={infoChartEvents}
                     note={infoPayload?.candles?.length
-                      ? '主图：K线（前复权）与策略声明指标 / 分层数据。悬停查看财报 PIT。使用底部滑块调整可见区间。'
-                      : '没有截至当前日的市场数据。'}
+                      ? t('ui.decision.play.chart_hint', '主图：K线（前复权）与策略声明指标 / 分层数据。悬停查看财报 PIT。使用底部滑块调整可见区间。')
+                      : t('ui.decision.play.chart_empty', '没有截至当前事件点的市场数据。')}
                   />
                 </div>
                 <FinancePitCard
@@ -1383,13 +1422,13 @@ export function DecisionPlaySession({
   return (
     <PageLayout
       className="decision-page"
-      breadcrumbsItems={[{ label: '制定策略', to: designHref }]}
-      breadcrumbsCurrent={`模拟回测 #${snapshot.dmId}`}
-      bannerTitle={`决策模拟回测 · #${snapshot.dmId}`}
-      bannerDescription="按交易日推进，手动选择买入机会，并与系统自动结果对照。"
+      breadcrumbsItems={[{ label: t('ui.decision.play.crumb_strategy', '制定策略'), to: designHref }]}
+      breadcrumbsCurrent={t('ui.decision.play.crumb_sim_id', '模拟回测 #{id}', { id: snapshot.dmId })}
+      bannerTitle={t('ui.decision.play.banner_title_id', '决策模拟回测 · #{id}', { id: snapshot.dmId })}
+      bannerDescription={t('ui.decision.play.banner_body', '按事件点推进，手动选择买入机会，并与系统自动结果对照。')}
       bannerRightSlot={(
         <Button component={RouterLink} to={designHref} variant="outlined" size="small">
-          返回制定策略
+          {t('ui.decision.play.back_strategy', '返回制定策略')}
         </Button>
       )}
     >

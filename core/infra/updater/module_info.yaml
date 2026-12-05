@@ -1,20 +1,17 @@
 name: infra.updater
-version: 0.1.0
-compatible_core_versions: ">=0.5.0"
-package: core.infra
-description: "应用升级：编排源码、数据迁移脚本注册表、post-upgrade 收尾、同步 userspace updater。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "升级模块 (Updater)"
-site_display_title: "自动升级 - Updater 模块"
+package: core
+group: system
+version: 0.6.1
+min_core_version: 0.6.1
+description: 应用升级：编排源码、数据迁移脚本注册表、post-upgrade 收尾、同步 userspace updater。
+display_title: 自动升级 - Updater 模块
 dependencies:
-  - infra.utils
+- infra.utils
 changelog:
-  - version: "0.1.0"
-    changes:
-      - 初始化模块，完成基础功能
-      - 标准化模块，标准化文档以及对外API
-      - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
-      - 正式版本之前所有API标注beta状态
-      - 编排源码迁入 core/orchestrator；Setup 不再包含 updater
-      - 增加 Updater.runtime.sync_orchestrator 与内置 post-upgrade sync_userspace_updater
-      - 依赖声明补上 infra.utils（升级时重装依赖走 Utils.pkg）
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
+- version: 0.6.0
+  changes:
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - 升级远端/超时共享常量迁入 conf/const

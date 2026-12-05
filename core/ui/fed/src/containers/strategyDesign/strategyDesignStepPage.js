@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { Message } from 'ui';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import StrategyDesignExecutionPanel from './executionPanel';
 import StrategyDesignReportPanel from './reportPanel';
 import { StrategySettingsContainer } from 'containers/strategySettings';
@@ -11,7 +12,10 @@ import { useStrategyDesignSettingsOptions } from './hooks/useStrategyDesignSetti
 import { useStrategyDesignWorkbenchContext } from './strategyDesignWorkbenchContext';
 import './strategyDesignStepPage.scss';
 
+const LOCALE_PREFIX = 'ui.strategy.';
+
 function StrategyDesignStepPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const wb = useStrategyDesignWorkbenchContext();
   const { setDraftSettings } = wb;
   const options = useStrategyDesignSettingsOptions();
@@ -24,7 +28,10 @@ function StrategyDesignStepPage() {
     return (
       <div className="ntq-design-step-page">
         <Message status="error">
-          {wb.settingsError || '策略配置不可用，无法打开设置编辑器。'}
+          {wb.settingsError || t(
+            'ui.strategy.settings.unavailable',
+            '策略配置不可用，无法打开设置编辑器。',
+          )}
         </Message>
       </div>
     );
@@ -50,7 +57,6 @@ function StrategyDesignStepPage() {
           coreEditor,
           onGoalChange,
           onSamplingChange,
-          onFeesChange,
           onSimulationChange,
           onPriceSimulatorChange,
           onPortfolioChange,
@@ -80,7 +86,6 @@ function StrategyDesignStepPage() {
                   coreEditor={coreEditor}
                   onGoalChange={onGoalChange}
                   onSamplingChange={onSamplingChange}
-                  onFeesChange={onFeesChange}
                   onSimulationChange={onSimulationChange}
                   onPriceSimulatorChange={onPriceSimulatorChange}
                   onPortfolioChange={onPortfolioChange}
@@ -89,7 +94,6 @@ function StrategyDesignStepPage() {
                   simulationTemplateOptions={options.simulationTemplateOptions}
                   simulationTemplateProfiles={options.simulationTemplateProfiles}
                   skipInvestmentWhenOptions={options.skipInvestmentWhenOptions}
-                  marketProfileOptions={options.marketProfileOptions}
                 />
               </div>
               <div className="ntq-design-step-page__right">

@@ -92,7 +92,7 @@ class UserContractOps:
             }
 
         display = str(display_name or "").strip() or parsed.replace("/", ".")
-        loader_class = cls._loader_class_name(parsed)
+        contract_class_name = cls._contract_class_name(parsed)
 
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -105,7 +105,7 @@ class UserContractOps:
                 scope=sc,
                 list_data_key=list_key,
                 display_name=display,
-                loader_class=loader_class,
+                contract_class_name=contract_class_name,
             )
         except OSError as exc:
             if dest.exists():
@@ -125,7 +125,7 @@ class UserContractOps:
             "contract_type": ctype,
             "scope": sc,
             "list_data_key": list_key or None,
-            "files": ["declaration.py", "loader.py"],
+            "files": ["declaration.py", "contract.py", "schema.py"],
             "note": (
                 f"已生成空契约骨架（{const} = {dk!r}）。"
                 "接着 write_user_contract_files，"
@@ -140,8 +140,9 @@ class UserContractOps:
         *,
         key: str,
         declaration_py: str = "",
-        loader_py: str = "",
         contract_py: str = "",
+        issued_py: str = "",
+        schema_py: str = "",
     ) -> Dict[str, Any]:
         parsed = cls._normalize_folder_key(key)
         if isinstance(parsed, dict):
@@ -158,16 +159,18 @@ class UserContractOps:
             return {"ok": False, "error": f"拒绝写入模板/私有目录: {relative}"}
 
         decl_body = str(declaration_py or "")
-        loader_body = str(loader_py or "")
         contract_body = str(contract_py or "")
+        issued_body = str(issued_py or "")
+        schema_body = str(schema_py or "")
         if (
             not decl_body.strip()
-            and not loader_body.strip()
             and not contract_body.strip()
+            and not issued_body.strip()
+            and not schema_body.strip()
         ):
             return {
                 "ok": False,
-                "error": "至少提供 declaration_py、loader_py、contract_py 之一",
+                "error": "至少提供 declaration_py、contract_py、issued_py、schema_py 之一",
             }
 
         written: List[str] = []
@@ -187,38 +190,53 @@ class UserContractOps:
                     encoding="utf-8",
                 )
                 written.append("declaration.py")
-            if loader_body.strip():
-                syntax = cls._syntax_error(loader_body, "loader.py")
-                if syntax:
-                    return {"ok": False, "key": parsed, "error": syntax}
-                if "BaseDataContractLoader" not in loader_body:
-                    return {
-                        "ok": False,
-                        "key": parsed,
-                        "error": "loader.py 须继承 BaseDataContractLoader。文件没有被改。",
-                    }
-                if "class " not in loader_body:
-                    return {
-                        "ok": False,
-                        "key": parsed,
-                        "error": "loader.py 缺少类定义。文件没有被改。",
-                    }
-                (dest / "loader.py").write_text(
-                    loader_body if loader_body.endswith("\n") else loader_body + "\n",
-                    encoding="utf-8",
-                )
-                written.append("loader.py")
             if contract_body.strip():
                 syntax = cls._syntax_error(contract_body, "contract.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
+                if "BaseContract" not in contract_body:
+                    return {
+                        "ok": False,
+                        "key": parsed,
+                        "error": "contract.py 须继承 BaseContract。文件没有被改。",
+                    }
+                if "class " not in contract_body:
+                    return {
+                        "ok": False,
+                        "key": parsed,
+                        "error": "contract.py 缺少类定义。文件没有被改。",
+                    }
                 (dest / "contract.py").write_text(
-                    contract_body
-                    if contract_body.endswith("\n")
-                    else contract_body + "\n",
+                    contract_body if contract_body.endswith("\n") else contract_body + "\n",
                     encoding="utf-8",
                 )
                 written.append("contract.py")
+            if issued_body.strip():
+                syntax = cls._syntax_error(issued_body, "issued.py")
+                if syntax:
+                    return {"ok": False, "key": parsed, "error": syntax}
+                (dest / "issued.py").write_text(
+                    issued_body
+                    if issued_body.endswith("\n")
+                    else issued_body + "\n",
+                    encoding="utf-8",
+                )
+                written.append("issued.py")
+            if schema_body.strip():
+                syntax = cls._syntax_error(schema_body, "schema.py")
+                if syntax:
+                    return {"ok": False, "key": parsed, "error": syntax}
+                if "schema" not in schema_body:
+                    return {
+                        "ok": False,
+                        "key": parsed,
+                        "error": "schema.py 须导出 schema 变量。文件没有被改。",
+                    }
+                (dest / "schema.py").write_text(
+                    schema_body if schema_body.endswith("\n") else schema_body + "\n",
+                    encoding="utf-8",
+                )
+                written.append("schema.py")
         except OSError:
             return {"ok": False, "error": f"无法写入 {relative} 下的契约文件"}
 
@@ -307,16 +325,16 @@ class UserContractOps:
             return parsed
         dest, relative = cls._folder(parsed)
         decl_file = dest / "declaration.py"
-        loader_file = dest / "loader.py"
-        if not decl_file.is_file() or not loader_file.is_file():
+        contract_file = dest / "contract.py"
+        if not decl_file.is_file() or not contract_file.is_file():
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": [f"契约文件不齐: {relative}。需要 declaration.py 和 loader.py"],
+                "errors": [f"契约文件不齐: {relative}。需要 declaration.py 和 contract.py"],
             }
 
         errors: List[str] = []
-        for label, path in (("declaration.py", decl_file), ("loader.py", loader_file)):
+        for label, path in (("declaration.py", decl_file), ("contract.py", contract_file)):
             try:
                 source = path.read_text(encoding="utf-8")
                 ast.parse(source, filename=label)
@@ -371,28 +389,28 @@ class UserContractOps:
             errors.append("declaration.py 未找到有效的 *_DECLARATION")
 
         try:
-            loader_mod = cls._load_py_module(
-                loader_file, f"user_contract_loader_{parsed.replace('/', '_')}"
+            contract_mod = cls._load_py_module(
+                contract_file, f"user_contract_impl_{parsed.replace('/', '_')}"
             )
         except Exception as exc:
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + [f"导入 loader.py 失败: {exc}"]),
+                "errors": cls._unique(errors + [f"导入 contract.py 失败: {exc}"]),
             }
 
-        from core.modules.data_contract.contracts import BaseDataContractLoader
+        from core.modules.data_contract.contracts import BaseContract
 
-        loader_classes = [
+        contract_classes = [
             attr
-            for attr_name in dir(loader_mod)
-            for attr in [getattr(loader_mod, attr_name)]
+            for attr_name in dir(contract_mod)
+            for attr in [getattr(contract_mod, attr_name)]
             if isinstance(attr, type)
-            and issubclass(attr, BaseDataContractLoader)
-            and attr is not BaseDataContractLoader
+            and issubclass(attr, BaseContract)
+            and attr is not BaseContract
         ]
-        if not loader_classes:
-            errors.append("loader.py 中没有找到继承 BaseDataContractLoader 的类")
+        if not contract_classes:
+            errors.append("contract.py 中没有找到继承 BaseContract 的类")
 
         if errors:
             return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
@@ -432,7 +450,7 @@ class UserContractOps:
             "path": relative,
             "data_key": primary_key,
             "declarations": [name for _, _, name in declarations],
-            "loader_class": getattr(loader_classes[0], "__name__", "") or "",
+            "contract_class": getattr(contract_classes[0], "__name__", "") or "",
             "reloaded": bool(reload),
             "discovered": discovered if reload else None,
             "note": (
@@ -529,11 +547,11 @@ class UserContractOps:
         scope: str,
         list_data_key: str,
         display_name: str,
-        loader_class: str,
+        contract_class_name: str,
     ) -> None:
         decl = dest / "declaration.py"
-        loader = dest / "loader.py"
-        if not decl.is_file() or not loader.is_file():
+        contract_path = dest / "contract.py"
+        if not decl.is_file() or not contract_path.is_file():
             raise ValueError(f"模板复制后文件不齐: {dest}")
 
         # 骨架用字符串 meta.key，避免尚未 apply_user_data_key 时导入失败；
@@ -543,21 +561,35 @@ class UserContractOps:
             if scope == "per_entity" and list_data_key
             else ""
         )
+        # PER_ENTITY：分区内主键默认 date；GLOBAL：默认 id（用户可再改）
+        default_uk = '["date"]' if scope == "per_entity" else '["id"]'
+        time_line = (
+            '\n        "base_time_field": "date",'
+            if contract_type == "time_series"
+            else ""
+        )
+        entity_line = (
+            '\n        "entity_keys": ["entity_id"],'
+            if scope == "per_entity"
+            else ""
+        )
         decl.write_text(
             (
                 f'"""Userspace data contract: {display_name}.\n\n'
                 f"登记：apply_user_data_key(const_name={const_name!r}, data_key={data_key!r})\n"
+                f"写回：实现 contract.save / save_batch；静态配置放 meta.saver。\n"
                 f'"""\n\n'
                 f"{const_name}_DECLARATION = {{\n"
                 f'    "meta": {{\n'
                 f'        "key": {data_key!r},\n'
                 f'        "type": {contract_type!r},\n'
-                f'        "scope": {scope!r},{list_line}\n'
+                f'        "scope": {scope!r},{list_line}{time_line}{entity_line}\n'
                 f'        "display_name": {display_name!r},\n'
                 f'        "description": {display_name!r},\n'
-                f'        "loader": None,\n'
+                f'        "unique_keys": {default_uk},\n'
+                f'        "contract": None,\n'
+                f'        "saver": {{"kind": "csv", "path": ""}},\n'
                 f"    }},\n"
-                f'    "params": {{}},\n'
                 f'    "specific": {{}},\n'
                 f"}}\n\n"
                 f"__all__ = ['{const_name}_DECLARATION']\n"
@@ -565,22 +597,22 @@ class UserContractOps:
             encoding="utf-8",
         )
 
-        loader_text = loader.read_text(encoding="utf-8")
-        if "MyCustomDataLoader" not in loader_text:
-            raise ValueError("模板 loader.py 缺少 MyCustomDataLoader 占位")
-        loader.write_text(
-            loader_text.replace("MyCustomDataLoader", loader_class),
+        contract_text = contract_path.read_text(encoding="utf-8")
+        if "MyCustomContract" not in contract_text:
+            raise ValueError("模板 contract.py 缺少 MyCustomContract 占位")
+        contract_path.write_text(
+            contract_text.replace("MyCustomContract", contract_class_name),
             encoding="utf-8",
         )
         _ = data_key
 
     @staticmethod
-    def _loader_class_name(folder_key: str) -> str:
+    def _contract_class_name(folder_key: str) -> str:
         leaf = Path(str(folder_key).replace("\\", "/")).name
         parts = [p for p in re.split(r"[^a-zA-Z0-9]+", leaf) if p]
         if not parts:
-            return "CustomDataLoader"
-        return "".join(p[:1].upper() + p[1:] for p in parts) + "Loader"
+            return "CustomContract"
+        return "".join(p[:1].upper() + p[1:] for p in parts) + "Contract"
 
     @classmethod
     def _validate_meta(cls, declaration: Dict[str, Any]) -> List[str]:
@@ -606,6 +638,41 @@ class UserContractOps:
                 errors.append(
                     "meta.scope=per_entity 时必须提供 meta.list_data_key"
                 )
+            ek = meta.get("entity_keys") or []
+            if not isinstance(ek, list) or not [x for x in ek if str(x).strip()]:
+                errors.append(
+                    "meta.scope=per_entity 时必须提供非空 meta.entity_keys"
+                )
+        uk = meta.get("unique_keys")
+        if not isinstance(uk, list) or not [x for x in uk if str(x).strip()]:
+            errors.append("meta.unique_keys 必须为非空 list（流通契约行级主键）")
+        if meta.get("type") == "time_series":
+            if not str(meta.get("base_time_field") or "").strip():
+                errors.append(
+                    "meta.type=time_series 时必须提供 meta.base_time_field"
+                )
+        if isinstance(uk, list) and isinstance(meta.get("entity_keys"), list):
+            overlap = sorted(
+                {str(x).strip() for x in uk if str(x).strip()}
+                & {
+                    str(x).strip()
+                    for x in (meta.get("entity_keys") or [])
+                    if str(x).strip()
+                }
+            )
+            if overlap:
+                errors.append(
+                    f"meta.unique_keys 与 meta.entity_keys 不得重叠: {overlap}"
+                )
+        schema = meta.get("schema")
+        if schema is not None:
+            if not isinstance(schema, dict):
+                errors.append("meta.schema 必须是 dict")
+            elif not isinstance(schema.get("fields"), list):
+                errors.append("meta.schema.fields 必须是 list（可与 tables field 同构）")
+        saver = meta.get("saver")
+        if saver is not None and not isinstance(saver, dict):
+            errors.append("meta.saver 必须是 dict 或省略")
         return errors
 
     @classmethod

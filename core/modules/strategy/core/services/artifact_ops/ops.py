@@ -8,7 +8,6 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
@@ -202,8 +201,6 @@ class StrategyArtifactOps:
 
     @classmethod
     def validate_artifact(cls, *, key: str) -> Dict[str, Any]:
-        from core.modules.strategy import Strategy
-        from core.modules.strategy.contracts import StrategyHooks
 
         try:
             folder, relative = cls._folder_for_key(key)
@@ -359,20 +356,22 @@ class StrategyArtifactOps:
             root = ProjectContext.path.get_strategies_root().resolve()
             dest = (root / text).resolve()
             if not dest.is_relative_to(root):
-                raise ValueError(f"目录名不合法：{text}")
+                raise ValueError(f"目录名不合法：{text}") from None
             return dest, f"strategies/{text}"
 
     @classmethod
     def _enable_in_settings(cls, settings_file: Path) -> None:
-        if not settings_file.is_file():
-            raise ValueError(f"复制后缺少 settings.py: {settings_file}")
-        text = settings_file.read_text(encoding="utf-8")
-        new_text, count = re.subn(
-            r'("is_enabled"\s*:\s*)False', r"\1True", text, count=1
-        )
-        if count != 1:
-            raise ValueError(f"无法在 {settings_file} 中将 is_enabled 设为 True")
-        settings_file.write_text(new_text, encoding="utf-8")
+        from .settings_enabled import set_is_enabled_in_settings_py
+
+        set_is_enabled_in_settings_py(settings_file, True)
+
+    @classmethod
+    def set_is_enabled(cls, key: str, enabled: bool) -> None:
+        """按 ``meta.key`` / path 定位 ``settings.py`` 并改写 ``is_enabled``。"""
+        from .settings_enabled import set_is_enabled_in_settings_py
+
+        folder, _relative = cls._folder_for_key(str(key or "").strip())
+        set_is_enabled_in_settings_py(folder / "settings.py", bool(enabled))
 
     @classmethod
     def _set_meta_key(cls, settings_file: Path, key: str) -> None:
@@ -442,7 +441,7 @@ class StrategyArtifactOps:
             namespace: Dict[str, Any] = {
                 "__name__": f"_ntq_validate_strategy_{key.replace('/', '_')}"
             }
-            exec(compiled, namespace, namespace)  # noqa: S102
+            exec(compiled, namespace, namespace)
         except Exception as exc:
             return f"无法加载 strategy.py: {exc}"
         return "strategy.py 缺少继承 StrategyHooks 的公开类"
@@ -522,7 +521,11 @@ class StrategyArtifactOps:
     @staticmethod
     def _load_settings(path: Path) -> Dict[str, Any] | str:
         try:
-            loaded = Discovery.file.load_python_config(path, var_name="settings")
+            from core.modules.strategy.core.services.package.settings_loader import (
+                load_settings_dict_from_folder,
+            )
+
+            loaded = load_settings_dict_from_folder(path.parent)
         except Exception as exc:
             return str(exc)
         if not isinstance(loaded, dict):

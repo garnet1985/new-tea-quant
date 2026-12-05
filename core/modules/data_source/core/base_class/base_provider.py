@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Optional, Any
+from typing import ClassVar, Dict, Optional, Any
 import os
 import logging
 
@@ -27,18 +27,18 @@ class BaseProvider(ABC):
     """
     
     # ========== 类属性（子类必须定义）==========
-    provider_name: str = None              # Provider 名称，如 "tushare"
+    provider_name: str | None = None              # Provider 名称，如 "tushare"
     requires_auth: bool = False            # 是否需要认证
     auth_type: Optional[str] = None        # 认证类型: "token" | "api_key" | None
     
     # API 限流（每分钟请求数）— 唯一配置源，运行时由 collect_api_limits 读取
     # 例如：{"get_daily_kline": 700, "get_daily_basic": 500}
-    api_limits: Dict[str, int] = {}
+    api_limits: ClassVar[Dict[str, int]] = {}
     
     # 默认限流（如果 API 没有单独配置）
     default_rate_limit: Optional[int] = None
     
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Dict[str, Any] | None = None):
         """
         初始化 Provider
         

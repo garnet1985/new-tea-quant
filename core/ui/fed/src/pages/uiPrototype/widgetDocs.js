@@ -9,6 +9,7 @@ import listToolbarDoc from 'ui/layout/listToolbar/doc';
 import categoryChipStripDoc from 'ui/layout/categoryChipStrip/doc';
 import accordionDoc from 'ui/layout/accordion/doc';
 import definitionListDoc from 'ui/display/definitionList/doc';
+import showMoreListDoc from 'ui/display/showMoreList/doc';
 import textDoc from 'ui/text/text/doc';
 import quoteDoc from 'ui/text/quote/doc';
 import separatorDoc from 'ui/text/separator/doc';
@@ -27,6 +28,7 @@ import toastDoc from 'ui/message/toast/doc';
 import helpTooltipDoc from 'ui/message/helpTooltip/doc';
 import fieldDoc from 'ui/input/field/doc';
 import textFieldDoc from 'ui/input/textField/doc';
+import numberFieldDoc from 'ui/input/numberField/doc';
 import textAreaDoc from 'ui/input/textArea/doc';
 import checkboxDoc from 'ui/input/checkbox/doc';
 import radioDoc from 'ui/input/radio/doc';
@@ -91,6 +93,7 @@ const DOCS = {
     avatar: avatarDoc,
     tag: tagDoc,
     definitionList: definitionListDoc,
+    showMoreList: showMoreListDoc,
   },
   data: {
     dataGrid: dataGridDoc,
@@ -104,6 +107,7 @@ const DOCS = {
   input: {
     field: fieldDoc,
     textField: textFieldDoc,
+    numberField: numberFieldDoc,
     textArea: textAreaDoc,
     checkbox: checkboxDoc,
     radio: radioDoc,

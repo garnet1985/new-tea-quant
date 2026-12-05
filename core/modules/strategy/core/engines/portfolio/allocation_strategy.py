@@ -12,7 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple
 
-from core.modules.market_profile.contracts import MarketBaseRules
+from core.modules.market_rules import MarketRules
+from core.modules.market_rules.contracts import MarketRuleset
 from core.modules.strategy.core.engines.portfolio.data_class.account import Account
 from core.modules.strategy.core.engines.portfolio.fee_calculator import FeeCalculator
 from core.modules.strategy.core.engines.shared.services.strategy_settings.portfolio_settings import (
@@ -28,19 +29,24 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.strate
 
 @dataclass
 class AllocationStrategy:
-    """按配置计算买入股数（只算多少，不选谁）。"""
+    """按配置计算买入股数（只算多少，不选谁）。
+
+    手数规则问 ``MarketRules.current()``（调用前须已 mount）。
+    """
 
     settings: StrategySettings
-    market_rules: MarketBaseRules
     fee_calculator: FeeCalculator
     _mode: str = "equal_capital"
+
+    @property
+    def market_rules(self) -> MarketRuleset:
+        return MarketRules.current()
 
     @classmethod
     def create(
         cls,
         *,
         settings: StrategySettings,
-        market_rules: MarketBaseRules,
         fee_calculator: Optional[FeeCalculator] = None,
     ) -> "AllocationStrategy":
         alloc: AllocationConfig = settings.portfolio.allocation
@@ -51,7 +57,6 @@ class AllocationStrategy:
             raise ValueError(f"unsupported allocation.mode: {alloc.mode!r}")
         return cls(
             settings=settings,
-            market_rules=market_rules,
             fee_calculator=fee_calculator or FeeCalculator(),
             _mode=mode,
         )
@@ -339,6 +344,10 @@ class AllocationStrategy:
         step = self.lot_step_for_stock(entity_id)
         n = self.floor_shares(int(shares), entity_id)
         while n >= min_lot:
+            if not self._notional_ok(buy_price, n):
+                nxt = n - step
+                n = self.floor_shares(nxt, entity_id) if nxt >= min_lot else 0
+                continue
             if self.fee_calculator.buy_total_cost(n * buy_price) <= cash:
                 return n
             overshoot = self.fee_calculator.buy_total_cost(n * buy_price) - cash
@@ -346,6 +355,15 @@ class AllocationStrategy:
             nxt = n - drop
             n = self.floor_shares(nxt, entity_id) if nxt >= min_lot else 0
         return 0
+
+    def _notional_ok(self, buy_price: float, shares: int) -> bool:
+        rules = self.market_rules
+        if rules is None:
+            return True
+        try:
+            return bool(rules.is_notional_sufficient(buy_price, shares))
+        except Exception:
+            return True
 
     def _max_affordable_shares(self, cash: float, buy_price: float) -> int:
         if cash <= 0 or buy_price <= 0:

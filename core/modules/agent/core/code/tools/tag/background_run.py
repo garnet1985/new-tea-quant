@@ -143,7 +143,7 @@ def _worker(key: str, task_id: str) -> None:
             return
         Tag.interpret_execute_result(result)
         Tag.complete_run_progress(key, task_id)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("tag run failed key=%s task=%s", key, task_id)
         Tag.fail_run_progress(key, task_id, str(exc))
     finally:

@@ -7,9 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from core.modules.strategy.contracts import WorkbenchStep
-from core.modules.strategy.core.helpers.version_id import WorkbenchVersionId
 from core.modules.strategy import Strategy
+from core.modules.strategy.contracts import WorkbenchStep, WorkbenchVersionId
 
 
 class StrategyReportImplementer:

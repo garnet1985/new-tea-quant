@@ -6,6 +6,8 @@ from pathlib import Path
 
 from core.modules.agent.core.code.tools.strategy.validate_strategy import validate_strategy
 
+_OPS = "core.modules.strategy.core.services.artifact_ops.ops.StrategyArtifactOps"
+
 
 def _write_nested_strategy(root: Path, *, folder_key: str, meta_key: str) -> Path:
     folder = root / "strategies" / Path(folder_key)
@@ -30,7 +32,6 @@ def _write_nested_strategy(root: Path, *, folder_key: str, meta_key: str) -> Pat
 def test_nested_demo_accepts_path_and_short_meta_key(tmp_path, monkeypatch) -> None:
     from core.modules.agent.core.code.tools.strategy import _strategy_key as key_mod
     from core.modules.strategy import Strategy
-    from core.modules.strategy.core.services.artifact_ops import ops as artifact_ops
 
     full = "demo/nested/rsi/rsi_v2_net_profit_gate"
     short = "rsi_v2"
@@ -41,27 +42,25 @@ def test_nested_demo_accepts_path_and_short_meta_key(tmp_path, monkeypatch) -> N
             return folder, f"strategies/{full}"
         raise FileNotFoundError(key)
 
-    monkeypatch.setattr(key_mod, "strategy_folder", fake_folder)
-    monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_folder_for_key",
-        classmethod(lambda cls, key: fake_folder(key)),
-    )
     def fake_resolve_folder(key: str):
         if key in (full, short):
             return folder
         raise FileNotFoundError(key)
 
-    # 短 meta.key 通过发现解析到同一目录时视为对齐
+    def fake_resolve_path(key: str):
+        if key in (full, short):
+            return full
+        raise FileNotFoundError(key)
+
+    monkeypatch.setattr(key_mod, "strategy_folder", fake_folder)
     monkeypatch.setattr(Strategy, "resolve_folder", staticmethod(fake_resolve_folder))
+    monkeypatch.setattr(Strategy, "resolve_path", staticmethod(fake_resolve_path))
     monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_hooks_status",
+        f"{_OPS}._hooks_status",
         classmethod(lambda *_a, **_k: ("", "H")),
     )
     monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_bar_attribute_access",
+        f"{_OPS}._bar_attribute_access",
         classmethod(lambda *_a, **_k: ""),
     )
 
@@ -76,7 +75,7 @@ def test_nested_demo_accepts_path_and_short_meta_key(tmp_path, monkeypatch) -> N
 
 def test_meta_key_mismatch_still_fails(tmp_path, monkeypatch) -> None:
     from core.modules.agent.core.code.tools.strategy import _strategy_key as key_mod
-    from core.modules.strategy.core.services.artifact_ops import ops as artifact_ops
+    from core.modules.strategy import Strategy
 
     folder = tmp_path / "strategies" / "my_strat"
     folder.mkdir(parents=True)
@@ -95,20 +94,20 @@ def test_meta_key_mismatch_still_fails(tmp_path, monkeypatch) -> None:
     def fake_folder(key: str):
         return folder, f"strategies/{key}"
 
+    def fake_resolve_folder(key: str):
+        if key == "my_strat":
+            return folder
+        raise FileNotFoundError(key)
+
     monkeypatch.setattr(key_mod, "strategy_folder", fake_folder)
+    monkeypatch.setattr(Strategy, "resolve_folder", staticmethod(fake_resolve_folder))
+    monkeypatch.setattr(Strategy, "resolve_path", staticmethod(lambda key: "my_strat"))
     monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_folder_for_key",
-        classmethod(lambda cls, key: (folder, f"strategies/{key}")),
-    )
-    monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_hooks_status",
+        f"{_OPS}._hooks_status",
         classmethod(lambda *_a, **_k: ("", "H")),
     )
     monkeypatch.setattr(
-        artifact_ops.StrategyArtifactOps,
-        "_bar_attribute_access",
+        f"{_OPS}._bar_attribute_access",
         classmethod(lambda *_a, **_k: ""),
     )
 

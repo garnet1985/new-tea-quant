@@ -4,10 +4,13 @@ import { Button, Heading, HelpTooltip, Message, Switch } from 'ui';
 import StrategyMetaDetailText from '../strategyMetaDetailText';
 import { getStrategyListPath } from 'containers/strategyCategory';
 import { formatGoalSummaryLines, resolveStrategyShortLabel } from 'containers/strategySettings';
-import { STRATEGY_DESIGN_STEP_INTRO } from '../constants/strategyDesignSteps';
+import { strategyStepIntro } from '../constants/strategyDesignSteps';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
 import StrategyDesignStepper from '../stepper';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.strategy.';
 
 function MetaFlash({ status, children }) {
   if (!children) return null;
@@ -20,6 +23,7 @@ function MetaFlash({ status, children }) {
 
 function StrategyDesignMetaBar() {
   const wb = useStrategyDesignWorkbenchContext();
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const strategyLabel = resolveStrategyShortLabel({
     displayName: wb.strategyDisplayName,
     key: wb.strategyKey,
@@ -27,15 +31,14 @@ function StrategyDesignMetaBar() {
   });
 
   const goalLines = useMemo(
-    () => formatGoalSummaryLines(wb.draftSettings?.goal || wb.initialSettings?.goal),
-    [wb.draftSettings, wb.initialSettings],
+    () => formatGoalSummaryLines(wb.draftSettings?.goal || wb.initialSettings?.goal, t),
+    [t, wb.draftSettings, wb.initialSettings],
   );
 
-  const stepIntro = useMemo(() => {
-    const intro = STRATEGY_DESIGN_STEP_INTRO[wb.activeStep];
-    if (!intro) return { title: '制定策略', summary: '' };
-    return intro;
-  }, [wb.activeStep]);
+  const stepIntro = useMemo(
+    () => strategyStepIntro(wb.activeStep, t),
+    [t, wb.activeStep],
+  );
 
   const capsuleTone = (wb.envInvalid || !wb.isAppliedSettings) ? 'changed' : 'clean';
 
@@ -75,7 +78,7 @@ function StrategyDesignMetaBar() {
                 )}
                 shine
                 placement="bottom"
-                ariaLabel="策略说明"
+                ariaLabel={t('ui.strategy.design.meta.desc_aria', '策略说明')}
                 className="ntq-design-meta__strategy-desc-tip"
               />
             ) : null}
@@ -111,7 +114,7 @@ function StrategyDesignMetaBar() {
               iconSize="sm"
               className="ntq-design-meta__admin-action"
             >
-              选择其他策略
+              {t('ui.strategy.design.meta.other_strategy', '选择其他策略')}
             </Button>
             {wb.strategyName ? (
               <>
@@ -122,10 +125,10 @@ function StrategyDesignMetaBar() {
                   iconSize="sm"
                   onClick={wb.handleRevealStrategyFolder}
                   className="ntq-design-meta__admin-action"
-                  tooltip="在文件管理器中打开策略目录"
+                  tooltip={t('ui.strategy.design.meta.open_folder_tip', '在文件管理器中打开策略目录')}
                   data-ntq-help="strategy-open"
                 >
-                  打开文件夹
+                  {t('ui.strategy.design.meta.open_folder', '打开文件夹')}
                 </Button>
               </>
             ) : null}
@@ -141,7 +144,7 @@ function StrategyDesignMetaBar() {
                   className="ntq-design-meta__admin-action"
                   data-ntq-help="strategy-history"
                 >
-                  恢复到历史版本
+                  {t('ui.strategy.design.meta.restore_version', '恢复到历史版本')}
                 </Button>
               </>
             ) : null}
@@ -157,7 +160,9 @@ function StrategyDesignMetaBar() {
                   className="ntq-design-meta__admin-action"
                   data-ntq-help="strategy-export"
                 >
-                  {wb.packageExporting ? '导出中…' : '导出策略'}
+                  {wb.packageExporting
+                    ? t('ui.strategy.design.meta.exporting', '导出中…')
+                    : t('ui.strategy.design.meta.export', '导出策略')}
                 </Button>
                 <span className="ntq-design-meta__admin-sep" aria-hidden>|</span>
                 <Switch
@@ -168,8 +173,12 @@ function StrategyDesignMetaBar() {
                     || wb.disableMetaActions
                     || wb.packageExporting
                   }
-                  label={wb.isEnabled ? '可用' : '不可用'}
-                  aria-label={wb.isEnabled ? '设为不可用' : '设为可用'}
+                  label={wb.isEnabled
+                    ? t('ui.strategy.design.meta.enabled', '可用')
+                    : t('ui.strategy.design.meta.disabled', '不可用')}
+                  aria-label={wb.isEnabled
+                    ? t('ui.strategy.design.meta.set_disabled', '设为不可用')
+                    : t('ui.strategy.design.meta.set_enabled', '设为可用')}
                   onChange={(e) => {
                     wb.handleSetEnabled(e.target.checked);
                   }}
@@ -180,7 +189,6 @@ function StrategyDesignMetaBar() {
           </div>
 
           <MetaFlash status="error">{wb.settingsError}</MetaFlash>
-          <MetaFlash status="warning">{wb.marketProfileOptionsError}</MetaFlash>
           <MetaFlash status="error">{wb.saveError}</MetaFlash>
           <MetaFlash status="success">{wb.restoreOk}</MetaFlash>
           <MetaFlash status="error">{wb.packageExportError}</MetaFlash>
@@ -191,7 +199,7 @@ function StrategyDesignMetaBar() {
           <StrategyMetaDetailText
             entryConditions={wb.strategyEntryConditions}
             goalLines={goalLines}
-            empty="暂无"
+            empty={t('ui.strategy.design.meta.empty_detail', '暂无')}
             className="ntq-design-meta__description"
           />
         </div>

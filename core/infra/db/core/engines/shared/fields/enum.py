@@ -14,7 +14,7 @@ class EnumField(Field):
         values: List[str],
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         nullable: bool = True,
     ):
         self.values = values or []

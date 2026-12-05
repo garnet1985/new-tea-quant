@@ -16,7 +16,7 @@ from core.modules.tag.core.engines.shared.hooks.hook_params import (
     TagData,
     TagInfo,
 )
-from core.modules.tag.core.enums import TagExecutionMode, TagUpdateMode
+from core.modules.tag.const import TagExecutionMode, TagUpdateMode
 
 __all__ = [
     "TagCalendarAsOfResult",

@@ -81,7 +81,7 @@ def _one_heatmap(
         hit = lookup.get(key)
         if hit is None:
             continue
-        values = {path: value for path, value in zip(knobs, combo)}
+        values = {path: value for path, value in zip(knobs, combo, strict=False)}
         cells.append(
             {
                 "values": values,

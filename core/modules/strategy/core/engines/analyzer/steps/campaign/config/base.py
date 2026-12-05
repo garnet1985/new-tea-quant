@@ -23,7 +23,7 @@ from .inputs import (
     collect_joint_sweep,
     validate_layer_inputs,
 )
-from .loader import ATTRIBUTION_FILE_NAME, load_attribution_dict
+from .loader import load_attribution_dict
 
 _LAYER_KEYS = ("enum", "price", "portfolio")
 

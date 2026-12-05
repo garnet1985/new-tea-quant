@@ -13,7 +13,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from .settings_base import SettingsBase
 from .validation_report import ValidationReport
 
-_VALID_MODES = frozenset({"equal_capital", "equal_shares", "kelly", "custom"})
+VALID_ALLOCATION_MODES = frozenset(
+    {"equal_capital", "equal_shares", "kelly", "custom"}
+)
 _ORDER_WORDS = frozenset({"ASC", "DESC"})
 
 
@@ -131,7 +133,7 @@ class PortfolioSettings(SettingsBase):
             )
 
         alloc = self.allocation
-        if alloc.mode not in _VALID_MODES:
+        if alloc.mode not in VALID_ALLOCATION_MODES:
             SettingsBase.add_critical(
                 report,
                 "portfolio.allocation.mode",
@@ -396,4 +398,5 @@ __all__ = [
     "OpportunitySelectionRule",
     "OutputConfig",
     "PortfolioSettings",
+    "VALID_ALLOCATION_MODES",
 ]

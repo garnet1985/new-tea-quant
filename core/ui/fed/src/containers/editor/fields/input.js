@@ -36,16 +36,6 @@ function InputField({ field, value, errors, onChange, emitChangeMeta, context = 
       applyChange(field.parse(e.target.value, value));
       return;
     }
-    if (field.type === 'number') {
-      const raw = e.target.value;
-      if (raw === '') {
-        applyChange('');
-        return;
-      }
-      const n = Number(raw);
-      applyChange(Number.isNaN(n) ? '' : n);
-      return;
-    }
     applyChange(e.target.value);
   };
 
@@ -71,7 +61,7 @@ function InputField({ field, value, errors, onChange, emitChangeMeta, context = 
       ) : (
         <TextField
           {...shared}
-          type={field.type === 'number' ? 'number' : 'text'}
+          type="text"
         />
       )}
       {helperBelow ? (

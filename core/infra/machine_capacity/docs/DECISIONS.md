@@ -1,8 +1,8 @@
 # Machine Capacity — 设计与决策
 
-**模块：** `infra.machine_capacity` · **版本：** `0.2.1`
+**模块：** `infra.machine_capacity` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 本文记录本模块的设计目标、方案思路与拍板决策。
 相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -35,6 +35,16 @@
 ## DEC-02：D2：门面承载全部实现
 
 模块体量小，解析逻辑内联在 `MachineInfo`；不拆空 `core/` 包。
+
+---
+
+## DEC-03：D3：Windows `get_disk_type` 不按 path 选卷
+
+**是什么：** Linux/macOS 按 `path` 所在挂载点推断介质；Windows 用 `Get-PhysicalDisk.MediaType` 汇总本机盘，**忽略** `path`。
+
+**为什么：** Win 上按卷映射到 PhysicalDisk 要多跳 WMI，收益低；当前调用方（trace 等）只需粗分 ssd/hdd/unknown。
+
+**影响：** 混盘机器上 Windows 可能返回 `unknown` 或偏向多数介质；若以后要按数据目录精确选盘，再补卷→磁盘映射。
 
 ---
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from core.modules.ntq_external.member_mail_quota import POLICY_TEXT as NTQ_EMAIL_POLICY
+from core.infra.locale import resolve_localized
 from core.modules.post_process.core.adapter_loader import AdapterLoader
 from core.modules.post_process.core.adapter_readiness import check_adapter_readiness
 from core.modules.post_process.core.adapter_validator import AdapterValidator
@@ -14,11 +14,22 @@ from core.modules.post_process.core.topo import topological_order
 
 
 def _remark_with_ntq_email_policy(name: str, remark: str) -> str:
-    """ntq_email 说明附带终身额度 / 注册邮箱 / 单封条数规则。"""
+    """ntq_email 说明附带终身额度 / 注册邮箱 / 单封条数规则。
+
+    懒导入 ``ntq_external``：无官网层时目录摘要仍可用。
+    """
     text = str(remark or "").strip()
     if str(name or "").strip() != "ntq_email":
         return text
-    policy = str(NTQ_EMAIL_POLICY or "").strip()
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_mail_quota import policy_text
+
+        if not ntq_enabled():
+            return text
+    except ImportError:
+        return text
+    policy = str(policy_text() or "").strip()
     if not policy:
         return text
     if policy in text:
@@ -38,7 +49,7 @@ def summarize_adapter(name: str) -> Optional[Dict[str, Any]]:
     ok, message = AdapterValidator.validate(key)
     defaults = AdapterLoader.load_default_config(key)
     display_name = str(
-        defaults.get("display_name") or defaults.get("display_title") or ""
+        resolve_localized(defaults.get("display_name") or defaults.get("display_title") or "")
     ).strip()
     supports_dry_run = "dry_run" in defaults
     default_dry_run: Optional[bool] = None
@@ -87,7 +98,7 @@ def summarize_post_processor(key: str) -> Optional[Dict[str, Any]]:
         merged = dict(defaults)
         merged.update(dict(binding.config or {}))
         display_name = str(
-            defaults.get("display_name") or defaults.get("display_title") or ""
+            resolve_localized(defaults.get("display_name") or defaults.get("display_title") or "")
         ).strip()
         readiness = check_adapter_readiness(
             adapter_name, config_override=dict(binding.config or {})

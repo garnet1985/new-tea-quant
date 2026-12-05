@@ -1,5 +1,5 @@
 """
-data_stock_indicators 表结构定义（Python，变量名 schema）
+sys_data_stock_indicators 表结构定义（Python，变量名 schema）
 
 股票日度基本面指标（原 daily_basic：PE、PB、换手率、市值等），与 K 线表分离。
 主键、时序列 id/date nullable=false；其余 nullable=true。

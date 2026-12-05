@@ -1,13 +1,17 @@
 import React, { useCallback, useMemo } from 'react';
 import { Tabs } from 'ui';
 import { StrategyReportPanel } from 'containers/strategyReport';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { useStrategyDesignSession } from '../strategyDesignContext';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
 import StrategyDesignAttributeReport from '../attributeReport';
 import StrategyDesignRollingReport from '../rollingReport';
 import './style.scss';
 
+const LOCALE_PREFIX = 'ui.strategy.';
+
 function StrategyDesignReportPanel() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const wb = useStrategyDesignWorkbenchContext();
   const { session } = useStrategyDesignSession();
   const showAttrTabs = Boolean(
@@ -29,15 +33,27 @@ function StrategyDesignReportPanel() {
   }, [wb]);
 
   const tabItems = useMemo(() => {
-    const items = [{ id: 'backtest', label: '回测报告', content: null }];
+    const items = [{
+      id: 'backtest',
+      label: t('ui.strategy.report.tab_backtest', '回测报告'),
+      content: null,
+    }];
     if (showAttrTabs) {
-      items.push({ id: 'attribute', label: '归因报告', content: null });
+      items.push({
+        id: 'attribute',
+        label: t('ui.strategy.report.tab_attribute', '归因报告'),
+        content: null,
+      });
     }
     if (showRollingTab) {
-      items.push({ id: 'rolling', label: '滚动对照', content: null });
+      items.push({
+        id: 'rolling',
+        label: t('ui.strategy.report.tab_rolling', '滚动对照'),
+        content: null,
+      });
     }
     return items;
-  }, [showAttrTabs, showRollingTab]);
+  }, [showAttrTabs, showRollingTab, t]);
 
   return (
     <section
@@ -53,11 +69,11 @@ function StrategyDesignReportPanel() {
             onChange={handleTabChange}
             items={tabItems}
             className="ntq-design-step-report__tabs"
-            aria-label="报告视图"
+            aria-label={t('ui.strategy.report.view_aria', '报告视图')}
           />
           {viewTab === 'attribute' && wb.attributeLastGroupId ? (
             <span className="ntq-muted ntq-design-step-report__group">
-              {`组 #${wb.attributeLastGroupId}`}
+              {t('ui.strategy.report.attr_group', '组 #{id}', { id: wb.attributeLastGroupId })}
             </span>
           ) : null}
         </div>

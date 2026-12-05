@@ -4,7 +4,7 @@ Field Base Class - 字段基类
 所有字段类型都继承自此类。
 """
 from abc import ABC, abstractmethod
-from typing import Any, Dict
+from typing import ClassVar, Any, Dict
 
 
 class Field(ABC):
@@ -19,14 +19,14 @@ class Field(ABC):
     """
     
     # 支持的数据库列表（子类可以覆盖）
-    supported_databases = ['postgresql', 'mysql']
+    supported_databases: ClassVar[list[str]] = ['postgresql', 'mysql']
     
     def __init__(
         self,
         name: str,
         is_required: bool = False,
         default: Any = None,
-        comment: str = None,
+        comment: str | None = None,
         auto_increment: bool = False,
         nullable: bool = True,
     ):

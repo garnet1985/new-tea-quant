@@ -77,12 +77,16 @@ def lookup_framework_index(arguments: Dict[str, Any] | None = None) -> Dict[str,
 
 
 def _try_remote() -> Dict[str, Any] | None:
-    """有会员凭证时尝试拉官网索引；无凭证或导入失败返回 None。"""
+    """有会员凭证时尝试拉官网索引；未启用 / 无凭证或导入失败返回 None。"""
     try:
-        from core.modules.ntq_external.ai.framework_index import fetch_framework_index
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.ai.framework_index import fetch_framework_index
+
+        if not ntq_enabled():
+            return None
     except Exception:
         return None
     try:
         return fetch_framework_index()
-    except Exception as exc:  # noqa: BLE001 — tool must not crash the agent
+    except Exception as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}

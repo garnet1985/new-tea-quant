@@ -16,20 +16,31 @@
 """
 from core.infra.cmd_layout import i
 from datetime import datetime, timedelta
-from typing import Callable, List, Optional, Tuple
+from typing import ClassVar, Callable, List, Optional, Tuple
 import logging
 import threading
 import json
 
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
+from core.modules.data_manager.base_tables import BaseTableNames
 
 from .. import BaseDataService
-from core.infra.utils import Utils
 
 
 logger = logging.getLogger(__name__)
 
 RealWorldFetcher = Callable[[], Optional[Tuple[str, str]]]
+
+
+def _resolve_calendar_market(market: str = "") -> str:
+    """空 market → ``MarketRules.resolve_calendar_market_id()``（不偷 SSE）。"""
+    mid = str(market or "").strip()
+    if mid:
+        return mid
+    from core.modules.market_rules import MarketRules
+
+    return MarketRules.resolve_calendar_market_id()
 
 
 class CalendarService(BaseDataService):
@@ -42,7 +53,7 @@ class CalendarService(BaseDataService):
     """
     
     # 类级别的内存缓存（进程内共享，供 real-world 网络路径使用）
-    _memory_cache = {
+    _memory_cache: ClassVar[dict] = {
         "last_trading_date": None,      # 上次交易日（YYYYMMDD）
         "last_request_date": None,       # 上次请求日期（YYYYMMDD）
         "lock": threading.Lock()         # 线程锁
@@ -58,7 +69,9 @@ class CalendarService(BaseDataService):
     def __init__(self, data_manager):
         """初始化日历服务。"""
         super().__init__(data_manager)
-        self._trade_calendar = data_manager.get_table("sys_data_trade_calendar")
+        self._trade_calendar = data_manager.get_table(
+            BaseTableNames.TRADE_CALENDAR.value
+        )
 
     def get_latest_completed_trading_date(
         self,
@@ -109,6 +122,20 @@ class CalendarService(BaseDataService):
         guess = self._guess_latest_trading_date()
         return guess, "guess"
 
+    @staticmethod
+    def _regular_session_closed() -> bool:
+        """今日常规竞价是否已收盘；未挂载市场时按 A 股 15:00 兜底。"""
+        try:
+            from core.modules.market_rules import MarketRules
+
+            return bool(MarketRules.current().is_regular_session_closed())
+        except Exception:
+            from core.modules.market_rules.core.session_bars import (
+                is_regular_session_closed,
+            )
+
+            return bool(is_regular_session_closed(None))
+
     def _derive_completed_from_trade_calendar(
         self, *, as_of_date: Optional[str] = None
     ) -> str:
@@ -116,23 +143,34 @@ class CalendarService(BaseDataService):
         if not anchor or not self._trade_calendar:
             return ""
         try:
+            cal_market = _resolve_calendar_market()
             covered = str(
-                self._trade_calendar.load_db_latest_trading_date(as_of_date=anchor) or ""
+                self._trade_calendar.load_db_latest_trading_date(
+                    as_of_date=anchor, market=cal_market
+                )
+                or ""
             ).strip()
             # 表里的日历没有记到截止日，就不能用它当终点，否则会停在更早的开市日。
             if not covered or covered < anchor:
                 return ""
             cal_max = str(
                 self._trade_calendar.load_db_latest_completed_trading_date(
-                    as_of_date=anchor
+                    as_of_date=anchor, market=cal_market
                 )
                 or ""
             ).strip()
             if not cal_max:
                 return ""
             if cal_max == anchor:
+                # 截止日就是今天且已收盘 → 今日已完成，勿再回退（否则周五收盘后
+                # renew/严格扫描会卡在周四，周末再探测到周五就会误报未就绪）
+                if anchor == Utils.date.today() and self._regular_session_closed():
+                    return cal_max
                 prev = str(
-                    self._trade_calendar.load_previous_open_date_before(anchor) or ""
+                    self._trade_calendar.load_previous_open_date_before(
+                        anchor, market=cal_market
+                    )
+                    or ""
                 ).strip()
                 if prev:
                     logger.debug(
@@ -175,7 +213,8 @@ class CalendarService(BaseDataService):
         try:
             return str(
                 self._trade_calendar.load_db_latest_completed_trading_date(
-                    as_of_date=as_of_date
+                    as_of_date=as_of_date,
+                    market=_resolve_calendar_market(),
                 )
                 or ""
             ).strip()
@@ -203,6 +242,7 @@ class CalendarService(BaseDataService):
                 self._trade_calendar.load_db_latest_trading_date(
                     as_of_date=as_of_date,
                     is_open_only=False,
+                    market=_resolve_calendar_market(),
                 )
                 or ""
             ).strip()
@@ -215,18 +255,22 @@ class CalendarService(BaseDataService):
         period_start: str,
         period_end: str,
         *,
-        market: str = "SSE",
+        market: str = "",
     ) -> List[str]:
-        """回测窗内开市日列表（``is_open=1``），``cal_date`` 升序 YYYYMMDD。"""
+        """回测窗内开市日列表（``is_open=1``），``cal_date`` 升序 YYYYMMDD。
+
+        空 ``market`` → ``MarketRules.resolve_calendar_market_id()``。
+        """
         start = str(period_start or "").strip()
         end = str(period_end or "").strip()
         if not start or not end or not self._trade_calendar:
             return []
+        cal_market = _resolve_calendar_market(market)
         try:
             rows = self._trade_calendar.load_range(
                 start,
                 end,
-                market=str(market or "SSE").strip() or "SSE",
+                market=cal_market,
                 is_open=1,
             )
         except Exception as e:
@@ -239,15 +283,20 @@ class CalendarService(BaseDataService):
                 out.append(d)
         return out
 
-    def get_next_trading_date(self, date: str, *, market: str = "SSE") -> str:
-        """``date`` 之后的下一个开市日（``sys_data_trade_calendar``，``is_open=1``）。"""
+    def get_next_trading_date(self, date: str, *, market: str = "") -> str:
+        """``date`` 之后的下一个开市日（``sys_data_trade_calendar``，``is_open=1``）。
+
+        空 ``market`` → ``MarketRules.resolve_calendar_market_id()``。
+        """
         anchor = str(date or "").strip()
         if not anchor:
             raise ValueError("获取下一个交易日失败：日期为空")
         if not self._trade_calendar:
             raise RuntimeError("sys_data_trade_calendar 未注册")
+        cal_market = _resolve_calendar_market(market)
         nxt = str(
-            self._trade_calendar.load_next_open_date_after(anchor, market=market) or ""
+            self._trade_calendar.load_next_open_date_after(anchor, market=cal_market)
+            or ""
         ).strip()
         if not nxt:
             raise ValueError(f"sys_data_trade_calendar 中没有 {anchor} 之后的开市日")
@@ -315,7 +364,7 @@ class CalendarService(BaseDataService):
             Tuple[交易日（YYYYMMDD）, 更新时间（YYYYMMDD）]，如果缓存不存在或过期返回 None
         """
         try:
-            cache_model = self.data_manager.get_table("sys_cache_kv")
+            cache_model = self.data_manager.get_table(BaseTableNames.CACHE_KV.value)
             cache_data = cache_model.load_by_key("latest_completed_trading_date")
 
             if not cache_data:
@@ -371,7 +420,7 @@ class CalendarService(BaseDataService):
             provider: 数据来源（如 'akshare', 'guess'）
         """
         try:
-            cache_model = self.data_manager.get_table("sys_cache_kv")
+            cache_model = self.data_manager.get_table(BaseTableNames.CACHE_KV.value)
             cache_model.save_by_key(
                 "latest_completed_trading_date",
                 json={

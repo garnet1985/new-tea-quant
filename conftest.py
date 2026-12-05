@@ -35,13 +35,45 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+def _ntq_rebind_userspace() -> None:
+    """丢掉外置绑定并绑回当前 env / 默认根（含 modules、extensions）。"""
+    from core.infra.project_context import ProjectContext
+
+    ProjectContext.cache.clear_userspace_cache()
+    ProjectContext.path.get_userspace_root()
+
+
+@pytest.fixture(autouse=True)
+def ntq_reset_userspace_bind():
+    """各用例结束后解绑外置 userspace，避免 ``import userspace.extensions`` 落到空临时根。"""
+    yield
+    try:
+        _ntq_rebind_userspace()
+    except Exception:
+        pass
+
+
 @pytest.fixture(autouse=True)
 def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 先复位绑定，再 import 官网层（避免上一例的空临时根仍占着 ``userspace``）。
+    try:
+        _ntq_rebind_userspace()
+    except Exception:
+        pass
+    try:
+        from userspace.modules.ntq_external.track import register_trace_endpoint
+
+        register_trace_endpoint()
+    except ImportError:
+        # 无官网层时仍登记假地址，避免 consent/track 用例因缺 target_url 整段 noop。
+        from core.infra.trace import Trace
+
+        Trace.register_endpoint(
+            "https://pytest.invalid/api/v1/traces",
+            setup_without_consent=True,
+        )
     # Import concrete modules first: dotted-path setattr fails when the
     # ``services`` package is not yet loaded under ``core.infra.trace.core``.
-    from core.modules.ntq_external.feedback.core.services import (
-        client_service as feedback_client,
-    )
     from core.infra.trace.core.services import client_service as trace_client
 
     monkeypatch.setattr(
@@ -49,6 +81,12 @@ def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
         "post",
         staticmethod(TraceHttpBlock.post),
     )
+    try:
+        from userspace.modules.ntq_external.feedback.core.services import (
+            client_service as feedback_client,
+        )
+    except ImportError:
+        return
     monkeypatch.setattr(
         feedback_client.FeedbackClientService,
         "post",

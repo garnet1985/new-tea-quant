@@ -200,15 +200,16 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="trading_calendar",
         description=(
-            "查询本机 A 股交易日历：某日是否开市、上一/下一开市日、最新已完成交易日；"
-            "或 start+end 列出区间开市日。默认 market=SSE。不是实时行情。"
+            "查询本机交易日历：某日是否开市、上一/下一开市日、最新已完成交易日；"
+            "或 start+end 列出区间开市日。"
+            "未传 market 时用 data.json default_market_id 对应日历键。不是实时行情。"
         ),
         parameters=_object(
             {
                 "date": _string("要查的自然日 YYYYMMDD；省略则用今天"),
                 "start": _string("区间起始 YYYYMMDD（与 end 同用）"),
                 "end": _string("区间结束 YYYYMMDD（与 start 同用）"),
-                "market": _string("市场代码，默认 SSE"),
+                "market": _string("日历 market 键（如 SSE/HKEX/NYSE）；省略则走 MarketRules"),
             },
             [],
         ),
@@ -845,17 +846,23 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="write_data_contract_files",
         description=(
-            "覆盖已有 userspace 契约的 declaration.py / loader.py / contract.py。"
+            "覆盖已有 userspace 契约的 declaration.py / contract.py / "
+            "issued.py / schema.py。"
             "改完后 register_data_contract_key（若未登记）再 validate_data_contract。"
         ),
         parameters=_object(
             {
                 "key": _string("已存在的契约目录相对路径"),
-                "declaration_py": _string("declaration.py 全文。须导出 *_DECLARATION。可省略。"),
-                "loader_py": _string(
-                    "loader.py 全文。须继承 BaseDataContractLoader。可省略。"
+                "declaration_py": _string(
+                    "declaration.py 全文。须导出 *_DECLARATION。可省略。"
                 ),
-                "contract_py": _string("可选 contract.py 全文。"),
+                "contract_py": _string(
+                    "contract.py 全文。须继承 BaseContract。可省略。"
+                ),
+                "issued_py": _string(
+                    "issued.py 全文（可选专用句柄子类）。可省略。"
+                ),
+                "schema_py": _string("schema.py 全文。可省略。"),
             },
             ["key"],
         ),
@@ -1126,23 +1133,24 @@ def _builtin_names() -> frozenset[str]:
     return frozenset(spec.name for spec in _TOOLS)
 
 
+def _userspace_specs() -> List[ToolSpec]:
+    from core.modules.agent.core.code.userspace.tools import list_userspace_tool_specs
+
+    return list_userspace_tool_specs(builtin_names=_builtin_names())
+
+
 class ToolCatalog:
     """已登记工具的只读清单（内置 + userspace 新增）。"""
 
     def list_tools(self) -> List[ToolSpec]:
-        from core.modules.agent.core.code.userspace.tools import list_userspace_tool_specs
-
-        extra = list_userspace_tool_specs(builtin_names=_builtin_names())
-        return list(_TOOLS) + extra
+        return list(_TOOLS) + _userspace_specs()
 
     def get(self, name: str) -> ToolSpec | None:
         key = str(name or "").strip()
         for spec in _TOOLS:
             if spec.name == key:
                 return spec
-        from core.modules.agent.core.code.userspace.tools import list_userspace_tool_specs
-
-        for spec in list_userspace_tool_specs(builtin_names=_builtin_names()):
+        for spec in _userspace_specs():
             if spec.name == key:
                 return spec
         return None

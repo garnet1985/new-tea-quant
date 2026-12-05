@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
-from core.modules.series_relation.core.constants import SETTINGS_FILE_NAME
+from core.modules.series_relation.const import SETTINGS_FILE_NAME
 from core.modules.series_relation.core.persist.settings_io import write_settings_py
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
 
@@ -194,8 +194,10 @@ class UserSeriesRelationOps:
             "key": parsed,
             "path": relative,
             "meta_key": leaf,
-            "display_name": (normalized or {}).get("meta", {}).get("display_name")
-            or leaf,
+            "display_name": _resolved_display_name(
+                (normalized or {}).get("meta", {}).get("display_name"),
+                leaf,
+            ),
             "series_count": len((normalized or {}).get("series") or []),
             "note": "校验通过。可用 SeriesRelation.run / cli srel 跑批。",
         }
@@ -217,7 +219,9 @@ class UserSeriesRelationOps:
             "ok": True,
             "key": info.key,
             "path": f"extensions/series_relation/{info.relative_path}",
-            "display_name": str(meta.get("display_name") or info.key),
+            "display_name": _resolved_display_name(
+                meta.get("display_name"), info.key
+            ),
             "series_count": len(series),
             "normalize": settings.get("normalize"),
             "fill": settings.get("fill"),
@@ -241,7 +245,9 @@ class UserSeriesRelationOps:
             rows.append(
                 {
                     "key": info.key,
-                    "display_name": str(meta.get("display_name") or info.key),
+                    "display_name": _resolved_display_name(
+                        meta.get("display_name"), info.key
+                    ),
                     "path": info.relative_path,
                     "series_count": len(series),
                 }
@@ -348,3 +354,9 @@ class UserSeriesRelationOps:
                 seen.add(item)
                 out.append(item)
         return out
+
+
+def _resolved_display_name(raw: Any, fallback: str) -> str:
+    from core.infra.locale import resolve_localized
+
+    return str(resolve_localized(raw) or "").strip() or fallback

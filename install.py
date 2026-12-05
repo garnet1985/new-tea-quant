@@ -28,6 +28,51 @@ if sys.platform == "win32" and sys.stdout.encoding != "utf-8":
 
 from core.infra.setup import Setup
 
+
+def _ensure_bootstrap_yaml() -> None:
+    """空 venv 下 ``install_cli`` 编排链需要 PyYAML；resolve_deps 之前先装上。"""
+    try:
+        import yaml  # noqa: F401
+        return
+    except ModuleNotFoundError:
+        pass
+    from core.infra.utils import Utils
+
+    print("引导安装 PyYAML…", flush=True)
+    Utils.pkg.announce()
+    if Utils.pkg.run_pip(["install", "pyyaml==6.0.3"]) != 0:
+        raise RuntimeError("引导安装 PyYAML 失败\n" + Utils.pkg.pip_hint())
+
+
+def _wire_official_package_fetcher() -> None:
+    """入口组装：官网下载接到 Setup（setup 包内不 import ntq_external）。
+
+    冷启动时尚无 userspace 时也先写默认 env，等 init_userspace 解压后再由子步骤懒加载。
+    """
+    from core.infra.setup.core.shared.package_fetch import ensure_default_fetcher_env
+
+    ensure_default_fetcher_env()
+    try:
+        from userspace.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
+
+        wire_setup_package_fetcher()
+    except ImportError:
+        pass
+
+
+def _wire_setup_data_session() -> None:
+    """入口组装：导表会话接到 Setup（setup 包内不 import data_manager）。"""
+    from core.infra.setup.core.shared.data_session import ensure_default_session_env
+
+    ensure_default_session_env()
+    try:
+        from core.modules.data_manager.setup_bridge import wire_setup_data_session
+
+        wire_setup_data_session()
+    except ImportError:
+        pass
+
+
 _HELP_EPILOG = """
 默认行为
   · 同意使用条款后跑完整 CLI 安装（系统检查 → 依赖 → userspace → 数据库 → 演示数据）
@@ -171,6 +216,19 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     Setup.env.to_root_dir()
     Setup.env.ensure_venv(entry_script=Setup.env.repo_root() / "install.py")
+    _wire_official_package_fetcher()
+    _wire_setup_data_session()
+    try:
+        _ensure_bootstrap_yaml()
+    except Exception as e:
+        try:
+            from core.infra.cmd_layout import i
+
+            mark = i("error")
+        except Exception:
+            mark = "[FAIL]"
+        print(f"{mark} CLI 安装失败: {e}", flush=True)
+        return 1
 
     if args.if_needed:
         if not Setup.runtime.needs_install("cli"):

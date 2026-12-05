@@ -7,11 +7,12 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from core.infra.project_context import ProjectContext
 from core.modules.post_process.core.adapter_loader import AdapterLoader
+from core.modules.post_process.const import (
+    STATUS_DRY_RUN,
+    STATUS_LIVE,
+    STATUS_UNAVAILABLE,
+)
 from core.modules.post_process.core.adapter_validator import AdapterValidator
-
-STATUS_LIVE = "live"
-STATUS_DRY_RUN = "dry_run"
-STATUS_UNAVAILABLE = "unavailable"
 
 
 def adapter_directory(name: str) -> Optional[Path]:

@@ -87,10 +87,10 @@ class RollingConfig:
             )
         try:
             length = int(length)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError) as e:
             raise DataSourceConfigError(
                 f"{data_source_key}: renew.rolling.length 必须是整数"
-            )
+            ) from e
         if length <= 0:
             raise DataSourceConfigError(
                 f"{data_source_key}: renew.rolling.length 必须大于 0"
@@ -117,10 +117,10 @@ class RenewIfOverDaysConfig:
             return None
         try:
             value = int(val)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError) as e:
             raise DataSourceConfigError(
                 f"{data_source_key}: renew.renew_if_over_days.value 必须是整数"
-            )
+            ) from e
         if value <= 0:
             raise DataSourceConfigError(
                 f"{data_source_key}: renew.renew_if_over_days.value 必须大于 0"
@@ -164,7 +164,7 @@ class RenewConfig:
         try:
             renew_mode = UpdateMode.from_string(str(raw_type))
         except ValueError as e:
-            raise DataSourceConfigError(f"{data_source_key}: {e}")
+            raise DataSourceConfigError(f"{data_source_key}: {e}") from e
 
         last_update_info = None
         rolling = None

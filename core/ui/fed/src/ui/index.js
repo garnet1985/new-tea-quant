@@ -36,6 +36,7 @@ export { default as Icon } from './icon/icon';
 export { default as Avatar } from './avatar/avatar';
 export { default as Tag } from './tag/tag';
 export { default as DefinitionList } from './display/definitionList';
+export { default as ShowMoreList } from './display/showMoreList';
 
 // data
 export { default as DataGrid } from './table/dataGrid';
@@ -49,6 +50,7 @@ export { default as CountTab } from './metric/countTab';
 // input
 export { default as Field } from './input/field';
 export { default as TextField } from './input/textField';
+export { default as NumberField } from './input/numberField';
 export { default as TextArea } from './input/textArea';
 export { default as Checkbox } from './input/checkbox';
 export { default as RadioGroup } from './input/radio';

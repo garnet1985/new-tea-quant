@@ -5,8 +5,8 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from core.bff.APIs.strategy.routes.report.stock_detail import WorkbenchStockDetail
-from core.modules.strategy.core.engines.shared.enum_result_contract import EnumResult
-from core.modules.strategy.core.services.artifacts import (
+from core.modules.strategy.contracts import (
+    EnumResult,
     GoalAchievementRow,
     PriceInvestmentRow,
 )

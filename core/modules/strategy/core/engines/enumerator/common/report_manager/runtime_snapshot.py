@@ -36,7 +36,7 @@ class RuntimeReport:
         effective_settings: StrategySettings,
         settings_diff: Dict[str, Any],
         execution_mode: str,
-        market_profile: str,
+        market_id: str,
     ) -> SavedRuntimeEnvPaths:
         snapshot = RuntimeEnv.build(
             strategy_key=self._manager.strategy_key,
@@ -48,7 +48,7 @@ class RuntimeReport:
             effective_settings=effective_settings,
             settings_diff=settings_diff,
             execution_mode=execution_mode,
-            market_profile=market_profile,
+            market_id=market_id,
         )
         return snapshot.save(self._manager.output_dir)
 

@@ -1,5 +1,5 @@
 """
-data_adj_factor_event 表结构定义（Python，变量名 schema）
+sys_data_adj_factor_events 表结构定义（Python，变量名 schema）
 
 复权因子事件表：每股按除权日存一条事件链。
 - factor + qfq_anchor/raw_anchor：append 入库；消费端方案 B 仅用**最新** anchor 折算全局 C

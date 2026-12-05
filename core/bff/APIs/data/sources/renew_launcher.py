@@ -7,13 +7,11 @@ import threading
 import uuid
 from typing import Any, Dict, Optional
 
+from core.bff.constants.job_resources import DATA_RENEW_ALL_RESOURCE
 from core.infra.job_pipeline import JobPipeline
 from core.infra.job_pipeline.contracts import JobRunningBusyError
 
 logger = logging.getLogger(__name__)
-
-# 与 job_handlers.DATA_RENEW_ALL_RESOURCE 对齐
-_ALL_RESOURCE = "*"
 
 
 class DataRenewLauncher:
@@ -35,7 +33,7 @@ class DataRenewLauncher:
             except ValueError as exc:
                 return {"is_triggered": False, "reason": str(exc).splitlines()[0]}
 
-        resource = source_key or _ALL_RESOURCE
+        resource = source_key or DATA_RENEW_ALL_RESOURCE
         label = (
             "更新需要更新的数据源"
             if not source_key
@@ -56,7 +54,7 @@ class DataRenewLauncher:
         """管道 handler 调用：立刻开跑，不再入队。"""
         raw = str(source or "").strip()
         source_key = ""
-        if raw and raw != _ALL_RESOURCE:
+        if raw and raw != DATA_RENEW_ALL_RESOURCE:
             from core.modules.data_source import DataSourceManager
 
             try:

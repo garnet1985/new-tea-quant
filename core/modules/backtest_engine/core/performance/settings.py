@@ -12,10 +12,10 @@ from core.infra.machine_capacity.contracts import MachineCapacity
 AutoValue = Union[int, float, str, bool, None]
 RawPerformance = Dict[str, Any]
 
-# Provisional defaults when auto (formal width / queue resolved in SlicePlanner).
-# Keep in sync with SliceMemoryPlanner.DEFAULT_MIN_REQUIRED.
-DEFAULT_SLICE_OPEN_DAYS = 20
-DEFAULT_PRELOAD_DEPTH = 0
+from core.modules.backtest_engine.core.performance.runtime_defaults import (
+    DEFAULT_PRELOAD_DEPTH,
+    DEFAULT_SLICE_OPEN_DAYS,
+)
 
 
 def _is_auto(value: Any) -> bool:

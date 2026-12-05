@@ -29,6 +29,16 @@ export function parseDateTime(raw) {
   }
   const s = String(raw).trim();
   if (!s) return null;
+  if (/^\d{12}$/.test(s)) {
+    const d = new Date(
+      Number(s.slice(0, 4)),
+      Number(s.slice(4, 6)) - 1,
+      Number(s.slice(6, 8)),
+      Number(s.slice(8, 10)),
+      Number(s.slice(10, 12)),
+    );
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
   if (/^\d{8}$/.test(s)) {
     const d = new Date(
       Number(s.slice(0, 4)),
@@ -45,6 +55,16 @@ export function parseDateTime(raw) {
     );
     return Number.isNaN(d.getTime()) ? null : d;
   }
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s)) {
+    const d = new Date(
+      Number(s.slice(0, 4)),
+      Number(s.slice(5, 7)) - 1,
+      Number(s.slice(8, 10)),
+      Number(s.slice(11, 13)),
+      Number(s.slice(14, 16)),
+    );
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
   let normalized = s.includes('T') ? s : s.replace(' ', 'T');
   normalized = normalized.replace(/\.(\d{3})\d+/, '.$1');
   const parsed = new Date(normalized);
@@ -58,7 +78,8 @@ function formatClock(d, { seconds = false } = {}) {
 }
 
 /**
- * 日历日展示：统一 ``YYYY-MM-DD``（存储侧常见 ``YYYYMMDD``）。
+ * 日历日 / 事件戳展示。
+ * ``YYYYMMDD`` → ``YYYY-MM-DD``；``YYYYMMDDHHMM`` → ``YYYY-MM-DD HH:MM``。
  * 非日期串原样返回；空值返回 ``empty``（默认空串）。
  * @param {unknown} raw
  * @param {{ empty?: string }} [options]
@@ -69,11 +90,35 @@ export function formatCalendarDate(raw, options = {}) {
   if (raw == null || raw === '') return empty;
   const s = String(raw).trim();
   if (!s) return empty;
-  if (/^\d{8}$/.test(s)) {
-    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  const digits = s.replace(/\D/g, '');
+  if (digits.length >= 12) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)} ${digits.slice(8, 10)}:${digits.slice(10, 12)}`;
+  }
+  if (digits.length === 8) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s)) {
+    return `${s.slice(0, 10)} ${s.slice(11, 16)}`;
+  }
   return s;
+}
+
+/**
+ * 事件戳 / ISO 日 → 月历用 ``YYYY-MM-DD``（亚日戳按日历日下取整）。
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function calendarDayKey(raw) {
+  if (raw == null || raw === '') return '';
+  const s = String(raw).trim();
+  if (!s) return '';
+  const digits = s.replace(/\D/g, '');
+  if (digits.length >= 8) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return '';
 }
 
 /**

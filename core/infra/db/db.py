@@ -9,10 +9,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional, Tuple
 
+from core.infra.db.contracts import DbEngineAbc
 from core.infra.db.core.db_manager import DatabaseManager
 from core.infra.db.core.engines.factory import EngineFactory
 from core.infra.db.core.engines.meta import EngineConfigMeta
 from core.infra.db.core.migrate_manager import MigrationManager
+from core.infra.db.core.migration.execution_plan import ExecutionPlan
+from core.infra.db.core.migration.runner import MigrationRunResult
+from core.infra.db.core.migration.schema_diff import SchemaDiffResult
 
 
 class ManagerNamespace:
@@ -21,6 +25,11 @@ class ManagerNamespace:
     @staticmethod
     def get_default(*, auto_init: bool = True) -> DatabaseManager:
         return DatabaseManager.get_default(auto_init=auto_init)
+
+    @staticmethod
+    def peek_default() -> Optional[DatabaseManager]:
+        """返回已存在的默认实例；不存在则 ``None``（不自动 initialize）。"""
+        return DatabaseManager.peek_default()
 
     @staticmethod
     def set_default(manager: DatabaseManager) -> None:
@@ -48,15 +57,17 @@ class MigrationNamespace:
         return MigrationManager.default_snapshot_path(repo_root)
 
     @staticmethod
-    def build_plan(*args: Any, **kwargs: Any):
+    def build_plan(
+        *args: Any, **kwargs: Any
+    ) -> tuple[SchemaDiffResult, ExecutionPlan]:
         return MigrationManager.build_plan(*args, **kwargs)
 
     @staticmethod
-    def run(*args: Any, **kwargs: Any):
+    def run(*args: Any, **kwargs: Any) -> MigrationRunResult:
         return MigrationManager.run(*args, **kwargs)
 
     @staticmethod
-    def apply(pre_mirror_snapshot: Path, **kwargs: Any):
+    def apply(pre_mirror_snapshot: Path, **kwargs: Any) -> MigrationRunResult:
         """执行迁移（``MigrationManager.run(..., apply=True)``）。"""
         kwargs.setdefault("apply", True)
         return MigrationManager.run(pre_mirror_snapshot, **kwargs)
@@ -72,7 +83,7 @@ class EngineNamespace:
         return EngineConfigMeta.from_raw_config(raw_config, is_verbose=is_verbose)
 
     @staticmethod
-    def create(meta: EngineConfigMeta):
+    def create(meta: EngineConfigMeta) -> DbEngineAbc:
         return EngineFactory.create(meta)
 
 
@@ -141,10 +152,16 @@ class DuckdbWorkerPoolNamespace:
         data_mgr: Any = None,
         *,
         resume_main_after: bool = True,
-        wait_children_timeout_sec: float = 30.0,
+        wait_children_timeout_sec: float | None = None,
     ) -> Iterator[Any]:
+        from core.infra.db.conf import defaults as db_defaults
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
+        if wait_children_timeout_sec is None:
+            wp = db_defaults().get("duckdb_worker_pool") or {}
+            wait_children_timeout_sec = float(
+                wp.get("recover_children_timeout_sec", 30.0)
+            )
         return DuckdbWorkerPool.duckdb_worker_pool_main_process(
             data_mgr,
             resume_main_after=resume_main_after,
@@ -172,20 +189,23 @@ class DuckdbWorkerPoolNamespace:
         return DuckdbWorkerPool.ensure_holder_restored(data_mgr)
 
     @staticmethod
-    def ensure_data_manager_restored(data_mgr: Any = None) -> Any:
-        """兼容旧名 → ensure_holder_restored。"""
-        return DuckdbWorkerPoolNamespace.ensure_holder_restored(data_mgr)
-
-    @staticmethod
-    def wait_pool_children_done(*, timeout_sec: float = 15.0) -> None:
+    def wait_pool_children_done(*, timeout_sec: float | None = None) -> None:
+        from core.infra.db.conf import defaults as db_defaults
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
+        if timeout_sec is None:
+            wp = db_defaults().get("duckdb_worker_pool") or {}
+            timeout_sec = float(wp.get("wait_children_timeout_sec", 15.0))
         DuckdbWorkerPool.wait_pool_children_done(timeout_sec=timeout_sec)
 
     @staticmethod
-    def wait_for_main_end(*, timeout_sec: float = 30.0) -> None:
+    def wait_for_main_end(*, timeout_sec: float | None = None) -> None:
+        from core.infra.db.conf import defaults as db_defaults
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
+        if timeout_sec is None:
+            wp = db_defaults().get("duckdb_worker_pool") or {}
+            timeout_sec = float(wp.get("wait_main_end_timeout_sec", 30.0))
         DuckdbWorkerPool.wait_for_main_duckdb_worker_pool_end(timeout_sec=timeout_sec)
 
     @staticmethod
@@ -220,6 +240,13 @@ class DuckdbWorkerPoolNamespace:
         from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
 
         DuckdbWorkerPool.release_all_main_db_handles(data_mgr)
+
+    @staticmethod
+    def release_all_process_handles(data_mgr: Any = None) -> None:
+        """关闭当前进程内全部 DuckDB 连接（含子进程安装前 BFF 让出文件锁）。"""
+        from core.infra.db.core.engines.duckdb.process_pool_scope import DuckdbWorkerPool
+
+        DuckdbWorkerPool.release_all_process_duckdb_handles(data_mgr)
 
 
 class DuckdbWalNamespace:

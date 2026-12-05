@@ -1,0 +1,3 @@
+# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
+request_timeout_sec: 15
+zip_download_timeout_sec: 300

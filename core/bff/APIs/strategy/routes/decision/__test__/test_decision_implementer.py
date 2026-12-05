@@ -269,12 +269,10 @@ def test_get_report_loads_overall(mock_open, _resolve, tmp_path):
     engine.store = SimpleNamespace(session_dir=lambda _dm_id: session_dir)
     engine.finalize = MagicMock()
     mock_open.return_value = engine
-    loaded = MagicMock()
-    loaded.to_ui_dict.return_value = {"capitalMetrics": {"roi": 0.12}}
     impl = StrategyDecisionImplementer().lazy_load()
     with patch(
-        "core.modules.strategy.core.engines.portfolio.report_manager.overall_report.OverallReport.load",
-        return_value=loaded,
+        "core.modules.strategy.Strategy.load_overall_report_ui",
+        return_value={"capitalMetrics": {"roi": 0.12}},
     ), patch(
         "core.bff.APIs.strategy.helpers.portfolio_event_timeline.attach_portfolio_event_timeline",
         side_effect=lambda slot, _dirs: slot,
@@ -298,27 +296,43 @@ def test_set_pick_forwards_note(mock_open, _resolve):
     engine.set_pick.assert_called_once_with(1, 100, note="试仓")
 
 
-def test_query_stock_status_batches_via_data_manager():
+def test_query_stock_status_batches_via_contracts():
     impl = StrategyDecisionImplementer().lazy_load()
     with pytest.raises(ValueError, match="date"):
         impl.query_stock_status(stock_ids=["600000.SH"], date="")
 
-    dm = MagicMock()
-    dm.stock.query_status_by_ids.return_value = {
-        "600000.SH": ["st", "delisted"],
+    st_contract = MagicMock()
+    st_contract.is_loaded = True
+    st_contract.get_data.return_value = {
+        "600000.SH": [
+            {
+                "stock_id": "600000.SH",
+                "st_level": "ST",
+                "start_date": "20240101",
+                "end_date": "20241231",
+            }
+        ]
     }
+    list_contract = MagicMock()
+    list_contract.is_loaded = True
+    list_contract.get_data.return_value = [
+        {"id": "600000.SH", "delist_date": "20240110"},
+    ]
 
-    class _DM:
-        def __new__(cls, *args, **kwargs):
-            return dm
+    def _issue(key, **_kwargs):
+        if key == "stock.st_periods":
+            return st_contract
+        if key == "stock.list":
+            return list_contract
+        raise AssertionError(f"unexpected key {key}")
 
-    with patch("core.modules.data_manager.DataManager", _DM):
+    with patch(
+        "core.modules.data_contract.ContractIssuer.issue",
+        side_effect=_issue,
+    ):
         msg = impl.query_stock_status(
             stock_ids=["600000.SH", ""],
             date="2024-01-15",
         )
     assert msg["date"] == "20240115"
     assert msg["statuses"] == {"600000.SH": ["st", "delisted"]}
-    dm.stock.query_status_by_ids.assert_called_once_with(
-        ["600000.SH"], "20240115"
-    )

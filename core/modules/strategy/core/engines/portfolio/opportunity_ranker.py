@@ -100,7 +100,7 @@ def _weight_scores(
     scores: List[float] = []
     for index in range(len(opportunities)):
         score = 0.0
-        for rule, column in zip(rules, columns):
+        for rule, column in zip(rules, columns, strict=False):
             share = float(rule.weight) / weight_total
             score += share * column[index]
         scores.append(score)

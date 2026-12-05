@@ -15,11 +15,11 @@ import {
   pickRememberedSession,
   unfinishedSessions,
 } from 'containers/decision';
-import { EXECUTION_PANEL_TITLE } from 'containers/strategyExecution';
 import { isHttpStatusError } from 'service/request';
 import { isDecisionStepReady } from '../constants/strategyDesignSteps';
 import { useStrategyDesignSession } from '../strategyDesignContext';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 function errorMessage(err, fallback) {
   if (isHttpStatusError(err) && err.message) return err.message;
@@ -34,7 +34,10 @@ function resolveDecisionVersionId(listedVid, display) {
   return '';
 }
 
+const LOCALE_PREFIX = 'ui.decision.';
+
 function StrategyDesignDecisionStep() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const navigate = useNavigate();
   const location = useLocation();
   const wb = useStrategyDesignWorkbenchContext();
@@ -114,7 +117,7 @@ function StrategyDesignDecisionStep() {
         const again = await fetchDecisionSessions(strategyName, vid ? { versionId: vid } : {});
         if (!cancelled) applyListed(again, vid);
       } catch (err) {
-        if (!cancelled) setBootError(errorMessage(err, '无法打开决策模拟'));
+        if (!cancelled) setBootError(errorMessage(err, t('ui.decision.step.open_failed', '无法打开决策模拟')));
       } finally {
         if (!cancelled) setBooting(false);
       }
@@ -143,7 +146,7 @@ function StrategyDesignDecisionStep() {
       setReportOpen(false);
       await reloadListed();
     } catch (err) {
-      setBootError(errorMessage(err, '无法新建模拟回测'));
+      setBootError(errorMessage(err, t('ui.decision.step.create_failed', '无法新建模拟回测')));
     } finally {
       setBusy(false);
     }
@@ -174,7 +177,7 @@ function StrategyDesignDecisionStep() {
       }
       setPanel('continue');
     } catch (err) {
-      setBootError(errorMessage(err, '无法加载模拟回测'));
+      setBootError(errorMessage(err, t('ui.decision.step.load_failed', '无法加载模拟回测')));
     } finally {
       setBusy(false);
     }
@@ -187,7 +190,7 @@ function StrategyDesignDecisionStep() {
       await reloadListed();
       setPanel('manage');
     } catch (err) {
-      setBootError(errorMessage(err, '无法加载模拟回测'));
+      setBootError(errorMessage(err, t('ui.decision.step.load_failed', '无法加载模拟回测')));
     } finally {
       setBusy(false);
     }
@@ -198,7 +201,7 @@ function StrategyDesignDecisionStep() {
     setBusy(true);
     try {
       await deleteDecisionSession(strategyName, row.dmId, versionQuery);
-      showToast({ status: 'success', content: `已删除模拟回测 #${row.dmId}` });
+      showToast({ status: 'success', content: t('ui.decision.step.deleted', '已删除模拟回测 #{id}', { id: row.dmId }) });
       const { listed } = await reloadListed();
       if (String(row.dmId) !== String(sessionId)) return;
       const next = pickRememberedSession(listed);
@@ -213,7 +216,7 @@ function StrategyDesignDecisionStep() {
       setSessionId(String(snap.dmId || ''));
       await reloadListed();
     } catch (err) {
-      setBootError(errorMessage(err, '删除失败'));
+      setBootError(errorMessage(err, t('ui.decision.step.delete_failed', '删除失败')));
     } finally {
       setBusy(false);
     }
@@ -229,15 +232,20 @@ function StrategyDesignDecisionStep() {
     return (
       <div className="ntq-design-decision-gate">
         <Message status="info">
-          决策模拟依赖「机会盘点」和「投资模拟」都完成。价格回测不是前置条件。
+          {t(
+            'ui.decision.step.gate_body',
+            '决策模拟依赖「机会盘点」和「投资模拟」都完成。价格回测不是前置条件。',
+          )}
         </Message>
         <div className="ntq-design-decision-gate__actions">
           {!enumDone ? (
-            <Button variant="primary" onClick={() => goStep('enum')}>去机会盘点</Button>
+            <Button variant="primary" onClick={() => goStep('enum')}>
+              {t('ui.decision.step.gate_enum', '去机会盘点')}
+            </Button>
           ) : null}
           {!portfolioDone ? (
             <Button variant={enumDone ? 'primary' : 'glass'} onClick={() => goStep('portfolio')}>
-              去投资模拟
+              {t('ui.decision.step.gate_portfolio', '去投资模拟')}
             </Button>
           ) : null}
         </div>
@@ -246,7 +254,7 @@ function StrategyDesignDecisionStep() {
   }
 
   if (booting) {
-    return <Loading variant="inline" message="正在打开决策模拟…" className="is-block" />;
+    return <Loading variant="inline" message={t('ui.decision.step.opening', '正在打开决策模拟…')} className="is-block" />;
   }
 
   if (bootError && !sessionId) {
@@ -260,7 +268,7 @@ function StrategyDesignDecisionStep() {
   if (!sessionId) {
     return (
       <Message status="warning">
-        没有可用的模拟回测。
+        {t('ui.decision.step.empty', '没有可用的模拟回测。')}
       </Message>
     );
   }
@@ -273,7 +281,7 @@ function StrategyDesignDecisionStep() {
       onViewReport={() => setReportOpen(true)}
       onCompleted={handleCompleted}
       render={({ loading, error, inner, hud, snapshot, advancing }) => {
-        if (loading) return <Loading variant="inline" message="正在加载模拟回测…" className="is-block" />;
+        if (loading) return <Loading variant="inline" message={t('ui.decision.step.loading', '正在加载模拟回测…')} className="is-block" />;
         if (error) {
           return (
             <Message status="error">{error}</Message>
@@ -284,8 +292,10 @@ function StrategyDesignDecisionStep() {
             <div className="ntq-design-exec-panel ntq-design-decision-step__exec" data-ntq-help="decision-exec">
               <div className="ntq-design-exec-panel__title-row">
                 <h3 className="ntq-design-exec-panel__title">
-                  {EXECUTION_PANEL_TITLE} - 决策模拟
-                  {snapshot?.dmId ? ` · 模拟回测 #${snapshot.dmId}` : ''}
+                  {t('ui.decision.step.panel_title', '执行面板 - 决策模拟')}
+                  {snapshot?.dmId
+                    ? t('ui.decision.step.session_suffix', ' · 模拟回测 #{id}', { id: snapshot.dmId })
+                    : ''}
                 </h3>
                 <div
                   className="ntq-design-decision-step__actions"
@@ -297,7 +307,7 @@ function StrategyDesignDecisionStep() {
                       variant="glass"
                       onClick={() => setReportOpen(false)}
                     >
-                      返回模拟回测
+                      {t('ui.decision.step.back_to_sim', '返回模拟回测')}
                     </Button>
                   ) : null}
                   <Button
@@ -306,7 +316,7 @@ function StrategyDesignDecisionStep() {
                     disabled={continueDisabled}
                     onClick={openContinue}
                   >
-                    继续
+                    {t('ui.decision.session.continue', '继续')}
                   </Button>
                   <Button
                     type="button"
@@ -314,7 +324,7 @@ function StrategyDesignDecisionStep() {
                     disabled={busy}
                     onClick={openManage}
                   >
-                    管理
+                    {t('ui.decision.step.manage', '管理')}
                   </Button>
                   <Button
                     type="button"
@@ -322,7 +332,7 @@ function StrategyDesignDecisionStep() {
                     disabled={busy}
                     onClick={startFresh}
                   >
-                    新建模拟回测
+                    {t('ui.decision.step.new_session', '新建模拟回测')}
                   </Button>
                 </div>
               </div>

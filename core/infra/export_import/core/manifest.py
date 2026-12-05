@@ -7,14 +7,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from core.infra.export_import.constants import MANIFEST_FILENAME, MANIFEST_FORMAT_VERSION
+
 from ..contracts import ArtifactSpec, BundleManifest, ManifestEntry
 
 
 class BundleManifestIO:
     """manifest.json 读写与从 ArtifactSpec 构造。"""
 
-    FILENAME = "manifest.json"
-    SUPPORTED_FORMAT_VERSION = 1
+    FILENAME = MANIFEST_FILENAME
+    SUPPORTED_FORMAT_VERSION = MANIFEST_FORMAT_VERSION
 
     @staticmethod
     def from_specs(

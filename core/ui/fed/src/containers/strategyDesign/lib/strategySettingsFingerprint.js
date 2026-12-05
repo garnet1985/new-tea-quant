@@ -12,10 +12,9 @@ export const EXECUTE_SETTINGS_FIELDS = [
   'data',
   'goal',
   'sampling',
-  'fees',
   'simulation',
   'portfolio',
-  'market_profile',
+  'market_id',
 ];
 
 const EXECUTE_NESTED_DROP_KEYS = new Set(['force_exit_when_draft']);

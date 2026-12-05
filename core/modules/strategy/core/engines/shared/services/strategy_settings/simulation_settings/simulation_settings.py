@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.modules.strategy.core.engines.shared.services.strategy_settings.settings_base import (
     SettingsBase,
@@ -70,6 +70,10 @@ class SimulationSettings(SettingsBase):
         return self.execution.mode
 
     @property
+    def bar_interval(self) -> str:
+        return self.execution.bar_interval
+
+    @property
     def target_check_order(self) -> List[str]:
         return self.assumption.target_check_order
 
@@ -103,10 +107,20 @@ class SimulationSettings(SettingsBase):
 
     @property
     def allow_enter_at_limit_up(self) -> bool:
-        return self.edges.allow_enter_at_limit_up
+        """显式 settings；未声明时为 False（成交路径再回落 MarketRules）。"""
+        v = self.edges.allow_enter_at_limit_up
+        return bool(v) if v is not None else False
 
     @property
     def allow_exit_at_limit_down(self) -> bool:
+        """显式 settings；未声明时为 False（成交路径再回落 MarketRules）。"""
+        v = self.edges.allow_exit_at_limit_down
+        return bool(v) if v is not None else False
+
+    def edges_allow_enter_at_limit_up_override(self) -> Optional[bool]:
+        return self.edges.allow_enter_at_limit_up
+
+    def edges_allow_exit_at_limit_down_override(self) -> Optional[bool]:
         return self.edges.allow_exit_at_limit_down
 
     def parsed_target_check_order(self) -> List["TargetCheckStep"]:

@@ -21,7 +21,7 @@ from core.modules.tag.core.engines.non_time_series import TagNonTimeSeriesPipeli
 from core.modules.tag.core.engines.per_entity.entity_based import TagEntityPipeline
 from core.modules.tag.core.engines.shared.tag_settings import TagSettings
 from core.modules.tag.core.engines.per_entity.slice_based import TagSlicePipeline
-from core.modules.tag.core.enums import TagExecutionMode
+from core.modules.tag.const import TagExecutionMode
 from core.modules.tag.core.services.discovery import DiscoveryService
 from core.modules.tag.core.services.discovery.data.discovered_tag import (
     DiscoveredTagInfo,
@@ -406,13 +406,11 @@ class Tag:
         needle = str(key_or_id or "").strip()
         if not needle:
             return None
-        for info in Tag.list_tag_infos(enabled_only=enabled_only):
-            if needle in (
-                str(info.get("key") or "").strip(),
-                str(info.get("unique_relative_path") or "").strip(),
-                str(info.get("relative_path") or "").strip(),
-            ):
-                return info
+        for tag in DiscoveryService.discover_tags():
+            if enabled_only and not tag.is_enabled:
+                continue
+            if needle in (str(tag.key or "").strip(), str(tag.id() or "").strip()):
+                return Tag._to_info_dict(tag)
         return None
 
     @staticmethod
@@ -458,7 +456,7 @@ class Tag:
         TagRunProgress.for_job(tag_key, job_id).seed()
 
     @staticmethod
-    def mark_run_running(tag_key: str, job_id: str, *, label: str = "加载场景…") -> None:
+    def mark_run_running(tag_key: str, job_id: str, *, label: str | None = None) -> None:
         from .services.progress import TagRunProgress
 
         TagRunProgress.for_job(tag_key, job_id).mark_running(label=label)
@@ -506,6 +504,24 @@ class Tag:
         )
 
     @staticmethod
+    def set_enabled(key_or_id: str, enabled: bool) -> Dict[str, Any]:
+        """改写 ``settings.py`` 的 ``is_enabled``（经 ModuleManager typed 写路径）。"""
+        name = str(key_or_id or "").strip()
+        if not name:
+            raise ValueError("tag key 不能为空")
+        from core.infra.module_manager import ModuleManager
+        from core.modules.tag.manager_bridge import KIND, wire_module_manager
+
+        wire_module_manager()
+        info = Tag.get_tag_info(name, enabled_only=False)
+        key = str((info or {}).get("key") or name).strip()
+        ModuleManager.set_enabled(ModuleManager.typed_name(KIND, key), bool(enabled))
+        updated = Tag.get_tag_info(key, enabled_only=False)
+        if updated is None:
+            raise ValueError(f"写入后无法加载标签: {key}")
+        return updated
+
+    @staticmethod
     def validate_artifact(*, key: str) -> Dict[str, Any]:
         """校验标签 settings / hooks；不启动打标。"""
         from .services.artifact_ops import TagArtifactOps
@@ -527,10 +543,10 @@ class Tag:
         needle = str(tag_ref or "").strip()
         if not needle:
             return [], "tag 不能为空"
-        info = Tag().find(needle)
+        info = Tag.get_tag_info(needle)
         if info is None:
             return [], f"未找到 tag: {needle}（可用 meta.key，如 market_cap_tier）"
-        settings = getattr(info, "settings", None) or {}
+        settings = info.get("settings") if isinstance(info, dict) else None
         raw = settings.get("tag_definitions") if isinstance(settings, dict) else None
         if not isinstance(raw, list):
             return [], None

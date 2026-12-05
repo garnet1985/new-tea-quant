@@ -21,18 +21,6 @@ class DevHandlers:
         return ProjectContext.path.get_project_root()
 
     @staticmethod
-    def _perf_cmd_dir() -> Path:
-        return (
-            ProjectContext.path.get_project_root()
-            / "core"
-            / "modules"
-            / "backtest_engine"
-            / "__performance__"
-            / "scripts"
-            / "cmd"
-        )
-
-    @staticmethod
     def _pids_listening_on(port: int) -> list[int]:
         try:
             out = subprocess.run(
@@ -65,8 +53,9 @@ class DevHandlers:
         *,
         ntq_only: bool = False,
     ) -> int:
-        from core.ui.process_cleanup import kill_process_group
+        from core.infra.utils import Utils
 
+        kill_process_group = Utils.process.kill_process_group
         root = DevHandlers._repo_root()
         fed_root = str((root / "core" / "ui" / "fed").resolve())
         repo_s = str(root)
@@ -106,9 +95,13 @@ class DevHandlers:
 
     @staticmethod
     def cmd_ui_kill(args: argparse.Namespace) -> int:
-        from core.ui.ports import ALL_UI_PORTS
+        from core.infra.project_context import ProjectContext
 
-        ports = tuple(args.port) if args.port else ALL_UI_PORTS
+        ports = (
+            tuple(args.port)
+            if args.port
+            else ProjectContext.config.get_ui_listen_ports()
+        )
         n = DevHandlers.kill_listeners_on_ports(ports, ntq_only=args.ntq_only)
         if n == 0:
             print(f"端口 {list(ports)} 上无监听进程。", flush=True)
@@ -129,9 +122,12 @@ class DevHandlers:
             print(f"缺少 {launcher}", file=sys.stderr)
             return 1
         if args.kill_first:
-            from core.ui.ports import ALL_UI_PORTS
+            from core.infra.project_context import ProjectContext
 
-            DevHandlers.kill_listeners_on_ports(ALL_UI_PORTS, ntq_only=False)
+            DevHandlers.kill_listeners_on_ports(
+                ProjectContext.config.get_ui_listen_ports(),
+                ntq_only=False,
+            )
         cmd = [sys.executable, str(launcher), "-d", *args.forward]
         print("启动: " + " ".join(cmd), flush=True)
         env = os.environ.copy()
@@ -165,13 +161,15 @@ class DevHandlers:
     @staticmethod
     def cmd_data_export_init(args: argparse.Namespace) -> int:
         from core.infra.setup import Setup
-        from core.infra.setup.core.steps.import_data.export.demo_data_exporter import (
-            normalize_ex_argv,
-        )
 
-        return Setup.artifacts.export_demo_data(
-            normalize_ex_argv(getattr(args, "forward", None) or [])
-        )
+        try:
+            from core.modules.data_manager.setup_bridge import wire_setup_data_session
+
+            wire_setup_data_session()
+        except ImportError:
+            pass
+        # export_demo_data / main 内已 normalize 前导 ``--``
+        return Setup.artifacts.export_demo_data(getattr(args, "forward", None) or [])
 
     @staticmethod
     def cmd_userspace_package(args: argparse.Namespace) -> int:
@@ -299,6 +297,13 @@ class DevHandlers:
         return run_dependency_check(verbose=verbose)
 
     @staticmethod
+    def cmd_fed_build(_args: argparse.Namespace) -> int:
+        """FED 前端生产构建（``core/ui/fed`` → ``npm run build``）。"""
+        from core.modules.cli.dev.scripts.publish_prep.publish_prep import run_fed_build
+
+        return run_fed_build()
+
+    @staticmethod
     def _normalize_be_perf_db(raw: str) -> str:
         key = str(raw or "duckdb").strip().lower()
         if key == "pgsql":
@@ -308,22 +313,12 @@ class DevHandlers:
         raise SystemExit(f"未知 --db {raw!r}")
 
     @staticmethod
-    def _import_be_perf_cmd():
-        cmd_dir = str(DevHandlers._perf_cmd_dir().resolve())
-        if cmd_dir not in sys.path:
-            sys.path.insert(0, cmd_dir)
-        import clean_up as clean_mod
-        import db_creation as db_mod
-        import run as run_mod
+    def _be_perf_prepare(db: str, *, mode: str) -> int:
+        from core.modules.backtest_engine import BacktestEngine
 
-        return db_mod, run_mod, clean_mod
-
-    @staticmethod
-    def _be_perf_prepare(db: str, *, mode: str) -> tuple:
         if db not in {"duckdb", "mysql", "postgresql"}:
             print(f"--db {db} 不支持（可选 duckdb / mysql / postgresql）。", flush=True)
-            return 2, None
-        db_mod, run_mod, _clean_mod = DevHandlers._import_be_perf_cmd()
+            return 2
         label = "entity" if mode == "entity_based" else "slice"
         print(
             f"be_perf_{label}: db={db} mode={mode}\n"
@@ -335,40 +330,40 @@ class DevHandlers:
             f"[be_perf 1/2] seed {db}（--reuse；数据规模不一致则重建）…",
             flush=True,
         )
-        if db == "duckdb":
-            db_mod.create_duckdb(reuse=True)
-        elif db == "mysql":
-            db_mod.create_mysql(reuse=True)
-        else:
-            db_mod.create_postgresql(reuse=True)
+        BacktestEngine.Bench.seed_db(db, reuse=True)
         print(f"[be_perf 2/2] 跑基准策略分档（{mode}）…", flush=True)
-        return 0, run_mod
+        return 0
 
     @staticmethod
     def cmd_be_perf_entity(args: argparse.Namespace) -> int:
         """BE entity_based 性能基准（固定策略 test_strategies/entity_based）。"""
+        from core.modules.backtest_engine import BacktestEngine
+
         db = DevHandlers._normalize_be_perf_db(getattr(args, "db", "duckdb"))
-        rc, run_mod = DevHandlers._be_perf_prepare(db, mode="entity_based")
-        if rc != 0 or run_mod is None:
+        rc = DevHandlers._be_perf_prepare(db, mode="entity_based")
+        if rc != 0:
             return int(rc)
-        return int(run_mod.main(["entity_based", "--db", db]))
+        return int(BacktestEngine.Bench.run("entity_based", db=db))
 
     @staticmethod
     def cmd_be_perf_slice(args: argparse.Namespace) -> int:
         """BE slice_based 性能基准（固定策略 test_strategies/slice_based）。"""
+        from core.modules.backtest_engine import BacktestEngine
+
         db = DevHandlers._normalize_be_perf_db(getattr(args, "db", "duckdb"))
-        rc, run_mod = DevHandlers._be_perf_prepare(db, mode="slice_based")
-        if rc != 0 or run_mod is None:
+        rc = DevHandlers._be_perf_prepare(db, mode="slice_based")
+        if rc != 0:
             return int(rc)
-        return int(run_mod.main(["slice_based", "--db", db]))
+        return int(BacktestEngine.Bench.run("slice_based", db=db))
 
     @staticmethod
     def cmd_be_perf_clear(args: argparse.Namespace) -> int:
         """Remove BE __performance__ generated artifacts."""
+        from core.modules.backtest_engine import BacktestEngine
+
         _ = args
-        _db_mod, _run_mod, clean_mod = DevHandlers._import_be_perf_cmd()
         print("be_perf_clear: cleaning BE __performance__ (--all)", flush=True)
-        return int(clean_mod.main(["--all"]))
+        return int(BacktestEngine.Bench.clear_all())
 
     @staticmethod
     def normalize_forward(rest: Sequence[str]) -> list[str]:

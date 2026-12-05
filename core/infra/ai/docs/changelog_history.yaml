@@ -1,0 +1,12 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.2.0
+  changes:
+  - 去掉对 modules.ntq_external 的反向依赖；会员补全迁出
+  - 新增 AiChannel.complete_http（业务层注入端点凭证）
+  - 文档路径统一为 userspace/extensions/llm_providers/
+- version: 0.1.0
+  changes:
+  - AiChannel：list_providers / set_api_key / complete
+  - 供应商目录 userspace/extensions/llm_providers

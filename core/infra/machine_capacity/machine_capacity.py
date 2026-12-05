@@ -13,33 +13,39 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
-from core.infra.machine_capacity.contracts import MachineCapacity
+from core.infra.machine_capacity.conf import defaults as load_conf_defaults
+from core.infra.machine_capacity.contracts import DiskType, MachineCapacity
+
+_CAPACITY_CONF = load_conf_defaults()
 
 logger = logging.getLogger(__name__)
-
-DiskType = str  # "ssd" | "hdd" | "unknown"
 
 
 class TypesNamespace:
     """与 ``contracts`` 同源的类型挂载点。"""
 
     MachineCapacity = MachineCapacity
+    DiskType = DiskType
 
 
 class MachineInfo:
     """New Tea Quant（NTQ）机器容量门面类（Facade）。"""
 
-    types = TypesNamespace
+    types = TypesNamespace()
 
-    DEFAULT_WORKER_MEMORY_FRACTION: float = 0.85
-    FALLBACK_MEMORY_FLOOR_MB: float = 2048.0
-    FALLBACK_BUDGET_MB: float = 4096.0
-    MIN_BUDGET_MB: float = 256.0
-    MAX_BUDGET_MB: float = 16384.0
-    AUTO_FLOOR_TOTAL_FRACTION: float = 0.15
-    AUTO_FLOOR_AVAILABLE_FRACTION: float = 0.5
-    AUTO_FLOOR_MIN_MB: float = 1024.0
-    DEFAULT_RESERVE_CORES: int = 1
+    DEFAULT_WORKER_MEMORY_FRACTION = float(
+        _CAPACITY_CONF["worker_memory_fraction"]
+    )
+    FALLBACK_MEMORY_FLOOR_MB = float(_CAPACITY_CONF["fallback_memory_floor_mb"])
+    FALLBACK_BUDGET_MB = float(_CAPACITY_CONF["fallback_budget_mb"])
+    MIN_BUDGET_MB = float(_CAPACITY_CONF["min_budget_mb"])
+    MAX_BUDGET_MB = float(_CAPACITY_CONF["max_budget_mb"])
+    AUTO_FLOOR_TOTAL_FRACTION = float(_CAPACITY_CONF["auto_floor_total_fraction"])
+    AUTO_FLOOR_AVAILABLE_FRACTION = float(
+        _CAPACITY_CONF["auto_floor_available_fraction"]
+    )
+    AUTO_FLOOR_MIN_MB = float(_CAPACITY_CONF["auto_floor_min_mb"])
+    DEFAULT_RESERVE_CORES = int(_CAPACITY_CONF["reserve_cores"])
 
     @staticmethod
     def get_capacity(performance: Dict[str, Any]) -> MachineCapacity:

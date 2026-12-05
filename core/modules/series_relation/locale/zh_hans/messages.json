@@ -1,0 +1,4 @@
+{
+  "modules.series_relation.module_description": "序列关系：多条 time series 并置比较（对齐呈现 + 可选关系摘要）。",
+  "modules.series_relation.module_title": "在不同时序数据中找关系"
+}

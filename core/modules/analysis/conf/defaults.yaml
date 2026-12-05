@@ -1,0 +1,11 @@
+# Analysis tunable defaults (module-internal; no userspace override).
+validation:
+  min_samples_per_feature: 10
+classical:
+  logistic_max_iter: 100
+  logistic_tol: 1.0e-8
+ml:
+  test_ratio: 0.2
+  direction_flat: 0.005
+  dependence_top: 3
+  dependence_bins: 5

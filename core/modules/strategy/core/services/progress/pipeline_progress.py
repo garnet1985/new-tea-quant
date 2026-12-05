@@ -48,43 +48,43 @@ _STEP_WEIGHTS: Dict[str, float] = {
     "report": 5.0,
 }
 
-_STEP_LABELS: Dict[str, str] = {
-    "load": "加载数据",
-    "dispatch": "调度任务",
-    "execute": "回测中",
-    "report": "生成报告",
+_STEP_KEYS: Dict[str, str] = {
+    "load": "strategy.progress.step.load",
+    "dispatch": "strategy.progress.step.dispatch",
+    "execute": "strategy.progress.step.execute",
+    "report": "strategy.progress.step.report",
 }
 
-_STEP_LABELS_BY_PIPELINE: Dict[str, Dict[str, str]] = {
+_STEP_KEYS_BY_PIPELINE: Dict[str, Dict[str, str]] = {
     ATTRIBUTE_PIPELINE: {
-        "load": "准备任务",
-        "dispatch": "准备任务",
-        "execute": "对照回测",
-        "report": "归因与报告",
+        "load": "strategy.progress.attribute.step.load",
+        "dispatch": "strategy.progress.attribute.step.dispatch",
+        "execute": "strategy.progress.attribute.step.execute",
+        "report": "strategy.progress.attribute.step.report",
     },
     ROLLING_PIPELINE: {
-        "load": "准备窗口",
-        "dispatch": "准备窗口",
-        "execute": "滚动对照",
-        "report": "写出报告",
+        "load": "strategy.progress.rolling.step.load",
+        "dispatch": "strategy.progress.rolling.step.dispatch",
+        "execute": "strategy.progress.rolling.step.execute",
+        "report": "strategy.progress.rolling.step.report",
     },
 }
 
-_PIPELINE_LABELS: Dict[str, str] = {
-    "enum": "机会盘点",
-    "price": "价格回测",
-    "portfolio": "资金模拟",
-    ATTRIBUTE_PIPELINE: "归因",
-    ROLLING_PIPELINE: "滚动对照",
+_PIPELINE_KEYS: Dict[str, str] = {
+    "enum": "strategy.progress.pipeline.enum",
+    "price": "strategy.progress.pipeline.price",
+    "portfolio": "strategy.progress.pipeline.portfolio",
+    ATTRIBUTE_PIPELINE: "strategy.progress.pipeline.attribute",
+    ROLLING_PIPELINE: "strategy.progress.pipeline.rolling",
 }
 
 _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
 
 def _progress_root_id(strategy_key: str, pipeline_id: str) -> str:
-    raw = f"pipeline-{strategy_key}-{pipeline_id}"
-    safe = raw.replace("/", "-").replace("\\", "-").replace("\x00", "").strip()
-    return safe or "pipeline"
+    from core.infra.progress import Progress
+
+    return Progress.tree.safe_id(f"pipeline-{strategy_key}-{pipeline_id}") or "pipeline"
 
 
 class PipelineProgress:
@@ -136,17 +136,21 @@ class PipelineProgress:
 
     @staticmethod
     def pipeline_description(pipeline_name: str) -> str:
+        from core.infra.locale import Locale
+
         key = str(pipeline_name or "").strip()
-        return _PIPELINE_LABELS.get(key, key)
+        locale_key = _PIPELINE_KEYS.get(key)
+        return Locale.t(locale_key) if locale_key else key
 
     @staticmethod
     def step_description(step_name: str, *, pipeline_name: str = "") -> str:
+        from core.infra.locale import Locale
+
         key = str(step_name or "").strip()
         pname = str(pipeline_name or "").strip()
-        by_pipe = _STEP_LABELS_BY_PIPELINE.get(pname) or {}
-        if key in by_pipe:
-            return by_pipe[key]
-        return _STEP_LABELS.get(key, key)
+        by_pipe = _STEP_KEYS_BY_PIPELINE.get(pname) or {}
+        locale_key = by_pipe.get(key) or _STEP_KEYS.get(key)
+        return Locale.t(locale_key) if locale_key else key
 
     # ── seed / terminal writes (always keyed; no bind required) ───
 
@@ -309,18 +313,23 @@ class PipelineProgress:
         self._save()
 
     def fail(self, message: str) -> None:
+        from core.infra.locale import Locale
+
         if self._status() in ("completed", "cancelled"):
             return
-        msg = str(message or "").strip() or "执行失败"
+        msg = str(message or "").strip() or Locale.t("strategy.progress.failed")
         self._doc["status"] = "failed"
         self._doc["error"] = msg
         self._save()
 
-    def cancel(self, message: str = "已取消") -> None:
+    def cancel(self, message: Optional[str] = None) -> None:
+        from core.infra.locale import Locale
+
         if self._status() in ("completed", "failed"):
             return
+        fallback = Locale.t("strategy.progress.cancelled")
         self._doc["status"] = "cancelled"
-        self._doc["error"] = str(message or "").strip() or "已取消"
+        self._doc["error"] = str(message or "").strip() or fallback
         self._save()
 
     def to_dict(self) -> Dict[str, Any]:
@@ -464,7 +473,9 @@ class PipelineProgress:
             self.pipeline_id,
             age,
         )
-        self.fail("进度超时未更新，任务可能已中断")
+        from core.infra.locale import Locale
+
+        self.fail(Locale.t("strategy.progress.stale"))
 
     def _save(self) -> None:
         ratio = self._publish_shared()

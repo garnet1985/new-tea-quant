@@ -24,6 +24,14 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _resolved_display_name(settings_dict: Dict[str, Any]) -> str:
+    from core.infra.locale import resolve_localized
+
+    meta = settings_dict.get("meta") if isinstance(settings_dict, dict) else None
+    raw = meta.get("display_name", "") if isinstance(meta, dict) else ""
+    return str(resolve_localized(raw) or "").strip()
+
+
 @dataclass
 class TagDraft:
     """发现的 tag draft（未验证，内部使用）。
@@ -178,9 +186,7 @@ class DiscoveredTagInfo(TagDraft):
             settings_file=draft.settings_file,
             folder=draft.tag_file.parent,
             key=str(settings_dict.get("meta", {}).get("key", "")).strip(),
-            display_name=str(
-                settings_dict.get("meta", {}).get("display_name", "")
-            ).strip(),
+            display_name=_resolved_display_name(settings_dict),
             is_enabled=bool(settings_dict.get("is_enabled", False)),
             settings=settings_dict,
             hooks_class=hooks_class,

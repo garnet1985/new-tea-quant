@@ -4,8 +4,9 @@
 其它: hooks, core.services
 
 本文件:
-- StrategySettings: meta/data/sampling/goal/fees/simulation/portfolio/scanner 子配置 + merge/指纹字段
+- StrategySettings: meta/data/sampling/goal/simulation/portfolio/scanner 子配置 + merge/指纹字段
   边界: 负责 settings 对象化与 effective merge；不负责磁盘 discovery 或引擎执行
+  费率不在此：SSOT 为 market_rules.costs.fee_components
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ from core.modules.backtest_engine.contracts import BacktestMode
 
 from .execute_fp_whitelist import EXECUTE_NESTED_DROP_KEYS, EXECUTE_SETTINGS_FIELDS
 from .data_settings import DataSettings
-from .fees_settings import FeesSettings
 from .goal_settings import GoalSettings
 from .meta_settings import MetaSettings
 from .portfolio_settings import PortfolioSettings
@@ -45,7 +45,6 @@ class StrategySettings:
         object.__setattr__(self, "data", DataSettings(raw_settings=self.raw_settings))
         object.__setattr__(self, "sampling", SamplingSettings(raw_settings=self.raw_settings))
         object.__setattr__(self, "goal", GoalSettings(raw_settings=self.raw_settings))
-        object.__setattr__(self, "fees", FeesSettings(raw_settings=self.raw_settings))
         object.__setattr__(
             self, "simulation", SimulationSettings(raw_settings=self.raw_settings)
         )
@@ -244,11 +243,11 @@ class StrategySettings:
         self.data.apply_defaults()
         self.sampling.apply_defaults()
         self.goal.apply_defaults()
-        self.fees.apply_defaults()
         self.simulation.apply_defaults()
         self.portfolio.apply_defaults()
         self.scanner.apply_defaults()
         self.raw_settings.pop("analysis", None)
+        self.raw_settings.pop("fees", None)
 
     def validate(self) -> ValidationReport:
         report = ValidationReport(is_valid=True)
@@ -269,7 +268,6 @@ class StrategySettings:
             self.data,
             self.sampling,
             self.goal,
-            self.fees,
             self.simulation,
             self.portfolio,
             self.scanner,
@@ -280,8 +278,38 @@ class StrategySettings:
             if not sub_report.is_valid:
                 report.is_valid = False
 
+        self._warn_bar_interval_vs_base(report)
+
         self._validated = report.is_usable()
         return report
+
+    def _warn_bar_interval_vs_base(self, report: ValidationReport) -> None:
+        """base 与推进轴可错配，但常见组合给警告（base 不偷驱动轴）。"""
+        from core.modules.strategy.core.helpers.kline_contract import (
+            is_calendar_kline_data_key,
+        )
+
+        from .settings_base import SettingsBase
+
+        interval = self.simulation.bar_interval
+        base_key = str(self.data.base_data_key or "").strip()
+        if not base_key:
+            return
+        calendar_base = is_calendar_kline_data_key(base_key)
+        if interval != "1d" and calendar_base:
+            SettingsBase.add_warning(
+                report,
+                "simulation.execution.bar_interval",
+                f"bar_interval={interval!r} 但 data.base={base_key!r}；轴与 bar 源通常应同频",
+                suggested_fix="设 data.base.data_key 为与轴同频的用户/演示契约",
+            )
+        if interval == "1d" and not calendar_base:
+            SettingsBase.add_warning(
+                report,
+                "data.base.data_key",
+                f"data.base={base_key!r} 但 bar_interval=1d；轴与 bar 源通常应同频",
+                suggested_fix='设 simulation.execution.bar_interval 为与 base 同频的 Nm|Nh',
+            )
 
     def is_valid(self) -> bool:
         return bool(self._validated)
@@ -300,8 +328,7 @@ class StrategySettings:
         if sampling:
             out["sampling"] = sampling
         out["goal"] = clone.goal.to_dict()
-        if clone.fees.fees:
-            out["fees"] = clone.fees.to_dict()
+        out.pop("fees", None)
         out["simulation"] = {
             **(clone.raw_settings.get("simulation") or {}),
             **clone.simulation.to_dict(),

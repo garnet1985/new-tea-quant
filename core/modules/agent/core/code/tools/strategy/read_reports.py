@@ -269,7 +269,7 @@ def list_strategy_summaries(arguments: Dict[str, Any]) -> Dict[str, Any]:
         from core.modules.strategy import Strategy
 
         infos = Strategy.list_strategy_infos()
-    except Exception as exc:  # noqa: BLE001 — surface discovery failure to the agent
+    except Exception as exc:
         return {"ok": False, "error": f"无法列出策略：{exc}"}
 
     strategies: List[Dict[str, Any]] = []
@@ -544,7 +544,6 @@ def _settings_snapshot(folder: Path) -> Dict[str, Any]:
         portfolio.get("allocation") if isinstance(portfolio.get("allocation"), dict) else {}
     )
     goal = settings.get("goal") if isinstance(settings.get("goal"), dict) else {}
-    fees = settings.get("fees") if isinstance(settings.get("fees"), dict) else {}
     snap: Dict[str, Any] = {}
     if portfolio.get("initial_capital") is not None:
         snap["initial_capital"] = portfolio.get("initial_capital")
@@ -563,8 +562,21 @@ def _settings_snapshot(folder: Path) -> Dict[str, Any]:
         snap["stop_loss"] = sl
     if goal.get("max_holding_days") is not None:
         snap["max_holding_days"] = goal.get("max_holding_days")
-    commission = fees.get("commission_rate", fees.get("commission"))
-    stamp = fees.get("stamp_duty_rate", fees.get("stamp_tax"))
+    try:
+        from core.modules.market_rules import MarketRules
+        from core.modules.strategy.core.engines.portfolio.fee_calculator import (
+            FeeCalculator,
+        )
+
+        mid = str(settings.get("market_id") or "").strip() or MarketRules.default_market_id()
+        fees_calc = FeeCalculator.from_fee_components(
+            MarketRules.for_market(mid).fee_components()
+        )
+        commission = fees_calc.commission_rate
+        stamp = fees_calc.stamp_duty_rate
+    except Exception:
+        commission = None
+        stamp = None
     if commission is not None:
         snap["commission"] = commission
     if stamp is not None:
@@ -589,7 +601,7 @@ def _roi_buckets(summary: Dict[str, Any]) -> List[Dict[str, Any]]:
         return []
     total = sum(int(c) for c in counts if isinstance(c, (int, float)))
     out: List[Dict[str, Any]] = []
-    for label, count in zip(labels, counts):
+    for label, count in zip(labels, counts, strict=False):
         if not isinstance(count, (int, float)) or int(count) <= 0:
             continue
         n = int(count)

@@ -4,7 +4,10 @@ import Block from 'ui/layout/block';
 import Message from 'ui/message/message';
 import TextArea from 'ui/input/textArea';
 import Heading from 'ui/text/heading';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
+
+const LOCALE_PREFIX = 'ui.ntq.';
 
 /**
  * JSON / Python dict 编辑面板（验证、样例、错误定位）。
@@ -27,12 +30,20 @@ function PythonDictEditor({
   errorColumn,
   errorContext = [],
   inputRef,
-  title = '左栏：Raw JSON 输入',
+  title,
   className = '',
 }) {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const resolvedTitle = title != null && title !== ''
+    ? title
+    : t('ui.ntq.python_dict.title', '左栏：Raw JSON 输入');
   const context = Array.isArray(errorContext) ? errorContext : [];
   const locateHint = parseError && errorLine > 0
-    ? `错误定位：第 ${errorLine} 行，第 ${errorColumn} 列（已跳转）`
+    ? t(
+      'ui.ntq.python_dict.locate_hint',
+      '错误定位：第 {line} 行，第 {column} 列（已跳转）',
+      { line: errorLine, column: errorColumn },
+    )
     : '';
 
   return (
@@ -44,21 +55,27 @@ function PythonDictEditor({
       gap="md"
       className={['ntq-python-dict-panel', className].filter(Boolean).join(' ')}
     >
-      <Heading level="h4" gap="none">{title}</Heading>
+      <Heading level="h4" gap="none">{resolvedTitle}</Heading>
 
       <div className="ntq-python-dict-panel__actions">
         {typeof onApply === 'function' ? (
-          <Button variant="primary" onClick={onApply}>验证 JSON</Button>
+          <Button variant="primary" onClick={onApply}>
+            {t('ui.ntq.python_dict.btn_apply', '验证 JSON')}
+          </Button>
         ) : null}
         {typeof onLoadDefault === 'function' ? (
-          <Button variant="ghost" onClick={onLoadDefault}>加载默认样例</Button>
+          <Button variant="ghost" onClick={onLoadDefault}>
+            {t('ui.ntq.python_dict.btn_load_default', '加载默认样例')}
+          </Button>
         ) : null}
         {typeof onLoadLarge === 'function' ? (
-          <Button variant="ghost" onClick={onLoadLarge}>加载大样例（性能）</Button>
+          <Button variant="ghost" onClick={onLoadLarge}>
+            {t('ui.ntq.python_dict.btn_load_large', '加载大样例（性能）')}
+          </Button>
         ) : null}
         {typeof onConvertPythonLiteral === 'function' ? (
           <Button variant="ghost" onClick={onConvertPythonLiteral}>
-            尝试转换 Python 字面量
+            {t('ui.ntq.python_dict.btn_convert', '尝试转换 Python 字面量')}
           </Button>
         ) : null}
       </div>
@@ -72,7 +89,11 @@ function PythonDictEditor({
             ) : null}
             {errorLine > 0 ? (
               <p className="ntq-python-dict-panel__error-meta ntq-muted">
-                {`定位到第 ${errorLine} 行，第 ${errorColumn} 列。`}
+                {t(
+                  'ui.ntq.python_dict.locate',
+                  '定位到第 {line} 行，第 {column} 列。',
+                  { line: errorLine, column: errorColumn },
+                )}
               </p>
             ) : null}
           </div>
@@ -88,13 +109,16 @@ function PythonDictEditor({
           if (typeof onChange === 'function') onChange(e.target.value);
         }}
         error={locateHint}
-        placeholder="输入 JSON（例如 settings.core）"
+        placeholder={t('ui.ntq.python_dict.placeholder', '输入 JSON（例如 settings.core）')}
         inputRef={inputRef}
-        aria-label={title || 'JSON 输入'}
+        aria-label={resolvedTitle || t('ui.ntq.python_dict.aria_input', 'JSON 输入')}
       />
 
       <Message status="info">
-        支持两种输入：1) 标准 JSON；2) Python dict 风格（单引号、True/False/None、# 注释）。
+        {t(
+          'ui.ntq.python_dict.hint',
+          '支持两种输入：1) 标准 JSON；2) Python dict 风格（单引号、True/False/None、# 注释）。',
+        )}
       </Message>
 
       {parseError && context.length > 0 ? (
@@ -106,7 +130,9 @@ function PythonDictEditor({
           gap="xs"
           className="ntq-python-dict-panel__context"
         >
-          <p className="ntq-muted ntq-python-dict-panel__context-title">错误上下文（已高亮）</p>
+          <p className="ntq-muted ntq-python-dict-panel__context-title">
+            {t('ui.ntq.python_dict.context_title', '错误上下文（已高亮）')}
+          </p>
           <pre className="ntq-python-dict-panel__context-pre">
             {context.map((row) => (
               <div

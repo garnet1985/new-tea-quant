@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 from core.modules.tag.core.engines.shared.tag_settings import TagSettings
 

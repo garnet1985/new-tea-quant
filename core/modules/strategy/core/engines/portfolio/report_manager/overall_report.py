@@ -5,7 +5,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TextIO, TYPE_CHECKING
+from typing import Any, Dict, Optional, TextIO, TYPE_CHECKING
 import math
 
 from core.infra.cmd_layout import CmdLayout
@@ -20,7 +20,7 @@ from core.modules.strategy.core.engines.portfolio.report_manager.capital_metrics
     annualized_risk_ratios,
 )
 from core.modules.strategy.core.engines.portfolio.report_manager.risk_free import (
-    load_overnight_shibor,
+    load_overnight_risk_free,
     overnight_daily_rf,
 )
 
@@ -94,7 +94,7 @@ class OverallSummary:
         cls,
         sim: Any,
         *,
-        shibor_overnight: Optional[Dict[str, float]] = None,
+        risk_free_overnight: Optional[Dict[str, float]] = None,
     ) -> "OverallSummary":
         account = sim.account
         initial = float(account.initial_cash)
@@ -106,9 +106,9 @@ class OverallSummary:
             open_positions = int(curve[-1].get("open_positions") or 0)
             dates = [str(p.get("date") or "") for p in curve]
             vals = [EquityCurves.point_equity(p) for p in curve]
-            rf_map = shibor_overnight
+            rf_map = risk_free_overnight
             if rf_map is None:
-                rf_map = load_overnight_shibor(
+                rf_map = load_overnight_risk_free(
                     dates[0] if dates else "",
                     dates[-1] if dates else "",
                 )
@@ -231,7 +231,7 @@ class OverallReport:
         version_id: Any = 0,
         enum_version_id: str = "",
         backtest_period: Optional[Dict[str, str]] = None,
-        shibor_overnight: Optional[Dict[str, float]] = None,
+        risk_free_overnight: Optional[Dict[str, float]] = None,
     ) -> "OverallReport":
         return cls(
             strategy_key=strategy_key,
@@ -239,7 +239,7 @@ class OverallReport:
             version_id=str(version_id or "").strip(),
             enum_version_id=enum_version_id,
             backtest_period=dict(backtest_period or {}),
-            summary=OverallSummary.build_from_sim(sim, shibor_overnight=shibor_overnight),
+            summary=OverallSummary.build_from_sim(sim, risk_free_overnight=risk_free_overnight),
             created_at=datetime.now().isoformat(),
         )
 
@@ -413,7 +413,7 @@ class OverallReportHandle:
             version_id=self._manager.version_id,
             enum_version_id=self._manager.enum_version_id,
             backtest_period=dict(self._manager._period or {}),
-            shibor_overnight=getattr(self._manager, "_shibor_overnight", None),
+            risk_free_overnight=getattr(self._manager, "_risk_free_overnight", None),
         )
         return self
 

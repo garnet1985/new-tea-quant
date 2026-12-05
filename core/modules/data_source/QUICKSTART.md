@@ -1,8 +1,8 @@
 # Data Source — 快速开始
 
-**模块：** `modules.data_source` · **版本：** `0.4.0`
+**模块：** `modules.data_source` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 ```python
 from core.modules.data_source import DataSourceManager

@@ -1,0 +1,4 @@
+{
+  "infra.job_pipeline.module_description": "长任务执行管道：任务登记表、串行队列与任务级进度摘要。细进度仍用 infra.progress。",
+  "infra.job_pipeline.module_title": "长任务排队与进度"
+}

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.progress import Progress
+from core.infra.project_context import ProjectContext
 from core.modules.strategy.core.services.progress import ScanProgress
 
 
@@ -14,21 +15,21 @@ from core.modules.strategy.core.services.progress import ScanProgress
 def progress_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("NTQ_PROGRESS_DIR", str(tmp_path / "progress"))
     monkeypatch.setenv("NTQ_PROGRESS_FLUSH_DELAY", "0")
-    from core.infra.progress.core import store
 
-    store.reset()
+    Progress.reset_for_tests()
     yield tmp_path
-    store.reset()
+    Progress.reset_for_tests()
 
 
 def _isolate_userspace(tmp_path: Path, monkeypatch) -> Path:
     """Redirect userspace root so strategy/scan paths never hit the live tree."""
     us = tmp_path / "userspace"
     us.mkdir(parents=True, exist_ok=True)
-    PathManager.clear_userspace_cache()
-    monkeypatch.setattr(PathManager, "get_userspace_root", staticmethod(lambda: us))
+    monkeypatch.setenv("NTQ_USERSPACE_ROOT", str(us))
+    ProjectContext.cache.clear_userspace_cache()
     monkeypatch.setattr(
-        "core.infra.project_context.core.config_manager.ConfigManager.get_scan_results_max_versions",
+        ProjectContext.config,
+        "get_scan_results_max_versions",
         staticmethod(lambda: 7),
     )
     return us
@@ -71,10 +72,16 @@ def test_seed_tick_complete_poll(tmp_path, monkeypatch):
         assert done["report"]["date"] == "2020-01-02"
         assert Progress.read("scan-demo-x-job1")["status"] == "completed"
 
-        live = PathManager.get_project_root() / "userspace" / "strategies" / "demo" / "x"
+        live = (
+            ProjectContext.path.get_project_root()
+            / "userspace"
+            / "strategies"
+            / "demo"
+            / "x"
+        )
         assert not live.exists()
     finally:
-        PathManager.clear_userspace_cache()
+        ProjectContext.cache.clear_userspace_cache()
 
 
 def test_scan_progress_does_not_import_engines() -> None:

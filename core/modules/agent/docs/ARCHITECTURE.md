@@ -1,8 +1,8 @@
 # Agent — 架构
 
-**模块：** `modules.agent` · **版本：** `0.1.0`
+**模块：** `modules.agent` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.6.0`
+**最低支持核心版本：** `0.6.1`
 
 名词与本地/远端边界见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。  
 状态协议见 [NTQ_REMOTE_PROTOCOL.md](./NTQ_REMOTE_PROTOCOL.md)。
@@ -62,16 +62,28 @@ core/modules/agent/
 
 ```mermaid
 flowchart TB
-  User[用户话] --> Agent
-  Agent --> Prov[resolve_provider]
-  Prov --> Nav[navigator.route]
+  User[用户话] --> Facade[Agent.run]
+  Facade --> Pipe[pipeline]
+  Pipe --> Prov[resolve_provider]
+  Pipe --> Sess[session_store]
+  Pipe --> Nav[navigator.route]
+  Nav --> Clf[classifier]
+  Clf --> Comp[complete_result]
+  Comp -->|provider ntq| Member[member_channel]
+  Comp -->|自备 provider| AiCh[AiChannel.complete]
+  Member --> Http[infra.ai complete_http]
   Nav --> Guide[guider]
   Nav --> Work[worker]
-  Guide --> AI[infra.ai / ntq_external]
-  Work --> AI
-  Work --> Tools[本机 tools]
-  Nav -->|present?| Present[present complete]
-  Present --> AI
+  Guide --> Ask[ask]
+  Work --> Ask
+  Ask --> Comp
+  Work --> Tools[tool_runner]
+  Nav --> Present[present]
+  Present --> Comp
+  Prompt[prompt_loader] --> Guide
+  Prompt --> Work
+  Prompt --> Clf
+  Policy[policy_bind] --> Prompt
 ```
 
 本地负责分流与工具；仅 `provider=ntq` 时补全出站走官网。细节见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。
@@ -80,26 +92,32 @@ flowchart TB
 
 ## 数据流（若有）
 
-```text
-用户话 + providerId
-  → resolve_provider
-  → ask：navigator.route
-  → work：guider / worker（读 content/ → ask → decision → use_tool）× 0…N
-  → present?：命中 PRESENTATION_SCENARIOS 则结论+模版再 complete(intent=present)；否则透传
+```mermaid
+flowchart LR
+  In[用户话 + providerId] --> RP[resolve_provider]
+  RP --> Nav[navigator.route]
+  Nav --> Work[guider / worker 循环]
+  Work -->|读 content + ask + use_tool| Work
+  Work --> Present{命中 present scenario?}
+  Present -->|是| Fmt[模版 + complete intent=present]
+  Present -->|否| Pass[透传结论]
+  Fmt --> Out[Agent.run 结果]
+  Pass --> Out
 ```
 
-`Agent.run` 返回里的 `handoff` / `mode`：`mode` 仅为 UI 兼容简写（`work`⇔进过执行者），**不是**远端 `ntq.phase`。
+`Agent.run` 返回里的 `handoff` / `mode`：`mode` 仅为 UI 简写（`work`⇔进过执行者），**不是**远端 `ntq.phase`。
 
 ---
 
 ## 依赖（结论）
 
-- `infra.project_context`
-- `infra.ai`
-- `ntq_external`（仅 Provider=`ntq`）
+- `infra.project_context` / `infra.discovery` / `infra.ai`
+- `modules.ntq_external`（仅 Provider=`ntq`）
+- 工具薄封装还声明依赖：`strategy` / `tag` / `data_manager` / `data_source` / `data_contract` / `series_relation` / `post_process`（经各 Facade，不深导入）
 
 ## 相关文档
 
 - [用户指南](./USER_GUIDE.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)
+- [决策](./DECISIONS.md)

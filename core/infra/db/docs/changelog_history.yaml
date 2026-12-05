@@ -1,0 +1,35 @@
+note: Archived module changelog; not used at runtime or by devcli p.
+archived_from_module_info: true
+entries:
+- version: 0.4.0
+  changes:
+  - 包根仅导出 Db；类型一律从 contracts 导入（去掉包根再导出）
+  - 去掉 ensure_data_manager_restored 兼容别名；统一 ensure_holder_restored
+  - contracts 导出 TABLE_KINDS / TABLE_OWNERS / validate_table_identity
+  - 门面补齐 manager.peek_default 与 worker_pool.release_all_process_handles
+- version: 0.3.2
+  changes:
+  - 按分组取最新日期只查分组键和日期，不再回表读取整行
+  - MySQL / MariaDB / PostgreSQL 的读语句默认 300 秒超时，进程退出后服务器也会停掉这条查询
+- version: 0.3.1
+  changes:
+  - 标准化模块，标准化文档以及对外API
+  - 修改了暴露的API参数，函数，防止外部模块直接调用包内非公开接口
+  - 正式版本之前所有API标注beta状态
+  - 覆盖导入：DuckDB / PostgreSQL / MySQL 均直接读 CSV（read_csv / COPY / LOAD DATA LOCAL INFILE）；含
+    JSON 列的表仍批量 INSERT
+- version: 0.3.0
+  changes:
+  - 引擎引入duckdb以及一系列解析器
+  - 对duckdb做默认checkpoint的操作
+  - 对建表进行更安全的判断，确保不会覆盖存在的表
+- version: 0.2.0
+  changes:
+  - 增加入方言解析器，支持mysql和pgsql
+  - 重新定义模块配置声明，引入用户空间的common.json来配置所使用的数据库
+- version: 0.1.0
+  changes:
+  - 初始化模块，完成基础功能
+  - 单例模式
+  - 支持pgsql
+  - 支持schema声明式建表

@@ -1,9 +1,8 @@
 """ListService period 查询 survivorship 模式。"""
 from unittest.mock import MagicMock
 
+from core.modules.data_manager.const import SURVIVORSHIP_PIT, SURVIVORSHIP_SURVIVOR
 from core.modules.data_manager.core.data_services.stock.sub_services.list_service import (
-    SURVIVORSHIP_PIT,
-    SURVIVORSHIP_SURVIVOR,
     ListService,
     _PERIOD_WHERE,
 )

@@ -7,10 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from core.modules.series_relation.core.pipeline.analyze import (
-    MIN_OVERLAP_REPORT,
-    pairwise_summary,
-)
+from core.modules.series_relation.constants.pairwise import MIN_OVERLAP_REPORT
+from core.modules.series_relation.core.pipeline.analyze import pairwise_summary
 from core.modules.series_relation.core.pipeline.normalize import normalize_points
 from core.modules.series_relation.core.pipeline.runner import run_relation
 

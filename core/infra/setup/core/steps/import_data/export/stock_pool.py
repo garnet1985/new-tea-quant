@@ -5,27 +5,19 @@ from __future__ import annotations
 
 import random
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+from core.infra.setup.contracts import SamplingReport, StockUniverseRow
 
 StratumKey = Tuple[str, str, str]  # (list_status, board, market)
 
-
-@dataclass(frozen=True)
-class StockUniverseRow:
-    stock_id: str
-    list_status: str
-    board: str
-    market: str
-
-
-@dataclass
-class SamplingReport:
-    universe_size: int
-    sample_size: int
-    status_counts_universe: Dict[str, int]
-    status_counts_sample: Dict[str, int]
-    stratum_rows: List[Dict[str, Any]]
+__all__ = [
+    "SamplingReport",
+    "StockUniverseRow",
+    "load_stock_universe",
+    "log_sampling_report",
+    "sample_stratified_stock_pool",
+]
 
 
 def _norm_status(raw: Optional[str]) -> str:
@@ -108,7 +100,7 @@ def _allocate_sample_sizes(
     counts = [len(strata[k]) for k in keys]
     ideal = [target_n * (c / total) for c in counts]
     use_min = min_per_stratum if len(keys) <= target_n else 0
-    alloc = [max(use_min if c > 0 else 0, int(x)) for x, c in zip(ideal, counts)]
+    alloc = [max(use_min if c > 0 else 0, int(x)) for x, c in zip(ideal, counts, strict=False)]
 
     def _cap() -> None:
         for i, _ in enumerate(keys):

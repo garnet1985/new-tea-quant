@@ -299,3 +299,38 @@ class TestPathManager:
         finally:
             ProjectContext.cache.clear_userspace_cache()
             monkeypatch.delenv("NTQ_USERSPACE_ROOT", raising=False)
+
+    def test_clear_cache_then_import_does_not_drop_in_progress(self, tmp_path, monkeypatch):
+        """clear 后子模块 import 途中再 bind，不得 KeyError 父包。"""
+        import sys
+
+        from core.infra.project_context.core.path_manager import PathManager
+
+        us = tmp_path / "userspace"
+        pkg = us / "extensions" / "probe"
+        pkg.mkdir(parents=True)
+        (us / "__init__.py").write_text("", encoding="utf-8")
+        (us / "extensions" / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "__init__.py").write_text(
+            "from core.infra.project_context import ProjectContext\n"
+            "ProjectContext.path.get_userspace_root()\n"
+            "VALUE = 42\n",
+            encoding="utf-8",
+        )
+
+        monkeypatch.setenv("NTQ_USERSPACE_ROOT", str(us))
+        monkeypatch.delenv("NEW_TEA_QUANT_USERSPACE_ROOT", raising=False)
+        if str(tmp_path) not in sys.path:
+            sys.path.insert(0, str(tmp_path))
+        ProjectContext.cache.clear_userspace_cache()
+        try:
+            import userspace.extensions.probe as probe
+
+            assert probe.VALUE == 42
+            assert Path(list(sys.modules["userspace"].__path__)[0]).resolve() == us.resolve()
+        finally:
+            ProjectContext.cache.clear_userspace_cache()
+            monkeypatch.delenv("NTQ_USERSPACE_ROOT", raising=False)
+            while str(tmp_path) in sys.path:
+                sys.path.remove(str(tmp_path))
+            PathManager._drop_userspace_modules()

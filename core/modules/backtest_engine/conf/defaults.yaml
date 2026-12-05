@@ -1,0 +1,7 @@
+# Module-internal tunables (no userspace override at runtime).
+slice_performance:
+  slice_open_days: 20
+  preload_depth: 0
+schedule_monitor:
+  memory_high_watermark: 0.85
+  memory_low_watermark: 0.60

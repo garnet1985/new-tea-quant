@@ -36,7 +36,7 @@
 | 时间窗口（`simulation.execution` 的 start/end；空 = 全体走系统默认） | `core` / `goal` / `data` / `sampling` |
 | 成交假设、手续费、`risk_control` | `execution.mode` |
 | 本金、`max_portfolio_size`、建议手数用的 allocation | `meta` / `scanner` / `analysis` |
-| （可选不写）`market_profile`：选择页保证所选策略市场一致即可 | |
+| （可选不写）`market_id`：选择页保证所选策略市场一致即可 | |
 
 本金和组合上限必须在公共 settings：对局只有一份现金。不要读「第一只策略的 10 万」。
 

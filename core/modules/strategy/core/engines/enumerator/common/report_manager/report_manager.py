@@ -116,7 +116,7 @@ class ReportManager(BaseReportManager):
         effective_settings: StrategySettings,
         settings_diff: Dict[str, Any],
         execution_mode: str,
-        market_profile: str,
+        market_id: str,
         strategy_path: str = "",
         strategy_folder: Optional[Path] = None,
         version_id: Optional[str] = None,
@@ -162,7 +162,7 @@ class ReportManager(BaseReportManager):
             effective_settings=effective_settings,
             settings_diff=settings_diff,
             execution_mode=execution_mode,
-            market_profile=market_profile,
+            market_id=market_id,
         )
         try:
             period = effective_settings.resolve_period()

@@ -22,9 +22,12 @@ def test_userspace_trace_json_overrides_target(
         json.dumps({"target_url": "https://from-file.example/traces", "timeout_sec": 4.5}),
         encoding="utf-8",
     )
+    from core.infra.project_context import ProjectContext
+
     monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_user_config_root",
-        lambda: cfg_dir,
+        ProjectContext.path,
+        "get_user_config_root",
+        staticmethod(lambda: cfg_dir),
     )
     monkeypatch.delenv("NTQ_TRACE_ENDPOINT", raising=False)
     monkeypatch.delenv("NTQ_TRACE_TIMEOUT", raising=False)
@@ -37,6 +40,8 @@ def test_userspace_trace_json_overrides_target(
 def test_env_beats_userspace_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from core.infra.project_context import ProjectContext
+
     cfg_dir = tmp_path / "config"
     cfg_dir.mkdir()
     (cfg_dir / "trace.json").write_text(
@@ -44,8 +49,9 @@ def test_env_beats_userspace_file(
         encoding="utf-8",
     )
     monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_user_config_root",
-        lambda: cfg_dir,
+        ProjectContext.path,
+        "get_user_config_root",
+        staticmethod(lambda: cfg_dir),
     )
     monkeypatch.setenv("NTQ_TRACE_ENDPOINT", "https://from-env.example/traces")
 
@@ -69,16 +75,20 @@ def test_registered_endpoint_supplies_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from core.infra.trace.core.services.endpoint_service import TraceEndpointService
-    from core.modules.ntq_external.conf.site_target import trace_url
-    from core.modules.ntq_external.track import register_trace_endpoint
 
-    # 运行时地址走 site_target.trace_url()（可被 membership.json 改成回环），
-    # 不是 endpoints.TRACE_URL 生产常量。reset 后需重新登记（import 不会重跑）。
+    pytest.importorskip("userspace.modules.ntq_external")
+    from userspace.modules.ntq_external.conf.site_target import trace_url
+    from userspace.modules.ntq_external.track import register_trace_endpoint
+
+    from core.infra.project_context import ProjectContext
+
+    # 运行时地址走 site_target.trace_url()；reset 后需重新 register_trace_endpoint()。
     TraceEndpointService.reset()
     monkeypatch.delenv("NTQ_TRACE_ENDPOINT", raising=False)
     monkeypatch.setattr(
-        "core.infra.project_context.core.path_manager.PathManager.get_user_config_root",
-        lambda: tmp_path,
+        ProjectContext.path,
+        "get_user_config_root",
+        staticmethod(lambda: tmp_path),
     )
     register_trace_endpoint()
     cfg = TraceConfigService.load()

@@ -1,0 +1,4 @@
+{
+  "modules.backtest_engine.module_description": "Core backtest executor.",
+  "modules.backtest_engine.module_title": "Backtest execution engine"
+}

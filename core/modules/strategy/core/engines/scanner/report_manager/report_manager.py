@@ -23,7 +23,7 @@ from core.modules.strategy.core.engines.shared.data_class.opportunity import Opp
 from core.modules.strategy.core.engines.shared.services.report_manager import (
     BaseReportManager,
 )
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     SCAN_OPPORTUNITIES_FILE,
     SCAN_SUMMARY_FILE,
 )

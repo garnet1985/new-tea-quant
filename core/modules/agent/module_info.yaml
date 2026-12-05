@@ -1,17 +1,29 @@
 name: modules.agent
-version: "0.1.0"
-compatible_core_versions: ">=0.6.0"
-package: core.modules
-description: "AI agent：Provider、Navigator、流向、知识拼装与本机工具。"
-# 站点文档（可选；Drupal title / display title）
-site_title: "智能体模块 (Agent)"
-site_display_title: "您的AI助手 - Agent模块"
+package: core
+group: core
+version: 0.6.1
+min_core_version: 0.6.1
+description: AI agent：Provider、Navigator、流向、知识拼装与本机工具。
+display_title: 您的AI助手 - Agent模块
 dependencies:
-  - infra.project_context
-  - infra.discovery
-  - infra.ai
+- infra.project_context
+- infra.discovery
+- infra.ai
+- infra.utils
+- modules.strategy
+- modules.tag
+- modules.data_manager
+- modules.data_source
+- modules.data_contract
+- modules.market_rules
+- modules.series_relation
+- modules.post_process
 changelog:
-  - version: "0.1.0"
-    changes:
-      - Provider（ntq|own）→ Navigator → guide/worker；一个 provider 干到底
-      - 补全经 infra.ai.AiChannel；ntq 模型调度在 Website
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
+- version: 0.6.0
+  changes:
+  - 去掉对 modules.ntq_external 的硬依赖（官网层可关，运行时软降级）
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - Provider/环境变量等固定标识迁入 constants；补根 conf loader

@@ -1,8 +1,8 @@
 # Indicator API 文档
 
-**模块：** `modules.indicator` · **版本：** `0.2.0`
+**模块：** `modules.indicator` · **版本：** `0.6.1`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低支持核心版本：** `0.6.1`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -79,17 +79,3 @@
 
 - **状态：** `beta`
 - **描述：** 列举当前环境 pandas-ta-classic 公开指标名
-
-### get_indicator_help
-
-`Indicator.get_indicator_help(indicator_name: str) -> str`
-
-- **状态：** `beta`
-- **描述：** 返回指标 docstring（或「无文档」）
-
-### warmup
-
-`Indicator.warmup() -> None`
-
-- **状态：** `beta`
-- **描述：** 预热 TA 库导入（进程内只加载一次）

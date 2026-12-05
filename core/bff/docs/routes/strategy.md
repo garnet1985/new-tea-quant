@@ -1,6 +1,8 @@
 # 策略域 BFF：`routes/` 编排
 
-**版本：** 0.2.1
+**模块：** `bff` · **版本：** `0.2.2`
+
+**最低支持核心版本：** `>=0.5.0`
 
 FED 侧尚无独立 `strategy*/API.md`（原 `strategyWorkbenchPage/mocks/API.md` 已移除）；本文件为策略 HTTP 路由与编排的当前 SSOT，字段语义以工作台 / 设计页前端消费为准。
 
@@ -18,7 +20,7 @@ core/bff/APIs/strategy/
     settings/               # V2-04 / V2-09
     version/                # V2-01/03/08 + cache
     folder/                 # 打开策略目录
-    runner/                 # V2-05/06* + scan 薄壳；进度落盘在 strategy core
+    runner/                 # V2-05/06b + scan 薄壳；进度落盘在 strategy core
     attribution/            # A1-00/01/02/04 战役归因（sea/spa/soa）
 ```
 
@@ -45,7 +47,6 @@ core/bff/APIs/strategy/
 | V2-04 | GET | `/v1/strategy/settings/{portfolio,sampling,simulation,risk-control,market-rules}` | `routes/settings/` |
 | V2-05 | POST | `/v1/strategy/<strategy_key_or_name>/<step>/run` | `routes/runner/` |
 | V2-06b | GET | `/v1/strategy/<strategy_key_or_name>/run/progress` | `routes/runner/` |
-| V2-06 | GET | `/v1/strategy/<strategy_key_or_name>/<step>/progress` | `routes/runner/` |
 | V2-07 | GET | `/v1/strategy/<strategy_key_or_name>/report/<step>/<version_id>` | `routes/report/` — 含 ``report``。portfolio ``capitalMetrics`` 另附完整 ``eventCurveLabels/Values``、``eventDrawdownValues``、``tradeEvents``（买卖点；来自 ``equity_curve.json`` / ``trades.json``，非 ≤80 抽稀序列） |
 | V2-07b | GET | `/v1/strategy/<strategy_key_or_name>/report/<step>/<version_id>/ref` | `routes/report/` |
 | V2-07c | GET | `/v1/strategy/<strategy_key_or_name>/report/<step>/<version_id>/stock/<stock_id>` | `routes/report/` |
@@ -86,14 +87,14 @@ core/bff/APIs/strategy/
 | D1-04 | DELETE | `/v1/strategy/<strategy_key_or_name>/decision/sessions/<dm_id>` | 删除一局 |
 | D1-05 | POST | `…/sessions/<dm_id>/pick` | body ``{ local_id, shares }``；也可 ``cash``（金额按手数折股）。可选 ``note``（买入笔记；空字符串清掉已写笔记）。同一编号覆盖。返回现场 |
 | D1-06 | POST | `…/sessions/<dm_id>/done` | 看账单，``phase=confirming`` |
-| D1-07 | POST | `…/sessions/<dm_id>/reset` | 清空当天草稿并回到 picking。body 可带 ``keep_draft=true``：只取消确认，保留已选股数 |
-| D1-08 | POST | `…/sessions/<dm_id>/next` | 须已 done。提交并推进到下一事件日（仓位变化或新机会）；``exits`` 为沿途只读出场 |
-| D1-09 | GET | `…/sessions/<dm_id>/holdings` | 持仓（这一停的收盘 / 浮动 / 策略目标文案 / 买入笔记） |
-| D1-10 | GET | `…/sessions/<dm_id>/info` | query：``target``（编号或代码，必填）、``n``、``columns``（逗号分隔）。截至 D 的最近 N 根。``message`` 含 CLI 表 ``columns/rows``，以及与 V2-07c 同形的 ``candles`` / ``indicator_series``（NaN → ``null``） |
+| D1-07 | POST | `…/sessions/<dm_id>/reset` | 清空当前事件点草稿并回到 picking。body 可带 ``keep_draft=true``：只取消确认，保留已选股数 |
+| D1-08 | POST | `…/sessions/<dm_id>/next` | 须已 done。提交并推进到下一事件（仓位变化或新机会）；``exits`` 为沿途只读出场 |
+| D1-09 | GET | `…/sessions/<dm_id>/holdings` | 持仓（这一停的点位价 / 浮动 / 策略目标文案 / 买入笔记） |
+| D1-10 | GET | `…/sessions/<dm_id>/info` | query：``target``（编号或代码，必填）、``n``、``columns``（逗号分隔）。截至当前事件点的最近 N 根。``message`` 含 CLI 表 ``columns/rows``，以及与 V2-07c 同形的 ``candles`` / ``indicator_series``（NaN → ``null``；亚日 ``date`` 可为 ``YYYYMMDDHHMM``） |
 | D1-11 | GET | `…/sessions/<dm_id>/report` | 走完后的终局报告，形状与 portfolio ``capitalMetrics`` 相同。未走完 → **400** |
-| D1-12 | POST | `/v1/strategy/<strategy_key_or_name>/decision/stock-status` | 批量查某日状态。body：``{ stock_ids, date }``。``message.statuses[id]`` 为 ``st`` / ``star_st`` / ``delisted`` 列表（现场展示用；与机会盘点触发日戳分离） |
+| D1-12 | POST | `/v1/strategy/<strategy_key_or_name>/decision/stock-status` | 批量查状态。body：``{ stock_ids, date }``（``date`` 可为 ``YYYYMMDD`` / ``YYYY-MM-DD`` / ``YYYYMMDDHHMM``，按日历日下取整）。``message.statuses[id]`` 为 ``st`` / ``star_st`` / ``delisted`` 列表（现场展示用；与机会盘点触发日戳分离） |
 
-现场 ``message``（D1-02/03/05–08）主要字段：``dm_id`` / ``version_id`` / ``phase``（``picking`` \| ``confirming`` \| ``completed``）/ ``current_date`` / ``start_date`` / ``end_date``（时间线回测区间）/ ``cash`` / ``open_position_count`` / ``max_portfolio_size`` / ``allocation_mode``（``equal_capital`` \| ``equal_shares`` \| ``kelly``）/ ``asof_stats``（整份策略 as-of）/ ``opportunities[].stats``（**该标的** as-of：该标的 ``exit_date < D`` 的已完成机会盘点）/ ``opportunities[].lot_size`` / ``opportunities[].lot_step``（主板/创业板 100，科创板/北证 1）/ ``opportunities[].suggested_shares``（按 ``allocation_mode`` 的建议股数：等价 / 等股 / 凯莉；下不成或凯莉无样本为 ``null``）/ ``opportunities[].suggested_cash``（建议股数对应金额）/ ``opportunities[].suggested_basis``（建议根据文案）/ ``opportunities[].status_tags``（机会盘点触发日 ``st`` / ``star_st``，与 ``stock_status_at_trigger`` 同口径）/ ``opportunities[].name``（去掉 ST / ``(退)`` 后的稳定名）/ ``draft``（含可选 ``note``）/ ``bill`` / ``exits`` / ``calendar[].actions[].note``（买入笔记）/ ``report_available``。``opportunities`` 同一标的同一买入日只留一笔，已持仓标的不再出现。``pick`` 金额或股数为 0 时从当天草稿去掉该编号。
+现场 ``message``（D1-02/03/05–08）主要字段：``dm_id`` / ``version_id`` / ``phase``（``picking`` \| ``confirming`` \| ``completed``）/ ``current_date``（``YYYYMMDD`` 或 ``YYYYMMDDHHMM`` 事件戳）/ ``start_date`` / ``end_date``（时间线回测区间）/ ``cash`` / ``open_position_count`` / ``max_portfolio_size`` / ``allocation_mode``（``equal_capital`` \| ``equal_shares`` \| ``kelly``）/ ``asof_stats``（整份策略 as-of）/ ``opportunities[].stats``（**该标的** as-of：该标的 ``exit_stamp < 当前事件点`` 的已完成机会盘点）/ ``opportunities[].lot_size`` / ``opportunities[].lot_step``（主板/创业板 100，科创板/北证 1）/ ``opportunities[].suggested_shares``（按 ``allocation_mode`` 的建议股数：等价 / 等股 / 凯莉；下不成或凯莉无样本为 ``null``）/ ``opportunities[].suggested_cash``（建议股数对应金额）/ ``opportunities[].suggested_basis``（建议根据文案）/ ``opportunities[].status_tags``（机会盘点触发日 ``st`` / ``star_st``，与 ``stock_status_at_trigger`` 同口径）/ ``opportunities[].name``（去掉 ST / ``(退)`` 后的稳定名）/ ``draft``（含可选 ``note``）/ ``bill`` / ``exits`` / ``calendar[].date``（可为完整事件戳）/ ``calendar[].actions[].note``（买入笔记）/ ``report_available``。``opportunities`` 同一标的同一买入戳只留一笔，已持仓标的不再出现。``pick`` 金额或股数为 0 时从当前事件点草稿去掉该编号。
 
 无机会盘点产物 → **400**（文案与 CLI 相同）。策略不存在 → **404**。
 

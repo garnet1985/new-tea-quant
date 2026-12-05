@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -35,16 +35,23 @@ class AsOfSlice:
         entity_ids: Sequence[str],
         *,
         min_required: int,
-        time_field: str = "date",
+        time_field: str = "",
     ) -> Dict[str, str]:
-        """各 entity 最早可做事日 = 第 min_required 根 K 线日期；不足则空串。
+        """各 entity 最早可做事点 = 第 min_required 根 bar 的时间键；不足则空串。
 
-        用于切片之前短路：as_of < ready_date 时不应为「做事」付 until。
+        用于切片之前短路：as_of < ready 时不应为「做事」付 until。
+        ``time_field`` 空则取 contract ``get_base_time_field()``，再退 ``bar_time``/``date``。
         """
         need = max(1, int(min_required or 1))
         out: Dict[str, str] = {}
         if base_contract is None:
             return {str(eid).strip(): "" for eid in entity_ids if str(eid).strip()}
+        field = str(time_field or "").strip()
+        if not field and hasattr(base_contract, "get_base_time_field"):
+            try:
+                field = str(base_contract.get_base_time_field() or "").strip()
+            except Exception:
+                field = ""
         for raw_id in entity_ids:
             entity_id = str(raw_id or "").strip()
             if not entity_id:
@@ -57,7 +64,14 @@ class AsOfSlice:
             if not isinstance(rows, list) or len(rows) < need:
                 out[entity_id] = ""
                 continue
-            out[entity_id] = str(rows[need - 1].get(time_field) or "").strip()
+            row = rows[need - 1]
+            if not isinstance(row, dict):
+                out[entity_id] = ""
+                continue
+            if field and row.get(field) is not None:
+                out[entity_id] = str(row.get(field) or "").strip()
+            else:
+                out[entity_id] = AsOfSlice.bar_time_key(row)
         return out
 
     @staticmethod
@@ -103,6 +117,13 @@ class AsOfSlice:
         return by_entity
 
     @staticmethod
+    def bar_time_key(bar: Any) -> str:
+        """bar 时钟键：优先 ``bar_time``，否则 ``date``。"""
+        if not isinstance(bar, dict):
+            return ""
+        return str(bar.get("bar_time") or bar.get("date") or "").strip()
+
+    @staticmethod
     def base_bar(
         per_entity_slice: Dict[str, Any],
         *,
@@ -110,18 +131,23 @@ class AsOfSlice:
         as_of: str,
         min_required: int,
     ) -> Optional[Dict[str, Any]]:
-        """当日 base K 线；无 bar / 根数不足则 None。"""
+        """当前 tick 的 base K 线；无 bar / 根数不足则 None。
+
+        日线：``date == as_of``；亚日：``bar_time == as_of``。
+        """
         base_rows = per_entity_slice.get(base_data_key)
         if not isinstance(base_rows, list) or not base_rows:
             return None
         last = base_rows[-1]
-        if str(last.get("date") or "") != as_of:
+        key = AsOfSlice.bar_time_key(last)
+        want = str(as_of or "").strip()
+        if key != want:
             return None
         if len(base_rows) < min_required:
             return None
-        for key in ("open", "high", "low", "close"):
-            if key not in last:
-                raise ValueError(f"K 线缺少字段 {key!r}: date={as_of}")
+        for field in ("open", "high", "low", "close"):
+            if field not in last:
+                raise ValueError(f"K 线缺少字段 {field!r}: as_of={as_of}")
         return last
 
 

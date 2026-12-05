@@ -22,25 +22,6 @@ def test_missing_ml_packages_treats_load_errors_as_absent(monkeypatch):
     assert missing_ml_packages() == ["xgboost", "shap"]
 
 
-def test_ml_appendix_skips_when_either_package_missing(monkeypatch):
-    from core.modules.analysis.core.ml import availability
-
-    monkeypatch.setattr(availability, "missing_ml_packages", lambda: ["shap"])
-    skipped = availability.ml_appendix_skip(4)
-    assert skipped is not None
-    assert skipped["status"] == "skipped"
-    assert skipped["reason"] == "missing_dependency"
-    assert skipped["dependency"] == "shap"
-    assert skipped["n_versions"] == 4
-
-
-def test_ml_appendix_runs_when_packages_present(monkeypatch):
-    from core.modules.analysis.core.ml import availability
-
-    monkeypatch.setattr(availability, "missing_ml_packages", lambda: [])
-    assert availability.ml_appendix_skip(2) is None
-
-
 def test_win_classifier_skips_before_fit_when_ml_missing(monkeypatch):
     from core.modules.analysis.core.ml import xgb_classifier as mod
 

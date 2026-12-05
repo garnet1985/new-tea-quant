@@ -7,10 +7,16 @@ from core.modules.data_source.core.data_class.api_config import ApiConfig
 from core.modules.data_source.core.data_class.api_job import ApiJob
 from core.modules.data_source.core.data_class.api_job_bundle import ApiJobBundle
 from core.modules.data_source.core.data_class.config import DataSourceConfig
+from core.modules.data_source.core.data_class.error import (
+    DataSourceConfigError,
+    ProviderError,
+)
 from core.modules.data_source.core.enums import UpdateMode
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
 from core.modules.data_source.core.service.normalization import (
     normalization_helper as NormalizationHelper,
 )
+from core.modules.data_source.core.service.pipeline.frame_mapping import map_columns
 
 __all__ = [
     "ApiConfig",
@@ -18,8 +24,12 @@ __all__ = [
     "ApiJobBundle",
     "BaseHandler",
     "BaseProvider",
+    "DataSourceConfigError",
     "DataSourceHooks",
     "DataSourceConfig",
     "NormalizationHelper",
+    "ProviderError",
+    "RESERVED_DEPENDENCY_KEYS",
     "UpdateMode",
+    "map_columns",
 ]

@@ -73,6 +73,7 @@ class EntityTaskState:
     _base_data_key: str = field(init=False, repr=False)
     _min_required: int = field(init=False, repr=False)
     _timeline_points: tuple = field(default_factory=tuple, init=False, repr=False)
+    _open_dates: tuple = field(default_factory=tuple, init=False, repr=False)
     _start_date: str = field(default="", init=False, repr=False)
     _end_date: str = field(default="", init=False, repr=False)
     _ready_date_by_entity: Dict[str, str] = field(
@@ -135,13 +136,23 @@ class EntityTaskState:
     def begin(self, timeline: Timeline) -> None:
         if self.perf is not None:
             self.perf.begin("enumerate")
+        from core.modules.strategy.core.helpers.trade_date import (
+            open_dates_from_timeline,
+            trade_date_of,
+        )
+
         points = timeline.points
         self._timeline_points = tuple(points)
-        self._start_date = points[0] if points else timeline.start
-        self._end_date = points[-1] if points else timeline.end
+        self._open_dates = tuple(open_dates_from_timeline(timeline))
+        self._start_date = trade_date_of(timeline.start) or (
+            trade_date_of(points[0]) if points else ""
+        )
+        self._end_date = trade_date_of(timeline.end) or (
+            trade_date_of(points[-1]) if points else ""
+        )
         if self.perf is not None:
             self.perf.set_calendar_meta(
-                open_dates_count=len(points),
+                open_dates_count=len(self._open_dates) or len(points),
                 period_start=self._start_date,
                 period_end=self._end_date,
                 entities_in_job=len(self.trackers),
@@ -265,7 +276,7 @@ class EntityTaskState:
             tracker.register_from_opportunity(
                 opportunity,
                 settings=self.settings,
-                open_dates=self._timeline_points,
+                open_dates=self._open_dates or self._timeline_points,
                 strategy_name=self.strategy_name,
                 stock_info=self._stock_info.get(entity_id, {"id": entity_id}),
                 trigger_date=now,

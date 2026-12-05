@@ -14,21 +14,14 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set
 
+from core.infra.db.conf import defaults as db_defaults
+from core.infra.db.constants import ACTIVE_APP_MARKERS, SYSTEM_CMD_MARKERS
 from core.infra.project_context import ProjectContext
 
-_SYSTEM_CMD_MARKERS = (
-    "fileprovider",
-    "mds_stores",
-    "spotlight",
-    "corespotlightd",
-    "cloudd",
-)
-_ACTIVE_APP_MARKERS = (
-    "launcher.py",
-    "core/bff",
-    "core.bff",
-    "uvicorn",
-)
+_fl_conf = db_defaults().get("duckdb_file_lock") or {}
+_LSOF_TIMEOUT_SEC = int(_fl_conf.get("lsof_timeout_sec", 15))
+_PS_TIMEOUT_SEC = int(_fl_conf.get("ps_timeout_sec", 5))
+_TERMINATE_GRACE_SLEEP_SEC = float(_fl_conf.get("terminate_grace_sleep_sec", 0.4))
 
 
 class DuckdbFileLock:
@@ -161,7 +154,7 @@ class DuckdbFileLock:
                 ["lsof", "-nP", *[str(p) for p in files]],
                 capture_output=True,
                 text=True,
-                timeout=15,
+                timeout=_LSOF_TIMEOUT_SEC,
                 check=False,
             )
         except FileNotFoundError:
@@ -173,7 +166,7 @@ class DuckdbFileLock:
                     "kind": "error",
                 }
             ]
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return [
                 {
                     "pid": 0,
@@ -219,11 +212,11 @@ class DuckdbFileLock:
                 ["ps", "-p", str(pid), "-o", "command="],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=_PS_TIMEOUT_SEC,
                 check=False,
             )
             return (proc.stdout or "").strip()
-        except Exception:  # noqa: BLE001
+        except Exception:
             return ""
 
     @classmethod
@@ -235,11 +228,11 @@ class DuckdbFileLock:
             row["kind"] = "self"
             row["killable"] = False
             return
-        if any(marker in low for marker in _SYSTEM_CMD_MARKERS):
+        if any(marker in low for marker in SYSTEM_CMD_MARKERS):
             row["kind"] = "system"
             row["killable"] = False
             return
-        if any(marker in low for marker in _ACTIVE_APP_MARKERS):
+        if any(marker in low for marker in ACTIVE_APP_MARKERS):
             row["kind"] = "active_app"
             row["killable"] = True  # 仅 force
             return
@@ -258,18 +251,18 @@ class DuckdbFileLock:
             return ""
         except PermissionError:
             return "无权限 SIGTERM"
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return f"SIGTERM 失败: {exc}"
 
         # 短暂等待后仍在则 SIGKILL
         try:
             import time
 
-            time.sleep(0.4)
+            time.sleep(_TERMINATE_GRACE_SLEEP_SEC)
             os.kill(pid, 0)
         except ProcessLookupError:
             return ""
-        except Exception:  # noqa: BLE001
+        except Exception:
             return ""
 
         try:
@@ -278,7 +271,7 @@ class DuckdbFileLock:
             return ""
         except PermissionError:
             return "无权限 SIGKILL"
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return f"SIGKILL 失败: {exc}"
         return ""
 

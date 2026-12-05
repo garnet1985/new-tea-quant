@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from core.infra.project_context.core.path_manager import PathManager
+from core.infra.project_context import ProjectContext
 from core.modules.strategy import Strategy
 from core.modules.tag import Tag
 
@@ -30,7 +30,11 @@ def _write_template(root: Path, rel: Path) -> None:
 def test_create_strategy_from_template(tmp_path: Path, monkeypatch) -> None:
     strategies = tmp_path / "strategies"
     _write_template(strategies, Path("_template") / "empty_strategy")
-    monkeypatch.setattr(PathManager, "get_strategies_root", staticmethod(lambda: strategies))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_strategies_root",
+        staticmethod(lambda: strategies),
+    )
 
     out = Strategy.scaffold_from_template("demo/sample_v1")
     assert out.get("ok") is True
@@ -45,7 +49,11 @@ def test_create_strategy_from_template(tmp_path: Path, monkeypatch) -> None:
 def test_create_tag_from_template(tmp_path: Path, monkeypatch) -> None:
     tags = tmp_path / "tags"
     _write_template(tags, Path("_template") / "empty_scenario")
-    monkeypatch.setattr(PathManager, "get_tags_root", staticmethod(lambda: tags))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_tags_root",
+        staticmethod(lambda: tags),
+    )
 
     out = Tag.scaffold_from_template("demo/sample_tag")
     assert out.get("ok") is True
@@ -56,7 +64,11 @@ def test_create_tag_from_template(tmp_path: Path, monkeypatch) -> None:
 def test_create_strategy_rejects_non_machine_readable(tmp_path: Path, monkeypatch) -> None:
     strategies = tmp_path / "strategies"
     _write_template(strategies, Path("_template") / "empty_strategy")
-    monkeypatch.setattr(PathManager, "get_strategies_root", staticmethod(lambda: strategies))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_strategies_root",
+        staticmethod(lambda: strategies),
+    )
 
     out = Strategy.scaffold_from_template("demo/市值")
     assert out.get("ok") is False
@@ -68,7 +80,11 @@ def test_create_strategy_rejects_existing(tmp_path: Path, monkeypatch) -> None:
     _write_template(strategies, Path("_template") / "empty_strategy")
     existing = strategies / "demo" / "sample_v1"
     existing.mkdir(parents=True)
-    monkeypatch.setattr(PathManager, "get_strategies_root", staticmethod(lambda: strategies))
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_strategies_root",
+        staticmethod(lambda: strategies),
+    )
 
     out = Strategy.scaffold_from_template("demo/sample_v1")
     assert out.get("ok") is False

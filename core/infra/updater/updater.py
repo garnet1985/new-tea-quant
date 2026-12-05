@@ -1,9 +1,9 @@
-"""Updater 门面 — data_scripts / post_upgrade / runtime.sync_orchestrator。"""
+"""Updater 门面 — data_scripts / post_upgrade / runtime / ux。"""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from .contracts import (
     MigrationScriptFn,
@@ -31,7 +31,9 @@ class DataScriptsNamespace:
     """DB 迁移用单步数据脚本注册表。"""
 
     @staticmethod
-    def register(action_id: str, *, description: str = ""):
+    def register(
+        action_id: str, *, description: str = ""
+    ) -> Callable[[MigrationScriptFn], MigrationScriptFn]:
         from core.infra.updater.core.db.registry import DataScriptRegistry
 
         return DataScriptRegistry.register(action_id, description=description)
@@ -64,7 +66,9 @@ class PostUpgradeNamespace:
     """升级收尾动作注册表与执行器。"""
 
     @staticmethod
-    def register(action_id: str, *, description: str = ""):
+    def register(
+        action_id: str, *, description: str = ""
+    ) -> Callable[[PostUpgradeFn], PostUpgradeFn]:
         from core.infra.updater.core.post_upgrade.registry import PostUpgradeRegistry
 
         return PostUpgradeRegistry.register(action_id, description=description)
@@ -102,12 +106,76 @@ class RuntimeNamespace:
         return sync_orchestrator(dest)
 
 
+class UxNamespace:
+    """产品 UX：探测 / 状态 / session / 触发（编排仍走 userspace 子进程）。"""
+
+    @staticmethod
+    def probe() -> Dict[str, Any]:
+        from core.infra.updater.core.upgrade_ux import probe_update
+
+        return probe_update()
+
+    @staticmethod
+    def status() -> Dict[str, Any]:
+        from core.infra.updater.core.upgrade_ux import get_status
+
+        return get_status()
+
+    @staticmethod
+    def save_session(
+        *,
+        route: str = "",
+        strategy_key: str = "",
+        target_version: str = "",
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        from core.infra.updater.core.upgrade_ux import save_session
+
+        return save_session(
+            route=route,
+            strategy_key=strategy_key,
+            target_version=target_version,
+            extra=extra,
+        )
+
+    @staticmethod
+    def load_session() -> Optional[Dict[str, Any]]:
+        from core.infra.updater.core.upgrade_ux import load_session
+
+        return load_session()
+
+    @staticmethod
+    def clear_session() -> None:
+        from core.infra.updater.core.upgrade_ux import clear_session
+
+        clear_session()
+
+    @staticmethod
+    def consume_completion() -> Optional[Dict[str, Any]]:
+        from core.infra.updater.core.upgrade_ux import consume_completion
+
+        return consume_completion()
+
+    @staticmethod
+    def start(*, session: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        from core.infra.updater.core.upgrade_ux import start_upgrade
+
+        return start_upgrade(session=session)
+
+    @staticmethod
+    def preferred_ui_entry_path(*, fallback: str = "/strategy-design") -> str:
+        from core.infra.updater.core.upgrade_ux import preferred_ui_entry_path
+
+        return preferred_ui_entry_path(fallback=fallback)
+
+
 class Updater:
-    """升级门面：扩展点 + 将编排源码同步到 userspace。"""
+    """升级门面：扩展点 + userspace 同步 + UX 支撑。"""
 
     data_scripts = DataScriptsNamespace()
     post_upgrade = PostUpgradeNamespace()
     runtime = RuntimeNamespace
+    ux = UxNamespace
     types = TypesNamespace
 
 

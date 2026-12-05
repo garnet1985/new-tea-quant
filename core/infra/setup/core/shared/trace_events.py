@@ -129,7 +129,10 @@ def install_timing_fields(
 
 
 class SetupTrace:
-    """Setup / runtime Trace helpers（静态 API，勿实例化）。"""
+    """Setup / runtime Trace helpers（静态 API，勿实例化）。
+
+    发送端注册由入口 / ``ntq_external`` 导入完成；本模块不 import 官网层。
+    """
 
     @staticmethod
     def ensure_install_id() -> None:

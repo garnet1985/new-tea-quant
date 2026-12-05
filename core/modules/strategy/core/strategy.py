@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type, Union, TextIO
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Type, Union, TextIO
 
 from .enums import SimulateKind
 from .services.discovery import DiscoveryService
@@ -669,6 +669,10 @@ class Strategy:
                 hooks_name = str(getattr(hooks_class, "__name__", "") or "")
             except Exception:
                 hooks_name = ""
+        from core.infra.locale import (
+            resolve_localized,
+        )
+
         return {
             "relative_path": info.unique_relative_path,
             "unique_relative_path": info.unique_relative_path,
@@ -676,7 +680,7 @@ class Strategy:
             "is_enabled": bool(getattr(info, "is_enabled", False)),
             "display_name": info.display_name,
             "folder": str(folder),
-            "settings": info.settings,
+            "settings": resolve_localized(info.settings),
             "hooks_class_name": hooks_name,
         }
 
@@ -738,13 +742,16 @@ class Strategy:
 
     @staticmethod
     def get_strategy_info(
-        strategy_name: str,
+        key_or_id: str,
         *,
         strategies_root: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
-        """返回策略元数据（认 key / 相对路径）；不存在时返回 None。"""
+        """返回策略元数据（认 key / 相对路径）；不存在时返回 None。
+
+        与 ``find(..., enabled_only=False)`` 相同；身份参数统一为 ``key_or_id``。
+        """
         _ = strategies_root
-        return Strategy.find(strategy_name, enabled_only=False)
+        return Strategy.find(key_or_id, enabled_only=False)
 
     @staticmethod
     def resolve(key_or_id: str) -> str:
@@ -1210,6 +1217,25 @@ class Strategy:
         )
 
     @staticmethod
+    def set_enabled(key_or_id: str, enabled: bool) -> Dict[str, Any]:
+        """改写 ``settings.py`` 的 ``is_enabled``（经 ModuleManager typed 写路径）。"""
+        name = str(key_or_id or "").strip()
+        if not name:
+            raise ValueError("strategy key 不能为空")
+        from core.infra.module_manager import ModuleManager
+        from core.modules.strategy.manager_bridge import KIND, wire_module_manager
+
+        wire_module_manager()
+        # 解析成稳定 meta.key
+        info = Strategy.find(name, enabled_only=False)
+        key = str((info or {}).get("key") or name).strip()
+        ModuleManager.set_enabled(ModuleManager.typed_name(KIND, key), bool(enabled))
+        updated = Strategy.find(key, enabled_only=False)
+        if updated is None:
+            raise ValueError(f"写入后无法加载策略: {key}")
+        return updated
+
+    @staticmethod
     def validate_artifact(*, key: str) -> Dict[str, Any]:
         """校验策略 settings / hooks；不启动回测。"""
         from .services.artifact_ops import StrategyArtifactOps
@@ -1231,17 +1257,31 @@ class Strategy:
         return StrategyArtifactOps.validate_rolling(key=key)
 
     @staticmethod
+    def probe_rolling_readiness(key_or_id: str) -> Dict[str, Any]:
+        """滚动对照按钮就绪态（能否开跑、是否已有报告）。"""
+        from .engines.rolling.readiness import probe
+
+        return probe(key_or_id)
+
+    @staticmethod
+    def rolling_report_path(key_or_id: str):
+        """当前主 version 的滚动报告路径；未完成主回测时抛 ``FileNotFoundError``。"""
+        from pathlib import Path
+
+        from .engines.rolling.readiness import report_path_for
+
+        return Path(report_path_for(key_or_id))
+
+    @staticmethod
     def read_rolling_report(*, key: str) -> Dict[str, Any]:
         """读当前主 version 的 ``rolling/report.json`` 摘要。"""
         import json
-
-        from .engines.rolling.readiness import report_path_for
 
         name = str(key or "").strip()
         if not name:
             return {"ok": False, "error": "key 不能为空"}
         try:
-            path = report_path_for(name)
+            path = Strategy.rolling_report_path(name)
             payload = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError as exc:
             return {"ok": False, "key": name, "error": str(exc)}
@@ -1256,6 +1296,13 @@ class Strategy:
             "report": payload,
             "note": "只用报告里的数字解释对照结果，不要编造未出现的指标。",
         }
+
+    @staticmethod
+    def parse_version_id(version_id: str):
+        """解析工作台 version 令牌（``v3`` / ``3`` → 正整数，否则 ``None``）。"""
+        from .helpers.version_id import WorkbenchVersionId
+
+        return WorkbenchVersionId.parse(version_id)
 
     # --- workbench snapshot 读模型（磁盘 registry；UI hydrate 仍在 BFF）---
 
@@ -1293,6 +1340,16 @@ class Strategy:
         from .services.workbench_snapshots import WorkbenchSnapshots
 
         return WorkbenchSnapshots.parse_version_id(version_id)
+
+    @staticmethod
+    def workbench_ui_flags(
+        strategy_name: str,
+        row: Dict[str, Any],
+    ) -> Dict[str, bool]:
+        """工作台 UI 标志（是否有落盘 snapshot / 其它 version / env 失效）。"""
+        from .services.workbench_snapshots import WorkbenchSnapshots
+
+        return WorkbenchSnapshots.ui_flags(strategy_name, row)
 
     @staticmethod
     def parse_version_spec(raw: object) -> tuple:
@@ -1396,6 +1453,22 @@ class Strategy:
 
         return AttributeStatus.probe(strategy_name, norm_step)
 
+    @staticmethod
+    def load_attribution_report(
+        *,
+        strategy_name: str,
+        normalized_step: str,
+        group_id: str,
+    ) -> Dict[str, Any]:
+        """读取已落盘归因战役报告（BFF 勿 deep-import persist 文件名）。"""
+        from .services.attribution_report import AttributionReport
+
+        return AttributionReport.load(
+            strategy_name=strategy_name,
+            normalized_step=normalized_step,
+            group_id=group_id,
+        )
+
     # --- 报告产物读 IO（BFF hydrate / step_report / stock_detail）---
 
     @staticmethod
@@ -1452,21 +1525,46 @@ class Strategy:
     @staticmethod
     def describe_enumerate_progress_hint() -> str:
         """CLI 枚举进度提示：探针区间占 PREP+PLAN 权重。"""
-        from core.modules.backtest_engine.core.shared.progress import (
-            RunPhase,
-            _PHASE_WEIGHTS,
-        )
+        from core.modules.backtest_engine.contracts import phase_probe_percent_range
 
-        weight_total = sum(_PHASE_WEIGHTS.values()) or 1
-        probe_from = round(100 * _PHASE_WEIGHTS[RunPhase.PREP] / weight_total)
-        probe_to = round(
-            100
-            * (_PHASE_WEIGHTS[RunPhase.PREP] + _PHASE_WEIGHTS[RunPhase.PLAN])
-            / weight_total
-        )
+        probe_from, probe_to = phase_probe_percent_range()
         return (
             f"进度: {probe_from}%→{probe_to}% 为调度探针，之后按 batch 推进；"
             "完成后输出结果摘要"
+        )
+
+    @staticmethod
+    def load_sim_series_points(
+        item: Mapping[str, Any],
+        *,
+        start_date: str = "",
+        end_date: str = "",
+        resolve_folder=None,
+    ) -> Tuple[List[Tuple[str, float]], Dict[str, Any]]:
+        """从 portfolio/price 回测产物读 (date, value) 点列（series_relation 勿 deep-import ArtifactStore）。"""
+        from .services.sim_series import load_sim_series_points
+
+        return load_sim_series_points(
+            item,
+            start_date=start_date,
+            end_date=end_date,
+            resolve_folder=resolve_folder,
+        )
+
+
+    @staticmethod
+    def build_portfolio_event_timeline(
+        version_dir,
+        *,
+        initial_capital: float = 0.0,
+    ):
+        """读资金层事件时间线 DTO（曲线 + 成交标记）；供 BFF 报告合并。"""
+        from .engines.portfolio.report_manager.event_timeline import (
+            build_portfolio_event_timeline,
+        )
+
+        return build_portfolio_event_timeline(
+            version_dir, initial_capital=float(initial_capital or 0.0)
         )
 
 

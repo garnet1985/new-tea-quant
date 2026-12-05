@@ -21,15 +21,14 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.infra.cmd_layout import CmdLayout
 from core.infra.utils import Utils
 from core.system import python_minimum
-from core.ui.ports import ALL_UI_PORTS, UI_BFF_PORT, UI_DEV_PORT
-from core.ui.process_cleanup import (
-    install_interrupt_force_exit,
-    interrupt_requested,
-    kill_process_group,
-    pids_listening_on,
-    process_cmdline,
-    windows_new_process_group_flag,
-)
+from core.infra.project_context import ProjectContext
+
+install_interrupt_force_exit = Utils.process.install_interrupt_force_exit
+interrupt_requested = Utils.process.interrupt_requested
+kill_process_group = Utils.process.kill_process_group
+pids_listening_on = Utils.process.pids_listening_on
+process_cmdline = Utils.process.process_cmdline
+windows_new_process_group_flag = Utils.process.windows_new_process_group_flag
 
 from core.infra.setup.core.shared import setup_session
 from core.infra.setup.core.shared.env import NewTeaQuantSetup
@@ -58,16 +57,17 @@ from core.infra.setup.core.shared.install_runtime import (
 )
 from core.infra.setup.core.shared.meta_loader import load_setup_step_meta
 from core.infra.setup.core.shared.trace_events import SetupTrace
+from core.infra.setup.constants import (
+    CONFLICT_POLICIES,
+    DEFAULT_DB_PORTS,
+    SETUP_DB_TYPES as DB_TYPES,
+)
 from core.infra.setup.core.steps.db_connection.db_install_config import write_database_install_config
 
 INSTALL_PY = REPO_ROOT / "install.py"
 FED_ROOT = UI_FED_ROOT
 BFF_REQUIREMENTS = UI_BFF_REQUIREMENTS
 FED_LOCKFILE = UI_FED_LOCKFILE
-
-DB_TYPES = ("duckdb", "postgresql", "mysql")
-CONFLICT_POLICIES = ("skip", "overwrite")
-DEFAULT_DB_PORTS = {"postgresql": 5432, "mysql": 3306}
 
 
 @dataclass
@@ -683,7 +683,8 @@ def _release_stale_listen_port(port: int, *, match_substrings: tuple[str, ...]) 
 
 def _force_shutdown_ui_ports() -> None:
     """退出时强制释放 UI 端口（不依赖 cmdline，避免 CRA node 孤儿）。"""
-    for port in ALL_UI_PORTS:
+    ports = ProjectContext.config.get_ui_listen_ports()
+    for port in ports:
         for attempt in range(2):
             pids = _pids_listening_on(port)
             if not pids:
@@ -698,13 +699,15 @@ def _force_shutdown_ui_ports() -> None:
                     pass
             if _wait_port_free(port, timeout_sec=8.0):
                 break
-    blocked = [p for p in ALL_UI_PORTS if _pids_listening_on(p)]
+    blocked = [p for p in ports if _pids_listening_on(p)]
     if blocked:
         print(f"{CmdLayout.icon.get('warning')} 端口仍占用: {blocked}，请执行 python devcli.py uk", flush=True)
 
 
-def release_ui_listen_ports(ports: tuple[int, ...] = ALL_UI_PORTS) -> None:
+def release_ui_listen_ports(ports: tuple[int, ...] | None = None) -> None:
     """启动前清掉指定 UI 端口上的 NTQ 监听进程。"""
+    if ports is None:
+        ports = ProjectContext.config.get_ui_listen_ports()
     markers = (
         "core.bff.app",
         "react-scripts",
@@ -761,7 +764,7 @@ def _warm_bff_api(host: str, port: int) -> None:
 def _fed_dev_env() -> dict[str, str]:
     env = os.environ.copy()
     env["BROWSER"] = "none"
-    env["PORT"] = str(UI_DEV_PORT)
+    env["PORT"] = str(ProjectContext.config.get_ui_dev_port())
     env["DANGEROUSLY_DISABLE_HOST_CHECK"] = "true"
     return env
 
@@ -813,7 +816,13 @@ def _shutdown_ui_stack_procs(
 def _ui_entry_path() -> str:
     from core.infra.setup.core.shared.license_acceptance import entry_path
 
-    return entry_path()
+    fallback = entry_path()
+    try:
+        from core.infra.updater import Updater
+
+        return Updater.ux.preferred_ui_entry_path(fallback=fallback)
+    except Exception:
+        return fallback
 
 
 def _wait_any_child(*procs: subprocess.Popen | None) -> int:
@@ -838,11 +847,13 @@ def launch_ui_stack() -> None:
     host = os.getenv("NTQ_BFF_HOST", "127.0.0.1").strip() or "127.0.0.1"
     dev = ui_dev_mode()
 
-    release_ui_listen_ports(ALL_UI_PORTS)
+    release_ui_listen_ports()
+    ui_dev_port = ProjectContext.config.get_ui_dev_port()
+    ui_bff_port = ProjectContext.config.get_ui_bff_port()
 
     bff_env = os.environ.copy()
     bff_env["NTQ_BFF_HOST"] = host
-    bff_env["NTQ_BFF_PORT"] = str(UI_BFF_PORT)
+    bff_env["NTQ_BFF_PORT"] = str(ui_bff_port)
     bff_env.pop("NTQ_UI_DEV_GATEWAY", None)
     bff_env.pop("NTQ_WEBPACK_DEV_UPSTREAM", None)
     if dev:
@@ -864,11 +875,11 @@ def launch_ui_stack() -> None:
             **popen_kw,
         )
 
-        health_url = f"http://{host}:{UI_BFF_PORT}/api/health"
+        health_url = f"http://{host}:{ui_bff_port}/api/health"
         if not _wait_http_ok(health_url, timeout_sec=90):
             raise RuntimeError(f"BFF 启动超时（{health_url}）")
 
-        _warm_bff_api(host, UI_BFF_PORT)
+        _warm_bff_api(host, ui_bff_port)
 
         if dev:
             fed_proc = subprocess.Popen(
@@ -877,20 +888,20 @@ def launch_ui_stack() -> None:
                 env=_fed_dev_env(),
                 **popen_kw,
             )
-            ui_url = f"http://localhost:{UI_DEV_PORT}{_ui_entry_path()}"
+            ui_url = f"http://localhost:{ui_dev_port}{_ui_entry_path()}"
             print(
-                f"开发模式：浏览器 http://localhost:{UI_DEV_PORT} "
-                f"（共享 BFF :{UI_BFF_PORT} 仅 /api，不挂载 fed/build）",
+                f"开发模式：浏览器 http://localhost:{ui_dev_port} "
+                f"（共享 BFF :{ui_bff_port} 仅 /api，不挂载 fed/build）",
                 flush=True,
             )
-            if not _wait_http_ok(f"http://localhost:{UI_DEV_PORT}/", timeout_sec=180):
+            if not _wait_http_ok(f"http://localhost:{ui_dev_port}/", timeout_sec=180):
                 print(f"{CmdLayout.icon.get('warning')} CRA 未就绪，请查看 npm 输出；目标: {ui_url}", flush=True)
-            elif not _wait_http_ok(f"http://{host}:{UI_BFF_PORT}/api/health", timeout_sec=15):
+            elif not _wait_http_ok(f"http://{host}:{ui_bff_port}/api/health", timeout_sec=15):
                 print(f"{CmdLayout.icon.get('warning')} BFF 在 CRA 就绪后未响应，/api 代理可能失败", flush=True)
         else:
             if not fed_build_ready():
                 raise RuntimeError("缺少 fed/build，请 npm run build 或使用 launcher.py -d")
-            ui_url = f"http://{host}:{UI_BFF_PORT}{_ui_entry_path()}"
+            ui_url = f"http://{host}:{ui_bff_port}{_ui_entry_path()}"
             print(f"生产模式：入口 {ui_url}", flush=True)
             if not _wait_http_ok(ui_url, timeout_sec=30):
                 raise RuntimeError(f"前端未就绪: {ui_url}")

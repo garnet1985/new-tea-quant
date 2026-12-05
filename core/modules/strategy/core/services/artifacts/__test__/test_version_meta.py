@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.modules.strategy.core.enums import SimulateKind
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     EFFECTIVE_SETTINGS_FILE,
     RUNTIME_ENV_FILE,
     SCOPE_FILE,
@@ -316,4 +316,25 @@ def test_require_primary_version_refuses_missing(tmp_path: Path) -> None:
         )
         == "1"
     )
+
+
+def test_write_settings_resolves_localized_text(tmp_path: Path) -> None:
+    from core.infra.locale import loc
+
+    root = tmp_path / "simulations"
+    path = VersionMetaStore.write_settings(
+        root,
+        "1",
+        {
+            "meta": {
+                "display_name": loc(
+                    zh_hans="演示",
+                    en="Demo",
+                    default="zh_hans",
+                )
+            }
+        },
+    )
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["meta"]["display_name"] == "演示"
 

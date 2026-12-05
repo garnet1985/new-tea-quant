@@ -10,16 +10,20 @@ from .APIs.platform import (
     health_api_bp,
     runtime_api_bp,
     setup_api_bp,
+    update_api_bp,
     settings_api_bp,
     ai_api_bp,
     agent_api_bp,
+    modules_api_bp,
+    locale_api_bp,
 )
 from .APIs.data import data_contract_api_bp, data_source_api_bp
 from .APIs.strategy import strategy_api_bp
 from .APIs.tag import tag_api_bp
 from .APIs.post_process import post_process_api_bp
 from .APIs.series_relation import series_relation_api_bp
-from .conf import conf
+from core.bff.conf import conf
+from core.bff.constants.http import HTTP_API_MOUNT_PREFIX
 from .static_ui import (
     fed_build_ready,
     fed_build_static_dir,
@@ -50,24 +54,27 @@ def create_app():
         max_age=int(conf["CORS_MAX_AGE"]),
     )
 
-    app.register_blueprint(health_api_bp, url_prefix="/api")
-    app.register_blueprint(setup_api_bp, url_prefix="/api")
-    app.register_blueprint(strategy_api_bp, url_prefix="/api")
-    app.register_blueprint(settings_api_bp, url_prefix="/api")
-    app.register_blueprint(runtime_api_bp, url_prefix="/api")
-    app.register_blueprint(ai_api_bp, url_prefix="/api")
-    app.register_blueprint(agent_api_bp, url_prefix="/api")
-    app.register_blueprint(data_contract_api_bp, url_prefix="/api")
-    app.register_blueprint(data_source_api_bp, url_prefix="/api")
-    app.register_blueprint(tag_api_bp, url_prefix="/api")
-    app.register_blueprint(post_process_api_bp, url_prefix="/api")
-    app.register_blueprint(series_relation_api_bp, url_prefix="/api")
+    app.register_blueprint(health_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(setup_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(update_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(strategy_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(settings_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(runtime_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(ai_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(agent_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(modules_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(locale_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(data_contract_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(data_source_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(tag_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(post_process_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(series_relation_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
 
     try:
         from .APIs.platform.runtime.job_handlers import register_job_pipeline_handlers
 
         register_job_pipeline_handlers()
-    except Exception:  # noqa: BLE001
+    except Exception:
         import logging
 
         logging.getLogger(__name__).exception("register_job_pipeline_handlers failed")
@@ -84,14 +91,32 @@ def create_app():
                 "endpoints": {"health": "/api/health"},
             }
 
+    for _wire_label, _wire_mod in (
+        ("app.wirePostProcessManager", "core.modules.post_process.manager_bridge"),
+        ("app.wireStrategyManager", "core.modules.strategy.manager_bridge"),
+        ("app.wireTagManager", "core.modules.tag.manager_bridge"),
+    ):
+        try:
+            import importlib
+
+            importlib.import_module(_wire_mod).wire_module_manager()
+        except Exception as exc:
+            from core.bff.shared.client_log import log_degraded
+
+            log_degraded(_wire_label, exc)
+
+    # 按拓扑装配启用的 custom（含 ntq_external.activate → trace 登记）
+    _activate_custom_modules()
+    # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：后台 drain
+    _start_trace_drain()
     return app
 
 
 def _shutdown_worker_children() -> None:
     try:
-        from core.ui.process_cleanup import terminate_multiprocessing_children
+        from core.infra.utils import Utils
 
-        terminate_multiprocessing_children()
+        Utils.process.terminate_multiprocessing_children()
     except Exception as exc:
         from core.bff.shared.client_log import log_degraded
 
@@ -100,6 +125,18 @@ def _shutdown_worker_children() -> None:
 
 def _register_shutdown_hooks() -> None:
     atexit.register(_shutdown_worker_children)
+
+
+def _activate_custom_modules() -> None:
+    """启动前装配 custom；单模块失败不阻断应用。"""
+    try:
+        from core.infra.module_manager import ModuleManager
+
+        ModuleManager.activate_custom()
+    except Exception as exc:
+        from core.bff.shared.client_log import log_degraded
+
+        log_degraded("app.activateCustom", exc)
 
 
 def _start_trace_drain() -> None:
@@ -118,12 +155,11 @@ if __name__ == "__main__":
     import multiprocessing as mp
 
     mp.freeze_support()
-    from core.ui.process_cleanup import install_interrupt_force_exit
+    from core.infra.utils import Utils
 
-    install_interrupt_force_exit()
+    Utils.process.install_interrupt_force_exit()
     _register_shutdown_hooks()
     app = create_app()
-    _start_trace_drain()
     app.run(
         host=str(conf["HOST"]),
         port=int(conf["PORT"]),

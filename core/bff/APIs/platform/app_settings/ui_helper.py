@@ -9,9 +9,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from core.bff.APIs.platform.locale_text import t
+from core.bff.shared.file_ops import atomic_write_text
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
-from core.bff.shared.file_ops import atomic_write_text
 
 logger = logging.getLogger(__name__)
 
@@ -98,20 +99,20 @@ def save_ui_helper(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], O
     """关闭一份 help。未知 ``helpId`` 原样写入；不对照 FED 目录。"""
     raw_id = payload.get("helpId") if payload.get("helpId") not in (None, "") else payload.get("help_id")
     if raw_id is None or str(raw_id).strip() == "":
-        return None, "缺少 helpId"
+        return None, t("bff.settings.ui_helper.help_id_required")
     help_id = _parse_help_id(raw_id)
     if help_id is None:
-        return None, "helpId 须为字母、数字、下划线或连字符"
+        return None, t("bff.settings.ui_helper.help_id_invalid")
     if "version" not in payload or payload.get("version") is None:
-        return None, "缺少 version"
+        return None, t("bff.settings.ui_helper.version_required")
     version = _parse_version(payload.get("version"))
     if version is None:
-        return None, "version 须为正整数"
+        return None, t("bff.settings.ui_helper.version_positive")
     if "source" not in payload or payload.get("source") in (None, ""):
-        return None, "缺少 source"
+        return None, t("bff.settings.ui_helper.source_required")
     source = _parse_source(payload.get("source"))
     if source is None:
-        return None, "source 须为 ack 或 skip"
+        return None, t("bff.settings.ui_helper.source_invalid")
 
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     ledger = get_ui_helper()

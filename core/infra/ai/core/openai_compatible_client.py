@@ -7,40 +7,13 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.infra.ai.conf import defaults as ai_conf_defaults
+from core.infra.ai.constants import USER_AGENT
 from core.infra.ai.contracts import AiError
-from core.infra.utils.core.net.ssl_context import urlopen_https
-
-_DEFAULT_TIMEOUT_SECONDS = 25.0
-_DEFAULT_MAX_TOKENS = 2048
-_USER_AGENT = "NTQ-ai/0.1.0"
-
+from core.infra.utils import Utils
 
 class OpenAICompatibleClient:
     """按 OpenAI Chat Completions 协议发一次非流式补全。"""
-
-    def complete(
-        self,
-        *,
-        base_url: str,
-        api_key: str,
-        model: str,
-        messages: List[Dict[str, str]],
-        timeout_seconds: float = _DEFAULT_TIMEOUT_SECONDS,
-        max_tokens: int = _DEFAULT_MAX_TOKENS,
-        temperature: float = 0.7,
-        extra_body: Optional[Dict[str, Any]] = None,
-    ) -> str:
-        text, _meta = self.complete_with_meta(
-            base_url=base_url,
-            api_key=api_key,
-            model=model,
-            messages=messages,
-            timeout_seconds=timeout_seconds,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            extra_body=extra_body,
-        )
-        return text
 
     def complete_with_meta(
         self,
@@ -49,11 +22,18 @@ class OpenAICompatibleClient:
         api_key: str,
         model: str,
         messages: List[Dict[str, str]],
-        timeout_seconds: float = _DEFAULT_TIMEOUT_SECONDS,
-        max_tokens: int = _DEFAULT_MAX_TOKENS,
-        temperature: float = 0.7,
+        timeout_seconds: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
         extra_body: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, Dict[str, Any]]:
+        conf = ai_conf_defaults()
+        if timeout_seconds is None:
+            timeout_seconds = float(conf["timeout_seconds"])
+        if max_tokens is None:
+            max_tokens = int(conf["max_tokens"])
+        if temperature is None:
+            temperature = float(conf["temperature"])
         url = _completions_url(base_url)
         payload: Dict[str, Any] = {
             "model": model,
@@ -71,7 +51,7 @@ class OpenAICompatibleClient:
             url,
             data=body,
             headers={
-                "User-Agent": _USER_AGENT,
+                "User-Agent": USER_AGENT,
                 "Content-Type": "application/json; charset=utf-8",
                 "Accept": "application/json",
                 "Authorization": f"Bearer {api_key}",
@@ -79,7 +59,7 @@ class OpenAICompatibleClient:
             method="POST",
         )
         try:
-            with urlopen_https(request, timeout=float(timeout_seconds)) as resp:
+            with Utils.net.urlopen_https(request, timeout=float(timeout_seconds)) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as exc:
             raise AiError(_message_from_http_error(exc)) from None

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.strategy.core.enums import SimulateKind
-from core.modules.strategy.core.services.artifacts.consts import (
+from core.modules.strategy.constants.artifacts import (
     EFFECTIVE_SETTINGS_FILE,
     RUNTIME_ENV_FILE,
     SCOPE_FILE,
@@ -56,9 +56,15 @@ def read_json(path: Path) -> Dict[str, Any]:
 
 
 def write_json(path: Path, payload: Dict[str, Any]) -> None:
+    from core.infra.locale import resolve_localized
+
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False),
+        json.dumps(
+            resolve_localized(payload),
+            indent=2,
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
 

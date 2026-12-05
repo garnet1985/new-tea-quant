@@ -18,8 +18,13 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from core.infra.db.core.db_manager import DatabaseManager
-from core.infra.db.core.migration.execution_plan import MigrationPlanError, ordered_plan
+from core.infra.db.core.migration.execution_plan import (
+    ExecutionPlan,
+    MigrationPlanError,
+    ordered_plan,
+)
 from core.infra.db.core.migration.runner import MigrationRunResult, MigrationRunner
+from core.infra.db.core.migration.schema_diff import SchemaDiffResult
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +57,7 @@ class MigrationManager:
         *,
         database_type: str = "postgresql",
         db: Optional[DatabaseManager] = None,
-    ):
+    ) -> tuple[SchemaDiffResult, ExecutionPlan]:
         return MigrationRunner.build_migration_plan(
             old_schemas, new_schemas, database_type=database_type, db=db
         )

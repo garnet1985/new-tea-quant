@@ -6,7 +6,6 @@ import os
 from typing import Any, Dict, List, Optional, Type
 
 from core.infra.project_context import ProjectContext
-from core.modules.data_source.core.base_class.base_provider import BaseProvider
 
 
 def probe_provider_auth_configured(provider_class: Type[Any]) -> bool:

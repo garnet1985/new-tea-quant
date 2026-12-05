@@ -147,6 +147,31 @@ def test_run_indicators_and_tables(
     assert "tables" in json.loads(capsys.readouterr().out)
 
 
+def test_run_market_rules(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(
+        list_catalog,
+        "_load_market_rules",
+        lambda: [
+            {
+                "market_id": "china_a_stock",
+                "name": "中国A股市场",
+                "source": "core",
+                "mounted": False,
+            }
+        ],
+    )
+    list_catalog._STATIC_LOADERS.clear()
+    assert list_catalog.run("market_rules") == 0
+    out = capsys.readouterr().out
+    assert "[market_rules]" in out
+    assert "china_a_stock" in out
+
+    list_catalog._STATIC_LOADERS.clear()
+    assert list_catalog.run("markets", as_json=True) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["market_rules"][0]["market_id"] == "china_a_stock"
+
+
 def test_run_strategies(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(
         list_catalog,

@@ -17,7 +17,7 @@ _CMD = Path(__file__).resolve().parent
 if str(_CMD) not in sys.path:
     sys.path.insert(0, str(_CMD))
 
-from common import (  # noqa: E402
+from common import (
     active_perf_entry,
     be_module_version,
     case_report_template_path,
@@ -33,10 +33,10 @@ from common import (  # noqa: E402
     universe_ids_from_meta,
     utc_now_iso,
 )
-from config import DEFAULT_STOCK_COUNT  # noqa: E402
-from progress import step  # noqa: E402
-from scaling import write_overall_report  # noqa: E402
-from workload import (  # noqa: E402
+from config import DEFAULT_STOCK_COUNT
+from progress import step
+from scaling import write_overall_report
+from workload import (
     install_perf_worker_db_overlay,
     install_perf_worker_server_overlay,
 )
@@ -837,12 +837,12 @@ def _write_report(case: Dict[str, Any], *, db_entry: dict) -> Path:
 
 
 def _install_perf_timeline_bounds(start: str, end: str):
-    from core.modules.backtest_engine.core.timeline.timeline import Timeline
+    from core.modules.backtest_engine.contracts import Timeline
 
     bound = (str(start), str(end))
 
     @classmethod  # type: ignore[misc]
-    def _perf_system_bounds(cls, *, market: str = "SSE"):
+    def _perf_system_bounds(cls, *, market: str = ""):
         _ = market
         return bound
 

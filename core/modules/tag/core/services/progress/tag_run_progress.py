@@ -4,9 +4,19 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from core.infra.locale import Locale
 from core.infra.progress import Progress
+from core.modules.tag.constants.progress import (
+    PROGRESS_CHANNEL,
+    TERMINAL_PROGRESS_STATUSES,
+)
 
-_CHANNEL = "tag-run"
+
+def _t(key: str, **vars: Any) -> str:
+    text = Locale.t(key)
+    for name, value in vars.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
 
 
 class TagRunProgress:
@@ -28,7 +38,7 @@ class TagRunProgress:
             {
                 "phase": "queued",
                 "status": "queued",
-                "label": "准备中…",
+                "label": _t("tag.progress.preparing"),
             }
         )
         self._publish(0, 0)
@@ -40,21 +50,33 @@ class TagRunProgress:
             "job_id": self.job_id,
         }
         base.update(payload)
-        Progress.channel.write(_CHANNEL, self._file_key(), base)
+        Progress.channel.write(PROGRESS_CHANNEL, self._file_key(), base)
 
-    def mark_running(self, *, label: str = "加载场景…") -> None:
+    def mark_running(self, *, label: Optional[str] = None) -> None:
+        text = (
+            str(label).strip()
+            if label is not None and str(label).strip()
+            else _t("tag.progress.loading_scene")
+        )
         self.write(
             {
                 "phase": "running",
                 "status": "running",
-                "label": label,
+                "label": text,
             }
         )
 
     def tick_from_pipeline(self, snapshot: Dict[str, Any]) -> None:
         finished = int(snapshot.get("finished") or snapshot.get("index") or 0)
         total = int(snapshot.get("total_jobs") or snapshot.get("total") or 0)
-        label = f"执行计算 {finished}/{total}" if total else "执行计算…"
+        if total:
+            label = _t(
+                "tag.progress.computing_count",
+                finished=finished,
+                total=total,
+            )
+        else:
+            label = _t("tag.progress.computing")
         self.write(
             {
                 "phase": "running",
@@ -70,7 +92,7 @@ class TagRunProgress:
             {
                 "phase": "completed",
                 "status": "completed",
-                "label": "完成",
+                "label": _t("tag.progress.done"),
                 "is_success": True,
             }
         )
@@ -81,10 +103,10 @@ class TagRunProgress:
         existing = Progress.read(root)
         if (
             existing is None
-            or str(existing.get("status") or "") in _TERMINAL
+            or str(existing.get("status") or "") in TERMINAL_PROGRESS_STATUSES
             or str(existing.get("job") or "") != "tag"
         ):
-            Progress.start(root, job="tag", label="标签计算")
+            Progress.start(root, job="tag", label=_t("tag.progress.job"))
         return root
 
     def _publish(self, done: int, total: int, *, detail: str = "") -> None:
@@ -149,7 +171,7 @@ class TagRunProgress:
         if not key or not jid:
             return None
 
-        disk = Progress.channel.read(_CHANNEL, f"{key}__{jid}")
+        disk = Progress.channel.read(PROGRESS_CHANNEL, f"{key}__{jid}")
         if not isinstance(disk, dict) or not disk:
             return None
         if str(disk.get("tag_key") or "").strip() != key:
@@ -203,13 +225,9 @@ class TagRunProgress:
 
 __all__ = ["TagRunProgress"]
 
-_TERMINAL = frozenset({"completed", "failed", "cancelled"})
-
 
 def _root_id(tag_key: str, job_id: str) -> str:
-    raw = f"tag-{tag_key}-{job_id}"
-    safe = raw.replace("/", "-").replace("\\", "-").replace("\x00", "").strip()
-    return safe or "tag"
+    return Progress.tree.safe_id(f"tag-{tag_key}-{job_id}") or "tag"
 
 
 def _shared_percent(tag_key: str, job_id: str) -> Optional[float]:

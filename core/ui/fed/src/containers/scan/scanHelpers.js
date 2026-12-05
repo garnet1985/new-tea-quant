@@ -39,6 +39,24 @@ export function formatStrategyVersionLabel(ver) {
   return `v${Math.trunc(n)}`;
 }
 
+function applyT(t, key, fallback, vars) {
+  if (typeof t === 'function') return t(key, fallback, vars);
+  return fallback;
+}
+
 /** 机会数量旁 warning 图标 hover 文案。 */
-export const SCAN_VERSION_STALE_TIP = '当前结果基于的策略版本不是最新版本，建议您重新扫描';
-export const SCAN_SETTINGS_STALE_TIP = '策略设置或环境已变更，当前结果可能过时，建议您重新扫描';
+export function scanVersionStaleTip(t) {
+  return applyT(
+    t,
+    'ui.scan.stale.version',
+    '当前结果基于的策略版本不是最新版本，建议您重新扫描',
+  );
+}
+
+export function scanSettingsStaleTip(t) {
+  return applyT(
+    t,
+    'ui.scan.stale.settings',
+    '策略设置或环境已变更，当前结果可能过时，建议您重新扫描',
+  );
+}

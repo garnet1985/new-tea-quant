@@ -17,9 +17,13 @@ import {
   fetchSeriesRelationList,
   getSeriesRelationPath,
 } from 'api/seriesRelationApi';
+import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './seriesRelationPage.scss';
 
+const LOCALE_PREFIX = 'ui.series_relation.';
+
 function SeriesRelationListPage() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,13 +50,13 @@ function SeriesRelationListPage() {
       })
       .catch((err) => {
         setRows([]);
-        setLoadError(err?.message || '加载走势关联列表失败');
+        setLoadError(err?.message || t('ui.series_relation.list.load_failed', '加载走势关联列表失败'));
       })
       .finally(() => {
         setLoading(false);
         setPageReady(true);
       });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -80,7 +84,10 @@ function SeriesRelationListPage() {
   const confirmNew = () => {
     const key = String(newKey || '').trim();
     if (!key) {
-      showToast({ status: 'error', content: '请填写场景标识' });
+      showToast({
+        status: 'error',
+        content: t('ui.series_relation.list.toast_key_required', '请填写场景标识'),
+      });
       return;
     }
     setNewOpen(false);
@@ -93,7 +100,7 @@ function SeriesRelationListPage() {
   const columns = useMemo(() => ([
     {
       field: 'display_name',
-      headerName: '名称',
+      headerName: t('ui.series_relation.list.col_name', '名称'),
       minWidth: 200,
       flex: 0.5,
       renderCell: (params) => (
@@ -116,14 +123,18 @@ function SeriesRelationListPage() {
     },
     {
       field: 'has_results',
-      headerName: '结果',
+      headerName: t('ui.series_relation.list.col_results', '结果'),
       width: 110,
       renderCell: (params) => (
         // 约定：有结果 solid；尚未计算 outline
         params.value ? (
-          <Tag status="success" variant="solid">有结果</Tag>
+          <Tag status="success" variant="solid">
+            {t('ui.series_relation.list.tag_has_results', '有结果')}
+          </Tag>
         ) : (
-          <Tag status="neutral" variant="outline">尚未计算</Tag>
+          <Tag status="neutral" variant="outline">
+            {t('ui.series_relation.list.tag_no_results', '尚未计算')}
+          </Tag>
         )
       ),
     },
@@ -143,21 +154,30 @@ function SeriesRelationListPage() {
           to={getSeriesRelationPath(params.row.key)}
           className="ntq-srel-list-enter"
         >
-          进入
+          {t('ui.series_relation.list.enter', '进入')}
         </Button>
       ),
     },
-  ]), []);
+  ]), [t]);
 
   return (
     <PageLayout
       className="ntq-srel-list-page"
-      breadcrumbsItems={[{ label: '高级功能', to: '/advanced/tags' }]}
-      breadcrumbsCurrent="走势关联"
-      bannerTitle="走势关联"
-      bannerDescription="对比多条时间序列，观察它们是同涨同跌、谁先谁后，以及相关程度。"
+      localePrefix={LOCALE_PREFIX}
+      breadcrumbsItems={[
+        {
+          label: t('ui.series_relation.list.breadcrumb_advanced', '高级功能'),
+          to: '/advanced/tags',
+        },
+      ]}
+      breadcrumbsCurrent={t('ui.series_relation.list.breadcrumb_current', '走势关联')}
+      bannerTitle={t('ui.series_relation.list.banner_title', '走势关联')}
+      bannerDescription={t(
+        'ui.series_relation.list.banner_description',
+        '对比多条时间序列，观察它们是同涨同跌、谁先谁后，以及相关程度。',
+      )}
       loading={!pageReady}
-      loadingMessage="正在加载走势关联…"
+      loadingMessage={t('ui.series_relation.list.loading', '正在加载走势关联…')}
     >
       <Section className="ntq-srel-list-page__stack" gap="md">
         {loadError ? <Message status="error">{loadError}</Message> : null}
@@ -168,8 +188,8 @@ function SeriesRelationListPage() {
               <SearchField
                 fluid
                 surface="glass"
-                placeholder="搜索名称或 Key"
-                label="搜索走势关联"
+                placeholder={t('ui.series_relation.list.search_ph', '搜索名称或 Key')}
+                label={t('ui.series_relation.list.search_label', '搜索走势关联')}
                 value={nameQuery}
                 onChange={(e) => setNameQuery(e.target.value)}
               />
@@ -183,7 +203,7 @@ function SeriesRelationListPage() {
                     onClick={load}
                     disabled={loading}
                   >
-                    刷新
+                    {t('ui.series_relation.list.refresh', '刷新')}
                   </Button>
                 </span>
                 <span data-ntq-help="series-relation-list-create">
@@ -196,7 +216,7 @@ function SeriesRelationListPage() {
                       setNewOpen(true);
                     }}
                   >
-                    新建
+                    {t('ui.series_relation.list.create', '新建')}
                   </Button>
                 </span>
               </>
@@ -222,27 +242,31 @@ function SeriesRelationListPage() {
       <Dialog
         open={newOpen}
         onClose={() => setNewOpen(false)}
-        title="新建走势关联场景"
+        title={t('ui.series_relation.list.dialog_title', '新建走势关联场景')}
         size="sm"
         actions={(
           <>
-            <Button variant="ghost" onClick={() => setNewOpen(false)}>取消</Button>
-            <Button variant="primary" onClick={confirmNew}>创建</Button>
+            <Button variant="ghost" onClick={() => setNewOpen(false)}>
+              {t('ui.series_relation.list.cancel', '取消')}
+            </Button>
+            <Button variant="primary" onClick={confirmNew}>
+              {t('ui.series_relation.list.confirm', '创建')}
+            </Button>
           </>
         )}
       >
         <Section gap="md">
           <TextField
-            label="场景标识"
+            label={t('ui.series_relation.list.field_key', '场景标识')}
             value={newKey}
             onChange={(e) => setNewKey(e.target.value)}
-            placeholder="如 banks_vs_macro"
+            placeholder={t('ui.series_relation.list.field_key_ph', '如 banks_vs_macro')}
             maxWidth={false}
             surface="glass"
             autoFocus
           />
           <TextField
-            label="显示名（可选）"
+            label={t('ui.series_relation.list.field_display_name', '显示名（可选）')}
             value={newDisplayName}
             onChange={(e) => setNewDisplayName(e.target.value)}
             maxWidth={false}

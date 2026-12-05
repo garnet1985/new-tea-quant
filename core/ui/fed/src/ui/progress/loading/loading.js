@@ -4,7 +4,8 @@ import LoadingBars from 'ui/progress/loadingBars';
 import './style.scss';
 
 /**
- * 加载态组合：page / inline / inlineRow。
+ * 加载态：整页 ``page``、局部 ``inline``（``inlineRow`` = 局部横排）。
+ * 页面级请走 PageLayout.loading / LocaleBootstrap，勿叠多层 page。
  */
 function Loading({
   variant = 'inline',

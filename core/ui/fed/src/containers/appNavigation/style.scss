@@ -28,3 +28,11 @@
   box-sizing: border-box;
   overflow: visible;
 }
+
+.ntq-app-header__end {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ntq-space-lg);
+  margin-left: auto;
+  min-width: 0;
+}

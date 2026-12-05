@@ -28,12 +28,27 @@ def fetch_real_world_latest_completed_trading_date() -> Optional[Tuple[str, str]
     return None
 
 
+def _regular_session_closed() -> bool:
+    """今日常规竞价是否已收盘；未挂载市场时按 A 股 15:00 兜底。"""
+    try:
+        from core.modules.market_rules import MarketRules
+
+        return bool(MarketRules.current().is_regular_session_closed())
+    except Exception:
+        from core.modules.market_rules.core.session_bars import is_regular_session_closed
+
+        return bool(is_regular_session_closed(None))
+
+
 def _try_fetch(provider_name: str, fetch_func) -> Optional[str]:
-    today = Utils.date.today()
     try:
         latest_date = fetch_func()
-        if latest_date and latest_date != today:
-            logger.info(i('success') + " 从%sAPI获取最新交易日: %s", provider_name, latest_date)
+        if latest_date:
+            logger.info(
+                i("success") + " 从%sAPI获取最新交易日: %s",
+                provider_name,
+                latest_date,
+            )
             return latest_date
     except Exception as e:
         logger.warning(i('warning') + "  %sAPI失败: %s", provider_name, e)
@@ -77,8 +92,14 @@ def _dates_from_frame(frame) -> list:
 
 
 def _latest_completed(dates: Sequence[str]) -> str:
+    """取日线序列中最新「已完成」交易日。
+
+    仅在「最后一根就是今天」且常规竞价尚未收盘时，才回退到前一交易日；
+    收盘后（及周末）可将今天计为已完成，避免周五收盘后仍停在周四、
+    周六严格扫描误判数据未就绪。
+    """
     today = Utils.date.today()
     last = dates[-1]
-    if last == today and len(dates) >= 2:
+    if last == today and len(dates) >= 2 and not _regular_session_closed():
         return dates[-2]
     return last

@@ -1,0 +1,15 @@
+{
+  "market_rules.label.australia_stock": "澳大利亚股市",
+  "market_rules.label.china_a_stock": "中国 A 股",
+  "market_rules.label.commodity_future": "商品期货(未实现)",
+  "market_rules.label.crypto": "加密货币(未实现)",
+  "market_rules.label.forex": "外汇(未实现)",
+  "market_rules.label.germany_stock": "德国股市",
+  "market_rules.label.hong_kong": "港股(未实现)",
+  "market_rules.label.japan_stock": "日本股市",
+  "market_rules.label.korea_stock": "韩国股市",
+  "market_rules.label.uk_stock": "英国股市",
+  "market_rules.label.us_stock": "美股(未实现)",
+  "modules.market_rules.module_description": "市场交易规则：JSON 配置 + 进程挂载；涨跌停/手数/卖出限制/费用元数据等，供 strategy 询问。",
+  "modules.market_rules.module_title": "按市场挂载交易规则"
+}

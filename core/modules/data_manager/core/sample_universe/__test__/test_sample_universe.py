@@ -26,7 +26,7 @@ def test_slice_stock_list_by_dev_pool(monkeypatch, tmp_path: Path):
 def test_csv_path_rejects_invalid_count():
     try:
         DataManager.sample_universe.csv_path(0)
-        assert False, "expected ValueError"
+        raise AssertionError("expected ValueError")
     except ValueError:
         pass
 

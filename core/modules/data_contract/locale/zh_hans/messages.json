@@ -1,0 +1,4 @@
+{
+  "modules.data_contract.module_description": "数据契约模块：提供一套可扩展的数据声明到数据加载的契约，主要目的是为了实现回测过程中的声明式数据注入。",
+  "modules.data_contract.module_title": "统一格式的数据"
+}

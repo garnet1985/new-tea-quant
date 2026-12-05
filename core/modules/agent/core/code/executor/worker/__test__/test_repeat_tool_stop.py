@@ -36,7 +36,7 @@ def test_worker_soft_reroutes_then_hard_stops_on_same_fingerprint(
     calls = {"ask": 0, "tool": 0}
     saw = {"reroute": 0, "board": 0}
 
-    def fake_ask(messages, **_kwargs):  # noqa: ANN001
+    def fake_ask(messages, **_kwargs):
         calls["ask"] += 1
         blob = "\n".join(str(m.get("content") or "") for m in messages)
         if "本轮已试工具：" in blob:
@@ -45,7 +45,7 @@ def test_worker_soft_reroutes_then_hard_stops_on_same_fingerprint(
             saw["reroute"] += 1
         return '{"tool":"list_dir","arguments":{"path":"."}}'
 
-    def fake_use_tool(_catalog, name, arguments):  # noqa: ANN001
+    def fake_use_tool(_catalog, name, arguments):
         calls["tool"] += 1
         return {
             "ok": True,
@@ -77,7 +77,7 @@ def test_worker_soft_reroutes_then_hard_stops_on_same_fingerprint(
 def test_worker_no_progress_budget_on_empty_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = {"ask": 0}
 
-    def fake_ask(messages, **_kwargs):  # noqa: ANN001
+    def fake_ask(messages, **_kwargs):
         calls["ask"] += 1
         return '{"reply":""}'
 
@@ -101,13 +101,13 @@ def test_worker_stops_on_same_tool_name_wander(monkeypatch: pytest.MonkeyPatch) 
     calls = {"ask": 0, "tool": 0}
     paths: List[str] = []
 
-    def fake_ask(messages, **_kwargs):  # noqa: ANN001
+    def fake_ask(messages, **_kwargs):
         calls["ask"] += 1
         path = f"p{calls['ask']}"
         paths.append(path)
         return '{"tool":"list_dir","arguments":{"path":"%s"}}' % path
 
-    def fake_use_tool(_catalog, name, arguments):  # noqa: ANN001
+    def fake_use_tool(_catalog, name, arguments):
         calls["tool"] += 1
         return {"ok": True, "tool": name, "path": arguments.get("path"), "count": 0}
 

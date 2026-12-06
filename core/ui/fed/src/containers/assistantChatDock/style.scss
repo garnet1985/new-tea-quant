@@ -43,40 +43,96 @@
   -webkit-backdrop-filter: none !important;
   overflow: hidden;
   animation: ntq-assistant-panel-in 160ms ease-out;
+
+  &.is-placed {
+    right: auto;
+    max-width: none;
+    max-height: none;
+    animation: none;
+  }
 }
 
 .ntq-assistant-dock__head {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
   gap: 8px;
-  // 右侧留给 mac 风格关闭圆点，避免与「清空会话」并排
-  padding: 12px 36px 12px 12px;
+  // 右侧留给交通灯（上）+「清空会话」（下）
+  padding: 12px 72px 10px 12px;
   border-bottom: 1px solid var(--ntq-white-12);
   flex-shrink: 0;
+
+  &.is-draggable {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
 }
 
-.ntq-assistant-dock__head-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  margin-right: 4px;
+body.ntq-assistant-dock--gesturing {
+  cursor: grabbing !important;
+  user-select: none !important;
+
+  .ntq-assistant-dock__head.is-draggable {
+    cursor: grabbing;
+  }
+}
+
+.ntq-assistant-dock__resize {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+
+  &--e {
+    top: 16px;
+    right: 0;
+    bottom: 16px;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  &--s {
+    left: 16px;
+    right: 16px;
+    bottom: 0;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  &--se {
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+  }
+}
+
+@media (max-width: 767px) {
+  .ntq-assistant-dock__resize {
+    display: none;
+  }
+
+  .ntq-assistant-dock__head.is-draggable {
+    cursor: default;
+  }
 }
 
 .ntq-assistant-dock__clear {
   border: 0;
   background: transparent;
-  color: var(--ntq-text-muted, rgba(255, 255, 255, 0.55));
-  font-size: 0.75rem;
-  padding: 6px 8px;
+  color: var(--ntq-text-muted, rgba(255, 255, 255, 0.45));
+  font-size: 0.625rem;
+  line-height: 1.2;
+  padding: 2px 0 0;
+  margin: 0;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 4px;
+  white-space: nowrap;
   transition: var(--ui-transition-colors);
 
   &:hover:not(:disabled) {
     color: var(--ntq-text);
-    background: rgba(255, 255, 255, 0.06);
   }
 
   &:disabled {
@@ -85,19 +141,38 @@
   }
 }
 
-// mac 交通灯式关闭：右上角小红点，悬停显 ×
-.ntq-assistant-dock__window-close {
+// 圆点靠上，「清空会话」靠标题栏底，拉开垂直距离
+.ntq-assistant-dock__window-controls {
   position: absolute;
-  top: 12px;
+  top: 10px;
   right: 12px;
+  bottom: 8px;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ntq-assistant-dock__window-dots {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 12px;
+  flex-shrink: 0;
+}
+
+.ntq-assistant-dock__window-close,
+.ntq-assistant-dock__window-reset {
+  position: relative;
   box-sizing: border-box;
   width: 12px;
   height: 12px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #ff5f57;
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.18);
   cursor: pointer;
   appearance: none;
@@ -109,19 +184,8 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 7px;
-    height: 1px;
-    background: rgba(80, 0, 0, 0.72);
     opacity: 0;
     transition: opacity 100ms ease;
-  }
-
-  &::before {
-    transform: translate(-50%, -50%) rotate(45deg);
-  }
-
-  &::after {
-    transform: translate(-50%, -50%) rotate(-45deg);
   }
 
   &:hover {
@@ -132,9 +196,45 @@
       opacity: 1;
     }
   }
+}
+
+.ntq-assistant-dock__window-close {
+  background: #ff5f57;
+
+  &::before,
+  &::after {
+    width: 7px;
+    height: 1px;
+    background: rgba(80, 0, 0, 0.72);
+  }
+
+  &::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  &::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
 
   &:focus-visible {
     outline: 2px solid rgba(255, 95, 87, 0.55);
+    outline-offset: 2px;
+  }
+}
+
+.ntq-assistant-dock__window-reset {
+  background: #febc2e;
+
+  // 悬停显「－」：回到默认布局
+  &::before {
+    width: 7px;
+    height: 1px;
+    background: rgba(100, 60, 0, 0.75);
+    transform: translate(-50%, -50%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(254, 188, 46, 0.55);
     outline-offset: 2px;
   }
 }

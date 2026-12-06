@@ -52,7 +52,7 @@ DEC：[`DEC-05`](../../../core/modules/agent/docs/DECISIONS.md)（状态投影�
 ## 推荐迭代切片（性价比）
 
 ```text
-1) UX dock 拖动+有限缩放          ← 快、可见
+1) UX dock 拖动+有限缩放          ← 快、可见 【进行中/本切片】
 2) 边界 L2 放宽（本地+远端 policy）← 快、降拒答抱怨
 3) 报告解读 + 回复样式按用途      ← 绑在一起
 4) Context 减肥：压缩+遗忘+工作集 ← 省猫粮（状态机可随后加厚）
@@ -61,6 +61,8 @@ DEC：[`DEC-05`](../../../core/modules/agent/docs/DECISIONS.md)（状态投影�
 7) 模块矩阵 / index（分批）
 8) 识图（有余力）
 ```
+
+**进度：** Dock 拖动 + 有限缩放 + localStorage 已实现（`assistantChatDock` / `dockLayout.js`）；FAB 仍固定右上；回复样式按用途尚未做。
 
 若排期只够前 **1–4**，已覆盖：挡住做事、乱拒绝、报告难懂、猫粮上涨——与用户反馈最对齐。
 

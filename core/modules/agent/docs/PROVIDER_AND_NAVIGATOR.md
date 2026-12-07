@@ -99,6 +99,8 @@ flowchart TD
 
 粗 action：`identity` · `redline` · `advice` · `explain` · `work` · `feedback` · `confirm` · `out_of_scope`。`gap` 不由模型给出，只在 `content/specific/nav/gaps.md` 命中时由程序改写。`continues` 是续接标记，不是动作。不在 Nav 里再拆 work。
 
+**固定文案收口：** `identity`（`whoiam` intro）与 `feedback`（记官网 / 本地收下）已收。**`confirm` 暂缓**：属缺槽中间态，分类器暂勿标注；用法另定（见 backlog）。
+
 **明确不在 Nav：** 各 action 执行模版、`work` 任务分析、工具环、「足够输出？」、回复模版拼装。
 
 实现：Nav → `nav/classifier.py`、`plan.py`、`gaps.py`、`content/specific/nav/classifier.md`；门卫 → `context/memory_gate.py`（现挂 pipeline，独立于 Nav 包）。  

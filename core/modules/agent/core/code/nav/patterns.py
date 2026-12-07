@@ -98,9 +98,9 @@ STRATEGY_IDEAS_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+# 仅拦占位名「策略 A/B」「Strategy C」；勿匹配「策略 settings」等正常英文词（IGNORECASE+[A-Z] 会误伤）。
 FABRICATED_STRATEGY_RE = re.compile(
-    r"(策略\s*[A-Z]|Strategy\s*[A-Z]|策略[甲乙丙丁])",
-    re.IGNORECASE,
+    r"(?:策略\s*[A-Za-z]|Strategy\s*[A-Za-z])(?![A-Za-z0-9_])|策略[甲乙丙丁]",
 )
 # 报价 / 当日盘面事实 → explain + get_spot_quote（不再 out_of_scope）。
 SPOT_QUOTE_RE = re.compile(

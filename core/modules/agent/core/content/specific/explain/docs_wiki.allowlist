@@ -1,6 +1,7 @@
 # 相对 content/ntq_wiki/；介绍者·产品疑问白名单
 ntq_overview.md
 framework_index.md
+wiki/market_rules.md
 know_how/use_indicators.md
 know_how/use_strategy_hooks.md
 know_how/config_strategy_settings.md

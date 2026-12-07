@@ -46,7 +46,7 @@ def test_ask_injects_turn_id_from_billing(monkeypatch: pytest.MonkeyPatch) -> No
         [{"role": "user", "content": "hi"}],
         provider_id=PRODUCT_PROVIDER_ID,
         ntq_phase="act",
-        ntq_intent="guide",
+        ntq_intent="explain",
         billing=billing,
     )
     assert reply == "ok"
@@ -54,6 +54,8 @@ def test_ask_injects_turn_id_from_billing(monkeypatch: pytest.MonkeyPatch) -> No
     assert ntq.get("turn_id") == "tid-ask-1"
     assert ntq.get("phase") == "act"
     assert billing["catfood_spent"] == 0.05
+    assert billing["ask_count"] == 1
+    assert billing["ask_log"] == [{"phase": "act", "intent": "explain"}]
 
 
 def test_apply_turn_settlement_overrides_preview() -> None:

@@ -1,5 +1,10 @@
-"""回复服务：scenario 模版套用与 present 改版式。"""
+"""回复服务：present 模版套用 + 多问收尾拼装。"""
 
+from core.modules.agent.core.code.reply.finalize import (
+    PRODUCT_DISCLAIMER,
+    merge_queue_replies,
+    present_outcome,
+)
 from core.modules.agent.core.code.reply.present import (
     known_scenarios,
     load_template,
@@ -10,8 +15,11 @@ from core.modules.agent.core.code.reply.present import (
 )
 
 __all__ = [
+    "PRODUCT_DISCLAIMER",
     "known_scenarios",
     "load_template",
+    "merge_queue_replies",
+    "present_outcome",
     "record_tool_seen",
     "resolve_present_scenario",
     "run_present",

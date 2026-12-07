@@ -53,10 +53,10 @@
 3. P3  记忆 M1          ✅
 4. P9  M-cost           ✅ 收口
 
-【当前：Navigator】
-· 问题解析：一轮一个 tone；items 按用户顺序。action：identity / redline / advice / explain / work / feedback / confirm / out_of_scope
-· gap 只来自本地缺口表；continues 是续接标记。work 先不拆
-· 执行按 action 分发。work 的任务分析下一步再做
+【当前】
+· explain **已收口**；identity / feedback **已收口**；confirm **暂缓**（见 [`FIXED_ACTIONS.md`](./FIXED_ACTIONS.md)）
+· **下一主项：work**（任务分析 / 计划确认 / 工具环）
+· gap 只来自本地缺口表；continues 是续接标记
 
 【可选小补】
 · P2 续 / P5 / P6
@@ -79,3 +79,4 @@ DEC：[`DEC-05`](../../../core/modules/agent/docs/DECISIONS.md)。
 | 2026-12-07 | 记忆轨下一刀锁定为 **P9 M-cost**（管控/总结/遗忘） |
 | 2026-12-07 | **记忆轨收口**；下一话题另选 |
 | 2026-12-07 | Navigator **问题解析**落地：粗 action + 用户顺序；分管道未接 |
+| 2026-12-07 | explain 收口；identity/feedback 收口；confirm 暂缓；下一刀 work |

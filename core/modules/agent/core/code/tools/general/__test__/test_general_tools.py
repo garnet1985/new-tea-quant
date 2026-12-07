@@ -174,6 +174,15 @@ def test_search_wiki_finds_known_doc() -> None:
     assert out.get("count", 0) >= 1
 
 
+def test_search_wiki_multi_token_fees_query() -> None:
+    """模型常把多词拼成一串；不能整句零命中后瞎编旧 fees 语义。"""
+    out = search_wiki({"query": "fees 费率 settings"})
+    assert out.get("ok") is True, out
+    assert out.get("count", 0) >= 1
+    blob = " ".join(h.get("text", "") for h in out["hits"])
+    assert "fee" in blob.lower() or "费率" in blob or "fees" in blob
+
+
 def test_read_url_rejects_bad_scheme() -> None:
     out = read_url({"url": "file:///etc/passwd"})
     assert out.get("ok") is False

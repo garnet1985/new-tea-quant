@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from core.modules.agent.core.code.conf.conf import (
     SEARCH_FILES_MAX_HITS,
@@ -32,8 +32,22 @@ def search_wiki(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     if not root.is_dir():
         return {"ok": False, "error": "wiki 目录不可用"}
 
-    hits: List[Dict[str, Any]] = []
-    truncated = False
+    hits = _collect_hits(root, query)
+    truncated = len(hits) > SEARCH_FILES_MAX_HITS
+    hits = hits[:SEARCH_FILES_MAX_HITS]
+    return {
+        "ok": True,
+        "query": query,
+        "hits": hits,
+        "count": len(hits),
+        "truncated": truncated,
+        "note": "产品说明书检索。外网新闻请用 web_search。",
+    }
+
+
+def _collect_hits(root: Path, query: str) -> List[Dict[str, Any]]:
+    tokens = [t for t in query.split() if t]
+    scored: List[Tuple[int, Dict[str, Any]]] = []
     for path in sorted(root.rglob("*.md")):
         try:
             path.relative_to(root)
@@ -49,22 +63,28 @@ def search_wiki(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 text = text[end + 4 :].lstrip("\n")
         rel = path.relative_to(root).as_posix()
         for i, line in enumerate(text.splitlines(), start=1):
-            if query not in line and query.lower() not in line.lower():
+            score = _line_score(line, query, tokens)
+            if score <= 0:
                 continue
             snippet = line.strip()
             if len(snippet) > SEARCH_FILES_MAX_LINE_CHARS:
                 snippet = snippet[:SEARCH_FILES_MAX_LINE_CHARS] + "…"
-            hits.append({"path": rel, "line": i, "text": snippet})
-            if len(hits) >= SEARCH_FILES_MAX_HITS:
-                truncated = True
-                break
-        if truncated:
-            break
-    return {
-        "ok": True,
-        "query": query,
-        "hits": hits,
-        "count": len(hits),
-        "truncated": truncated,
-        "note": "产品说明书检索。外网新闻请用 web_search。",
-    }
+            scored.append(
+                (score, {"path": rel, "line": i, "text": snippet})
+            )
+    scored.sort(key=lambda row: (-row[0], row[1]["path"], row[1]["line"]))
+    return [hit for _score, hit in scored]
+
+
+def _line_score(line: str, query: str, tokens: List[str]) -> int:
+    """整句命中优先；否则按空白分词命中数（避免「fees 费率 settings」零结果）。"""
+    low = line.lower()
+    if query in line or query.lower() in low:
+        return 100 + len(tokens)
+    if len(tokens) <= 1:
+        return 0
+    score = 0
+    for token in tokens:
+        if token in line or token.lower() in low:
+            score += 1
+    return score

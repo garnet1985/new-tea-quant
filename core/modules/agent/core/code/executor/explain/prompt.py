@@ -1,4 +1,4 @@
-"""Guide system prompt loaders（文案在 ``content/specific/guider/``）。"""
+"""Guide system prompt loaders（文案在 ``content/specific/explain/``）。"""
 
 from __future__ import annotations
 
@@ -18,12 +18,20 @@ WIKI_READ_TOOLS: FrozenSet[str] = frozenset(
         "read_url",
         "search_wiki",
         "lookup_framework_index",
+        "lookup_settings_field",
+        "lookup_product_version",
+        "list_module_docs",
+        "search_module_docs",
+        "read_module_doc",
+        "search_core_code",
+        "read_core_code",
         "list_dir",
         "search_files",
         "read_file",
         "calculator",
         "preview_data_rows",
         "trading_calendar",
+        "get_spot_quote",
         "run_python_snippet",
         "read_progress",
         "list_strategy_summaries",
@@ -40,7 +48,7 @@ WIKI_READ_TOOLS: FrozenSet[str] = frozenset(
 
 
 def arch_system_prompt() -> str:
-    return load_prompt("specific/guider/arch.md").rstrip()
+    return load_prompt("specific/explain/arch.md").rstrip()
 
 
 def wiki_system_prompt(catalog: ToolCatalog, *, docs_excerpt: str = "") -> str:
@@ -53,16 +61,16 @@ def wiki_system_prompt(catalog: ToolCatalog, *, docs_excerpt: str = "") -> str:
         )
     tools = "\n".join(tools_lines) if tools_lines else "（无只读工具）"
     body = load_prompt(
-        "specific/guider/wiki.md",
+        "specific/explain/wiki.md",
         variables={
             "identity": product_identity_text(),
             "tools": tools,
         },
     ).rstrip()
-    style = load_prompt("specific/guider/answer_style.md").rstrip()
+    style = load_prompt("specific/explain/answer_style.md").rstrip()
     if style:
         body += "\n\n" + style
     excerpt = str(docs_excerpt or "").strip()
     if excerpt:
         body += "\n\n说明书摘录：\n" + excerpt
-    return append_userspace_prompt(body, "guider")
+    return append_userspace_prompt(body, "explain")

@@ -17,7 +17,7 @@ from core.modules.agent.constants import (  # noqa: F401
 # Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
 # 防死循环：同指纹 / 同工具名连击见下方；其余见 docs/backlog/agent_worker_limits/TODO.md。
 PIPELINE_MAX_STEPS = 64
-GUIDER_MAX_STEPS = 6
+EXPLAIN_MAX_STEPS = 8  # wiki → 模块文档 → core 只读，允许多 1～2 步
 # 同一 tool+arguments 连续超过该次数 → 停（含即将执行的这一次决策，不再调用工具）
 WORKER_REPEAT_TOOL_LIMIT = 3
 # 同一工具名（参数可变）连续超过该次数 → 停，挡住 list_dir 换路径空转
@@ -30,7 +30,7 @@ WORKER_TRIED_BOARD_MAX_ITEMS = 12
 # --- 补全 ---
 ASK_DEFAULT_MAX_TOKENS = 1024
 ASK_TEMPERATURE = 0.2
-GUIDER_ARCH_MAX_TOKENS = 1600
+EXPLAIN_ARCH_MAX_TOKENS = 1600
 WORKER_MAX_TOKENS = 4096
 WORKER_TIMEOUT_SECONDS = 120.0
 # 自备 deepseek 时关闭 thinking，避免占满 max_tokens
@@ -196,7 +196,7 @@ PRESENT_TIMEOUT_SECONDS = 60.0
 # --- Userspace 扩展（userspace/extensions/agent/）---
 USERSPACE_PROMPT_SNIPPET_MAX_CHARS = 2000
 USERSPACE_PROMPT_LANES: FrozenSet[str] = frozenset(
-    {"context", "worker", "guider", "present"}
+    {"context", "worker", "explain", "present"}
 )
 
 # --- 产品设置页（偏好 / 默认 Provider）---

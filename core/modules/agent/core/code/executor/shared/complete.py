@@ -78,7 +78,7 @@ def ask(
             str(ntq_intent).strip() if ntq_intent is not None else ""
         )
         if phase == "act" and not intent:
-            intent = "guide"
+            intent = "explain"
         ntq: Dict[str, Any] = {
             "phase": phase,
             "intent": intent,
@@ -96,7 +96,29 @@ def ask(
         extra_body=body or None,
     )
     accumulate_billing(billing, result.ntq if isinstance(result.ntq, dict) else None)
+    phase_log = str(ntq_phase or "").strip().lower() or "local"
+    intent_log = str(ntq_intent or "").strip() if ntq_intent is not None else ""
+    if provider_id == PRODUCT_PROVIDER_ID and phase_log == "act" and not intent_log:
+        intent_log = "explain"
+    note_ask(billing, phase=phase_log, intent=intent_log)
     return result.reply
+
+
+def note_ask(
+    billing: Optional[Dict[str, Any]],
+    *,
+    phase: str,
+    intent: str = "",
+) -> None:
+    """开发诊断：累计本轮补全次数与 phase/intent。"""
+    if billing is None:
+        return
+    billing["ask_count"] = int(billing.get("ask_count") or 0) + 1
+    log = billing.get("ask_log")
+    if not isinstance(log, list):
+        log = []
+        billing["ask_log"] = log
+    log.append({"phase": str(phase or "local"), "intent": str(intent or "")})
 
 
 def _resolve_turn_id(billing: Optional[Dict[str, Any]]) -> str:

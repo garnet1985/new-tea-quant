@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.executor.guider.prompt import (
+from core.modules.agent.core.code.executor.explain.prompt import (
     arch_system_prompt,
     wiki_system_prompt,
 )
@@ -50,14 +50,14 @@ def test_worker_and_guide_prompts_assemble() -> None:
     assert "New Tea Quant" in worker
     assert "职责·能做" in worker
     wiki = wiki_system_prompt(catalog, docs_excerpt="摘录测试")
-    assert "产品向导" in wiki
+    assert "新茶" in wiki and "找答案" in wiki
     assert "摘录测试" in wiki
     assert "New Tea Quant" in arch_system_prompt()
 
 
 def test_nudges() -> None:
     assert "机会数为 0" in load_nudge("worker", "zero_opportunity")
-    assert "策略 A/B/C" in load_nudge("guide", "fabricated_strategy")
+    assert "策略 A/B/C" in load_nudge("explain", "fabricated_strategy")
     reroute = load_nudge(
         "worker",
         "reroute_tried",

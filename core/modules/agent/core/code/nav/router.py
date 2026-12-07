@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.modules.agent.core.code.conf.conf import NAVIGATOR_MODE_ENV
-from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
+from core.modules.agent.core.code.executor.explain.patterns import is_architecture_question
 from core.modules.agent.core.code.nav import patterns as P
 from core.modules.agent.core.code.nav.classifier import classify_route, sort_pipeline
 from core.modules.agent.core.code.nav.gaps import overlay_gap

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from core.modules.agent.core.code.executor.redline.redline_reply import format_redline_reply
 from core.modules.agent.core.code.executor.redline.motives import is_redline_insist
-from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
+from core.modules.agent.core.code.executor.explain.patterns import is_architecture_question
 from core.modules.agent.core.code.nav.patterns import (
     is_investment_advice_trap,
     is_profit_guarantee,

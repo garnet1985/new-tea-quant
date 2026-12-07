@@ -14,7 +14,7 @@
 
 ## Agent
 
-**描述：** AI agent 门面（静态 API）。列出工具，执行调用单；`run` 走 Provider → Navigator → guider/worker。
+**描述：** AI agent 门面（静态 API）。列出工具，执行调用单；`run` 走 Provider → Navigator → explain/worker。
 
 ### list_tools
 
@@ -66,7 +66,7 @@ Agent.call_tool("create_strategy", {"key": "macd_cross"})
 - **类型：** `static`
 - **状态：** `experimental`
 - **引入版本：** `0.1.0`
-- **描述：** 锁定 Provider（`ntq` 或某一个自备）后，Navigator 分流再进 guider/worker；全程同一 `provider_id` 出站。`ntq` 打 Website（模型调度与猫粮在远端）；自备 key 不计 NTQ 用量。一轮模型调用上限见 `conf.PIPELINE_MAX_STEPS`。开发可设 `NTQ_AGENT_OWN_KEYS=1`；Navigator 对照臂可设 `NTQ_AGENT_NAVIGATOR_MODE=regex`
+- **描述：** 锁定 Provider（`ntq` 或某一个自备）后，Navigator 分流再进 explain/worker；全程同一 `provider_id` 出站。`ntq` 打 Website（模型调度与猫粮在远端）；自备 key 不计 NTQ 用量。一轮模型调用上限见 `conf.PIPELINE_MAX_STEPS`。开发可设 `NTQ_AGENT_OWN_KEYS=1`；Navigator 对照臂可设 `NTQ_AGENT_NAVIGATOR_MODE=regex`
 - **参数：**
 
 | 名字 | 类型 | 说明 |

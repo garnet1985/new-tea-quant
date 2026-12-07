@@ -140,7 +140,7 @@ def calculate_tag(self, ctx: TagContext) -> dict | None:
 返回 `{"value": ...}` 或 `None`。互斥特性：仅当 `ctx.data.tag_definition.name` 等于当前命中标签时返回。
 - settings.py 必须以 settings = { 开头；顶层 is_enabled: True；含 meta、data、calculation、tag_definitions。
 - 默认：`min_required_records=0`；`calculation.update_mode="incremental"`；`recompute=False`；日线场景 `execution.mode="entity_based"`；区间空字符串表示默认窗口。
-- 不要写 goal / fees / portfolio（那是策略的）。
+- 不要写 goal / portfolio（那是策略的）；也不要写 fees（费率在 market_rules，不在标签 settings）。
 
 ## 策略编写
 
@@ -158,7 +158,7 @@ def is_opportunity(self, ctx: StrategyContext, records: Records) -> bool:
 
 - settings.py 必须以 settings = { 开头，是 Python 字典，不要写 YAML；布尔写 True / False。
 - 顶层要有 is_enabled: True；meta.key 应能标识本策略（新建时等于目录名，demo 可用短 key）；不要把 is_enabled 只放进 meta。
-- 必须保留 fees、goal、portfolio、scanner 这些块，不要只写 meta 和 data。
+- 必须保留 goal、portfolio、scanner 这些块，不要只写 meta 和 data；**不要**再写 `fees`（已迁到 market_rules，写了也会被忽略）。
 - min_required_records 设为 60；simulation.execution 的 start_date / end_date 在用户没指定时用空字符串。
 - data.base 示例：{"data_key":"stock.kline.daily","indicators":{"ma":[{"length":20,"alias":"ma20"}]}}
 - 不确定可用指标名时先 `list_indicators`；配 `stock_list_filter` 前先 `list_stock_pool_dimensions`（可选 dim）。

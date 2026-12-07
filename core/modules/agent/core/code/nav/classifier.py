@@ -16,6 +16,7 @@ from core.modules.agent.core.code.conf.conf import (
 from core.modules.agent.core.code.executor.shared.complete import (
     accumulate_billing,
     complete_result,
+    note_ask,
 )
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_prompt
 from core.modules.agent.core.code.executor.shared.turn_context import get_turn_id
@@ -106,6 +107,7 @@ def classify_route(
         accumulate_billing(
             billing, result.ntq if isinstance(result.ntq, dict) else None
         )
+        note_ask(billing, phase="navigate", intent="")
         plan = parse_turn_plan(result.reply)
         if plan is not None:
             return plan

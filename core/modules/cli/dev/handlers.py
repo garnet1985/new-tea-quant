@@ -479,17 +479,7 @@ class DevHandlers:
             shown = str(reply or "").strip()
             print(shown if shown else "(空回复)")
             print()
-            meta = [
-                f"handoff={bool(handoff)}",
-                f"mode={'work' if handoff else 'ask'}",
-            ]
-            spent = billing.get("catfood_spent")
-            if spent is not None:
-                meta.append(f"catfood_spent={spent}")
-            balance = billing.get("balance")
-            if balance is not None:
-                meta.append(f"balance={balance}")
-            print(f"[{' · '.join(meta)}]")
+            DevHandlers._print_agent_try_exec(billing, handoff=bool(handoff))
             return 0
         except AgentError as exc:
             if turn_id and not closed:
@@ -580,6 +570,123 @@ class DevHandlers:
         except Exception:
             if abort:
                 billing["catfood_spent"] = 0.0
+
+    @staticmethod
+    def _print_agent_try_exec(billing: dict, *, handoff: bool) -> None:
+        """打印执行管线、工具/路径、补全次数与猫粮。"""
+        print("exec:")
+        acts = billing.get("_acts")
+        if not isinstance(acts, list) or not acts:
+            print("  (none)")
+        else:
+            for index, row in enumerate(acts, start=1):
+                if not isinstance(row, dict):
+                    continue
+                action = str(row.get("action") or "?")
+                lane = str(row.get("lane") or "")
+                print(f"  {index}. {action}")
+                tools = row.get("tools") if isinstance(row.get("tools"), list) else []
+                if tools:
+                    paths = DevHandlers._paths_from_tools(tools)
+                    print(
+                        f"     paths: {', '.join(paths)}"
+                        if paths
+                        else "     paths: (工具未映射到找答案路径)"
+                    )
+                    print(f"     tools: {', '.join(str(t) for t in tools)}")
+                elif lane == "fixed" or lane.endswith(".fixed"):
+                    print("     paths: (固定文案)")
+                elif lane == "explain.arch" or action == "explain_arch":
+                    print("     paths: 核心内置文档（架构 allowlist）")
+                    print("     tools: (none · 注入摘录)")
+                elif lane.startswith("explain.") or action == "explain":
+                    print("     paths: (模型直答 · 未调用 wiki/互联网/用户代码/核心…)")
+                    print("     tools: (none)")
+                else:
+                    print("     tools: (none)")
+                if lane and lane not in {"fixed"} and not lane.endswith(".fixed"):
+                    print(f"     lane: {lane}")
+                if row.get("handoff"):
+                    print("     handoff: work")
+
+        ask_count = int(billing.get("ask_count") or 0)
+        ask_log = billing.get("ask_log") if isinstance(billing.get("ask_log"), list) else []
+        by_phase: dict[str, int] = {}
+        by_intent: dict[str, int] = {}
+        for item in ask_log:
+            if not isinstance(item, dict):
+                continue
+            phase = str(item.get("phase") or "local")
+            intent = str(item.get("intent") or "-") or "-"
+            by_phase[phase] = by_phase.get(phase, 0) + 1
+            if phase == "act" or intent not in {"", "-"}:
+                key = intent if intent not in {"", "-"} else phase
+                by_intent[key] = by_intent.get(key, 0) + 1
+        phase_bits = [f"{k}={v}" for k, v in sorted(by_phase.items())]
+        intent_bits = [f"{k}={v}" for k, v in sorted(by_intent.items())]
+        ask_line = f"asks: {ask_count}"
+        if phase_bits:
+            ask_line += f"  ({', '.join(phase_bits)})"
+        print(ask_line)
+        if intent_bits and any(k != "navigate" for k in by_intent):
+            print(f"intents: {', '.join(intent_bits)}")
+
+        meta = [
+            f"handoff={handoff}",
+            f"mode={'work' if handoff else 'ask'}",
+        ]
+        spent = billing.get("catfood_spent")
+        if spent is not None:
+            meta.append(f"catfood_spent={spent}")
+        balance = billing.get("balance")
+        if balance is not None:
+            meta.append(f"balance={balance}")
+        print(f"[{' · '.join(meta)}]")
+
+    @staticmethod
+    def _paths_from_tools(tools: list) -> list[str]:
+        """工具名 → 找答案路径（与 explain 路径表一致；核心代码暂无工具）。"""
+        order = (
+            ("wiki（本地文档）", ("search_wiki",)),
+            ("策略 settings 核验", ("lookup_settings_field",)),
+            ("产品版本", ("lookup_product_version",)),
+            (
+                "核心模块文档",
+                (
+                    "lookup_framework_index",
+                    "list_module_docs",
+                    "search_module_docs",
+                    "read_module_doc",
+                ),
+            ),
+            ("用户代码", ("list_dir", "search_files", "read_file")),
+            ("核心代码", ("search_core_code", "read_core_code")),
+            ("互联网", ("web_search", "read_url")),
+            (
+                "产出物",
+                (
+                    "read_execution_report",
+                    "read_scan_report",
+                    "read_attribution_report",
+                    "read_rolling_report",
+                    "read_progress",
+                ),
+            ),
+            ("报价", ("get_spot_quote",)),
+        )
+        names: set[str] = set()
+        for raw in tools:
+            token = str(raw or "").strip()
+            for suffix in ("✓", "✗"):
+                if token.endswith(suffix):
+                    token = token[: -len(suffix)]
+            if token:
+                names.add(token)
+        found: list[str] = []
+        for label, keys in order:
+            if any(key in names for key in keys):
+                found.append(label)
+        return found
 
     @staticmethod
     def _print_redline_diag(text: str, session_id: str) -> None:

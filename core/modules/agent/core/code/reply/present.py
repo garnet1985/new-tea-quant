@@ -179,8 +179,8 @@ def run_present(
             provider_id=provider_id,
             max_tokens=PRESENT_MAX_TOKENS,
             timeout_seconds=PRESENT_TIMEOUT_SECONDS,
-            ntq_phase="act" if provider_id == PRODUCT_PROVIDER_ID else "",
-            ntq_intent="present" if provider_id == PRODUCT_PROVIDER_ID else None,
+            ntq_phase="act" if provider_id == PRODUCT_PROVIDER_ID else "local",
+            ntq_intent="present",
             billing=billing,
         )
     except Exception:

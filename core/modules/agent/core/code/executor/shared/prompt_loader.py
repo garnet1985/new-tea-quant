@@ -16,11 +16,11 @@ _REPLY_FILES: Tuple[str, ...] = (
     "global/whoiam.md",
     "global/responsibility.md",
     "specific/nav/replies.md",
-    "specific/guider/replies.md",
+    "specific/explain/replies.md",
 )
 
 _NUDGE_FILES = {
-    "guide": "specific/guider/nudges.md",
+    "explain": "specific/explain/nudges.md",
     "worker": "specific/worker/nudges.md",
 }
 

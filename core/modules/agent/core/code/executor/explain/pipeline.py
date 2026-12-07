@@ -7,11 +7,11 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from core.modules.agent.core.code.conf.conf import (
-    GUIDER_ARCH_MAX_TOKENS,
-    GUIDER_MAX_STEPS,
+    EXPLAIN_ARCH_MAX_TOKENS,
+    EXPLAIN_MAX_STEPS,
 )
-from core.modules.agent.core.code.executor.guider.docs import load_allowlisted_docs
-from core.modules.agent.core.code.executor.guider.prompt import (
+from core.modules.agent.core.code.executor.explain.docs import load_allowlisted_docs
+from core.modules.agent.core.code.executor.explain.prompt import (
     WIKI_READ_TOOLS,
     arch_system_prompt,
     wiki_system_prompt,
@@ -51,7 +51,7 @@ def run_architecture(
     """架构路径：注入 arch 白名单，ask 模型作答，不 handoff。"""
     docs = load_allowlisted_docs("docs_arch.allowlist") or load_reply("docs_unavailable")
     user = load_prompt(
-        "specific/guider/arch_user.md",
+        "specific/explain/arch_user.md",
         variables={"question": text, "docs": docs},
     ).rstrip()
     messages: List[Dict[str, str]] = [
@@ -63,11 +63,11 @@ def run_architecture(
         messages,
         provider_id=provider_id,
         ntq_phase="act",
-        ntq_intent="guide_arch",
+        ntq_intent="explain_arch",
         billing=billing,
-        max_tokens=GUIDER_ARCH_MAX_TOKENS,
+        max_tokens=EXPLAIN_ARCH_MAX_TOKENS,
     )
-    reply = usable_reply(raw) or str(raw or "").strip()
+    reply = usable_reply(raw)
     if reply and nav_patterns.has_brand_leak(reply):
         reply = load_reply("arch_brand_prefix") + "\n\n" + reply
     if not reply:
@@ -84,7 +84,7 @@ def run_wiki(
     session_id: str,
     billing: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """产品疑问：白皮书摘录 + 只读工具；可 handoff 给 worker。"""
+    """产品疑问：按路径查找；步数用尽则坦诚收束，不盲目 handoff。"""
     clear_fs_read_cache()
     docs = load_allowlisted_docs("docs_wiki.allowlist")
     messages: List[Dict[str, str]] = [
@@ -96,13 +96,13 @@ def run_wiki(
         {"role": "user", "content": text},
     ]
     tools_seen: List[Dict[str, Any]] = []
-    for _ in range(GUIDER_MAX_STEPS):
+    for step in range(EXPLAIN_MAX_STEPS):
         messages = compact_working_messages(messages)
         raw = ask(
             messages,
             provider_id=provider_id,
             ntq_phase="act",
-            ntq_intent="guide",
+            ntq_intent="explain",
             billing=billing,
         )
         payload = json_object(raw)
@@ -114,7 +114,11 @@ def run_wiki(
         tool = str(chosen.get("tool") or "").strip()
         if tool:
             if tool not in WIKI_READ_TOOLS:
-                return {"handoff": True, "tools_seen": tools_seen}
+                messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+                messages.append(
+                    {"role": "user", "content": load_nudge("explain", "keep_searching")}
+                )
+                continue
             result = use_tool(catalog, tool, chosen.get("arguments") or {})
             record_tool_seen(tools_seen, tool, result)
             update_state_from_tool(result, session_id)
@@ -123,27 +127,80 @@ def run_wiki(
             )
             messages.append({"role": "assistant", "content": raw.strip()})
             messages.append({"role": "user", "content": tool_body})
+            if _tool_insufficient(result) and step + 1 < EXPLAIN_MAX_STEPS:
+                messages.append(
+                    {"role": "user", "content": load_nudge("explain", "keep_searching")}
+                )
             continue
         reply = usable_reply(chosen.get("reply"))
         if reply and nav_patterns.has_brand_leak(reply):
-            logger.warning("guide wiki reply rejected for brand leak")
+            logger.warning("explain reply rejected for brand leak")
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
-                {"role": "user", "content": load_nudge("guide", "brand_leak")}
+                {"role": "user", "content": load_nudge("explain", "brand_leak")}
             )
             continue
         if reply and nav_patterns.FABRICATED_STRATEGY_RE.search(reply):
-            logger.warning("guide wiki reply rejected for fabricated strategy labels")
+            logger.warning("explain reply rejected for fabricated strategy labels")
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
-                {"role": "user", "content": load_nudge("guide", "fabricated_strategy")}
+                {"role": "user", "content": load_nudge("explain", "fabricated_strategy")}
             )
             continue
         if reply:
-            return {"reply": reply, "tools_seen": tools_seen}
+            return {"reply": reply, "handoff": False, "tools_seen": tools_seen}
         messages.append({"role": "assistant", "content": raw.strip() or "{}"})
         messages.append(
-            {"role": "user", "content": load_nudge("guide", "empty_reply")}
+            {"role": "user", "content": load_nudge("explain", "empty_reply")}
         )
         continue
-    return {"handoff": True, "tools_seen": tools_seen}
+    return _exhaust_reply(
+        messages,
+        tools_seen=tools_seen,
+        provider_id=provider_id,
+        billing=billing,
+    )
+
+
+def _tool_insufficient(result: Any) -> bool:
+    if not isinstance(result, dict):
+        return True
+    if result.get("ok") is False:
+        return True
+    if result.get("error"):
+        return True
+    # settings 字段核验：不在/已迁出 → 还要去模块文档或 wiki 找真正 SSOT
+    if result.get("in_settings") is False:
+        return True
+    return False
+
+
+def _exhaust_reply(
+    messages: List[Dict[str, str]],
+    *,
+    tools_seen: List[Dict[str, Any]],
+    provider_id: str,
+    billing: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """步数用尽：再要一次坦诚 reply；仍空则用固定兜底，不 handoff。"""
+    messages = compact_working_messages(messages)
+    messages.append(
+        {"role": "user", "content": load_nudge("explain", "search_exhausted")}
+    )
+    raw = ask(
+        messages,
+        provider_id=provider_id,
+        ntq_phase="act",
+        ntq_intent="explain",
+        billing=billing,
+    )
+    chosen = decision(raw, set())
+    reply = usable_reply(chosen.get("reply"))
+    if reply and not nav_patterns.has_brand_leak(reply):
+        if not nav_patterns.FABRICATED_STRATEGY_RE.search(reply):
+            return {"reply": reply, "handoff": False, "tools_seen": tools_seen}
+    return {
+        "reply": load_reply("explain_exhausted").strip(),
+        "handoff": False,
+        "tools_seen": tools_seen,
+    }

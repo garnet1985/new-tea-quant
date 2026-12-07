@@ -45,3 +45,4 @@ def test_explain_architecture_slice() -> None:
     assert jobs_from_route(decision, "回测四步架构原理是什么") == [
         ("explain_arch", "回测四步架构原理是什么", False),
     ]
+

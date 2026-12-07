@@ -72,7 +72,7 @@ flowchart TB
 | **回复器** | 文字拼装、模版套用、present | **服务**（可私有成回复器，或抽成 service） |
 | **执行器共用 service** | ask / complete / 工具调用等公用能力 | **service**，挂在执行器之下，不升格成 Nav |
 
-今天目录名还有旧的（`guider` / `worker`）。**先按层归位，再分步搬目录；每步改完全部调用方，不留旧路径别名。**
+worker 目录名暂保留；**explain 已取代旧 guider**（无别名）。**先按层归位，再分步搬目录；每步改完全部调用方，不留旧路径别名。**
 
 ### 现有代码归位
 
@@ -85,14 +85,14 @@ flowchart TB
 | **语气** | 只有计划上的 `tone` 字段 | 尚无单独包。Nav 写出，回复器以后消费 |
 | **执行器 · redline** | `executor/redline/` | 荐股、代做决策、收益保证：某一类第一次委婉拒绝并引导到回测/扫描；同类再问或找茬则硬拒 |
 | **执行器 · advice** | `executor/advice/` | 用户自己的想法：固定邀请收成可回测规则 |
-| **执行器 · explain** | `executor/guider/`；`content/specific/guider/` | 现名 guider，含架构问答 |
+| **执行器 · explain** | `executor/explain/`；`content/specific/explain/` | 含架构问答与找答案循环 |
 | **执行器 · work** | `executor/worker/`；`content/specific/worker/` | 现名 worker。Nav 只出 work，不在这里再拆 |
-| **执行器 · 固定文案** | `executor/identity` `gap` `confirm` `feedback` `out_of_scope` | 固定文案。feedback 记到官网；gap 只在缺口表命中时走 |
+| **执行器 · 固定文案** | `executor/identity` `gap` `confirm` `feedback` `out_of_scope` | identity / feedback **已收口**；confirm **暂缓**（缺槽中间态，用法另定）；gap 只在缺口表命中时走 |
 | **知识 · 全局** | `content/global/` `content/ntq_wiki/` | 准则、品牌、wiki |
-| **知识 · 按组件** | `content/specific/guider|worker|nav/` | 各执行器 / Nav 自己的说明书 |
-| **服务 · 回复** | `reply/present.py`；`content/templates/` `content/specific/present/` | 拼装与模版；已从 executor/shared 抽出 |
+| **知识 · 按组件** | `content/specific/explain|worker|nav/` | 各执行器 / Nav 自己的说明书 |
+| **服务 · 回复** | `reply/present.py` `reply/finalize.py`；`content/templates/` `content/specific/present/` | present 套模版；finalize 多问拼段 / 免责与下一步收口；dispatch 不内嵌拼装 |
 | **服务 · 补全 / 工具** | `executor/shared/complete.py` `use_tool.py` `prompt_loader.py`；`tools/`；`provider/` | 执行器共用，不升格成 Nav |
-| **宿主** | `pipeline.py` | 门卫 → Nav → `executor/dispatch` 按队列跑 → `reply` 套模版 |
+| **宿主** | `pipeline.py` | 门卫 → Nav → `executor/dispatch` 按队列跑 → `reply.present` / `reply.finalize` 收尾 |
 
 ### 分步（不兼容）
 
@@ -100,8 +100,10 @@ flowchart TB
 2. **红线执行在 `executor/redline/`**（原 advice 拒引）。新的 `advice` 是想法邀请，在 `executor/advice/`
 3. **`navigator/` 已改名为 `nav/`**（代码包与 `content/specific/nav/`，调用方已改）
 4. **`session/` 已拆成 `memory/` 与 `context/`**（调用方已改，无旧路径）
-5. **`pipeline` 已按队列分发**。explain / work 仍调用 guider / worker。work 不再拆
+5. **`pipeline` 已按队列分发**。explain / work 仍调用 explain / worker。work 不再拆
 6. **present 已收成 `reply/` 服务**（调用方已改，无旧路径）
+7. **explain 找答案路径**：wiki（用法可厚 / 契约宜薄）→ 模块文档 → `search_core_code` / `read_core_code`；收尾在 `reply/finalize`
+8. **identity / feedback 已收口**；**confirm 暂缓**（见 `docs/backlog/agent_0_6_2/FIXED_ACTIONS.md`）。下一主项：**work**
 
 每步做完再做下一步。本分支不借搬目录升 `module_info`。
 
@@ -127,12 +129,12 @@ core/modules/agent/
     ├── code/
     │   ├── pipeline.py / agent_manager.py
     │   ├── nav/ memory/ context/ reply/ provider/ tools/ conf/
-    │   └── executor/{shared,redline,advice,identity,gap,confirm,feedback,out_of_scope,guider,worker}/
+    │   └── executor/{shared,redline,advice,identity,gap,confirm,feedback,out_of_scope,explain,worker}/
     └── content/
         ├── global/             # whoiam · responsibility · redlines
         ├── specific/
         │   ├── nav/            # classifier + 固定回复 + 缺口表
-        │   ├── guider/
+        │   ├── explain/
         │   └── worker/
         ├── templates/          # scenario → 呈现骨架；≠ know_how
         ├── specific/present/   # present 阶段 system/user
@@ -158,7 +160,7 @@ flowchart TB
   Comp -->|provider ntq| Member[member_channel]
   Comp -->|自备 provider| AiCh[AiChannel.complete]
   Member --> Http[infra.ai complete_http]
-  Nav -->|队列就绪后 · 暂投影旧管道| Guide[guider]
+  Nav -->|队列就绪后| Explain[explain]
   Nav -->|队列就绪后 · 暂投影旧管道| Work[worker]
   Guide --> Ask[ask]
   Work --> Ask
@@ -183,7 +185,7 @@ Nav 边界与流程图见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.m
 flowchart LR
   In[用户话 + providerId] --> RP[resolve_provider]
   RP --> Nav[nav.route]
-  Nav --> Work[guider / worker 循环]
+  Nav --> Work[explain / worker 循环]
   Work -->|读 content + ask + use_tool| Work
   Work --> Present{命中 present scenario?}
   Present -->|是| Fmt[模版 + complete intent=present]

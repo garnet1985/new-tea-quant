@@ -1,8 +1,8 @@
-"""按队列把每一问交给对应执行器，再按顺序拼段。"""
+"""按队列把每一问交给对应执行器；最终文案收尾交给 reply 服务。"""
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Tuple
 
 from core.modules.agent.contracts import AgentError
 from core.modules.agent.core.code.context.turn_messages import memory_messages
@@ -13,11 +13,11 @@ from core.modules.agent.core.code.executor.gap.run import run as run_gap
 from core.modules.agent.core.code.executor.identity.run import run as run_identity
 from core.modules.agent.core.code.executor.out_of_scope.run import run as run_out_of_scope
 from core.modules.agent.core.code.executor.redline.run import run as run_redline
-from core.modules.agent.core.code.executor.guider import pipeline as guide_role
-from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
-from core.modules.agent.core.code.reply.present import (
-    resolve_present_scenario,
-    run_present,
+from core.modules.agent.core.code.executor.explain import pipeline as explain_role
+from core.modules.agent.core.code.executor.explain.patterns import is_architecture_question
+from core.modules.agent.core.code.reply.finalize import (
+    merge_queue_replies,
+    present_outcome,
 )
 from core.modules.agent.core.code.executor.worker import pipeline as worker_role
 from core.modules.agent.core.code.memory.dialogue_memory import note_user_idea_if_guided
@@ -62,22 +62,24 @@ def run_queue(
     jobs = jobs_from_route(decision, text)
     if any(action in _IDEA_ACTIONS for action, _slice, _cont in jobs):
         note_user_idea_if_guided(session_id, text)
-    parts: List[str] = []
+    parts: List[Tuple[str, str]] = []
     handoff = False
     gate = billing.get("_memory") if isinstance(billing.get("_memory"), dict) else {}
+    tone = str(getattr(decision, "tone", "") or "neutral")
     for action, slice_text, continues in jobs:
         reply, used_worker, pack = _run_one(
             catalog,
             action,
             slice_text,
             continues=continues,
+            tone=tone,
             steps=steps,
             session_id=session_id,
             provider_id=provider_id,
             billing=billing,
         )
         if reply:
-            parts.append(reply)
+            parts.append((slice_text, reply))
         handoff = handoff or used_worker
         if pack:
             billing["_memory"] = {**gate, **pack, "intent_kind": action}
@@ -85,7 +87,7 @@ def run_queue(
         billing["_memory"] = {**gate, "intent_kind": jobs[0][0] if jobs else "explain"}
     else:
         billing["_memory"]["intent_kind"] = ",".join(action for action, _s, _c in jobs)
-    reply = "\n\n".join(parts).strip()
+    reply = merge_queue_replies(parts)
     if not reply:
         raise AgentError("模型没有给出回复")
     return reply, handoff
@@ -97,31 +99,54 @@ def _run_one(
     text: str,
     *,
     continues: bool,
+    tone: str = "neutral",
     steps: int,
     session_id: str,
     provider_id: str,
     billing: Dict[str, Any],
 ) -> Tuple[str, bool, Dict[str, Any]]:
     if action == "identity":
-        return run_identity(text), False, {}
+        reply = run_identity(text)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "redline":
-        return run_redline(catalog, text, session_id=session_id), False, {}
+        reply = run_redline(catalog, text, session_id=session_id)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "advice":
-        return run_advice(text), False, {}
+        reply = run_advice(text)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "gap":
-        return run_gap(text), False, {}
+        reply = run_gap(text)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "out_of_scope":
-        return run_out_of_scope(text), False, {}
+        reply = run_out_of_scope(text)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "confirm":
-        return run_confirm(text), False, {}
+        reply = run_confirm(text)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "feedback":
-        return run_feedback(text), False, {}
+        reply = run_feedback(text, tone=tone)
+        _note_act(billing, action=action, lane="fixed")
+        return reply, False, {}
     if action == "explain_arch":
         memory, pack = _pack(session_id, "narrow", billing)
-        outcome = guide_role.run_architecture(
+        outcome = explain_role.run_architecture(
             text, memory=memory, provider_id=provider_id, billing=billing
         )
-        reply = _present(text, outcome, provider_id=provider_id, billing=billing)
+        reply = present_outcome(
+            text, outcome, provider_id=provider_id, billing=billing
+        )
+        _note_act(
+            billing,
+            action="explain_arch",
+            lane="explain.arch",
+            tools_seen=outcome.get("tools_seen") if isinstance(outcome, dict) else (),
+        )
         return reply, False, pack
     if action == "work":
         memory, pack = _pack(session_id, "wide", billing)
@@ -135,8 +160,17 @@ def _run_one(
             provider_id=provider_id,
             billing=billing,
         )
-        reply = _present(text, outcome, provider_id=provider_id, billing=billing)
+        reply = present_outcome(
+            text, outcome, provider_id=provider_id, billing=billing
+        )
         sync_after_worker_reply(session_id, reply=str(reply or ""))
+        _note_act(
+            billing,
+            action="work",
+            lane="work",
+            tools_seen=outcome.get("tools_seen") if isinstance(outcome, dict) else (),
+            handoff=True,
+        )
         return reply, True, pack
     if action == "explain":
         return _run_explain(
@@ -147,7 +181,9 @@ def _run_one(
             provider_id=provider_id,
             billing=billing,
         )
-    return run_out_of_scope(text), False, {}
+    reply = run_out_of_scope(text)
+    _note_act(billing, action=action or "out_of_scope", lane="fixed")
+    return reply, False, {}
 
 
 def _run_explain(
@@ -160,7 +196,7 @@ def _run_explain(
     billing: Dict[str, Any],
 ) -> Tuple[str, bool, Dict[str, Any]]:
     memory, pack = _pack(session_id, "narrow", billing)
-    guide = guide_role.run_wiki(
+    guide = explain_role.run_wiki(
         catalog,
         text,
         memory=memory,
@@ -169,7 +205,15 @@ def _run_explain(
         billing=billing,
     )
     if not guide.get("handoff"):
-        reply = _present(text, guide, provider_id=provider_id, billing=billing)
+        reply = present_outcome(
+            text, guide, provider_id=provider_id, billing=billing
+        )
+        _note_act(
+            billing,
+            action="explain",
+            lane="explain.find",
+            tools_seen=guide.get("tools_seen"),
+        )
         return reply, False, pack
     memory, wide = _pack(session_id, "wide", billing)
     ensure_worker_task(session_id, goal=text)
@@ -184,9 +228,53 @@ def _run_explain(
     )
     merged = _merge_tools_seen(guide.get("tools_seen"), outcome.get("tools_seen"))
     outcome = {**outcome, "tools_seen": merged}
-    reply = _present(text, outcome, provider_id=provider_id, billing=billing)
+    reply = present_outcome(
+        text, outcome, provider_id=provider_id, billing=billing
+    )
     sync_after_worker_reply(session_id, reply=str(reply or ""))
+    _note_act(
+        billing,
+        action="explain",
+        lane="explain.find→work",
+        tools_seen=merged,
+        handoff=True,
+    )
     return reply, True, wide
+
+
+def _note_act(
+    billing: Dict[str, Any],
+    *,
+    action: str,
+    lane: str,
+    tools_seen: Any = None,
+    handoff: bool = False,
+) -> None:
+    """开发诊断：记下本 action 的 lane、工具；paths 由工具名在 at 里映射。"""
+    tools: List[str] = []
+    if isinstance(tools_seen, list):
+        for row in tools_seen:
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get("tool") or "").strip()
+            if not name:
+                continue
+            if "ok" in row:
+                tools.append(f"{name}{'✓' if row.get('ok') else '✗'}")
+            else:
+                tools.append(name)
+    acts = billing.get("_acts")
+    if not isinstance(acts, list):
+        acts = []
+        billing["_acts"] = acts
+    acts.append(
+        {
+            "action": str(action or ""),
+            "lane": str(lane or ""),
+            "tools": tools,
+            "handoff": bool(handoff),
+        }
+    )
 
 
 def _pack(
@@ -198,31 +286,6 @@ def _pack(
     if isinstance(billing.get("_memory"), dict) and lane == "wide":
         billing["_memory"]["lane"] = "wide"
     return memory, pack
-
-
-def _present(
-    user_text: str,
-    outcome: Any,
-    *,
-    provider_id: str,
-    billing: Dict[str, Any],
-) -> str:
-    if isinstance(outcome, str):
-        conclusion = outcome.strip()
-        tools_seen: Sequence[Any] = ()
-    else:
-        conclusion = str(outcome.get("reply") or "").strip()
-        raw_tools = outcome.get("tools_seen")
-        tools_seen = raw_tools if isinstance(raw_tools, list) else ()
-    if not conclusion:
-        return ""
-    scenario = resolve_present_scenario(user_text, tools_seen)
-    return run_present(
-        conclusion=conclusion,
-        scenario=scenario,
-        provider_id=provider_id,
-        billing=billing,
-    )
 
 
 def _merge_tools_seen(left: Any, right: Any) -> List[Dict[str, Any]]:

@@ -1,6 +1,7 @@
 """问题解析：一轮一个语气，按用户顺序给出粗 action。
 
-不拆 work 的做法，也不在这里改执行管道。未知 action 收成 explain。
+不拆 work 的做法。未知 action 收成 out_of_scope。
+gap 不由模型给出，由本地缺口表覆盖。
 """
 
 from __future__ import annotations
@@ -11,7 +12,16 @@ from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
 PLAN_ACTIONS = frozenset(
-    {"identity", "advice", "explain", "work", "feedback", "gap", "confirm"}
+    {
+        "identity",
+        "redline",
+        "advice",
+        "explain",
+        "work",
+        "feedback",
+        "confirm",
+        "out_of_scope",
+    }
 )
 PLAN_TONES = frozenset(
     {"neutral", "impatient", "frustrated", "polite", "novice"}
@@ -22,11 +32,15 @@ PLAN_TEXT_MAX = 240
 
 @dataclass(frozen=True)
 class PlanItem:
-    """用户顺序中的一问。``text`` 是原句切片，可空。"""
+    """用户顺序中的一问。``text`` 是原句切片，可空。
+
+    ``continues`` 为真表示这问顺着上一轮，沿用当前任务，不另开一件。
+    """
 
     i: int
     action: str
     text: str
+    continues: bool = False
 
 
 @dataclass(frozen=True)
@@ -75,14 +89,31 @@ def _normalize_items(raw: object) -> List[PlanItem]:
             continue
         action = str(item.get("action") or "").strip()
         if action not in PLAN_ACTIONS:
-            action = "explain"
+            action = "out_of_scope"
         text = str(item.get("text") or "").strip()
         if len(text) > PLAN_TEXT_MAX:
             text = text[:PLAN_TEXT_MAX]
         order = _item_index(item.get("i"), fallback=index + 1)
-        staged.append((order, index, PlanItem(i=order, action=action, text=text)))
+        staged.append(
+            (
+                order,
+                index,
+                PlanItem(
+                    i=order,
+                    action=action,
+                    text=text,
+                    continues=_flag(item.get("continues")),
+                ),
+            )
+        )
     staged.sort(key=lambda row: (row[0], row[1]))
     return [row[2] for row in staged[:PLAN_ITEM_LIMIT]]
+
+
+def _flag(raw: object) -> bool:
+    if isinstance(raw, bool):
+        return raw
+    return str(raw or "").strip().lower() in {"1", "true", "yes"}
 
 
 def _item_index(raw: Any, *, fallback: int) -> int:

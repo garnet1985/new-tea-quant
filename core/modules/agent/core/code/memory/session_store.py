@@ -165,10 +165,7 @@ def load_state(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
         return _empty_state()
     if not isinstance(raw, dict):
         return _empty_state()
-    from core.modules.agent.core.code.memory.dialogue_memory import (
-        KEY_ADVICE_GUIDED,
-        normalize_dialogue,
-    )
+    from core.modules.agent.core.code.memory.dialogue_memory import normalize_dialogue
     from core.modules.agent.core.code.memory.task_memory import (
         migrate_flat_into_task,
         normalize_recent,
@@ -176,11 +173,7 @@ def load_state(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     )
 
     state = _empty_state()
-    dialogue = normalize_dialogue(raw.get("dialogue"))
-    flat_facts = raw.get("facts") if isinstance(raw.get("facts"), dict) else {}
-    if flat_facts.get(KEY_ADVICE_GUIDED):
-        dialogue[KEY_ADVICE_GUIDED] = True
-    state["dialogue"] = dialogue
+    state["dialogue"] = normalize_dialogue(raw.get("dialogue"))
     task = normalize_task(raw.get("task"))
     if task is None:
         task = migrate_flat_into_task(raw)
@@ -298,20 +291,20 @@ def clear_pending(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     return set_pending("", session_id)
 
 
-def advice_guided_offered(session_id: str = DEFAULT_SESSION_ID) -> bool:
+def redline_guided_offered(session_id: str = DEFAULT_SESSION_ID) -> bool:
     """本会话是否已做过荐股软拒+引导（再纯要荐股 → 硬拒）。"""
     from core.modules.agent.core.code.memory.dialogue_memory import (
-        KEY_ADVICE_GUIDED,
+        KEY_REDLINE_GUIDED,
         get_dialogue_memory,
     )
 
-    return bool(get_dialogue_memory(session_id).get(KEY_ADVICE_GUIDED))
+    return bool(get_dialogue_memory(session_id).get(KEY_REDLINE_GUIDED))
 
 
-def mark_advice_guided(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
+def mark_redline_guided(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     from core.modules.agent.core.code.memory.dialogue_memory import patch_dialogue_memory
 
-    patch_dialogue_memory(session_id, advice_guided=True)
+    patch_dialogue_memory(session_id, redline_guided=True)
     return load_state(session_id)
 
 
@@ -494,7 +487,7 @@ __all__ = [
     "PENDING_PLAN_CONFIRM",
     "PENDING_PORTFOLIO_CONFIRM",
     "PENDING_TAG_PLAN_CONFIRM",
-    "advice_guided_offered",
+    "redline_guided_offered",
     "clear_pending",
     "clear_session",
     "clear_task_memory",
@@ -504,7 +497,7 @@ __all__ = [
     "load_default_provider_id",
     "load_preferences",
     "load_state",
-    "mark_advice_guided",
+    "mark_redline_guided",
     "recent_turns",
     "remember_preference",
     "replace_preferences",

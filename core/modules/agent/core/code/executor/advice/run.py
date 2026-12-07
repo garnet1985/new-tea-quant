@@ -1,16 +1,10 @@
-"""advice 执行：拉策略摘要后按 refuse_guide 答复。"""
+"""用户带来的想法：固定邀请，不叫模型，也不代做决策。"""
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.executor.advice.advice_reply import format_advice_reply
-from core.modules.agent.core.code.executor.shared.track_prompt import track_local_prompt
-from core.modules.agent.core.code.executor.shared.use_tool import use_tool
-from core.modules.agent.core.code.memory.session_store import update_state_from_tool
-from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
+from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
 
 
-def run(catalog: ToolCatalog, text: str, *, session_id: str) -> str:
-    track_local_prompt(kind="advice", question=text, intent="advice")
-    result = use_tool(catalog, "list_strategy_summaries", {})
-    update_state_from_tool(result, session_id)
-    return format_advice_reply(text, session_id=session_id, summaries_result=result)
+def run(text: str) -> str:
+    shown = str(text or "").strip() or "这个想法"
+    return load_reply("advice", variables={"text": shown}).strip()

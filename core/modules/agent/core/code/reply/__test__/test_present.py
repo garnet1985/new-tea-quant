@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from core.modules.agent.core.code.executor.shared import present as present_mod
-from core.modules.agent.core.code.executor.shared.present import (
+from core.modules.agent.core.code.reply import present as present_mod
+from core.modules.agent.core.code.reply.present import (
     resolve_present_scenario,
     run_present,
 )
@@ -83,7 +83,7 @@ def test_run_present_calls_ask_with_template(monkeypatch) -> None:
     blob = "\n".join(m["content"] for m in calls[0]["messages"])
     assert "backtest_price" in blob
     assert "胜率 0.55" in blob
-    assert "一句话成绩" in blob
+    assert "一句话总览" in blob
 
 
 def test_run_present_fallback_on_ask_error(monkeypatch) -> None:

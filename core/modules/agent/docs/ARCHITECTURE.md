@@ -67,7 +67,7 @@ flowchart TB
 | **Nav** | 串起整轮的主链路：入口=用户 prompt，出口=**有执行顺序的 action 列表**（含本轮 tone 写出） | 主 pipeline，到队列为止 |
 | **记忆 · 语气** | 不同能力；Nav 与各 action 共用 | **全局共用**，不是 Nav / 执行器私货 |
 | **上下文门卫** | 投影够不够、管控压缩 | 小特有功能；独立挂入口，也可由 Nav 调用 |
-| **执行器** | 按 action 做事的主组件（identity/advice/explain/work…） | Agent **component**；各有执行模版 |
+| **执行器** | 按 action 做事的主组件（identity / redline / advice / explain / work …） | Agent **component**；各有执行模版 |
 | **知识库** | 说明书、准则、wiki、工具说明 | **两种组织**：全局一份；进入每个 component 一份 |
 | **回复器** | 文字拼装、模版套用、present | **服务**（可私有成回复器，或抽成 service） |
 | **执行器共用 service** | ask / complete / 工具调用等公用能力 | **service**，挂在执行器之下，不升格成 Nav |
@@ -78,29 +78,30 @@ flowchart TB
 
 | 目标层 | 现在在哪 | 归位说明 |
 |--------|----------|----------|
-| **Nav** | `nav/classifier.py` `plan.py` `router.py`；`content/specific/nav/classifier.md` | 语义解析与队列。`router` 里对旧 kind 的投影是过渡，分管道接上后删 |
-| **Nav 正则兜底** | `nav/patterns.py` 里的身份 / 架构 / 动手 / 报价判断 | 只在模型计划失败时用。advice 专用规则随 advice 执行器走 |
+| **Nav** | `nav/classifier.py` `plan.py` `router.py` `gaps.py`；`content/specific/nav/` | 语义解析与队列。缺口表不交给模型 |
+| **Nav 正则兜底** | `nav/patterns.py` | 只在模型计划失败时用。看不准落 explain |
 | **记忆** | `memory/global_memory.py` `dialogue_memory.py` `task_memory.py` `session_store.py` | 已完成的记忆能力。全局共用，不是 Nav 子目录 |
 | **上下文门卫** | `context/memory_gate.py` `context_pack.py` `projection_pack.py`；`content/specific/context/` | 小功能，独立于 Nav 包 |
 | **语气** | 只有计划上的 `tone` 字段 | 尚无单独包。Nav 写出，回复器以后消费 |
-| **执行器 · advice** | `executor/advice/`（`advice_reply` `refuse_guide` `motives`） | 已从 Nav 搬出。找茬规则在 motives；荐股红线正则仍给 Nav 兜底用 |
+| **执行器 · redline** | `executor/redline/` | 荐股红线：礼貌拒绝再引导；反复则硬拒 |
+| **执行器 · advice** | `executor/advice/` | 用户自己的想法：固定邀请收成可回测规则 |
 | **执行器 · explain** | `executor/guider/`；`content/specific/guider/` | 现名 guider，含架构问答 |
-| **执行器 · work** | `executor/worker/`；`content/specific/worker/` | 现名 worker |
-| **执行器 · 固定文案** | `executor/identity` `gap` `confirm` `feedback` | 固定文案，不再叫模型 |
+| **执行器 · work** | `executor/worker/`；`content/specific/worker/` | 现名 worker。Nav 只出 work，不在这里再拆 |
+| **执行器 · 固定文案** | `executor/identity` `gap` `confirm` `feedback` `out_of_scope` | 固定文案。feedback 记到官网；gap 只在缺口表命中时走 |
 | **知识 · 全局** | `content/global/` `content/ntq_wiki/` | 准则、品牌、wiki |
 | **知识 · 按组件** | `content/specific/guider|worker|nav/` | 各执行器 / Nav 自己的说明书 |
-| **服务 · 回复** | `executor/shared/present.py`；`content/templates/` `content/specific/present/` | 拼装与模版 |
+| **服务 · 回复** | `reply/present.py`；`content/templates/` `content/specific/present/` | 拼装与模版；已从 executor/shared 抽出 |
 | **服务 · 补全 / 工具** | `executor/shared/complete.py` `use_tool.py` `prompt_loader.py`；`tools/`；`provider/` | 执行器共用，不升格成 Nav |
-| **宿主** | `pipeline.py` | 门卫 → Nav → `executor/dispatch` 按队列跑。回复服务仍在 present，下一步再抽 |
+| **宿主** | `pipeline.py` | 门卫 → Nav → `executor/dispatch` 按队列跑 → `reply` 套模版 |
 
 ### 分步（不兼容）
 
 1. **归位表**（文档）
-2. **advice 执行已搬到 `executor/advice/`**（调用方已改，无旧路径）
+2. **红线执行在 `executor/redline/`**（原 advice 拒引）。新的 `advice` 是想法邀请，在 `executor/advice/`
 3. **`navigator/` 已改名为 `nav/`**（代码包与 `content/specific/nav/`，调用方已改）
 4. **`session/` 已拆成 `memory/` 与 `context/`**（调用方已改，无旧路径）
-5. **`pipeline` 已按队列分发**；identity / gap / confirm / feedback 为固定文案执行器。explain / work 仍调用 guider / worker
-6. present 与 templates 收成回复服务
+5. **`pipeline` 已按队列分发**。explain / work 仍调用 guider / worker。work 不再拆
+6. **present 已收成 `reply/` 服务**（调用方已改，无旧路径）
 
 每步做完再做下一步。本分支不借搬目录升 `module_info`。
 
@@ -125,12 +126,12 @@ core/modules/agent/
 └── core/
     ├── code/
     │   ├── pipeline.py / agent_manager.py
-    │   ├── nav/ memory/ context/ provider/ tools/ conf/
-    │   └── executor/{shared,advice,guider,worker}/
+    │   ├── nav/ memory/ context/ reply/ provider/ tools/ conf/
+    │   └── executor/{shared,redline,advice,identity,gap,confirm,feedback,out_of_scope,guider,worker}/
     └── content/
         ├── global/             # whoiam · responsibility · redlines
         ├── specific/
-        │   ├── nav/            # classifier + advice 固定回复
+        │   ├── nav/            # classifier + 固定回复 + 缺口表
         │   ├── guider/
         │   └── worker/
         ├── templates/          # scenario → 呈现骨架；≠ know_how
@@ -163,9 +164,9 @@ flowchart TB
   Work --> Ask
   Ask --> Comp
   Work --> Tools[tool_runner]
-  Guide --> Present[present]
-  Work --> Present
-  Present --> Comp
+  Guide --> Reply[reply.present]
+  Work --> Reply
+  Reply --> Comp
   Prompt[prompt_loader] --> Guide
   Prompt --> Work
   Prompt --> Clf

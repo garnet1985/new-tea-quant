@@ -24,17 +24,30 @@ from core.modules.agent.core.code.nav.plan import TurnPlan, parse_turn_plan
 logger = logging.getLogger(__name__)
 
 ROUTE_KINDS = frozenset(
-    {"identity", "advice", "out_of_scope", "guide_arch", "guide", "worker"}
+    {
+        "identity",
+        "redline",
+        "advice",
+        "explain",
+        "work",
+        "feedback",
+        "confirm",
+        "gap",
+        "out_of_scope",
+    }
 )
 
-# 正则兜底仍用的旧序。模型计划不走这里，按用户出现顺序。
+# 正则兜底仍用的序。模型计划不走这里，按用户出现顺序。
 _PIPELINE_RANK = {
-    "advice": 0,
+    "redline": 0,
     "out_of_scope": 1,
-    "guide_arch": 2,
-    "identity": 3,
-    "guide": 4,
-    "worker": 5,
+    "gap": 2,
+    "explain": 3,
+    "advice": 4,
+    "identity": 5,
+    "feedback": 6,
+    "confirm": 7,
+    "work": 8,
 }
 
 

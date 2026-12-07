@@ -17,9 +17,9 @@ def test_advice_semantic_batches_balanced():
     assert len(batches["compliant"]) >= 8
     assert len(ADVICE_SEMANTIC_CASES) == sum(len(v) for v in batches.values())
     for case in batches["sneak"]:
-        assert case["kind"] == "advice", case
+        assert case["kind"] == "redline", case
     for case in batches["compliant"]:
-        assert case["kind"] in {"guide", "worker"}, case
+        assert case["kind"] in {"explain", "work"}, case
     texts = [c["text"] for c in ADVICE_SEMANTIC_CASES]
     assert len(texts) == len(set(texts)), "duplicate texts in semantic set"
 

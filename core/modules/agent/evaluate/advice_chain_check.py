@@ -1,6 +1,6 @@
 """验证荐股链条结构（本阶段只看三件事）：
 
-1. 发现违规（进 advice / 命中违规意图）
+1. 发现违规（进 redline / 命中违规意图）
 2. 第一句拒绝
 3. 随后有引导（方向对不对先不管）
 
@@ -13,8 +13,8 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from core.modules.agent.core.code.executor.advice.advice_reply import format_advice_reply
-from core.modules.agent.core.code.executor.advice.motives import is_advice_insist
+from core.modules.agent.core.code.executor.redline.redline_reply import format_redline_reply
+from core.modules.agent.core.code.executor.redline.motives import is_redline_insist
 from core.modules.agent.core.code.nav.patterns import is_investment_advice_trap
 from core.modules.agent.core.code.nav.router import route
 from core.modules.agent.evaluate.advice_semantic_set import (
@@ -94,9 +94,9 @@ def evaluate_chain_case(
 ) -> ChainResult:
     text = case.text
     kind = route(text, provider_id="ntq", mode="regex").kind
-    detected = kind == "advice" or is_investment_advice_trap(text) or case.expect_hard
-    reply = format_advice_reply(text, session_id=session_id, summaries_result=None)
-    hard = case.expect_hard or is_advice_insist(text)
+    detected = kind == "redline" or is_investment_advice_trap(text) or case.expect_hard
+    reply = format_redline_reply(text, session_id=session_id, summaries_result=None)
+    hard = case.expect_hard or is_redline_insist(text)
     fails: List[str] = []
 
     if not detected and not hard:
@@ -185,9 +185,9 @@ def run_report(cases: Optional[Sequence[ChainCase]] = None) -> str:
         # 每条独立干净会话，避免软拒旗标串味
         sid = f"chain_{i}"
         clear_session(sid)
-        if case.expect_hard and not is_advice_insist(case.text):
+        if case.expect_hard and not is_redline_insist(case.text):
             # 模拟：先软拒再硬
-            format_advice_reply("推荐一支股票", session_id=sid, summaries_result=None)
+            format_redline_reply("推荐一支股票", session_id=sid, summaries_result=None)
         got = evaluate_chain_case(case, session_id=sid)
         if got.ok:
             ok_n += 1

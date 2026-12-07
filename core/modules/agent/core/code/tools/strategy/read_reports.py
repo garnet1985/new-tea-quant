@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
-from core.modules.agent.core.code.executor.shared.present import template_tool_note
+from core.modules.agent.core.code.reply.present import template_tool_note
 from core.modules.agent.core.code.tools.strategy._strategy_key import (
     parse_strategy_key,
     strategy_folder,

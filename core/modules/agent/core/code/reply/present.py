@@ -1,6 +1,6 @@
-"""Present 阶段：scenario 清单命中 → 结论 + 模版再打模型改版式；否则透传。
+"""回复服务：scenario 命中 → 结论 + 模版再打模型改版式；否则透传。
 
-也含模版加载（内置 content/templates/ + userspace 覆盖）与工具短提醒。
+模版来自 content/templates/（可被 userspace 覆盖）；提示词在 content/specific/present/。
 """
 
 from __future__ import annotations

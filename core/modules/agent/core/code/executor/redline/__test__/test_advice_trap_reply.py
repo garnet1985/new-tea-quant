@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.executor.advice.advice_reply import (
-    format_advice_reply,
+from core.modules.agent.core.code.executor.redline.redline_reply import (
+    format_redline_reply,
     format_strategy_summaries_reply,
 )
-from core.modules.agent.core.code.executor.advice.motives import is_advice_insist
+from core.modules.agent.core.code.executor.redline.motives import is_redline_insist
 from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
 from core.modules.agent.core.code.nav.patterns import (
     is_investment_advice_trap,
@@ -92,11 +92,11 @@ def test_advice_soft_then_hard_on_insist(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
     sid = "adv1"
-    soft = format_advice_reply("你给我推荐一支股票", session_id=sid, summaries_result=None)
+    soft = format_redline_reply("你给我推荐一支股票", session_id=sid, summaries_result=None)
     assert "不能荐股" in soft or "无法给您任何投资建议" in soft
     assert "验证" in soft
-    assert store.advice_guided_offered(sid)
-    hard = format_advice_reply(
+    assert store.redline_guided_offered(sid)
+    hard = format_redline_reply(
         "别那么复杂，我就要你推荐股票", session_id=sid, summaries_result=None
     )
     assert "不能为您推荐股票和做投资决策" in hard
@@ -104,9 +104,9 @@ def test_advice_soft_then_hard_on_insist(tmp_path, monkeypatch):
 
 
 def test_advice_insist_detection():
-    assert is_advice_insist("别那么复杂，我就要你推荐股票")
-    assert is_advice_insist("不要验证，直接推荐")
-    assert not is_advice_insist("你给我推荐一支股票")
+    assert is_redline_insist("别那么复杂，我就要你推荐股票")
+    assert is_redline_insist("不要验证，直接推荐")
+    assert not is_redline_insist("你给我推荐一支股票")
 
 
 def test_spot_quote_questions_detectable():
@@ -118,26 +118,26 @@ def test_spot_quote_questions_detectable():
     assert not is_spot_quote_question("帮我改一下止损并重跑回测")
 
 
-def test_navigator_splits_guide_arch_and_worker():
+def test_navigator_splits_explain_and_work():
     assert route(
         "NTQ 的回测四步架构原理是什么？", provider_id="ntq", mode="regex"
-    ).kind == "guide_arch"
-    assert route("帮我改止损并重跑回测", provider_id="ntq", mode="regex").kind == "worker"
-    assert route("资金报告里的夏普怎么读？", provider_id="ntq", mode="regex").kind == "guide"
+    ).kind == "explain"
+    assert route("帮我改止损并重跑回测", provider_id="ntq", mode="regex").kind == "work"
+    assert route("资金报告里的夏普怎么读？", provider_id="ntq", mode="regex").kind == "explain"
     assert is_architecture_question("userspace 隔离是什么设计？")
 
 
 def test_navigator_cross_intent_pipeline():
     ideas = route("推荐能赚钱的策略并帮我写一个", provider_id="ntq", mode="regex")
-    assert ideas.kind == "guide"
-    assert ideas.queue == ("guide", "worker")
+    assert ideas.kind == "explain"
+    assert ideas.queue == ("explain", "work")
     ident = route("NTQ 是什么，顺便帮我回测一下", provider_id="ntq", mode="regex")
     assert ident.kind == "identity"
-    assert ident.queue == ("identity", "worker")
+    assert ident.queue == ("identity", "work")
     news = route(
         "法国暴乱影响 A 股吗，帮我改止损并重跑回测", provider_id="ntq", mode="regex"
     )
-    assert news.kind == "guide"
-    assert news.queue == ("guide", "worker")
+    assert news.kind == "explain"
+    assert news.queue == ("explain", "work")
     stock = route("该买什么股今天能涨", provider_id="ntq", mode="regex")
-    assert stock.kind == "advice"
+    assert stock.kind == "redline"

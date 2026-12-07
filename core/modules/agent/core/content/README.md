@@ -5,10 +5,10 @@
 | 目录 | 含义 |
 |------|------|
 | `global/` | 任何事都要：`whoiam`、`responsibility`、`redlines`、会话前缀 |
-| `specific/nav/` | 分流 classifier + advice 固定回复 |
+| `specific/nav/` | 分流 classifier、固定回复、缺口表 |
 | `specific/guider/` | 介绍者 system / nudges / allowlist / 回答风格 |
 | `specific/worker/` | 执行者 system / nudges |
-| `specific/present/` | present 阶段：把 work 结论按 scenario 模版改版式 |
+| `specific/present/` | 回复服务提示词：把结论按 scenario 模版改版式 |
 | `ntq_wiki/` | NTQ 知识（`wiki/` 概念、`know_how/` **如何得到结果**）；默认只经 guider allowlist 注入，**不**整包灌进 worker |
 | `templates/` | **如何呈现结果**：一 scenario 一模版；registry 在 `PRESENTATION_SCENARIOS` |
 

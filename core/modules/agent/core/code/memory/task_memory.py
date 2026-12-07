@@ -111,13 +111,19 @@ def open_task(
 
 
 def ensure_worker_task(
-    session_id: str = DEFAULT_SESSION_ID, *, goal: str
+    session_id: str = DEFAULT_SESSION_ID,
+    *,
+    goal: str,
+    continues: bool = False,
 ) -> Dict[str, Any]:
-    """worker 入口：同目标续开；换题则闭旧开新。"""
+    """worker 入口：同目标续开；换题则闭旧开新。
+
+    ``continues`` 为真时，已有进行中的任务就沿用，不因这句措辞不同而另开。
+    """
     g = _clip(str(goal or "").strip(), TASK_GOAL_MAX_CHARS)
     cur = get_task(session_id)
     if cur and cur.get("status") in ("active", "blocked_confirm"):
-        if not g or cur.get("goal") == g:
+        if continues or not g or cur.get("goal") == g:
             return cur
         return open_task(session_id, kind="worker", goal=g)
     return open_task(session_id, kind="worker", goal=g or "worker")
@@ -299,7 +305,7 @@ def migrate_flat_into_task(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     facts = {
         str(k): v
         for k, v in facts.items()
-        if str(k).strip() and v is not None and str(k) != "advice_guided"
+        if str(k).strip() and v is not None and str(k) != "redline_guided"
     }
     last = raw.get("last_task") if isinstance(raw.get("last_task"), dict) else {}
     if not (strategy_key or tag_key or table_key or pending or facts or last.get("task_id")):

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from core.modules.agent.core.code.executor.dispatch import jobs_from_route
 from core.modules.agent.core.code.nav.plan import PlanItem
-from core.modules.agent.core.code.nav.router import Route
+from core.modules.agent.core.code.nav.router import Route, regex_route
 
 
-def test_plan_order_beats_legacy_queue() -> None:
+def test_plan_order() -> None:
     decision = Route(
-        kind="worker",
-        queue=("worker", "identity"),
+        kind="work",
+        queue=("work", "identity"),
         tone="neutral",
         plan=(
             PlanItem(i=1, action="work", text="帮我回测"),
@@ -18,25 +18,30 @@ def test_plan_order_beats_legacy_queue() -> None:
         ),
     )
     assert jobs_from_route(decision, "帮我回测，你是谁") == [
-        ("work", "帮我回测"),
-        ("identity", "你是谁"),
+        ("work", "帮我回测", False),
+        ("identity", "你是谁", False),
     ]
 
 
-def test_regex_queue_uses_full_text() -> None:
-    decision = Route(kind="identity", queue=("identity", "worker"))
+def test_without_plan_is_empty() -> None:
+    decision = Route(kind="identity", queue=("identity", "work"))
+    assert jobs_from_route(decision, "NTQ 是什么，顺便帮我回测一下") == []
+
+
+def test_regex_route_carries_plan() -> None:
+    decision = regex_route("NTQ 是什么，顺便帮我回测一下")
     assert jobs_from_route(decision, "NTQ 是什么，顺便帮我回测一下") == [
-        ("identity", "NTQ 是什么，顺便帮我回测一下"),
-        ("work", "NTQ 是什么，顺便帮我回测一下"),
+        ("identity", "NTQ 是什么，顺便帮我回测一下", False),
+        ("work", "NTQ 是什么，顺便帮我回测一下", False),
     ]
 
 
 def test_explain_architecture_slice() -> None:
     decision = Route(
-        kind="guide_arch",
-        queue=("guide_arch",),
+        kind="explain",
+        queue=("explain",),
         plan=(PlanItem(i=1, action="explain", text="回测四步架构原理是什么"),),
     )
     assert jobs_from_route(decision, "回测四步架构原理是什么") == [
-        ("explain_arch", "回测四步架构原理是什么"),
+        ("explain_arch", "回测四步架构原理是什么", False),
     ]

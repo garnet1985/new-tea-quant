@@ -97,12 +97,12 @@ flowchart TD
 | **上下文门卫** | 投影够不够用；不够则管控（压缩/归档/忘掉旧摘录） | **小特有功能**。可独立（推荐，挂在 pipeline 入口）；也可由 Nav 调用。**不是** Nav 语义本身 |
 | **Nav** | 决策模型一次：拆问、粗 action、写出 tone；排出 `items` | **仅此**。计划形状 `{tone, items:[{i,text,action}]}` |
 
-粗 action（当前）：`identity` · `advice` · `explain` · `work` · `feedback` · `gap` · `confirm`。不在 Nav 里再拆回测/扫描/一只还是一组。
+粗 action：`identity` · `redline` · `advice` · `explain` · `work` · `feedback` · `confirm` · `out_of_scope`。`gap` 不由模型给出，只在 `content/specific/nav/gaps.md` 命中时由程序改写。`continues` 是续接标记，不是动作。不在 Nav 里再拆 work。
 
 **明确不在 Nav：** 各 action 执行模版、`work` 任务分析、工具环、「足够输出？」、回复模版拼装。
 
-实现：Nav → `nav/classifier.py`、`plan.py`、`content/specific/nav/classifier.md`；门卫 → `context/memory_gate.py`（现挂 pipeline，独立于 Nav 包）。  
-队列落地后的执行仍暂投影到旧单管道（只跑队首）；分管道另做。
+实现：Nav → `nav/classifier.py`、`plan.py`、`gaps.py`、`content/specific/nav/classifier.md`；门卫 → `context/memory_gate.py`（现挂 pipeline，独立于 Nav 包）。  
+队列按 action 分发。`work` 仍是一个动作，任务分析以后再做。
 
 ---
 

@@ -181,8 +181,8 @@ PLACEHOLDER_REPLIES: FrozenSet[str] = frozenset(
     }
 )
 
-# --- 呈现（ask → work* → present?；content/templates/；与 know_how 分离）---
-# scenario → 模版路径；命中规则在 executor/shared/present.py（一 scenario 一模版）
+# --- 回复服务（content/templates/；与 know_how 分离）---
+# scenario → 模版路径；命中规则在 reply/present.py（一 scenario 一模版）
 PRESENTATION_SCENARIOS: Dict[str, str] = {
     "backtest_price": "templates/backtest_price.md",
     "backtest_enum": "templates/backtest_enum.md",

@@ -1,4 +1,4 @@
-"""对话态 M0：读写、投影、清会话、旧 facts 迁移。"""
+"""对话态 M0：读写、投影、清会话。"""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ def session_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_patch_get_clear(session_dir: Path) -> None:
     sid = "m0a"
     assert dm.get_dialogue_memory(sid) == dm.empty_dialogue()
-    dm.patch_dialogue_memory(sid, advice_guided=True, last_motive="B")
+    dm.patch_dialogue_memory(sid, redline_guided=True, last_motive="B")
     got = dm.get_dialogue_memory(sid)
-    assert got["advice_guided"] is True
+    assert got["redline_guided"] is True
     assert got["last_motive"] == "B"
     block = dm.dialogue_projection(sid)
     assert "已软拒荐股" in block
@@ -35,7 +35,7 @@ def test_patch_get_clear(session_dir: Path) -> None:
 
 def test_idea_draft_clip_and_note(session_dir: Path) -> None:
     sid = "m0b"
-    dm.patch_dialogue_memory(sid, advice_guided=True)
+    dm.patch_dialogue_memory(sid, redline_guided=True)
     long = "x" * 400
     dm.patch_dialogue_memory(sid, user_idea_draft=long)
     assert len(dm.get_dialogue_memory(sid)["user_idea_draft"]) == 240
@@ -47,25 +47,22 @@ def test_idea_draft_clip_and_note(session_dir: Path) -> None:
     assert dm.get_dialogue_memory(sid)["user_idea_draft"] == before
 
 
-def test_migrate_advice_guided_from_facts(session_dir: Path) -> None:
+def test_flat_facts_guided_is_not_lifted(session_dir: Path) -> None:
+    """不再从旧 facts 抬旗标；只认 dialogue.redline_guided。"""
     sid = "m0c"
     path = store.session_directory(sid) / "state.json"
     path.write_text(
-        '{"strategy_key":"","last_task":{},"facts":{"advice_guided":true},'
+        '{"strategy_key":"","last_task":{},"facts":{"redline_guided":true},'
         '"pending":""}\n',
         encoding="utf-8",
     )
     state = store.load_state(sid)
-    assert state["dialogue"]["advice_guided"] is True
+    assert state["dialogue"]["redline_guided"] is False
     assert "facts" not in state
-    store.save_state(state, sid)
-    again = store.load_state(sid)
-    assert again["dialogue"]["advice_guided"] is True
-    assert store.advice_guided_offered(sid)
 
 
-def test_mark_advice_guided_api(session_dir: Path) -> None:
+def test_mark_redline_guided_api(session_dir: Path) -> None:
     sid = "m0d"
-    store.mark_advice_guided(sid)
-    assert store.advice_guided_offered(sid)
-    assert dm.get_dialogue_memory(sid)["advice_guided"] is True
+    store.mark_redline_guided(sid)
+    assert store.redline_guided_offered(sid)
+    assert dm.get_dialogue_memory(sid)["redline_guided"] is True

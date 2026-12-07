@@ -87,11 +87,16 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
         "prepare_turn_memory",
         lambda *_a, **_k: {"branch": "business", "compacted": False},
     )
+    from core.modules.agent.core.code.nav.plan import PlanItem
+    from core.modules.agent.core.code.nav.router import Route
+
     monkeypatch.setattr(
         pipe_mod,
         "navigate",
-        lambda text, provider_id, billing=None, session_id=None: MagicMock(
-            kind="identity"
+        lambda text, provider_id, billing=None, session_id=None: Route(
+            kind="identity",
+            queue=("identity",),
+            plan=(PlanItem(i=1, action="identity", text=text),),
         ),
     )
     from core.modules.agent.core.code.executor.identity import run as identity_run

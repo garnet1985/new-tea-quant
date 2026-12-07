@@ -50,6 +50,14 @@ def test_switch_topic_closes_old(session_dir: Path) -> None:
     assert cards[0]["goal"] == "任务甲"
 
 
+def test_continues_keeps_current_task(session_dir: Path) -> None:
+    sid = "tcont"
+    first = tm.ensure_worker_task(sid, goal="任务甲")
+    again = tm.ensure_worker_task(sid, goal="那回测呢", continues=True)
+    assert again["id"] == first["id"]
+    assert again["goal"] == "任务甲"
+
+
 def test_update_state_from_tool_writes_binding(session_dir: Path) -> None:
     sid = "t3"
     tm.ensure_worker_task(sid, goal="写策略")
@@ -71,16 +79,16 @@ def test_migrate_flat_state(session_dir: Path) -> None:
     path = store.session_directory(sid) / "state.json"
     path.write_text(
         '{"strategy_key":"old_s","last_task":{"task_id":"abc","kind":"worker",'
-        '"status":"active"},"facts":{"win_rate":0.5,"advice_guided":true},'
+        '"status":"active"},"facts":{"win_rate":0.5,"redline_guided":true},'
         '"pending":"awaiting_plan_confirm"}\n',
         encoding="utf-8",
     )
     state = store.load_state(sid)
-    assert state["dialogue"]["advice_guided"] is True
+    assert state["dialogue"]["redline_guided"] is False
     assert state["task"] is not None
     assert state["task"]["binding"]["strategy_key"] == "old_s"
     assert state["task"]["facts"]["win_rate"] == 0.5
-    assert "advice_guided" not in state["task"]["facts"]
+    assert "redline_guided" not in state["task"]["facts"]
     assert state["task"]["pending"] == "awaiting_plan_confirm"
     store.save_state(state, sid)
     again = store.load_state(sid)
@@ -108,11 +116,11 @@ def test_clear_task_memory_keeps_dialogue_and_optional_recent(
     tm.ensure_worker_task(sid, goal="甲")
     tm.close_task(sid, one_liner="甲完成")
     tm.ensure_worker_task(sid, goal="乙")
-    store.mark_advice_guided(sid)
+    store.mark_redline_guided(sid)
     store.clear_task_memory(sid, clear_recent=False)
     assert tm.get_task(sid) is None
     assert len(tm.get_recent_cards(sid)) == 1
-    assert store.advice_guided_offered(sid)
+    assert store.redline_guided_offered(sid)
     store.clear_task_memory(sid, clear_recent=True)
     assert tm.get_recent_cards(sid) == []
-    assert store.advice_guided_offered(sid)
+    assert store.redline_guided_offered(sid)

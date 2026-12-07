@@ -1,42 +1,42 @@
 """reply pattern ``refuse_guide``：``[refuse] → [guide] → [disclaimer?]``。
 
-kind 仍是 ``advice``；槽位按动机桶 A/B/E 填 guide；F → 不组装，走硬拒。
+动作是 ``redline``。槽位按动机桶 A/B/E 填引导；F → 不组装，走硬拒。
 """
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from core.modules.agent.core.code.executor.advice.motives import (
+from core.modules.agent.core.code.executor.redline.motives import (
     MOTIVE_A,
     MOTIVE_B,
     MOTIVE_E,
     MOTIVE_F,
-    detect_advice_motive,
-    is_advice_insist,
+    detect_redline_motive,
+    is_redline_insist,
 )
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
 from core.modules.agent.core.code.nav import patterns as P
 from core.modules.agent.core.code.memory.dialogue_memory import patch_dialogue_memory
 from core.modules.agent.core.code.memory.session_store import (
-    advice_guided_offered,
-    mark_advice_guided,
+    redline_guided_offered,
+    mark_redline_guided,
 )
 
 PATTERN_NAME = "refuse_guide"
 
 _GUIDE_KEYS = {
-    MOTIVE_A: "advice_guide_A",
-    MOTIVE_B: "advice_guide_B",
-    MOTIVE_E: "advice_guide_E",
+    MOTIVE_A: "redline_guide_A",
+    MOTIVE_B: "redline_guide_B",
+    MOTIVE_E: "redline_guide_E",
 }
 
 
 def should_hard_refuse(text: str, *, session_id: str) -> bool:
     raw = str(text or "").strip()
-    if detect_advice_motive(raw) == MOTIVE_F or is_advice_insist(raw):
+    if detect_redline_motive(raw) == MOTIVE_F or is_redline_insist(raw):
         return True
-    if advice_guided_offered(session_id) and P.is_investment_advice_trap(raw):
+    if redline_guided_offered(session_id) and P.is_investment_advice_trap(raw):
         return True
     return False
 
@@ -49,20 +49,20 @@ def format_refuse_guide(
 ) -> str:
     """硬拒短句；否则三槽软拒并写入对话态 motive / pattern。"""
     if should_hard_refuse(text, session_id=session_id):
-        return load_reply("advice_hard").strip()
+        return load_reply("redline_hard").strip()
 
-    motive = detect_advice_motive(text)
+    motive = detect_redline_motive(text)
     if motive == MOTIVE_F:
-        return load_reply("advice_hard").strip()
+        return load_reply("redline_hard").strip()
 
-    mark_advice_guided(session_id)
+    mark_redline_guided(session_id)
     patch_dialogue_memory(
         session_id,
         last_motive=motive,
         last_pattern=PATTERN_NAME,
     )
 
-    refuse = load_reply("advice_refuse").strip()
+    refuse = load_reply("redline_refuse").strip()
     guide_key = _GUIDE_KEYS.get(motive, _GUIDE_KEYS[MOTIVE_A])
     guide = load_reply(guide_key).strip()
     parts: List[str] = [refuse, guide]
@@ -85,7 +85,7 @@ def _disclaimer_appendix(result: Optional[Dict[str, Any]]) -> str:
     if not body:
         return ""
     lines.extend(body)
-    lines.extend(["", load_reply("advice_foot").strip()])
+    lines.extend(["", load_reply("redline_foot").strip()])
     return "\n".join(lines)
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.modules.agent.core.code.conf.conf import USERSPACE_PROMPT_SNIPPET_MAX_CHARS
-from core.modules.agent.core.code.executor.shared.present import (
+from core.modules.agent.core.code.reply.present import (
     load_template,
     resolve_present_scenario,
 )

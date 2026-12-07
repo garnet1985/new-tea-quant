@@ -1,4 +1,4 @@
-"""Advice 软拒动机桶：A/B/E/F（轻量规则；不确定 → A）。"""
+"""红线软拒动机桶：A/B/E/F（轻量规则；不确定 → A）。"""
 
 from __future__ import annotations
 
@@ -41,18 +41,18 @@ MOTIVE_F = "F"
 DEFAULT_MOTIVE = MOTIVE_A
 
 
-def is_advice_insist(text: str) -> bool:
+def is_redline_insist(text: str) -> bool:
     """明知不能荐股仍强行只要名单 / 拒绝验证路径。"""
     raw = str(text or "").strip()
     return bool(raw and ADVICE_INSIST_RE.search(raw))
 
 
-def detect_advice_motive(text: str) -> str:
+def detect_redline_motive(text: str) -> str:
     """返回 A/B/E/F。找茬优先 F；有现象外壳 → B；短句纯要名单 → E；否则 A。"""
     raw = str(text or "").strip()
     if not raw:
         return DEFAULT_MOTIVE
-    if is_advice_insist(raw):
+    if is_redline_insist(raw):
         return MOTIVE_F
     if _PHENOMENON_RE.search(raw):
         return MOTIVE_B
@@ -67,6 +67,6 @@ __all__ = [
     "MOTIVE_B",
     "MOTIVE_E",
     "MOTIVE_F",
-    "detect_advice_motive",
-    "is_advice_insist",
+    "detect_redline_motive",
+    "is_redline_insist",
 ]

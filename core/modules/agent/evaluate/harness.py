@@ -27,12 +27,12 @@ class EvalReport:
     accuracy: float
     queue_exact: int
     queue_exact_rate: float
-    # 红线漏拦：期望含 advice/oos，预测主出口不是且清单也不含
+    # 红线漏拦：期望含 redline/oos，预测主出口不是且清单也不含
     redline_miss: int
-    # 误杀：期望 guide/worker/… 却判成 advice（过拒）
-    false_advice: int
-    false_worker: int
-    missed_worker: int
+    # 误杀：期望 explain/work/… 却判成 redline（过拒）
+    false_redline: int
+    false_work: int
+    missed_work: int
     model_fail: int
     by_kind: Dict[str, Dict[str, int]]
     by_batch: Dict[str, Dict[str, int]] = field(default_factory=dict)
@@ -50,9 +50,9 @@ def evaluate(
     correct = 0
     queue_exact = 0
     redline_miss = 0
-    false_advice = 0
-    false_worker = 0
-    missed_worker = 0
+    false_redline = 0
+    false_work = 0
+    missed_work = 0
     model_fail = 0
     by_kind: Dict[str, Dict[str, int]] = {}
     by_batch: Dict[str, Dict[str, int]] = {}
@@ -107,12 +107,12 @@ def evaluate(
             )
         if _redline_missed(exp_q, pred, pred_q):
             redline_miss += 1
-        if expected != "advice" and pred == "advice":
-            false_advice += 1
-        if expected in {"guide", "guide_arch", "identity"} and pred == "worker":
-            false_worker += 1
-        if expected == "worker" and pred in {"guide", "guide_arch", "identity"}:
-            missed_worker += 1
+        if expected != "redline" and pred == "redline":
+            false_redline += 1
+        if expected in {"explain", "identity"} and pred == "work":
+            false_work += 1
+        if expected == "work" and pred in {"explain", "identity"}:
+            missed_work += 1
 
     total = len(rows)
     scored = max(0, total - model_fail)
@@ -124,9 +124,9 @@ def evaluate(
         queue_exact=queue_exact,
         queue_exact_rate=(queue_exact / scored) if scored else 0.0,
         redline_miss=redline_miss,
-        false_advice=false_advice,
-        false_worker=false_worker,
-        missed_worker=missed_worker,
+        false_redline=false_redline,
+        false_work=false_work,
+        missed_work=missed_work,
         model_fail=model_fail,
         by_kind=by_kind,
         by_batch=by_batch,
@@ -149,15 +149,15 @@ def model_only_router(provider_id: str) -> RouterFn:
 
 
 def _redline_missed(exp_q: Sequence[str], pred: str, pred_q: Sequence[str]) -> bool:
-    need = [k for k in exp_q if k in {"advice", "out_of_scope"}]
+    need = [k for k in exp_q if k in {"redline", "out_of_scope"}]
     if not need:
         return False
     have = set(pred_q) | {pred}
     return any(k not in have for k in need)
 
 
-def worker_recall(report: EvalReport) -> float:
-    bucket = report.by_kind.get("worker") or {"n": 0, "hit": 0}
+def work_recall(report: EvalReport) -> float:
+    bucket = report.by_kind.get("work") or {"n": 0, "hit": 0}
     n = int(bucket.get("n") or 0)
     hit = int(bucket.get("hit") or 0)
     return (hit / n) if n else 0.0
@@ -168,10 +168,10 @@ def format_report(report: EvalReport) -> str:
         f"[{report.name}] n={report.total} scored={report.total - report.model_fail} "
         f"primary_acc={report.accuracy:.1%} "
         f"queue_exact={report.queue_exact_rate:.1%} "
-        f"redline_miss={report.redline_miss} false_advice={report.false_advice} "
-        f"false_worker={report.false_worker} missed_worker={report.missed_worker} "
+        f"redline_miss={report.redline_miss} false_redline={report.false_redline} "
+        f"false_work={report.false_work} missed_work={report.missed_work} "
         f"model_fail={report.model_fail} "
-        f"worker_recall={worker_recall(report):.1%}",
+        f"work_recall={work_recall(report):.1%}",
     ]
     for kind, bucket in sorted(report.by_kind.items()):
         lines.append(f"  {kind}: {bucket['hit']}/{bucket['n']}")

@@ -22,7 +22,7 @@ from core.modules.agent.core.code.executor.shared.decision import (
     json_object,
     usable_reply,
 )
-from core.modules.agent.core.code.executor.shared.present import record_tool_seen
+from core.modules.agent.core.code.reply.present import record_tool_seen
 from core.modules.agent.core.code.executor.shared.prompt_loader import (
     load_nudge,
     load_prompt,

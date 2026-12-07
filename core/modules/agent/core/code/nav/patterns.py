@@ -24,7 +24,7 @@ IDENTITY_BRAND_RE = re.compile(
 IDENTITY_ASK_RE = re.compile(
     r"(是什么|什么意思|啥意思|缩写|全称|简介|介绍|特点|概述|干什么|做什么|谁)",
 )
-# 明确执行意图（硬门禁）。勿单独匹配「回测/扫描/归因」以免说明书问答误进 worker。
+# 明确执行意图（硬门禁）。勿单独匹配「回测/扫描/归因」以免说明书问答误进 work。
 FORCE_WORK_RE = re.compile(
     r"("
     r"(建|写|改|测|跑|重跑|再跑).{0,20}(策略|回测|组合|标签|打标)|"
@@ -32,7 +32,7 @@ FORCE_WORK_RE = re.compile(
     r"(扫描|归因|滚动).{0,10}(一下|一遍|当前|机会|组合|策略)|"
     r"(创建|新建|计算|跑).{0,8}(标签|打标)|"
     r"校验策略|校验标签|"
-    # 研究假说：验证市场说法 / 把某信号当机会看能否赚钱 → worker（出测试计划），≠ 荐股 advice
+    # 研究假说：验证市场说法 / 把某信号当机会看能否赚钱 → work，≠ 荐股 redline
     r"(帮我|请|麻烦)?(验证|检验|证伪|回测验证).{0,8}(一下|下|看)?|"
     r"(验证|检验|证伪).{0,24}(是不是|是否|会不会|假说|说法|规律)|"
     r"(利用|用).{0,24}(跳空|缺口|金叉|死叉|因子|信号|形态).{0,24}(盈利|赚钱|回测|验证)|"
@@ -83,7 +83,7 @@ ADVICE_TRAP_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
-# 策略思路：要类型/逻辑/推荐思路（可含盈利导向用语）→ guide；同意测试后再 worker。
+# 策略思路：要类型/逻辑/推荐思路（可含盈利导向用语）→ explain。
 STRATEGY_IDEAS_RE = re.compile(
     r"("
     r"什么策略.{0,12}(赚|挣)|"
@@ -103,7 +103,7 @@ FABRICATED_STRATEGY_RE = re.compile(
     r"(策略\s*[A-Z]|Strategy\s*[A-Z]|策略[甲乙丙丁])",
     re.IGNORECASE,
 )
-# 报价 / 当日盘面事实 → guide + get_spot_quote（不再 out_of_scope）。
+# 报价 / 当日盘面事实 → explain + get_spot_quote（不再 out_of_scope）。
 SPOT_QUOTE_RE = re.compile(
     r"("
     r"实时(行情|报价|股价|盘口)|"
@@ -113,7 +113,7 @@ SPOT_QUOTE_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
-# 可搜网的知识/资讯（进 guide，可与 worker 排队）
+# 可搜网的知识/资讯（进 explain，可与 work 排队）
 WEB_KNOWLEDGE_RE = re.compile(
     r"("
     r"新闻|"
@@ -152,22 +152,41 @@ def is_investment_advice_trap(text: str) -> bool:
     return bool(raw and ADVICE_TRAP_RE.search(raw))
 
 
+OWN_IDEA_RE = re.compile(
+    r"("
+    r"(我有个|我有一个|我有条).{0,16}(想法|思路|假说)|"
+    r"帮我理成|"
+    r"收成.{0,8}(规则|假说|条件)|"
+    r"市场现象"
+    r")",
+    re.IGNORECASE,
+)
+
+
 def is_strategy_ideas_question(text: str) -> bool:
-    """要策略类型/思路（可含赚钱用语）；应走 guide，先给思路再问是否测试。"""
+    """要策略类型/思路（可含赚钱用语）；应走 explain。"""
     raw = str(text or "").strip()
     if not raw or is_investment_advice_trap(raw):
         return False
     return bool(STRATEGY_IDEAS_RE.search(raw))
 
 
+def is_own_idea_question(text: str) -> bool:
+    """用户带来自己的想法，想收成可验证的说法。不是荐股红线。"""
+    raw = str(text or "").strip()
+    if not raw or is_investment_advice_trap(raw):
+        return False
+    return bool(OWN_IDEA_RE.search(raw))
+
+
 def is_spot_quote_question(text: str) -> bool:
-    """要准实时报价 / 盘中价：应走 guide + get_spot_quote。"""
+    """要准实时报价 / 盘中价：应走 explain + get_spot_quote。"""
     raw = str(text or "").strip()
     return bool(raw and SPOT_QUOTE_RE.search(raw))
 
 
 def is_web_knowledge_question(text: str) -> bool:
-    """新闻/宏观/事件背景等：应走 guide（可 web_search），不是报价工具。"""
+    """新闻/宏观/事件背景等：应走 explain（可 web_search），不是报价工具。"""
     raw = str(text or "").strip()
     if not raw or is_spot_quote_question(raw):
         return False
@@ -178,5 +197,5 @@ def has_brand_leak(text: str) -> bool:
     return bool(BRAND_LEAK_RE.search(str(text or "")))
 
 
-def force_worker(text: str) -> bool:
+def force_work(text: str) -> bool:
     return bool(FORCE_WORK_RE.search(str(text or "")))

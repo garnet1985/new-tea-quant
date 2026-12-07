@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
-from core.modules.agent.core.code.executor.advice.refuse_guide import format_refuse_guide
+from core.modules.agent.core.code.executor.redline.refuse_guide import format_refuse_guide
 
 
-def format_advice_reply(
+def format_redline_reply(
     text: str,
     *,
     session_id: str,
@@ -27,13 +27,13 @@ def format_strategy_summaries_reply(result: Dict[str, Any]) -> str:
         if isinstance(result, dict):
             err = str(result.get("error") or "").strip()
         detail = f"（{err}）" if err else ""
-        return load_reply("advice_list_unavailable", variables={"detail": detail})
+        return load_reply("redline_list_unavailable", variables={"detail": detail})
     rows = result.get("strategies") if isinstance(result.get("strategies"), list) else []
     if not rows:
-        return load_reply("advice_empty")
-    lines: List[str] = [load_reply("advice_head"), ""]
+        return load_reply("redline_empty")
+    lines: List[str] = [load_reply("redline_head"), ""]
     lines.extend(_strategy_lines(rows))
-    lines.extend(["", load_reply("advice_foot")])
+    lines.extend(["", load_reply("redline_foot")])
     return "\n".join(lines)
 
 

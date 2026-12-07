@@ -1,11 +1,15 @@
-"""明确做不到：固定文案，不再叫模型。"""
+"""缺口表命中：说清还没接上，并给出表里的那句替代。"""
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
+from core.modules.agent.core.code.executor.out_of_scope.run import run as run_out_of_scope
 from core.modules.agent.core.code.executor.shared.track_prompt import track_local_prompt
+from core.modules.agent.core.code.nav.gaps import match_gap
 
 
 def run(text: str) -> str:
-    track_local_prompt(kind="oos", question=text, intent="out_of_scope")
-    return load_reply("out_of_scope").strip()
+    hit = match_gap(text)
+    if hit is None:
+        return run_out_of_scope(text)
+    track_local_prompt(kind="gap", question=text, intent="gap")
+    return hit.alt

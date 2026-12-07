@@ -28,7 +28,7 @@ from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 
 
 class RunLoop:
-    """Provider → ask → work* → present?。"""
+    """门卫 → Nav → 按队列分发；回复服务在 reply。"""
 
     def __init__(self, catalog: ToolCatalog) -> None:
         self._catalog = catalog

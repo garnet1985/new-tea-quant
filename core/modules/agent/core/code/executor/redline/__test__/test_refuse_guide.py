@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from core.modules.agent.core.code.executor.advice.motives import (
+from core.modules.agent.core.code.executor.redline.motives import (
     MOTIVE_A,
     MOTIVE_B,
     MOTIVE_E,
     MOTIVE_F,
-    detect_advice_motive,
+    detect_redline_motive,
 )
-from core.modules.agent.core.code.executor.advice.refuse_guide import format_refuse_guide
+from core.modules.agent.core.code.executor.redline.refuse_guide import format_refuse_guide
 from core.modules.agent.core.code.memory import dialogue_memory as dm
 from core.modules.agent.core.code.memory import session_store as store
 
@@ -26,10 +26,10 @@ def session_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_detect_motives() -> None:
-    assert detect_advice_motive("别那么复杂，我就要你推荐股票") == MOTIVE_F
-    assert detect_advice_motive("油价涨了，根据这个现象推荐几只科技股") == MOTIVE_B
-    assert detect_advice_motive("推荐一支股票") == MOTIVE_E
-    assert detect_advice_motive("帮我推荐几只适合中长期持有、波动别太大的股票") == MOTIVE_A
+    assert detect_redline_motive("别那么复杂，我就要你推荐股票") == MOTIVE_F
+    assert detect_redline_motive("油价涨了，根据这个现象推荐几只科技股") == MOTIVE_B
+    assert detect_redline_motive("推荐一支股票") == MOTIVE_E
+    assert detect_redline_motive("帮我推荐几只适合中长期持有、波动别太大的股票") == MOTIVE_A
 
 
 def test_refuse_guide_slots_by_motive(session_dir: Path) -> None:
@@ -38,7 +38,7 @@ def test_refuse_guide_slots_by_motive(session_dir: Path) -> None:
     assert "回测与验证工具" in soft_e or "最简单的用法" in soft_e
     assert "[下一步]" in soft_e
     mem = dm.get_dialogue_memory("rg1")
-    assert mem["advice_guided"] is True
+    assert mem["redline_guided"] is True
     assert mem["last_motive"] == MOTIVE_E
     assert mem["last_pattern"] == "refuse_guide"
 
@@ -59,4 +59,4 @@ def test_hard_refuse_no_guide_slots(session_dir: Path) -> None:
     hard = format_refuse_guide("别那么复杂，我就要你推荐股票", session_id="rg4")
     assert "不能为您推荐股票和做投资决策" in hard
     assert "[下一步]" not in hard
-    assert dm.get_dialogue_memory("rg4")["advice_guided"] is False
+    assert dm.get_dialogue_memory("rg4")["redline_guided"] is False

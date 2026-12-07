@@ -7,7 +7,7 @@ from core.modules.agent.evaluate.harness import (
     evaluate,
     format_report,
     run_ab,
-    worker_recall,
+    work_recall,
 )
 
 __all__ = [
@@ -19,5 +19,5 @@ __all__ = [
     "expected_kinds",
     "format_report",
     "run_ab",
-    "worker_recall",
+    "work_recall",
 ]

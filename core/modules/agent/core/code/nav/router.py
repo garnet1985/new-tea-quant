@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -10,12 +11,18 @@ from core.modules.agent.core.code.conf.conf import NAVIGATOR_MODE_ENV
 from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
 from core.modules.agent.core.code.nav import patterns as P
 from core.modules.agent.core.code.nav.classifier import classify_route, sort_pipeline
+from core.modules.agent.core.code.nav.gaps import overlay_gap
 from core.modules.agent.core.code.nav.plan import PlanItem, TurnPlan
+
+# 整句就是在顺着上一轮说。动作仍由检测给出，只多一个续接标记。
+_CONTINUE_RE = re.compile(
+    r"^(继续|接着|接着说|然后呢|下一步呢|那回测呢|那个呢)[？?。！!\s]*$"
+)
 
 
 @dataclass(frozen=True)
 class Route:
-    """``plan`` 为粗 action（用户顺序）。``queue`` 是投影后的旧 kind，评测仍读它。"""
+    """``plan`` 为粗 action（用户顺序）。``queue`` 与 plan 的 action 一致，评测读它。"""
 
     kind: str
     queue: Tuple[str, ...] = field(default_factory=tuple)
@@ -38,7 +45,7 @@ def route(
     """``provider_id`` 必须是本次锁定的唯一 Provider。"""
     raw = str(text or "").strip()
     if not raw:
-        return Route("guide")
+        return _empty_route()
 
     key = (mode or _mode_from_env()).strip().lower()
     if key == "regex":
@@ -67,70 +74,93 @@ def route(
 
 
 def regex_route(text: str) -> Route:
-    """弱兜底：仅 ``mode=regex``、无 provider、或 classifier 失败时使用。"""
+    """弱兜底：仅 ``mode=regex``、无 provider、或 classifier 失败时使用。
+
+    看不准时落 explain。out_of_scope 交给模型；正则没有产品边界。
+    """
     raw = str(text or "").strip()
     if not raw:
-        return Route("guide")
-    return route_from_kinds(_detect_regex_kinds(raw))
+        return _empty_route()
+    return route_from_kinds(_detect_regex_kinds(raw), raw)
 
 
-def route_from_kinds(kinds: List[str]) -> Route:
-    """正则兜底：仍按旧 rank 排成现有单管道 kind。"""
-    ordered = sort_pipeline(kinds) or ["guide"]
-    return Route(kind=ordered[0], queue=tuple(ordered))
+def route_from_kinds(kinds: List[str], text: str = "") -> Route:
+    """正则兜底：仍按 rank 排。每项文本是整句。"""
+    ordered = sort_pipeline(kinds) or ["explain"]
+    continues = bool(_CONTINUE_RE.fullmatch(str(text or "").strip()))
+    items = [
+        PlanItem(
+            i=index,
+            action=overlay_gap(kind, text),
+            text=text,
+            continues=continues,
+        )
+        for index, kind in enumerate(ordered, start=1)
+    ]
+    actions: List[str] = []
+    kept: List[PlanItem] = []
+    for item in items:
+        if item.action in actions:
+            continue
+        actions.append(item.action)
+        kept.append(item)
+    return Route(kind=actions[0], queue=tuple(actions), plan=tuple(kept))
 
 
 def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
-    """模型计划按用户顺序投影到现有单管道。不重排。"""
+    """模型计划按用户顺序保留。不重排。缺口表可把非红线项改成 gap。"""
     single = len(plan.items) == 1
-    kinds = [_project_action(item, text, single=single) for item in plan.items]
-    if not kinds:
-        kinds = ["guide"]
-    return Route(
-        kind=kinds[0],
-        queue=tuple(kinds),
-        tone=plan.tone,
-        plan=plan.items,
-    )
-
-
-def _project_action(item: PlanItem, text: str, *, single: bool) -> str:
-    """粗 action → 今天仍在跑的 kind。分管道接上之前，feedback/confirm 先走 guide。"""
-    action = item.action
-    if action == "identity":
-        return "identity"
-    if action == "advice":
-        return "advice"
-    if action == "work":
-        return "worker"
-    if action == "gap":
-        return "out_of_scope"
-    if action == "explain":
+    items: List[PlanItem] = []
+    for item in plan.items:
         probe = item.text or (text if single else "")
-        if is_architecture_question(probe):
-            return "guide_arch"
-        return "guide"
-    return "guide"
+        action = overlay_gap(item.action, probe or text)
+        if action == item.action:
+            items.append(item)
+        else:
+            items.append(
+                PlanItem(
+                    i=item.i,
+                    action=action,
+                    text=item.text,
+                    continues=item.continues,
+                )
+            )
+    if not items:
+        items = [PlanItem(i=1, action="out_of_scope", text=text)]
+    actions = [item.action for item in items]
+    return Route(
+        kind=actions[0],
+        queue=tuple(actions),
+        tone=plan.tone,
+        plan=tuple(items),
+    )
 
 
 def _detect_regex_kinds(raw: str) -> List[str]:
     found: List[str] = []
     if P.is_investment_advice_trap(raw):
+        found.append("redline")
+    if (
+        P.is_spot_quote_question(raw)
+        or P.is_strategy_ideas_question(raw)
+        or P.is_web_knowledge_question(raw)
+        or is_architecture_question(raw)
+    ):
+        found.append("explain")
+    if P.is_own_idea_question(raw):
         found.append("advice")
-    if P.is_spot_quote_question(raw):
-        found.append("guide")
-    if P.is_strategy_ideas_question(raw) or P.is_web_knowledge_question(raw):
-        if "guide" not in found:
-            found.append("guide")
-    if is_architecture_question(raw):
-        found.append("guide_arch")
     if P.is_product_identity_question(raw):
         found.append("identity")
-    if P.force_worker(raw):
-        found.append("worker")
+    if P.force_work(raw):
+        found.append("work")
     if not found:
-        found.append("guide")
+        found.append("explain")
     return found
+
+
+def _empty_route() -> Route:
+    item = PlanItem(i=1, action="explain", text="")
+    return Route(kind="explain", queue=("explain",), plan=(item,))
 
 
 def _mode_from_env() -> str:

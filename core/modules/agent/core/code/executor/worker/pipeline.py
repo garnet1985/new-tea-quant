@@ -20,7 +20,7 @@ from core.modules.agent.core.code.conf.conf import (
 )
 from core.modules.agent.core.code.executor.shared.complete import ask
 from core.modules.agent.core.code.executor.shared.decision import decision, usable_reply
-from core.modules.agent.core.code.executor.shared.present import record_tool_seen
+from core.modules.agent.core.code.reply.present import record_tool_seen
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_nudge
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker.prompt import worker_system_prompt

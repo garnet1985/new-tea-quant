@@ -10,7 +10,7 @@
 ## 轨道说明
 
 - **记忆柱** 与 **意图拆细（Intent）分轨**：意图是独立大项目，不接在记忆后面混排。
-- **记忆轨已收口。** 结构按能力分层归位（见模块 `ARCHITECTURE`）。`pipeline` 已按队列分发。下一步：present 收成回复服务。
+- **记忆轨已收口。** 结构按能力分层归位（见模块 `ARCHITECTURE`）。六步目录归位已完成（含 `reply/`）。下一刀可接 action 管道打磨或 work 任务分析。
 
 ## 施工优先级
 
@@ -54,9 +54,9 @@
 4. P9  M-cost           ✅ 收口
 
 【当前：Navigator】
-· 问题解析：一轮一个 tone；items 按用户顺序，action 只出大类（identity / advice / explain / work / feedback / gap / confirm）
-· 执行仍走现有单管道（队首）。分管道、work 的任务分析，下一步再做
-· 细 kind 拆分仍后置
+· 问题解析：一轮一个 tone；items 按用户顺序。action：identity / redline / advice / explain / work / feedback / confirm / out_of_scope
+· gap 只来自本地缺口表；continues 是续接标记。work 先不拆
+· 执行按 action 分发。work 的任务分析下一步再做
 
 【可选小补】
 · P2 续 / P5 / P6

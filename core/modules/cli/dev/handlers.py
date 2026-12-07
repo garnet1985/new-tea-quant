@@ -367,10 +367,23 @@ class DevHandlers:
 
     @staticmethod
     def cmd_agent_try(args: argparse.Namespace) -> int:
-        """试跑一轮：打印 Nav 意图，再按队列执行并打印回复。"""
+        """试跑一轮：打印 Nav 意图，再按队列执行并打印回复。
+
+        原则：凡走 ``Provider=ntq`` 的远端补全都扣猫粮（生产与本机 Drupal 同一套 settle）。
+        ``--regex`` / BYOK 不打 NTQ 远端，不扣 NTQ 猫粮。
+        """
+        import uuid
+
         from core.modules.agent.contracts import AgentError
-        from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS
+        from core.modules.agent.core.code.conf.conf import (
+            PIPELINE_MAX_STEPS,
+            PRODUCT_PROVIDER_ID,
+        )
         from core.modules.agent.core.code.executor.dispatch import run_queue
+        from core.modules.agent.core.code.executor.shared.turn_context import (
+            reset_turn_id,
+            set_turn_id,
+        )
         from core.modules.agent.core.code.memory.session_store import clear_session
         from core.modules.agent.core.code.nav.router import route
         from core.modules.agent.core.code.provider.provider import resolve_provider
@@ -379,7 +392,8 @@ class DevHandlers:
         text = str(getattr(args, "message", None) or "").strip()
         if not text:
             print(
-                '用法: python devcli.py at "一句话" [--regex] [--session ID] [--clear]',
+                '用法: python devcli.py at "一句话" '
+                "[--regex|--provider ID] [--session ID] [--clear]",
                 file=sys.stderr,
             )
             return 2
@@ -400,10 +414,26 @@ class DevHandlers:
             )
             return 1
 
-        pid = provider.id if provider.available else (provider_id or "ntq")
+        pid = provider.id if provider.available else (provider_id or PRODUCT_PROVIDER_ID)
+        site_base, loopback = DevHandlers._agent_try_site()
         mode = "regex" if use_regex else None
-        billing: dict = {}
+        billing: dict = {"catfood_spent": 0.0, "balance": None}
+        turn_id = ""
+        turn_token = None
+        # ntq 通道无论生产还是本机 Drupal，都走正式 turn settle，不留免费口。
+        if not use_regex and pid == PRODUCT_PROVIDER_ID:
+            turn_id = str(uuid.uuid4())
+            billing["turn_id"] = turn_id
+            turn_token = set_turn_id(turn_id)
+
+        closed = False
         try:
+            print(f"session: {sid}")
+            print(f"nav: {'regex' if use_regex else 'model'}")
+            print(f"provider: {pid}")
+            print(f"site: {site_base}" + (" (loopback)" if loopback else ""))
+            print(DevHandlers._agent_try_billing_hint(pid, use_regex, loopback))
+
             decision = route(
                 text,
                 provider_id=pid,
@@ -411,32 +441,24 @@ class DevHandlers:
                 billing=billing,
                 session_id=sid,
             )
-        except AgentError as exc:
-            print(str(exc), file=sys.stderr)
-            return 1
+            print(f"intent: {decision.kind}")
+            print(f"queue: {', '.join(decision.queue)}")
+            print(f"tone: {decision.tone}")
+            print("plan:")
+            if not decision.plan:
+                print("  (empty)")
+            else:
+                for item in decision.plan:
+                    cont = " continues=true" if item.continues else ""
+                    print(f"  {item.i}. {item.action}{cont}")
+                    slice_text = str(item.text or "").strip() or text
+                    print(f"     {slice_text}")
 
-        print(f"session: {sid}")
-        print(f"nav: {'regex' if use_regex else 'model'}")
-        print(f"provider: {pid}")
-        print(f"intent: {decision.kind}")
-        print(f"queue: {', '.join(decision.queue)}")
-        print(f"tone: {decision.tone}")
-        print("plan:")
-        if not decision.plan:
-            print("  (empty)")
-        else:
-            for item in decision.plan:
-                cont = " continues=true" if item.continues else ""
-                print(f"  {item.i}. {item.action}{cont}")
-                slice_text = str(item.text or "").strip() or text
-                print(f"     {slice_text}")
+            if "redline" in decision.queue:
+                DevHandlers._print_redline_diag(text, sid)
 
-        if "redline" in decision.queue:
-            DevHandlers._print_redline_diag(text, sid)
-
-        print()
-        print("reply:")
-        try:
+            print()
+            print("reply:")
             reply, handoff = run_queue(
                 ToolCatalog(),
                 decision,
@@ -446,10 +468,49 @@ class DevHandlers:
                 provider_id=pid,
                 billing=billing,
             )
+            if turn_id:
+                DevHandlers._agent_try_close_turn(
+                    turn_id,
+                    question=text,
+                    billing=billing,
+                    abort=False,
+                )
+                closed = True
+            shown = str(reply or "").strip()
+            print(shown if shown else "(空回复)")
+            print()
+            meta = [
+                f"handoff={bool(handoff)}",
+                f"mode={'work' if handoff else 'ask'}",
+            ]
+            spent = billing.get("catfood_spent")
+            if spent is not None:
+                meta.append(f"catfood_spent={spent}")
+            balance = billing.get("balance")
+            if balance is not None:
+                meta.append(f"balance={balance}")
+            print(f"[{' · '.join(meta)}]")
+            return 0
         except AgentError as exc:
+            if turn_id and not closed:
+                DevHandlers._agent_try_close_turn(
+                    turn_id,
+                    question=text,
+                    billing=billing,
+                    abort=True,
+                )
+                closed = True
             print(str(exc), file=sys.stderr)
             return 1
         except Exception as exc:
+            if turn_id and not closed:
+                DevHandlers._agent_try_close_turn(
+                    turn_id,
+                    question=text,
+                    billing=billing,
+                    abort=True,
+                )
+                closed = True
             if not provider.available:
                 print(
                     f"执行需要可用 Provider（当前不可用）。{exc}",
@@ -457,12 +518,68 @@ class DevHandlers:
                 )
                 return 1
             raise
+        finally:
+            reset_turn_id(turn_token)
 
-        shown = str(reply or "").strip()
-        print(shown if shown else "(空回复)")
-        print()
-        print(f"[handoff={bool(handoff)} · mode={'work' if handoff else 'ask'}]")
-        return 0
+    @staticmethod
+    def _agent_try_site() -> tuple[str, bool]:
+        try:
+            from userspace.modules.ntq_external.conf.site_target import (
+                base_url,
+                is_loopback_base,
+            )
+
+            return base_url(), bool(is_loopback_base())
+        except Exception:
+            return "(unknown)", False
+
+    @staticmethod
+    def _agent_try_billing_hint(pid: str, use_regex: bool, loopback: bool) -> str:
+        from core.modules.agent.core.code.conf.conf import PRODUCT_PROVIDER_ID
+
+        if use_regex:
+            return "billing: local regex（不打远端 · 不扣猫粮）"
+        if pid != PRODUCT_PROVIDER_ID:
+            return f"billing: BYOK `{pid}`（用户自备 Key · 不扣 NTQ 猫粮）"
+        where = "本机 Drupal" if loopback else "生产官网"
+        return f"billing: ntq → {where}（远端补全扣付费猫粮 · turn settle）"
+
+    @staticmethod
+    def _agent_try_close_turn(
+        turn_id: str,
+        *,
+        question: str,
+        billing: dict,
+        abort: bool,
+    ) -> None:
+        from core.modules.agent.core.code.executor.shared.complete import (
+            apply_turn_settlement,
+        )
+
+        try:
+            from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+            from userspace.modules.ntq_external.ai import member_channel
+
+            if not ntq_enabled() or not member_channel.member_token():
+                if abort:
+                    billing["catfood_spent"] = 0.0
+                return
+            if abort:
+                snap = member_channel.abort_turn(
+                    turn_id, question=question, outcome="error"
+                )
+                apply_turn_settlement(billing, snap, aborted=True)
+                return
+            snap = member_channel.settle_turn(
+                turn_id, question=question, outcome="ok"
+            )
+            if isinstance(snap, dict) and snap.get("ok"):
+                apply_turn_settlement(billing, snap, aborted=False)
+            elif isinstance(snap, dict) and (snap.get("error") or "") == "not_found":
+                billing["catfood_spent"] = 0.0
+        except Exception:
+            if abort:
+                billing["catfood_spent"] = 0.0
 
     @staticmethod
     def _print_redline_diag(text: str, session_id: str) -> None:

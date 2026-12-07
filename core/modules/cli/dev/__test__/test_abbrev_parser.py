@@ -75,6 +75,13 @@ def test_parse_agent_try() -> None:
     assert args.handler is not None
 
 
+def test_parse_agent_try_provider() -> None:
+    args = DevParser.parse_args(["at", "你好", "--provider", "deepseek"])
+    assert args.command == "agent_try"
+    assert args.provider == "deepseek"
+    assert args.regex is False
+
+
 def test_is_help_argv() -> None:
     assert DevAbbrev.is_help_argv(["-h"]) is True
     assert DevAbbrev.is_help_argv([]) is False

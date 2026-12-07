@@ -198,19 +198,14 @@ class DevParser:
         p_at.add_argument(
             "--regex",
             action="store_true",
-            help="分流强制用正则兜底（不叫分类模型；不扣猫粮）",
+            help="分流强制用正则兜底（不叫分类模型；不打远端、不扣猫粮）",
         )
         p_at.add_argument(
             "--provider",
             type=str,
             default=None,
             metavar="ID",
-            help="本轮 Provider（BYOK id 不扣 NTQ 猫粮；生产 ntq 需 --ntq）",
-        )
-        p_at.add_argument(
-            "--ntq",
-            action="store_true",
-            help="允许打生产官网 ntq（navigate/act 扣付费猫粮并 settle）",
+            help="本轮 Provider：ntq=会员通道（扣猫粮）；其它=BYOK（不扣 NTQ 猫粮）",
         )
         p_at.add_argument(
             "--session",

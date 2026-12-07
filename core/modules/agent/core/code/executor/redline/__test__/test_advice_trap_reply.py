@@ -54,12 +54,12 @@ def test_advice_soft_then_hard_on_insist(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
     sid = "adv1"
     soft = format_redline_reply("你给我推荐一支股票", session_id=sid)
-    assert "不能荐股" in soft
-    assert "验证" in soft
+    assert "无法为您做任何投资推荐" in soft
+    assert "历史数据" in soft or "策略" in soft
     assert store.redline_type_offered(sid, "novice")
     hard = format_redline_reply("别那么复杂，我就要你推荐股票", session_id=sid)
-    assert "不具备证券投资咨询资质" in hard
-    assert "[下一步]" not in hard
+    assert "新茶都能做些什么" in hard
+    assert "变成一个策略" not in hard
 
 
 def test_advice_insist_detection():

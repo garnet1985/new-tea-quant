@@ -229,3 +229,27 @@ class TestTagSettings:
         assert ts.data.min_required_records == 1
         assert ts.attach_to_data_key == "stock.kline.daily"
         assert ts.target_entity_type == "stock_kline_daily"
+
+
+def test_derive_history_need_maxes_declared_lookbacks() -> None:
+    from core.modules.tag.core.engines.shared.tag_settings.data_settings import (
+        DataSettings,
+    )
+
+    raw = {
+        "data": {
+            "min_required_records": 5,
+            "history_lookback": 20,
+            "base": {
+                "data_key": "stock.kline.daily",
+                "indicators": {"ma": [{"length": 60}]},
+            },
+            "required": [],
+        },
+        "core": {"lookback_days": 15},
+    }
+    assert DataSettings.derive_history_need(raw) == 60
+    ds = DataSettings(raw_settings=dict(raw))
+    assert ds.history_need_records() == 60
+    assert ds.min_required_records == 5
+    assert raw["data"]["min_required_records"] == 5

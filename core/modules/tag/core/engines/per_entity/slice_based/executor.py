@@ -65,7 +65,11 @@ class SliceTaskState:
         ids = [str(eid).strip() for eid in self.entity_ids if str(eid).strip()]
         self.entity_ids = ids
         self._base_data_key = self.settings.data.base_data_key
-        self._min_required = max(int(self.settings.data.min_required_records or 0), 0) or 1
+        # Ready / bar warmup follow runtime W_need (derived lookbacks).
+        w_need = int(self.settings.data.history_need_records() or 0)
+        self._min_required = max(
+            1, w_need or int(self.settings.data.min_required_records or 0) or 1
+        )
         self._uses_calendar_asof = self.hook_runtime.is_overridden("on_calendar_asof")
         self._entity_window = self._parse_entity_windows(self.payload)
         self._ctx_base = TagContext.assemble(

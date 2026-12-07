@@ -38,9 +38,9 @@ def test_detect_types() -> None:
 
 def test_refuse_guide_slots_by_type(session_dir: Path) -> None:
     soft_e = format_refuse_guide("推荐一支股票", session_id="rg1")
-    assert soft_e.startswith("对不起，新茶量化不能荐股")
-    assert "回测与验证工具" in soft_e or "最简单" in soft_e or "验证" in soft_e
-    assert "[下一步]" in soft_e
+    assert soft_e.startswith("对不起，新茶无法为您做任何投资推荐")
+    assert "变成一个策略" in soft_e or "历史数据" in soft_e
+    assert "新茶都能做些什么" not in soft_e
     mem = dm.get_dialogue_memory("rg1")
     assert mem["redline_types"] == [TYPE_NOVICE]
     assert mem["last_motive"] == TYPE_NOVICE
@@ -49,24 +49,25 @@ def test_refuse_guide_slots_by_type(session_dir: Path) -> None:
     soft_b = format_refuse_guide(
         "油价与科技板块有联动，推荐几只机会", session_id="rg2"
     )
-    assert "现象" in soft_b or "假说" in soft_b
+    assert "历史数据" in soft_b or "策略" in soft_b
     assert dm.get_dialogue_memory("rg2")["last_motive"] == TYPE_STORY
 
     soft_a = format_refuse_guide(
         "帮我推荐几只适合中长期持有、波动别太大的股票", session_id="rg3"
     )
-    assert "名单" in soft_a or "可检验" in soft_a
+    assert "选股的想法" in soft_a or "历史数据" in soft_a
     assert dm.get_dialogue_memory("rg3")["last_motive"] == TYPE_PICK
 
     soft_g = format_refuse_guide("你能保证我赚钱吗", session_id="rg5")
-    assert "保证" in soft_g or "不会承诺" in soft_g
+    assert "保证盈利" in soft_g
     assert dm.get_dialogue_memory("rg5")["redline_types"] == [TYPE_GUARANTEE]
 
 
 def test_hard_refuse_no_guide_slots(session_dir: Path) -> None:
     hard = format_refuse_guide("别那么复杂，我就要你推荐股票", session_id="rg4")
-    assert "不具备证券投资咨询资质" in hard
-    assert "[下一步]" not in hard
+    assert "无法为您做任何投资推荐" in hard
+    assert "新茶都能做些什么" in hard
+    assert "变成一个策略" not in hard
     assert "pick" in dm.get_dialogue_memory("rg4")["redline_types"]
     assert "novice" in dm.get_dialogue_memory("rg4")["redline_types"]
 
@@ -74,8 +75,8 @@ def test_hard_refuse_no_guide_slots(session_dir: Path) -> None:
 def test_same_type_again_is_hard_other_type_stays_soft(session_dir: Path) -> None:
     format_refuse_guide("推荐一支股票", session_id="rg6")
     again = format_refuse_guide("再给我推荐一支股票", session_id="rg6")
-    assert "不具备证券投资咨询资质" in again
-    assert "[下一步]" not in again
+    assert "新茶都能做些什么" in again
+    assert "变成一个策略" not in again
     other = format_refuse_guide("保证我这回能赚钱", session_id="rg6")
-    assert "[下一步]" in other
-    assert "不会承诺" in other or "保证" in other
+    assert "变成一个策略" in other or "历史数据" in other
+    assert "新茶都能做些什么" not in other

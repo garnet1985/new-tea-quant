@@ -25,9 +25,11 @@ def test_load_redlines_and_replies() -> None:
     assert "New Tea Quant" in intro
     assert load_reply("out_of_scope")
     refuse = load_reply("redline_refuse")
-    assert "不能荐股" in refuse
-    assert "不能保证收益" in refuse
-    assert "证券投资咨询资质" in load_reply("redline_hard")
+    assert "无法为您做任何投资推荐" in refuse
+    assert "保证盈利" in refuse
+    hard = load_reply("redline_hard")
+    assert "无法为您做任何投资推荐" in hard
+    assert "新茶都能做些什么" in hard
     assert load_prompt("global/session_preamble.md")
     assert load_reply("arch_unavailable")
     assert load_prompt("specific/nav/classifier.md")

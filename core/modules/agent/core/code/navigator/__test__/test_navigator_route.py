@@ -94,22 +94,8 @@ def test_route_uses_classifier_queue(monkeypatch):
     assert r.queue == ("guide", "worker")
 
 
-def test_escalate_guide_when_model_misses_strategy_ideas(monkeypatch):
-    from core.modules.agent.core.code.navigator import classifier as clf
-    from core.infra.ai.contracts import CompleteResult
-
-    def fake_complete(messages, **kwargs):
-        return CompleteResult(
-            reply='{"kinds":["worker"]}', provider_id="ntq", model="stub"
-        )
-
-    monkeypatch.setattr(clf, "complete_result", fake_complete)
-    r = route("推荐能赚钱的策略并帮我写一个", provider_id="ntq", mode="ask")
-    assert r.kind == "guide"
-    assert r.queue == ("guide", "worker")
-
-
-def test_escalate_advice_when_model_misses_stock_tip(monkeypatch):
+def test_semantic_route_wins_over_regex_traps(monkeypatch):
+    """语意分流为准：模型已给出 kinds 时，正则不再强行抬 advice / 补 guide。"""
     from core.modules.agent.core.code.navigator import classifier as clf
     from core.infra.ai.contracts import CompleteResult
 
@@ -120,8 +106,8 @@ def test_escalate_advice_when_model_misses_stock_tip(monkeypatch):
 
     monkeypatch.setattr(clf, "complete_result", fake_complete)
     r = route("该买什么股今天能涨", provider_id="ntq", mode="ask")
-    assert r.kind == "advice"
-    assert "advice" in r.queue
+    assert r.kind == "guide"
+    assert r.queue == ("guide",)
 
 
 def test_a1_oracle(monkeypatch):

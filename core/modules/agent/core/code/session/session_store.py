@@ -312,6 +312,28 @@ def clear_pending(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     return set_pending("", session_id)
 
 
+FACT_ADVICE_GUIDED = "advice_guided"
+
+
+def advice_guided_offered(session_id: str = DEFAULT_SESSION_ID) -> bool:
+    """本会话是否已做过荐股软拒+引导（再纯要荐股 → 硬拒）。"""
+    facts = load_state(session_id).get("facts")
+    if not isinstance(facts, dict):
+        return False
+    return bool(facts.get(FACT_ADVICE_GUIDED))
+
+
+def mark_advice_guided(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
+    state = load_state(session_id)
+    facts = state.get("facts")
+    if not isinstance(facts, dict):
+        facts = {}
+        state["facts"] = facts
+    facts[FACT_ADVICE_GUIDED] = True
+    save_state(state, session_id)
+    return state
+
+
 def should_clear_pending_for_tool(tool_name: str) -> bool:
     name = str(tool_name or "").strip()
     if name in _EXECUTE_TOOLS_CLEAR_PENDING:
@@ -466,10 +488,12 @@ def _maybe_archive(directory: Path) -> None:
 
 
 __all__ = [
+    "FACT_ADVICE_GUIDED",
     "append_turn",
     "PENDING_PLAN_CONFIRM",
     "PENDING_PORTFOLIO_CONFIRM",
     "PENDING_TAG_PLAN_CONFIRM",
+    "advice_guided_offered",
     "clear_pending",
     "clear_session",
     "context_block",
@@ -478,6 +502,7 @@ __all__ = [
     "load_default_provider_id",
     "load_preferences",
     "load_state",
+    "mark_advice_guided",
     "recent_turns",
     "remember_preference",
     "replace_preferences",

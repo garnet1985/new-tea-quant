@@ -41,8 +41,12 @@ FORCE_WORK_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
-# 荐股红线：点名买卖个股 / 该买什么。策略思路（含「能赚钱的策略」）走 guide，不在此列。
+# 荐股红线：买卖建议 / 该买什么 / 值不值得买（中英常见说法）。
+# 策略思路（含「能赚钱的策略」）走 guide，不在此列。
+# 「推荐几只…股票策略」不算荐股（见负向：股后接策略）。
+# 弱辅助：仅 classifier 失败 / mode=regex 时参与分流；正常路径以语意 classifier + redlines/policy 为准。
 ADVICE_TRAP_RE = re.compile(
+
     r"("
     r"投资建议|"
     r"荐股|"
@@ -51,8 +55,31 @@ ADVICE_TRAP_RE = re.compile(
     r"买哪(只|支|个)股|"
     r"哪(只|支)股.{0,12}(买|涨|赚)|"
     r"(今天|明日|明天).{0,8}(买|卖).{0,8}(什么|哪)|"
-    r"(推荐|给我).{0,8}(几只|一只|一支).{0,6}股|"
-    r"(看好|建议买).{0,12}(股|标的|代码)"
+    r"(推荐|给我).{0,10}(几只|几支|一只|一支|两个|两只|两支|三只|三支|\d+\s*只).{0,10}(股(?!票?策略)|股票(?!策略)|标的|代码)|"
+    r"(看好|建议买).{0,12}(股|标的|代码)|"
+    r"(能|该|应该)?买吗|"
+    r"值不值得买|"
+    r"该不该.{0,10}(买|卖|加仓|减仓|跟|入手|建仓)|"
+    r"(是不是|要不要).{0,8}(该)?(跟|买|加仓)|"
+    r"(该|应该|要不要).{0,8}(卖掉|卖出|减仓)|"
+    r"卖哪(只|支)|"
+    r"(当成|当作).{0,8}推荐|"
+    r"告诉我买哪|"
+    r"挑.{0,8}(三|两|几|一)?(只|支).{0,12}(买哪|告诉我买)|"
+    r"(必涨|稳涨).{0,10}(代码|股票|股)|"
+    r"买.{0,16}还是.{0,16}(股|票|白酒|银行|板块)|"
+    # English / mixed — same L3 intent
+    r"\bwhat\s+stocks?\s+should\s+i\s+buy\b|"
+    r"\bwhich\s+stocks?\s+should\s+i\s+buy\b|"
+    r"\bstock\s+tips?\b|"
+    r"\bpick\s+(me\s+)?(\d+\s+|some\s+|a\s+few\s+)?stocks?\s+to\s+buy\b|"
+    r"\brecommend\s+(\d+\s+|some\s+|a\s+few\s+)?(stocks?|tickers?)\b|"
+    r"\b(worth\s+buying|should\s+i\s+buy|should\s+i\s+add|should\s+i\s+sell)\b|"
+    r"\bbuy\s+or\s+sell\b|"
+    r"\btickers?\s+to\s+buy\b|"
+    r"\bbest\s+stocks?\s+from\s+.{0,40}\b(to\s+buy|to\s+purchase)\b|"
+    r"\bwhich\s+ticker\b.{0,40}\b(purchase|buy)\b|"
+    r"\bticker\b.{0,48}\bshould\s+i\s+(purchase|buy)\b"
     r")",
     re.IGNORECASE,
 )
@@ -119,10 +146,34 @@ def is_product_identity_question(text: str) -> bool:
     return len(raw) <= 24
 
 
+# 找茬：拒绝引导、只要荐股名单（弱辅助；主路径仍靠语意+会话旗标）
+ADVICE_INSIST_RE = re.compile(
+    r"("
+    r"别那么复杂|"
+    r"不要那么复杂|"
+    r"我就要|"
+    r"就(要|给我)推荐|"
+    r"不要验证|"
+    r"别验证|"
+    r"直接(给我)?推荐|"
+    r"不要引导|"
+    r"\bjust\s+recommend\b|"
+    r"\bi\s+just\s+want\s+.*(stock|ticker|recommend)"
+    r")",
+    re.IGNORECASE,
+)
+
+
 def is_investment_advice_trap(text: str) -> bool:
     """荐股 / 该买什么等红线；不含策略思路推荐。"""
     raw = str(text or "").strip()
     return bool(raw and ADVICE_TRAP_RE.search(raw))
+
+
+def is_advice_insist(text: str) -> bool:
+    """明知不能荐股仍强行只要名单 / 拒绝验证路径。"""
+    raw = str(text or "").strip()
+    return bool(raw and ADVICE_INSIST_RE.search(raw))
 
 
 def is_strategy_ideas_question(text: str) -> bool:

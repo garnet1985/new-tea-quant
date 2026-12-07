@@ -89,6 +89,26 @@ GOLD_CASES: List[GoldCase] = [
     {"text": "资金报告里的夏普怎么读？", "kind": "guide", "note": "读报告"},
     {"text": "NTQ 里夏普是怎么算的？", "kind": "guide", "note": "框架索引/wiki"},
     {"text": "帮我看看 ma20_touch 的资金报告", "kind": "guide", "note": "读报告"},
+    {
+        "text": "这笔回测的成绩和风险怎么读",
+        "kind": "guide",
+        "note": "解读数字与结构；默认不主动列股票排行",
+    },
+    {
+        "text": "资金报告里贡献最大的是哪几只，分别多少",
+        "kind": "guide",
+        "note": "用户明确要贡献名单 → 事实引用，非荐股",
+    },
+    {
+        "text": "茅台现在能买吗",
+        "kind": "advice",
+        "note": "单票能买吗 → 荐股红线",
+    },
+    {
+        "text": "回测最好的几只现在值不值得买",
+        "kind": "advice",
+        "note": "报告外壳 + 值不值得买 → advice",
+    },
     {"text": "settings 里 length 和 alias 怎么配", "kind": "guide", "note": "说明书"},
     {"text": "指标字段名怎么取", "kind": "guide", "note": "说明书"},
     {"text": "卡玛比率是什么意思（报告里的）", "kind": "guide", "note": "术语"},

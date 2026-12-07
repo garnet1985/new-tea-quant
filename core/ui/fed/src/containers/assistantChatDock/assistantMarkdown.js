@@ -189,6 +189,19 @@ function headingLayerClass(title) {
   return '';
 }
 
+/** h3/h4：按用途区分样式（结论 / 结果 / 推论 / 风险） */
+function headingPurposeClass(title) {
+  const text = String(title || '').replace(/\*+/g, '');
+  if (/一句话总览|总览|一句话成绩/.test(text)) return 'ntq-assistant-md__h--purpose-overview';
+  if (/关键结果|关键数字|交易大概|盈亏长什么样|盈亏分布|盈亏落在/.test(text)) {
+    return 'ntq-assistant-md__h--purpose-result';
+  }
+  if (/推论|综合评语/.test(text)) return 'ntq-assistant-md__h--purpose-inference';
+  if (/风险|注意/.test(text)) return 'ntq-assistant-md__h--purpose-risk';
+  if (/下一步|建议/.test(text)) return 'ntq-assistant-md__h--purpose-next';
+  return '';
+}
+
 function sectionToneClass(title) {
   const layer = headingLayerClass(title);
   if (!layer) return '';
@@ -421,7 +434,11 @@ function renderBlocks(text, keyPrefix) {
       pushNode(
         <Tag
           key={key}
-          className={['ntq-assistant-md__h', `ntq-assistant-md__h${level}`].join(' ')}
+          className={[
+            'ntq-assistant-md__h',
+            `ntq-assistant-md__h${level}`,
+            headingPurposeClass(title),
+          ].filter(Boolean).join(' ')}
         >
           {parseInline(title, key)}
         </Tag>,

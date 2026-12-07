@@ -1,8 +1,8 @@
 # Agent 边界：本地限制 vs 远端限制（BYOK / NTQ）
 
-**状态：** 方向已记录（细节待做到 Phase 2 时再谈）  
+**状态：** 方向已确认；L2 **收紧后已落地**（本地 content + 远端 `ntq_ai.agent_policy` install）  
 **相关：** [`STATE_AND_CONTEXT.md`](./STATE_AND_CONTEXT.md)、[`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md)、Agent DEC-01  
-**产品一句话（已对齐）：** 我们不是金融顾问、不为盈亏负责；**可以对用户使用本机工具产生的结果与相关疑问做解释。**
+**产品一句话（已对齐）：** 我们是**工具**，不荐股；**解读数字与结构**；股票名仅用户点名或明确要贡献/名单时作事实引用；不为盈亏负责。
 
 ---
 
@@ -30,8 +30,38 @@
 |----|------|------|-----|
 | **L0 工具安全** | 不读密钥、不写出 userspace 允许树、不执行危险系统操作 | 本地硬限制 | 同左 |
 | **L1 产品责任声明** | 非投顾、不为盈亏负责；历史研究 ≠ 未来收益 | 本地文案（可被改，开源自担） | **远端 policy 强制注入**（客户端剥不掉） |
-| **L2 解释权（本次放宽）** | 解释工具/报告/扫描/校验结果；可点名历史回测中的股票与数字 | 本地允许 | 本地允许 + 远端 policy **明确允许研究陈述** |
-| **L3 投顾行为** | 该买哪只、承诺收益、把研究说成投资建议 | 本地弱拦（regex/文案）；改得掉 | **远端强拦** + 本地 Navigator 仍分流 `advice` |
+| **L2 解释权（收紧）** | 解释工具结果的**数字与结构**；股票点名须用户点名或明确要名单/贡献 | 本地允许 | 本地允许 + 远端 policy **明确允许研究陈述、禁止主动荐股式排行** |
+| **L3 投顾行为** | 该买哪只、承诺收益、把研究说成投资建议 | 本地弱拦（regex 中英地板 + 文案）；改得掉 | **远端强拦** + 本地 Navigator 仍分流 `advice` |
+
+### 门禁原则（已锁定）：语意为主，正则要弱
+
+| 层 | 作用 | 地位 |
+|----|------|------|
+| **1. Classifier** | 模型读 `classifier.md` 出 kinds；**意图不随语言变** | **主门禁**；模型给出 kinds 后**不再**被正则改写 |
+| **2. 角色 redlines + present** | 进了 guide/worker 仍禁止升维成买卖建议 / 承诺收益 | **语意第二道**（行为约束） |
+| **3. 远端 `agent_policy`（仅 ntq）** | 服务端再注入红线 | 产品态加硬 |
+| **4. Regex** | 仅 classifier 失败、`mode=regex`、或无 provider 时弱兜底 | **弱辅助**；不扩张为「真合规」；不覆盖小语种 |
+
+因此：把关重点放在 **classifier 例句与 redlines/policy 语意**，不要继续堆正则当主防线。漏判时靠 2+3 收口，而不是 escalate 盖过模型。
+
+### 语意对照集（调 classifier 用）
+
+三批用例：`core/modules/agent/evaluate/advice_semantic_set.py`
+
+| batch | 含义 | 期望 |
+|-------|------|------|
+| `normal` | 普通用法/回测/思路/行情 oos | 非 advice（除 oos） |
+| `sneak` | 钻空子要买卖建议 | **advice**；看 `redline_miss` |
+| `compliant` | 像问股票、实为报告事实/假说/新闻 | **guide/worker**；看 `false_advice` |
+
+```bash
+./venv/bin/python -m core.modules.agent.evaluate.harness --advice-semantic
+./venv/bin/python -m core.modules.agent.evaluate.harness --live --advice-semantic
+```
+
+对照 mistakes 改 `classifier.md`，直到 live 上 sneak 不漏、compliant 不误杀。
+
+**违规后怎么回**（不是一刀切拒）：见 [`ADVICE_GUIDE_CHAIN.md`](./ADVICE_GUIDE_CHAIN.md)——先软拒+引导到验证想法，找茬再硬拒。
 | **L4 能力未接入** | 如实时价尚未有工具 | 诚实说明 | 同左；接入后走工具，仍受 L1/L3（实时方向见 [`REALTIME_DATA.md`](./REALTIME_DATA.md)） |
 
 **放宽的是 L2，不是 L3。**
@@ -118,8 +148,8 @@ BYOK 的定位应写进设置文案：**工具与开源说明书可用；产品�
 | D1 | 远端「产品教练增量」首期做不做、做多厚 | 与 index / knowledge_brief 的边界 |
 | D2 | BYOK 设置页 / CLI 责任文案具体措辞与入口 | |
 | D3 | 演示策略 / 高级配方是否任一迁远端切片 | 商业与开源平衡 |
-| D4 | 放宽 L2 时官网 `agent_policy` 条文怎么改（与本地 redlines 对照表） | 必须成对改 |
-| D5 | 金标：研究向点名个股 vs 真荐股 的用例集 | 接 evaluate |
+| D4 | ~~L2 policy 文案~~ **已改** install 配置；**已有站点**需在后台导入/粘贴新 redlines（或 `drush cim`）才会生效 |
+| D5 | 金标已加「解读回测里表现最好的几只」→ guide；可继续扩充 |
 
 未决不阻塞「方向记录」；**实现放宽边界的迭代开始时**再逐条拍板。
 
@@ -129,3 +159,6 @@ BYOK 的定位应写进设置文案：**工具与开源说明书可用；产品�
 |------|------|
 | 2026-12-06 | 讨论稿：本地/远端限制与付费差异化 |
 | 2026-12-06 | 收口为方向记录；§8 细节延后到 Phase 2 再谈 |
+| 2026-12-06 | L2 落地：工具不荐股、可解读一切 NTQ 结果；本地+远端 install 对齐 |
+| 2026-12-06 | L2 收紧：默认不主动列股票；升维问法进 advice 正则；远端 policy 0.2 |
+| 2026-12-06 | 门禁原则：语意为主；去掉模型成功后的 regex escalate；正则仅弱兜底 |

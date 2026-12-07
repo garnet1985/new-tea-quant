@@ -3,7 +3,9 @@
 **状态：** 方向已记录（产品确认中的开放问题见 §12）  
 **模块：** `modules.agent`  
 **相关决策：** [`DEC-05`](../../../core/modules/agent/docs/DECISIONS.md)  
-**总计划：** Agent 0.6.2 加强（Phase 1 = 本文；Phase 2 = 放宽回答边界）
+**总计划：** Agent 0.6.2 加强；施工 todo 见 [`MEMORY_TODO.md`](./MEMORY_TODO.md)  
+
+**本阶段优先级：** **准确性 / 不断档第一**；压缩、遗忘、字符预算（猫粮）见 MEMORY_TODO **M-cost**，后置专项，不挡 M0/M1 结构落地。
 
 **约定：** 做完实现后把结论并入 Agent `ARCHITECTURE` / `PROVIDER_AND_NAVIGATOR` 的 Context 节，并删改本 backlog 或移入 `docs/notes/` 归档。
 

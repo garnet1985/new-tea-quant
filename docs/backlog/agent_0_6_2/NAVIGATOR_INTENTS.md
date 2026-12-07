@@ -6,7 +6,8 @@
 
 **产品确认（2026-12-06）：**  
 - **ask / task 两分太粗**，本轮就要拆得更细（按 §3 意图族落地一版，不必一次完美）。  
-- **以后再扩展** kind / Task.kind；遵循「有行为差才加 kind」，避免一次性爆炸。
+- **以后再扩展** kind / Task.kind；遵循「有行为差才加 kind」，避免一次性爆炸。  
+- **补充（同日）：** Navigator 宜同时想清 **reply pattern**（回复怎么拼），与 kind（交给谁）正交；见 §7。
 
 ---
 
@@ -117,11 +118,37 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 
 - 一次把 `guide` 拆成十几个对外 kind 并全部上线。  
 - 用远端代替本地 Navigator。  
-- 把「语气更软」当成新 kind。
+- 把「语气更软」当成新 kind。  
+- 把每个 pattern 槽都加成新 kind（应用 pattern，不要炸 kinds）。
 
 ---
 
-## 7. 延后细谈（做到分类 E 时）
+## 7. Reply pattern（与 kind 正交；方向草稿）
+
+**问题：** 现在 Navigator 主要出 `kind`（交给谁），但「回复怎么拼」散落在固定文案 / present / plan 确认里，advice 软拒+引导也像临时特例。
+
+**想法：** Navigator（或紧随其后的编排层）除了 kind，还可带一个 **reply pattern**——有序槽位，描述本轮对外回复的骨架：
+
+| pattern 示意 | 槽位 | 今天已有影子 |
+|--------------|------|----------------|
+| `refuse_guide` | `[refuse] → [guide] → [disclaimer?]` | advice 软拒+引导 |
+| `oos_redirect` | `[out_of_scope] → [further_question]` | oos 固定文案末尾可问别的 |
+| `plan_confirm` | `[plan] → [confirm]` | worker 测试计划确认 |
+| `work_present` | `[code/work] → [report]` | worker → present 模版 |
+| `explain_result` | `[result] → [inference] → [next]` | REPORT_DEPTH |
+
+**原则：**
+
+1. **kind ≠ pattern**：`advice` + `refuse_guide`；`worker` + `plan_confirm` 再 `work_present`。  
+2. **有行为差才加 pattern**（不同槽、不同是否固定文案/是否要 confirm）。  
+3. **先从 advice 的 A/B/E 动机桶把 `refuse_guide` 做实**，再抽公共编排；不要先上完整 pattern 引擎。  
+4. 槽位内容：固定文案 / 短模型填空 / 工具结果，在 pattern 里声明，避免「整段自由发挥」。
+
+与 [`ADVICE_GUIDE_CHAIN.md`](./ADVICE_GUIDE_CHAIN.md) 动机桶：桶只影响 `[guide]` 槽怎么填，不新开 kind。
+
+---
+
+## 8. 延后细谈（做到分类 E 时）
 
 | # | 问题 |
 |---|------|
@@ -132,10 +159,12 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 | E5 | classifier.md / regex / gold_set 增量计划与优先级（先拆哪几个 guide 子类） |
 | E6 | 本地 kind → `ntq.intent` 对照表 |
 | E7 | queue 排序规则在细 kind 下的修订 |
+| E8 | reply pattern 名单、谁组装（Navigator vs pipeline）、与 present 边界 |
 
-## 8. 修订
+## 9. 修订
 
 | 日期 | 说明 |
 |------|------|
 | 2026-12-06 | 方向稿：意图族、与 Task/BOUNDARY 挂钩；细节延后 |
 | 2026-12-06 | 产品确认：本轮先拆细（相对 ask/task）；后续再扩展 |
+| 2026-12-06 | 草稿：kind 与 reply pattern 正交；先 advice `refuse_guide` |

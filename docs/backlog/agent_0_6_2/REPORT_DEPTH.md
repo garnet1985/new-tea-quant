@@ -1,6 +1,6 @@
 # Agent 报告深度与解读方向
 
-**状态：** 方向已确认  
+**状态：** 方向已确认；**模板 + present/guider 文案已落地**（RD1 各层默认指标清单仍可细化）  
 **相关：** 加强计划分类 D / I；[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md) L2；[`UX_ASSISTANT.md`](./UX_ASSISTANT.md)（样式按用途）；present 模板 `content/templates/backtest_*.md`  
 **产品一句话：** 报告对用户是**解读 + 引导**，不是专业终端式甩数字；假设读者**不是**量化专家。
 
@@ -62,9 +62,9 @@
 
 | # | 问题 |
 |---|------|
-| RD1 | 各 layer（enum/price/portfolio/scan/tag）「默认该亮的指标」清单 |
+| RD1 | 各 layer（enum/price/portfolio/scan/tag）「默认该亮的指标」清单（price/portfolio/enum 模板已有初版） |
 | RD2 | 单股/贡献明细工具与「解读里何时点名」 |
-| RD3 | present 模板改写与金标/样例回复 |
+| RD3 | ~~present 模板改写~~ **已做** backtest_*；金标/样例回复可继续加 |
 | RD4 | 与语言 F：英文明细白话 |
 
 ## 7. 修订
@@ -72,3 +72,4 @@
 | 日期 | 说明 |
 |------|------|
 | 2026-12-06 | 方向：结果+推论；解读口吻；低理解成本；能下结论则下否则给可能性 |
+| 2026-12-06 | 落地：三层 present 模板 + present/guider 口吻；前端 h3/h4 用途色 |

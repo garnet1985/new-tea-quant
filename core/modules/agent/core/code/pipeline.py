@@ -24,7 +24,7 @@ from core.modules.agent.core.code.executor.shared.turn_context import (
 )
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker import pipeline as worker_role
-from core.modules.agent.core.code.navigator.advice_reply import format_strategy_summaries_reply
+from core.modules.agent.core.code.navigator.advice_reply import format_advice_reply
 from core.modules.agent.core.code.navigator.router import route as navigate
 from core.modules.agent.core.code.provider.provider import resolve_provider
 from core.modules.agent.core.code.session.context_pack import (
@@ -156,7 +156,9 @@ class RunLoop:
             )
             result = use_tool(self._catalog, "list_strategy_summaries", {})
             update_state_from_tool(result, sid)
-            reply = format_strategy_summaries_reply(result)
+            reply = format_advice_reply(
+                text, session_id=sid, summaries_result=result
+            )
             append_turn(
                 user=text, reply=reply, channel=pid, handoff=False, session_id=sid
             )

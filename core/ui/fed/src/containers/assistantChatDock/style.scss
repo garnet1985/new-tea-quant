@@ -808,6 +808,26 @@ body.ntq-assistant-dock--gesturing {
   color: var(--ntq-text-muted);
 }
 
+.ntq-assistant-md__h--purpose-overview {
+  color: #e9d5ff;
+}
+
+.ntq-assistant-md__h--purpose-result {
+  color: #a5f3fc;
+}
+
+.ntq-assistant-md__h--purpose-inference {
+  color: #fde68a;
+}
+
+.ntq-assistant-md__h--purpose-risk {
+  color: #fda4af;
+}
+
+.ntq-assistant-md__h--purpose-next {
+  color: var(--ntq-white-98);
+}
+
 .ntq-assistant-md__list {
   margin: 0 0 0.65em;
   padding-left: 1.35em;

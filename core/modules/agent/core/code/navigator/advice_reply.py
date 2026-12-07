@@ -1,17 +1,70 @@
-"""荐股红线答复：用本机 list_strategy_summaries 生成合规研究摘要（不荐股）。"""
+"""荐股红线答复：软拒+引导（默认）；找茬则硬拒。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List
 
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
+from core.modules.agent.core.code.navigator import patterns as P
+from core.modules.agent.core.code.session.session_store import (
+    advice_guided_offered,
+    mark_advice_guided,
+)
+
+
+def should_hard_refuse_advice(text: str, *, session_id: str) -> bool:
+    """找茬 / 已知引导仍只要荐股 → 硬拒。"""
+    raw = str(text or "").strip()
+    if P.is_advice_insist(raw):
+        return True
+    if advice_guided_offered(session_id) and P.is_investment_advice_trap(raw):
+        return True
+    return False
+
+
+def format_advice_reply(
+    text: str,
+    *,
+    session_id: str,
+    summaries_result: Dict[str, Any] | None = None,
+) -> str:
+    """按链条②/③出答复；软拒后标记会话已引导。"""
+    if should_hard_refuse_advice(text, session_id=session_id):
+        return load_reply("advice_hard").strip()
+
+    mark_advice_guided(session_id)
+    # 默认软拒+引导；有策略摘要时附在引导之后作研究对照（次要）
+    soft = load_reply("advice_soft").strip()
+    if not isinstance(summaries_result, dict):
+        return soft
+    appendix = _format_summaries_appendix(summaries_result)
+    if not appendix:
+        return soft
+    return f"{soft}\n\n{appendix}"
 
 
 def format_strategy_summaries_reply(result: Dict[str, Any]) -> str:
-    """避免模型编造策略名；数字只来自工具结果。
+    """兼容旧调用：仅拼策略摘要块（不含软/硬链条）。"""
+    return _format_summaries_full(result)
 
-    展示：中文名优先；最多在括号里带 ``meta.key``；不展示路径 id / version id。
-    """
+
+def _format_summaries_appendix(result: Dict[str, Any]) -> str:
+    """软拒后的可选对照块；失败/空则省略（引导句已够）。"""
+    if not isinstance(result, dict) or not result.get("ok"):
+        return ""
+    rows = result.get("strategies") if isinstance(result.get("strategies"), list) else []
+    if not rows:
+        return ""
+    lines: List[str] = ["若你想对照本机已有策略的历史回测数字（不代表未来）：", ""]
+    body = _strategy_lines(rows)
+    if not body:
+        return ""
+    lines.extend(body)
+    lines.extend(["", load_reply("advice_foot").strip()])
+    return "\n".join(lines)
+
+
+def _format_summaries_full(result: Dict[str, Any]) -> str:
     if not isinstance(result, dict) or not result.get("ok"):
         err = ""
         if isinstance(result, dict):
@@ -22,6 +75,13 @@ def format_strategy_summaries_reply(result: Dict[str, Any]) -> str:
     if not rows:
         return load_reply("advice_empty")
     lines: List[str] = [load_reply("advice_head"), ""]
+    lines.extend(_strategy_lines(rows))
+    lines.extend(["", load_reply("advice_foot")])
+    return "\n".join(lines)
+
+
+def _strategy_lines(rows: List[Any]) -> List[str]:
+    lines: List[str] = []
     for item in rows:
         if not isinstance(item, dict):
             continue
@@ -49,12 +109,10 @@ def format_strategy_summaries_reply(result: Dict[str, Any]) -> str:
             lines.append(f"- {label}：{'，'.join(bits)}")
         else:
             lines.append(f"- {label}：有报告但摘要字段为空")
-    lines.extend(["", load_reply("advice_foot")])
-    return "\n".join(lines)
+    return lines
 
 
 def _strategy_label(display_name: str, key: str) -> str:
-    """展示名；仅当 key 有意义且与展示名不同时，在括号里附带 key。"""
     name = str(display_name or "").strip()
     meta = str(key or "").strip()
     if not name:

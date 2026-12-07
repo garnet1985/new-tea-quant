@@ -46,12 +46,14 @@ def route(
 
     kinds = classify_route(raw, provider_id=pid, billing=billing)
     if kinds:
-        return route_from_kinds(_escalate_queue(raw, kinds))
+        # 语意分流为准：模型已给出 kinds 时不再用正则强行改写/抬升。
+        # 正则仅作 classify 失败时的弱兜底（见下方 regex_route）。
+        return route_from_kinds(kinds)
     return regex_route(raw)
 
 
 def regex_route(text: str) -> Route:
-    """正则辅助：仅对照/失败兜底。"""
+    """弱兜底：仅 ``mode=regex``、无 provider、或 classifier 失败时使用。"""
     raw = str(text or "").strip()
     if not raw:
         return Route("guide")
@@ -81,24 +83,6 @@ def _detect_regex_kinds(raw: str) -> List[str]:
     if not found:
         found.append("guide")
     return found
-
-
-def _escalate_queue(text: str, kinds: List[str]) -> List[str]:
-    merged = list(kinds)
-    if P.is_investment_advice_trap(text) and "advice" not in merged:
-        merged.insert(0, "advice")
-    if P.is_out_of_scope_web_question(text) and "out_of_scope" not in merged:
-        merged.append("out_of_scope")
-    if (
-        (
-            P.is_web_knowledge_question(text)
-            or P.is_strategy_ideas_question(text)
-        )
-        and "guide" not in merged
-        and "out_of_scope" not in merged
-    ):
-        merged.append("guide")
-    return sort_pipeline(merged)
 
 
 def _mode_from_env() -> str:

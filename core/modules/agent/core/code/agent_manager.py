@@ -14,6 +14,7 @@ from core.modules.agent.core.code.conf.conf import (
 )
 from core.modules.agent.core.code.session.session_store import (
     clear_session,
+    clear_task_memory,
     default_session_id,
     forget_preference,
     load_default_provider_id,
@@ -58,6 +59,16 @@ class AgentManager:
 
     def clear_session(self, session_id: Optional[str] = None) -> None:
         clear_session(session_id or default_session_id())
+
+    def clear_task_memory(
+        self,
+        session_id: Optional[str] = None,
+        *,
+        clear_recent: bool = False,
+    ) -> Dict[str, Any]:
+        return clear_task_memory(
+            session_id or default_session_id(), clear_recent=clear_recent
+        )
 
     def session_history(
         self, session_id: Optional[str] = None, *, limit: int = 20

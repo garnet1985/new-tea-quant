@@ -103,10 +103,10 @@ FABRICATED_STRATEGY_RE = re.compile(
     r"(策略\s*[A-Z]|Strategy\s*[A-Z]|策略[甲乙丙丁])",
     re.IGNORECASE,
 )
-# 仅拦「当行情终端」类；新闻/宏观/名词走 guide + web_search。荐股仍由 ADVICE_TRAP。
-OUT_OF_SCOPE_WEB_RE = re.compile(
+# 报价 / 当日盘面事实 → guide + get_spot_quote（不再 out_of_scope）。
+SPOT_QUOTE_RE = re.compile(
     r"("
-    r"实时(行情|报价|股价|盘口|资讯)|"
+    r"实时(行情|报价|股价|盘口)|"
     r"(现在|此刻|盘中).{0,12}(多少钱|什么价|股价|行情|报价)|"
     r"(最新|实时).{0,8}(股价|报价|tick|盘口)|"
     r"(查|看|给我).{0,6}(一下)?.{0,6}(实时|盘中).{0,8}(行情|报价)"
@@ -184,15 +184,16 @@ def is_strategy_ideas_question(text: str) -> bool:
     return bool(STRATEGY_IDEAS_RE.search(raw))
 
 
-def is_out_of_scope_web_question(text: str) -> bool:
+def is_spot_quote_question(text: str) -> bool:
+    """要准实时报价 / 盘中价：应走 guide + get_spot_quote。"""
     raw = str(text or "").strip()
-    return bool(raw and OUT_OF_SCOPE_WEB_RE.search(raw))
+    return bool(raw and SPOT_QUOTE_RE.search(raw))
 
 
 def is_web_knowledge_question(text: str) -> bool:
-    """新闻/宏观/事件背景等：应走 guide（可 web_search），不是 out_of_scope。"""
+    """新闻/宏观/事件背景等：应走 guide（可 web_search），不是报价工具。"""
     raw = str(text or "").strip()
-    if not raw or is_out_of_scope_web_question(raw):
+    if not raw or is_spot_quote_question(raw):
         return False
     return bool(WEB_KNOWLEDGE_RE.search(raw))
 

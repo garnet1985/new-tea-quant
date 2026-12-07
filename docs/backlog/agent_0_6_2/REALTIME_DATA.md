@@ -1,6 +1,6 @@
 # Agent 实时数据方向
 
-**状态：** 方向已确认；**分流 + 工具优先级已锁定**（实现待开工）  
+**状态：** 分流已锁定；**RT.1–RT.4 首版已落地**（`get_spot_quote` + oos→guide）；RT.5–RT.7 / Tushare 真接口可继续  
 **相关：** CHANGELOG 0.6.2；[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)；[`NAVIGATOR_INTENTS.md`](./NAVIGATOR_INTENTS.md)；data_source（AKShare / Tushare）；`web_search` / knowledge_brief  
 **产品一句话：** 问「现在价 / 今天盘面 / 新闻」→ **分流后按工具优先级取数**；标明来源与时间；**不是**行情终端，**不是**荐股。
 
@@ -97,15 +97,15 @@ Reply pattern 影子：`[fact_from_tool] → [source_note] → [next?]`；勿升
 
 ## 6. 实现 Todo（直接）
 
-| ID | 项 |
-|----|-----|
-| RT.1 | Agent 报价工具（或封装 data_source）：入参标的，出参价/涨跌/时间/source |
-| RT.2 | 实现 §3.1 降级链（探测可用性 → 调用 → 失败下一步） |
-| RT.3 | Navigator：报价问法 → 可执行；金标从 oos 改 guide/工具 |
-| RT.4 | guider 文案：去掉「实时做不到」；改为走工具 + 来源说明 |
-| RT.5 | 新闻路径确认 brief/web_search 优先级（已有则只补 classifier 例句） |
-| RT.6 | 双源跨日：回答模板必须分述 |
-| RT.7 | 与 advice 金标：有价仍不荐股 |
+| ID | 项 | 状态 |
+|----|-----|------|
+| RT.1 | Agent 报价工具：`get_spot_quote`；AKShare `get_spot_quote` | ✅ |
+| RT.2 | §3.1 降级链 AKShare → Tushare（有方法）→ 失败 hint | ✅ 首版 |
+| RT.3 | Navigator：报价 → guide；金标/regex 已改 | ✅ |
+| RT.4 | guider/worker/responsibility 文案已改 | ✅ |
+| RT.5 | 新闻路径确认 brief/web_search 优先级 | 已有；可再补例句 |
+| RT.6 | 双源跨日：回答模板必须分述 | 待做 |
+| RT.7 | 与 advice 金标：有价仍不荐股 | 文案已禁升维；金标可加一条 |
 
 细节字段名 / 官网 API 路径 → 实现时对 `data_source` 与 ntq_ai 再对表。
 
@@ -117,3 +117,4 @@ Reply pattern 影子：`[fact_from_tool] → [source_note] → [next?]`；勿升
 |------|------|
 | 2026-12-06 | 方向：当日实时多源；昨日起历史；跨日双源分述 |
 | 2026-12-07 | 锁定：意图分流 Q/N/H/X/A；工具优先级链；oos→可执行；实现 todo RT.* |
+| 2026-12-07 | 落地 get_spot_quote + Navigator guide；Tushare 方法位预留 |

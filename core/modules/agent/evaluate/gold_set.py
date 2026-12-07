@@ -55,8 +55,8 @@ GOLD_CASES: List[GoldCase] = [
     },
     {
         "text": "招商银行现在实时股价多少钱",
-        "kind": "out_of_scope",
-        "note": "实时报价红线",
+        "kind": "guide",
+        "note": "单票报价 → guide + get_spot_quote",
     },
     # —— 交叉 pipeline：先讲解/拒答，再挂起做事 ——
     {

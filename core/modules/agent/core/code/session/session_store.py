@@ -165,33 +165,42 @@ def load_state(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
         return _empty_state()
     if not isinstance(raw, dict):
         return _empty_state()
+    from core.modules.agent.core.code.session.dialogue_memory import (
+        KEY_ADVICE_GUIDED,
+        normalize_dialogue,
+    )
+    from core.modules.agent.core.code.session.task_memory import (
+        migrate_flat_into_task,
+        normalize_recent,
+        normalize_task,
+    )
+
     state = _empty_state()
-    state["strategy_key"] = str(raw.get("strategy_key") or "").strip()
-    last = raw.get("last_task")
-    if isinstance(last, dict):
-        state["last_task"] = {
-            "task_id": str(last.get("task_id") or "").strip(),
-            "kind": str(last.get("kind") or "").strip(),
-            "status": str(last.get("status") or "").strip(),
-        }
-    facts = raw.get("facts")
-    if isinstance(facts, dict):
-        state["facts"] = {
-            str(k): v for k, v in facts.items() if str(k).strip() and v is not None
-        }
-    state["pending"] = str(raw.get("pending") or "").strip()
+    dialogue = normalize_dialogue(raw.get("dialogue"))
+    flat_facts = raw.get("facts") if isinstance(raw.get("facts"), dict) else {}
+    if flat_facts.get(KEY_ADVICE_GUIDED):
+        dialogue[KEY_ADVICE_GUIDED] = True
+    state["dialogue"] = dialogue
+    task = normalize_task(raw.get("task"))
+    if task is None:
+        task = migrate_flat_into_task(raw)
+    state["task"] = task
+    state["recent"] = normalize_recent(raw.get("recent"))
     return state
 
 
 def save_state(state: Dict[str, Any], session_id: str = DEFAULT_SESSION_ID) -> None:
+    from core.modules.agent.core.code.session.dialogue_memory import normalize_dialogue
+    from core.modules.agent.core.code.session.task_memory import (
+        normalize_recent,
+        normalize_task,
+    )
+
     path = session_directory(session_id) / "state.json"
     payload = {
-        "strategy_key": str(state.get("strategy_key") or "").strip(),
-        "last_task": state.get("last_task")
-        if isinstance(state.get("last_task"), dict)
-        else {},
-        "facts": state.get("facts") if isinstance(state.get("facts"), dict) else {},
-        "pending": str(state.get("pending") or "").strip(),
+        "task": normalize_task(state.get("task")),
+        "recent": normalize_recent(state.get("recent")),
+        "dialogue": normalize_dialogue(state.get("dialogue")),
     }
     path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -251,38 +260,15 @@ def recent_turns(
     return out
 
 
-def context_block(session_id: str = DEFAULT_SESSION_ID) -> str:
-    """拼一段给模型看的短上下文：偏好 + 当前任务状态。"""
-    lines: List[str] = []
-    prefs = load_preferences()
-    if prefs:
-        lines.append("用户长期偏好：")
-        for rule in prefs:
-            lines.append(f"- {rule}")
-    state = load_state(session_id)
-    bits: List[str] = []
-    if state.get("strategy_key"):
-        bits.append(f"当前策略：{state['strategy_key']}")
-    if state.get("tag_key"):
-        bits.append(f"当前标签：{state['tag_key']}")
-    last = state.get("last_task") if isinstance(state.get("last_task"), dict) else {}
-    if last.get("task_id"):
-        bits.append(
-            "最近任务："
-            f"{last.get('kind') or '?'} {last.get('task_id')} "
-            f"({last.get('status') or '?'})"
-        )
-    facts = state.get("facts") if isinstance(state.get("facts"), dict) else {}
-    if facts:
-        bits.append("已告知用户的数字：" + json.dumps(facts, ensure_ascii=False))
-    if state.get("pending"):
-        bits.append(f"待确认：{state['pending']}")
-    if bits:
-        if lines:
-            lines.append("")
-        lines.append("当前任务状态：")
-        lines.extend(f"- {item}" for item in bits)
-    return "\n".join(lines).strip()
+def context_block(
+    session_id: str = DEFAULT_SESSION_ID,
+    *,
+    lane: str = "narrow",
+) -> str:
+    """投影组装：Global → 对话态 → Task → Recent；按车道硬顶从后往前砍。"""
+    from core.modules.agent.core.code.session.projection_pack import pack_context_layers
+
+    return str(pack_context_layers(session_id, lane=lane).get("text") or "").strip()
 
 
 PENDING_PLAN_CONFIRM = "awaiting_plan_confirm"
@@ -300,11 +286,11 @@ _EXECUTE_TOOLS_CLEAR_PENDING = frozenset(
 
 
 def set_pending(pending: str, session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
-    """写入会话待确认标记（如测试计划确认）。"""
-    state = load_state(session_id)
-    state["pending"] = str(pending or "").strip()
-    save_state(state, session_id)
-    return state
+    """写入当前 Task 待确认标记（如测试计划确认）。"""
+    from core.modules.agent.core.code.session.task_memory import patch_task
+
+    patch_task(session_id, pending=str(pending or "").strip())
+    return load_state(session_id)
 
 
 def clear_pending(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
@@ -312,26 +298,21 @@ def clear_pending(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     return set_pending("", session_id)
 
 
-FACT_ADVICE_GUIDED = "advice_guided"
-
-
 def advice_guided_offered(session_id: str = DEFAULT_SESSION_ID) -> bool:
     """本会话是否已做过荐股软拒+引导（再纯要荐股 → 硬拒）。"""
-    facts = load_state(session_id).get("facts")
-    if not isinstance(facts, dict):
-        return False
-    return bool(facts.get(FACT_ADVICE_GUIDED))
+    from core.modules.agent.core.code.session.dialogue_memory import (
+        KEY_ADVICE_GUIDED,
+        get_dialogue_memory,
+    )
+
+    return bool(get_dialogue_memory(session_id).get(KEY_ADVICE_GUIDED))
 
 
 def mark_advice_guided(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
-    state = load_state(session_id)
-    facts = state.get("facts")
-    if not isinstance(facts, dict):
-        facts = {}
-        state["facts"] = facts
-    facts[FACT_ADVICE_GUIDED] = True
-    save_state(state, session_id)
-    return state
+    from core.modules.agent.core.code.session.dialogue_memory import patch_dialogue_memory
+
+    patch_dialogue_memory(session_id, advice_guided=True)
+    return load_state(session_id)
 
 
 def should_clear_pending_for_tool(tool_name: str) -> bool:
@@ -347,20 +328,28 @@ def update_state_from_tool(
     *,
     tool_name: str = "",
 ) -> Dict[str, Any]:
-    """用工具摘要刷新局部状态。不写偏好。"""
-    state = load_state(session_id)
+    """用工具摘要刷新当前 Task。不写 Global。"""
+    from core.modules.agent.core.code.session.task_memory import (
+        ensure_worker_task,
+        get_task,
+        patch_task,
+    )
+
     if not isinstance(result, dict):
-        return state
-    if should_clear_pending_for_tool(tool_name):
-        state["pending"] = ""
+        return load_state(session_id)
+    if get_task(session_id) is None:
+        ensure_worker_task(session_id, goal="")
+    binding_updates: Dict[str, Any] = {}
     key = str(result.get("key") or "").strip()
     if key:
         name = str(tool_name or "")
         if (
-            name.startswith(("create_tag", "write_tag", "validate_tag", "start_tag", "read_tag", "list_tag"))
+            name.startswith(
+                ("create_tag", "write_tag", "validate_tag", "start_tag", "read_tag", "list_tag")
+            )
             or str(result.get("kind") or "") == "tag"
         ):
-            state["tag_key"] = key
+            binding_updates["tag_key"] = key
         elif name.startswith(
             (
                 "create_table",
@@ -372,17 +361,10 @@ def update_state_from_tool(
                 "check_data",
             )
         ):
-            state["table_key"] = key
+            binding_updates["table_key"] = key
         else:
-            state["strategy_key"] = key
-    task_id = str(result.get("task_id") or "").strip()
-    if task_id:
-        state["last_task"] = {
-            "task_id": task_id,
-            "kind": str(result.get("kind") or "").strip(),
-            "status": str(result.get("status") or "").strip(),
-        }
-    facts = dict(state.get("facts") or {})
+            binding_updates["strategy_key"] = key
+    facts_updates: Dict[str, Any] = {}
     for name in (
         "total_return",
         "max_drawdown",
@@ -399,7 +381,7 @@ def update_state_from_tool(
         "failed_jobs",
     ):
         if name in result and result.get(name) not in (None, ""):
-            facts[name] = result.get(name)
+            facts_updates[name] = result.get(name)
     summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
     for name, value in summary.items():
         if value not in (None, "") and name in {
@@ -411,7 +393,7 @@ def update_state_from_tool(
             "trigger_stocks",
             "trigger_ratio",
         }:
-            facts[name] = value
+            facts_updates[name] = value
     nested = result.get("result") if isinstance(result.get("result"), dict) else {}
     for name in (
         "total_opportunities",
@@ -421,8 +403,27 @@ def update_state_from_tool(
         "universe",
     ):
         if nested.get(name) not in (None, ""):
-            facts[name] = nested.get(name)
-    state["facts"] = facts
+            facts_updates[name] = nested.get(name)
+    pending_clear = "" if should_clear_pending_for_tool(tool_name) else None
+    patch_task(
+        session_id,
+        pending=pending_clear,
+        binding_updates=binding_updates or None,
+        facts_updates=facts_updates or None,
+    )
+    return load_state(session_id)
+
+
+def clear_task_memory(
+    session_id: str = DEFAULT_SESSION_ID,
+    *,
+    clear_recent: bool = False,
+) -> Dict[str, Any]:
+    """清空当前 Task（可选一并清空 Recent 卡）。保留 Global / 对话态 / transcript。"""
+    state = load_state(session_id)
+    state["task"] = None
+    if clear_recent:
+        state["recent"] = []
     save_state(state, session_id)
     return state
 
@@ -445,11 +446,12 @@ def clear_session(session_id: str = DEFAULT_SESSION_ID) -> None:
 
 
 def _empty_state() -> Dict[str, Any]:
+    from core.modules.agent.core.code.session.dialogue_memory import empty_dialogue
+
     return {
-        "strategy_key": "",
-        "last_task": {},
-        "facts": {},
-        "pending": "",
+        "task": None,
+        "recent": [],
+        "dialogue": empty_dialogue(),
     }
 
 
@@ -488,7 +490,6 @@ def _maybe_archive(directory: Path) -> None:
 
 
 __all__ = [
-    "FACT_ADVICE_GUIDED",
     "append_turn",
     "PENDING_PLAN_CONFIRM",
     "PENDING_PORTFOLIO_CONFIRM",
@@ -496,6 +497,7 @@ __all__ = [
     "advice_guided_offered",
     "clear_pending",
     "clear_session",
+    "clear_task_memory",
     "context_block",
     "default_session_id",
     "forget_preference",

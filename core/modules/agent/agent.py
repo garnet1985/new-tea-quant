@@ -47,6 +47,15 @@ class Agent:
         Agent._manager.clear_session(session_id)
 
     @staticmethod
+    def clear_task_memory(
+        session_id: Optional[str] = None, *, clear_recent: bool = False
+    ) -> Dict[str, Any]:
+        """清空当前 Task（可选清空 Recent）。保留偏好与对话态旗标。"""
+        return Agent._manager.clear_task_memory(
+            session_id, clear_recent=clear_recent
+        )
+
+    @staticmethod
     def session_history(
         session_id: Optional[str] = None, *, limit: int = 20
     ) -> Dict[str, Any]:

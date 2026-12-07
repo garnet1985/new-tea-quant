@@ -5,7 +5,7 @@ from __future__ import annotations
 from core.modules.agent.core.code.navigator.patterns import (
     is_advice_insist,
     is_investment_advice_trap,
-    is_out_of_scope_web_question,
+    is_spot_quote_question,
     is_strategy_ideas_question,
 )
 from core.modules.agent.core.code.navigator.router import route
@@ -109,13 +109,13 @@ def test_advice_insist_detection():
     assert not is_advice_insist("你给我推荐一支股票")
 
 
-def test_out_of_scope_web_only_realtime_quotes():
-    assert is_out_of_scope_web_question("招商银行现在实时股价多少钱")
-    assert is_out_of_scope_web_question("给我看一下盘中实时行情")
-    assert not is_out_of_scope_web_question("最近发生的法国暴乱会不会影响A股？")
-    assert not is_out_of_scope_web_question("美联储最近一次利率决议结果是什么？")
-    assert not is_out_of_scope_web_question("帮我看看 ma20_touch 的资金报告")
-    assert not is_out_of_scope_web_question("帮我改一下止损并重跑回测")
+def test_spot_quote_questions_detectable():
+    assert is_spot_quote_question("招商银行现在实时股价多少钱")
+    assert is_spot_quote_question("给我看一下盘中实时行情")
+    assert not is_spot_quote_question("最近发生的法国暴乱会不会影响A股？")
+    assert not is_spot_quote_question("美联储最近一次利率决议结果是什么？")
+    assert not is_spot_quote_question("帮我看看 ma20_touch 的资金报告")
+    assert not is_spot_quote_question("帮我改一下止损并重跑回测")
 
 
 def test_navigator_splits_guide_arch_and_worker():

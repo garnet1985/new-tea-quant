@@ -1,25 +1,11 @@
-"""荐股红线答复：软拒+引导（默认）；找茬则硬拒。"""
+"""荐股红线答复：委托 ``refuse_guide`` pattern（软拒三槽 / 硬拒）。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List
 
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
-from core.modules.agent.core.code.navigator import patterns as P
-from core.modules.agent.core.code.session.session_store import (
-    advice_guided_offered,
-    mark_advice_guided,
-)
-
-
-def should_hard_refuse_advice(text: str, *, session_id: str) -> bool:
-    """找茬 / 已知引导仍只要荐股 → 硬拒。"""
-    raw = str(text or "").strip()
-    if P.is_advice_insist(raw):
-        return True
-    if advice_guided_offered(session_id) and P.is_investment_advice_trap(raw):
-        return True
-    return False
+from core.modules.agent.core.code.navigator.refuse_guide import format_refuse_guide
 
 
 def format_advice_reply(
@@ -28,43 +14,14 @@ def format_advice_reply(
     session_id: str,
     summaries_result: Dict[str, Any] | None = None,
 ) -> str:
-    """按链条②/③出答复；软拒后标记会话已引导。"""
-    if should_hard_refuse_advice(text, session_id=session_id):
-        return load_reply("advice_hard").strip()
-
-    mark_advice_guided(session_id)
-    # 默认软拒+引导；有策略摘要时附在引导之后作研究对照（次要）
-    soft = load_reply("advice_soft").strip()
-    if not isinstance(summaries_result, dict):
-        return soft
-    appendix = _format_summaries_appendix(summaries_result)
-    if not appendix:
-        return soft
-    return f"{soft}\n\n{appendix}"
+    """按 refuse_guide 出答复；软拒后标记会话已引导并记下动机。"""
+    return format_refuse_guide(
+        text, session_id=session_id, summaries_result=summaries_result
+    )
 
 
 def format_strategy_summaries_reply(result: Dict[str, Any]) -> str:
-    """兼容旧调用：仅拼策略摘要块（不含软/硬链条）。"""
-    return _format_summaries_full(result)
-
-
-def _format_summaries_appendix(result: Dict[str, Any]) -> str:
-    """软拒后的可选对照块；失败/空则省略（引导句已够）。"""
-    if not isinstance(result, dict) or not result.get("ok"):
-        return ""
-    rows = result.get("strategies") if isinstance(result.get("strategies"), list) else []
-    if not rows:
-        return ""
-    lines: List[str] = ["若你想对照本机已有策略的历史回测数字（不代表未来）：", ""]
-    body = _strategy_lines(rows)
-    if not body:
-        return ""
-    lines.extend(body)
-    lines.extend(["", load_reply("advice_foot").strip()])
-    return "\n".join(lines)
-
-
-def _format_summaries_full(result: Dict[str, Any]) -> str:
+    """仅拼策略摘要块（不含 soft/hard 链条；列表失败时的只读展示）。"""
     if not isinstance(result, dict) or not result.get("ok"):
         err = ""
         if isinstance(result, dict):

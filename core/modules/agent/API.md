@@ -94,6 +94,15 @@ print(Agent.run("读一下 demo/regression/rsi/rsi_v1_baseline 的机会盘点�
 - **引入版本：** `0.1.0`
 - **描述：** 清空会话对话与局部任务状态。不清除跨会话偏好，也不删除策略或报告
 
+### clear_task_memory
+
+`Agent.clear_task_memory(session_id: Optional[str] = None, *, clear_recent: bool = False) -> dict`
+
+- **类型：** `static`
+- **状态：** `experimental`
+- **引入版本：** `0.6.2`
+- **描述：** 清空当前 Task；`clear_recent=True` 时一并清空 Recent 卡。保留 Global 偏好与对话态旗标，不删 transcript
+
 ### remember / forget / list_preferences
 
 `Agent.remember(rule: str) -> list[str]`  

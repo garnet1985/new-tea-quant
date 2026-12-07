@@ -1,11 +1,11 @@
 # Agent 状态与 Context（Global / Task）
 
-**状态：** 方向已记录（产品确认中的开放问题见 §12）  
+**状态：** **记忆轨已收口**（M0/M1/M-cost；`memory_gate` / `projection_pack`；开放问题见 §12）  
 **模块：** `modules.agent`  
 **相关决策：** [`DEC-05`](../../../core/modules/agent/docs/DECISIONS.md)  
 **总计划：** Agent 0.6.2 加强；施工 todo 见 [`MEMORY_TODO.md`](./MEMORY_TODO.md)  
 
-**本阶段优先级：** **准确性 / 不断档第一**；压缩、遗忘、字符预算（猫粮）见 MEMORY_TODO **M-cost**，后置专项，不挡 M0/M1 结构落地。
+**本阶段优先级：** **准确性 / 不断档第一**；M-cost 管控/总结已首版落地。
 
 **约定：** 做完实现后把结论并入 Agent `ARCHITECTURE` / `PROVIDER_AND_NAVIGATOR` 的 Context 节，并删改本 backlog 或移入 `docs/notes/` 归档。
 
@@ -105,16 +105,33 @@ flowchart LR
 
 跨任务对比（「比上个更好还是更差」）→ 投影相关 1～2 张卡，必要时再调 `read_*`，**不**回放两段 transcript。
 
+### 3.4 对话态（Dialogue，M0 已落地）
+
+会话内、跨轮可读的**短旗标/草稿**（尚未绑满 Task 时也要不断档）。落盘：`sessions/<id>/state.json` → `dialogue`。
+
+| 字段 | 说明 |
+|------|------|
+| `advice_guided` | 本会话已做过荐股软拒+引导 |
+| `last_motive` | `A`/`B`/`E`/`F`（动机槽；可空） |
+| `user_idea_draft` | 用户给出的可验证想法短草稿（硬顶字符） |
+| `last_pattern` | 可选：最近命中的 reply pattern 名 |
+
+- **API：** `get_dialogue_memory` / `patch_dialogue_memory` / `dialogue_projection`（`session/dialogue_memory.py`）
+- **投影：** Navigator classifier（可选前缀）+ `context_block`
+- **清会话：** 清空；**不清** Global（preferences）
+- **与 Task：** M1 可将草稿/动机并入 Task；M0 先独立字段，禁止再写回 `facts.advice_guided`
+
 ## 4. 每轮 Context 投影（最小组装）
 
 固定顺序；字符预算从后往前砍或按层硬顶（实现定一种，优先保 Global + 本轮用户话）：
 
 1. 产品固定层（identity / redlines——另案继续瘦身）
 2. **Global 投影**
-3. **当前 Task 投影**（无则跳过）
-4. **相关 Recent 卡**（仅跨任务意图；默认 0～2）
-5. **本轮 Doc 切片**（检索命中；单片 + 本轮总计硬顶）
-6. **本轮用户话** + **任务内工作集**（最近 **K = 3** 对工具，已 clip）
+3. **对话态投影**（M0；有则注入）
+4. **当前 Task 投影**（无则跳过）
+5. **相关 Recent 卡**（仅跨任务意图；默认 0～2）
+6. **本轮 Doc 切片**（检索命中；单片 + 本轮总计硬顶）
+7. **本轮用户话** + **任务内工作集**（最近 **K = 3** 对工具，已 clip）
 
 **不默认进入投影：** 更早任务全文、过期工具 JSON、上一轮已注入的同一 wiki 正文、超 N 的旧卡、完整 transcript（UI 历史除外）。
 

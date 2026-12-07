@@ -155,6 +155,7 @@ from core.modules.agent.core.code.tools.general.framework_index_tool import (
     lookup_framework_index,
 )
 from core.modules.agent.core.code.tools.data.preview_data import preview_data_rows
+from core.modules.agent.core.code.tools.data.spot_quote import get_spot_quote
 
 _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "web_search": web_search,
@@ -167,6 +168,7 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "calculator": calculator,
     "duckdb_file_locks": duckdb_file_locks,
     "preview_data_rows": preview_data_rows,
+    "get_spot_quote": get_spot_quote,
     "trading_calendar": trading_calendar,
     "run_python_snippet": run_python_snippet,
     "create_strategy": create_strategy,

@@ -82,11 +82,17 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
         unavailable_reason = ""
 
     monkeypatch.setattr(pipe_mod, "resolve_provider", lambda _pid=None: FakeProvider())
-    monkeypatch.setattr(pipe_mod, "should_llm_compact", lambda _sid: False)
+    monkeypatch.setattr(
+        pipe_mod,
+        "prepare_turn_memory",
+        lambda *_a, **_k: {"branch": "business", "compacted": False},
+    )
     monkeypatch.setattr(
         pipe_mod,
         "navigate",
-        lambda text, provider_id, billing=None: MagicMock(kind="identity"),
+        lambda text, provider_id, billing=None, session_id=None: MagicMock(
+            kind="identity"
+        ),
     )
     monkeypatch.setattr(pipe_mod, "load_reply", lambda _name: "你好，我是 NTQ")
     monkeypatch.setattr(pipe_mod, "append_turn", lambda **_k: None)
@@ -130,7 +136,11 @@ def test_run_aborts_on_agent_error(monkeypatch: pytest.MonkeyPatch) -> None:
         unavailable_reason = ""
 
     monkeypatch.setattr(pipe_mod, "resolve_provider", lambda _pid=None: FakeProvider())
-    monkeypatch.setattr(pipe_mod, "should_llm_compact", lambda _sid: False)
+    monkeypatch.setattr(
+        pipe_mod,
+        "prepare_turn_memory",
+        lambda *_a, **_k: {"branch": "business", "compacted": False},
+    )
 
     def boom(*_a, **_k):
         raise AgentError("远端挂了")

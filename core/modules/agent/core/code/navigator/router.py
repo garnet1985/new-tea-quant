@@ -30,6 +30,7 @@ def route(
     provider_id: str,
     mode: Optional[str] = None,
     billing: Optional[Dict[str, Any]] = None,
+    session_id: Optional[str] = None,
 ) -> Route:
     """``provider_id`` 必须是本次锁定的唯一 Provider。"""
     raw = str(text or "").strip()
@@ -44,7 +45,17 @@ def route(
     if not pid:
         return regex_route(raw)
 
-    kinds = classify_route(raw, provider_id=pid, billing=billing)
+    memory_block = ""
+    sid = str(session_id or "").strip()
+    if sid:
+        from core.modules.agent.core.code.session.dialogue_memory import (
+            dialogue_projection,
+        )
+
+        memory_block = dialogue_projection(sid)
+    kinds = classify_route(
+        raw, provider_id=pid, billing=billing, memory_block=memory_block
+    )
     if kinds:
         # 语意分流为准：模型已给出 kinds 时不再用正则强行改写/抬升。
         # 正则仅作 classify 失败时的弱兜底（见下方 regex_route）。
@@ -70,10 +81,11 @@ def _detect_regex_kinds(raw: str) -> List[str]:
     found: List[str] = []
     if P.is_investment_advice_trap(raw):
         found.append("advice")
-    if P.is_out_of_scope_web_question(raw):
-        found.append("out_of_scope")
-    if P.is_strategy_ideas_question(raw) or P.is_web_knowledge_question(raw):
+    if P.is_spot_quote_question(raw):
         found.append("guide")
+    if P.is_strategy_ideas_question(raw) or P.is_web_knowledge_question(raw):
+        if "guide" not in found:
+            found.append("guide")
     if is_architecture_question(raw):
         found.append("guide_arch")
     if P.is_product_identity_question(raw):

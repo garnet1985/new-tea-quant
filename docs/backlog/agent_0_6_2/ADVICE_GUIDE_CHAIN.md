@@ -1,6 +1,6 @@
 # 违规意图：拒绝 → 引导 → 强硬才硬拒
 
-**状态：** 链条已锁定；**首批动机桶已定**（引导模板待按桶落地）  
+**状态：** 链条已锁定；动机桶 A/B/E/F + `refuse_guide` 三槽已落地（轻量打标；classifier 出 motive 可后补）  
 **相关：** [`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、Navigator `advice`、会话状态  
 **产品一句话：** **明白用户动机最重要**；除非找茬，否则引导。违规时先软拒+按动机桶引导，强硬再硬拒。
 
@@ -105,9 +105,10 @@
 
 | 项 | 状态 / 方向 |
 |----|-------------|
-| 软拒 / 硬拒文案 + 会话旗标 | 已有初版 |
-| 动机桶 A/B/E/F | **已定**；按桶模板 + chips **待做** |
-| Classifier 出 `motive`（或本地轻量打标） | 待做 |
+| 软拒 / 硬拒文案 + 会话旗标 | ✅；对话态 `advice_guided` |
+| 动机桶 A/B/E/F | ✅ `motives.py` + `advice_guide_{A,B,E}` + chips |
+| `refuse_guide` 三槽 | ✅ `[refuse]→[guide]→[disclaimer?]`（`refuse_guide.py`） |
+| Classifier 出 `motive` | 轻量规则已够用；模型出 motive **可后补** |
 | C/D 桶 | 延后；问句尽量走 guide/worker |
 
 **非目标：** 开放式长咨询；用正则堆动机；引导方向完美再上线（先骨架）。
@@ -120,3 +121,4 @@
 |------|------|
 | 2026-12-06 | 初稿：违规→引导→强硬硬拒；与真实用户 advice 误拦对照 |
 | 2026-12-06 | 锁定首批动机桶 A/B/E + F；C/D 以后扩；引导三拍骨架 |
+| 2026-12-07 | 落地 refuse_guide + 轻量 motive；写入 dialogue.last_motive |

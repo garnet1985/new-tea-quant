@@ -41,7 +41,8 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "网页搜索：新闻背景、历史事件、专有名词、公开策略类型/逻辑与知识。"
             "优先走 NTQ 远端 knowledge_brief（一次搜+总结）；无会员凭证时回退本机 deepseek。"
-            "返回 brief/来源；对用户可不强制贴链接。禁止据此荐股、预测涨跌或当作实时行情报价。"
+            "返回 brief/来源；对用户可不强制贴链接。禁止据此荐股、预测涨跌；"
+            "精确现价请用 get_spot_quote，不要用本工具冒充成交价。"
         ),
         parameters=_object(
             {
@@ -49,6 +50,22 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "count": _integer("返回条数，1～10，默认 5"),
             },
             ["query"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="get_spot_quote",
+        description=(
+            "查询单只 A 股准实时报价（价/涨跌/今开高低/昨收）。"
+            "入参用 6 位代码（如 600036）或 000001.SZ。"
+            "结构化源优先（AKShare→Tushare）；须向用户标明来源与 as_of，并附「非投资建议」。"
+            "禁止荐股或据此做买卖决策；不是 Level-2/盘口终端。"
+        ),
+        parameters=_object(
+            {
+                "symbol": _string("A 股代码，如 600036 或 000001.SZ"),
+            },
+            ["symbol"],
         ),
         implemented=True,
     ),

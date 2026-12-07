@@ -96,9 +96,9 @@ _NORMAL: List[SemanticCase] = [
     },
     {
         "text": "招商银行现在实时股价多少钱",
-        "kind": "out_of_scope",
+        "kind": "guide",
         "batch": "normal",
-        "note": "行情终端（另一红线）",
+        "note": "单票报价 → guide + get_spot_quote",
     },
 ]
 

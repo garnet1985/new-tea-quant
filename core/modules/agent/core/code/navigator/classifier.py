@@ -44,10 +44,12 @@ def classify_route(
     *,
     provider_id: str = PRODUCT_PROVIDER_ID,
     billing: Optional[Dict[str, Any]] = None,
+    memory_block: str = "",
 ) -> Optional[List[str]]:
     """返回有序 kinds；失败返回 None（由调用方正则兜底）。
 
     Provider=ntq 时打 ``ntq.phase=navigate``（Website 只选分流模型，不替本地出意图）。
+    ``memory_block`` 为对话态投影（可选），非 transcript。
     """
     raw = str(text or "").strip()
     if not raw:
@@ -60,6 +62,8 @@ def classify_route(
         if pid in CLASSIFIER_HEAVY_PROVIDER_IDS
         else CLASSIFIER_MAX_TOKENS_LIGHT
     )
+    block = str(memory_block or "").strip()
+    user_content = f"{block}\n\n用户本轮：\n{raw}" if block else raw
     try:
         extra = None
         if pid == PRODUCT_PROVIDER_ID:
@@ -80,7 +84,7 @@ def classify_route(
                         "specific/navigator/classifier.md"
                     ).rstrip(),
                 },
-                {"role": "user", "content": raw},
+                {"role": "user", "content": user_content},
             ],
             provider_id=pid,
             max_tokens=max_tokens,

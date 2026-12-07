@@ -187,7 +187,7 @@ def is_opportunity(self, ctx: StrategyContext, records: Records) -> bool:
 - **先审查再调用**：每步会附带「本轮已试工具」清单；选工具前先核对，已出现过的 tool+参数禁止无新信息地再调。
 - 产品说明书用 `search_wiki`；外网新闻/名词/公开策略背景用 `web_search`（会员通道走远端 knowledge_brief；否则本机 deepseek）；用户给的链接用 `read_url`（本机 deepseek）。对用户可不强制贴链接；禁止荐股；禁止把搜网结果当实时成交价。报告标的仅在用户点名或明确要名单时作事实引用。
 - 算术用 `calculator`；列表/分位/复利等用 `run_python_snippet`（须赋给 `result`）。回测数字仍以 `read_*_report` 为准。
-- 问今天是否开市、下一交易日、区间开市日：用 `trading_calendar`（本机日历，不是实时盘口）。
+- 问单票现在价/涨跌：用 `get_spot_quote`（A 股代码），标明来源与时间；禁止升维荐股。问今天是否开市、下一交易日：用 `trading_calendar`（本机日历）。
 - 验收本机行情可用 `preview_data_rows`（stock.kline.* + entity_id）。
 
 ## 数据底层工具链（少用）

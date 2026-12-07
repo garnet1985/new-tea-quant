@@ -27,16 +27,19 @@ from core.modules.agent.core.code.executor.worker import pipeline as worker_role
 from core.modules.agent.core.code.navigator.advice_reply import format_advice_reply
 from core.modules.agent.core.code.navigator.router import route as navigate
 from core.modules.agent.core.code.provider.provider import resolve_provider
-from core.modules.agent.core.code.session.context_pack import (
-    build_session_memory,
-    maybe_llm_compact,
-    should_llm_compact,
+from core.modules.agent.core.code.session.context_pack import build_session_memory
+from core.modules.agent.core.code.session.memory_gate import prepare_turn_memory
+from core.modules.agent.core.code.session.dialogue_memory import (
+    note_user_idea_if_guided,
 )
 from core.modules.agent.core.code.session.session_store import (
     append_turn,
-    context_block,
     default_session_id,
     update_state_from_tool,
+)
+from core.modules.agent.core.code.session.task_memory import (
+    ensure_worker_task,
+    sync_after_worker_reply,
 )
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 from core.modules.agent.core.code.userspace.prompts import append_userspace_prompt
@@ -132,14 +135,24 @@ class RunLoop:
         pid: str,
         billing: Dict[str, Any],
     ) -> Dict[str, Any]:
-        # 长会话：先尝试 LLM 压缩摘要（失败则抽取式），再组 memory
-        if should_llm_compact(sid):
-            maybe_llm_compact(sid, provider_id=pid, billing=billing)
-        memory = _memory_messages(sid)
+        # 记忆门卫：够用→业务；不够用→先管控（compact）
+        gate_info = prepare_turn_memory(sid, provider_id=pid, billing=billing)
 
         # 准则：框架态用本地 md（可改）；产品态（Provider=ntq）由官网在
         # chat/completions 服务端强制注入，不依赖本机拉 policy API。
-        decision = navigate(text, provider_id=pid, billing=billing)
+        decision = navigate(text, provider_id=pid, billing=billing, session_id=sid)
+
+        if decision.kind in ("guide", "guide_arch", "worker"):
+            note_user_idea_if_guided(sid, text)
+
+        # 按意图车道组投影（worker=wide，其余=narrow）
+        lane = "wide" if decision.kind == "worker" else "narrow"
+        memory, pack_meta = _memory_messages(sid, lane=lane)
+        billing["_memory"] = {
+            **(gate_info if isinstance(gate_info, dict) else {}),
+            **(pack_meta if isinstance(pack_meta, dict) else {}),
+            "intent_kind": decision.kind,
+        }
 
         if decision.kind == "identity":
             reply = load_reply("intro")
@@ -194,6 +207,7 @@ class RunLoop:
             return _run_result(reply, handoff=False, billing=billing)
 
         if decision.kind == "worker":
+            ensure_worker_task(sid, goal=text)
             outcome = worker_role.run(
                 self._catalog,
                 text,
@@ -209,6 +223,7 @@ class RunLoop:
                 provider_id=pid,
                 billing=billing,
             )
+            sync_after_worker_reply(sid, reply=str(reply or ""))
             append_turn(
                 user=text, reply=reply, channel=pid, handoff=True, session_id=sid
             )
@@ -236,6 +251,13 @@ class RunLoop:
             )
             return _run_result(reply, handoff=False, billing=billing)
 
+        ensure_worker_task(sid, goal=text)
+        memory, pack_meta = _memory_messages(sid, lane="wide")
+        if isinstance(billing.get("_memory"), dict):
+            billing["_memory"].update(pack_meta)
+            billing["_memory"]["lane"] = "wide"
+        else:
+            billing["_memory"] = {**pack_meta, "lane": "wide"}
         outcome = worker_role.run(
             self._catalog,
             text,
@@ -254,6 +276,7 @@ class RunLoop:
             provider_id=pid,
             billing=billing,
         )
+        sync_after_worker_reply(sid, reply=str(reply or ""))
         append_turn(user=text, reply=reply, channel=pid, handoff=True, session_id=sid)
         return _run_result(reply, handoff=True, billing=billing)
 
@@ -353,19 +376,40 @@ def _merge_tools_seen(
     return out
 
 
-def _memory_messages(session_id: str) -> List[Dict[str, str]]:
+def _memory_messages(
+    session_id: str,
+    *,
+    lane: str = "narrow",
+) -> tuple[List[Dict[str, str]], Dict[str, Any]]:
+    """按车道拼投影；返回 (messages, pack 可观测)。"""
+    from core.modules.agent.core.code.session.projection_pack import (
+        pack_context_layers,
+        session_memory_verbatim_for_lane,
+    )
+
+    packed = pack_context_layers(session_id, lane=lane)
+    block = str(packed.get("text") or "").strip()
     messages: List[Dict[str, str]] = []
-    block = context_block(session_id)
     preamble = append_userspace_prompt(
         load_prompt("global/session_preamble.md").rstrip(),
         "context",
     )
-    # 有会话状态或用户 context 片段时注入 system
     if block or "用户扩展" in preamble:
         content = preamble if not block else preamble + "\n" + block
         messages.append({"role": "system", "content": content})
-    messages.extend(build_session_memory(session_id))
-    return messages
+    v = session_memory_verbatim_for_lane(lane)
+    mem = build_session_memory(session_id, verbatim_turns=v)
+    messages.extend(mem)
+    meta = {
+        "lane": packed.get("lane"),
+        "budget_chars": packed.get("budget_chars"),
+        "layer_chars": packed.get("used_chars"),
+        "layers_kept": packed.get("layers_kept"),
+        "layers_dropped": packed.get("layers_dropped"),
+        "session_memory_chars": sum(len(str(m.get("content") or "")) for m in mem),
+        "projection_chars": sum(len(str(m.get("content") or "")) for m in messages),
+    }
+    return messages, meta
 
 
 def _run_result(
@@ -386,10 +430,14 @@ def _run_result(
         balance_out = None
     # mode：给 UI/BFF 的简写（是否进过执行者）；语义上等于 handoff，不是 ntq.phase。
     used_worker = bool(handoff)
-    return {
+    memory_meta = billing.get("_memory") if isinstance(billing, dict) else None
+    out: Dict[str, Any] = {
         "reply": str(reply or ""),
         "handoff": used_worker,
         "mode": "work" if used_worker else "ask",
         "catfood_spent": catfood_spent,
         "balance": balance_out,
     }
+    if isinstance(memory_meta, dict) and memory_meta:
+        out["memory"] = memory_meta
+    return out

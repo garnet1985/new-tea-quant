@@ -69,12 +69,14 @@ flowchart TB
 
 | 层 | 内容 | 策略 |
 |----|------|------|
-| A 固定 | role system、session preamble、`context_block` | 始终保留 |
-| B 摘要 | 更早轮次 | 默认抽取式；长会话可 LLM compaction（本机触发，ntq 时官网计费） |
-| C 近期 | 最近若干轮原文 | verbatim |
-| D 工作集 | 本轮用户句 + 工具往返 | 只留最近几次工具对；大结果截断 |
+| A 固定 | role system、session preamble、结构化投影 | Global→对话态→Task→Recent；按车道硬顶从后往前砍 |
+| B 摘要 | compact_summary / Task.working_digest | 门卫不够用时管控轮写入（LLM 或抽取）；有摘要则不再堆更早抽取 |
+| C 近期 | 最近若干轮原文 | verbatim（窄车道更少） |
+| D 工作集 | 本轮用户句 + 工具往返 | 只留最近 K 对工具；大结果截断 |
 
-运输层消息条数上限仍是兜底；正常路径靠打包压住，不依赖硬裁。实现：`session/context_pack.py`。
+**门卫双分支：** 够用→业务轮；不够用→先 compact/归档再业务。  
+**模型窗口 SSOT：** `conf.MODEL_CONTEXT_WINDOW_TOKENS`（flash≈1M、glm-4-flash≈128K）；投影预算由窗口×fraction 推导，不每轮探测 API。  
+实现：`session/memory_gate.py`、`projection_pack.py`、`context_pack.py`、`task_memory.py`。
 
 - 用户自备：Navigator 与各流向的补全 = 同一供应商。  
 - ntq：每次补全仍只调 `provider_id=ntq`；Website 在远端决定本次用哪颗模型、如何计费。

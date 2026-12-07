@@ -285,6 +285,11 @@ def maybe_llm_compact(
     return True
 
 
+def extractive_digest(rows: Sequence[Dict[str, Any]]) -> str:
+    """公开：从 transcript 行生成抽取式摘要。"""
+    return _extractive_digest(rows)
+
+
 def _extractive_digest(rows: Sequence[Dict[str, Any]]) -> str:
     lines: List[str] = []
     u_lim = max(20, int(SESSION_DIGEST_USER_CHARS))

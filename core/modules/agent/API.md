@@ -14,7 +14,7 @@
 
 ## Agent
 
-**描述：** AI agent 门面（静态 API）。列出工具，执行调用单；`run` 走 Provider → Navigator → guider/worker。
+**描述：** AI agent 门面（静态 API）。列出工具，执行调用单；`run` 走 Provider → Navigator → explain/worker。
 
 ### list_tools
 
@@ -66,7 +66,7 @@ Agent.call_tool("create_strategy", {"key": "macd_cross"})
 - **类型：** `static`
 - **状态：** `experimental`
 - **引入版本：** `0.1.0`
-- **描述：** 锁定 Provider（`ntq` 或某一个自备）后，Navigator 分流再进 guider/worker；全程同一 `provider_id` 出站。`ntq` 打 Website（模型调度与猫粮在远端）；自备 key 不计 NTQ 用量。一轮模型调用上限见 `conf.PIPELINE_MAX_STEPS`。开发可设 `NTQ_AGENT_OWN_KEYS=1`；Navigator 对照臂可设 `NTQ_AGENT_NAVIGATOR_MODE=regex`
+- **描述：** 锁定 Provider（`ntq` 或某一个自备）后，Navigator 分流再进 explain/worker；全程同一 `provider_id` 出站。`ntq` 打 Website（模型调度与猫粮在远端）；自备 key 不计 NTQ 用量。一轮模型调用上限见 `conf.PIPELINE_MAX_STEPS`。开发可设 `NTQ_AGENT_OWN_KEYS=1`；Navigator 对照臂可设 `NTQ_AGENT_NAVIGATOR_MODE=regex`
 - **参数：**
 
 | 名字 | 类型 | 说明 |
@@ -93,6 +93,15 @@ print(Agent.run("读一下 demo/regression/rsi/rsi_v1_baseline 的机会盘点�
 - **状态：** `experimental`
 - **引入版本：** `0.1.0`
 - **描述：** 清空会话对话与局部任务状态。不清除跨会话偏好，也不删除策略或报告
+
+### clear_task_memory
+
+`Agent.clear_task_memory(session_id: Optional[str] = None, *, clear_recent: bool = False) -> dict`
+
+- **类型：** `static`
+- **状态：** `experimental`
+- **引入版本：** `0.6.2`
+- **描述：** 清空当前 Task；`clear_recent=True` 时一并清空 Recent 卡。保留 Global 偏好与对话态旗标，不删 transcript
 
 ### remember / forget / list_preferences
 

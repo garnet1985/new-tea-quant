@@ -1,10 +1,11 @@
 import { splitAssistantReply } from './splitAssistantReply';
+import { normalizeDockLayout } from './dockLayout';
 
 const STORAGE_KEY = 'ntq.assistant.dock.v1';
 const MAX_MESSAGES = 40;
 
 function emptyStore() {
-  return { chats: {}, selectedId: '' };
+  return { chats: {}, selectedId: '', layout: null };
 }
 
 export function loadDockStore() {
@@ -17,10 +18,27 @@ export function loadDockStore() {
     return {
       chats,
       selectedId: String(data.selectedId || ''),
+      layout: normalizeDockLayout(data.layout),
     };
   } catch {
     return emptyStore();
   }
+}
+
+export function loadDockLayout() {
+  return loadDockStore().layout;
+}
+
+export function persistDockLayout(layout) {
+  const store = loadDockStore();
+  store.layout = normalizeDockLayout(layout);
+  writeDockStore(store);
+}
+
+export function clearDockLayout() {
+  const store = loadDockStore();
+  store.layout = null;
+  writeDockStore(store);
 }
 
 function writeDockStore(store) {

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Any, ClassVar, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List, Mapping, Optional, Sequence
 
 from core.modules.data_contract import ContractIssuer
 from core.modules.data_contract.contracts import ContractScope, ContractType
@@ -59,6 +59,69 @@ class DataSettings(SettingsBase):
             return max(int(self.data.get("min_required_records") or 0), 0)
         except (TypeError, ValueError):
             return 0
+
+    def history_need_records(self) -> int:
+        """运行时 ``W_need``：声明回望的 max；不写回 settings。"""
+        return self.derive_history_need(self.raw_settings)
+
+    @classmethod
+    def derive_history_need(cls, raw_settings: Mapping[str, Any]) -> int:
+        """``max(min_required, history_lookback, core.lookback_*, 指标 length/…)``。"""
+        if not isinstance(raw_settings, Mapping):
+            return 0
+        data = raw_settings.get("data")
+        data = data if isinstance(data, Mapping) else {}
+        core = raw_settings.get("core")
+        core = core if isinstance(core, Mapping) else {}
+
+        values: List[int] = []
+        cls._append_positive_int(values, data.get("min_required_records"))
+        cls._append_positive_int(values, data.get("history_lookback"))
+
+        for key, raw in core.items():
+            name = str(key or "")
+            if name == "min_required_records" or "lookback" in name:
+                cls._append_positive_int(values, raw)
+
+        blocks: List[Any] = [data.get("base")]
+        required = data.get("required")
+        if isinstance(required, list):
+            blocks.extend(required)
+        for block in blocks:
+            if isinstance(block, Mapping):
+                values.extend(cls.indicator_lookback_lengths(block.get("indicators")))
+
+        return max(values) if values else 0
+
+    @classmethod
+    def indicator_lookback_lengths(cls, indicators: Any) -> List[int]:
+        if not isinstance(indicators, Mapping):
+            return []
+        out: List[int] = []
+        for _name, specs in indicators.items():
+            items: Sequence[Any]
+            if isinstance(specs, Mapping):
+                items = (specs,)
+            elif isinstance(specs, Sequence) and not isinstance(specs, (str, bytes)):
+                items = specs
+            else:
+                continue
+            for spec in items:
+                if not isinstance(spec, Mapping):
+                    continue
+                for key in ("length", "window", "fast", "slow", "signal"):
+                    if key in spec:
+                        cls._append_positive_int(out, spec.get(key))
+        return out
+
+    @staticmethod
+    def _append_positive_int(out: List[int], raw: Any) -> None:
+        try:
+            n = int(raw)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return
+        if n > 0:
+            out.append(n)
 
     @property
     def attach_to_data_key(self) -> str:

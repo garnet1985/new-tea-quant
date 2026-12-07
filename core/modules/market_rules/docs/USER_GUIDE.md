@@ -25,6 +25,12 @@
 
 费率/日历/手数等均可在 userspace 覆盖；也可新增自定义 `{id}.json`。
 
+## 费率（SSOT）
+
+回测手续费**不在**策略 `settings.py` 的 `fees` 块（写了也会被忽略）。  
+唯一来源：当前挂载市场 JSON 的 `costs.fee_components`（经 `MarketRules.current().fee_components`）。  
+在应用「设置 → 数据范围」选默认市场后可查看；改 userspace `markets/{id}.json` 后需重新 `mount` 才生效。
+
 **Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + 表/demo 时段）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。停牌读 `stock.halt_periods` 表。
 
 **身份匹配：** 统一 ``matching.id_pattern``（完整 `stock_id`，IGNORECASE）；``description`` 写人话；可选 ``priority``。时段仍用 ``match_on: data_period``。

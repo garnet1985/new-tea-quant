@@ -1,1 +1,1 @@
-"""guider / worker 共用能力。"""
+"""explain / worker 共用能力。"""

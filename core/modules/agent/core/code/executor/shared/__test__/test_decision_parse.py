@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.navigator.patterns import FORCE_WORK_RE
+from core.modules.agent.core.code.nav.patterns import FORCE_WORK_RE
 from core.modules.agent.core.code.executor.shared.decision import decision, usable_reply
 from core.modules.agent.core.code.executor.worker.pipeline import (
     asks_user_permission,
@@ -48,6 +48,32 @@ def test_usable_reply_strips_leaked_tool_json():
 
 def test_usable_reply_rejects_tool_only_residue():
     assert usable_reply('{"tool":"read_progress","arguments":{}}') == ""
+
+
+def test_decision_parses_dsml_invoke():
+    raw = (
+        '<|DSML|calls>\n'
+        '<|DSML|invoke name="search_wiki">\n'
+        '<|DSML|parameter name="query" string="true">fees 费率 settings</|DSML|parameter>\n'
+        '</|DSML|invoke>\n'
+        '</|DSML|calls>'
+    )
+    chosen = decision(raw, {"search_wiki"})
+    assert chosen.get("tool") == "search_wiki"
+    assert chosen.get("arguments") == {"query": "fees 费率 settings"}
+
+
+def test_usable_reply_rejects_dsml_markup():
+    raw = (
+        '<｜｜DSML｜｜ calls>\n'
+        '<｜｜DSML｜｜ invoke name="search_wiki">\n'
+        '<｜｜DSML｜｜ parameter name="query" string="true">fees 费率 settings'
+        '</｜｜DSML｜｜ parameter>\n'
+        '</｜｜DSML｜｜ invoke>\n'
+        '</｜｜DSML｜｜ calls>'
+    )
+    assert usable_reply(raw) == ""
+    assert decision(raw, {"search_wiki"}).get("tool") == "search_wiki"
 
 
 def test_decision_plain_reply_json():

@@ -113,7 +113,8 @@
 - `_strategy_key` / `_tag_key` 近重复；`tool_runner` 巨型 import map；`read_reports` 过大。  
 - 单测深导入 strategy.core；`conf/__init__` 再导出可缩。  
 - `read_url` / `web_search` User-Agent 与 module 版本漂移。  
-- 步数 / 防死循环后续（trace、重复工具停、无进展预算、设置项、软停可续）：见 [`../agent_worker_limits/TODO.md`](../agent_worker_limits/TODO.md)（默认硬顶已抬至 64）。
+- 步数 / 防死循环后续（trace、重复工具停、无进展预算、设置项、软停可续）：见 [`../agent_worker_limits/TODO.md`](../agent_worker_limits/TODO.md)（默认硬顶已抬至 64）。  
+- **工具合并省猫粮（推迟）：** module_docs / core_code 收成 `action=` 工具等 — 见 [`../catfood_turn_billing/TODO.md`](../catfood_turn_billing/TODO.md)「后续：省猫粮（工具面）」。
 
 ### machine_capacity · Windows `get_disk_type`
 

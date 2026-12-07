@@ -74,7 +74,7 @@ MACD 推荐声明（带 `alias`）：
 },
 ```
 
-模板里的 `goal` / `simulation` / `portfolio` / `fees` 留着。
+模板里的 `goal` / `simulation` / `portfolio` 留着（费率在 `market_rules`，不在策略 settings）。
 
 3. `strategy.py`：
 

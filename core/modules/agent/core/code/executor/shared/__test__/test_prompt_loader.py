@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.executor.guider.prompt import (
+from core.modules.agent.core.code.executor.explain.prompt import (
     arch_system_prompt,
     wiki_system_prompt,
 )
@@ -24,13 +24,15 @@ def test_load_redlines_and_replies() -> None:
     intro = load_reply("intro")
     assert "New Tea Quant" in intro
     assert load_reply("out_of_scope")
-    assert "不能荐股" in load_reply("advice_head")
-    assert "（超时）" in load_reply(
-        "advice_list_unavailable", variables={"detail": "（超时）"}
-    )
+    refuse = load_reply("redline_refuse")
+    assert "无法为您做任何投资推荐" in refuse
+    assert "保证盈利" in refuse
+    hard = load_reply("redline_hard")
+    assert "无法为您做任何投资推荐" in hard
+    assert "新茶都能做些什么" in hard
     assert load_prompt("global/session_preamble.md")
     assert load_reply("arch_unavailable")
-    assert load_prompt("specific/navigator/classifier.md")
+    assert load_prompt("specific/nav/classifier.md")
 
 
 def test_worker_and_guide_prompts_assemble() -> None:
@@ -48,14 +50,14 @@ def test_worker_and_guide_prompts_assemble() -> None:
     assert "New Tea Quant" in worker
     assert "职责·能做" in worker
     wiki = wiki_system_prompt(catalog, docs_excerpt="摘录测试")
-    assert "产品向导" in wiki
+    assert "新茶" in wiki and "找答案" in wiki
     assert "摘录测试" in wiki
     assert "New Tea Quant" in arch_system_prompt()
 
 
 def test_nudges() -> None:
     assert "机会数为 0" in load_nudge("worker", "zero_opportunity")
-    assert "策略 A/B/C" in load_nudge("guide", "fabricated_strategy")
+    assert "策略 A/B/C" in load_nudge("explain", "fabricated_strategy")
     reroute = load_nudge(
         "worker",
         "reroute_tried",

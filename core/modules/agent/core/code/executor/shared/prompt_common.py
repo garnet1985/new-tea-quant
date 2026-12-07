@@ -12,7 +12,7 @@ from core.modules.agent.core.code.policy_bind import active_policy_sections
 
 
 def product_identity_text() -> str:
-    """红线 + 职责边界（注入 guider/worker system；不含越界固定回复全文）。
+    """红线 + 职责边界（注入 explain/worker system；不含越界固定回复全文）。
 
     产品态（会员）优先用 ntq_external 下发的 sections；框架态读本地 md。
     """

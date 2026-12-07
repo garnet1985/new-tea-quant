@@ -17,7 +17,7 @@ from core.modules.agent.constants import (  # noqa: F401
 # Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
 # 防死循环：同指纹 / 同工具名连击见下方；其余见 docs/backlog/agent_worker_limits/TODO.md。
 PIPELINE_MAX_STEPS = 64
-GUIDER_MAX_STEPS = 6
+EXPLAIN_MAX_STEPS = 8  # wiki → 模块文档 → core 只读，允许多 1～2 步
 # 同一 tool+arguments 连续超过该次数 → 停（含即将执行的这一次决策，不再调用工具）
 WORKER_REPEAT_TOOL_LIMIT = 3
 # 同一工具名（参数可变）连续超过该次数 → 停，挡住 list_dir 换路径空转
@@ -30,7 +30,7 @@ WORKER_TRIED_BOARD_MAX_ITEMS = 12
 # --- 补全 ---
 ASK_DEFAULT_MAX_TOKENS = 1024
 ASK_TEMPERATURE = 0.2
-GUIDER_ARCH_MAX_TOKENS = 1600
+EXPLAIN_ARCH_MAX_TOKENS = 1600
 WORKER_MAX_TOKENS = 4096
 WORKER_TIMEOUT_SECONDS = 120.0
 # 自备 deepseek 时关闭 thinking，避免占满 max_tokens
@@ -58,8 +58,62 @@ COMPACT_MSG_THRESHOLD = 28
 COMPACT_CHAR_THRESHOLD = 60_000
 COMPACT_SUMMARY_MAX_CHARS = 4_000
 COMPACT_MAX_TOKENS = 800
+# --- 模型 context 窗口（tokens，官方规格 SSOT；换模型时改这里）---
+# 不每轮探测 API。Website 车道：navigate/worker≈flash；guide≈glm-4-flash。
+MODEL_CONTEXT_WINDOW_TOKENS: Dict[str, int] = {
+    "deepseek-flash": 1_048_576,
+    "MiniMax-M3.1-Flash": 1_048_576,
+    "glm-4-flash": 128_000,
+}
+LANE_NARROW_MODEL_ID = "glm-4-flash"
+LANE_WIDE_MODEL_ID = "deepseek-flash"
+# 投影只用窗口的一小部分（产品软顶，远小于满窗）
+PROJECTION_WINDOW_FRACTION_NARROW = 0.25  # 128K × 0.25
+PROJECTION_WINDOW_FRACTION_WIDE = 0.09  # 1M × 0.09
+# 字符≈token 的保守换算（偏紧，宁少勿满）
+CHARS_PER_TOKEN_APPROX = 1
+
+
+def projection_budget_chars_for_model(model_id: str, *, fraction: float) -> int:
+    window = int(MODEL_CONTEXT_WINDOW_TOKENS.get(model_id) or 128_000)
+    return max(2000, int(window * float(fraction) * CHARS_PER_TOKEN_APPROX))
+
+
+PROJECTION_BUDGET_NARROW_CHARS = projection_budget_chars_for_model(
+    LANE_NARROW_MODEL_ID, fraction=PROJECTION_WINDOW_FRACTION_NARROW
+)
+PROJECTION_BUDGET_WIDE_CHARS = projection_budget_chars_for_model(
+    LANE_WIDE_MODEL_ID, fraction=PROJECTION_WINDOW_FRACTION_WIDE
+)
+# 门卫软顶：略高于窄车道预算，逼近则管控
+PROJECTION_CHAR_SOFT_LIMIT = max(
+    PROJECTION_BUDGET_NARROW_CHARS,
+    int(PROJECTION_BUDGET_NARROW_CHARS * 1.25),
+)
+PROJECTION_LAYER_GLOBAL_MAX = 2_000
+PROJECTION_LAYER_DIALOGUE_MAX = 800
+PROJECTION_LAYER_TASK_MAX = 8_000
+PROJECTION_LAYER_RECENT_MAX = 1_500
+# compact 摘要本地 archive 配额
+ARCHIVE_COMPACT_MAX_FILES = 20
+ARCHIVE_COMPACT_MAX_BYTES = 2_000_000
 SESSION_ARCHIVE_AFTER = 200
 SESSION_KEEP_ACTIVE = 50
+
+# --- 对话态记忆（M0）---
+DIALOGUE_IDEA_MAX_CHARS = 240
+DIALOGUE_PATTERN_MAX_CHARS = 64
+DIALOGUE_MOTIVES: FrozenSet[str] = frozenset(
+    {"pick", "decision", "guarantee", "story", "novice"}
+)
+
+# --- 任务记忆（M1）---
+RECENT_TASK_CARD_LIMIT = 5
+TASK_GOAL_MAX_CHARS = 200
+TASK_ONE_LINER_MAX_CHARS = 160
+TASK_STATUSES: FrozenSet[str] = frozenset(
+    {"active", "blocked_confirm", "done", "cancelled"}
+)
 
 # --- 通用工具 ---
 WEB_SEARCH_PROVIDER_ID = "deepseek"
@@ -129,8 +183,8 @@ PLACEHOLDER_REPLIES: FrozenSet[str] = frozenset(
     }
 )
 
-# --- 呈现（ask → work* → present?；content/templates/；与 know_how 分离）---
-# scenario → 模版路径；命中规则在 executor/shared/present.py（一 scenario 一模版）
+# --- 回复服务（content/templates/；与 know_how 分离）---
+# scenario → 模版路径；命中规则在 reply/present.py（一 scenario 一模版）
 PRESENTATION_SCENARIOS: Dict[str, str] = {
     "backtest_price": "templates/backtest_price.md",
     "backtest_enum": "templates/backtest_enum.md",
@@ -142,7 +196,7 @@ PRESENT_TIMEOUT_SECONDS = 60.0
 # --- Userspace 扩展（userspace/extensions/agent/）---
 USERSPACE_PROMPT_SNIPPET_MAX_CHARS = 2000
 USERSPACE_PROMPT_LANES: FrozenSet[str] = frozenset(
-    {"context", "worker", "guider", "present"}
+    {"context", "worker", "explain", "present"}
 )
 
 # --- 产品设置页（偏好 / 默认 Provider）---

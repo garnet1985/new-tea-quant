@@ -18,6 +18,7 @@ def test_facade_exports() -> None:
         "call_tool",
         "run",
         "clear_session",
+        "clear_task_memory",
         "session_history",
         "list_preferences",
         "remember",

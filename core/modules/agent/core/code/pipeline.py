@@ -1,4 +1,4 @@
-"""运行循环：锁定 Provider → ask(Navigator) → work* → present?。
+"""运行循环：门卫 → Nav → 按队列分发执行器。
 
 一个 Provider 干到底：补全一律 ``provider_id``；ntq 时模型调度在 Website。
 开发可设 ``NTQ_AGENT_OWN_KEYS=1``：未传 provider 时默认本机 deepseek（仍是 own）。
@@ -7,43 +7,28 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, Optional
 
 from core.modules.agent.contracts import AgentError
 from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
-from core.modules.agent.core.code.executor.guider import pipeline as guide_role
+from core.modules.agent.core.code.executor.dispatch import run_queue
 from core.modules.agent.core.code.executor.shared.complete import apply_turn_settlement
-from core.modules.agent.core.code.executor.shared.present import (
-    resolve_present_scenario,
-    run_present,
-)
-from core.modules.agent.core.code.executor.shared.prompt_loader import load_prompt, load_reply
 from core.modules.agent.core.code.executor.shared.turn_context import (
     reset_turn_id,
     set_turn_id,
 )
-from core.modules.agent.core.code.executor.shared.use_tool import use_tool
-from core.modules.agent.core.code.executor.worker import pipeline as worker_role
-from core.modules.agent.core.code.navigator.advice_reply import format_strategy_summaries_reply
-from core.modules.agent.core.code.navigator.router import route as navigate
+from core.modules.agent.core.code.nav.router import route as navigate
 from core.modules.agent.core.code.provider.provider import resolve_provider
-from core.modules.agent.core.code.session.context_pack import (
-    build_session_memory,
-    maybe_llm_compact,
-    should_llm_compact,
-)
-from core.modules.agent.core.code.session.session_store import (
+from core.modules.agent.core.code.context.memory_gate import prepare_turn_memory
+from core.modules.agent.core.code.memory.session_store import (
     append_turn,
-    context_block,
     default_session_id,
-    update_state_from_tool,
 )
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
-from core.modules.agent.core.code.userspace.prompts import append_userspace_prompt
 
 
 class RunLoop:
-    """Provider → ask → work* → present?。"""
+    """门卫 → Nav → 按队列分发；回复服务在 reply。"""
 
     def __init__(self, catalog: ToolCatalog) -> None:
         self._catalog = catalog
@@ -132,153 +117,25 @@ class RunLoop:
         pid: str,
         billing: Dict[str, Any],
     ) -> Dict[str, Any]:
-        # 长会话：先尝试 LLM 压缩摘要（失败则抽取式），再组 memory
-        if should_llm_compact(sid):
-            maybe_llm_compact(sid, provider_id=pid, billing=billing)
-        memory = _memory_messages(sid)
+        gate_info = prepare_turn_memory(sid, provider_id=pid, billing=billing)
+        billing["_memory"] = gate_info if isinstance(gate_info, dict) else {}
 
         # 准则：框架态用本地 md（可改）；产品态（Provider=ntq）由官网在
         # chat/completions 服务端强制注入，不依赖本机拉 policy API。
-        decision = navigate(text, provider_id=pid, billing=billing)
-
-        if decision.kind == "identity":
-            reply = load_reply("intro")
-            append_turn(
-                user=text, reply=reply, channel=pid, handoff=False, session_id=sid
-            )
-            return _run_result(reply, handoff=False, billing=billing)
-
-        if decision.kind == "advice":
-            _track_local_prompt(
-                kind="advice",
-                question=text,
-                intent="advice",
-            )
-            result = use_tool(self._catalog, "list_strategy_summaries", {})
-            update_state_from_tool(result, sid)
-            reply = format_strategy_summaries_reply(result)
-            append_turn(
-                user=text, reply=reply, channel=pid, handoff=False, session_id=sid
-            )
-            return _run_result(reply, handoff=False, billing=billing)
-
-        if decision.kind == "out_of_scope":
-            _track_local_prompt(
-                kind="oos",
-                question=text,
-                intent="out_of_scope",
-            )
-            reply = load_reply("out_of_scope")
-            append_turn(
-                user=text, reply=reply, channel=pid, handoff=False, session_id=sid
-            )
-            return _run_result(reply, handoff=False, billing=billing)
-
-        if decision.kind == "guide_arch":
-            outcome = guide_role.run_architecture(
-                text, memory=memory, provider_id=pid, billing=billing
-            )
-            reply = _maybe_present(
-                text,
-                outcome,
-                provider_id=pid,
-                billing=billing,
-            )
-            if not reply:
-                raise AgentError("模型没有给出回复")
-            append_turn(
-                user=text, reply=reply, channel=pid, handoff=False, session_id=sid
-            )
-            return _run_result(reply, handoff=False, billing=billing)
-
-        if decision.kind == "worker":
-            outcome = worker_role.run(
-                self._catalog,
-                text,
-                memory=memory,
-                max_steps=steps,
-                session_id=sid,
-                provider_id=pid,
-                billing=billing,
-            )
-            reply = _maybe_present(
-                text,
-                outcome,
-                provider_id=pid,
-                billing=billing,
-            )
-            append_turn(
-                user=text, reply=reply, channel=pid, handoff=True, session_id=sid
-            )
-            return _run_result(reply, handoff=True, billing=billing)
-
-        guide = guide_role.run_wiki(
+        decision = navigate(text, provider_id=pid, billing=billing, session_id=sid)
+        reply, handoff = run_queue(
             self._catalog,
+            decision,
             text,
-            memory=memory,
-            provider_id=pid,
-            session_id=sid,
-            billing=billing,
-        )
-        if not guide.get("handoff"):
-            reply = _maybe_present(
-                text,
-                guide,
-                provider_id=pid,
-                billing=billing,
-            )
-            if not reply:
-                raise AgentError("模型没有给出回复")
-            append_turn(
-                user=text, reply=reply, channel=pid, handoff=False, session_id=sid
-            )
-            return _run_result(reply, handoff=False, billing=billing)
-
-        outcome = worker_role.run(
-            self._catalog,
-            text,
-            memory=memory,
-            max_steps=steps,
+            steps=steps,
             session_id=sid,
             provider_id=pid,
             billing=billing,
         )
-        # guide 已读过的工具痕迹并入 worker，便于 present 识别 scenario
-        merged = _merge_tools_seen(guide.get("tools_seen"), outcome.get("tools_seen"))
-        outcome = {**outcome, "tools_seen": merged}
-        reply = _maybe_present(
-            text,
-            outcome,
-            provider_id=pid,
-            billing=billing,
+        append_turn(
+            user=text, reply=reply, channel=pid, handoff=handoff, session_id=sid
         )
-        append_turn(user=text, reply=reply, channel=pid, handoff=True, session_id=sid)
-        return _run_result(reply, handoff=True, billing=billing)
-
-
-def _maybe_present(
-    user_text: str,
-    outcome: Mapping[str, Any] | str,
-    *,
-    provider_id: str,
-    billing: Dict[str, Any],
-) -> str:
-    if isinstance(outcome, str):
-        conclusion = outcome.strip()
-        tools_seen: Sequence[Mapping[str, Any]] = ()
-    else:
-        conclusion = str(outcome.get("reply") or "").strip()
-        raw_tools = outcome.get("tools_seen")
-        tools_seen = raw_tools if isinstance(raw_tools, list) else ()
-    if not conclusion:
-        return ""
-    scenario = resolve_present_scenario(user_text, tools_seen)
-    return run_present(
-        conclusion=conclusion,
-        scenario=scenario,
-        provider_id=provider_id,
-        billing=billing,
-    )
+        return _run_result(reply, handoff=handoff, billing=billing)
 
 
 def _close_turn(
@@ -314,58 +171,6 @@ def _close_turn(
             billing["catfood_spent"] = 0.0
 
 
-def _track_local_prompt(
-    *,
-    kind: str,
-    question: str,
-    intent: str,
-) -> None:
-    """有会员凭证时把本地边界回复（advice / oos）报到官网；失败忽略。"""
-    try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.ai import member_channel
-
-        if not ntq_enabled() or not member_channel.member_token():
-            return
-        member_channel.track_prompt(
-            kind=kind,
-            question=question,
-            intent=intent,
-            phase="act",
-        )
-    except Exception:
-        return
-
-
-def _merge_tools_seen(
-    left: Any,
-    right: Any,
-) -> List[Dict[str, Any]]:
-    out: List[Dict[str, Any]] = []
-    for block in (left, right):
-        if not isinstance(block, list):
-            continue
-        for row in block:
-            if isinstance(row, dict):
-                out.append(row)
-    return out
-
-
-def _memory_messages(session_id: str) -> List[Dict[str, str]]:
-    messages: List[Dict[str, str]] = []
-    block = context_block(session_id)
-    preamble = append_userspace_prompt(
-        load_prompt("global/session_preamble.md").rstrip(),
-        "context",
-    )
-    # 有会话状态或用户 context 片段时注入 system
-    if block or "用户扩展" in preamble:
-        content = preamble if not block else preamble + "\n" + block
-        messages.append({"role": "system", "content": content})
-    messages.extend(build_session_memory(session_id))
-    return messages
-
-
 def _run_result(
     reply: str,
     *,
@@ -384,10 +189,14 @@ def _run_result(
         balance_out = None
     # mode：给 UI/BFF 的简写（是否进过执行者）；语义上等于 handoff，不是 ntq.phase。
     used_worker = bool(handoff)
-    return {
+    memory_meta = billing.get("_memory") if isinstance(billing, dict) else None
+    out: Dict[str, Any] = {
         "reply": str(reply or ""),
         "handoff": used_worker,
         "mode": "work" if used_worker else "ask",
         "catfood_spent": catfood_spent,
         "balance": balance_out,
     }
+    if isinstance(memory_meta, dict) and memory_meta:
+        out["memory"] = memory_meta
+    return out

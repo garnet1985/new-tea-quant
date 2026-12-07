@@ -48,3 +48,17 @@
 - 失败轮仍按已产生 request 向用户收费
 - 跨多次「发送」合并账单
 - 把 upstream 厂商模型名暴露给会员 UI
+
+---
+
+## 后续：省猫粮（工具面）— 未做
+
+**动机：** 全表约 86 工具；explain 白名单约 28。工具名进 system prompt，清单越长越费 token/猫粮。  
+**时机：** 放在「怎么省猫粮」专项里做，**不挡** explain 找答案收尾。
+
+- [ ] **合并 explain 只读族（优先）**
+  - `list_module_docs` / `search_module_docs` / `read_module_doc` → 单一 `module_docs`（`action=list|search|read`）
+  - `search_core_code` / `read_core_code` → 单一 `core_code`（`action=search|read`）
+  - 同步 catalog / runner / `WIKI_READ_TOOLS` / wiki 路径表 / `at` paths / 测试；**无兼容旧工具名**（0.x）
+- [ ] 评估 explain 白名单是否还能再瘦（少用的 list_* 是否移出 explain、仅留 work）
+- [ ] work 面 `create_*` / `validate_*` / `start_*` 按域收拢（strategy / tag / data）— 大改，另估；目标同样是缩 prompt 与误选

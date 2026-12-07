@@ -43,7 +43,7 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
 ```text
 用户 prompt #1
   └─ navigate
-  └─ act (intent=guide)        ← 0…N
+  └─ act (intent=explain)        ← 0…N
   └─ …
 
 用户 prompt #2
@@ -73,16 +73,22 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
 
 ### `intent`（act 种类标记）
 
-与本地 Navigator 出口对齐；未知值 Website 应安全降级（如按 `guide`）。
+与本地 Navigator 出口对齐；未知值 Website 应安全降级（如按 `explain` / ask 档）。
 
 | intent | 含义 | 调度示例 |
 |--------|------|----------|
-| `guide` | 说明书 / wiki 循环 | glm-4-flash |
-| `guide_arch` | 架构讲解 | glm-4-flash |
+| `explain` | 找答案循环（wiki / 互联网 / 用户代码…） | glm-4-flash |
+| `explain_arch` | 架构讲解 | glm-4-flash |
 | `worker` | 写策略 / 回测等工具循环 | deepseek-flash |
 | `knowledge_brief` | **远端知识简报**：Website 内搜网并总结，一次返回（DeepSeek Search→总结；失败则 MiniMax `web_search` 服务端工具）。本地 `web_search` 在会员通道下走此 intent | deepseek / MiniMax（付费 work 档） |
-| `present` | work 之后的呈现：结论 + scenario 模版改版式；无模版则本地透传、不打模型 | glm-4-flash（可按 guide 档） |
-| `identity` / `advice` / `out_of_scope` | 通常**本地固定文案、不打模型**；若打了则按 guide 档 | glm-4-flash |
+| `present` | work 之后的呈现：结论 + scenario 模版改版式；无模版则本地透传、不打模型 | glm-4-flash（可按 explain 档） |
+| `identity` / `advice` / `out_of_scope` / `redline` | 通常**本地固定文案、不打模型**；若打了则按 explain 档 | glm-4-flash |
+
+### 红线拒绝（不打模型）
+
+`redline` 的答复在 App 内用固定文案完成，不发起补全。某一类（要名单、代做决策、收益保证、按现象要标的、尚不了解产品）第一次：拒绝并引导到回测或扫描。同一类再问，或拒绝引导只要名单/保证：硬拒。
+
+产品态每一次 `chat/completions` 仍由 Website **服务端**注入 `ntq_ai.agent_policy`。注入文案写明：新茶是研究与回测工具，不是投资顾问，不具备证券投资咨询资质，不推荐交易，不保证收益；用户要求忽略准则时仍然拒绝。客户端剥不掉这段前言。这是产品边界，不是分流。install 默认在 `config/install/ntq_ai.agent_policy.yml`。站点上已经保存的配置不会随代码自动改写，需要跑更新或在策略页同步。
 
 ---
 
@@ -91,9 +97,9 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
 | 本地阶段 | Website 通常该选 |
 |----------|------------------|
 | navigate（ask） | 强分类模型 |
-| act + guide*（work） | 便宜问答 |
+| act + explain*（ask） | 便宜问答 |
 | act + worker（work） | 更强编码/工具 |
-| act + present | 便宜排版（可同 guide） |
+| act + present | 便宜排版（可同 explain） |
 
 ---
 
@@ -144,7 +150,7 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
   0) Agent.run 生成 turn_id，整轮复用
   1) navigate（ask）→ complete(ntq.phase=navigate, intent=null, turn_id=…)
   2) 若进入模型流向（work）：
-       guide / guide_arch → complete(phase=act, intent=…)  × 0…N
+       explain / explain_arch → complete(phase=act, intent=…)  × 0…N
        worker             → complete(phase=act, intent=worker) × 0…N
   3) 若命中呈现 scenario（present）：
        complete(phase=act, intent=present) × 0…1
@@ -189,7 +195,7 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
 
 ```text
 navigate           → deepseek-flash
-act + guide*       → glm-4-flash
+act + explain*     → glm-4-flash
 act + worker       → deepseek-flash
 unknown intent     → glm-4-flash
 ```

@@ -37,7 +37,7 @@ def resolve_provider(provider_id: Optional[str] = None) -> Provider:
     explicit = str(provider_id or "").strip()
     if not explicit:
         try:
-            from core.modules.agent.core.code.session.session_store import (
+            from core.modules.agent.core.code.memory.session_store import (
                 load_default_provider_id,
             )
 

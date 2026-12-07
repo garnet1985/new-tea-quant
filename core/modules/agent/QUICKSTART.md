@@ -63,7 +63,7 @@ userspace/extensions/agent/
 └── prompts/
     ├── context.md            # 喜好 / 背景（追加）
     ├── worker.md
-    ├── guider.md
+    ├── explain.md
     └── present.md
 ```
 

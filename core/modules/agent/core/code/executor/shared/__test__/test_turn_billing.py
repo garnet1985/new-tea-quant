@@ -46,7 +46,7 @@ def test_ask_injects_turn_id_from_billing(monkeypatch: pytest.MonkeyPatch) -> No
         [{"role": "user", "content": "hi"}],
         provider_id=PRODUCT_PROVIDER_ID,
         ntq_phase="act",
-        ntq_intent="guide",
+        ntq_intent="explain",
         billing=billing,
     )
     assert reply == "ok"
@@ -54,6 +54,8 @@ def test_ask_injects_turn_id_from_billing(monkeypatch: pytest.MonkeyPatch) -> No
     assert ntq.get("turn_id") == "tid-ask-1"
     assert ntq.get("phase") == "act"
     assert billing["catfood_spent"] == 0.05
+    assert billing["ask_count"] == 1
+    assert billing["ask_log"] == [{"phase": "act", "intent": "explain"}]
 
 
 def test_apply_turn_settlement_overrides_preview() -> None:
@@ -82,13 +84,26 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
         unavailable_reason = ""
 
     monkeypatch.setattr(pipe_mod, "resolve_provider", lambda _pid=None: FakeProvider())
-    monkeypatch.setattr(pipe_mod, "should_llm_compact", lambda _sid: False)
+    monkeypatch.setattr(
+        pipe_mod,
+        "prepare_turn_memory",
+        lambda *_a, **_k: {"branch": "business", "compacted": False},
+    )
+    from core.modules.agent.core.code.nav.plan import PlanItem
+    from core.modules.agent.core.code.nav.router import Route
+
     monkeypatch.setattr(
         pipe_mod,
         "navigate",
-        lambda text, provider_id, billing=None: MagicMock(kind="identity"),
+        lambda text, provider_id, billing=None, session_id=None: Route(
+            kind="identity",
+            queue=("identity",),
+            plan=(PlanItem(i=1, action="identity", text=text),),
+        ),
     )
-    monkeypatch.setattr(pipe_mod, "load_reply", lambda _name: "你好，我是 NTQ")
+    from core.modules.agent.core.code.executor.identity import run as identity_run
+
+    monkeypatch.setattr(identity_run, "load_reply", lambda _name: "你好，我是 NTQ")
     monkeypatch.setattr(pipe_mod, "append_turn", lambda **_k: None)
 
     mc = pytest.importorskip("userspace.modules.ntq_external.ai.member_channel")
@@ -130,7 +145,11 @@ def test_run_aborts_on_agent_error(monkeypatch: pytest.MonkeyPatch) -> None:
         unavailable_reason = ""
 
     monkeypatch.setattr(pipe_mod, "resolve_provider", lambda _pid=None: FakeProvider())
-    monkeypatch.setattr(pipe_mod, "should_llm_compact", lambda _sid: False)
+    monkeypatch.setattr(
+        pipe_mod,
+        "prepare_turn_memory",
+        lambda *_a, **_k: {"branch": "business", "compacted": False},
+    )
 
     def boom(*_a, **_k):
         raise AgentError("远端挂了")

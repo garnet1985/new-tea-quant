@@ -313,10 +313,14 @@ rsi14 = today.get("rsi14") if today else None  # 单列：{name}{length}；或�
 
 后续处理不在策略 settings：改 `userspace/extensions/post_process/post_processors/<key>/post_processor.json` 的 `is_enabled`。
 
-## fees（已迁出）
+## fees（已迁出 · 勿再写入 settings）
 
-手续费 / 印花税等不在策略 `settings.py`。唯一来源是当前挂载市场的
+手续费 / 印花税等**不在**策略 `settings.py`。唯一来源是当前挂载市场的
 `market_rules` → `costs.fee_components`（系统「设置 → 数据范围」选默认市场规则后可只读查看）。
+
+常见成分（名称以市场 JSON 为准）：`commission`（可含最低额）、`stamp_duty`（通常仅卖出）、`transfer_fee` 等。
+旧模板或 demo 里若仍有根级 `"fees": {...}`，加载时会被框架忽略并剥掉，**改它不会影响回测**。
+要调费率：改市场规则，不要改策略 settings。
 
 ## 动态 settings
 

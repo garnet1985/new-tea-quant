@@ -108,7 +108,10 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 
 - 不和 `data.json` 等全局配置合并
 
-- 加载时会对缺块补默认，省略某些块也能跑；新建仍应用模板写全（`data` / `goal` / `simulation` / `portfolio` / `fees`），不要只留 `meta.key`
+- 加载时会对缺块补默认，省略某些块也能跑；新建仍应用模板写全（`data` / `goal` / `simulation` / `portfolio`），不要只留 `meta.key`
+- 费率不在策略 `settings.py`：SSOT 是当前市场的 `market_rules` → `costs.fee_components`；旧 `settings.fees` 加载时会被忽略并剥掉
+
+- **助手文档厚度**：模块契约（API / 挂载 / 费率 SSOT）以模块文档为准，wiki 只做薄入口+白话，禁止双写；产品用法与 `know_how`（怎么回测/读报告）可以厚。冲突采模块契约。
 
 - 钩子里顶层 `open/close` 已是前复权
 
@@ -168,12 +171,9 @@ python cli.py xx [-f] [--strategy NAME] [--param value]
 
 ## 版本规范
 
-- NTQ 版本在 `core/system.json` 的 `version` 字段
-
-- 当前 0.5.x，API 不保证稳定
-
-- 1.0 之后 API 基本稳定
-
+- NTQ **产品版本** SSOT：`core/system.json` 的 `version`（助手用 `lookup_product_version` 读取，勿手写死号）
+- 各能力 **模块版本**：`core/modules/<name>/module_info.yaml` 的 `version`（可与产品版本不同，例如 agent 0.6.1 vs 产品 0.6.2）
+- 0.x 阶段 API 不保证稳定；1.0 之后 API 基本稳定
 - 升级方式：下载新代码，保留 `userspace/`，其他文件替换
 
 ## 策略钩子命名

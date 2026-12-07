@@ -16,6 +16,7 @@ def test_assert_probe_fits_rejects_too_large_probe() -> None:
 
 def test_resolve_initial_prefers_large_queue_then_width() -> None:
     # budget*0.8=8000; R=6 (8-1-1); N from 6→0 until width>=min_required.
+    # probe_mb × PROBE_PLAN_SAFETY → mb_per_open_day = 1.1
     plan = SliceMemoryPlanner.resolve_initial(
         budget_mb=10_000.0,
         probe_mb=20.0,
@@ -29,7 +30,24 @@ def test_resolve_initial_prefers_large_queue_then_width() -> None:
     assert plan.slice_open_days >= 20
     assert plan.queue_depth == plan.reader_workers
     assert plan.peak_slices == 2 + plan.queue_depth + plan.reader_workers
-    assert plan.mb_per_open_day == pytest.approx(1.0)
+    assert plan.mb_per_open_day == pytest.approx(1.1)
+
+
+def test_resolve_initial_shrinks_readers_when_needed() -> None:
+    # usable=400; mb_per=1.1; need=50.
+    # R=6,N=0 peak=8 → width=45 < 50; R=5,N=0 peak=7 → width=51 ≥ 50.
+    plan = SliceMemoryPlanner.resolve_initial(
+        budget_mb=500.0,
+        probe_mb=20.0,
+        probe_width=20,
+        cpu_count=8,
+        reserve_cores=1,
+        min_required=50,
+    )
+    assert plan.slice_open_days >= 50
+    assert plan.reader_workers == 5
+    assert plan.queue_depth == 0
+    assert plan.peak_slices == 2 + plan.queue_depth + plan.reader_workers
 
 
 def test_default_min_required_when_unset_or_nonpositive() -> None:
@@ -38,17 +56,29 @@ def test_default_min_required_when_unset_or_nonpositive() -> None:
     assert SliceMemoryPlanner.default_min_required(5) == 5
 
 
-def test_fail_when_min_required_cannot_fit_even_at_queue_zero() -> None:
-    # probe fits (80 >= 2*20), but R=6 → peak_slices≥8 → width≤10 < min_required=20
-    with pytest.raises(SliceWidthError, match="内存不足以支撑"):
+def test_fail_when_probe_cannot_fit_two_slices() -> None:
+    with pytest.raises(SliceWidthError, match="内存不足|探针块"):
         SliceMemoryPlanner.resolve_initial(
-            budget_mb=100.0,
+            budget_mb=40.0,
             probe_mb=20.0,
             probe_width=20,
             cpu_count=8,
             reserve_cores=1,
             min_required=20,
         )
+
+
+def test_fail_message_suggests_period_sampling_params_not_ram() -> None:
+    msg = SliceMemoryPlanner.format_insufficient_memory_message(
+        w_need=100,
+        budget_mb=500.0,
+        mb_per_open_day=5.0,
+        peak_slices=2,
+    )
+    assert "加内存" not in msg and "增加内存" not in msg and "加 RAM" not in msg
+    assert "周线" in msg or "月线" in msg
+    assert "采样" in msg
+    assert "min_required_records" in msg
 
 
 def test_reader_workers_zero_on_low_core() -> None:
@@ -78,6 +108,7 @@ def test_resolve_from_unit_cost_matches_probe_path() -> None:
         cpu_count=4,
         reserve_cores=1,
         min_required=20,
+        apply_plan_safety=False,
     )
     assert a == b
 

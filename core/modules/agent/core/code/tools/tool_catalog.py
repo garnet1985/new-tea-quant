@@ -41,7 +41,8 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "网页搜索：新闻背景、历史事件、专有名词、公开策略类型/逻辑与知识。"
             "优先走 NTQ 远端 knowledge_brief（一次搜+总结）；无会员凭证时回退本机 deepseek。"
-            "返回 brief/来源；对用户可不强制贴链接。禁止据此荐股、预测涨跌或当作实时行情报价。"
+            "返回 brief/来源；对用户可不强制贴链接。禁止据此荐股、预测涨跌；"
+            "精确现价请用 get_spot_quote，不要用本工具冒充成交价。"
         ),
         parameters=_object(
             {
@@ -49,6 +50,22 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "count": _integer("返回条数，1～10，默认 5"),
             },
             ["query"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="get_spot_quote",
+        description=(
+            "查询单只 A 股准实时报价（价/涨跌/今开高低/昨收）。"
+            "入参用 6 位代码（如 600036）或 000001.SZ。"
+            "结构化源优先（AKShare→Tushare）；须向用户标明来源与 as_of，并附「非投资建议」。"
+            "禁止荐股或据此做买卖决策；不是 Level-2/盘口终端。"
+        ),
+        parameters=_object(
+            {
+                "symbol": _string("A 股代码，如 600036 或 000001.SZ"),
+            },
+            ["symbol"],
         ),
         implemented=True,
     ),
@@ -174,6 +191,107 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "limit": _integer("最多返回条数，默认 5"),
             },
             ["query"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="lookup_settings_field",
+        description=(
+            "核验策略 settings.py 某字段是否仍生效。"
+            "用户问「settings 里的 xxx 是做什么的」时先用本工具："
+            "不在/已忽略就如实说，再 search_module_docs 或 search_wiki 找真正 SSOT；"
+            "不要为每个字段写死专用说明书。"
+        ),
+        parameters=_object(
+            {"field": _string("字段名，如 fees、goal、market_id；可 goal.stop_loss")},
+            ["field"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="lookup_product_version",
+        description=(
+            "读取本机 NTQ 产品版本（core/system.json）。"
+            "用户问「现在是不是 0.x.y / 当前版本」时必须用本工具，禁止凭记忆报号。"
+            "可选 module（如 agent）附带该模块 module_info.version。"
+        ),
+        parameters=_object(
+            {"module": _string("可选；模块名如 agent、strategy")},
+            [],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="list_module_docs",
+        description=(
+            "列出某核心模块可读的契约文档（API.md / USER_GUIDE / DECISIONS 等）。"
+            "App 用法仍优先 search_wiki；wiki 没有再来这里。"
+        ),
+        parameters=_object(
+            {"module": _string("模块目录名，如 market_rules、strategy")},
+            ["module"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="search_module_docs",
+        description=(
+            "在各模块 API.md / docs 白名单文档内按关键字检索。"
+            "wiki 不够时用来找模块契约；可限定 module。"
+        ),
+        parameters=_object(
+            {
+                "query": _string("关键字，例如 fee_components 或 mount"),
+                "module": _string("可选；只搜该模块，如 market_rules"),
+            },
+            ["query"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="read_module_doc",
+        description=(
+            "读取某模块的一份契约文档全文（截断）。"
+            "path 如 USER_GUIDE.md、API.md、docs/DECISIONS.md。"
+        ),
+        parameters=_object(
+            {
+                "module": _string("模块目录名，如 market_rules"),
+                "path": _string("文档名或 docs/…，如 USER_GUIDE.md"),
+            },
+            ["module", "path"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="search_core_code",
+        description=(
+            "在核心模块源码（core/modules 或 infra）内按关键字搜 .py。"
+            "wiki/模块文档不够、要看实现或挂载链路时再用；可限定 module。"
+        ),
+        parameters=_object(
+            {
+                "query": _string("关键字，例如 mount 或 fee_components"),
+                "module": _string("可选；如 market_rules、strategy、infra"),
+            },
+            ["query"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="read_core_code",
+        description=(
+            "读取核心模块某 .py 的一段（默认最多约 120 行）。"
+            "path 相对模块根，如 __init__.py；可用 start_line/end_line。"
+        ),
+        parameters=_object(
+            {
+                "module": _string("模块名，如 market_rules 或 infra"),
+                "path": _string("相对路径，如 core/facade.py"),
+                "start_line": _integer("起始行，默认 1"),
+                "end_line": _integer("结束行；默认 start+119"),
+            },
+            ["module", "path"],
         ),
         implemented=True,
     ),

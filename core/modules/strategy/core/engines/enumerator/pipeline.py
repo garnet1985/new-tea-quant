@@ -288,11 +288,18 @@ class EnumeratorPipeline:
             calendar_slice = raw.get("calendar_slice")
             if isinstance(calendar_slice, dict):
                 override.update(calendar_slice)
-            # BE slice width resolution needs strategy min_required (not settings.performance).
+            # Runtime W_need for BE width / lookback (derived; never written back).
             try:
-                override["min_required_records"] = int(
-                    effective_settings.data.min_required_records
+                from core.modules.strategy.core.engines.shared.services.strategy_settings.data_settings import (
+                    DataSettings,
                 )
+
+                w_need = int(effective_settings.data.history_need_records() or 0)
+                if w_need <= 0:
+                    w_need = int(effective_settings.data.min_required_records or 0)
+                if w_need <= 0:
+                    w_need = DataSettings.derive_history_need(raw)
+                override["min_required_records"] = max(0, w_need)
             except Exception:
                 data = raw.get("data") if isinstance(raw.get("data"), dict) else {}
                 override["min_required_records"] = int(

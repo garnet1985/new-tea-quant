@@ -52,3 +52,19 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表再�
 - module: modules.strategy · settings
 - code: core/modules/agent/core/content/ntq_wiki/wiki/goal_management.md
 - note: 配置字段与 goal 纪律
+
+## 策略 settings 某字段 / 手续费在哪
+
+- keywords: fees, settings.fees, 手续费, 印花税, 佣金, fee_components, 费率, settings字段
+- wiki: know_how/config_strategy_settings.md
+- module: modules.market_rules · costs.fee_components（fees 已迁出）
+- code: core/modules/strategy/.../execute_fp_whitelist.py; core/modules/market_rules/docs/USER_GUIDE.md
+- note: 先 lookup_settings_field 核验；ignored/unknown 再 search_module_docs，勿堆专用 FAQ
+
+## 当前 NTQ / 模块版本号
+
+- keywords: 版本, version, 0.6, 是不是这个版本, system.json
+- wiki: conventions.md（版本规范）
+- module: — （工具 `lookup_product_version`）
+- code: core/system.json; core/modules/<name>/module_info.yaml
+- note: 必须查工具；产品 version 与模块 version 分开说

@@ -301,6 +301,7 @@ def is_take_profit(self, ctx, records, *, custom, stage) -> bool:
 | `select_portfolio_entries` 返回 id 列表 | 返回 `Opportunity` |
 | 在 `CalendarSlice`/`Opportunities` 上做复杂打分框架 | 简单滤 + settings 排序，或钩子内手写几行 |
 | 把跨日状态塞进 `capture` | 跨日用 `ctx.state`，归因用 `capture` |
+| `slice_based` 里用未声明的长回望（如 `pct_change(250)`、手写均线窗口） | 把回望根数写进 `data.min_required_records`、指标 `length` 或 `core` 的 lookback。框架只保证声明过的历史；窗内「有多少根用多少根」会随片宽变，同数据多次结果可能不同 |
 
 ---
 

@@ -154,19 +154,43 @@ from core.modules.agent.core.code.tools.general.wiki_search_tool import search_w
 from core.modules.agent.core.code.tools.general.framework_index_tool import (
     lookup_framework_index,
 )
+from core.modules.agent.core.code.tools.general.module_docs_tools import (
+    list_module_docs,
+    read_module_doc,
+    search_module_docs,
+)
+from core.modules.agent.core.code.tools.general.settings_field_tool import (
+    lookup_settings_field,
+)
+from core.modules.agent.core.code.tools.general.core_code_tools import (
+    read_core_code,
+    search_core_code,
+)
+from core.modules.agent.core.code.tools.general.version_tool import (
+    lookup_product_version,
+)
 from core.modules.agent.core.code.tools.data.preview_data import preview_data_rows
+from core.modules.agent.core.code.tools.data.spot_quote import get_spot_quote
 
 _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "web_search": web_search,
     "read_url": read_url,
     "search_wiki": search_wiki,
     "lookup_framework_index": lookup_framework_index,
+    "lookup_settings_field": lookup_settings_field,
+    "lookup_product_version": lookup_product_version,
+    "list_module_docs": list_module_docs,
+    "search_module_docs": search_module_docs,
+    "read_module_doc": read_module_doc,
+    "search_core_code": search_core_code,
+    "read_core_code": read_core_code,
     "list_dir": list_dir,
     "search_files": search_files,
     "read_file": read_file,
     "calculator": calculator,
     "duckdb_file_locks": duckdb_file_locks,
     "preview_data_rows": preview_data_rows,
+    "get_spot_quote": get_spot_quote,
     "trading_calendar": trading_calendar,
     "run_python_snippet": run_python_snippet,
     "create_strategy": create_strategy,

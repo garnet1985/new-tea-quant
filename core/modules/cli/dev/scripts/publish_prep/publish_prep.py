@@ -332,4 +332,10 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
             f"请继续：更新 CHANGELOG v{version}、按需更新模块文档与 module_info 依赖项，然后提交/打 tag。",
             flush=True,
         )
+    print(
+        f"{CmdLayout.icon.i('warning')} 请人工 review Agent wiki 是否仍最新："
+        "core/modules/agent/core/content/ntq_wiki/ "
+        "（explain 答 App 问题以 wiki 为准；与模块 API.md 冲突时先改 wiki）。",
+        flush=True,
+    )
     return 0

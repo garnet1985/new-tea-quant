@@ -19,7 +19,7 @@ def test_needs_memory_probe_when_both_missing() -> None:
     assert SliceProbe.needs_memory_probe({"mb_per_open_day": 1.5}) is False
 
 
-def test_measure_probe_mb_uses_max_of_rss_and_payload() -> None:
+def test_measure_probe_mb_uses_payload_not_rss() -> None:
     jobs = [
         {
             "id": "j",

@@ -84,7 +84,7 @@ def test_migrate_flat_state(session_dir: Path) -> None:
         encoding="utf-8",
     )
     state = store.load_state(sid)
-    assert state["dialogue"]["redline_guided"] is False
+    assert state["dialogue"]["redline_types"] == []
     assert state["task"] is not None
     assert state["task"]["binding"]["strategy_key"] == "old_s"
     assert state["task"]["facts"]["win_rate"] == 0.5
@@ -116,11 +116,11 @@ def test_clear_task_memory_keeps_dialogue_and_optional_recent(
     tm.ensure_worker_task(sid, goal="甲")
     tm.close_task(sid, one_liner="甲完成")
     tm.ensure_worker_task(sid, goal="乙")
-    store.mark_redline_guided(sid)
+    store.mark_redline_type(sid, "pick")
     store.clear_task_memory(sid, clear_recent=False)
     assert tm.get_task(sid) is None
     assert len(tm.get_recent_cards(sid)) == 1
-    assert store.redline_guided_offered(sid)
+    assert store.redline_type_offered(sid, "pick")
     store.clear_task_memory(sid, clear_recent=True)
     assert tm.get_recent_cards(sid) == []
-    assert store.redline_guided_offered(sid)
+    assert store.redline_type_offered(sid, "pick")

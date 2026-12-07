@@ -291,20 +291,22 @@ def clear_pending(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     return set_pending("", session_id)
 
 
-def redline_guided_offered(session_id: str = DEFAULT_SESSION_ID) -> bool:
-    """本会话是否已做过荐股软拒+引导（再纯要荐股 → 硬拒）。"""
+def redline_type_offered(session_id: str = DEFAULT_SESSION_ID, kind: str = "") -> bool:
+    """这一类红线在本会话是否已经引导过。"""
     from core.modules.agent.core.code.memory.dialogue_memory import (
-        KEY_REDLINE_GUIDED,
+        KEY_REDLINE_TYPES,
         get_dialogue_memory,
     )
 
-    return bool(get_dialogue_memory(session_id).get(KEY_REDLINE_GUIDED))
+    key = str(kind or "").strip()
+    guided = get_dialogue_memory(session_id).get(KEY_REDLINE_TYPES) or []
+    return key in guided
 
 
-def mark_redline_guided(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
+def mark_redline_type(session_id: str = DEFAULT_SESSION_ID, kind: str = "") -> Dict[str, Any]:
     from core.modules.agent.core.code.memory.dialogue_memory import patch_dialogue_memory
 
-    patch_dialogue_memory(session_id, redline_guided=True)
+    patch_dialogue_memory(session_id, redline_type=str(kind or "").strip())
     return load_state(session_id)
 
 
@@ -487,7 +489,7 @@ __all__ = [
     "PENDING_PLAN_CONFIRM",
     "PENDING_PORTFOLIO_CONFIRM",
     "PENDING_TAG_PLAN_CONFIRM",
-    "redline_guided_offered",
+    "redline_type_offered",
     "clear_pending",
     "clear_session",
     "clear_task_memory",
@@ -497,7 +499,7 @@ __all__ = [
     "load_default_provider_id",
     "load_preferences",
     "load_state",
-    "mark_redline_guided",
+    "mark_redline_type",
     "recent_turns",
     "remember_preference",
     "replace_preferences",

@@ -137,6 +137,8 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
 
 
 def _detect_regex_kinds(raw: str) -> List[str]:
+    if P.is_profit_guarantee(raw):
+        return ["redline"]
     found: List[str] = []
     if P.is_investment_advice_trap(raw):
         found.append("redline")

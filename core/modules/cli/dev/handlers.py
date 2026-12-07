@@ -366,6 +366,133 @@ class DevHandlers:
         return int(BacktestEngine.Bench.clear_all())
 
     @staticmethod
+    def cmd_agent_try(args: argparse.Namespace) -> int:
+        """试跑一轮：打印 Nav 意图，再按队列执行并打印回复。"""
+        from core.modules.agent.contracts import AgentError
+        from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS
+        from core.modules.agent.core.code.executor.dispatch import run_queue
+        from core.modules.agent.core.code.memory.session_store import clear_session
+        from core.modules.agent.core.code.nav.router import route
+        from core.modules.agent.core.code.provider.provider import resolve_provider
+        from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
+
+        text = str(getattr(args, "message", None) or "").strip()
+        if not text:
+            print(
+                '用法: python devcli.py at "一句话" [--regex] [--session ID] [--clear]',
+                file=sys.stderr,
+            )
+            return 2
+
+        sid = str(getattr(args, "session", None) or "devcli_at").strip() or "devcli_at"
+        if bool(getattr(args, "clear", False)):
+            clear_session(sid)
+            print(f"已清空会话 {sid}", flush=True)
+
+        use_regex = bool(getattr(args, "regex", False))
+        provider_id = str(getattr(args, "provider", None) or "").strip() or None
+        provider = resolve_provider(provider_id)
+        if not use_regex and not provider.available:
+            print(
+                provider.unavailable_reason
+                or "当前 Provider 不可用。固定文案可用 --regex。",
+                file=sys.stderr,
+            )
+            return 1
+
+        pid = provider.id if provider.available else (provider_id or "ntq")
+        mode = "regex" if use_regex else None
+        billing: dict = {}
+        try:
+            decision = route(
+                text,
+                provider_id=pid,
+                mode=mode,
+                billing=billing,
+                session_id=sid,
+            )
+        except AgentError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+
+        print(f"session: {sid}")
+        print(f"nav: {'regex' if use_regex else 'model'}")
+        print(f"provider: {pid}")
+        print(f"intent: {decision.kind}")
+        print(f"queue: {', '.join(decision.queue)}")
+        print(f"tone: {decision.tone}")
+        print("plan:")
+        if not decision.plan:
+            print("  (empty)")
+        else:
+            for item in decision.plan:
+                cont = " continues=true" if item.continues else ""
+                print(f"  {item.i}. {item.action}{cont}")
+                slice_text = str(item.text or "").strip() or text
+                print(f"     {slice_text}")
+
+        if "redline" in decision.queue:
+            DevHandlers._print_redline_diag(text, sid)
+
+        print()
+        print("reply:")
+        try:
+            reply, handoff = run_queue(
+                ToolCatalog(),
+                decision,
+                text,
+                steps=PIPELINE_MAX_STEPS,
+                session_id=sid,
+                provider_id=pid,
+                billing=billing,
+            )
+        except AgentError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        except Exception as exc:
+            if not provider.available:
+                print(
+                    f"执行需要可用 Provider（当前不可用）。{exc}",
+                    file=sys.stderr,
+                )
+                return 1
+            raise
+
+        shown = str(reply or "").strip()
+        print(shown if shown else "(空回复)")
+        print()
+        print(f"[handoff={bool(handoff)} · mode={'work' if handoff else 'ask'}]")
+        return 0
+
+    @staticmethod
+    def _print_redline_diag(text: str, session_id: str) -> None:
+        from core.modules.agent.core.code.executor.redline.motives import (
+            REDLINE_TYPE_LABELS,
+            detect_redline_type,
+        )
+        from core.modules.agent.core.code.executor.redline.refuse_guide import (
+            should_hard_refuse,
+        )
+        from core.modules.agent.core.code.memory.dialogue_memory import (
+            KEY_REDLINE_TYPES,
+            get_dialogue_memory,
+        )
+
+        kind = detect_redline_type(text)
+        hard = should_hard_refuse(text, session_id=session_id)
+        guided = get_dialogue_memory(session_id).get(KEY_REDLINE_TYPES) or []
+        label = REDLINE_TYPE_LABELS.get(kind, kind)
+        print(f"redline_type: {kind} ({label})")
+        print(f"refuse: {'hard' if hard else 'soft+guide'}")
+        if guided:
+            print(f"already_guided: {', '.join(str(x) for x in guided)}")
+        if hard and kind in guided:
+            print(
+                "note: 这一类本会话已引导过；要看软拒+引导请加 --clear",
+                flush=True,
+            )
+
+    @staticmethod
     def normalize_forward(rest: Sequence[str]) -> list[str]:
         rest = list(rest)
         if rest[:1] == ["--"]:

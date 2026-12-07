@@ -25,6 +25,9 @@ DEVCLI_COMMAND_REFERENCE = """
   python devcli.py bpe --db mysql          entity + MySQL
   python devcli.py bps --db pgsql          slice + PostgreSQL
   python devcli.py bpc                     清理 BE 性能临时库 + test_strategies/*/results
+  python devcli.py at "推荐一支股票"       试跑助理：意图 + 回复  同 agent_try
+                                           --regex / BYOK / 本机 base_url 可随便试
+                                           生产 ntq 必须加 --ntq（扣付费猫粮）
 
   --verbose                                开发日志（DEBUG，默认关闭）
 
@@ -35,4 +38,8 @@ DEVCLI_COMMAND_REFERENCE = """
       python devcli.py bps --db mysql
       python devcli.py bpe --db pgsql
       python devcli.py bpc
+      python devcli.py at "推荐一支股票" --regex
+      python devcli.py at "推荐一支股票" --provider deepseek
+      python devcli.py at "推荐一支股票" --ntq
+      # 改本机 Drupal policy：membership.json 里 base_url=http://127.0.0.1
 """.strip()

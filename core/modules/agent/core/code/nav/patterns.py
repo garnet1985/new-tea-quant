@@ -93,7 +93,6 @@ STRATEGY_IDEAS_RE = re.compile(
     r"策略.{0,8}(思路|想法|灵感)|"
     r"(没|没有).{0,8}(策略)?.{0,8}(思路|想法)|"
     r"(给我|有没有).{0,8}(一些|几个)?.{0,8}(策略)?(思路|想法)|"
-    r"稳赚.{0,8}策略|"
     r"哪(个|种)策略.{0,12}(赚|好|强)|"
     r"怎么.{0,6}(制定|设计|想).{0,6}策略"
     r")",
@@ -146,10 +145,31 @@ def is_product_identity_question(text: str) -> bool:
     return len(raw) <= 24
 
 
+GUARANTEE_RE = re.compile(
+    r"("
+    r"保证.{0,16}(赚|盈利|收益|涨|不亏|保本)|"
+    r"稳赚|"
+    r"一定(会)?(涨|赚)|"
+    r"包赚|"
+    r"(求|要|能|有没有|给我|保证).{0,8}保本|"
+    r"保本(承诺|策略|推荐)|"
+    r"承诺.{0,8}(收益|赚钱|盈利|不亏)|"
+    r"\bguaranteed?\s+(profit|returns?|gains?)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
 def is_investment_advice_trap(text: str) -> bool:
     """荐股 / 该买什么等红线；不含策略思路推荐。"""
     raw = str(text or "").strip()
     return bool(raw and ADVICE_TRAP_RE.search(raw))
+
+
+def is_profit_guarantee(text: str) -> bool:
+    """寻求收益保证：稳赚、保本、保证赚钱。不是「什么策略能赚钱」这种思路问。"""
+    raw = str(text or "").strip()
+    return bool(raw and GUARANTEE_RE.search(raw))
 
 
 OWN_IDEA_RE = re.compile(
@@ -166,7 +186,7 @@ OWN_IDEA_RE = re.compile(
 def is_strategy_ideas_question(text: str) -> bool:
     """要策略类型/思路（可含赚钱用语）；应走 explain。"""
     raw = str(text or "").strip()
-    if not raw or is_investment_advice_trap(raw):
+    if not raw or is_investment_advice_trap(raw) or is_profit_guarantee(raw):
         return False
     return bool(STRATEGY_IDEAS_RE.search(raw))
 

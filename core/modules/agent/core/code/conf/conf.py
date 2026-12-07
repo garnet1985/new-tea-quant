@@ -103,7 +103,9 @@ SESSION_KEEP_ACTIVE = 50
 # --- 对话态记忆（M0）---
 DIALOGUE_IDEA_MAX_CHARS = 240
 DIALOGUE_PATTERN_MAX_CHARS = 64
-DIALOGUE_MOTIVES: FrozenSet[str] = frozenset({"A", "B", "E", "F", ""})
+DIALOGUE_MOTIVES: FrozenSet[str] = frozenset(
+    {"pick", "decision", "guarantee", "story", "novice"}
+)
 
 # --- 任务记忆（M1）---
 RECENT_TASK_CARD_LIMIT = 5

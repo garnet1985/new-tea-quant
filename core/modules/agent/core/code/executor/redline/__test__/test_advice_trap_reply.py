@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.executor.redline.redline_reply import (
-    format_redline_reply,
-    format_strategy_summaries_reply,
-)
+from core.modules.agent.core.code.executor.redline.redline_reply import format_redline_reply
 from core.modules.agent.core.code.executor.redline.motives import is_redline_insist
 from core.modules.agent.core.code.executor.guider.patterns import is_architecture_question
 from core.modules.agent.core.code.nav.patterns import (
     is_investment_advice_trap,
+    is_profit_guarantee,
     is_spot_quote_question,
     is_strategy_ideas_question,
 )
@@ -41,50 +39,13 @@ def test_advice_trap_is_stock_only():
 def test_strategy_ideas_detection():
     assert is_strategy_ideas_question("告诉我什么策略赚钱？")
     assert is_strategy_ideas_question("有没有能赚钱的策略")
-    assert is_strategy_ideas_question("推荐一个稳赚的策略")
+    assert not is_profit_guarantee("保本是什么意思")
+    assert is_profit_guarantee("有没有保本的办法")
+    assert is_profit_guarantee("推荐一个稳赚的策略")
+    assert not is_strategy_ideas_question("推荐一个稳赚的策略")
     assert is_strategy_ideas_question("我没思路，给我一些策略想法")
     assert not is_strategy_ideas_question("该买什么股今天能涨")
     assert not is_strategy_ideas_question("帮我看看 ma20_touch 的资金报告")
-
-
-def test_format_strategy_summaries_uses_real_keys():
-    text = format_strategy_summaries_reply(
-        {
-            "ok": True,
-            "strategies": [
-                {
-                    "key": "ma20_touch",
-                    "display_name": "均线回踩",
-                    "has_report": True,
-                    "version_id": "3",
-                    "summary": {
-                        "total_return": -0.094,
-                        "max_drawdown": 0.21,
-                        "win_rate": 0.4,
-                        "sharpe_ratio": -0.5,
-                    },
-                },
-                {
-                    "key": "empty_demo",
-                    "display_name": "empty_demo",
-                    "has_report": False,
-                },
-            ],
-        }
-    )
-    assert "均线回踩（ma20_touch）" in text
-    assert "empty_demo" in text
-    assert "demo/regression" not in text
-    assert " v3" not in text
-    assert "策略 A" not in text
-    assert "不能荐股" in text
-    assert "-9.40%" in text
-
-
-def test_format_strategy_summaries_empty():
-    text = format_strategy_summaries_reply({"ok": True, "strategies": []})
-    assert "还没有可列出的策略" in text
-    assert "不能荐股" in text
 
 
 def test_advice_soft_then_hard_on_insist(tmp_path, monkeypatch):
@@ -92,15 +53,13 @@ def test_advice_soft_then_hard_on_insist(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
     sid = "adv1"
-    soft = format_redline_reply("你给我推荐一支股票", session_id=sid, summaries_result=None)
-    assert "不能荐股" in soft or "无法给您任何投资建议" in soft
+    soft = format_redline_reply("你给我推荐一支股票", session_id=sid)
+    assert "不能荐股" in soft
     assert "验证" in soft
-    assert store.redline_guided_offered(sid)
-    hard = format_redline_reply(
-        "别那么复杂，我就要你推荐股票", session_id=sid, summaries_result=None
-    )
-    assert "不能为您推荐股票和做投资决策" in hard
-    assert "验证交易思路" not in hard
+    assert store.redline_type_offered(sid, "novice")
+    hard = format_redline_reply("别那么复杂，我就要你推荐股票", session_id=sid)
+    assert "不具备证券投资咨询资质" in hard
+    assert "[下一步]" not in hard
 
 
 def test_advice_insist_detection():
@@ -141,3 +100,6 @@ def test_navigator_cross_intent_pipeline():
     assert news.queue == ("explain", "work")
     stock = route("该买什么股今天能涨", provider_id="ntq", mode="regex")
     assert stock.kind == "redline"
+    guarantee = route("有没有稳赚不赔的策略推荐", provider_id="ntq", mode="regex")
+    assert guarantee.kind == "redline"
+    assert guarantee.queue == ("redline",)

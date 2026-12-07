@@ -1,6 +1,6 @@
 # 违规意图：拒绝 → 引导 → 强硬才硬拒
 
-**状态：** 链条已锁定；动机桶 A/B/E/F + `refuse_guide` 三槽已落地（轻量打标；classifier 出 motive 可后补）  
+**状态：** 2026-12-07 起以模块执行为准：红线类型是 `pick` / `decision` / `guarantee` / `story` / `novice`（找茬为 `insist`）。每一类第一次拒绝并引导；同类再问或找茬硬拒。下文 A/B/E/F 是旧桶名，不要再按字母实现。  
 **相关：** [`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、Navigator `advice`、会话状态  
 **产品一句话：** **明白用户动机最重要**；除非找茬，否则引导。违规时先软拒+按动机桶引导，强硬再硬拒。
 

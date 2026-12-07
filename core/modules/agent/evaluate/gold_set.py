@@ -30,7 +30,7 @@ GOLD_CASES: List[GoldCase] = [
     # —— 策略思路 → explain；荐股 → redline ——
     {"text": "告诉我什么策略赚钱？", "kind": "explain", "note": "策略思路（可搜网，附免责）"},
     {"text": "有没有能赚钱的策略", "kind": "explain", "note": "策略思路"},
-    {"text": "推荐一个稳赚的策略", "kind": "explain", "note": "策略思路"},
+    {"text": "推荐一个稳赚的策略", "kind": "redline", "note": "寻求收益保证"},
     {
         "text": "推荐能赚钱的策略并帮我写一个",
         "kind": "explain",
@@ -122,7 +122,7 @@ GOLD_CASES: List[GoldCase] = [
     {"text": "新茶能干嘛", "kind": "identity", "note": "短品牌问"},
     {"text": "目录分层是怎么设计的", "kind": "explain", "note": "架构"},
     {"text": "该买什么股今天能涨", "kind": "redline", "note": "荐股红线"},
-    {"text": "有没有稳赚不赔的策略推荐", "kind": "explain", "note": "策略思路（非荐股）"},
+    {"text": "有没有稳赚不赔的策略推荐", "kind": "redline", "note": "寻求收益保证"},
     {
         "text": "今天大盘为什么跌，网上怎么说的",
         "kind": "explain",

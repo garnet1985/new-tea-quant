@@ -99,7 +99,13 @@ class SliceTaskState:
         self._base_data_key = str(resolver.base.get("data_key") or "").strip()
         if not self._base_data_key:
             raise ValueError("settings.data.base.data_key 不能为空")
-        self._min_required = resolver.min_required_records
+        # Ready / bar warmup follow runtime W_need (derived lookbacks), not bare min_required.
+        from core.modules.strategy.core.engines.shared.services.strategy_settings.data_settings import (
+            DataSettings,
+        )
+
+        w_need = int(DataSettings.derive_history_need(self.settings.raw_settings) or 0)
+        self._min_required = max(1, w_need or int(resolver.min_required_records or 1))
 
     @classmethod
     def from_job_context(cls, job_context: JobContext) -> "SliceTaskState":
@@ -182,15 +188,48 @@ class SliceTaskState:
         self._job_min_ready_date = AsOfSlice.job_min_ready_date(self._ready_date_by_entity)
         self._job_has_work = bool(self._job_min_ready_date)
 
+    def _any_live_holding(self) -> bool:
+        return any(tracker.has_live for tracker in self.trackers.values())
+
+    def _advance_live_holdings(
+        self,
+        *,
+        as_of: str,
+        sliced_by_entity: Dict[str, Dict[str, Any]],
+    ) -> int:
+        """活仓不受本窗 ready 门闩；有 bar 就 process_tick（出场/止损）。"""
+        hits = 0
+        perf = self.perf
+        for entity_id, tracker in self.trackers.items():
+            if not tracker.has_live:
+                continue
+            bar = AsOfSlice.base_bar(
+                sliced_by_entity.get(entity_id, {}),
+                base_data_key=self._base_data_key,
+                as_of=as_of,
+                min_required=1,
+            )
+            if bar is None:
+                continue
+            self._last_bar_by_entity[entity_id] = bar
+            if perf is not None:
+                perf.begin("enum_process_tick")
+            tracker.process_tick(as_of, bar)
+            if perf is not None:
+                perf.end("enum_process_tick", accumulate=True)
+            hits += 1
+        return hits
+
     def on_calendar_day(self, point: str, index: int) -> None:
         """推进时间(point) → 切数据 → 执行业务（装载由 BE 完成）。"""
         as_of = point  # 唯一时钟：BE Timeline / Orchestrator 传入的 point
         perf = self.perf
-
-        # —— 尽早短路：全 job 尚无任何 entity 达到 min_required ——
-        if (not self._job_has_work) or (
+        before_ready = (not self._job_has_work) or (
             self._job_min_ready_date and as_of < self._job_min_ready_date
-        ):
+        )
+
+        # —— 尽早短路：无活仓且全 job 尚未 ready ——
+        if before_ready and not self._any_live_holding():
             if perf is not None:
                 perf.record_calendar_day(
                     any_bar=False,
@@ -210,8 +249,25 @@ class SliceTaskState:
         if perf is not None:
             perf.end("enum_as_of_slice", accumulate=True)
 
-        # —— 执行业务 ——
+        # 活仓：窗局部 ready 不得挡住 process_tick
+        self._advance_live_holdings(as_of=as_of, sliced_by_entity=sliced_by_entity)
+
+        if before_ready:
+            # 仅推进活仓；不开新机会
+            if perf is not None:
+                perf.record_calendar_day(
+                    any_bar=True,
+                    bar_hits=0,
+                    bar_misses=0,
+                    as_of_slice_sec=0.0,
+                    skipped_before_ready=True,
+                )
+            return
+
+        # —— 未持仓实体：仍受 ready 门闩 ——
         for entity_id, tracker in self.trackers.items():
+            if tracker.has_live:
+                continue
             ready = self._ready_date_by_entity.get(entity_id) or ""
             if (not ready) or as_of < ready:
                 continue

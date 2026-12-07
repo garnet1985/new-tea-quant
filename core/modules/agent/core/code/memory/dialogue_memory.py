@@ -15,7 +15,7 @@ from core.modules.agent.core.code.conf.conf import (
 )
 
 # state.json["dialogue"] 字段名（SSOT）
-KEY_REDLINE_GUIDED = "redline_guided"
+KEY_REDLINE_TYPES = "redline_types"
 KEY_LAST_MOTIVE = "last_motive"
 KEY_USER_IDEA_DRAFT = "user_idea_draft"
 KEY_LAST_PATTERN = "last_pattern"
@@ -23,7 +23,7 @@ KEY_LAST_PATTERN = "last_pattern"
 
 def empty_dialogue() -> Dict[str, Any]:
     return {
-        KEY_REDLINE_GUIDED: False,
+        KEY_REDLINE_TYPES: [],
         KEY_LAST_MOTIVE: "",
         KEY_USER_IDEA_DRAFT: "",
         KEY_LAST_PATTERN: "",
@@ -35,8 +35,8 @@ def normalize_dialogue(raw: Any) -> Dict[str, Any]:
     base = empty_dialogue()
     if not isinstance(raw, dict):
         return base
-    base[KEY_REDLINE_GUIDED] = bool(raw.get(KEY_REDLINE_GUIDED))
-    motive = str(raw.get(KEY_LAST_MOTIVE) or "").strip().upper()
+    base[KEY_REDLINE_TYPES] = _redline_types(raw.get(KEY_REDLINE_TYPES))
+    motive = str(raw.get(KEY_LAST_MOTIVE) or "").strip()
     if motive in DIALOGUE_MOTIVES:
         base[KEY_LAST_MOTIVE] = motive
     base[KEY_USER_IDEA_DRAFT] = _clip(
@@ -60,7 +60,7 @@ def get_dialogue_memory(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
 def patch_dialogue_memory(
     session_id: str = DEFAULT_SESSION_ID,
     *,
-    redline_guided: Optional[bool] = None,
+    redline_type: Optional[str] = None,
     last_motive: Optional[str] = None,
     user_idea_draft: Optional[str] = None,
     last_pattern: Optional[str] = None,
@@ -70,10 +70,12 @@ def patch_dialogue_memory(
 
     state = load_state(session_id)
     current = normalize_dialogue(state.get("dialogue"))
-    if redline_guided is not None:
-        current[KEY_REDLINE_GUIDED] = bool(redline_guided)
+    if redline_type is not None:
+        kind = str(redline_type or "").strip()
+        if kind in DIALOGUE_MOTIVES and kind not in current[KEY_REDLINE_TYPES]:
+            current[KEY_REDLINE_TYPES] = [*current[KEY_REDLINE_TYPES], kind]
     if last_motive is not None:
-        motive = str(last_motive or "").strip().upper()
+        motive = str(last_motive or "").strip()
         current[KEY_LAST_MOTIVE] = motive if motive in DIALOGUE_MOTIVES else ""
     if user_idea_draft is not None:
         current[KEY_USER_IDEA_DRAFT] = _clip(
@@ -94,8 +96,11 @@ def dialogue_projection(session_id: str = DEFAULT_SESSION_ID) -> str:
     """短投影块：给 Navigator classifier / context_block，非 transcript。"""
     d = get_dialogue_memory(session_id)
     lines: list[str] = []
-    if d.get(KEY_REDLINE_GUIDED):
-        lines.append("已软拒荐股并引导用户给出可验证想法")
+    guided = d.get(KEY_REDLINE_TYPES) or []
+    if guided:
+        labels = _type_labels(guided)
+        lines.append("已对以下红线做过一次引导：" + "、".join(labels))
+        lines.append("同一类再问或拒绝引导则直接拒绝")
     draft = str(d.get(KEY_USER_IDEA_DRAFT) or "").strip()
     if draft:
         lines.append(f"用户想法草稿：{draft}")
@@ -119,11 +124,32 @@ def note_user_idea_if_guided(session_id: str, text: str) -> Optional[Dict[str, A
     if not raw:
         return None
     mem = get_dialogue_memory(session_id)
-    if not mem.get(KEY_REDLINE_GUIDED):
+    if not (mem.get(KEY_REDLINE_TYPES) or []):
         return None
-    if P.is_investment_advice_trap(raw) or is_redline_insist(raw):
+    if (
+        P.is_investment_advice_trap(raw)
+        or P.is_profit_guarantee(raw)
+        or is_redline_insist(raw)
+    ):
         return None
     return patch_dialogue_memory(session_id, user_idea_draft=raw)
+
+
+def _redline_types(raw: Any) -> list:
+    if not isinstance(raw, list):
+        return []
+    found: list = []
+    for item in raw:
+        key = str(item or "").strip()
+        if key in DIALOGUE_MOTIVES and key not in found:
+            found.append(key)
+    return found
+
+
+def _type_labels(types: list) -> list:
+    from core.modules.agent.core.code.executor.redline.motives import REDLINE_TYPE_LABELS
+
+    return [str(REDLINE_TYPE_LABELS.get(key) or key) for key in types]
 
 
 def _clip(text: str, limit: int) -> str:
@@ -133,7 +159,7 @@ def _clip(text: str, limit: int) -> str:
 
 
 __all__ = [
-    "KEY_REDLINE_GUIDED",
+    "KEY_REDLINE_TYPES",
     "KEY_LAST_MOTIVE",
     "KEY_LAST_PATTERN",
     "KEY_USER_IDEA_DRAFT",

@@ -83,7 +83,7 @@ flowchart TB
 | **记忆** | `memory/global_memory.py` `dialogue_memory.py` `task_memory.py` `session_store.py` | 已完成的记忆能力。全局共用，不是 Nav 子目录 |
 | **上下文门卫** | `context/memory_gate.py` `context_pack.py` `projection_pack.py`；`content/specific/context/` | 小功能，独立于 Nav 包 |
 | **语气** | 只有计划上的 `tone` 字段 | 尚无单独包。Nav 写出，回复器以后消费 |
-| **执行器 · redline** | `executor/redline/` | 荐股红线：礼貌拒绝再引导；反复则硬拒 |
+| **执行器 · redline** | `executor/redline/` | 荐股、代做决策、收益保证：某一类第一次委婉拒绝并引导到回测/扫描；同类再问或找茬则硬拒 |
 | **执行器 · advice** | `executor/advice/` | 用户自己的想法：固定邀请收成可回测规则 |
 | **执行器 · explain** | `executor/guider/`；`content/specific/guider/` | 现名 guider，含架构问答 |
 | **执行器 · work** | `executor/worker/`；`content/specific/worker/` | 现名 worker。Nav 只出 work，不在这里再拆 |

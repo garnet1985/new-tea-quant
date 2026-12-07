@@ -24,10 +24,10 @@ def test_load_redlines_and_replies() -> None:
     intro = load_reply("intro")
     assert "New Tea Quant" in intro
     assert load_reply("out_of_scope")
-    assert "不能荐股" in load_reply("redline_head")
-    assert "（超时）" in load_reply(
-        "redline_list_unavailable", variables={"detail": "（超时）"}
-    )
+    refuse = load_reply("redline_refuse")
+    assert "不能荐股" in refuse
+    assert "不能保证收益" in refuse
+    assert "证券投资咨询资质" in load_reply("redline_hard")
     assert load_prompt("global/session_preamble.md")
     assert load_reply("arch_unavailable")
     assert load_prompt("specific/nav/classifier.md")

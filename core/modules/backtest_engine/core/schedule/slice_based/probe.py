@@ -63,8 +63,8 @@ class SliceProbe:
     ) -> float:
         """Load W_probe open days for all entities; return ``probe_mb``.
 
-        Uses ``max(RSS Δ, walked payload MB)``. Timings are logged only —
-        never used for initial N (SOT §2).
+        定宽只用 ``max(walked_payload_MB, entity_floor, 0.1)``（可复现）。
+        RSS Δ 仅日志，不参与定宽（SOT §2）。Timings 也不用于初始 N。
 
         ``load_per_entity_window`` 由调用方注入（通常
         ``JobBundleLoader.load_per_entity_window``）。
@@ -93,46 +93,44 @@ class SliceProbe:
         rss1 = cls._process_rss_mb()
         rss_delta = max(float(rss1 - rss0), 0.0)
         payload_mb = cls.estimate_contracts_mb(contracts)
-        probe_mb = max(rss_delta, payload_mb, 0.1)
         n_keys = len(contracts) if isinstance(contracts, dict) else 0
         del contracts
         gc.collect()
 
+        # Warm process / walked size collapse → conservative floor (narrower slices).
+        floor_mb = max(1, entity_n) * cls._MIN_PROBE_MB_PER_ENTITY
+        probe_mb = max(payload_mb, floor_mb, 0.1)
+
         logger.info(
             "slice memory probe: window=%s..%s width=%s entities=%s keys=%s "
-            "probe_mb=%.2f (rss_delta=%.2f payload=%.2f) load_sec=%.3f "
-            "(timing not used for initial N)",
+            "probe_mb=%.2f (payload=%.2f floor=%.2f rss_delta=%.2f log-only) "
+            "load_sec=%.3f (timing not used for initial N; RSS not used for width)",
             start,
             end,
             width,
             entity_n,
             n_keys,
             probe_mb,
-            rss_delta,
             payload_mb,
+            floor_mb,
+            rss_delta,
             load_sec,
         )
         if n_keys <= 0:
             raise RuntimeError(
                 f"slice memory probe loaded no contracts for window {start}..{end}"
             )
-        # Warm process / allocator reuse can make RSS Δ ≈ 0 and walked size
-        # collapse; use a conservative floor so width stays narrow instead of
-        # failing the run (or worse, planning one giant slice).
-        floor_mb = max(1, entity_n) * cls._MIN_PROBE_MB_PER_ENTITY
-        if probe_mb < floor_mb:
+        if payload_mb < floor_mb:
             logger.warning(
-                "slice memory probe below floor for entities=%s: "
-                "probe_mb=%.2f < floor=%.2f (rss_delta=%.2f, payload=%.2f); "
+                "slice memory probe payload below floor for entities=%s: "
+                "payload=%.2f < floor=%.2f (rss_delta=%.2f); "
                 "using floor_mb as probe_mb (narrower slices)",
                 entity_n,
-                probe_mb,
+                payload_mb,
                 floor_mb,
                 rss_delta,
-                payload_mb,
             )
-            return float(floor_mb)
-        return probe_mb
+        return float(probe_mb)
 
     @classmethod
     def estimate_contracts_mb(cls, contracts: Any) -> float:

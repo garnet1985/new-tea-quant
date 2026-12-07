@@ -39,7 +39,7 @@ def test_optional_remote_sections_still_inject_locally(monkeypatch):
     with policy_sections_scope(resolved["sections"]):
         text = product_identity_text()
         assert "远端产品准则 fixture" in text
-        assert "【远端准则】" in load_reply("redline_head")
+        assert "【远端准则】" in load_reply("redline_hard")
 
 
 def test_product_fetch_fail_does_not_block_local_identity(monkeypatch):

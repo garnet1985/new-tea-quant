@@ -29,12 +29,12 @@ from core.modules.agent.core.code.executor.shared.prompt_loader import (
     load_reply,
 )
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
-from core.modules.agent.core.code.navigator import patterns as nav_patterns
-from core.modules.agent.core.code.session.context_pack import (
+from core.modules.agent.core.code.nav import patterns as nav_patterns
+from core.modules.agent.core.code.context.context_pack import (
     clip_tool_result_content,
     compact_working_messages,
 )
-from core.modules.agent.core.code.session.session_store import update_state_from_tool
+from core.modules.agent.core.code.memory.session_store import update_state_from_tool
 from core.modules.agent.core.code.tools.general.fs_read_cache import clear_fs_read_cache
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 

@@ -47,3 +47,18 @@
 - **理由：** 猫粮随用上升主要来自上下文只增不减；碎片式 preferences/pending/compact 不足以约束体积与跨任务引用。
 - **影响：** 实现时替换 `context_block` / `build_session_memory` 主路径（0.x 无兼容垫片）；UI 历史可仍读 transcript。清会话默认保留 Global。Q1（自然语言→prefs 提示 vs 静默）待探索；Q2（非 worker 话轮是否开 Task）并 Navigator 意图细化后再定。多 session 非 Phase 1 必做（见该文档 §12.1）。
 - **版本：** 方向记录于 0.6.2 规划；落地实现时再视本分支是否已 bump `module_info` 决定是否升号。
+
+---
+
+## DEC-06：Agent 按能力分层（Nav / 共用 / 执行器 / 知识 / 服务）
+
+- **采用：**
+  - **Nav** = 串起整轮的主链路：用户 prompt → 有序粗 action 列表；不内嵌各 action 执行模版。
+  - **记忆、语气** = 全局共用能力，Nav 与执行器共用；不是 Nav 子模块。
+  - **执行器** = Agent component，按 action 执行。
+  - **知识库** = 全局一份 + 按 component 一份。
+  - **回复拼装 / 模版** = 回复器服务；执行器公用能力（ask、工具等）= service。
+  - **上下文门卫** = 小特有功能，默认可独立挂入口。
+- **理由：** Agent 变大后若按调用顺序揉进一个 pipeline，文档与心智会对不上；按归属分层后 Nav 边界才稳。
+- **扩展规则：** 加一种 action → 只加一个执行器；改执行顺序或入口出口 → 只改 Nav；新的共用能力 → 进 service（回复拼装、ask、工具调用同理）。记忆与语气仍是全局共用，不随某一个执行器长大。
+- **影响：** 目标结构写入 [ARCHITECTURE.md](./ARCHITECTURE.md)；现有目录逐步对齐，本分支不借此升 `module_info`。细 Nav 图见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。

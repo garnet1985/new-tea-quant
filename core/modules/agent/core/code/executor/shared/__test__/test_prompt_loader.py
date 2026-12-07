@@ -30,7 +30,7 @@ def test_load_redlines_and_replies() -> None:
     )
     assert load_prompt("global/session_preamble.md")
     assert load_reply("arch_unavailable")
-    assert load_prompt("specific/navigator/classifier.md")
+    assert load_prompt("specific/nav/classifier.md")
 
 
 def test_worker_and_guide_prompts_assemble() -> None:

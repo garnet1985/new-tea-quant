@@ -10,7 +10,7 @@
 ## 轨道说明
 
 - **记忆柱** 与 **意图拆细（Intent）分轨**：意图是独立大项目，不接在记忆后面混排。
-- **记忆轨已收口**（M0/M1/M-cost + 窗口 SSOT）。意图拆细另开专题。
+- **记忆轨已收口。** 结构按能力分层归位（见模块 `ARCHITECTURE`）。`pipeline` 已按队列分发。下一步：present 收成回复服务。
 
 ## 施工优先级
 
@@ -21,7 +21,7 @@
 | **P2** | **实时数据** | [`REALTIME_DATA.md`](./REALTIME_DATA.md) | 分流+工具优先级**已锁定** | **首版完成**（RT.1–4）；跨日双源待做 | 可选续 RT.5–7 |
 | **P3** | **记忆 M1（Task/Global/Recent）** | [`MEMORY_TODO.md`](./MEMORY_TODO.md)、STATE | 契约已定 | **首版完成** | — |
 | **P9** | **记忆管控 / 总结（M-cost）** | [`MEMORY_TODO.md`](./MEMORY_TODO.md) M-cost、STATE §4–6 | **双分支已锁定** | **已收口**（Mc.1–5 + 窗口 SSOT + clear_task） | 阈值可线上微调 |
-| **Intent** | **Navigator 意图拆细** | [`NAVIGATOR_INTENTS.md`](./NAVIGATOR_INTENTS.md) | 方向确认；E1–E8 未拍 | **未开工**（独立专题） | 另开一轮；勿与记忆混排 |
+| **Intent** | **Navigator（Nav）** | [`NAVIGATOR_INTENTS.md`](./NAVIGATOR_INTENTS.md)、模块 [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md) | **Nav = 到大类队列就绪**；action 管道不在 Nav | **解析已落地**（模块文档有图）；执行仍单管道只跑队首 | **下一步：** 按 action 接各自管道（Nav 外） |
 | **P5** | **报告解读打磨** | [`REPORT_DEPTH.md`](./REPORT_DEPTH.md) | 已确认 | 模板+用途色已落地 | 明细工具/金标可继续 |
 | **P6** | **边界/policy 站点同步** | [`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md) | 已确认 | 本地+install 已改 | Drupal 现网配置需手工同步 |
 | **P7** | **语言 locale** | [`LOCALE_LANGUAGE.md`](./LOCALE_LANGUAGE.md) | 已确认 | 未做 | **靠后** |
@@ -53,9 +53,13 @@
 3. P3  记忆 M1          ✅
 4. P9  M-cost           ✅ 收口
 
-【下一话题另选】
-· Intent  意图拆细（独立专题，先拍 E1–E8）
-· P2 续 / P5 / P6  可选小补
+【当前：Navigator】
+· 问题解析：一轮一个 tone；items 按用户顺序，action 只出大类（identity / advice / explain / work / feedback / gap / confirm）
+· 执行仍走现有单管道（队首）。分管道、work 的任务分析，下一步再做
+· 细 kind 拆分仍后置
+
+【可选小补】
+· P2 续 / P5 / P6
 
 【靠后 / 跳过】
 P7 locale · P8 语气 · P10 模块驾驭 · P11 识图
@@ -74,3 +78,4 @@ DEC：[`DEC-05`](../../../core/modules/agent/docs/DECISIONS.md)。
 | 2026-12-07 | **意图拆细与记忆分轨**；原 P4 改为 Intent 独立专题 |
 | 2026-12-07 | 记忆轨下一刀锁定为 **P9 M-cost**（管控/总结/遗忘） |
 | 2026-12-07 | **记忆轨收口**；下一话题另选 |
+| 2026-12-07 | Navigator **问题解析**落地：粗 action + 用户顺序；分管道未接 |

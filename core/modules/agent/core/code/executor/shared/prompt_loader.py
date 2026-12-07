@@ -15,7 +15,7 @@ _VAR_RE = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}")
 _REPLY_FILES: Tuple[str, ...] = (
     "global/whoiam.md",
     "global/responsibility.md",
-    "specific/navigator/replies.md",
+    "specific/nav/replies.md",
     "specific/guider/replies.md",
 )
 

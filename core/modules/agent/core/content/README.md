@@ -5,7 +5,7 @@
 | 目录 | 含义 |
 |------|------|
 | `global/` | 任何事都要：`whoiam`、`responsibility`、`redlines`、会话前缀 |
-| `specific/navigator/` | 分流 classifier + advice 固定回复 |
+| `specific/nav/` | 分流 classifier + advice 固定回复 |
 | `specific/guider/` | 介绍者 system / nudges / allowlist / 回答风格 |
 | `specific/worker/` | 执行者 system / nudges |
 | `specific/present/` | present 阶段：把 work 结论按 scenario 模版改版式 |

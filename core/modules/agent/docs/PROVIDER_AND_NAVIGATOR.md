@@ -24,8 +24,8 @@
 | 名词 | 含义 | 不要叫成 |
 |------|------|----------|
 | **Provider** | 用户选定的一路 AI 出入口。二选一：`ntq`（产品默认）或用户自备供应商之一（只能选 1 个） | 「通道里再拆三个 provider」 |
-| **Navigator** | **本地**意图理解与分流：输出有序处理清单（原「门禁 / gate」）。Website 的 `phase=navigate` **只选分流模型**，不代替本机出 kinds | 「分流在远端做完」「与计费档 ask/work 混称」 |
-| **处理方式 / 流向** | Navigator 之后的分支，如 identity、advice、out_of_scope、guide、worker 等 | Provider |
+| **Navigator（Nav）** | **本地**语义解析：读记忆 →（必要时先管控）→ 决策模型一次补全 → 产出一整句 `tone` + 按用户顺序的粗 `action` 队列。**到队列就绪为止。** Website 的 `phase=navigate` **只选分流模型**，不代替本机出计划 | 「分流在远端做完」「Nav 里跑各 action 执行模版」「与计费档 ask/work 混称」 |
+| **Action 管道** | Nav **之后**：按队列取问，各 `action` 走自己的执行模版（固定文案 / explain / work+任务分析…）。**不在 Nav scope** | Navigator |
 | **Context** | App 组给模型的材料：用户话、会话、说明书摘录、工具摘要、准则等 | — |
 
 **Provider 与「选哪路出站」一一对应**：选了 `ntq` 就全程打官网会员通道；选了 `openai` 就全程打该本机供应商。本地准则是 **一个 Provider 干到底**。
@@ -54,13 +54,65 @@ flowchart TB
 
 ---
 
+## Navigator（Nav）范围
+
+**Nav 核心 = 语义解析 → 大类队列就绪。** 不拥有记忆与语气；不做各 action 的执行模版。
+
+```mermaid
+flowchart TD
+    user[用户本轮输入]
+
+    subgraph global [全局 · 非 Nav 资产]
+      mem[(记忆)]
+      tone[语气 · 本轮涂层]
+    end
+
+    subgraph ctx [上下文门卫 · 小功能]
+      gate{本轮投影够用?}
+      ctrl[管控轮]
+    end
+
+    subgraph nav [Nav]
+      parse[语义解析 · 决策模型一次]
+      queue["大类队列 items<br/>按用户出现顺序<br/>每项: i · text · 粗 action"]
+    end
+
+    user --> gate
+    mem --> gate
+    gate -->|不够| ctrl
+    ctrl --> mem
+    ctrl --> parse
+    gate -->|够| parse
+    mem -->|读投影| parse
+    parse -->|写出| tone
+    parse --> queue
+    queue --> ready[队列就绪 · 交给 Action 管道]
+    tone -.->|拼装时用| ready
+```
+
+| 层 | 是什么 | 归属 |
+|----|--------|------|
+| **记忆** | Global / 对话态 / Task / Recent；读写与投影 | **全局**。Nav 与各 Action 管道都读；业务回复再写回 |
+| **语气** | 本轮一个涂层，只影响措辞 | **全局（本轮）**。由 Nav 解析写出，拼装与各管道共用；不是 Nav 子模块 |
+| **上下文门卫** | 投影够不够用；不够则管控（压缩/归档/忘掉旧摘录） | **小特有功能**。可独立（推荐，挂在 pipeline 入口）；也可由 Nav 调用。**不是** Nav 语义本身 |
+| **Nav** | 决策模型一次：拆问、粗 action、写出 tone；排出 `items` | **仅此**。计划形状 `{tone, items:[{i,text,action}]}` |
+
+粗 action（当前）：`identity` · `advice` · `explain` · `work` · `feedback` · `gap` · `confirm`。不在 Nav 里再拆回测/扫描/一只还是一组。
+
+**明确不在 Nav：** 各 action 执行模版、`work` 任务分析、工具环、「足够输出？」、回复模版拼装。
+
+实现：Nav → `nav/classifier.py`、`plan.py`、`content/specific/nav/classifier.md`；门卫 → `context/memory_gate.py`（现挂 pipeline，独立于 Nav 包）。  
+队列落地后的执行仍暂投影到旧单管道（只跑队首）；分管道另做。
+
+---
+
 ## 同一套 Agent 流程
 
 无论哪个 Provider：
 
-1. **组 context**（说明书、会话、工具说明、红线准则等）— 分层打包，见下
-2. **Navigator**：根据用户话得到处理清单（可多意图排队）
-3. **按清单执行流向**（含拒绝、固定文案、guide、worker…）
+1. **上下文门卫**（全局小功能，现挂 pipeline）— 够用→业务；不够用→先管控再业务
+2. **Navigator** — 读记忆投影 → 语义解析 → 写出本轮 tone + 大类队列
+3. **按队列进各 Action 管道**（不在 Nav；固定文案 / explain / work…；拼装时用全局 tone）
 4. **本机执行工具**（写策略、回测、读报告等），结果再拼回 context（工具环主动清扫旧结果）
 
 差别只在：**每一步需要模型补全时，请求打到当前选定的那一个 Provider 出入口**。
@@ -76,7 +128,7 @@ flowchart TB
 
 **门卫双分支：** 够用→业务轮；不够用→先 compact/归档再业务。  
 **模型窗口 SSOT：** `conf.MODEL_CONTEXT_WINDOW_TOKENS`（flash≈1M、glm-4-flash≈128K）；投影预算由窗口×fraction 推导，不每轮探测 API。  
-实现：`session/memory_gate.py`、`projection_pack.py`、`context_pack.py`、`task_memory.py`。
+实现：`context/memory_gate.py`、`projection_pack.py`、`context_pack.py`；记忆本体 `memory/task_memory.py`。
 
 - 用户自备：Navigator 与各流向的补全 = 同一供应商。  
 - ntq：每次补全仍只调 `provider_id=ntq`；Website 在远端决定本次用哪颗模型、如何计费。
@@ -130,7 +182,7 @@ Navigator 协议与金标（产品语义）  执行推理、计量猫粮
 ## 实现入口
 
 - Provider：`core/code/provider/`（`resolve_provider`）
-- Navigator：`core/code/navigator/`
+- Navigator：`core/code/nav/`
 - 流程：`Agent.run` → `code/pipeline.py`（全程同一 `provider.id`）
 - 出站：`executor/shared/complete.complete_result` — `ntq` → `ntq_external.member_channel.complete`（底层 `infra.ai.complete_http`）；自备 → `infra.ai.AiChannel.complete`；`web_search` 会员知识简报亦走 `member_channel.complete`
 - 会员 ntq / 产品准则：`ntq_external`（Website；`ai.agent_policy.resolve_agent_policy`）

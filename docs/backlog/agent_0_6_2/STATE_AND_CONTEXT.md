@@ -116,7 +116,7 @@ flowchart LR
 | `user_idea_draft` | 用户给出的可验证想法短草稿（硬顶字符） |
 | `last_pattern` | 可选：最近命中的 reply pattern 名 |
 
-- **API：** `get_dialogue_memory` / `patch_dialogue_memory` / `dialogue_projection`（`session/dialogue_memory.py`）
+- **API：** `get_dialogue_memory` / `patch_dialogue_memory` / `dialogue_projection`（`memory/dialogue_memory.py`）
 - **投影：** Navigator classifier（可选前缀）+ `context_block`
 - **清会话：** 清空；**不清** Global（preferences）
 - **与 Task：** M1 可将草稿/动机并入 Task；M0 先独立字段，禁止再写回 `facts.advice_guided`

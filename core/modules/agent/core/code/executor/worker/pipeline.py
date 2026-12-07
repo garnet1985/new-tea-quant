@@ -24,7 +24,7 @@ from core.modules.agent.core.code.executor.shared.present import record_tool_see
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_nudge
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker.prompt import worker_system_prompt
-from core.modules.agent.core.code.session.context_pack import (
+from core.modules.agent.core.code.context.context_pack import (
     build_tried_board,
     clip_tool_result_content,
     compact_working_messages,
@@ -34,7 +34,7 @@ from core.modules.agent.core.code.tools.general.fs_read_cache import (
     clear_fs_read_cache,
     normalize_userspace_rel,
 )
-from core.modules.agent.core.code.session.session_store import (
+from core.modules.agent.core.code.memory.session_store import (
     PENDING_PLAN_CONFIRM,
     PENDING_PORTFOLIO_CONFIRM,
     PENDING_TAG_PLAN_CONFIRM,

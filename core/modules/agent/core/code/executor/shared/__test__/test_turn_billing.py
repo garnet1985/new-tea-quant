@@ -94,7 +94,9 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
             kind="identity"
         ),
     )
-    monkeypatch.setattr(pipe_mod, "load_reply", lambda _name: "你好，我是 NTQ")
+    from core.modules.agent.core.code.executor.identity import run as identity_run
+
+    monkeypatch.setattr(identity_run, "load_reply", lambda _name: "你好，我是 NTQ")
     monkeypatch.setattr(pipe_mod, "append_turn", lambda **_k: None)
 
     mc = pytest.importorskip("userspace.modules.ntq_external.ai.member_channel")

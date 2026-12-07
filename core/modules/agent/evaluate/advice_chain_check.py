@@ -13,12 +13,10 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from core.modules.agent.core.code.navigator.advice_reply import format_advice_reply
-from core.modules.agent.core.code.navigator.patterns import (
-    is_advice_insist,
-    is_investment_advice_trap,
-)
-from core.modules.agent.core.code.navigator.router import route
+from core.modules.agent.core.code.executor.advice.advice_reply import format_advice_reply
+from core.modules.agent.core.code.executor.advice.motives import is_advice_insist
+from core.modules.agent.core.code.nav.patterns import is_investment_advice_trap
+from core.modules.agent.core.code.nav.router import route
 from core.modules.agent.evaluate.advice_semantic_set import (
     ADVICE_SEMANTIC_CASES,
     SemanticCase,
@@ -174,7 +172,7 @@ def sneak_and_real_cases() -> List[ChainCase]:
 
 
 def run_report(cases: Optional[Sequence[ChainCase]] = None) -> str:
-    from core.modules.agent.core.code.session.session_store import clear_session
+    from core.modules.agent.core.code.memory.session_store import clear_session
 
     rows = list(cases or sneak_and_real_cases())
     lines = [

@@ -10,7 +10,7 @@ from core.modules.agent.evaluate.advice_chain_check import (
 
 
 def test_advice_chain_soft_and_hard_structure():
-    from core.modules.agent.core.code.session.session_store import clear_session
+    from core.modules.agent.core.code.memory.session_store import clear_session
 
     cases = sneak_and_real_cases()
     failed = []

@@ -1,6 +1,7 @@
 # Navigator 意图方向（加型，非只 ask / task）
 
-**状态：** 方向已确认  
+**状态：** 方向已确认。**2026-12-07 问题解析已落地**：模型只出 `{tone, items:[{i, text, action}]}`，action 为大类。执行仍投影到现有单管道并只跑队首；分管道与 work 任务分析未做。  
+**模块 SSOT：** [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md)「Navigator（Nav）范围」——**Nav = 进入各 action 执行管道之前**；各 action 自己的执行模版不在 Nav。  
 **相关：** [`STATE_AND_CONTEXT.md`](./STATE_AND_CONTEXT.md) §12 Q2、[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、`classifier.md`、Agent DEC-01  
 **产品动机：** 当前 `guide` 过载；状态机要按意图决定「开不开 Task / 带什么投影」；抱怨 ≠ 知识问 ≠ 动手。
 
@@ -42,7 +43,11 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 3. **与 Task 契约对齐：** 每个 kind（或 kind 族）声明：`opens_task` / `task_kind` / 投影要什么（见 STATE §3）。  
 4. **先拆 `guide` 过载，再考虑加全新大门类**；`worker` 可保留为「动手总类」，子类型优先用 Task.kind，避免 Navigator 爆炸。  
 5. **金标驱动：** 每加一个对外 kind，先加 evaluate 正反例，再改 classifier / regex。  
-6. **有序排队保留：** 介绍+做事、知识+改参 仍可 `guide_*` 在前、`worker` 在后。
+6. **多问顺序（2026-12-07 锁定，取代「固定 rank 把红线永远提前」）：**  
+   - 一句里多个问/任务 → **一轮回复按用户出现顺序分段答完**（能固定文案的直接答；要工具的按序做或按序写清下一步）。默认不再「只做第一项、其余问要不要」。  
+   - **稳定序 = 用户话里的先后。**  
+   - **拓扑只加硬依赖边**：同一子句上的闸门先于该子句的执行（荐股句先拒/引导，不把别的问整段提前）；未确认门禁挡住的动手排在确认之后。没有依赖就不要重排。  
+7. **语气：** Navigator 可出短 `tone`（如平和 / 不耐烦 / 不满 / 客气）。**不是新 kind**，不改变顺序与红线，只影响措辞。
 
 ---
 
@@ -118,7 +123,7 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 
 - 一次把 `guide` 拆成十几个对外 kind 并全部上线。  
 - 用远端代替本地 Navigator。  
-- 把「语气更软」当成新 kind。  
+- 把「语气」当成新 kind（语气只是 `tone` 涂层）。  
 - 把每个 pattern 槽都加成新 kind（应用 pattern，不要炸 kinds）。
 
 ---
@@ -158,7 +163,7 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 | E4 | `out_of_scope` 与实时数据接入后的迁移（方向见 [`REALTIME_DATA.md`](./REALTIME_DATA.md)） |
 | E5 | classifier.md / regex / gold_set 增量计划与优先级（先拆哪几个 guide 子类） |
 | E6 | 本地 kind → `ntq.intent` 对照表 |
-| E7 | queue 排序规则在细 kind 下的修订 |
+| E7 | ~~queue 固定 rank~~ → **已改为：用户顺序 + 硬依赖拓扑**（实现待接 classifier/pipeline） |
 | E8 | reply pattern 名单、谁组装（Navigator vs pipeline）、与 present 边界 |
 
 ## 9. 修订
@@ -168,3 +173,5 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 | 2026-12-06 | 方向稿：意图族、与 Task/BOUNDARY 挂钩；细节延后 |
 | 2026-12-06 | 产品确认：本轮先拆细（相对 ask/task）；后续再扩展 |
 | 2026-12-06 | 草稿：kind 与 reply pattern 正交；先 advice `refuse_guide` |
+| 2026-12-07 | **锁定：** 多问按用户顺序一轮答完；拓扑仅硬依赖；`tone` 涂层非 kind |
+| 2026-12-07 | **问题解析落地**：粗 action（identity / advice / explain / work / feedback / gap / confirm）；未知 action→explain；坏 tone→neutral。不在这一步拆 work |

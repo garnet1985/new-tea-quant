@@ -14,13 +14,97 @@
 **App（本地）**
 
 - 选定 Provider（`ntq` 或某一个自备）
-- **Navigator：意图分流**（输出 guide / worker / …）——**不是** Website 的事
-- 组织 content、流向、本机工具
+- **Navigator（Nav）**：用户 prompt → 有序粗 action 列表（不是 Website 的事）
+- 各 **执行器（component）** 接队列；**记忆 / 语气 / 知识 / 回复** 按分层归属，不塞进 Nav
 
 **Website（仅 Provider=ntq）**
 
 - 按 `ntq.phase` / `ntq.intent` **选上游模型与计费**
 - **不**替 App 做意图分类
+
+---
+
+## 能力分层（目标结构）
+
+Agent 变大之后，按**能力归属**看，而不是按「谁先被 pipeline 调用」揉成一团。
+
+```mermaid
+flowchart TB
+  prompt[用户 prompt] --> nav[Nav 主链路]
+  nav --> queue[有序 action 列表]
+  queue --> ex[执行器 components]
+
+  subgraph shared [共用能力]
+    mem[记忆]
+    tone[语气]
+    ctx[上下文门卫]
+  end
+
+  subgraph knowledge [知识库]
+    kg[全局 content/global · wiki]
+    kc[按 component · specific/…]
+  end
+
+  subgraph services [服务]
+    reply[回复器 · 拼装 / 模版]
+    util[执行器共用 service]
+  end
+
+  mem -.-> nav
+  mem -.-> ex
+  tone -.-> nav
+  tone -.-> reply
+  ctx -.-> nav
+  kg -.-> nav
+  kg -.-> ex
+  kc -.-> ex
+  reply -.-> ex
+  util -.-> ex
+```
+
+| 层 | 是什么 | 归属 |
+|----|--------|------|
+| **Nav** | 串起整轮的主链路：入口=用户 prompt，出口=**有执行顺序的 action 列表**（含本轮 tone 写出） | 主 pipeline，到队列为止 |
+| **记忆 · 语气** | 不同能力；Nav 与各 action 共用 | **全局共用**，不是 Nav / 执行器私货 |
+| **上下文门卫** | 投影够不够、管控压缩 | 小特有功能；独立挂入口，也可由 Nav 调用 |
+| **执行器** | 按 action 做事的主组件（identity/advice/explain/work…） | Agent **component**；各有执行模版 |
+| **知识库** | 说明书、准则、wiki、工具说明 | **两种组织**：全局一份；进入每个 component 一份 |
+| **回复器** | 文字拼装、模版套用、present | **服务**（可私有成回复器，或抽成 service） |
+| **执行器共用 service** | ask / complete / 工具调用等公用能力 | **service**，挂在执行器之下，不升格成 Nav |
+
+今天目录名还有旧的（`guider` / `worker`）。**先按层归位，再分步搬目录；每步改完全部调用方，不留旧路径别名。**
+
+### 现有代码归位
+
+| 目标层 | 现在在哪 | 归位说明 |
+|--------|----------|----------|
+| **Nav** | `nav/classifier.py` `plan.py` `router.py`；`content/specific/nav/classifier.md` | 语义解析与队列。`router` 里对旧 kind 的投影是过渡，分管道接上后删 |
+| **Nav 正则兜底** | `nav/patterns.py` 里的身份 / 架构 / 动手 / 报价判断 | 只在模型计划失败时用。advice 专用规则随 advice 执行器走 |
+| **记忆** | `memory/global_memory.py` `dialogue_memory.py` `task_memory.py` `session_store.py` | 已完成的记忆能力。全局共用，不是 Nav 子目录 |
+| **上下文门卫** | `context/memory_gate.py` `context_pack.py` `projection_pack.py`；`content/specific/context/` | 小功能，独立于 Nav 包 |
+| **语气** | 只有计划上的 `tone` 字段 | 尚无单独包。Nav 写出，回复器以后消费 |
+| **执行器 · advice** | `executor/advice/`（`advice_reply` `refuse_guide` `motives`） | 已从 Nav 搬出。找茬规则在 motives；荐股红线正则仍给 Nav 兜底用 |
+| **执行器 · explain** | `executor/guider/`；`content/specific/guider/` | 现名 guider，含架构问答 |
+| **执行器 · work** | `executor/worker/`；`content/specific/worker/` | 现名 worker |
+| **执行器 · 固定文案** | `executor/identity` `gap` `confirm` `feedback` | 固定文案，不再叫模型 |
+| **知识 · 全局** | `content/global/` `content/ntq_wiki/` | 准则、品牌、wiki |
+| **知识 · 按组件** | `content/specific/guider|worker|nav/` | 各执行器 / Nav 自己的说明书 |
+| **服务 · 回复** | `executor/shared/present.py`；`content/templates/` `content/specific/present/` | 拼装与模版 |
+| **服务 · 补全 / 工具** | `executor/shared/complete.py` `use_tool.py` `prompt_loader.py`；`tools/`；`provider/` | 执行器共用，不升格成 Nav |
+| **宿主** | `pipeline.py` | 门卫 → Nav → `executor/dispatch` 按队列跑。回复服务仍在 present，下一步再抽 |
+
+### 分步（不兼容）
+
+1. **归位表**（文档）
+2. **advice 执行已搬到 `executor/advice/`**（调用方已改，无旧路径）
+3. **`navigator/` 已改名为 `nav/`**（代码包与 `content/specific/nav/`，调用方已改）
+4. **`session/` 已拆成 `memory/` 与 `context/`**（调用方已改，无旧路径）
+5. **`pipeline` 已按队列分发**；identity / gap / confirm / feedback 为固定文案执行器。explain / work 仍调用 guider / worker
+6. present 与 templates 收成回复服务
+
+每步做完再做下一步。本分支不借搬目录升 `module_info`。
+
+**扩展：** 新 action → 新执行器；改链路 → 改 Nav；新共用能力 → service。见 [DEC-06](./DECISIONS.md)。Nav 细流程见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。
 
 ---
 
@@ -41,12 +125,12 @@ core/modules/agent/
 └── core/
     ├── code/
     │   ├── pipeline.py / agent_manager.py
-    │   ├── navigator/ provider/ session/ tools/ conf/
-    │   └── executor/{shared,guider,worker}/
+    │   ├── nav/ memory/ context/ provider/ tools/ conf/
+    │   └── executor/{shared,advice,guider,worker}/
     └── content/
         ├── global/             # whoiam · responsibility · redlines
         ├── specific/
-        │   ├── navigator/      # classifier + advice replies
+        │   ├── nav/            # classifier + advice 固定回复
         │   ├── guider/
         │   └── worker/
         ├── templates/          # scenario → 呈现骨架；≠ know_how
@@ -66,19 +150,21 @@ flowchart TB
   Facade --> Pipe[pipeline]
   Pipe --> Prov[resolve_provider]
   Pipe --> Sess[session_store]
-  Pipe --> Nav[navigator.route]
-  Nav --> Clf[classifier]
+  Pipe --> Gate[memory_gate]
+  Pipe --> Nav[nav.route]
+  Nav --> Clf[classifier / plan]
   Clf --> Comp[complete_result]
   Comp -->|provider ntq| Member[member_channel]
   Comp -->|自备 provider| AiCh[AiChannel.complete]
   Member --> Http[infra.ai complete_http]
-  Nav --> Guide[guider]
-  Nav --> Work[worker]
+  Nav -->|队列就绪后 · 暂投影旧管道| Guide[guider]
+  Nav -->|队列就绪后 · 暂投影旧管道| Work[worker]
   Guide --> Ask[ask]
   Work --> Ask
   Ask --> Comp
   Work --> Tools[tool_runner]
-  Nav --> Present[present]
+  Guide --> Present[present]
+  Work --> Present
   Present --> Comp
   Prompt[prompt_loader] --> Guide
   Prompt --> Work
@@ -86,7 +172,7 @@ flowchart TB
   Policy[policy_bind] --> Prompt
 ```
 
-本地负责分流与工具；仅 `provider=ntq` 时补全出站走官网。细节见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。
+Nav 边界与流程图见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)「Navigator（Nav）范围」。仅 `provider=ntq` 时补全出站走官网。
 
 ---
 
@@ -95,7 +181,7 @@ flowchart TB
 ```mermaid
 flowchart LR
   In[用户话 + providerId] --> RP[resolve_provider]
-  RP --> Nav[navigator.route]
+  RP --> Nav[nav.route]
   Nav --> Work[guider / worker 循环]
   Work -->|读 content + ask + use_tool| Work
   Work --> Present{命中 present scenario?}

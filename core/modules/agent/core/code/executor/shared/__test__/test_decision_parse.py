@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.modules.agent.core.code.navigator.patterns import FORCE_WORK_RE
+from core.modules.agent.core.code.nav.patterns import FORCE_WORK_RE
 from core.modules.agent.core.code.executor.shared.decision import decision, usable_reply
 from core.modules.agent.core.code.executor.worker.pipeline import (
     asks_user_permission,

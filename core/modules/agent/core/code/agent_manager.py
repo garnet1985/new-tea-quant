@@ -12,7 +12,7 @@ from core.modules.agent.core.code.conf.conf import (
     SETTINGS_CONTEXT_PROMPT_LANE,
     USERSPACE_PROMPT_SNIPPET_MAX_CHARS,
 )
-from core.modules.agent.core.code.session.session_store import (
+from core.modules.agent.core.code.memory.session_store import (
     clear_session,
     clear_task_memory,
     default_session_id,

@@ -7,7 +7,7 @@ from core.modules.agent.evaluate.advice_semantic_set import (
     cases_by_batch,
 )
 from core.modules.agent.evaluate.harness import evaluate, format_report
-from core.modules.agent.core.code.navigator.router import route
+from core.modules.agent.core.code.nav.router import route
 
 
 def test_advice_semantic_batches_balanced():

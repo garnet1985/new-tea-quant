@@ -85,6 +85,8 @@ def _is_blocked_at_limit_down(
     market_rules: Any,
     allow_exit_at_limit_down: bool,
 ) -> bool:
+    """一字跌停（OHLC 贴跌停）才拦卖出；普通收盘跌停不拦。"""
+    _ = price
     if allow_exit_at_limit_down:
         return False
     if market_rules is None:
@@ -93,13 +95,25 @@ def _is_blocked_at_limit_down(
     prev = SafeBarValue.optional_float(bar, "pre_close")
     if prev is None or prev <= 0 or not entity_id:
         return False
+    open_px = SafeBarValue.optional_float(bar, "open")
+    high_px = SafeBarValue.optional_float(bar, "high")
+    low_px = SafeBarValue.optional_float(bar, "low")
+    close_px = SafeBarValue.optional_float(bar, "close")
+    if None in (open_px, high_px, low_px, close_px):
+        return False
     try:
         as_of = _bar_stamp(bar or {})
         if not market_rules.is_tradable(entity_id, as_of, side="exit"):
             return True
         return bool(
-            market_rules.is_at_limit_down(
-                price, prev, entity_id, as_of_date=as_of
+            market_rules.is_one_word_limit_down(
+                float(open_px),
+                float(high_px),
+                float(low_px),
+                float(close_px),
+                float(prev),
+                entity_id,
+                as_of_date=as_of,
             )
         )
     except Exception:
@@ -152,7 +166,7 @@ def retry_deferred_exits(
 ) -> Tuple[List[Dict[str, Any]], Optional[DeferredPendingExit], int]:
     """对跳过的已触发目标按交易日顺延重试。
 
-    跌停挡板仍看 qfq（bar 顶层 vs ``pre_close``）。新成交价的 ROI 用
+    一字跌停挡板看 qfq OHLC 是否全日贴跌停（vs ``pre_close``）。新成交价的 ROI 用
     ``enter_price_hfq`` 与 bar ``hfq``；缺合法 hfq 的档 ROI 记 0。
     ``enter_price`` 为 qfq 入场价，仅保留给调用方对称传入。
 
@@ -206,10 +220,28 @@ def retry_deferred_exits(
                 continue
             at_limit: Optional[bool] = None
             prev = SafeBarValue.optional_float(bar, "pre_close")
-            if market_rules is not None and prev is not None and prev > 0 and entity_id:
+            open_px = SafeBarValue.optional_float(bar, "open")
+            high_px = SafeBarValue.optional_float(bar, "high")
+            low_px = SafeBarValue.optional_float(bar, "low")
+            close_px = SafeBarValue.optional_float(bar, "close")
+            if (
+                market_rules is not None
+                and prev is not None
+                and prev > 0
+                and entity_id
+                and None not in (open_px, high_px, low_px, close_px)
+            ):
                 try:
                     at_limit = bool(
-                        market_rules.is_at_limit_down(sell_qfq, prev, entity_id)
+                        market_rules.is_one_word_limit_down(
+                            float(open_px),
+                            float(high_px),
+                            float(low_px),
+                            float(close_px),
+                            float(prev),
+                            entity_id,
+                            as_of_date=_bar_stamp(bar),
+                        )
                     )
                 except Exception:
                     at_limit = None

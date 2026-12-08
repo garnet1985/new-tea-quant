@@ -466,6 +466,42 @@ class MarketRuleset:
             price, limit_down, ratio=eff_ratio, price_decimals=self._price_decimals
         )
 
+    def is_one_word_limit_down(
+        self,
+        open_price: float,
+        high: float,
+        low: float,
+        close: float,
+        prev_close: float,
+        stock_id: str,
+        status_tags: Optional[Sequence[str]] = None,
+        *,
+        as_of_date: str = "",
+    ) -> bool:
+        """日线一字跌停：OHLC 均贴该股当日跌停价。"""
+        if float(prev_close or 0.0) <= 0:
+            return False
+        ratio = self.get_limit_ratio_for_stock(
+            stock_id, status_tags, as_of_date=as_of_date
+        )
+        if not self._has_active_limit(ratio):
+            return False
+        _, limit_down = self.compute_limit_prices_for_stock(
+            prev_close, stock_id, status_tags, as_of_date=as_of_date
+        )
+        if limit_down <= 0:
+            return False
+        eff_ratio = ratio if float(ratio or 0.0) > 0 else 1.0
+        return AmplitudeLimitService.is_one_word_limit_down(
+            open_price,
+            high,
+            low,
+            close,
+            limit_down,
+            ratio=eff_ratio,
+            price_decimals=self._price_decimals,
+        )
+
     # ---------- lot ----------
     # ---------- lot ----------
 

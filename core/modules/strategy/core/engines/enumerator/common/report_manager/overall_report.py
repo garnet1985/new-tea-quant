@@ -268,7 +268,7 @@ class OverallReport:
             flush=True,
         )
         print(
-            f"{icon('triangle_down')} 跌停无法卖出: {tradability.sell_at_limit_down_count}/"
+            f"{icon('triangle_down')} 一字跌停无法卖出: {tradability.sell_at_limit_down_count}/"
             f"{tradability.sell_tradability_sample_count} "
             f"({tradability.limit_down_sell_ratio}%)",
             file=out,

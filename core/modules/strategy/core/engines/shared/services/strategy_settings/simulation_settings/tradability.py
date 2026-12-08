@@ -16,7 +16,8 @@ _KNOWN_EXIT_PRICES = frozenset({"next_open", "open", "close", "high", "low"})
 class EdgesConfig:
     """贴板是否允许成交（仿真假设）。
 
-    ``None`` = 未在 settings 声明，成交时回落到 ``MarketRules.allow_*()``；
+    ``allow_exit_at_limit_down=False`` 时仅拦截**一字跌停**（OHLC 全日贴跌停），
+    普通收盘跌停仍可卖。``None`` = 未声明，回落到 ``MarketRules.allow_*()``；
     显式 ``True``/``False`` = 覆盖市场默认。
     """
 

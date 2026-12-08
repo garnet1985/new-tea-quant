@@ -462,7 +462,7 @@ A 股常用 `st` / `star_st`；美股可用 `trading_halt`（依赖 halt 数据�
   ratio: 0.10                 # 0 = 关闭涨跌停（港美 / IPO 窗口）
   price_round_decimals: 2     # 可选；涨跌停价取整
   allow_enter_at_limit_up: false    # 涨停是否允许买入（A 股常用 false）
-  allow_exit_at_limit_down: false   # 跌停是否允许卖出（A 股常用 false）
+  allow_exit_at_limit_down: false   # 一字跌停是否允许卖出（A 股常用 false；普通收盘跌停仍可卖）
 
 - type: lot
   description: 主板整手 100

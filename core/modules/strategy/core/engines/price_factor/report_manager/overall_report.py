@@ -300,7 +300,7 @@ class OverallReport:
         CmdLayout.title.print_h2(f"{icon('warning')} 成交跳过", stream=out)
         print(
             f"涨停无法买 {skips.skipped_buy_at_limit_up} · "
-            f"跌停无法卖 {skips.skipped_sell_at_limit_down} · "
+            f"一字跌停无法卖 {skips.skipped_sell_at_limit_down} · "
             f"状态跳过 {skips.skipped_stock_status}",
             file=out,
             flush=True,

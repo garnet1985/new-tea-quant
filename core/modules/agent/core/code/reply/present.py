@@ -1,6 +1,10 @@
 """回复服务：scenario 命中 → 结论 + 模版再打模型改版式；否则透传。
 
 模版来自 content/templates/（可被 userspace 覆盖）；提示词在 content/specific/present/。
+
+双轴：
+- A 语意引导：模版骨架 = 总览 → 关键结果 → 推论 → 下一步（胜过甩表）
+- B UI 约定：metrics / 「> 结论」 / [下一步] 供前端突出关心点
 """
 
 from __future__ import annotations
@@ -26,9 +30,19 @@ from core.modules.agent.core.code.userspace.templates import (
 
 logger = logging.getLogger(__name__)
 
-# 用户话里「要呈现式总结」的弱信号（与 tools_seen 合取）
+# 用户话里「要呈现式总结」的弱信号
 _SUMMARY_RE = re.compile(
-    r"(总结|解读|讲讲|讲清|分析|评语|成绩单|怎么样|如何看|帮我看|看看报告)"
+    r"(总结|解读|讲讲|讲清|分析|评语|成绩单|怎么样|如何看|帮我看|看看报告|"
+    r"贡献|哪些股|哪只|单股)"
+)
+# 本轮刚跑完/读完报告时的作业话术（即使没说「总结」也可 present）
+_WORK_REPORT_RE = re.compile(
+    r"(回测|跑一?下|开跑|模拟|扫描|归因|滚动|报告|结果|表现|收益|机会|"
+    r"盘点|资金|价格|枚举|enumerate|portfolio|price_factor)"
+)
+# 用户明确不要改版式
+_SKIP_PRESENT_RE = re.compile(
+    r"(只要原文|不要排版|不要模版|不要模板|别改写|原样输出|不要呈现)"
 )
 
 
@@ -58,10 +72,20 @@ def resolve_present_scenario(
     user_text: str,
     tools_seen: Sequence[Mapping[str, Any]] | None,
 ) -> Optional[str]:
-    """先内置命中，再 userspace 新 scenario（带 frontmatter match）。"""
+    """先内置命中，再 userspace 新 scenario（带 frontmatter match）。
+
+    命中条件（须有对应成功工具痕迹）：
+    - 用户要总结/解读（``_SUMMARY_RE``），或
+    - 本轮作业话术 + 已读报告类工具（``_WORK_REPORT_RE``，避免「随便聊聊」误套）
+    - 用户说「只要原文」等则跳过内置 present
+    """
     keys = set(merged_scenario_keys())
     text = str(user_text or "")
-    if not _SUMMARY_RE.search(text):
+    if _SKIP_PRESENT_RE.search(text):
+        return match_userspace_scenario(user_text, tools_seen)
+
+    want_format = bool(_SUMMARY_RE.search(text)) or bool(_WORK_REPORT_RE.search(text))
+    if not want_format:
         return match_userspace_scenario(user_text, tools_seen)
 
     saw_price = _saw_ok_tool(tools_seen, "read_execution_report", layer="price")
@@ -69,26 +93,48 @@ def resolve_present_scenario(
         tools_seen, "read_execution_report", layer="portfolio"
     )
     saw_enum = _saw_ok_tool(tools_seen, "read_execution_report", layer="enum")
+    saw_scan = _saw_ok_tool(tools_seen, "read_scan_report")
+    saw_attr = _saw_ok_tool(tools_seen, "read_attribution_report")
+    saw_entity = _saw_ok_tool(
+        tools_seen, "read_strategy_entity_report"
+    ) or _saw_ok_tool(tools_seen, "list_strategy_entities")
+    saw_series = _saw_ok_tool(tools_seen, "read_sim_series")
 
-    # 用户点名某层时优先；否则按价格 → 资金 → 机会盘点
-    if (
-        "backtest_portfolio" in keys
-        and saw_portfolio
-        and re.search(r"资金|组合", text)
-    ):
+    ask_entity = bool(re.search(r"贡献|哪些股|哪只|单股|这只|那只", text))
+    ask_attr = bool(re.search(r"归因|敏感度|止盈|止损.*对照|对照.*止", text))
+    ask_scan = bool(re.search(r"扫描|今日机会|机会名单|扫到", text))
+    ask_portfolio = bool(re.search(r"资金|组合|净值|回撤", text))
+    ask_enum = bool(re.search(r"机会盘点|枚举", text)) or (
+        bool(re.search(r"机会", text)) and not ask_scan
+    )
+
+    # 1) 用户点名的专题
+    if "backtest_entity" in keys and saw_entity and ask_entity:
+        return "backtest_entity"
+    if "backtest_attribution" in keys and saw_attr and ask_attr:
+        return "backtest_attribution"
+    if "backtest_scan" in keys and saw_scan and ask_scan:
+        return "backtest_scan"
+    if "backtest_portfolio" in keys and saw_portfolio and ask_portfolio:
         return "backtest_portfolio"
-    if (
-        "backtest_enum" in keys
-        and saw_enum
-        and re.search(r"机会|盘点|枚举", text)
-    ):
+    if "backtest_enum" in keys and saw_enum and ask_enum:
         return "backtest_enum"
+
+    # 2) 默认优先级：价格 → 资金 → 机会盘点 → 扫描 → 归因 → 实体
     if "backtest_price" in keys and saw_price:
         return "backtest_price"
-    if "backtest_portfolio" in keys and saw_portfolio:
+    if "backtest_portfolio" in keys and (saw_portfolio or (saw_series and ask_portfolio)):
         return "backtest_portfolio"
     if "backtest_enum" in keys and saw_enum:
         return "backtest_enum"
+    if "backtest_scan" in keys and saw_scan:
+        return "backtest_scan"
+    if "backtest_attribution" in keys and saw_attr:
+        return "backtest_attribution"
+    if "backtest_entity" in keys and saw_entity:
+        return "backtest_entity"
+    if "backtest_price" in keys and saw_entity:
+        return "backtest_price"
     return match_userspace_scenario(user_text, tools_seen)
 
 

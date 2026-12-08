@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from core.modules.agent.core.code.reply.present import template_tool_note
+from core.modules.agent.core.code.reply.present_metrics import metrics_prompt_blurb
 from core.modules.agent.core.code.tools.strategy._strategy_key import (
     parse_strategy_key,
     strategy_folder,
@@ -14,26 +15,11 @@ from core.modules.agent.core.code.tools.strategy._strategy_key import (
 from core.modules.agent.core.code.tools.task_record import task_file
 from core.modules.strategy import Strategy
 
-
-def _price_presentation_note() -> str:
-    return template_tool_note(
-        "backtest_price",
-        extra="用户没要求时不要主动做止盈止损对照。",
-    )
-
-
-def _layer_presentation_note(layer: str) -> str:
-    if layer == "price":
-        return _price_presentation_note()
-    if layer == "enum":
-        return template_tool_note("backtest_enum")
-    if layer == "portfolio":
-        return template_tool_note("backtest_portfolio")
-    return ""
-
 _LAYER_LABEL = {"enum": "机会盘点", "price": "价格", "portfolio": "资金"}
 _LAYERS = frozenset(_LAYER_LABEL)
-_ENUM_FIELDS = (
+
+# 执行报告摘要字段（SSOT；present highlight ⊆ 这些键）
+ENUM_SUMMARY_FIELDS = (
     "total_opportunities",
     "total_stocks",
     "trigger_stocks",
@@ -47,7 +33,7 @@ _ENUM_FIELDS = (
     "limit_up_buy_ratio",
     "limit_down_sell_ratio",
 )
-_PRICE_FIELDS = (
+PRICE_SUMMARY_FIELDS = (
     "win_rate",
     "avg_roi",
     "annual_return",
@@ -73,7 +59,7 @@ _PRICE_FIELDS = (
     "skipped_sell_at_limit_down",
     "skipped_stock_status",
 )
-_PORTFOLIO_FIELDS = (
+PORTFOLIO_SUMMARY_FIELDS = (
     "initial_capital",
     "final_total_equity",
     "total_return",
@@ -88,6 +74,33 @@ _PORTFOLIO_FIELDS = (
     "capital_utilization_ratio_pct",
     "top5_profit_concentration_pct",
 )
+SCAN_SUMMARY_FIELDS = (
+    "date",
+    "total_opportunities",
+    "universe",
+    "hit_stocks",
+    "at_limit_up_count",
+)
+ATTRIBUTION_SUMMARY_FIELDS = (
+    "headline",
+    "sensitivity_rank",
+    "sections",
+    "scope_note",
+    "analysis_mode",
+)
+
+def _layer_presentation_note(layer: str) -> str:
+    scenario = {
+        "price": "backtest_price",
+        "enum": "backtest_enum",
+        "portfolio": "backtest_portfolio",
+    }.get(layer, "")
+    if not scenario:
+        return ""
+    extra = metrics_prompt_blurb(scenario)
+    if layer == "price":
+        extra = f"{extra} 用户没要求时不要主动做止盈止损对照。".strip()
+    return template_tool_note(scenario, extra=extra)
 
 
 def read_progress(arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -200,7 +213,10 @@ def read_scan_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "at_limit_up_count": summary.get("at_limit_up_count"),
         "opportunities": rows,
         "path": f"strategies/{key}/results/scan/{day}",
-        "note": "只列出前几条机会。没有出现的股票不要补充",
+        "note": (
+            "只列出前几条机会。没有出现的股票不要补充。"
+            f" {template_tool_note('backtest_scan', extra=metrics_prompt_blurb('backtest_scan'))}"
+        ),
     }
 
 
@@ -444,7 +460,10 @@ def read_attribution_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "sections": _sections(payload.get("sections")),
         "sensitivity_rank": _ranks(payload.get("sensitivity_rank")),
         "path": f"strategies/{key}/results/attribution/{group_id}/{layer}/report.json",
-        "note": "改进策略时先看 conclusion 和 sensitivity_rank，不要一次改多个参数",
+        "note": (
+            "改进策略时先看结论和敏感度前几名，不要一次改多个参数。"
+            f" {template_tool_note('backtest_attribution', extra=metrics_prompt_blurb('backtest_attribution'))}"
+        ),
     }
 
 
@@ -499,10 +518,10 @@ def _locate(arguments: Dict[str, Any], *, optional: set[str]):
 
 def _fields_for(layer: str) -> tuple[str, ...]:
     if layer == "enum":
-        return _ENUM_FIELDS
+        return ENUM_SUMMARY_FIELDS
     if layer == "price":
-        return _PRICE_FIELDS
-    return _PORTFOLIO_FIELDS
+        return PRICE_SUMMARY_FIELDS
+    return PORTFOLIO_SUMMARY_FIELDS
 
 
 def _pick(summary: Dict[str, Any], fields: tuple[str, ...]) -> Dict[str, Any]:

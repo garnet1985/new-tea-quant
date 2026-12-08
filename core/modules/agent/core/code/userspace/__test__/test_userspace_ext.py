@@ -138,8 +138,10 @@ def test_override_ignores_user_match_frontmatter(agent_ext: Path) -> None:
         "# override body\n",
         encoding="utf-8",
     )
+    # 覆盖 backtest_price 时 frontmatter match 不得冒充新 scenario；
+    # 扫描命中走内置 backtest_scan，不因覆盖文件的 match 改道。
     tools = [{"tool": "read_scan_report", "ok": True}]
-    assert resolve_present_scenario("扫描总结", tools) is None
+    assert resolve_present_scenario("扫描总结", tools) == "backtest_scan"
     price_tools = [{"tool": "read_execution_report", "ok": True, "layer": "price"}]
     assert resolve_present_scenario("帮我总结价格层", price_tools) == "backtest_price"
     assert "override body" in us_templates.load_merged_template("backtest_price")

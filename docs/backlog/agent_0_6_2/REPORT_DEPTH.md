@@ -1,7 +1,7 @@
 # Agent 报告深度与解读方向
 
-**状态：** 方向已确认；**模板 + present/guider 文案已落地**（RD1 各层默认指标清单仍可细化）  
-**相关：** 加强计划分类 D / I；[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md) L2；[`UX_ASSISTANT.md`](./UX_ASSISTANT.md)（样式按用途）；present 模板 `content/templates/backtest_*.md`  
+**状态：** 方向已确认；**present D1–D4 已落地**（命中、scan/attr 模版、指标 SSOT、金标静态闸；D5/FED 对照可薄补）  
+**相关：** 加强计划分类 D / I；[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md) L2；[`UX_ASSISTANT.md`](./UX_ASSISTANT.md)（样式按用途）；present 模板 `content/templates/backtest_*.md`；指标 SSOT `reply/present_metrics.py`  
 **产品一句话：** 报告对用户是**解读 + 引导**，不是专业终端式甩数字；假设读者**不是**量化专家。
 
 ---
@@ -62,10 +62,11 @@
 
 | # | 问题 |
 |---|------|
-| RD1 | 各 layer（enum/price/portfolio/scan/tag）「默认该亮的指标」清单（price/portfolio/enum 模板已有初版） |
-| RD2 | 单股/贡献明细工具与「解读里何时点名」 |
-| RD3 | ~~present 模板改写~~ **已做** backtest_*；金标/样例回复可继续加 |
+| RD1 | ~~默认该亮的指标~~ **已做** `PRESENT_METRICS`；与 `*_SUMMARY_FIELDS` 对齐；模板「若你想看更多」 |
+| RD2 | ~~单股/贡献明细~~ **已接线**：entity/series → price/portfolio 贡献与曲线段；点名才写 |
+| RD3 | ~~present 模板~~ **已做** price/enum/portfolio/scan/attribution |
 | RD4 | 与语言 F：英文明细白话 |
+| RD5 | present 金标：`evaluate/present_gold_set.py`（命中 + 版式静态闸）；LLM 金标可续 |
 
 ## 7. 修订
 
@@ -73,3 +74,5 @@
 |------|------|
 | 2026-12-06 | 方向：结果+推论；解读口吻；低理解成本；能下结论则下否则给可能性 |
 | 2026-12-06 | 落地：三层 present 模板 + present/guider 口吻；前端 h3/h4 用途色 |
+| 2026-12-08 | D1/D2：work+报告工具可 auto-present；scan/attribution 模版；实体并进 price |
+| 2026-12-08 | D3/D4：`PRESENT_METRICS` SSOT；present 金标 resolve+format fixtures |

@@ -189,6 +189,8 @@ PRESENTATION_SCENARIOS: Dict[str, str] = {
     "backtest_price": "templates/backtest_price.md",
     "backtest_enum": "templates/backtest_enum.md",
     "backtest_portfolio": "templates/backtest_portfolio.md",
+    "backtest_scan": "templates/backtest_scan.md",
+    "backtest_attribution": "templates/backtest_attribution.md",
 }
 PRESENT_MAX_TOKENS = 4096
 PRESENT_TIMEOUT_SECONDS = 60.0

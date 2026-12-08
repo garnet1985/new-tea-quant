@@ -37,6 +37,8 @@ changelog:
   - list/set custom 模块；策略包 export/import（exports + dry_run）；preview_stock_filter
   - 报告明细 list_strategy_entities / read_sim_series；patch_strategy_settings
   - list/describe_market；delete_strategy_version / prune_strategy_scans；run_post_process
+  - present：作业+报告工具可套模版；补 backtest_scan / backtest_attribution；实体并进 price
+  - present：PRESENT_METRICS 指标 SSOT；present 金标（命中+版式静态闸）
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1

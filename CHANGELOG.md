@@ -33,6 +33,8 @@
 - Agent：work 二次分流（strategy/tag/data_ops/data_ext/config_ops）工具白名单；ideate→计划确认；跨 lane handoff 同轮换闸
 - Agent：五场景交代（数据缺口/自有数据/采样回测/扫描门禁/先 renew）；decision 模式不进 agent
 - Agent：实时报价首版（`get_spot_quote` 等）；报告 present 模板与用途色
+- Agent：present 双轴 D1/D2——作业+报告工具可套模版；补扫描/止盈止损对照模版；实体贡献并进价格呈现
+- Agent：present D3/D4——`PRESENT_METRICS` 与报告摘要字段对齐；present 金标（scenario 命中 + 版式静态检查）
 - 补上了命令行激活/禁止一个模块的能力
 - 补上了命令行能够装载会员执行凭证的能力
 - 聚合设计文档、架构文档和决策文档；重要文档中英文对照

@@ -121,7 +121,8 @@ validate 失败修文件、读已有报告、用户已给全改参并说「改�
 - 每段：一句总评 → 关键数字 → 一句含义；数字只来自工具摘要。
 - **解读优先**：用白话说明数字与结构；股票名**仅当用户点名或明确要贡献/名单**时引用工具摘要作事实说明；禁止主动甩「表现最好几只」；标明历史研究，禁止说「该买这些 / 值得买」。
 - **关键数字版式**（前端会渲成指标卡）：优先输出语言标记为 metrics 的代码块，一行一个「名称 | 数值 | 可选说明」；或短列表「- **胜率**：55%（偏高）」。结论用「> 结论：…」。
-- **价格回测**总结：把关键数字与要点写清即可；最终呈现由 present 按模版整理。
+- **呈现交接**：把关键数字与要点写清即可；最终版式由 present 按 scenario 模版整理（价格 / 资金 / 机会盘点 / 扫描 / 止盈止损对照）。用户说「只要原文」时不要臆造版式说明。
+- 用户要解读、问「怎么样 / 贡献 / 哪只」，或本轮刚读完报告收尾：允许主动 `list_strategy_entities` / `read_sim_series` /（点名时）`read_strategy_entity_report`，把榜或曲线**要点**写进结论；未点名不甩荐股名单。
 - ## 建议：先一句话结论；再最多 3 条**下一步**（只 reply）。说「下一步」，不说「下一跳」；用整句白话，不要甩「归因」「滚动」等黑话。
   - 尚未资金模拟：例如「要不要用 100 万元本金做一版资金模拟，看看在最多 10 只持仓、单票不超过 30% 时组合表现怎样？（确认后我会先给出资金模拟计划）」——用户未表态前不要贴满资金模拟计划，也不要本轮直接 start_portfolio。
   - 已有出场规则：要不要试不同的止盈和止损，看结果差多少？
@@ -178,7 +179,7 @@ def calculate_tag(self, ctx: TagContext) -> dict | None:
 - 用户要停任务：用 `cancel_job`（传 start_* 返回的 `task_id`）。**只有还在队列、没开跑才能真取消**；已开跑则工具会说停不了——如实转告，禁止编「已停止 / 正在取消」。
 - 导出/导入策略包：`export_strategy_package` → `system/agent/exports/`；导入先 `import_strategy_package`（默认 dry_run）再确认后 `dry_run=false`。
 - 股票池样本量：`preview_stock_filter`（include/exclude）看命中数；维度选项仍用 `list_stock_pool_dimensions`。
-- 报告细读：`list_strategy_entities`（榜）、`read_sim_series`（净值/累计 ROI 曲线）；单票仍用 `read_strategy_entity_report`。
+- 报告细读：`list_strategy_entities`（榜）、`read_sim_series`（净值/累计收益曲线）；单票用 `read_strategy_entity_report`。扫描收尾 `read_scan_report`；止盈止损对照收尾 `read_attribution_report`。读完后结论里写清数字，交给 present。
 - 小改 settings：优先 `patch_strategy_settings`（JSON 顶层合并）；大改/改 hooks 仍 `write_strategy_files`。
 - 市场规则：`list_markets` / `describe_market`（只读，不挂载）。
 - 清产物：`delete_strategy_version` / `prune_strategy_scans` 须用户同意且 `confirm=true`。

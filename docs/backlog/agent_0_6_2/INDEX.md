@@ -19,6 +19,7 @@
 | cancel_job | pending 真删队；running **不装停**（如实「已开跑无法停下」） | agent `cancel_job` |
 | 模块/包/池 | custom 开关；策略 zip 导出导入；股票池干跑 | `list_custom_modules` / package / `preview_stock_filter` |
 | 报告/市场/清理 | 实体榜+曲线；settings 补丁；市场只读；版本/扫描清理；后处理试跑 | agent 新工具 |
+| present 双轴 D1–D4 | 命中+scan/attr；`PRESENT_METRICS`；金标静态闸 | `present.py` / `present_metrics.py` / `evaluate/present_gold_set.py` |
 
 **暂缓 / 诚实缺口**
 
@@ -40,7 +41,7 @@
 | 序 | 话题 | 文档 | 状态 | 下一动作 |
 |----|------|------|------|----------|
 | **P2** | 实时数据 | [`REALTIME_DATA.md`](./REALTIME_DATA.md) | RT.1–4 首版 | 可选 RT.5–7 / 跨日双源 |
-| **P5** | 报告解读 | [`REPORT_DEPTH.md`](./REPORT_DEPTH.md) | 模板+用途色 | 明细工具 / 金标 |
+| **P5** | 报告解读 | [`REPORT_DEPTH.md`](./REPORT_DEPTH.md) | D1–D4 命中/模版/SSOT/金标 | D5 FED 薄对照 / 猫粮换轨 |
 | **P6** | 边界/policy 站点 | [`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md) | 本地+install | Drupal 现网手工同步 |
 | **P7** | locale | [`LOCALE_LANGUAGE.md`](./LOCALE_LANGUAGE.md) | 未做 | **靠后** |
 | **P8** | 语气 | — | 涂层非第四柱 | **靠后** |

@@ -13,15 +13,23 @@ from core.modules.agent.core.code.reply.present import (
     run_present,
     template_tool_note,
 )
+from core.modules.agent.core.code.reply.present_metrics import (
+    PRESENT_METRICS,
+    metrics_prompt_blurb,
+    scenario_layout,
+)
 
 __all__ = [
+    "PRESENT_METRICS",
     "PRODUCT_DISCLAIMER",
     "known_scenarios",
     "load_template",
     "merge_queue_replies",
+    "metrics_prompt_blurb",
     "present_outcome",
     "record_tool_seen",
     "resolve_present_scenario",
     "run_present",
+    "scenario_layout",
     "template_tool_note",
 ]

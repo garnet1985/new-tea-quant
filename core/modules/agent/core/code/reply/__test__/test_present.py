@@ -22,6 +22,8 @@ def test_resolve_backtest_price_needs_tool_and_intent() -> None:
         )
         is None
     )
+    # 作业话术 + 已读报告 → 即使没说「总结」也可 present
+    assert resolve_present_scenario("帮我回测一下", tools) == "backtest_price"
     assert (
         resolve_present_scenario(
             "帮我总结",
@@ -35,6 +37,36 @@ def test_resolve_backtest_price_needs_tool_and_intent() -> None:
             [{"tool": "read_execution_report", "ok": True, "layer": "enum"}],
         )
         == "backtest_enum"
+    )
+
+
+def test_resolve_scan_attribution_and_entity_into_price() -> None:
+    scan = [{"tool": "read_scan_report", "ok": True}]
+    assert resolve_present_scenario("扫描结果怎么样", scan) == "backtest_scan"
+    assert resolve_present_scenario("帮我总结一下", scan) == "backtest_scan"
+
+    attr = [{"tool": "read_attribution_report", "ok": True}]
+    assert resolve_present_scenario("止盈止损对照怎么样", attr) == "backtest_attribution"
+    assert resolve_present_scenario("帮我解读一下", attr) == "backtest_attribution"
+
+    # 实体工具无单独 scenario：并进价格模版
+    entity = [{"tool": "list_strategy_entities", "ok": True}]
+    assert resolve_present_scenario("哪些股贡献大", entity) == "backtest_price"
+    assert (
+        resolve_present_scenario(
+            "帮我看看报告",
+            [{"tool": "read_strategy_entity_report", "ok": True}],
+        )
+        == "backtest_price"
+    )
+
+    # 用户只要原文 → 跳过内置 present
+    assert (
+        resolve_present_scenario(
+            "只要原文，不要排版",
+            [{"tool": "read_execution_report", "ok": True, "layer": "price"}],
+        )
+        is None
     )
 
 

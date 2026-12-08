@@ -10,7 +10,7 @@ dependencies:
 changelog:
 - version: 0.6.1
   changes:
-  - 新增 is_one_word_limit_down（日线一字跌停：OHLC 贴跌停价）
+  - 新增 is_one_word_limit_up / is_one_word_limit_down（日线一字板：OHLC 贴涨/跌停价）
   - 新增 is_regular_session_closed（常规竞价收盘判定）
   - 对齐发行版本 0.6.1
 - version: 0.6.0

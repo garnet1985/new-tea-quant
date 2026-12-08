@@ -16,12 +16,11 @@ from core.modules.series_relation.core.settings.relation_settings import validat
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 _PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
-_TEMPLATE_REL = Path("_template") / "empty_relation"
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用模板目录名"
 
 
 class UserSeriesRelationOps:
-    """_template/empty_relation → userspace series_relation；无独立 register（发现即注册）。"""
+    """system/templates/series_relation/empty_relation → userspace series_relation。"""
 
     @classmethod
     def scaffold(
@@ -38,12 +37,11 @@ class UserSeriesRelationOps:
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        root = ProjectContext.path.get_series_relation_root()
-        template = (root / _TEMPLATE_REL).resolve()
+        template = ProjectContext.path.get_series_relation_scaffold_template().resolve()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "序列关系模板不存在: extensions/series_relation/_template/empty_relation",
+                "error": "序列关系模板不存在: system/templates/series_relation/empty_relation",
             }
 
         meta_key = Path(parsed).name
@@ -218,7 +216,7 @@ class UserSeriesRelationOps:
         return {
             "ok": True,
             "key": info.key,
-            "path": f"extensions/series_relation/{info.relative_path}",
+            "path": f"modules/ntq_series_relation/series_relation/{info.relative_path}",
             "display_name": _resolved_display_name(
                 meta.get("display_name"), info.key
             ),
@@ -281,9 +279,9 @@ class UserSeriesRelationOps:
         dest = (root / key).resolve()
         if not dest.is_relative_to(root) or dest == root:
             raise ValueError(
-                f"路径必须在 userspace/extensions/series_relation 下: {key}"
+                f"路径必须在 userspace/modules/ntq_series_relation/series_relation 下: {key}"
             )
-        relative = f"extensions/series_relation/{key}"
+        relative = f"modules/ntq_series_relation/series_relation/{key}"
         return dest, relative
 
     @classmethod

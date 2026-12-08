@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from core.infra.module_manager.contracts import (
+    ContentRoot,
     DependencySpec,
     DisablePreview,
     ModuleRecord,
@@ -13,6 +14,7 @@ from core.infra.module_manager.contracts import (
     UnmetDependency,
 )
 from core.infra.module_manager.core import activation as activation_mod
+from core.infra.module_manager.core import content_roots as content_roots_mod
 from core.infra.module_manager.core import deps as deps_mod
 from core.infra.module_manager.core import scanner
 from core.infra.module_manager.core import typed_registry
@@ -129,6 +131,72 @@ class ModuleManager:
             if rec is not None:
                 out.append(rec)
         return out
+
+    @staticmethod
+    def list_active_code_modules() -> List[ModuleRecord]:
+        """启用且健康的**代码**模块（不含 typed），按装配序。
+
+        供内容根聚合 / agent 写根使用：避免 ``list_active`` → typed post_process →
+        ``PostProcessorLoader`` → 再进 ``list_content_roots`` 的循环。
+        """
+        records = scanner.scan_modules()
+        by_name = deps_mod.index_by_name(records)
+        out: List[ModuleRecord] = []
+        for name in deps_mod.activation_order(
+            records, enabled_only=True, healthy_only=True
+        ):
+            rec = by_name.get(name)
+            if rec is not None:
+                out.append(rec)
+        return out
+
+    @staticmethod
+    def list_content_roots(
+        kind: str,
+        *,
+        require_exists: bool = True,
+    ) -> List[ContentRoot]:
+        """启用 custom 代码模块的内容根（不读扁平 extensions）。
+
+        ``kind``：``tables`` / ``data_contract`` / ``data_source`` /
+        ``post_process_adapters`` / ``post_process_processors``。
+        """
+        return content_roots_mod.list_content_roots(
+            kind,
+            active_records=ModuleManager.list_active_code_modules(),
+            require_exists=require_exists,
+        )
+
+    @staticmethod
+    def list_content_root_paths(kind: str) -> List[Path]:
+        return content_roots_mod.list_content_root_paths(
+            kind,
+            active_records=ModuleManager.list_active_code_modules(),
+        )
+
+    @staticmethod
+    def resolve_content_dir(
+        kind: str,
+        name: str,
+        *,
+        marker_file: Optional[str] = None,
+    ) -> Optional[ContentRoot]:
+        """按名在聚合内容根中解析子目录；先出现者胜。"""
+        return content_roots_mod.resolve_named_dir(
+            kind,
+            name,
+            active_records=ModuleManager.list_active_code_modules(),
+            marker_file=marker_file,
+        )
+
+    @staticmethod
+    def resolve_content_write_root(kind: str, module: str) -> ContentRoot:
+        """脚手架写目标：启用的 custom 代码模块下的内容根。"""
+        return content_roots_mod.resolve_write_root(
+            kind,
+            module,
+            get_record=ModuleManager.get,
+        )
 
     @staticmethod
     def activate_custom() -> List[ActivationResult]:

@@ -18,3 +18,4 @@ changelog:
   - typed 开关注册表；post_process / strategy / tag 投影
   - 装配序 activation_order / list_active；disable 预览 + cascade
   - 依赖读模型：dependents、enable unmet 闸门；统一 catalog
+  - custom 内容根聚合 list_content_roots / resolve_content_write_root（tables·contracts·data_source·post_process）

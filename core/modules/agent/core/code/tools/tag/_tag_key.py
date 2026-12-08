@@ -29,8 +29,8 @@ def parse_tag_key(
 
 
 def tag_folder(key: str) -> tuple[Path, str] | Dict[str, Any]:
-    """解析 ``extensions/tags/<key>``（认 path 或 ``meta.key``）。"""
-    relative = f"extensions/tags/{key}"
+    """解析 ``tags/<key>``（认 path 或 ``meta.key``）。"""
+    relative = f"tags/{key}"
     try:
         folder = resolve_user_write_path(relative)
     except AgentError as exc:
@@ -44,7 +44,7 @@ def tag_folder(key: str) -> tuple[Path, str] | Dict[str, Any]:
         return folder, relative
     if not path_id or path_id == key:
         return folder, relative
-    discovered_rel = f"extensions/tags/{path_id}"
+    discovered_rel = f"tags/{path_id}"
     try:
         discovered = resolve_user_write_path(discovered_rel)
     except AgentError as exc:

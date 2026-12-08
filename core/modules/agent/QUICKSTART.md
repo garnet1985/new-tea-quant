@@ -10,7 +10,7 @@
 
 ## 前置条件
 
-新建策略需要 `userspace/strategies/_template/empty_strategy/`。`Agent.run` 默认 Provider=`ntq`（会员凭证 → Website）。官网根地址只认 `userspace/system/config/membership.json` 的 `base_url`。开发自测可设 `NTQ_AGENT_OWN_KEYS=1`（默认本机 deepseek，仍是 own）。
+新建策略需要 `userspace/system/templates/strategies/empty_strategy/`。`Agent.run` 默认 Provider=`ntq`（会员凭证 → Website）。官网根地址只认 `userspace/system/config/membership.json` 的 `base_url`。开发自测可设 `NTQ_AGENT_OWN_KEYS=1`（默认本机 deepseek，仍是 own）。
 
 文案在 `core/content/`；超时与步数在 `core/code/conf/conf.py`。
 
@@ -54,10 +54,10 @@ print(outcome["reply"], outcome["handoff"], outcome.get("catfood_spent"))
 
 ## 用户扩展（可选）
 
-目录：`userspace/extensions/agent/`。**除 tool 外只写 Markdown。** New Tea Quant 不对用户扩展的正确性与后果负责；与产品红线冲突时以产品为准。
+目录：`userspace/system/agent/`。**除 tool 外只写 Markdown。** New Tea Quant 不对用户扩展的正确性与后果负责；与产品红线冲突时以产品为准。
 
 ```text
-userspace/extensions/agent/
+userspace/system/agent/
 ├── tools/my_tool/tool.py     # 仅新增工具（外接 API 或包装本机 NTQ）
 ├── templates/backtest_price.md   # 覆盖内置呈现；或新 scenario.md + frontmatter match
 └── prompts/

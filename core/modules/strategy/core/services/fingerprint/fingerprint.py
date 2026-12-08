@@ -229,10 +229,16 @@ class FingerprintCalculator:
 
         userspace_mapping_hash = ""
         try:
-            userspace_mapping_file = ProjectContext.path.get_data_contract_mapping_path()
-            if userspace_mapping_file.exists():
-                userspace_mapping_hash = FingerprintCalculator._hash_file(
-                    Path(userspace_mapping_file)
+            from core.modules.data_contract import ContractIssuer
+
+            parts: list[str] = []
+            for root in ContractIssuer.userspace_content_roots():
+                keys_file = Path(root) / "data_keys.py"
+                if keys_file.is_file():
+                    parts.append(FingerprintCalculator._hash_file(keys_file))
+            if parts:
+                userspace_mapping_hash = FingerprintCalculator._to_fingerprint_hash(
+                    {"data_keys": parts}
                 )
         except Exception:
             userspace_mapping_hash = ""

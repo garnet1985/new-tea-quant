@@ -39,6 +39,7 @@ import autocompleteDoc from 'ui/input/autocomplete/doc';
 import switchDoc from 'ui/input/switch/doc';
 import dateDoc from 'ui/input/date/doc';
 import dateRangeDoc from 'ui/input/dateRange/doc';
+import fileDropDoc from 'ui/input/fileDrop/doc';
 import appNavDoc from 'ntq-ui/appNav/doc';
 import appBreadcrumbsDoc from 'ntq-ui/appBreadcrumbs/doc';
 import pageBannerDoc from 'ntq-ui/pageBanner/doc';
@@ -118,6 +119,7 @@ const DOCS = {
     switch: switchDoc,
     date: dateDoc,
     dateRange: dateRangeDoc,
+    fileDrop: fileDropDoc,
   },
   feedback: {
     message: messageDoc,

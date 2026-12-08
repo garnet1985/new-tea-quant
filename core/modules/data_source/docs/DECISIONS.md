@@ -15,7 +15,7 @@
 
 ## 方案与思路
 
-- **配置驱动**：`DATA_SOURCES` 声明各数据源（`userspace/extensions/data_source/mapping.py`）；handler config 经约定路径或 `handlers/` 树内按 key 查找；Provider 扫描 `userspace.extensions.data_source.providers` 下 `BaseProvider` 子类（见 DEC-04）。
+- **配置驱动**：`DATA_SOURCES` 声明各数据源（`userspace/modules/ntq_external/data_source/mapping.py`）；handler config 经约定路径或 `handlers/` 树内按 key 查找；Provider 扫描 `userspace.modules.ntq_external.data_source.providers` 下 `BaseProvider` 子类（见 DEC-04）。
 - **双包**：本机默认 **官网续传**（ntq + `*Hooks`）；中转站 **crawl** 包在 Drupal `ntq_data/crawl_handlers.zip`（见 DEC-08）。同一 `data_source` key、两套运行时语义，靠部署的 mapping 区分。
 - **Schema 与表绑定**：不维护独立 schema 文件——`CONFIG.table` → `DataManager.get_table` → `load_schema()`，Handler 输出与 schema 对齐（见 DEC-01）。
 - **执行与 `is_dry_run`**：`is_dry_run` 为真时跳过写库，仍可抓取与标准化。
@@ -67,9 +67,9 @@
 
 ## DEC-08：决策 8：官网续传与中转站 crawl 分 SSOT
 
-**决策：** Desktop / 用户机默认 userspace 走官网 `ntq` 续传；中转站 Tushare/AKShare crawl handlers 只以 Drupal `ntq_data/crawl_handlers.zip` 为部署包（覆盖 mapping + handlers，不改 providers）。两套不是「部署滞后」关系，勿在开发机无意覆盖。
+**决策：** Desktop / 用户机默认走官网 `ntq` 续传，内容根在 **`ntq_external/data_source/`**（与会员同包，可关）。中转站 Tushare/AKShare crawl 只以 Drupal 模块 `ntq_data/crawl_handlers.zip` 为部署包（覆盖同一棵树的 mapping + handlers，不改 providers）。两套不是「部署滞后」关系，勿在开发机无意覆盖。不设独立 quant 包 `ntq_data`。
 
-**影响：** 改 crawl 逻辑须改 zip（或未来可编辑源树后打 zip）；改续传逻辑只动 Desktop `userspace/extensions/data_source`。
+**影响：** 改 crawl 逻辑须改 zip；改续传逻辑只动 Desktop `userspace/modules/ntq_external/data_source`。
 
 ---
 

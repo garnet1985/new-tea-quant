@@ -12,7 +12,8 @@ from core.modules.tag import Tag
 @pytest.fixture()
 def tags_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "tags"
-    template = root / "_template" / "empty_scenario"
+    root.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "tags" / "empty_scenario"
     template.mkdir(parents=True)
     (template / "settings.py").write_text(
         'settings = {\n'
@@ -32,6 +33,10 @@ def tags_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_tags_root",
         lambda: root,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_tag_scaffold_template",
+        lambda: template,
     )
     return root
 

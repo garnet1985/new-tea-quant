@@ -47,9 +47,11 @@ def resolve_single_entity_spec(kind: str, name: str) -> ExportImport.types.Artif
         return tag_artifact_spec(n, source)
 
     if k == "adapter":
-        source = ProjectContext.path.get_adapters_directory() / n
-        if not source.is_dir():
-            raise FileNotFoundError(f"adapter not found: {source}")
+        from core.modules.post_process.core.adapter_loader import AdapterLoader
+
+        source = AdapterLoader.adapter_directory(n)
+        if source is None or not source.is_dir():
+            raise FileNotFoundError(f"adapter not found: {n}")
         return adapter_artifact_spec(n, source)
 
     resolved = PostProcess.resolve_post_processor_path(n)
@@ -58,8 +60,8 @@ def resolve_single_entity_spec(kind: str, name: str) -> ExportImport.types.Artif
     source_dir = resolved.parent if resolved.is_file() else resolved
     if source_dir.name == "post_processors":
         raise FileNotFoundError(
-            f"post_processor '{n}' 为扁平 yaml，请改为 "
-            f"extensions/post_process/post_processors/{n}/post_processor.json 后再导出"
+            f"post_processor '{n}' 为扁平 yaml，请改为 custom 模块内 "
+            f"post_process/post_processors/{n}/post_processor.json 后再导出"
         )
     return post_processor_artifact_spec(n, source_dir)
 

@@ -3,6 +3,7 @@
 **状态：** 讨论中 — **先澄清，再写代码**。  
 **边界：** [BOUNDARY.md](./BOUNDARY.md)（产品红线仍有效；词汇以本文「已拍板」为准若有冲突）。  
 **待办索引：** [TODO.md](./TODO.md)  
+**Custom 内容布局：** [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)（extensions → custom 模块；strategy/tag 仍是运算资产）  
 **目标：** 0.8.x 机制；本文件不代替各模块 `docs/DECISIONS.md`（拍板后回写标准与模块决策）。
 
 ---
@@ -341,6 +342,8 @@ userspace/
 |------|------|
 | [BOUNDARY.md](./BOUNDARY.md) | 红线有效；package 语义以本文为准 |
 | [TODO.md](./TODO.md) | 未关闭项索引 |
+| [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md) | custom 包内 tables/contracts/adapters 等布局与发现；扁平 extensions 迁移 |
+| [EXTENSION_POINTS.md](./EXTENSION_POINTS.md) | hooks / 扩展点清单 |
 | 各模块 DECISIONS | 落地时再写 |
 
 ---

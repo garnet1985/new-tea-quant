@@ -376,16 +376,21 @@ class DataSourceManager:
         self._all_valid_handlers_cache.clear()
 
     def _discover_mappings(self) -> HandlerMapping:
-        """
-        发现并加载数据源的 mapping 配置。
+        """合并启用 custom 模块的 ``data_source/mapping.py``；先出现的 key 胜出。"""
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
 
-        约定：
-        - 使用 userspace/extensions/data_source/mapping.py（DATA_SOURCES）作为入口。
-        - 返回 HandlerMapping(data_sources=...)
-        """
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        mapping = DataSourceManagerHelper.discover_mappings(mapping_path)
-        return HandlerMapping(data_sources=mapping)
+        merged: Dict[str, Any] = {}
+        for root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            mapping_path = root / "mapping.py"
+            if not mapping_path.is_file():
+                continue
+            part = DataSourceManagerHelper.discover_mappings(mapping_path)
+            if not isinstance(part, dict):
+                continue
+            for key, value in part.items():
+                if key not in merged:
+                    merged[key] = value
+        return HandlerMapping(data_sources=merged)
 
 
     def _ensure_data_manager(self) -> DataManager:
@@ -474,13 +479,19 @@ class DataSourceManager:
         if data_source_key in self._all_valid_configs_cache:
             return self._all_valid_configs_cache[data_source_key]
 
-        # 首先尝试直接路径
-        handler_dir = ProjectContext.path.get_data_source_handler_directory(data_source_key)
-        config_path = handler_dir / "settings.py"
-        
-        config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
-        
-        # 如果直接路径找不到，尝试递归查找
+        # 各内容根 handlers/<key>/settings.py，再递归查找
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
+
+        config_dict: Dict[str, Any] = {}
+        config_path: Optional[Path] = None
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            candidate = ds_root / "handlers" / data_source_key / "settings.py"
+            if candidate.is_file():
+                config_path = candidate
+                config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
+                if config_dict:
+                    break
+
         if not config_dict:
             config_path = self._find_config_recursively(data_source_key)
             if config_path:
@@ -500,9 +511,19 @@ class DataSourceManager:
         return config
     
     def _find_config_recursively(self, data_source_key: str) -> Optional[Path]:
-        """在 handlers 树中按目录名 key 定位 settings.py。"""
-        handlers_dir = ProjectContext.path.get_data_source_handlers_directory()
-        return Discovery.file.find_in_tree(handlers_dir, data_source_key, "settings.py")
+        """在各内容根 handlers 树中按目录名 key 定位 settings.py。"""
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
+
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            handlers_dir = ds_root / "handlers"
+            if not handlers_dir.is_dir():
+                continue
+            found = Discovery.file.find_in_tree(
+                handlers_dir, data_source_key, "settings.py"
+            )
+            if found is not None:
+                return found
+        return None
 
 
     def _discover_handler(
@@ -714,13 +735,14 @@ class DataSourceManager:
     def scaffold_user_handler(
         *,
         key: str,
+        module: str,
         hooks_class_name: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """在 ``userspace/extensions/data_source/handlers`` 从模板新建 handler 骨架。"""
+        """在指定 custom 模块 ``data_source/handlers`` 从模板新建 handler 骨架。"""
         from core.modules.data_source.core.user_handlers import DataSourceHandlerOps
 
         return DataSourceHandlerOps.scaffold(
-            key=key, hooks_class_name=hooks_class_name
+            key=key, module=module, hooks_class_name=hooks_class_name
         )
 
     @staticmethod
@@ -742,16 +764,18 @@ class DataSourceManager:
         *,
         key: str,
         handler: str,
+        module: str,
         is_enabled: bool = True,
         depends_on: Optional[Sequence[str]] = None,
         weight: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """合并写入 ``mapping.py`` 的 ``DATA_SOURCES[key]``（校验权重与依赖）。"""
+        """写入指定 custom 模块 ``data_source/mapping.py`` 的 ``DATA_SOURCES[key]``。"""
         from core.modules.data_source.core.user_handlers import DataSourceHandlerOps
 
         return DataSourceHandlerOps.apply_mapping_entry(
             key=key,
             handler=handler,
+            module=module,
             is_enabled=is_enabled,
             depends_on=depends_on,
             weight=weight,

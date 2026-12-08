@@ -10,7 +10,7 @@
 
 ## 适用场景
 
-- 启动时扫一遍 `userspace/extensions/data_source/` 下有哪些外部数据源
+- 启动时扫一遍 `userspace/modules/ntq_external/data_source/` 下有哪些外部数据源
 - 找所有继承了某个基类的插件实现
 
 ## 模块依赖

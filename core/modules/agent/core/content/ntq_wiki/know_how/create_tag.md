@@ -18,7 +18,7 @@ summary: 新建标签场景：settings.py + tag.py，以及 CLI `t`。
 python cli.py t -n my_tag
 ```
 
-会在 `userspace/extensions/tags/my_tag/` 下生成 `settings.py` 和 `tag.py`。
+会在 `userspace/tags/my_tag/` 下生成 `settings.py` 和 `tag.py`。
 
 ## 两个文件
 
@@ -155,7 +155,7 @@ settings = {
 }
 ```
 
-框架对每个 `tag_definition` 调用一次 `calculate_tag`。经济区本身是标签；当前定义命中时，`value` 写该区的注解（只数、地区），其它定义返回 `None`。完整例子见 `userspace/extensions/tags/demo/stock_area_cluster/`。
+框架对每个 `tag_definition` 调用一次 `calculate_tag`。经济区本身是标签；当前定义命中时，`value` 写该区的注解（只数、地区），其它定义返回 `None`。完整例子见 `userspace/tags/demo/stock_area_cluster/`。
 
 ## 运行标签
 

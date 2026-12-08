@@ -54,6 +54,27 @@ class DisablePreview:
 
 
 @dataclass(frozen=True)
+class ContentRoot:
+    """启用 custom 模块下某一内容 kind 的根目录。
+
+    ``module`` 为 custom 模块名；``source`` 现为 ``custom_module``。
+    """
+
+    kind: str
+    path: Path
+    module: Optional[str]
+    source: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "path": str(self.path),
+            "module": self.module,
+            "source": self.source,
+        }
+
+
+@dataclass(frozen=True)
 class ModuleRecord:
     name: str
     package: str
@@ -117,6 +138,7 @@ class TypedEnabledBackend(Protocol):
 
 
 __all__ = [
+    "ContentRoot",
     "DependencySpec",
     "UnmetDependency",
     "DisablePreview",

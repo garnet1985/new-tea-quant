@@ -11,7 +11,7 @@
 
 ## 功能总览
 
-- 自动发现 `userspace/extensions/tags/` 下的因子场景，列出可以跑哪些
+- 自动发现 `userspace/tags/` 下的因子场景，列出可以跑哪些
 - 跑"打标"：把一只股 / 一个时点的因子值算出来，落进数据库
 - 支持增量续算——从每只股上次算到的日期往后接着跑，不用每次从头算
 - 支持三种计算方式：按股票逐只算（如 PE、换手率）、按整个市场算（如宏观口径）、非时序一次性批量算（如地域归类）
@@ -19,7 +19,7 @@
 
 ## 配置说明
 
-因子场景的用户可配项都在 `userspace/extensions/tags/<你的场景>/settings.py`。下面是最常调的几组字段（全字段说明见 `userspace/extensions/tags/settings_example.py`）：
+因子场景的用户可配项都在 `userspace/tags/<你的场景>/settings.py`。下面是最常调的几组字段（全字段说明见 `userspace/tags/settings_example.py`）：
 
 | 配项 | 在哪配 | 默认值 | 说明 |
 |------|--------|--------|------|

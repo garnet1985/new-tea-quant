@@ -15,7 +15,7 @@
 
 ## 方案与思路
 
-**扩展布局**：模块名 `modules.series_relation`；userspace 路径 `userspace/extensions/series_relation/<key>/`，与 `userspace/extensions/tags/<key>/` 同模式——先 `extensions`，再业务种 `series_relation`，再具体场景 `<key>`。
+**扩展布局**：模块名 `modules.series_relation`；userspace 路径 `userspace/modules/ntq_series_relation/series_relation/<key>/`，与 `userspace/tags/<key>/` 同模式——先 `extensions`，再业务种 `series_relation`，再具体场景 `<key>`。
 
 **选源**：仅 `meta.type == time_series` 的 data_key；`global` 选 field；`per_entity` 选 entity + field。
 
@@ -24,7 +24,7 @@
 路径：
 
 ```text
-userspace/extensions/series_relation/<key>/
+userspace/modules/ntq_series_relation/series_relation/<key>/
   settings.py          # 本配置
   results/             # 跑批产物（实现期可再定是否放这里）
 ```
@@ -91,7 +91,7 @@ MAX_SERIES = 6
 
 ### 产物 schema（一步 run）
 
-目录建议：`userspace/extensions/series_relation/<key>/results/`（或该目录下带 run 子层，实现期定）。
+目录建议：`userspace/modules/ntq_series_relation/series_relation/<key>/results/`（或该目录下带 run 子层，实现期定）。
 
 #### `meta.json`
 

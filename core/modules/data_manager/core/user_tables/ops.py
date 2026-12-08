@@ -13,12 +13,18 @@ from core.infra.db.contracts import (
     SchemaManager,
     validate_table_identity,
 )
+from core.infra.module_manager import CONTENT_KIND_TABLES, ModuleManager
+from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 _PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 _SUBJECT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
+_MODULE_REQUIRED = (
+    "必须指定 module（启用的 custom 模块名）。"
+    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
+)
 
 
 class UserTableOps:
@@ -29,6 +35,7 @@ class UserTableOps:
         cls,
         *,
         key: str,
+        module: str,
         kind: str = "data",
         table_name: Optional[str] = None,
     ) -> Dict[str, Any]:
@@ -42,19 +49,18 @@ class UserTableOps:
                 "error": f"kind 无效：{kind_norm}，允许 {', '.join(sorted(TABLE_KINDS))}",
             }
 
-        dest, relative = cls._folder(parsed)
+        try:
+            dest, relative = cls._folder_for_write(parsed, module=module)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        template = (
-            ProjectContext.path.get_extensions_tables_directory()
-            / "_template"
-            / "empty_table"
-        )
+        template = ProjectContext.path.get_table_scaffold_template()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "表模板不存在: extensions/tables/_template/empty_table",
+                "error": "表模板不存在: system/templates/tables/empty_table",
             }
 
         name = str(table_name or "").strip() or cls.default_table_name(
@@ -92,6 +98,7 @@ class UserTableOps:
         return {
             "ok": True,
             "key": parsed,
+            "module": str(module).strip(),
             "path": relative,
             "table_name": name,
             "kind": kind_norm,
@@ -330,7 +337,7 @@ class UserTableOps:
             "note": (
                 "只读摘要。系统表结构性变更须警告+确认，且不要改 core/tables。"
                 if owner == "sys"
-                else "用户表定义应在 userspace/extensions/tables。"
+                else "用户表定义应在启用的 custom 模块 tables/。"
             ),
         }
 
@@ -413,13 +420,36 @@ class UserTableOps:
         return text
 
     @classmethod
+    def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
+        if not str(module or "").strip():
+            raise ValueError(_MODULE_REQUIRED)
+        try:
+            write = ModuleManager.resolve_content_write_root(
+                CONTENT_KIND_TABLES, module
+            )
+        except ValueError as exc:
+            code = str(exc)
+            messages = {
+                "module_required": _MODULE_REQUIRED,
+                "module_not_found": f"模块不存在: {module}",
+                "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
+                "module_not_active": f"模块未启用或不健康: {module}",
+            }
+            raise ValueError(messages.get(code, code)) from exc
+        dest = (write.path / key).resolve()
+        if not dest.is_relative_to(write.path) or dest == write.path:
+            raise ValueError(f"路径非法: {key}")
+        return dest, relative_userspace_path(dest)
+
+    @classmethod
     def _folder(cls, key: str) -> tuple[Path, str]:
-        root = ProjectContext.path.get_extensions_tables_directory().resolve()
-        dest = (root / key).resolve()
-        if not dest.is_relative_to(root) or dest == root:
-            raise ValueError(f"路径必须在 userspace/extensions/tables 下: {key}")
-        relative = f"extensions/tables/{key}"
-        return dest, relative
+        """解析已存在表目录（仅启用 custom 模块）。"""
+        hit = ModuleManager.resolve_content_dir(
+            CONTENT_KIND_TABLES, key, marker_file="schema.py"
+        )
+        if hit is None:
+            raise ValueError(f"未找到表目录: {key}")
+        return hit.path, relative_userspace_path(hit.path)
 
     @classmethod
     def _rewrite_placeholders(

@@ -17,7 +17,14 @@ from core.modules.agent.core.code.tools.strategy.background_run import (
     start_scan,
     start_simulate,
 )
+from core.modules.agent.core.code.tools.strategy.check_scan_readiness import (
+    check_scan_readiness,
+)
 from core.modules.agent.core.code.tools.strategy.create_strategy import create_strategy
+from core.modules.agent.core.code.tools.strategy.set_enabled import set_strategy_enabled
+from core.modules.agent.core.code.tools.strategy.entity_report import (
+    read_strategy_entity_report,
+)
 from core.modules.agent.core.code.tools.strategy.read_reports import (
     list_strategy_summaries,
     read_attribution_report,
@@ -42,6 +49,7 @@ from core.modules.agent.core.code.tools.tag.read_reports import (
     list_tag_summaries,
     read_tag_report,
 )
+from core.modules.agent.core.code.tools.tag.set_enabled import set_tag_enabled
 from core.modules.agent.core.code.tools.tag.validate_tag import validate_tag
 from core.modules.agent.core.code.tools.tag.write_tag_files import write_tag_files
 from core.modules.agent.core.code.tools.data.create_data_contract import (
@@ -134,8 +142,43 @@ from core.modules.agent.core.code.tools.post_process.enable import (
     set_post_processor_enabled,
 )
 from core.modules.agent.core.code.tools.general.calculator_tool import calculator
+from core.modules.agent.core.code.tools.general.cancel_job_tool import cancel_job
 from core.modules.agent.core.code.tools.general.duckdb_file_locks_tool import (
     duckdb_file_locks,
+)
+from core.modules.agent.core.code.tools.general.module_manager_tools import (
+    list_custom_modules,
+    preview_disable_module,
+    set_module_enabled,
+)
+from core.modules.agent.core.code.tools.general.market_rules_tool import (
+    describe_market,
+    list_markets,
+)
+from core.modules.agent.core.code.tools.strategy.package_tools import (
+    export_strategy_package,
+    import_strategy_package,
+)
+from core.modules.agent.core.code.tools.strategy.report_detail_tools import (
+    list_strategy_entities,
+    read_sim_series,
+)
+from core.modules.agent.core.code.tools.strategy.patch_settings import (
+    patch_strategy_settings,
+)
+from core.modules.agent.core.code.tools.strategy.retention_tools import (
+    delete_strategy_version,
+    prune_strategy_scans,
+)
+from core.modules.agent.core.code.tools.data.preview_stock_filter import (
+    preview_stock_filter,
+)
+from core.modules.agent.core.code.tools.post_process.run_post_process import (
+    run_post_process,
+)
+from core.modules.agent.core.code.tools.general.work_handoff import (
+    complete_work_handoff_tool,
+    handoff_work,
 )
 from core.modules.agent.core.code.tools.general.fs_tools import (
     list_dir,
@@ -188,6 +231,8 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "search_files": search_files,
     "read_file": read_file,
     "calculator": calculator,
+    "handoff_work": handoff_work,
+    "complete_work_handoff": complete_work_handoff_tool,
     "duckdb_file_locks": duckdb_file_locks,
     "preview_data_rows": preview_data_rows,
     "get_spot_quote": get_spot_quote,
@@ -196,6 +241,8 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "create_strategy": create_strategy,
     "write_strategy_files": write_strategy_files,
     "validate_strategy": validate_strategy,
+    "set_strategy_enabled": set_strategy_enabled,
+    "check_scan_readiness": check_scan_readiness,
     "start_enumerate": start_enumerate,
     "start_price_factor": start_price_factor,
     "start_portfolio": start_portfolio,
@@ -208,14 +255,29 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "write_strategy_rolling": write_strategy_rolling,
     "validate_strategy_rolling": validate_strategy_rolling,
     "read_progress": read_progress,
+    "cancel_job": cancel_job,
+    "export_strategy_package": export_strategy_package,
+    "import_strategy_package": import_strategy_package,
+    "list_custom_modules": list_custom_modules,
+    "preview_disable_module": preview_disable_module,
+    "set_module_enabled": set_module_enabled,
     "list_strategy_summaries": list_strategy_summaries,
     "read_execution_report": read_execution_report,
     "read_attribution_report": read_attribution_report,
     "read_scan_report": read_scan_report,
     "read_rolling_report": read_rolling_report,
+    "read_strategy_entity_report": read_strategy_entity_report,
+    "list_strategy_entities": list_strategy_entities,
+    "read_sim_series": read_sim_series,
+    "patch_strategy_settings": patch_strategy_settings,
+    "delete_strategy_version": delete_strategy_version,
+    "prune_strategy_scans": prune_strategy_scans,
+    "list_markets": list_markets,
+    "describe_market": describe_market,
     "create_tag": create_tag,
     "write_tag_files": write_tag_files,
     "validate_tag": validate_tag,
+    "set_tag_enabled": set_tag_enabled,
     "start_tag": start_tag,
     "list_tag_summaries": list_tag_summaries,
     "read_tag_report": read_tag_report,
@@ -226,6 +288,7 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "check_data_freshness": check_data_freshness,
     "list_indicators": list_indicators,
     "list_stock_pool_dimensions": list_stock_pool_dimensions,
+    "preview_stock_filter": preview_stock_filter,
     "start_data_renew": start_data_renew,
     "read_renew_progress": read_renew_progress,
     "create_table": create_table,
@@ -260,6 +323,7 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "set_post_processor_enabled": set_post_processor_enabled,
     "set_post_process_run_enabled": set_post_process_run_enabled,
     "get_post_process_run_enabled": get_post_process_run_enabled,
+    "run_post_process": run_post_process,
 }
 
 

@@ -20,9 +20,17 @@ from core.modules.agent.core.code.reply.finalize import (
     present_outcome,
 )
 from core.modules.agent.core.code.executor.worker import pipeline as worker_role
+from core.modules.agent.core.code.executor.worker.work_lanes import (
+    format_task_kind,
+    is_plan_confirm_utterance,
+    resolve_work_tool_gate,
+)
 from core.modules.agent.core.code.memory.dialogue_memory import note_user_idea_if_guided
 from core.modules.agent.core.code.memory.task_memory import (
     ensure_worker_task,
+    get_task,
+    handoff_active,
+    patch_task,
     sync_after_worker_reply,
 )
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
@@ -150,7 +158,40 @@ def _run_one(
         return reply, False, pack
     if action == "work":
         memory, pack = _pack(session_id, "wide", billing)
-        ensure_worker_task(session_id, goal=text, continues=continues)
+        existing = get_task(session_id)
+        existing_kind = str((existing or {}).get("kind") or "")
+        pending = str((existing or {}).get("pending") or "")
+        in_handoff = handoff_active(existing)
+        lane, work_kind, allow, force_cont = resolve_work_tool_gate(
+            text,
+            continues=continues,
+            existing_task_kind=existing_kind,
+            pending=pending,
+            handoff_resume=in_handoff,
+        )
+        use_continues = continues or force_cont or in_handoff
+        task_kind = format_task_kind(lane, work_kind) if lane else "worker"
+        binding = {}
+        if lane:
+            binding["lane"] = lane
+        if work_kind:
+            binding["work_kind"] = work_kind
+        ensure_worker_task(
+            session_id,
+            goal=text,
+            continues=use_continues,
+            kind=task_kind if not use_continues else existing_kind or task_kind,
+            binding_updates=binding or None,
+        )
+        if force_cont and task_kind and not in_handoff:
+            clear_pend = bool(pending) and is_plan_confirm_utterance(text)
+            patch_task(
+                session_id,
+                kind=task_kind,
+                status="active",
+                pending="" if clear_pend else None,
+                binding_updates=binding or None,
+            )
         outcome = worker_role.run(
             catalog,
             text,
@@ -159,6 +200,9 @@ def _run_one(
             session_id=session_id,
             provider_id=provider_id,
             billing=billing,
+            allowed_tool_names=sorted(allow) if allow is not None else None,
+            work_lane=lane or "",
+            work_kind=work_kind or "",
         )
         reply = present_outcome(
             text, outcome, provider_id=provider_id, billing=billing
@@ -167,7 +211,7 @@ def _run_one(
         _note_act(
             billing,
             action="work",
-            lane="work",
+            lane=f"work.{lane}" if lane else "work",
             tools_seen=outcome.get("tools_seen") if isinstance(outcome, dict) else (),
             handoff=True,
         )
@@ -216,12 +260,35 @@ def _run_explain(
         )
         return reply, False, pack
     memory, wide = _pack(session_id, "wide", billing)
-    ensure_worker_task(session_id, goal=text)
+    existing = get_task(session_id)
+    existing_kind = str((existing or {}).get("kind") or "")
+    pending = str((existing or {}).get("pending") or "")
+    lane, work_kind, allow, _force = resolve_work_tool_gate(
+        text,
+        continues=False,
+        existing_task_kind=existing_kind,
+        pending=pending,
+    )
+    task_kind = format_task_kind(lane, work_kind) if lane else "worker"
+    binding = {}
+    if lane:
+        binding["lane"] = lane
+    if work_kind:
+        binding["work_kind"] = work_kind
+    ensure_worker_task(
+        session_id,
+        goal=text,
+        kind=task_kind,
+        binding_updates=binding or None,
+    )
     outcome = worker_role.run(
         catalog,
         text,
         memory=memory,
         max_steps=steps,
+        allowed_tool_names=sorted(allow) if allow is not None else None,
+        work_lane=lane or "",
+        work_kind=work_kind or "",
         session_id=session_id,
         provider_id=provider_id,
         billing=billing,

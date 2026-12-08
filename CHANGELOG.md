@@ -7,35 +7,36 @@
 新版本更新清单：
 `python devcli.py p -core_vx.x.x`
 
-[] (已自动化)同步 `core/system.json` 中的版本与 `new_features`（自 CHANGELOG 对应版本段落读取）
-[] (已自动化)同步版本徽章
-[] (已自动化)确保所有test都能跑过
-[] (已自动化)检查安装依赖的数据是不是齐全，是不是足够新
-[] (已自动化)npm run build 产生UI资产
-[] (已自动化)检查是不是有py3.11不支持的格式
-[] (已自动化)Ruff lint
-[] (快捷命令)是否需要更新init userspace，`python devcli.py pu`
-[] 检查是不是正确配置了.gitignore
-[] Changelog 里注明改动和可能存在的破坏性改动
-[] 更新模块文档（模块 readme，API，module_info 含 changelog）
-[] 有破坏性更改或者新的模块需要在module_info.yaml里更新core的依赖
-[] 更新项目README文档
+- [] (已自动化)同步 `core/system.json` 中的版本与 `new_features`（自 CHANGELOG 对应版本段落读取）
+- [] (已自动化)同步版本徽章
+- [] (已自动化)确保所有test都能跑过
+- [] (已自动化)检查安装依赖的数据是不是齐全，是不是足够新
+- [] (已自动化)npm run build 产生UI资产
+- [] (已自动化)检查是不是有py3.11不支持的格式
+- [] (已自动化)Ruff lint
+- [] (快捷命令)是否需要更新init userspace，`python devcli.py pu`
+- [] 检查是不是正确配置了.gitignore
+- [] Changelog 里注明改动和可能存在的破坏性改动
+- [] 更新模块文档（模块 readme，API，module_info 含 changelog）
+- [] 有破坏性更改或者新的模块需要在module_info.yaml里更新core的依赖
+- [] 更新项目README文档
+- [] 更新agent能力和文档
+
 
 
 ---
 
 ### v0.6.2 (TBD)
 
-- 加强agent能力，放开agent一些被限制的功能
-- 赋予agent自我总结的能力，缩减上下文从而更加节约
-- 细化agent的做事能力，让门禁能够总结出更多的意图分支
-- 为agent增加了图片识别的能力
-- 让agent可以根据不用语言设置做出不同语言的回答
-- 让agent可以通过免费数据供应商拿到当前实时数据
+- Agent：记忆轨（M0/M1/M-cost）——门卫压缩、投影预算、任务摘要，节约上下文
+- Agent：Navigator 大类队列 + Action 管道全队列执行；正则兜底按用户出现序（同跨度闸门）
+- Agent：work 二次分流（strategy/tag/data_ops/data_ext/config_ops）工具白名单；ideate→计划确认；跨 lane handoff 同轮换闸
+- Agent：五场景交代（数据缺口/自有数据/采样回测/扫描门禁/先 renew）；decision 模式不进 agent
+- Agent：实时报价首版（`get_spot_quote` 等）；报告 present 模板与用途色
 - 补上了命令行激活/禁止一个模块的能力
-- 补上了命令行能够装载会员执行凭证的的能力
-- 聚合设计文档，架构文档和决策文档
-- 重要文档使用中英文对照
+- 补上了命令行能够装载会员执行凭证的能力
+- 聚合设计文档、架构文档和决策文档；重要文档中英文对照
+- （未进本版）识图、按 locale 切换回答语言——见 backlog，靠后/不做
 
 ---
 

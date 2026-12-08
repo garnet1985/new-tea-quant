@@ -1,14 +1,9 @@
 # Navigator 意图方向（加型，非只 ask / task）
 
-**状态：** 方向已确认。**2026-12-07 大类已落地**：`identity` / `redline` / `advice` / `explain` / `work` / `feedback` / `confirm` / `out_of_scope`。`gap` 是本地缺口表，不是模型标签。`continues` 是续接标记。`work` 先不拆。下文 §1–§3 里的 `guide` / `advice=荐股` 是旧名，以模块 `PROVIDER_AND_NAVIGATOR.md` 为准。  
-**模块 SSOT：** [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md)「Navigator（Nav）范围」——**Nav = 进入各 action 执行管道之前**；各 action 自己的执行模版不在 Nav。  
-**相关：** [`STATE_AND_CONTEXT.md`](./STATE_AND_CONTEXT.md) §12 Q2、[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、`classifier.md`、Agent DEC-01  
-**产品动机：** 当前 `guide` 过载；状态机要按意图决定「开不开 Task / 带什么投影」；抱怨 ≠ 知识问 ≠ 动手。
-
-**产品确认（2026-12-06）：**  
-- **ask / task 两分太粗**，本轮就要拆得更细（按 §3 意图族落地一版，不必一次完美）。  
-- **以后再扩展** kind / Task.kind；遵循「有行为差才加 kind」，避免一次性爆炸。  
-- **补充（同日）：** Navigator 宜同时想清 **reply pattern**（回复怎么拼），与 kind（交给谁）正交；见 §7。
+**状态：** 大类与 Action 管道 **已落地**（2026-12-08）。粗 action：`identity` / `redline` / `advice` / `explain` / `work` / `feedback` / `confirm`（暂缓标）/ `out_of_scope`。`gap` = 本地缺口表；`continues` = 续接标记。`work` 不在 Nav 再拆（见 [WORK_LANES.md](./WORK_LANES.md)）。E7：用户序 + 同跨度闸门已接。总表见 [INDEX.md](./INDEX.md)。  
+**模块 SSOT：** [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md)——**Nav = 队列就绪为止**；执行在 `dispatch.run_queue`。  
+**相关：** [`STATE_AND_CONTEXT.md`](./STATE_AND_CONTEXT.md)、[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、`classifier.md`、DEC-01、[`FIXED_ACTIONS.md`](./FIXED_ACTIONS.md)  
+**注意：** §1–§3 里旧名 `guide` /「advice=荐股」以模块文档为准；细 kind / 公共 pattern 引擎以后再扩展（有行为差才加）。
 
 ---
 
@@ -163,7 +158,7 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 | E4 | `out_of_scope` 与实时数据接入后的迁移（方向见 [`REALTIME_DATA.md`](./REALTIME_DATA.md)） |
 | E5 | classifier.md / regex / gold_set 增量计划与优先级（先拆哪几个 guide 子类） |
 | E6 | 本地 kind → `ntq.intent` 对照表 |
-| E7 | ~~queue 固定 rank~~ → **已改为：用户顺序 + 硬依赖拓扑**（实现待接 classifier/pipeline） |
+| E7 | ~~queue 固定 rank~~ → **用户顺序 + 硬依赖**：模型 plan 按 `i`；正则按首次命中位置；同跨度 redline/advice 压 work；整句保本仍只 `redline`（2026-12-08 已接） |
 | E8 | reply pattern 名单、谁组装（Navigator vs pipeline）、与 present 边界 |
 
 ## 9. 修订
@@ -175,3 +170,4 @@ Pipeline 按 `decision.kind` 分支；清单可排队（先讲后问是否做事
 | 2026-12-06 | 草稿：kind 与 reply pattern 正交；先 advice `refuse_guide` |
 | 2026-12-07 | **锁定：** 多问按用户顺序一轮答完；拓扑仅硬依赖；`tone` 涂层非 kind |
 | 2026-12-07 | **问题解析落地**：粗 action（identity / advice / explain / work / feedback / gap / confirm）；未知 action→explain；坏 tone→neutral。不在这一步拆 work |
+| 2026-12-08 | E7：去掉正则 `_PIPELINE_RANK`；命中位置序 + 同跨度闸门；`run_queue` 全队列执行已确认 |

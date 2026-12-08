@@ -24,7 +24,7 @@ summary: 配置驱动的标签：一次计算，多个策略可读。
 
 ## 用户文件
 
-放在 `userspace/extensions/tags/<path>/`。
+放在 `userspace/tags/<path>/`。
 
 `settings.py` 声明身份、数据依赖、计算窗口和标签名；`tag.py` 实现 `calculate_tag`，返回 `{value, start_date?, end_date?}`，或 `None` 跳过写入。
 

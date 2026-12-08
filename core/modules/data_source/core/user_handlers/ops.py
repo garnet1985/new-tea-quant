@@ -8,6 +8,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
+from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
+from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 from core.modules.data_source.core.data_class.error import DataSourceConfigError
@@ -18,16 +20,21 @@ from core.modules.data_source.core.service.manager_helper import DataSourceManag
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 _PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用保留依赖关键字"
+_MODULE_REQUIRED = (
+    "必须指定 module（启用的 custom 模块名）。"
+    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
+)
 
 
 class DataSourceHandlerOps:
-    """handlers/_template/example → userspace handler；拒写 _template。"""
+    """system/templates/data_source/empty_handler → custom 模块 handler。"""
 
     @classmethod
     def scaffold(
         cls,
         *,
         key: str,
+        module: str,
         hooks_class_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         parsed = cls._normalize_key(key)
@@ -42,19 +49,18 @@ class DataSourceHandlerOps:
                 ),
             }
 
-        dest, relative = cls._folder(parsed)
+        try:
+            dest, relative = cls._folder_for_write(parsed, module=module)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        template = (
-            ProjectContext.path.get_data_source_handlers_directory()
-            / "_template"
-            / "example"
-        )
+        template = ProjectContext.path.get_data_source_handler_scaffold_template()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "数据源模板不存在: extensions/data_source/handlers/_template/example",
+                "error": "数据源模板不存在: system/templates/data_source/empty_handler",
             }
 
         class_name = str(hooks_class_name or "").strip() or cls._hooks_class_name(parsed)
@@ -79,9 +85,14 @@ class DataSourceHandlerOps:
 
         mapping_key = cls.mapping_key_for(parsed)
         handler_ref = cls.default_handler_ref(parsed, class_name)
+        try:
+            cls._ensure_mapping_file(dest.parent.parent)
+        except OSError as exc:
+            return {"ok": False, "error": f"无法准备 mapping.py: {exc}"}
         return {
             "ok": True,
             "key": parsed,
+            "module": str(module).strip(),
             "path": relative,
             "mapping_key": mapping_key,
             "handler": handler_ref,
@@ -90,7 +101,7 @@ class DataSourceHandlerOps:
             "note": (
                 f"已生成空 handler 骨架（类名 {class_name}）。"
                 "接着 write_user_handler_files 写 settings/钩子，"
-                f"再 apply_mapping_entry(key={mapping_key!r}, handler={handler_ref!r})，"
+                f"再 apply_mapping_entry(key={mapping_key!r}, handler={handler_ref!r}, module={str(module).strip()!r})，"
                 "最后 validate_user_handler。"
             ),
         }
@@ -169,6 +180,7 @@ class DataSourceHandlerOps:
         *,
         key: str,
         handler: str,
+        module: str,
         is_enabled: bool = True,
         depends_on: Optional[Sequence[str]] = None,
         weight: Optional[int] = None,
@@ -212,9 +224,13 @@ class DataSourceHandlerOps:
             except (TypeError, ValueError):
                 return {"ok": False, "error": "weight 须为整数"}
 
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        if not mapping_path.is_file():
-            return {"ok": False, "error": f"mapping.py 不存在: {mapping_path}"}
+        mod = str(module or "").strip()
+        if not mod:
+            return {"ok": False, "error": _MODULE_REQUIRED}
+        try:
+            mapping_path = cls._mapping_path_for_module(mod)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
 
         current = DataSourceManagerHelper.load_mapping_from_py(mapping_path)
         if not isinstance(current, dict):
@@ -237,6 +253,7 @@ class DataSourceHandlerOps:
         return {
             "ok": True,
             "key": mapping_key,
+            "module": mod or None,
             "handler": handler_ref,
             "is_enabled": bool(is_enabled),
             "depends_on": list(entry.get("depends_on") or []),
@@ -257,8 +274,7 @@ class DataSourceHandlerOps:
             }
 
         errors: List[str] = []
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        data_sources = DataSourceManagerHelper.load_mapping_from_py(mapping_path)
+        data_sources = cls._merged_mappings()
         if not isinstance(data_sources, dict):
             return {"ok": False, "key": mapping_key, "errors": ["无法加载 mapping.py"]}
 
@@ -413,15 +429,58 @@ class DataSourceHandlerOps:
         return text
 
     @classmethod
-    def _folder(cls, key: str) -> tuple[Path, str]:
-        root = ProjectContext.path.get_data_source_handlers_directory().resolve()
-        dest = (root / key).resolve()
-        if not dest.is_relative_to(root) or dest == root:
-            raise ValueError(
-                f"路径必须在 userspace/extensions/data_source/handlers 下: {key}"
+    def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
+        if not str(module or "").strip():
+            raise ValueError(_MODULE_REQUIRED)
+        try:
+            write = ModuleManager.resolve_content_write_root(
+                CONTENT_KIND_DATA_SOURCE, module
             )
-        relative = f"extensions/data_source/handlers/{key}"
-        return dest, relative
+        except ValueError as exc:
+            code = str(exc)
+            messages = {
+                "module_required": _MODULE_REQUIRED,
+                "module_not_found": f"模块不存在: {module}",
+                "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
+                "module_not_active": f"模块未启用或不健康: {module}",
+            }
+            raise ValueError(messages.get(code, code)) from exc
+        handlers_root = (write.path / "handlers").resolve()
+        dest = (handlers_root / key).resolve()
+        if not dest.is_relative_to(handlers_root) or dest == handlers_root:
+            raise ValueError(f"路径非法: {key}")
+        return dest, relative_userspace_path(dest)
+
+    @classmethod
+    def _folder(cls, key: str) -> tuple[Path, str]:
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            handlers_root = ds_root / "handlers"
+            candidate = (handlers_root / key).resolve()
+            if candidate.is_dir() and (
+                (candidate / "handler.py").is_file()
+                or (candidate / "settings.py").is_file()
+            ):
+                return candidate, relative_userspace_path(candidate)
+        raise ValueError(f"未找到 handler 目录: {key}")
+
+    @classmethod
+    def _ensure_mapping_file(cls, data_source_root: Path) -> Path:
+        path = data_source_root / "mapping.py"
+        if path.is_file():
+            return path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            '"""本模块数据源 mapping。"""\n\nDATA_SOURCES = {}\n',
+            encoding="utf-8",
+        )
+        return path
+
+    @classmethod
+    def _mapping_path_for_module(cls, module: str) -> Path:
+        write = ModuleManager.resolve_content_write_root(
+            CONTENT_KIND_DATA_SOURCE, module
+        )
+        return cls._ensure_mapping_file(write.path)
 
     @classmethod
     def _rewrite_placeholders(cls, dest: Path, *, class_name: str) -> None:
@@ -445,31 +504,59 @@ class DataSourceHandlerOps:
         return "".join(p[:1].upper() + p[1:] for p in parts) + "Hooks"
 
     @classmethod
+    def _merged_mappings(cls) -> Dict[str, Any]:
+        merged: Dict[str, Any] = {}
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            mapping_path = ds_root / "mapping.py"
+            if not mapping_path.is_file():
+                continue
+            part = DataSourceManagerHelper.load_mapping_from_py(mapping_path)
+            if not isinstance(part, dict):
+                continue
+            for key, value in part.items():
+                if key not in merged:
+                    merged[key] = value
+        return merged
+
+    @classmethod
+    def _handlers_roots(cls) -> List[Path]:
+        roots: List[Path] = []
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            handlers = ds_root / "handlers"
+            if handlers.is_dir():
+                roots.append(handlers)
+        return roots
+
+    @classmethod
     def _resolve_settings_path(
         cls, mapping_key: str, handler_ref: str
     ) -> Optional[Path]:
-        handlers_root = ProjectContext.path.get_data_source_handlers_directory()
-        direct = handlers_root / mapping_key / "settings.py"
-        if direct.is_file():
-            return direct
-        # handler 简写：a.b.Class → handlers/a/b/settings.py
-        if handler_ref and "." in handler_ref:
-            parts = handler_ref.split(".")
-            module_parts = parts[:-1]
-            if module_parts:
-                nested = handlers_root.joinpath(*module_parts) / "settings.py"
-                if nested.is_file():
-                    return nested
         from core.infra.discovery import Discovery
 
-        return Discovery.file.find_in_tree(handlers_root, mapping_key, "settings.py")
+        for handlers_root in cls._handlers_roots():
+            direct = handlers_root / mapping_key / "settings.py"
+            if direct.is_file():
+                return direct
+            if handler_ref and "." in handler_ref:
+                parts = handler_ref.split(".")
+                module_parts = parts[:-1]
+                if module_parts:
+                    nested = handlers_root.joinpath(*module_parts) / "settings.py"
+                    if nested.is_file():
+                        return nested
+            found = Discovery.file.find_in_tree(
+                handlers_root, mapping_key, "settings.py"
+            )
+            if found is not None:
+                return found
+        return None
 
     @classmethod
     def _relative_handlers_path(cls, handler_dir: Path) -> str:
         root = ProjectContext.path.get_data_source_handlers_directory().resolve()
         try:
             rel = handler_dir.resolve().relative_to(root)
-            return f"extensions/data_source/handlers/{rel.as_posix()}"
+            return f"modules/ntq_external/data_source/handlers/{rel.as_posix()}"
         except ValueError:
             return str(handler_dir)
 

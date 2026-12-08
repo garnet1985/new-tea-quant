@@ -99,7 +99,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.3.0`（series_relation 路径为后续增补）
-- **描述：** `userspace/strategies/`；`userspace/extensions/tags/`；`userspace/extensions/series_relation/`
+- **描述：** `userspace/strategies/`；`userspace/tags/`；`userspace/modules/ntq_series_relation/series_relation/`
 
 另有：`get_series_relation_directory` / `get_series_relation_settings_path` / `get_series_relation_results_directory`。
 

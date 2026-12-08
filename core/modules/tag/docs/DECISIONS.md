@@ -17,7 +17,7 @@
 
 ### Scenario 与目录约定
 
-- 根路径：`ProjectContext.path.get_tags_root()`（通常 `userspace/extensions/tags`）。
+- 根路径：`ProjectContext.path.get_tags_root()`（通常 `userspace/tags`）。
 - 发现条件：子目录同时含 **`settings.py`** + **`tag.py`**（`TagHooks`）。
 - **系统 id（tag_key / scenario 路径）** = 相对 tags 根的 POSIX 路径（如 `demo/market_cap_tier`）。
 - `meta.key`：短名索引；CLI / `find` 可用路径或 key。DB scenario.name 用**路径**。
@@ -60,7 +60,7 @@ global：哨兵实体（如 `__global__`）。
 
 ### 标签与取值
 
-`tag_definitions` 里的每一条是一个特性，`display_name` 是界面上的名字。`calculate_tag` 返回的 `value` 是该特性当时的注解，落在 `sys_data_tag_value.json_value`。互斥特性做成多条定义，只给当前命中的定义写值。用户空间说明见 `userspace/extensions/tags/README.md`。
+`tag_definitions` 里的每一条是一个特性，`display_name` 是界面上的名字。`calculate_tag` 返回的 `value` 是该特性当时的注解，落在 `sys_data_tag_value.json_value`。互斥特性做成多条定义，只给当前命中的定义写值。用户空间说明见 `userspace/tags/README.md`。
 
 ### 钩子面
 
@@ -83,7 +83,7 @@ global / non_time_series **不调** `to_entity_list`。
 - 数据声明在 `settings.data`（`base` / `required` / `min_required_records`），与 strategy 的 `data_key` 对齐。
 - 计算路径内通过 `TagContext` / 注入数据按 as_of 可见；业务钩子不应偷看未来。
 
-配置字段 SOT：`userspace/extensions/tags/settings_example.py`。
+配置字段 SOT：`userspace/tags/settings_example.py`。
 
 ---
 

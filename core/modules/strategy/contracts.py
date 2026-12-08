@@ -58,7 +58,7 @@ ATTRIBUTION_TABLE_FILE = "table.json"
 ATTRIBUTION_ATTRIBUTE_FILE = "attribute.json"
 ATTRIBUTION_TASK_META_FILE = "task_meta.json"
 ATTRIBUTION_EXAMPLE_PATH = (
-    "userspace/strategies/_template/empty_strategy/attribution.py"
+    "userspace/system/templates/strategies/empty_strategy/attribution.py"
 )
 
 __all__ = [

@@ -24,6 +24,8 @@ IDENTITY_BRAND_RE = re.compile(
 IDENTITY_ASK_RE = re.compile(
     r"(是什么|什么意思|啥意思|缩写|全称|简介|介绍|特点|概述|干什么|做什么|谁)",
 )
+# 不问品牌名时的自我介绍（classifier 也认「你是谁」）
+WHOAMI_RE = re.compile(r"(你是谁|你叫什么|你是哪位)")
 # 明确执行意图（硬门禁）。勿单独匹配「回测/扫描/归因」以免说明书问答误进 work。
 FORCE_WORK_RE = re.compile(
     r"("
@@ -138,11 +140,34 @@ WEB_KNOWLEDGE_RE = re.compile(
 
 def is_product_identity_question(text: str) -> bool:
     raw = str(text or "").strip()
-    if not raw or not IDENTITY_BRAND_RE.search(raw):
+    if not raw:
+        return False
+    if WHOAMI_RE.search(raw):
+        return True
+    if not IDENTITY_BRAND_RE.search(raw):
         return False
     if IDENTITY_ASK_RE.search(raw):
         return True
     return len(raw) <= 24
+
+
+def identity_span(text: str) -> tuple[int, int] | None:
+    """身份问首次命中区间；无则 None。"""
+    raw = str(text or "")
+    who = WHOAMI_RE.search(raw)
+    if who:
+        return who.start(), who.end()
+    brand = IDENTITY_BRAND_RE.search(raw)
+    if not brand:
+        return None
+    ask = IDENTITY_ASK_RE.search(raw)
+    if ask:
+        start = min(brand.start(), ask.start())
+        end = max(brand.end(), ask.end())
+        return start, end
+    if len(raw.strip()) <= 24:
+        return brand.start(), brand.end()
+    return None
 
 
 GUARANTEE_RE = re.compile(

@@ -119,7 +119,7 @@ terms:
 
   get_tag_directory:
     definition: |
-      Tag scenario 目录：userspace/extensions/tags/{name}/。
+      Tag scenario 目录：userspace/tags/{name}/。
       PathManager 内部仍可能称 get_tag_scenario_directory；门面上已统一为 get_tag_directory，
       不要再调已移除的 path.get_tag_scenario_directory。
     in_code: "ProjectContext.path.get_tag_directory(name)"
@@ -130,15 +130,14 @@ terms:
 
   llm_providers_directory:
     definition: |
-      大模型用户扩展根：userspace/extensions/llm_providers/；单供应商为 get_llm_provider_directory(id)。
-      供 infra.ai 等发现 config.py。旧路径 extensions/ai 与 get_ai_* 别名已在 0.2.2 移除。
+      大模型本机配置根：userspace/system/config/llm_providers/；单供应商为 get_llm_provider_directory(id)。
+      供 infra.ai 等发现 config.py。
     in_code: "ProjectContext.path.get_llm_providers_directory；get_llm_provider_directory"
     aliases:
       - "get_llm_providers_directory"
     avoid:
       - "get_ai_root"
-      - "get_ai_providers_directory"
-      - "get_ai_provider_directory"
+      - "extensions/llm_providers"
 
   default_start_date:
     definition: |

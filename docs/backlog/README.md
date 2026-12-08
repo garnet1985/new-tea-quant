@@ -9,6 +9,6 @@
 | [agent_0_6_2/](./agent_0_6_2/INDEX.md) | 0.6.2 Agent：优先级索引（UX 全做 ≈ P1+P2；细节见同目录） |
 | [auto_upgrade/](./auto_upgrade/TODO.md) | 自动升级主线已完成（余推迟项）；设计见 updater `docs/notes/auto_upgrade_design.md` |
 | [catfood_turn_billing/](./catfood_turn_billing/TODO.md) | 猫粮按轮结算（对用户一条总账；失败免费；月赠维持自然月） |
-| [user_extensibility/](./user_extensibility/DESIGN.md) | 模块可扩展性：边界 + 设计备忘 + 开放问题（先澄清再实施；向 0.8.0） |
+| [user_extensibility/](./user_extensibility/DESIGN.md) | 模块可扩展性；[CUSTOM_MODULE_CONTENT](./user_extensibility/CUSTOM_MODULE_CONTENT.md)（extensions → custom 模块） |
 | [circulating_data_contract/](./circulating_data_contract/TODO.md) | 流通契约专题（主线已完成，余备忘） |
 | [general_market_support/](./general_market_support/TODO.md) | 原 market_profile → market_rules 归档 + 调研底稿 |

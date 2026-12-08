@@ -13,8 +13,9 @@ from core.modules.agent.core.code.tools.tag.write_tag_files import write_tag_fil
 
 @pytest.fixture()
 def tag_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    root = tmp_path / "tags"
-    template = root / "_template" / "empty_scenario"
+    userspace_tags = tmp_path / "tags"
+    userspace_tags.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "tags" / "empty_scenario"
     template.mkdir(parents=True)
     (template / "settings.py").write_text(
         'settings = {\n'
@@ -35,12 +36,6 @@ def tag_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         encoding="utf-8",
     )
 
-    userspace_tags = tmp_path / "extensions" / "tags"
-    userspace_tags.mkdir(parents=True)
-    adapters = tmp_path / "extensions" / "post_process" / "adapters"
-    posts = tmp_path / "extensions" / "post_process" / "post_processors"
-    adapters.mkdir(parents=True)
-    posts.mkdir(parents=True)
     strategies = tmp_path / "strategies"
     strategies.mkdir(parents=True)
 
@@ -57,19 +52,9 @@ def tag_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         lambda: strategies,
     )
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_adapters_directory",
-        lambda: adapters,
+        "core.infra.project_context.ProjectContext.path.get_tag_scaffold_template",
+        lambda: template,
     )
-    monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_post_processors_directory",
-        lambda: posts,
-    )
-    template2 = userspace_tags / "_template" / "empty_scenario"
-    template2.mkdir(parents=True)
-    for name in ("settings.py", "tag.py"):
-        (template2 / name).write_text(
-            (template / name).read_text(encoding="utf-8"), encoding="utf-8"
-        )
     return userspace_tags
 
 

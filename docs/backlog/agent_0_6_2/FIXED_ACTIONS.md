@@ -1,6 +1,6 @@
 # 固定文案 action：identity / feedback / confirm
 
-**状态（2026-12-07）**
+**状态（2026-12-08）** · 总表 [INDEX.md](./INDEX.md)
 
 | action | 状态 | 说明 |
 |--------|------|------|

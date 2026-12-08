@@ -99,7 +99,7 @@
 1. M0 … ✅
 2. M1 … ✅
 3. M-cost Mc.1–Mc.5 … ✅
-记忆轨收口 → Intent / P2续 / P5 / P6 另线
+记忆轨收口 → 总表见 [INDEX.md](./INDEX.md)（work / Action 管道已收；换轨 P2/P5/P6 等）
 ```
 
 ---

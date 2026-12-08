@@ -37,5 +37,5 @@ def _short_create_error(message: str, relative: str) -> str:
     if text.startswith("目标已存在"):
         return f"目标已存在: {relative}"
     if "模板目录不存在" in text or "策略模板不存在" in text:
-        return "策略模板不存在: strategies/_template/empty_strategy"
+        return "策略模板不存在: system/templates/strategies/empty_strategy"
     return text

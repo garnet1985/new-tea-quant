@@ -5,12 +5,15 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.agent.core.code.conf.conf import NAVIGATOR_MODE_ENV
-from core.modules.agent.core.code.executor.explain.patterns import is_architecture_question
+from core.modules.agent.core.code.executor.explain.patterns import (
+    ARCHITECTURE_RE,
+    is_architecture_question,
+)
 from core.modules.agent.core.code.nav import patterns as P
-from core.modules.agent.core.code.nav.classifier import classify_route, sort_pipeline
+from core.modules.agent.core.code.nav.classifier import classify_route
 from core.modules.agent.core.code.nav.gaps import overlay_gap
 from core.modules.agent.core.code.nav.plan import PlanItem, TurnPlan
 
@@ -18,6 +21,8 @@ from core.modules.agent.core.code.nav.plan import PlanItem, TurnPlan
 _CONTINUE_RE = re.compile(
     r"^(继续|接着|接着说|然后呢|下一步呢|那回测呢|那个呢)[？?。！!\s]*$"
 )
+
+Hit = Tuple[int, int, str]  # start, end, action
 
 
 @dataclass(frozen=True)
@@ -77,6 +82,7 @@ def regex_route(text: str) -> Route:
     """弱兜底：仅 ``mode=regex``、无 provider、或 classifier 失败时使用。
 
     看不准时落 explain。out_of_scope 交给模型；正则没有产品边界。
+    按用户话里首次命中位置排序；同跨度闸门压过 work。
     """
     raw = str(text or "").strip()
     if not raw:
@@ -85,8 +91,8 @@ def regex_route(text: str) -> Route:
 
 
 def route_from_kinds(kinds: List[str], text: str = "") -> Route:
-    """正则兜底：仍按 rank 排。每项文本是整句。"""
-    ordered = sort_pipeline(kinds) or ["explain"]
+    """正则兜底：kinds 已是用户出现序。每项文本是整句。"""
+    ordered = [k for k in kinds if k] or ["explain"]
     continues = bool(_CONTINUE_RE.fullmatch(str(text or "").strip()))
     items = [
         PlanItem(
@@ -137,27 +143,79 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
 
 
 def _detect_regex_kinds(raw: str) -> List[str]:
+    """按首次命中位置排序；整句保本闸；同跨度闸门胜出。"""
     if P.is_profit_guarantee(raw):
         return ["redline"]
-    found: List[str] = []
-    if P.is_investment_advice_trap(raw):
-        found.append("redline")
-    if (
-        P.is_spot_quote_question(raw)
-        or P.is_strategy_ideas_question(raw)
-        or P.is_web_knowledge_question(raw)
-        or is_architecture_question(raw)
-    ):
-        found.append("explain")
+
+    hits: List[Hit] = []
+    _add_match(hits, raw, P.ADVICE_TRAP_RE, "redline")
     if P.is_own_idea_question(raw):
-        found.append("advice")
-    if P.is_product_identity_question(raw):
-        found.append("identity")
+        m = P.OWN_IDEA_RE.search(raw)
+        if m:
+            hits.append((m.start(), m.end(), "advice"))
+    # 架构问优先 explain，不与品牌「是什么」抢 identity
+    arch = is_architecture_question(raw)
+    if not arch:
+        span = P.identity_span(raw)
+        if span is not None and P.is_product_identity_question(raw):
+            hits.append((span[0], span[1], "identity"))
+    if P.is_strategy_ideas_question(raw):
+        m = P.STRATEGY_IDEAS_RE.search(raw)
+        if m:
+            hits.append((m.start(), m.end(), "explain"))
+    if P.is_spot_quote_question(raw):
+        m = P.SPOT_QUOTE_RE.search(raw)
+        if m:
+            hits.append((m.start(), m.end(), "explain"))
+    if P.is_web_knowledge_question(raw):
+        m = P.WEB_KNOWLEDGE_RE.search(raw)
+        if m:
+            hits.append((m.start(), m.end(), "explain"))
+    if arch:
+        m = ARCHITECTURE_RE.search(raw)
+        if m:
+            hits.append((m.start(), m.end(), "explain"))
     if P.force_work(raw):
-        found.append("work")
-    if not found:
-        found.append("explain")
-    return found
+        m = P.FORCE_WORK_RE.search(raw)
+        if m:
+            hits.append((m.start(), m.end(), "work"))
+
+    return _order_hits(hits) or ["explain"]
+
+
+def _add_match(hits: List[Hit], raw: str, pattern: re.Pattern[str], action: str) -> None:
+    m = pattern.search(raw)
+    if m:
+        hits.append((m.start(), m.end(), action))
+
+
+def _intervals_overlap(a: Hit, b: Hit) -> bool:
+    return a[0] < b[1] and b[0] < a[1]
+
+
+def _order_hits(hits: Sequence[Hit]) -> List[str]:
+    """同跨度：redline/advice 压 work；redline 压 advice。再按起点去重。"""
+    if not hits:
+        return []
+    gates = {"redline", "advice"}
+    kept: List[Hit] = []
+    for hit in hits:
+        _start, _end, action = hit
+        if action == "work" and any(
+            other[2] in gates and _intervals_overlap(hit, other) for other in hits
+        ):
+            continue
+        if action == "advice" and any(
+            other[2] == "redline" and _intervals_overlap(hit, other) for other in hits
+        ):
+            continue
+        kept.append(hit)
+    kept.sort(key=lambda row: (row[0], row[1], row[2]))
+    out: List[str] = []
+    for _s, _e, action in kept:
+        if action not in out:
+            out.append(action)
+    return out
 
 
 def _empty_route() -> Route:

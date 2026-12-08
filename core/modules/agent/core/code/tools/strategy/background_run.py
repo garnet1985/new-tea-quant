@@ -23,7 +23,17 @@ logger = logging.getLogger(__name__)
 
 _LOCK = threading.Lock()
 _ACTIVE: Dict[str, str] = {}
-Runner = Callable[[str, Any], Dict[str, Any]]
+Runner = Callable[[str, Any, bool], Dict[str, Any]]
+
+
+def _ignore_cache_flag(arguments: Dict[str, Any]) -> bool:
+    raw = (arguments or {}).get("ignore_cache", False)
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, (int, float)):
+        return bool(raw)
+    text = str(raw or "").strip().lower()
+    return text in {"1", "true", "yes", "y", "on"}
 
 
 def start_enumerate(arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -127,9 +137,20 @@ def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
     gated = _gate(arguments, "扫描")
     if isinstance(gated, dict):
         return gated
-    block = Strategy.scan_block_reason(demo=False)
+    block = str(Strategy.scan_block_reason(demo=False) or "").strip()
     if block:
-        return {"ok": False, "key": gated, "error": block}
+        return {
+            "ok": False,
+            "key": gated,
+            "error": block,
+            "can_scan_data": False,
+            "next_action": "renew_then_scan",
+            "note": (
+                "扫描数据门禁未过。请用白话向用户解释上述原因，"
+                "询问是否先更新数据；同意后再 start_data_renew，"
+                "完成后再重新 start_scan。不要擅自全量 renew。"
+            ),
+        }
 
     task_id = f"scan-{uuid.uuid4().hex[:12]}"
     if not _claim(gated, task_id):
@@ -159,9 +180,17 @@ def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _gate(arguments: Dict[str, Any], label: str) -> str | Dict[str, Any]:
-    parsed = parse_strategy_key(arguments, only={"key"})
+    # start_* 可带 ignore_cache；闸门只认 key
+    key_args = {"key": (arguments or {}).get("key")}
+    parsed = parse_strategy_key(key_args, only={"key"})
     if isinstance(parsed, dict):
         return parsed
+    extra = set(arguments or ()) - {"key", "ignore_cache"}
+    if extra:
+        return {
+            "ok": False,
+            "error": f"不支持的参数: {', '.join(sorted(extra))}",
+        }
     located = strategy_folder(parsed)
     if isinstance(located, dict):
         return located
@@ -237,6 +266,7 @@ def _start(
     if isinstance(gated, dict):
         return gated
     parsed = gated
+    ignore_cache = _ignore_cache_flag(arguments)
 
     task_id = f"{prefix}-{uuid.uuid4().hex[:12]}"
     if not _claim(parsed, task_id):
@@ -249,7 +279,14 @@ def _start(
             pipeline_name=pipeline_name,
             pipeline_description=Strategy.pipeline_progress_description(pipeline_name),
         )
-        write_task({"task_id": task_id, "key": parsed, "kind": prefix})
+        write_task(
+            {
+                "task_id": task_id,
+                "key": parsed,
+                "kind": prefix,
+                "ignore_cache": ignore_cache,
+            }
+        )
     except Exception as exc:
         _release(parsed, task_id)
         logger.exception("seed %s failed key=%s", prefix, parsed)
@@ -257,17 +294,21 @@ def _start(
 
     thread = threading.Thread(
         target=_worker,
-        args=(parsed, task_id, lease_kind, label, runner),
+        args=(parsed, task_id, lease_kind, label, runner, ignore_cache),
         daemon=True,
         name=f"ntq-{prefix}-{task_id[-6:]}",
     )
     thread.start()
+    note = f"{label}已启动。不要等待结束，也不要在进度完成前编写结果数字"
+    if ignore_cache:
+        note += "（已忽略缓存强制重跑）"
     return {
         "ok": True,
         "key": parsed,
         "task_id": task_id,
         "status": "running",
-        "note": f"{label}已启动。不要等待结束，也不要在进度完成前编写结果数字",
+        "ignore_cache": ignore_cache,
+        "note": note,
     }
 
 
@@ -291,6 +332,7 @@ def _worker(
     lease_kind: str,
     label: str,
     runner: Runner,
+    ignore_cache: bool,
 ) -> None:
     lease = JobPipeline.running_lease(
         kind=lease_kind,
@@ -314,7 +356,7 @@ def _worker(
                 prog.fail("用户取消")
                 return
             _duckdb_prepare()
-            summary = runner(key, prog)
+            summary = runner(key, prog, ignore_cache)
             if summary.get("success") is False:
                 prog.fail(str(summary.get("error") or f"{label}未成功"))
             else:
@@ -347,22 +389,28 @@ def _use_pipeline(prog: Any, pipeline_name: str) -> None:
     prog._save()
 
 
-def _run_enumerate(key: str, prog: Any) -> Dict[str, Any]:
+def _run_enumerate(key: str, prog: Any, ignore_cache: bool) -> Dict[str, Any]:
     _ = prog
-    return _layer_summary(key, Strategy.enumerate(key), "enum")
+    return _layer_summary(
+        key, Strategy.enumerate(key, ignore_cache=ignore_cache), "enum"
+    )
 
 
-def _run_price(key: str, prog: Any) -> Dict[str, Any]:
+def _run_price(key: str, prog: Any, ignore_cache: bool) -> Dict[str, Any]:
     _ = prog
-    return _layer_summary(key, Strategy.price_factor(key), "price")
+    return _layer_summary(
+        key, Strategy.price_factor(key, ignore_cache=ignore_cache), "price"
+    )
 
 
-def _run_portfolio(key: str, prog: Any) -> Dict[str, Any]:
+def _run_portfolio(key: str, prog: Any, ignore_cache: bool) -> Dict[str, Any]:
     _ = prog
-    return _layer_summary(key, Strategy.portfolio(key), "portfolio")
+    return _layer_summary(
+        key, Strategy.portfolio(key, ignore_cache=ignore_cache), "portfolio"
+    )
 
 
-def _run_simulate(key: str, prog: Any) -> Dict[str, Any]:
+def _run_simulate(key: str, prog: Any, ignore_cache: bool) -> Dict[str, Any]:
     layers: Dict[str, Any] = {}
     for pipeline_name, step, fn in (
         ("enum", "enum", Strategy.enumerate),
@@ -370,7 +418,7 @@ def _run_simulate(key: str, prog: Any) -> Dict[str, Any]:
         ("portfolio", "portfolio", Strategy.portfolio),
     ):
         _use_pipeline(prog, pipeline_name)
-        summary = _layer_summary(key, fn(key), step)
+        summary = _layer_summary(key, fn(key, ignore_cache=ignore_cache), step)
         layers[step] = summary
         if summary.get("success") is False:
             return {
@@ -382,24 +430,36 @@ def _run_simulate(key: str, prog: Any) -> Dict[str, Any]:
     return {"key": key, "layers": layers}
 
 
-def _run_attribute_enumerate(key: str, prog: Any) -> Dict[str, Any]:
+def _run_attribute_enumerate(
+    key: str, prog: Any, ignore_cache: bool
+) -> Dict[str, Any]:
     _ = prog
-    return _campaign_summary(key, Strategy.attribute_enumerate(key), "enum")
+    return _campaign_summary(
+        key, Strategy.attribute_enumerate(key, ignore_cache=ignore_cache), "enum"
+    )
 
 
-def _run_attribute_price(key: str, prog: Any) -> Dict[str, Any]:
+def _run_attribute_price(key: str, prog: Any, ignore_cache: bool) -> Dict[str, Any]:
     _ = prog
-    return _campaign_summary(key, Strategy.attribute_price(key), "price")
+    return _campaign_summary(
+        key, Strategy.attribute_price(key, ignore_cache=ignore_cache), "price"
+    )
 
 
-def _run_attribute_portfolio(key: str, prog: Any) -> Dict[str, Any]:
+def _run_attribute_portfolio(
+    key: str, prog: Any, ignore_cache: bool
+) -> Dict[str, Any]:
     _ = prog
-    return _campaign_summary(key, Strategy.attribute_portfolio(key), "portfolio")
+    return _campaign_summary(
+        key, Strategy.attribute_portfolio(key, ignore_cache=ignore_cache), "portfolio"
+    )
 
 
-def _run_rolling(key: str, prog: Any) -> Dict[str, Any]:
+def _run_rolling(key: str, prog: Any, ignore_cache: bool) -> Dict[str, Any]:
     _ = prog
-    return _campaign_summary(key, Strategy.rolling(key), "rolling")
+    return _campaign_summary(
+        key, Strategy.rolling(key, ignore_cache=ignore_cache), "rolling"
+    )
 
 
 def _layer_summary(key: str, result: Any, step: str) -> Dict[str, Any]:

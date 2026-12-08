@@ -41,6 +41,10 @@ from core.modules.agent.core.code.memory.session_store import (
     set_pending,
     update_state_from_tool,
 )
+from core.modules.agent.core.code.executor.worker.work_lanes import (
+    ideate_plan_nudge,
+    resolve_allowlist,
+)
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 
 _REPORT_TOOLS = frozenset(
@@ -64,15 +68,39 @@ def run(
     session_id: str,
     provider_id: str,
     billing: Optional[Dict[str, Any]] = None,
+    allowed_tool_names: Optional[Sequence[str]] = None,
+    work_lane: str = "",
+    work_kind: str = "",
 ) -> Dict[str, Any]:
-    """返回 ``{reply, tools_seen}``，供 pipeline 的 present 阶段解析 scenario。"""
+    """返回 ``{reply, tools_seen}``，供 pipeline 的 present 阶段解析 scenario。
+
+    ``allowed_tool_names`` 非空时只暴露并执行白名单内工具（work lane 闸）。
+    ``work_kind=ideate`` 时强制先出计划确认单。
+    """
     clear_fs_read_cache()
+    allow: Optional[set[str]] = None
+    if allowed_tool_names is not None:
+        allow = {str(n).strip() for n in allowed_tool_names if str(n).strip()}
     messages: List[Dict[str, str]] = [
-        {"role": "system", "content": worker_system_prompt(catalog)},
+        {
+            "role": "system",
+            "content": worker_system_prompt(catalog, allowed_tool_names=allow),
+        },
         *memory,
         {"role": "user", "content": text},
     ]
-    names = {spec.name for spec in catalog.list_tools() if spec.implemented}
+    ideate = str(work_kind or "").strip() == "ideate"
+    ideate_nudged = False
+    if ideate:
+        messages.append(
+            {"role": "user", "content": ideate_plan_nudge(work_lane)}
+        )
+        ideate_nudged = True
+    names = {
+        spec.name
+        for spec in catalog.list_tools()
+        if spec.implemented and (allow is None or spec.name in allow)
+    }
     extra = (
         dict(WORKER_OWN_EXTRA_BODY)
         if provider_id == WORKER_OWN_EXTRA_PROVIDER_ID
@@ -126,11 +154,17 @@ def run(
                     }
                 )
                 continue
+            plan_ok = bool(
+                reply
+                and (
+                    is_test_plan_confirm(reply)
+                    or is_portfolio_plan_confirm(reply)
+                    or is_tag_plan_confirm(reply)
+                )
+            )
             if reply and (
-                is_test_plan_confirm(reply)
-                or is_portfolio_plan_confirm(reply)
-                or is_tag_plan_confirm(reply)
-                or is_next_step_offer(reply, tools_seen)
+                plan_ok
+                or (not ideate and is_next_step_offer(reply, tools_seen))
             ):
                 if is_test_plan_confirm(reply):
                     set_pending(PENDING_PLAN_CONFIRM, session_id)
@@ -139,6 +173,29 @@ def run(
                 elif is_tag_plan_confirm(reply):
                     set_pending(PENDING_TAG_PLAN_CONFIRM, session_id)
                 return {"reply": reply, "tools_seen": tools_seen}
+            if ideate and reply and not plan_ok:
+                no_progress += 1
+                if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                    return {
+                        "reply": _no_progress_stop_reply(),
+                        "tools_seen": tools_seen,
+                    }
+                messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            ideate_plan_nudge(work_lane)
+                            if not ideate_nudged
+                            else (
+                                "请改成完整计划确认单格式（含 ## 标题与「确认执行请说执行」），"
+                                "不要空聊；确认前不要调用写盘工具。"
+                            )
+                        ),
+                    }
+                )
+                ideate_nudged = True
+                continue
             if reply and (
                 asks_user_permission(reply) or is_deferred_plan_reply(reply)
             ):
@@ -167,6 +224,24 @@ def run(
             )
             continue
         tool_name = str(tool)
+        if allow is not None and tool_name not in allow:
+            no_progress += 1
+            if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                return {
+                    "reply": _no_progress_stop_reply(),
+                    "tools_seen": tools_seen,
+                }
+            messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        f"工具 {tool_name} 不在当前作业白名单。"
+                        "请只用系统提示里列出的工具；若要换作业类型，先说明目标。"
+                    ),
+                }
+            )
+            continue
         arguments = chosen.get("arguments") or {}
         if not isinstance(arguments, dict):
             arguments = {}
@@ -245,7 +320,55 @@ def run(
         )
         messages.append({"role": "assistant", "content": raw.strip()})
         messages.append({"role": "user", "content": tool_body})
+        if result.get("ok") and result.get("work_gate_switched"):
+            allow, names, work_lane, work_kind, ideate = _refresh_work_gate(
+                catalog,
+                messages,
+                work_lane=str(result.get("work_lane") or work_lane or ""),
+                work_kind=str(result.get("work_kind") or work_kind or ""),
+            )
+            no_progress = 0
     raise AgentError("这一轮调用次数已到上限，已停止")
+
+
+def _refresh_work_gate(
+    catalog: ToolCatalog,
+    messages: List[Dict[str, str]],
+    *,
+    work_lane: str,
+    work_kind: str,
+) -> tuple[Optional[set[str]], set[str], str, str, bool]:
+    """handoff 后同轮切换白名单，并改写 system 工具表。"""
+    lane = str(work_lane or "").strip()
+    kind = str(work_kind or "").strip()
+    allow_set = set(resolve_allowlist(lane, kind)) if lane else None
+    names = {
+        spec.name
+        for spec in catalog.list_tools()
+        if spec.implemented and (allow_set is None or spec.name in allow_set)
+    }
+    new_system = worker_system_prompt(
+        catalog, allowed_tool_names=allow_set
+    )
+    replaced = False
+    for i, row in enumerate(messages):
+        if row.get("role") == "system":
+            messages[i] = {"role": "system", "content": new_system}
+            replaced = True
+            break
+    if not replaced:
+        messages.insert(0, {"role": "system", "content": new_system})
+    label = f"{lane}.{kind}" if kind else lane or "worker"
+    messages.append(
+        {
+            "role": "user",
+            "content": (
+                f"作业白名单已切换为 {label}。"
+                "请立刻用系统提示里的新工具列表继续，不要空等用户再说「继续」。"
+            ),
+        }
+    )
+    return allow_set, names, lane, kind, kind == "ideate"
 
 
 def _zero_opportunity_heal_nudge() -> str:

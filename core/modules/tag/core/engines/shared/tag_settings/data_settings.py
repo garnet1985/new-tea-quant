@@ -32,12 +32,7 @@ class DataSettings(SettingsBase):
     @classmethod
     def contract_issuer(cls) -> ContractIssuer:
         if cls._issuer is None:
-            from core.infra.project_context import ProjectContext
-
-            cls._issuer = ContractIssuer()
-            cls._issuer.discover(
-                user_space_path=ProjectContext.path.get_data_contract_root()
-            )
+            cls._issuer = ContractIssuer.discover_merged()
         return cls._issuer
 
     @property

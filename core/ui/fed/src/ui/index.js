@@ -61,6 +61,12 @@ export { default as Autocomplete } from './input/autocomplete';
 export { default as Switch } from './input/switch';
 export { default as Date } from './input/date';
 export { default as DateRange } from './input/dateRange';
+export {
+  default as FileDrop,
+  normalizeAccept,
+  fileMatchesAccept,
+  validateFiles,
+} from './input/fileDrop';
 
 // feedback
 export { default as Message } from './message/message';

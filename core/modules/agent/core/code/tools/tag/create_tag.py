@@ -34,5 +34,5 @@ def _short_create_error(message: str, relative: str) -> str:
     if text.startswith("目标已存在"):
         return f"目标已存在: {relative}"
     if "模板目录不存在" in text or "标签模板不存在" in text:
-        return "标签模板不存在: extensions/tags/_template/empty_scenario"
+        return "标签模板不存在: system/templates/tags/empty_scenario"
     return text

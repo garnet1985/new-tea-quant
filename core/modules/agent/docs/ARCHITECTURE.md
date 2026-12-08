@@ -1,6 +1,6 @@
 # Agent — 架构
 
-**模块：** `modules.agent` · **版本：** `0.6.1`
+**模块：** `modules.agent` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -103,9 +103,9 @@ worker 目录名暂保留；**explain 已取代旧 guider**（无别名）。**�
 5. **`pipeline` 已按队列分发**。explain / work 仍调用 explain / worker。work 不再拆
 6. **present 已收成 `reply/` 服务**（调用方已改，无旧路径）
 7. **explain 找答案路径**：wiki（用法可厚 / 契约宜薄）→ 模块文档 → `search_core_code` / `read_core_code`；收尾在 `reply/finalize`
-8. **identity / feedback 已收口**；**confirm 暂缓**（见 `docs/backlog/agent_0_6_2/FIXED_ACTIONS.md`）。下一主项：**work**
+8. **identity / feedback 已收口**；**confirm 暂缓**（见 backlog `FIXED_ACTIONS`）。**work lanes 已收口**（闸 / ideate→plan_confirm / 五场景 / handoff 同轮换闸）。**Action 管道**：`dispatch.run_queue` 全队列；E7 正则用户序。**decision 不进 agent**（CLI/UI）
 
-每步做完再做下一步。本分支不借搬目录升 `module_info`。
+目录归位与本截能力已齐；后续换轨见 backlog `agent_0_6_2/INDEX.md`。本分支不借搬目录再升 `module_info`。
 
 **扩展：** 新 action → 新执行器；改链路 → 改 Nav；新共用能力 → service。见 [DEC-06](./DECISIONS.md)。Nav 细流程见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。
 
@@ -140,7 +140,7 @@ core/modules/agent/
         ├── specific/present/   # present 阶段 system/user
         └── ntq_wiki/           # wiki 概念 + know_how 操作
 
-用户扩展（可选）：`userspace/extensions/agent/` — tools（仅新增）/ templates（md，可覆盖）/ prompts（md，仅追加）。
+本机覆盖（可选）：`userspace/system/agent/` — tools（仅新增）/ templates（md，可覆盖）/ prompts（md，仅追加）。
 ```
 
 ---

@@ -21,10 +21,10 @@ terms:
 
   scenario:
     definition: |
-      一个 tag 场景目录（hooks + settings），位于 userspace/extensions/tags/ 下。
+      一个 tag 场景目录（hooks + settings），位于 userspace/tags/ 下。
       系统身份（DB scenario.name 等）= 相对该根的路径；meta.key 只是 CLI/API 短 alias。
       不要把 meta.key 直接当 DB 主键路径。
-    in_code: "userspace/extensions/tags/<path>/；Tag.find / list"
+    in_code: "userspace/tags/<path>/；Tag.find / list"
     aliases:
       - "tag_key path id"
       - "scenario_name"

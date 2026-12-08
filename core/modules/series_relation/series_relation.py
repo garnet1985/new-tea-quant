@@ -52,7 +52,7 @@ class SeriesRelation:
 
     @staticmethod
     def save(key_or_id: str, settings: Mapping[str, Any]) -> Dict[str, Any]:
-        """校验并写入 ``userspace/extensions/series_relation/<key>/settings.py``。
+        """校验并写入 ``userspace/modules/ntq_series_relation/series_relation/<key>/settings.py``。
 
         ``meta.key`` 强制与路径 key 一致；目录不存在则创建。
         """
@@ -164,10 +164,8 @@ class SeriesRelation:
         def lookup(data_key: str) -> Optional[Mapping[str, Any]]:
             try:
                 from core.modules.data_contract import ContractIssuer
-                from core.infra.project_context import ProjectContext as PC
 
-                issuer = ContractIssuer()
-                issuer.discover(user_space_path=PC.path.get_data_contract_root())
+                issuer = ContractIssuer.discover_merged()
                 if not issuer.is_available(data_key):
                     return None
                 try:
@@ -189,7 +187,7 @@ class SeriesRelation:
         key: str,
         display_name: str = "",
     ) -> Dict[str, Any]:
-        """在 ``userspace/extensions/series_relation`` 从模板新建场景骨架。"""
+        """在 ``userspace/modules/ntq_series_relation/series_relation`` 从模板新建场景骨架。"""
         from core.modules.series_relation.core.user_relations import UserSeriesRelationOps
 
         return UserSeriesRelationOps.scaffold(key=key, display_name=display_name)

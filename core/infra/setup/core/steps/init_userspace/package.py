@@ -50,16 +50,14 @@ def _is_under_data_source_handlers(directory: Path) -> bool:
 
 
 def _is_data_source_handler_csv(tree: Path, path: Path) -> bool:
-    """``extensions/data_source/handlers/**.csv`` 为运行时产出，不进 init 包。"""
+    """``**/data_source/handlers/**.csv`` 为运行时产出，不进 init 包。"""
     if not path.is_file() or path.suffix.lower() != ".csv":
         return False
     parts = _relative_parts_under(tree, path)
-    return (
-        len(parts) >= 4
-        and parts[0] == "extensions"
-        and parts[1] == "data_source"
-        and parts[2] == "handlers"
-    )
+    if "data_source" not in parts or "handlers" not in parts:
+        return False
+    ds_idx = parts.index("data_source")
+    return ds_idx + 1 < len(parts) and parts[ds_idx + 1] == "handlers"
 
 
 def _is_under_strategies(tree: Path, path: Path) -> bool:
@@ -77,11 +75,11 @@ def _is_strategy_results_dir(parent: Path, name: str) -> bool:
 
 
 def _is_tag_runtime_dir(parent: Path, name: str) -> bool:
-    """``extensions/tags/<scenario>/{results,cache,...}``"""
+    """``tags/<scenario>/{results,cache,...}``。"""
     if name not in _RUNTIME_DIR_NAMES - {".ntq"}:
         return False
     parts = parent.parts
-    return "extensions" in parts and "tags" in parts
+    return "tags" in parts
 
 
 def _copy_ignore(directory: str, names: list[str]) -> set[str]:
@@ -127,7 +125,7 @@ def _is_runtime_path_in_tree(tree: Path, path: Path) -> bool:
         return True
     if "strategies" in parts and "results" in parts[parts.index("strategies") :]:
         return True
-    if "extensions" in parts and "tags" in parts and parts[-1] in _RUNTIME_DIR_NAMES:
+    if "tags" in parts and parts[-1] in _RUNTIME_DIR_NAMES:
         return True
     return False
 
@@ -221,18 +219,19 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
         enabled_state.unlink()
         notes.append(f"删除 {enabled_state.relative_to(tree)}")
 
-    ds_config = tree / "extensions" / "data_source" / "config.py"
-    if ds_config.is_file():
-        ds_config.unlink()
-        notes.append(f"删除 {ds_config.relative_to(tree)}")
+    for ds_config in sorted(tree.glob("modules/*/data_source/config.py")):
+        if ds_config.is_file():
+            ds_config.unlink()
+            notes.append(f"删除 {ds_config.relative_to(tree)}")
 
     for name in (".env", "secrets.json", "credentials.json"):
         for p in tree.rglob(name):
             _rm_tree(p)
             notes.append(f"删除 {p.relative_to(tree)}")
 
-    ds_handlers = tree / "extensions" / "data_source" / "handlers"
-    if ds_handlers.is_dir():
+    for ds_handlers in sorted(tree.glob("modules/*/data_source/handlers")):
+        if not ds_handlers.is_dir():
+            continue
         for csv in sorted(ds_handlers.rglob("*.csv")):
             csv.unlink()
             notes.append(f"删除 {csv.relative_to(tree)}")
@@ -243,7 +242,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
         _rm_tree(results)
         notes.append(f"删除 {results.relative_to(tree)}")
 
-    tags = tree / "extensions" / "tags"
+    tags = tree / "tags"
     if tags.is_dir():
         for scenario in sorted(tags.iterdir()):
             if not scenario.is_dir() or scenario.name.startswith("."):

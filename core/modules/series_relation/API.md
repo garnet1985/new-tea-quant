@@ -35,7 +35,7 @@
 `SeriesRelation.find(key_or_id: str) -> DiscoveredRelation | None`
 
 - **状态：** `beta`
-- **描述：** 扫描 `userspace/extensions/series_relation/**/settings.py`
+- **描述：** 扫描 `userspace/modules/ntq_series_relation/series_relation/**/settings.py`
 
 ### validate
 
@@ -60,7 +60,7 @@
 `SeriesRelation.save(key_or_id: str, settings: Mapping) -> dict`
 
 - **状态：** `beta`
-- **描述：** 校验后写入 `userspace/extensions/series_relation/<key>/settings.py`（`meta.key` 强制对齐路径）；目录不存在则创建
+- **描述：** 校验后写入 `userspace/modules/ntq_series_relation/series_relation/<key>/settings.py`（`meta.key` 强制对齐路径）；目录不存在则创建
 - **返回：** `{success, key, settings, ...}`；失败含 `errors` / `error`
 
 ### run

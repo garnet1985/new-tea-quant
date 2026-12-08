@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Optional
 
 from core.modules.agent.contracts import AgentError
 from core.modules.agent.core.code.conf.conf import (
@@ -37,20 +37,6 @@ ROUTE_KINDS = frozenset(
         "out_of_scope",
     }
 )
-
-# 正则兜底仍用的序。模型计划不走这里，按用户出现顺序。
-_PIPELINE_RANK = {
-    "redline": 0,
-    "out_of_scope": 1,
-    "gap": 2,
-    "explain": 3,
-    "advice": 4,
-    "identity": 5,
-    "feedback": 6,
-    "confirm": 7,
-    "work": 8,
-}
-
 
 def classify_route(
     text: str,
@@ -117,13 +103,3 @@ def classify_route(
     except Exception as exc:
         logger.warning("router classifier unexpected: %s", exc)
     return None
-
-
-def sort_pipeline(kinds: Sequence[str]) -> List[str]:
-    uniq: List[str] = []
-    for kind in kinds:
-        key = str(kind or "").strip()
-        if key in ROUTE_KINDS and key not in uniq:
-            uniq.append(key)
-    uniq.sort(key=lambda k: _PIPELINE_RANK.get(k, 99))
-    return uniq

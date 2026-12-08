@@ -1,6 +1,6 @@
 # Agent — 用户指南
 
-**模块：** `modules.agent` · **版本：** `0.6.1`
+**模块：** `modules.agent` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -42,7 +42,7 @@
 
 ### 场景 2：新建策略并回测（先确认测试计划）
 
-1. 确认 `userspace/strategies/_template/empty_strategy/` 这个模板目录还在
+1. 确认 `userspace/system/templates/strategies/empty_strategy/` 这个模板目录还在
 2. 跑 `python cli.py a "帮我做一个 20 日均线金叉策略并回测"`
 3. Agent 先回复「测试计划」（目标、止盈止损、区间等），等你改设定或说「执行」
 4. 你确认执行后，它才写文件、跑机会盘点与价格回测并报告；报告末尾可能问下一步（资金模拟 / 止盈止损对照 / 多时段对照）。做资金模拟前会再给你一份「资金模拟计划」（本金、持仓上限、分配方式等）确认
@@ -56,7 +56,7 @@
 
 ### 场景 4：新建特征标签并计算（先确认特征标签计划）
 
-1. 确认 `userspace/extensions/tags/_template/empty_scenario/` 模板还在
+1. 确认 `userspace/system/templates/tags/empty_scenario/` 模板还在
 2. 跑 `python cli.py a "帮我做一个按市值分大中小盘的特征标签并计算"`
 3. Agent 先回复「特征标签计划」（算什么、算哪些、怎么更新等），等你改设定或说「执行」
 4. 你确认后，它才写 `tag.py` / `settings.py`、校验、跑标签计算并读报告
@@ -70,7 +70,7 @@
 
 ## 常见坑与注意事项
 
-- **新建策略提示失败**：先检查模板目录 `userspace/strategies/_template/empty_strategy/` 是否还在，缺了 Agent 无法复制骨架
+- **新建策略提示失败**：先检查模板目录 `userspace/system/templates/strategies/empty_strategy/` 是否还在，缺了 Agent 无法复制骨架
 - **目标策略目录已存在**：Agent 不会自动覆盖，先手动删掉旧目录或换个名字再让它建
 - **改了 `base_url` 没生效**：只认 `userspace/system/config/membership.json` 里的地址，其它地方改了不算数
 - **想用自己本机的模型自测**：要显式设 `NTQ_AGENT_OWN_KEYS=1`，否则默认走 NTQ 官方渠道

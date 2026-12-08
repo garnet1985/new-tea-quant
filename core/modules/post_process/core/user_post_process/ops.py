@@ -9,11 +9,23 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List
 
+from core.infra.module_manager import (
+    CONTENT_KIND_POST_PROCESS_ADAPTERS,
+    CONTENT_KIND_POST_PROCESS_PROCESSORS,
+    ModuleManager,
+)
+from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
+from core.modules.post_process.core.adapter_loader import AdapterLoader
+from core.modules.post_process.core.post_processor_loader import PostProcessorLoader
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 _PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
+_MODULE_REQUIRED = (
+    "必须指定 module（启用的 custom 模块名）。"
+    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
+)
 
 
 class UserPostProcessOps:
@@ -28,29 +40,29 @@ class UserPostProcessOps:
         cls,
         *,
         name: str,
+        module: str,
         display_name: str = "",
     ) -> Dict[str, Any]:
         parsed = cls._normalize_key(name)
         if isinstance(parsed, dict):
             return parsed
+        write = cls._write_root(CONTENT_KIND_POST_PROCESS_ADAPTERS, module)
+        if isinstance(write, dict):
+            return write
 
-        root = ProjectContext.path.get_adapters_directory()
+        root = write.path
         dest = (root / parsed).resolve()
-        relative = f"extensions/post_process/adapters/{parsed}"
-        if not dest.is_relative_to(root.resolve()) or dest == root.resolve():
+        relative = relative_userspace_path(dest)
+        if not dest.is_relative_to(root) or dest == root:
             return {"ok": False, "error": f"路径非法: {parsed}"}
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        template = (
-            ProjectContext.path.get_post_process_extensions_directory()
-            / "_template"
-            / "empty_adapter"
-        )
+        template = ProjectContext.path.get_adapter_scaffold_template()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "Adapter 模板不存在: extensions/post_process/_template/empty_adapter",
+                "error": "Adapter 模板不存在: system/templates/post_process/empty_adapter",
             }
 
         class_name = cls._adapter_class_name(parsed)
@@ -73,6 +85,7 @@ class UserPostProcessOps:
         return {
             "ok": True,
             "name": parsed,
+            "module": write.module,
             "path": relative,
             "adapter_class": class_name,
             "files": ["adapter.py", "settings.py"],
@@ -94,17 +107,18 @@ class UserPostProcessOps:
         parsed = cls._normalize_key(name)
         if isinstance(parsed, dict):
             return parsed
-        root = ProjectContext.path.get_adapters_directory().resolve()
-        dest = (root / parsed).resolve()
-        relative = f"extensions/post_process/adapters/{parsed}"
-        if not dest.is_dir() or not dest.is_relative_to(root):
+        dest = AdapterLoader.adapter_directory(parsed)
+        if dest is None or not dest.is_dir():
             return {
                 "ok": False,
-                "error": f"adapter 不存在: {relative}。请先 scaffold_user_adapter",
+                "error": (
+                    f"adapter 不存在: {parsed}。"
+                    "请先 scaffold_user_adapter(module=…)"
+                ),
             }
+        relative = relative_userspace_path(dest)
         if parsed.startswith("_"):
             return {"ok": False, "error": f"拒绝写入模板/私有目录: {relative}"}
-
         adapter_body = str(adapter_py or "")
         settings_body = str(settings_py or "")
         if not adapter_body.strip() and not settings_body.strip():
@@ -157,9 +171,14 @@ class UserPostProcessOps:
         parsed = cls._normalize_key(name)
         if isinstance(parsed, dict):
             return parsed
-        root = ProjectContext.path.get_adapters_directory().resolve()
-        dest = (root / parsed).resolve()
-        relative = f"extensions/post_process/adapters/{parsed}"
+        dest = AdapterLoader.adapter_directory(parsed)
+        if dest is None:
+            return {
+                "ok": False,
+                "name": parsed,
+                "errors": [f"未发现 adapter: {parsed}"],
+            }
+        relative = relative_userspace_path(dest)
         adapter_file = dest / "adapter.py"
         if not adapter_file.is_file():
             return {
@@ -208,6 +227,7 @@ class UserPostProcessOps:
         cls,
         *,
         key: str,
+        module: str,
         name: str = "",
         adapter_name: str = "",
         is_enabled: bool = False,
@@ -216,18 +236,19 @@ class UserPostProcessOps:
         if isinstance(parsed, dict):
             return parsed
 
-        root = ProjectContext.path.get_post_processors_directory()
+        write = cls._write_root(CONTENT_KIND_POST_PROCESS_PROCESSORS, module)
+        if isinstance(write, dict):
+            return write
+        root = write.path
         dest = (root / parsed).resolve()
-        relative = f"extensions/post_process/post_processors/{parsed}"
-        if not dest.is_relative_to(root.resolve()) or dest == root.resolve():
+        relative = relative_userspace_path(dest)
+        if not dest.is_relative_to(root) or dest == root:
             return {"ok": False, "error": f"路径非法: {parsed}"}
         if dest.exists() or (root / f"{parsed}.json").exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
         template = (
-            ProjectContext.path.get_post_process_extensions_directory()
-            / "_template"
-            / "empty_post_processor"
+            ProjectContext.path.get_post_processor_scaffold_template()
             / "post_processor.json"
         )
         if not template.is_file():
@@ -235,7 +256,7 @@ class UserPostProcessOps:
                 "ok": False,
                 "error": (
                     "PostProcessor 模板不存在: "
-                    "extensions/post_process/_template/empty_post_processor"
+                    "system/templates/post_process/empty_post_processor"
                 ),
             }
 
@@ -270,6 +291,7 @@ class UserPostProcessOps:
         return {
             "ok": True,
             "key": parsed,
+            "module": write.module,
             "path": relative,
             "files": ["post_processor.json"],
             "is_enabled": bool(is_enabled),
@@ -289,9 +311,23 @@ class UserPostProcessOps:
         parsed = cls._normalize_key(key)
         if isinstance(parsed, dict):
             return parsed
-        root = ProjectContext.path.get_post_processors_directory().resolve()
-        dest_dir = (root / parsed).resolve()
-        relative = f"extensions/post_process/post_processors/{parsed}"
+        existing = PostProcessorLoader.resolve_path(parsed)
+        if existing is None:
+            return {
+                "ok": False,
+                "key": parsed,
+                "error": (
+                    f"post_processor 不存在: {parsed}。"
+                    "请先 scaffold_user_post_processor(module=…)"
+                ),
+            }
+        if existing.is_file() and existing.parent.name == parsed:
+            dest_dir = existing.parent
+        elif existing.is_file():
+            dest_dir = existing.parent / parsed
+        else:
+            dest_dir = existing
+        relative = relative_userspace_path(dest_dir)
         body = str(json_body or "")
         if not body.strip():
             return {"ok": False, "error": "必须提供 json_body"}
@@ -345,10 +381,16 @@ class UserPostProcessOps:
                 "key": parsed,
                 "errors": [err or "PostProcessorValidator 失败"],
             }
+        found = PostProcessorLoader.resolve_path(parsed)
+        path = (
+            relative_userspace_path(found.parent if found.parent.name == parsed else found)
+            if found is not None
+            else parsed
+        )
         return {
             "ok": True,
             "key": parsed,
-            "path": f"extensions/post_process/post_processors/{parsed}",
+            "path": path,
             "note": "校验通过。is_enabled=true 时扫描结束后会自动跑。",
         }
 
@@ -399,6 +441,23 @@ class UserPostProcessOps:
     # ------------------------------------------------------------------
     # helpers
     # ------------------------------------------------------------------
+
+    @classmethod
+    def _write_root(cls, kind: str, module: str):
+        """解析脚手架写根；失败返回 ``{ok: False, error}``。"""
+        if not str(module or "").strip():
+            return {"ok": False, "error": _MODULE_REQUIRED}
+        try:
+            return ModuleManager.resolve_content_write_root(kind, module)
+        except ValueError as exc:
+            code = str(exc)
+            messages = {
+                "module_required": _MODULE_REQUIRED,
+                "module_not_found": f"模块不存在: {module}",
+                "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
+                "module_not_active": f"模块未启用或不健康: {module}",
+            }
+            return {"ok": False, "error": messages.get(code, code)}
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:

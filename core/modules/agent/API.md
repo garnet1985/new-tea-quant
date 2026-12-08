@@ -122,7 +122,7 @@ print(Agent.run("读一下 demo/regression/rsi/rsi_v1_baseline 的机会盘点�
 - **类型：** `static`
 - **状态：** `experimental`
 - **引入版本：** `0.1.0`
-- **描述：** 产品设置页用。默认 Provider 存 `userspace/.ntq/agent/settings.json`；补充说明写入 `userspace/extensions/agent/prompts/context.md`；偏好整表替换。不含超时/步数等调试项。BFF：`GET|PUT /v1/agent/settings`。
+- **描述：** 产品设置页用。默认 Provider 存 `userspace/.ntq/agent/settings.json`；补充说明写入 `userspace/system/agent/prompts/context.md`；偏好整表替换。不含超时/步数等调试项。BFF：`GET|PUT /v1/agent/settings`。
 
 ---
 

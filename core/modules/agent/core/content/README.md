@@ -16,7 +16,7 @@
 
 ## 用户扩展（userspace，不在本目录）
 
-路径：`userspace/extensions/agent/`（见 QUICKSTART）。
+路径：`userspace/system/agent/`（见 QUICKSTART）。
 
 | 子目录 | 形式 | 规则 |
 |--------|------|------|

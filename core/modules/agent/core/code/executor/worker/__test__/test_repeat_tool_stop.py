@@ -57,7 +57,9 @@ def test_worker_soft_reroutes_then_hard_stops_on_same_fingerprint(
 
     monkeypatch.setattr(worker, "ask", fake_ask)
     monkeypatch.setattr(worker, "use_tool", fake_use_tool)
-    monkeypatch.setattr(worker, "worker_system_prompt", lambda _catalog: "sys")
+    monkeypatch.setattr(
+        worker, "worker_system_prompt", lambda _catalog, **_kw: "sys"
+    )
 
     out = worker.run(
         ToolCatalog(),
@@ -82,7 +84,9 @@ def test_worker_no_progress_budget_on_empty_reply(monkeypatch: pytest.MonkeyPatc
         return '{"reply":""}'
 
     monkeypatch.setattr(worker, "ask", fake_ask)
-    monkeypatch.setattr(worker, "worker_system_prompt", lambda _catalog: "sys")
+    monkeypatch.setattr(
+        worker, "worker_system_prompt", lambda _catalog, **_kw: "sys"
+    )
 
     out = worker.run(
         ToolCatalog(),
@@ -113,7 +117,9 @@ def test_worker_stops_on_same_tool_name_wander(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(worker, "ask", fake_ask)
     monkeypatch.setattr(worker, "use_tool", fake_use_tool)
-    monkeypatch.setattr(worker, "worker_system_prompt", lambda _catalog: "sys")
+    monkeypatch.setattr(
+        worker, "worker_system_prompt", lambda _catalog, **_kw: "sys"
+    )
 
     out = worker.run(
         ToolCatalog(),

@@ -1,6 +1,6 @@
 # Agent（`modules.agent`）
 
-**模块：** `modules.agent` · **版本：** `0.6.1`
+**模块：** `modules.agent` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 

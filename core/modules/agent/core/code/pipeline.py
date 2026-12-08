@@ -14,7 +14,9 @@ from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS, PRODUCT_P
 from core.modules.agent.core.code.executor.dispatch import run_queue
 from core.modules.agent.core.code.executor.shared.complete import apply_turn_settlement
 from core.modules.agent.core.code.executor.shared.turn_context import (
+    reset_session_id,
     reset_turn_id,
+    set_session_id,
     set_turn_id,
 )
 from core.modules.agent.core.code.nav.router import route as navigate
@@ -56,6 +58,7 @@ class RunLoop:
         pid = provider.id
         billing: Dict[str, Any] = {"catfood_spent": 0.0, "balance": None}
         turn_token = None
+        session_token = set_session_id(sid)
         turn_id = ""
         if pid == PRODUCT_PROVIDER_ID:
             turn_id = str(uuid.uuid4())
@@ -107,6 +110,7 @@ class RunLoop:
             raise
         finally:
             reset_turn_id(turn_token)
+            reset_session_id(session_token)
 
     def _run_body(
         self,

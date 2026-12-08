@@ -132,6 +132,39 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
+        name="handoff_work",
+        description=(
+            "把当前策略（或其它）作业转到专科 lane：tag / data_ext / data_ops。"
+            "需要新建标签、建表/契约/数据源、或专门去续传数据时用；不要在 strategy 里硬做这些。"
+            "转交后本轮工具白名单立刻切换，请直接继续专科工具；"
+            "专科完成再 complete_work_handoff 接回。"
+        ),
+        parameters=_object(
+            {
+                "to_lane": _string("tag | data_ext | data_ops"),
+                "to_kind": _string(
+                    "可选。tag 默认 author；data_ops 默认 renew；"
+                    "data_ext 必填 table / data_source / data_contract 等"
+                ),
+                "reason": _string("为何转交（短句，写入任务里程碑）"),
+            },
+            ["to_lane"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="complete_work_handoff",
+        description=(
+            "专科 lane（标签/数据扩展/续传）做完后接回原先的策略作业。"
+            "接回后本轮白名单立刻恢复，可直接继续写策略/开跑，并向用户说明专科结果。"
+        ),
+        parameters=_object(
+            {"note": _string("可选。专科结果摘要，写入里程碑")},
+            [],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
         name="duckdb_file_locks",
         description=(
             "排查或清理占用本机 DuckDB 文件（userspace/system/db/*.duckdb）的进程。"
@@ -404,14 +437,32 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
+        name="set_strategy_enabled",
+        description=(
+            "启用或禁用策略（改写 settings.py 的 is_enabled）。"
+            "未启用的策略不能 start_* / start_scan；新建脚手架默认已启用。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "is_enabled": _boolean("true=启用，false=禁用"),
+            },
+            ["key", "is_enabled"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
         name="start_enumerate",
         description=(
             "对已启用且通过校验的策略启动枚举，并立刻返回。不要等待跑完。"
             "回测区间用 settings 里的 start_date / end_date，不要在参数里传年数或股票数量。"
-            "任务完成前不要给出机会数。"
+            "任务完成前不要给出机会数。同指纹想强制重跑时传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -421,10 +472,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "对已启用且通过校验的策略启动价格回测，并立刻返回。不要等待跑完。"
             "缺同指纹机会盘点产物时会先补跑机会盘点。区间用 settings，不要传年数或股票数量。"
-            "任务完成前不要给出收益数字。"
+            "任务完成前不要给出收益数字。同指纹想强制重跑时传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -434,9 +488,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "对已启用且通过校验的策略启动资金模拟，并立刻返回。不要等待跑完。"
             "区间用 settings，不要传年数或股票数量。任务完成前不要给出收益数字。"
+            "同指纹想强制重跑时传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -446,9 +504,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "依次启动枚举、价格回测、资金模拟，任一层失败即停，并立刻返回。不要等待跑完。"
             "区间用 settings，不要传年数或股票数量。任务完成前不要给出结果数字。"
+            "同指纹想强制重跑时传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -458,10 +520,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "启动机会盘点层归因，并立刻返回。须已有该层主 version；"
             "归因参数配置在该策略目录的 attribution.py 中，此处只需传当前策略的 key。"
-            "任务完成前不要给出归因结论。"
+            "任务完成前不要给出归因结论。强制重跑传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -471,10 +536,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "启动价格层归因，并立刻返回。须已有该层主 version；"
             "归因参数配置在该策略目录的 attribution.py 中，此处只需传当前策略的 key。"
-            "任务完成前不要给出归因结论。"
+            "任务完成前不要给出归因结论。强制重跑传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -484,10 +552,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "启动资金层归因，并立刻返回。须已有该层主 version；"
             "归因参数配置在该策略目录的 attribution.py 中，此处只需传当前策略的 key。"
-            "任务完成前不要给出归因结论。"
+            "任务完成前不要给出归因结论。强制重跑传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
         ),
         implemented=True,
@@ -526,11 +597,31 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "按策略目录里的 rolling.py 启动滚动对照，并立刻返回。"
             "须先有合法 rolling.py 且三层回测齐全。任务完成前不要给出对照结论；"
-            "结束后用 read_rolling_report。"
+            "结束后用 read_rolling_report。强制重跑传 ignore_cache=true。"
         ),
         parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
+            {
+                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+            },
             ["key"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="check_scan_readiness",
+        description=(
+            "检查扫描数据门禁；可选传策略 key 看该策略能否开扫。"
+            "扫不了时先用本工具拿 block_reason，再用白话解释；"
+            "需要更新数据时先征得同意再 start_data_renew，不要擅自全量 renew。"
+        ),
+        parameters=_object(
+            {
+                "key": _string(
+                    "可选。策略 meta.key；省略则只查全局数据门禁"
+                ),
+            },
+            [],
         ),
         implemented=True,
     ),
@@ -538,6 +629,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         name="start_scan",
         description=(
             "扫描该策略在当前交易日的机会，并立刻返回。任务完成前不要给出股票名单。"
+            "开扫前宜先 check_scan_readiness；门禁未过不要硬扫。"
         ),
         parameters=_object(
             {"key": _string("已存在的策略目录名，例如 macd_cross")},
@@ -629,6 +721,24 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
+        name="read_strategy_entity_report",
+        description=(
+            "用户点名某只股票、问它在本次回测里表现如何时使用。"
+            "按策略 key + stock_id 读该 version 下机会盘点/价格/资金层实体摘要。"
+            "只用返回字段解释；没有该股就说明本版本结果里没有。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "stock_id": _string("股票代码，例如 600519.SH"),
+                "version_id": _string("可选。回测主版本号；默认最新有报告的版本"),
+                "layer": _string("可选。enum / price / portfolio；默认三层都试"),
+            },
+            ["key", "stock_id"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
         name="create_tag",
         description=(
             "从空模板新建一个标签场景。先检查目录名和是否已存在，再复制模板、启用并写入 meta.key。"
@@ -676,6 +786,21 @@ _TOOLS: tuple[ToolSpec, ...] = (
         parameters=_object(
             {"key": _string("标签 meta.key 或相对路径，例如 market_cap_tier")},
             ["key"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="set_tag_enabled",
+        description=(
+            "启用或禁用标签（改写 settings.py 的 is_enabled）。"
+            "未启用不能 start_tag。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("标签 meta.key 或相对路径"),
+                "is_enabled": _boolean("true=启用，false=禁用"),
+            },
+            ["key", "is_enabled"],
         ),
         implemented=True,
     ),

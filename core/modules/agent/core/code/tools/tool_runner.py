@@ -17,7 +17,14 @@ from core.modules.agent.core.code.tools.strategy.background_run import (
     start_scan,
     start_simulate,
 )
+from core.modules.agent.core.code.tools.strategy.check_scan_readiness import (
+    check_scan_readiness,
+)
 from core.modules.agent.core.code.tools.strategy.create_strategy import create_strategy
+from core.modules.agent.core.code.tools.strategy.set_enabled import set_strategy_enabled
+from core.modules.agent.core.code.tools.strategy.entity_report import (
+    read_strategy_entity_report,
+)
 from core.modules.agent.core.code.tools.strategy.read_reports import (
     list_strategy_summaries,
     read_attribution_report,
@@ -42,6 +49,7 @@ from core.modules.agent.core.code.tools.tag.read_reports import (
     list_tag_summaries,
     read_tag_report,
 )
+from core.modules.agent.core.code.tools.tag.set_enabled import set_tag_enabled
 from core.modules.agent.core.code.tools.tag.validate_tag import validate_tag
 from core.modules.agent.core.code.tools.tag.write_tag_files import write_tag_files
 from core.modules.agent.core.code.tools.data.create_data_contract import (
@@ -137,6 +145,10 @@ from core.modules.agent.core.code.tools.general.calculator_tool import calculato
 from core.modules.agent.core.code.tools.general.duckdb_file_locks_tool import (
     duckdb_file_locks,
 )
+from core.modules.agent.core.code.tools.general.work_handoff import (
+    complete_work_handoff_tool,
+    handoff_work,
+)
 from core.modules.agent.core.code.tools.general.fs_tools import (
     list_dir,
     read_file,
@@ -188,6 +200,8 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "search_files": search_files,
     "read_file": read_file,
     "calculator": calculator,
+    "handoff_work": handoff_work,
+    "complete_work_handoff": complete_work_handoff_tool,
     "duckdb_file_locks": duckdb_file_locks,
     "preview_data_rows": preview_data_rows,
     "get_spot_quote": get_spot_quote,
@@ -196,6 +210,8 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "create_strategy": create_strategy,
     "write_strategy_files": write_strategy_files,
     "validate_strategy": validate_strategy,
+    "set_strategy_enabled": set_strategy_enabled,
+    "check_scan_readiness": check_scan_readiness,
     "start_enumerate": start_enumerate,
     "start_price_factor": start_price_factor,
     "start_portfolio": start_portfolio,
@@ -213,9 +229,11 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "read_attribution_report": read_attribution_report,
     "read_scan_report": read_scan_report,
     "read_rolling_report": read_rolling_report,
+    "read_strategy_entity_report": read_strategy_entity_report,
     "create_tag": create_tag,
     "write_tag_files": write_tag_files,
     "validate_tag": validate_tag,
+    "set_tag_enabled": set_tag_enabled,
     "start_tag": start_tag,
     "list_tag_summaries": list_tag_summaries,
     "read_tag_report": read_tag_report,

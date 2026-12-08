@@ -1,11 +1,14 @@
-"""本轮 Agent.run 的 ntq turn_id（contextvar，供 ask / 工具侧补全复用）。"""
+"""本轮 Agent.run 的 ntq turn_id / session_id（contextvar，供 ask / 工具侧复用）。"""
 
 from __future__ import annotations
 
 from contextvars import ContextVar, Token
 from typing import Optional
 
+from core.modules.agent.core.code.conf.conf import DEFAULT_SESSION_ID
+
 _turn_id: ContextVar[str] = ContextVar("ntq_agent_turn_id", default="")
+_session_id: ContextVar[str] = ContextVar("ntq_agent_session_id", default="")
 
 
 def get_turn_id() -> str:
@@ -21,3 +24,19 @@ def reset_turn_id(token: Optional[Token] = None) -> None:
         _turn_id.reset(token)
     else:
         _turn_id.set("")
+
+
+def get_session_id() -> str:
+    sid = str(_session_id.get() or "").strip()
+    return sid or DEFAULT_SESSION_ID
+
+
+def set_session_id(session_id: str) -> Token:
+    return _session_id.set(str(session_id or "").strip())
+
+
+def reset_session_id(token: Optional[Token] = None) -> None:
+    if token is not None:
+        _session_id.reset(token)
+    else:
+        _session_id.set("")

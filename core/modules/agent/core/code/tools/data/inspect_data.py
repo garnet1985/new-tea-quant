@@ -58,7 +58,23 @@ def check_data_freshness(arguments: Dict[str, Any] | None = None) -> Dict[str, A
             return {"ok": False, "error": f"无法读取新鲜度: {exc}"}
     if not isinstance(meta, dict):
         meta = {"raw": meta}
-    return {"ok": True, "freshness": meta}
+    needing: list[str] = []
+    try:
+        needing = list(DataSourceManager().sources_needing_renew() or [])
+    except Exception:
+        needing = []
+    return {
+        "ok": True,
+        "freshness": meta,
+        "sources_needing_renew": needing,
+        "needing_count": len(needing),
+        "note": (
+            "若 needing_count>0，向用户说明哪些源偏旧；"
+            "同意后再 start_data_renew（可带 source）。"
+            if needing
+            else "当前没有标记为需要续传的源。"
+        ),
+    }
 
 
 def list_indicators(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:

@@ -110,24 +110,158 @@ def open_task(
     return task
 
 
+# 跨 lane handoff：binding 键（strategy → tag/data_* → 接回）
+BIND_RESUME_KIND = "resume_kind"
+BIND_RESUME_GOAL = "resume_goal"
+BIND_HANDOFF_REASON = "handoff_reason"
+BIND_HANDOFF_FROM = "handoff_from_kind"
+
+
+def handoff_active(task: Optional[Dict[str, Any]]) -> bool:
+    if not task:
+        return False
+    binding = task.get("binding") if isinstance(task.get("binding"), dict) else {}
+    return bool(str(binding.get(BIND_RESUME_KIND) or "").strip())
+
+
 def ensure_worker_task(
     session_id: str = DEFAULT_SESSION_ID,
     *,
     goal: str,
     continues: bool = False,
+    kind: str = "worker",
+    binding_updates: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """worker 入口：同目标续开；换题则闭旧开新。
 
     ``continues`` 为真时，已有进行中的任务就沿用，不因这句措辞不同而另开。
+    跨 lane handoff 进行中（binding.resume_kind）同样沿用，避免专科作业换措辞丢接回点。
+    ``kind`` / ``binding_updates`` 在新开或换题时写入；续用时只可选补 binding。
     """
     g = _clip(str(goal or "").strip(), TASK_GOAL_MAX_CHARS)
+    task_kind = str(kind or "").strip() or "worker"
     cur = get_task(session_id)
     if cur and cur.get("status") in ("active", "blocked_confirm"):
-        if continues or not g or cur.get("goal") == g:
+        if continues or handoff_active(cur) or not g or cur.get("goal") == g:
+            if binding_updates:
+                patched = patch_task(
+                    session_id, binding_updates=binding_updates
+                )
+                return patched or cur
             return cur
-        return open_task(session_id, kind="worker", goal=g)
-    return open_task(session_id, kind="worker", goal=g or "worker")
+        task = open_task(session_id, kind=task_kind, goal=g)
+        if binding_updates:
+            patched = patch_task(session_id, binding_updates=binding_updates)
+            return patched or task
+        return task
+    task = open_task(session_id, kind=task_kind, goal=g or "worker")
+    if binding_updates:
+        patched = patch_task(session_id, binding_updates=binding_updates)
+        return patched or task
+    return task
 
+
+def begin_work_handoff(
+    session_id: str = DEFAULT_SESSION_ID,
+    *,
+    to_kind: str,
+    reason: str = "",
+) -> Dict[str, Any]:
+    """切到专科 Task.kind，并记下接回点。``to_kind`` 形如 ``tag.author``。"""
+    target = str(to_kind or "").strip()
+    if "." not in target:
+        return {"ok": False, "error": "to_kind 须为 lane.kind，例如 tag.author"}
+    cur = get_task(session_id)
+    if not cur or cur.get("status") not in ("active", "blocked_confirm"):
+        return {"ok": False, "error": "没有进行中的作业，无法转交"}
+    if handoff_active(cur):
+        return {
+            "ok": False,
+            "error": "已在转交中；先 complete_work_handoff 接回，或继续当前专科作业",
+            "kind": cur.get("kind"),
+        }
+    from_kind = str(cur.get("kind") or "").strip() or "worker"
+    resume_goal = str(cur.get("goal") or "").strip()
+    why = _clip(str(reason or "").strip(), 200)
+    patched = patch_task(
+        session_id,
+        kind=target,
+        status="active",
+        pending="",
+        milestone=f"handoff→{target}" + (f"：{why}" if why else ""),
+        binding_updates={
+            BIND_RESUME_KIND: from_kind,
+            BIND_RESUME_GOAL: resume_goal,
+            BIND_HANDOFF_REASON: why or "专科作业",
+            BIND_HANDOFF_FROM: from_kind,
+            "lane": target.split(".", 1)[0],
+            "work_kind": target.split(".", 1)[1],
+        },
+    )
+    to_lane, _, to_rest = target.partition(".")
+    return {
+        "ok": True,
+        "from_kind": from_kind,
+        "to_kind": target,
+        "resume_kind": from_kind,
+        "reason": why,
+        "work_gate_switched": True,
+        "work_lane": to_lane,
+        "work_kind": to_rest,
+        "task": patched,
+        "note": (
+            "作业已转到专科 lane，本轮工具白名单已切换。"
+            "请直接用新工具继续专科工作；完成后调用 complete_work_handoff 接回。"
+            "可简短告知用户正在先做专科步骤。"
+        ),
+    }
+
+
+def complete_work_handoff(
+    session_id: str = DEFAULT_SESSION_ID,
+    *,
+    note: str = "",
+) -> Dict[str, Any]:
+    """专科做完后接回 resume_kind。"""
+    cur = get_task(session_id)
+    if not cur or not handoff_active(cur):
+        return {"ok": False, "error": "当前没有可接回的转交（binding.resume_kind 为空）"}
+    binding = dict(cur.get("binding") or {})
+    resume = str(binding.get(BIND_RESUME_KIND) or "").strip()
+    if not resume:
+        return {"ok": False, "error": "resume_kind 为空"}
+    specialist = str(cur.get("kind") or "").strip()
+    extra = _clip(str(note or "").strip(), 200)
+    lane, _, rest = resume.partition(".")
+    patched = patch_task(
+        session_id,
+        kind=resume,
+        status="active",
+        pending="",
+        milestone=f"handoff←{specialist}" + (f"：{extra}" if extra else ""),
+        binding_updates={
+            BIND_RESUME_KIND: None,
+            BIND_RESUME_GOAL: None,
+            BIND_HANDOFF_REASON: None,
+            BIND_HANDOFF_FROM: None,
+            "lane": lane or None,
+            "work_kind": rest or None,
+        },
+    )
+    return {
+        "ok": True,
+        "from_kind": specialist,
+        "to_kind": resume,
+        "work_gate_switched": True,
+        "work_lane": lane,
+        "work_kind": rest,
+        "note": (
+            "已接回原作业，本轮工具白名单已切换。"
+            + (f" 摘要：{extra}" if extra else "")
+            + " 请直接用原 lane 工具继续；可向用户说明专科结果。"
+        ),
+        "task": patched,
+    }
 
 def close_task(
     session_id: str = DEFAULT_SESSION_ID,
@@ -151,6 +285,7 @@ def patch_task(
     *,
     pending: Optional[str] = None,
     status: Optional[str] = None,
+    kind: Optional[str] = None,
     binding_updates: Optional[Dict[str, Any]] = None,
     facts_updates: Optional[Dict[str, Any]] = None,
     milestone: Optional[str] = None,
@@ -162,12 +297,16 @@ def patch_task(
     state = load_state(session_id)
     task = normalize_task(state.get("task"))
     if task is None:
-        if pending is None and not binding_updates and not facts_updates:
+        if pending is None and not binding_updates and not facts_updates and kind is None:
             return None
         task = empty_task()
         task["id"] = uuid.uuid4().hex[:12]
         task["kind"] = "worker"
         task["status"] = "active"
+    if kind is not None:
+        key = str(kind or "").strip()
+        if key:
+            task["kind"] = key
     if pending is not None:
         task["pending"] = str(pending or "").strip()
         if task["pending"]:
@@ -394,11 +533,18 @@ def _clip(text: str, limit: int) -> str:
 
 
 __all__ = [
+    "BIND_HANDOFF_FROM",
+    "BIND_HANDOFF_REASON",
+    "BIND_RESUME_GOAL",
+    "BIND_RESUME_KIND",
+    "begin_work_handoff",
     "close_task",
+    "complete_work_handoff",
     "empty_task",
     "ensure_worker_task",
     "get_recent_cards",
     "get_task",
+    "handoff_active",
     "migrate_flat_into_task",
     "normalize_recent",
     "normalize_task",

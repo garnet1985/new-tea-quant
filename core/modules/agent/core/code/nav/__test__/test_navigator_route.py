@@ -20,6 +20,18 @@ def test_regex_pipeline_identity_then_worker():
     assert r.queue == ("identity", "work")
 
 
+def test_regex_user_order_work_then_identity():
+    r = regex_route("帮我回测，你是谁")
+    assert r.kind == "work"
+    assert r.queue == ("work", "identity")
+
+
+def test_regex_user_order_work_then_redline():
+    r = regex_route("帮我回测，该买什么股")
+    assert r.kind == "work"
+    assert r.queue == ("work", "redline")
+
+
 def test_regex_pipeline_explain_then_work_for_news():
     r = regex_route("法国暴乱影响 A 股吗，帮我改止损并重跑回测")
     assert r.kind == "explain"

@@ -1,6 +1,6 @@
 # Provider、Navigator 与本地/远端职责
 
-**模块：** `modules.agent` · **版本：** `0.6.1`
+**模块：** `modules.agent` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -104,7 +104,7 @@ flowchart TD
 **明确不在 Nav：** 各 action 执行模版、`work` 任务分析、工具环、「足够输出？」、回复模版拼装。
 
 实现：Nav → `nav/classifier.py`、`plan.py`、`gaps.py`、`content/specific/nav/classifier.md`；门卫 → `context/memory_gate.py`（现挂 pipeline，独立于 Nav 包）。  
-队列按 action 分发。`work` 仍是一个动作，任务分析以后再做。
+**Action 管道**（Nav 外）：`executor/dispatch.run_queue` 按 plan **全队列**依次执行各 action，再 `merge_queue_replies`。正则兜底按用户话首次命中位置排序（同跨度闸门压 work），不再固定 rank。`work` 仍是一个动作；lane/kind 在 worker 内二次分流。
 
 ---
 

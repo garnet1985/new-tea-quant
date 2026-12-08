@@ -1,7 +1,7 @@
 name: modules.agent
 package: core
 group: core
-version: 0.6.1
+version: 0.6.2
 min_core_version: 0.6.1
 description: AI agent：Provider、Navigator、流向、知识拼装与本机工具。
 display_title: 您的AI助手 - Agent模块
@@ -19,6 +19,20 @@ dependencies:
 - modules.series_relation
 - modules.post_process
 changelog:
+- version: 0.6.2
+  changes:
+  - work/strategy lane：kind 启发式 + 工具白名单闸（prompt 与执行）
+  - work lanes 扩至 tag / data_ops / data_ext / config_ops（config 仅 inspect）
+  - ideate→plan_confirm：确认短句升 author/run、清 pending；worker 强制出确认单
+  - strategy：start_* 支持 ignore_cache；set_strategy_enabled；decision 不进 agent
+  - strategy lane 写作探查：indicators / stock_pool / calendar / freshness
+  - 五场景交代；契约/标签探查；check_scan_readiness；ops.scan 可 renew
+  - 测试计划默认采样~300；scan 门禁失败带 next_action；CSV 无一键灌入（明示上限）
+  - 跨 lane handoff：handoff_work / complete_work_handoff（tag、data_ext、data_ops）
+  - handoff 同轮刷新 worker 工具白名单
+  - read_strategy_entity_report：按股票解读本次回测实体摘要
+  - tag 探查闸 + set_tag_enabled；data_ops 契约描述/待续传列表；data_ext 空 kind 收紧
+  - Action 管道 E7：正则用户出现序 + 同跨度闸门；删固定 pipeline rank
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1

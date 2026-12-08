@@ -26,7 +26,7 @@ dependencies:
 changelog:
 - version: 0.6.1
   changes:
-  - 跌停不卖改为仅一字跌停拦截（普通收盘跌停仍可卖）
+  - 涨停不买 / 跌停不卖改为仅一字板拦截（普通收盘涨跌停仍可成交）
   - scan：BE batch 级 Progress 心跳，避免长扫描被 JobPipeline 误标超时
   - 对齐发行版本 0.6.1
 - version: 0.6.0

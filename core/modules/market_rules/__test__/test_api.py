@@ -33,7 +33,10 @@ class TestMarketRulesFacade:
         assert rules.get_limit_ratio() == 0.1
         assert rules.get_limit_ratio_for_stock("688001.SH") == 0.2
         assert rules.get_limit_ratio_for_stock("600000.SH", status_tags=["st"]) == 0.05
-        # 昨收 10 → 跌停 9：一字 vs 普通收盘跌停
+        # 昨收 10 → 涨停 11 / 跌停 9：一字 vs 普通贴板
+        assert rules.is_one_word_limit_up(11.0, 11.0, 11.0, 11.0, 10.0, "600000.SH")
+        assert not rules.is_one_word_limit_up(11.0, 11.0, 10.5, 11.0, 10.0, "600000.SH")
+        assert rules.is_at_limit_up(11.0, 10.0, "600000.SH")
         assert rules.is_one_word_limit_down(9.0, 9.0, 9.0, 9.0, 10.0, "600000.SH")
         assert not rules.is_one_word_limit_down(9.8, 9.9, 9.0, 9.0, 10.0, "600000.SH")
         assert rules.is_at_limit_down(9.0, 10.0, "600000.SH")

@@ -174,6 +174,38 @@ class AmplitudeLimitService:
         return px >= up - eps
 
     @staticmethod
+    def is_one_word_limit_up(
+        open_price: float,
+        high: float,
+        low: float,
+        close: float,
+        limit_up: float,
+        *,
+        ratio: float,
+        price_decimals: int,
+    ) -> bool:
+        """OHLC 均贴涨停价 → 一字涨停（全日封死）。
+
+        日线近似：开高低收都在涨停价容差内。普通收盘涨停但盘中有低于涨停的成交
+        （low/open 明显低于涨停）不算一字，不据此判定无法买入。
+        """
+        if float(ratio or 0.0) <= 0:
+            return False
+        up = float(limit_up or 0.0)
+        if up <= 0:
+            return False
+        ohlc = (
+            float(open_price or 0.0),
+            float(high or 0.0),
+            float(low or 0.0),
+            float(close or 0.0),
+        )
+        if any(px <= 0 for px in ohlc):
+            return False
+        eps = AmplitudeLimitService.limit_touch_eps(price_decimals)
+        return all(abs(px - up) <= eps for px in ohlc)
+
+    @staticmethod
     def is_at_limit_down(
         price: float,
         limit_down: float,

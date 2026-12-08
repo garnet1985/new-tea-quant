@@ -261,7 +261,7 @@ class OverallReport:
 
         CmdLayout.title.print_h2(f"{icon('warning')} 可交易性", stream=out)
         print(
-            f"{icon('triangle_up')} 涨停无法买入: {tradability.buy_at_limit_up_count}/"
+            f"{icon('triangle_up')} 一字涨停无法买入: {tradability.buy_at_limit_up_count}/"
             f"{tradability.buy_tradability_sample_count} "
             f"({tradability.limit_up_buy_ratio}%)",
             file=out,

@@ -514,7 +514,7 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
         self.assertEqual(inv.entry.price, 11.0)
 
-    def test_sell_blocked_at_limit_down_then_retries(self) -> None:
+    def test_sell_blocked_at_one_word_limit_down_then_retries(self) -> None:
         settings = _settings(
             goal={"stop_loss": {"stages": [{"ratio": -0.05, "close_invest": True}]}}
         )
@@ -528,9 +528,9 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         _react(inv, _tick("20240103", o=10.0, h=10.5, low=9.8, c=10.0, pre_close=10.0))
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
 
-        # T+1：触发止损，但收盘贴跌停（pre=10 → down=9）→ 挂起
+        # T+1：触发止损，但一字跌停（pre=10 → down=9，OHLC 全 9）→ 挂起
         self.assertTrue(
-            _react(inv, _tick("20240104", o=9.8, h=9.9, low=9.0, c=9.0, pre_close=10.0))
+            _react(inv, _tick("20240104", o=9.0, h=9.0, low=9.0, c=9.0, pre_close=10.0))
         )
         self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_EXIT)
         self.assertFalse(bool(inv.exit_info.date))
@@ -543,6 +543,30 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
         self.assertEqual(inv.exit_info.reason, "stop_loss")
         self.assertEqual(inv.exit_info.price, 9.3)
+
+    def test_sell_allowed_on_regular_limit_down_close(self) -> None:
+        """普通收盘跌停（盘中有高于跌停价）仍可按收盘价卖出。"""
+        settings = _settings(
+            goal={"stop_loss": {"stages": [{"ratio": -0.05, "close_invest": True}]}}
+        )
+        opp = Opportunity(
+            stock=StockInfo(id="600000.SH"),
+            record_of_today=_bar("20240102", o=10, h=11, low=9, c=10),
+            trigger_date="20240102",
+            trigger_price=10.0,
+        )
+        inv = _inv(opp, settings)
+        _react(inv, _tick("20240103", o=10.0, h=10.5, low=9.8, c=10.0, pre_close=10.0))
+        self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
+
+        # 收盘 9.0 贴跌停，但 open/high 高于跌停 → 不成一字，当日卖出
+        self.assertFalse(
+            _react(inv, _tick("20240104", o=9.8, h=9.9, low=9.0, c=9.0, pre_close=10.0))
+        )
+        self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
+        self.assertEqual(inv.exit_info.reason, "stop_loss")
+        self.assertEqual(inv.exit_info.price, 9.0)
+        self.assertFalse(bool(inv.exit_info.at_limit))
 
     def test_missing_pre_close_does_not_block(self) -> None:
         settings = _settings()
@@ -582,8 +606,9 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         self.assertTrue(inv.entry.at_limit)
         self.assertEqual(inv.entry.prev_close, 10.0)
 
+        # 一字跌停日卖出（allow=True）→ 成交并 stamp at_limit
         self.assertFalse(
-            _react(inv, _tick("20240104", o=9.8, h=9.9, low=9.0, c=9.0, pre_close=10.0))
+            _react(inv, _tick("20240104", o=9.0, h=9.0, low=9.0, c=9.0, pre_close=10.0))
         )
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
         self.assertTrue(inv.exit_info.at_limit)
@@ -670,9 +695,9 @@ class TestInvestmentStStatusTagsLimit(unittest.TestCase):
         _react(inv, _tick("20240103", o=10.0, h=10.2, low=9.9, c=10.0, pre_close=10.0))
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
 
-        # ST 跌停 = 9.5；收盘贴板 → 挂起
+        # ST 跌停 = 9.5；一字跌停 → 挂起
         self.assertTrue(
-            _react(inv, _tick("20240104", o=9.8, h=9.9, low=9.5, c=9.5, pre_close=10.0))
+            _react(inv, _tick("20240104", o=9.5, h=9.5, low=9.5, c=9.5, pre_close=10.0))
         )
         self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_EXIT)
 
@@ -790,13 +815,16 @@ class TestPendingExitKind(unittest.TestCase):
         _react(inv, _tick("20240104", o=9.8, h=9.9, low=9.0, c=9.2, pre_close=10.0))
         assert inv.pending_exit is not None
         self.assertEqual(inv.pending_exit.kind, "next_open_defer")
+        # 次日一字跌停（pre=9.2 → down=8.28）→ 开盘卖不出，继续挂
         self.assertTrue(
-            _react(inv, _tick("20240105", o=8.28, h=8.5, low=8.2, c=8.4, pre_close=9.2))
+            _react(
+                inv, _tick("20240105", o=8.28, h=8.28, low=8.28, c=8.28, pre_close=9.2)
+            )
         )
         self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_EXIT)
         self.assertEqual(inv.pending_exit.kind, "next_open_defer")
         self.assertFalse(
-            _react(inv, _tick("20240108", o=8.5, h=8.7, low=8.4, c=8.6, pre_close=8.4))
+            _react(inv, _tick("20240108", o=8.5, h=8.7, low=8.4, c=8.6, pre_close=8.28))
         )
         self.assertEqual(inv.exit_info.price, 8.5)
 

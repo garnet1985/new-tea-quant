@@ -307,7 +307,7 @@ class OverallReport:
             CmdLayout.text.meta(
                 [
                     f"涨停买 {sk.skipped_buy_at_limit_up}",
-                    f"跌停卖 {sk.skipped_sell_at_limit_down}",
+                    f"一字跌停卖 {sk.skipped_sell_at_limit_down}",
                     f"状态 {sk.skipped_stock_status}",
                     f"参与率跳过买/卖 {sk.skipped_buy_participation}/{sk.skipped_sell_participation}",
                     f"砍量 {sk.clipped_buy_participation}/{sk.clipped_sell_participation}",

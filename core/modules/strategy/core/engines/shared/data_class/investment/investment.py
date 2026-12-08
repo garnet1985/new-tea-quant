@@ -1357,17 +1357,30 @@ class Investment(Opportunity):
     def _eval_limit_down(
         self, price: float, bar: Dict[str, Any]
     ) -> Tuple[Optional[bool], Optional[float]]:
-        """返回 ``(是否贴跌停, prev_close)``；无法判断时 flag 为 None。"""
+        """返回 ``(是否一字跌停, prev_close)``；无法判断时 flag 为 None。
+
+        ``price`` 保留给调用方签名兼容，判定看 bar OHLC 是否全日贴跌停价。
+        """
+        _ = price
         prev = SafeBarValue.optional_float(bar, "pre_close")
         entity_id = self._entity_id()
         # 涨跌停比例带需 /prev；prev 缺失或为 0 时无法判定
         if prev is None or prev == 0 or not entity_id:
             return None, (prev if prev not in (None, 0) else None)
+        open_px = SafeBarValue.optional_float(bar, "open")
+        high_px = SafeBarValue.optional_float(bar, "high")
+        low_px = SafeBarValue.optional_float(bar, "low")
+        close_px = SafeBarValue.optional_float(bar, "close")
+        if None in (open_px, high_px, low_px, close_px):
+            return None, float(prev)
         return (
             bool(
-                self._rules().is_at_limit_down(
-                    price,
-                    prev,
+                self._rules().is_one_word_limit_down(
+                    float(open_px),
+                    float(high_px),
+                    float(low_px),
+                    float(close_px),
+                    float(prev),
                     entity_id,
                     status_tags=self._status_tags(bar),
                     as_of_date=self._as_of_from_bar(bar),
@@ -1430,7 +1443,10 @@ class Investment(Opportunity):
         return bool(at_limit)
 
     def _is_exit_blocked_by_limit_down(self, price: float, bar: Dict[str, Any]) -> bool:
-        """贴跌停且不允许出场 → True（本 tick 不成交）。"""
+        """一字跌停且不允许出场 → True（本 tick 不成交）。
+
+        普通收盘跌停（盘中有高于跌停价的成交）不拦截。
+        """
         if self._effective_allow_exit_at_limit_down():
             return False
         at_limit, _ = self._eval_limit_down(price, bar)

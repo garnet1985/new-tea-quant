@@ -142,8 +142,39 @@ from core.modules.agent.core.code.tools.post_process.enable import (
     set_post_processor_enabled,
 )
 from core.modules.agent.core.code.tools.general.calculator_tool import calculator
+from core.modules.agent.core.code.tools.general.cancel_job_tool import cancel_job
 from core.modules.agent.core.code.tools.general.duckdb_file_locks_tool import (
     duckdb_file_locks,
+)
+from core.modules.agent.core.code.tools.general.module_manager_tools import (
+    list_custom_modules,
+    preview_disable_module,
+    set_module_enabled,
+)
+from core.modules.agent.core.code.tools.general.market_rules_tool import (
+    describe_market,
+    list_markets,
+)
+from core.modules.agent.core.code.tools.strategy.package_tools import (
+    export_strategy_package,
+    import_strategy_package,
+)
+from core.modules.agent.core.code.tools.strategy.report_detail_tools import (
+    list_strategy_entities,
+    read_sim_series,
+)
+from core.modules.agent.core.code.tools.strategy.patch_settings import (
+    patch_strategy_settings,
+)
+from core.modules.agent.core.code.tools.strategy.retention_tools import (
+    delete_strategy_version,
+    prune_strategy_scans,
+)
+from core.modules.agent.core.code.tools.data.preview_stock_filter import (
+    preview_stock_filter,
+)
+from core.modules.agent.core.code.tools.post_process.run_post_process import (
+    run_post_process,
 )
 from core.modules.agent.core.code.tools.general.work_handoff import (
     complete_work_handoff_tool,
@@ -224,12 +255,25 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "write_strategy_rolling": write_strategy_rolling,
     "validate_strategy_rolling": validate_strategy_rolling,
     "read_progress": read_progress,
+    "cancel_job": cancel_job,
+    "export_strategy_package": export_strategy_package,
+    "import_strategy_package": import_strategy_package,
+    "list_custom_modules": list_custom_modules,
+    "preview_disable_module": preview_disable_module,
+    "set_module_enabled": set_module_enabled,
     "list_strategy_summaries": list_strategy_summaries,
     "read_execution_report": read_execution_report,
     "read_attribution_report": read_attribution_report,
     "read_scan_report": read_scan_report,
     "read_rolling_report": read_rolling_report,
     "read_strategy_entity_report": read_strategy_entity_report,
+    "list_strategy_entities": list_strategy_entities,
+    "read_sim_series": read_sim_series,
+    "patch_strategy_settings": patch_strategy_settings,
+    "delete_strategy_version": delete_strategy_version,
+    "prune_strategy_scans": prune_strategy_scans,
+    "list_markets": list_markets,
+    "describe_market": describe_market,
     "create_tag": create_tag,
     "write_tag_files": write_tag_files,
     "validate_tag": validate_tag,
@@ -244,6 +288,7 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "check_data_freshness": check_data_freshness,
     "list_indicators": list_indicators,
     "list_stock_pool_dimensions": list_stock_pool_dimensions,
+    "preview_stock_filter": preview_stock_filter,
     "start_data_renew": start_data_renew,
     "read_renew_progress": read_renew_progress,
     "create_table": create_table,
@@ -278,6 +323,7 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "set_post_processor_enabled": set_post_processor_enabled,
     "set_post_process_run_enabled": set_post_process_run_enabled,
     "get_post_process_run_enabled": get_post_process_run_enabled,
+    "run_post_process": run_post_process,
 }
 
 

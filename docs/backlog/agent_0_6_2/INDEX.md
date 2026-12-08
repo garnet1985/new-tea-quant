@@ -16,6 +16,9 @@
 | work lanes | Nav 只出 `work`；lane+kind 闸；ideate→plan_confirm；五场景；handoff 同轮换闸；非 strategy 补刀；契约冒烟 | [`WORK_LANES.md`](./WORK_LANES.md) |
 | Action 管道 | `run_queue` 全队列；E7 正则用户序 + 同跨度闸门 | [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md)、[`NAVIGATOR_INTENTS.md`](./NAVIGATOR_INTENTS.md) §E7 |
 | 刻意不做 | decision 进 agent；CSV 一键灌库；Nav 再拆 work | WORK_LANES |
+| cancel_job | pending 真删队；running **不装停**（如实「已开跑无法停下」） | agent `cancel_job` |
+| 模块/包/池 | custom 开关；策略 zip 导出导入；股票池干跑 | `list_custom_modules` / package / `preview_stock_filter` |
+| 报告/市场/清理 | 实体榜+曲线；settings 补丁；市场只读；版本/扫描清理；后处理试跑 | agent 新工具 |
 
 **暂缓 / 诚实缺口**
 

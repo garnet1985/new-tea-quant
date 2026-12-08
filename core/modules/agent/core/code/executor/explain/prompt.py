@@ -41,8 +41,14 @@ WIKI_READ_TOOLS: FrozenSet[str] = frozenset(
         "read_rolling_report",
         "list_indicators",
         "list_stock_pool_dimensions",
+        "preview_stock_filter",
+        "list_markets",
+        "describe_market",
+        "list_strategy_entities",
+        "read_sim_series",
         "check_data_freshness",
         "list_data_contract_keys",
+        "list_custom_modules",
     }
 )
 

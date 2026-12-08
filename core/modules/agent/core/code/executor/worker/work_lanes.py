@@ -25,6 +25,7 @@ _FS: FrozenSet[str] = frozenset(
         "list_module_docs",
         "search_module_docs",
         "read_module_doc",
+        "list_custom_modules",
         "calculator",
         "handoff_work",
         "complete_work_handoff",
@@ -35,20 +36,31 @@ _FS: FrozenSet[str] = frozenset(
 _STRAT_READ: FrozenSet[str] = frozenset(
     {
         "read_progress",
+        "cancel_job",
+        "export_strategy_package",
         "list_strategy_summaries",
         "read_execution_report",
         "read_attribution_report",
         "read_scan_report",
         "read_rolling_report",
         "read_strategy_entity_report",
+        "list_strategy_entities",
+        "read_sim_series",
+        "list_markets",
+        "describe_market",
     }
 )
 _STRAT_AUTHOR = frozenset(
     {
         "create_strategy",
         "write_strategy_files",
+        "patch_strategy_settings",
         "validate_strategy",
         "set_strategy_enabled",
+        "export_strategy_package",
+        "import_strategy_package",
+        "delete_strategy_version",
+        "prune_strategy_scans",
     }
 )
 _STRAT_KINDS: dict[str, FrozenSet[str]] = {
@@ -94,19 +106,24 @@ _STRAT_PROBE = frozenset(
     {
         "list_indicators",
         "list_stock_pool_dimensions",
+        "preview_stock_filter",
         "trading_calendar",
         "check_data_freshness",
         "list_data_contract_keys",
         "describe_data_contract",
         "list_tag_summaries",
         "check_scan_readiness",
+        "list_markets",
+        "describe_market",
     }
 )
 _STRAT_COMMON = _FS | _STRAT_READ | _STRAT_PROBE
 _STRAT_BROAD = frozenset().union(_STRAT_COMMON, *(_STRAT_KINDS.values()))
 
 # ----- tag -----
-_TAG_READ = frozenset({"read_progress", "list_tag_summaries", "read_tag_report"})
+_TAG_READ = frozenset(
+    {"read_progress", "cancel_job", "list_tag_summaries", "read_tag_report"}
+)
 _TAG_AUTHOR = frozenset(
     {"create_tag", "write_tag_files", "validate_tag", "set_tag_enabled"}
 )
@@ -122,6 +139,7 @@ _TAG_PROBE = frozenset(
         "list_data_contract_keys",
         "describe_data_contract",
         "list_stock_pool_dimensions",
+        "preview_stock_filter",
         "trading_calendar",
         "check_data_freshness",
     }
@@ -141,6 +159,7 @@ _DOPS_INSPECT = frozenset(
         "check_data_freshness",
         "list_indicators",
         "list_stock_pool_dimensions",
+        "preview_stock_filter",
         "trading_calendar",
         "duckdb_file_locks",
     }
@@ -149,6 +168,7 @@ _DOPS_RENEW = frozenset(
     {
         "start_data_renew",
         "read_renew_progress",
+        "cancel_job",
         "check_data_freshness",
         "list_data_sources",
     }
@@ -159,7 +179,7 @@ _DOPS_KINDS: dict[str, FrozenSet[str]] = {
     "inspect": _DOPS_INSPECT,
     "investigate": _DOPS_RENEW | _DOPS_INSPECT,
 }
-_DOPS_COMMON = _FS | frozenset({"read_progress"})
+_DOPS_COMMON = _FS | frozenset({"read_progress", "cancel_job"})
 _DOPS_BROAD = frozenset().union(_DOPS_COMMON, *(_DOPS_KINDS.values()))
 
 # ----- data_ext -----
@@ -211,6 +231,7 @@ _DEXT_PPP = frozenset(
         "set_post_processor_enabled",
         "set_post_process_run_enabled",
         "get_post_process_run_enabled",
+        "run_post_process",
     }
 )
 _DEXT_SERIES = frozenset(
@@ -247,6 +268,8 @@ _DEXT_COMMON = _FS | frozenset(
         "list_series_relations",
         "describe_series_relation",
         "get_post_process_run_enabled",
+        "preview_disable_module",
+        "set_module_enabled",
     }
 )
 _DEXT_BROAD = frozenset().union(_DEXT_COMMON, *(_DEXT_KINDS.values()))

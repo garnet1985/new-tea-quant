@@ -35,6 +35,15 @@ def _array(item_schema: Dict[str, Any], description: str = "") -> Dict[str, Any]
     return out
 
 
+def _dim_filter_object(description: str) -> Dict[str, Any]:
+    """stock_list_filter 侧：维度名 → 字符串数组。"""
+    return {
+        "type": "object",
+        "description": description,
+        "additionalProperties": _array(_string("维度取值")),
+    }
+
+
 _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="web_search",
@@ -647,6 +656,101 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
+        name="cancel_job",
+        description=(
+            "尝试取消长任务（task_id / job_id）。"
+            "仅当任务还在队列、尚未开跑时才能真取消；"
+            "已经开始跑的回测/扫描/续传无法停下——"
+            "工具会如实返回，禁止对用户说「已停止」或「正在取消」。"
+            "卡住僵死任务不在本工具范围（管道坞「放弃」）。"
+        ),
+        parameters=_object(
+            {
+                "task_id": _string("启动类工具返回的任务 id（与 job_id 同义）"),
+            },
+            ["task_id"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="export_strategy_package",
+        description=(
+            "导出策略交流包为 zip，写入 userspace/system/agent/exports/。"
+            "默认 scope=bundle（含依赖）；scope=strategy 仅策略目录。"
+            "返回相对 path，可交给用户或再 import_strategy_package。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "scope": _string("bundle（默认）或 strategy"),
+            },
+            ["key"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="import_strategy_package",
+        description=(
+            "从 userspace 相对路径导入策略 zip。"
+            "默认 dry_run=true 只预览冲突；确认后再 dry_run=false。"
+            "force=覆盖；skip_existing=跳过已有；二者不可同开。"
+            "path 须在 strategies/、tags/、modules/ 或 system/agent/ 下。"
+        ),
+        parameters=_object(
+            {
+                "path": _string(
+                    "相对 userspace，如 system/agent/exports/xxx.zip"
+                ),
+                "dry_run": _boolean("true=只预览（默认）；false=真正写入"),
+                "force": _boolean("冲突时覆盖；默认 false"),
+                "skip_existing": _boolean("冲突时跳过；默认 false"),
+            },
+            ["path"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="list_custom_modules",
+        description=(
+            "列出 package=custom 的代码模块（名/启用/健康）。"
+            "data_ext 建表前用本工具选 module；可选 enabled_only。"
+        ),
+        parameters=_object(
+            {"enabled_only": _boolean("true=只列启用且健康；默认 false")},
+            [],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="preview_disable_module",
+        description=(
+            "预览关闭某 custom 模块时会连带关掉哪些下游。"
+            "关模块前先用本工具，再征得同意后 set_module_enabled cascade=true。"
+        ),
+        parameters=_object(
+            {"name": _string("模块名，如 ntq_demo")},
+            ["name"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="set_module_enabled",
+        description=(
+            "启用或关闭 custom（或 typed）模块；不能改 core。"
+            "关且有下游时须 cascade=true（先 preview_disable_module 并征得同意）。"
+            "开之前依赖须已满足。"
+        ),
+        parameters=_object(
+            {
+                "name": _string("模块名，如 ntq_demo"),
+                "is_enabled": _boolean("true=启用，false=关闭"),
+                "cascade": _boolean("关闭时连带下游；默认 false"),
+            },
+            ["name", "is_enabled"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
         name="list_strategy_summaries",
         description=(
             "列出本机策略及最新执行报告摘要（默认资金层 portfolio）。"
@@ -735,6 +839,114 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "layer": _string("可选。enum / price / portfolio；默认三层都试"),
             },
             ["key", "stock_id"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="list_strategy_entities",
+        description=(
+            "读某层 entity_list 榜（enum/price），按 sort_by 排序返回前若干只。"
+            "overall 摘要不够、要看贡献股或点名解读前先用；禁止据此荐股。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "layer": _string("enum 或 price；默认 price"),
+                "version_id": _string("可选主版本号"),
+                "limit": _integer("返回条数，默认 12，最大 40"),
+                "sort_by": _string("排序字段，默认 avg_roi；enum 可用 opportunities"),
+            },
+            ["key"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="read_sim_series",
+        description=(
+            "读资金净值（portfolio/equity）或单票价格累计 ROI（price/cum_exit_roi）曲线摘要。"
+            "自动降采样；解释走势只用返回点，禁止荐股。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "layer": _string("portfolio（默认）或 price"),
+                "metric": _string("portfolio 用 equity；price 用 cum_exit_roi"),
+                "entity_id": _string("price 层必填，如 600519.SH"),
+                "version_id": _string("可选；默认 latest"),
+                "start_date": _string("可选 YYYYMMDD"),
+                "end_date": _string("可选 YYYYMMDD"),
+                "max_points": _integer("采样点数，默认 40"),
+            },
+            ["key"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="patch_strategy_settings",
+        description=(
+            "用 JSON 片段浅合并 settings 顶层键（如只改 goal/simulation/data），"
+            "不必整文件 write_strategy_files。"
+            "嵌套块按顶层键整体替换；改完 validate_strategy。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "patch": {
+                    "type": "object",
+                    "description": "要合并的 settings 顶层键对象",
+                    "additionalProperties": True,
+                },
+            },
+            ["key", "patch"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="delete_strategy_version",
+        description=(
+            "删除某个回测主 version 产物（含挂靠归因/滚动）。不改 settings。"
+            "不可恢复；须用户同意后传 confirm=true。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "version_id": _string("版本号，如 3 或 v3"),
+                "confirm": _boolean("必须 true 才执行删除"),
+            },
+            ["key", "version_id", "confirm"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="prune_strategy_scans",
+        description=(
+            "按保留策略清理旧扫描日目录。须 confirm=true；可选 max_versions。"
+        ),
+        parameters=_object(
+            {
+                "key": _string("策略 meta.key 或相对路径"),
+                "max_versions": _integer("可选保留天数上限"),
+                "confirm": _boolean("必须 true 才执行"),
+            },
+            ["key", "confirm"],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="list_markets",
+        description="列出可用 market_id（策略 settings.market_id）。只读。",
+        parameters=_object({}, []),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="describe_market",
+        description=(
+            "只读某市场规则摘要（费用/交收/T+N/涨跌停门闸等）。"
+            "不切换进程挂载；省略 market_id 则用默认市场。"
+        ),
+        parameters=_object(
+            {"market_id": _string("可选，如 CN 或 SSE 对应配置 id")},
+            [],
         ),
         implemented=True,
     ),
@@ -902,6 +1114,24 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "dim": _string(
                     "可选：area、industry、board、market、list_status；省略则全部"
                 ),
+            },
+            [],
+        ),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="preview_stock_filter",
+        description=(
+            "按 include/exclude 干跑本机股票池，返回命中数量与少量样本 id。"
+            "写 settings.data.stock_list_filter 或定测试样本前先用；不是荐股。"
+        ),
+        parameters=_object(
+            {
+                "include": _dim_filter_object(
+                    "纳入：如 {\"market\":[\"SSE\"],\"list_status\":[\"L\"]}"
+                ),
+                "exclude": _dim_filter_object("排除：如 {\"industry\":[\"银行\"]}"),
+                "sample_limit": _integer("返回样本 id 条数，默认 12，最大 50"),
             },
             [],
         ),
@@ -1372,6 +1602,24 @@ _TOOLS: tuple[ToolSpec, ...] = (
         name="get_post_process_run_enabled",
         description="读取工作区级扫描后处理总开关。只读。",
         parameters=_object({}, []),
+        implemented=True,
+    ),
+    ToolSpec(
+        name="run_post_process",
+        description=(
+            "用策略已有扫描日产物显式试跑某个 PostProcessor（忽略 is_enabled）。"
+            "须 processor_key + strategy_key；date 可省略用最新扫描日。"
+            "不是荐股；扫描后自动跑仍看方案启用与总开关。"
+        ),
+        parameters=_object(
+            {
+                "processor_key": _string("方案 key，如 presenter"),
+                "strategy_key": _string("策略 meta.key 或相对路径"),
+                "date": _string("可选扫描日 YYYYMMDD"),
+                "limit": _integer("最多载入机会条数，默认 80"),
+            },
+            ["processor_key", "strategy_key"],
+        ),
         implemented=True,
     ),
 )

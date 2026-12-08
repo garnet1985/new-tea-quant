@@ -175,6 +175,13 @@ def calculate_tag(self, ctx: TagContext) -> dict | None:
 - 校验未通过就按 errors 修改，通过之前不要回测；不要把同一份文件原样再写一遍。
 - 同指纹要强制重跑时：`start_*` 传 `ignore_cache: true`（对应 CLI `-f`）；默认不传。
 - 启用/禁用：`set_strategy_enabled`；未启用不能 start_*。决策者模式（`sd`）只走 CLI/UI，本助手不代操作。
+- 用户要停任务：用 `cancel_job`（传 start_* 返回的 `task_id`）。**只有还在队列、没开跑才能真取消**；已开跑则工具会说停不了——如实转告，禁止编「已停止 / 正在取消」。
+- 导出/导入策略包：`export_strategy_package` → `system/agent/exports/`；导入先 `import_strategy_package`（默认 dry_run）再确认后 `dry_run=false`。
+- 股票池样本量：`preview_stock_filter`（include/exclude）看命中数；维度选项仍用 `list_stock_pool_dimensions`。
+- 报告细读：`list_strategy_entities`（榜）、`read_sim_series`（净值/累计 ROI 曲线）；单票仍用 `read_strategy_entity_report`。
+- 小改 settings：优先 `patch_strategy_settings`（JSON 顶层合并）；大改/改 hooks 仍 `write_strategy_files`。
+- 市场规则：`list_markets` / `describe_market`（只读，不挂载）。
+- 清产物：`delete_strategy_version` / `prune_strategy_scans` 须用户同意且 `confirm=true`。
 - 写码前可看 `list_tag_summaries`：有现成特征标签则在 settings 的 data.required 引用，避免把复杂规则全塞进 hooks。
 - POC / 大股票池：确认执行后 settings 须落地采样——例如 `sampling: {use_sampling: True, strategy: "random", sampling_amount: 300, random: {seed: 42}}`；只要某板块则配 `data.stock_list_filter`。用户要全市场才关采样。
 - 回测结束后先 read_execution_report layer=enum，再读 layer=price；资金层仅在用户确认「资金模拟计划」后再 start_portfolio 并读 layer=portfolio。
@@ -227,14 +234,15 @@ def is_opportunity(self, ctx: StrategyContext, records: Records) -> bool:
 供探查本机表/契约/数据源，或在 **userspace** 建自定义表 / 数据源 handler；不是日常主流程。域能力在 DataManager / DataSourceManager；本处工具只传参。
 
 - 只读：`list_data_tables` / `describe_data_table` / `list_data_contract_keys` / `describe_data_contract` / `list_data_sources` / `check_data_freshness` / `list_indicators` / `list_stock_pool_dimensions`。
-- 数据更新：`start_data_renew`（可选 source / force）→ `read_renew_progress`；完成前不要编造新鲜度或行数。
+- 数据更新：`start_data_renew`（可选 source / force）→ `read_renew_progress`；完成前不要编造新鲜度或行数。停任务同上：`cancel_job`（pending 真取消；running 诚实说停不了）。
+- custom 模块：`list_custom_modules` 选 `module`；开关用 `set_module_enabled`（关前 `preview_disable_module`，有下游须 cascade + 用户同意）。
 - 建用户表：`create_table`（须 `module`）→ `write_table_files` → `validate_table` →（需要时）`ensure_physical_table`；写入启用的 custom 模块 `tables/`，表名须 `cust_{kind}_*`。
 - 建数据源：`create_data_source`（须 `module`）→ `write_data_source_files` → `register_data_source` → `validate_data_source`；写入该模块 `data_source/handlers/`，mapping key 扁平、handler 形如 `my_src.MySrcHooks`。绑定表须已注册（用户表先走建表链路）。
 - 建数据契约：`create_data_contract`（须 `module`）→ `write_data_contract_files` → `register_data_contract_key` → `validate_data_contract`；写入该模块 `data_contract/`，`data_key` 点分小写，常量写入同根 `data_keys.py` 的 `USER_DATA_KEY`。
 - **自有 CSV（当前上限）**：助手可脚手架表/契约并指导把文件放进模块目录；**没有**「上传路径 → 自动灌库」工具。演示对照：`ntq_demo` 的契约读 CSV、或 `tables/.../load_from_csv.py`。灌数/校验需用户本机执行导入脚本或后续产品能力。
 - 后处理：`create_post_process_adapter` / `create_post_process_processor` 均须 `module`，写入该模块 `post_process/`。
 - 序列关系：在 **data_ext** 且 kind=`series_relation` 时可 `list/describe/create/write/validate/run_series_relation`（写入 `ntq_series_relation` 模块）；策略作业不要直接建，应 `handoff_work`。
-- 机会后处理：只读 `list_post_process_adapters` / `list_post_process_processors` / `describe_post_process_*` / `get_post_process_run_enabled`；Adapter：`create_post_process_adapter` → `write_post_process_adapter_files` → `validate_post_process_adapter`；方案：`create_post_process_processor` → `write_post_process_processor` → `validate_post_process_processor`；启用：`set_post_processor_enabled`（单方案）/ `set_post_process_run_enabled`（工作区总开关；关闭后所有方案都不跑）。`is_enabled: true` 且总开关开时扫描后自动跑，与策略 settings 无关。
+- 机会后处理：只读 `list_post_process_adapters` / `list_post_process_processors` / `describe_post_process_*` / `get_post_process_run_enabled`；Adapter：`create_post_process_adapter` → `write_post_process_adapter_files` → `validate_post_process_adapter`；方案：`create_post_process_processor` → `write_post_process_processor` → `validate_post_process_processor`；启用：`set_post_processor_enabled`（单方案）/ `set_post_process_run_enabled`（工作区总开关；关闭后所有方案都不跑）。`is_enabled: true` 且总开关开时扫描后自动跑，与策略 settings 无关。显式试跑：`run_post_process`（须已有扫描日产物）。
 - **禁止污染 core**：不要写 `core/tables`，不要用 `sys_` 前缀创建/改结构；不要改各类 `_template` / `contract_example` / 系统 `data_contracts/`。
 - 若用户要求改系统默认表（`sys_*` / `core/tables`）结构：先 **警告**（影响面、不可逆），等明确「确认」后仍不要直接改 core 文件；应说明走正式迁移/开发流程。工具会拒绝结构性操作。
 

@@ -810,9 +810,9 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="create_table",
         description=(
-            "在 userspace/extensions/tables 从空模板新建用户表骨架。"
+            "在指定启用的 custom 模块 tables/ 从空模板新建用户表骨架。"
+            "须传 module（写入启用的 custom 模块 tables/）。"
             "表名须 cust_{kind}_主题；禁止写入 core/tables 或使用 sys_。"
-            "目录已存在时不要覆盖。"
         ),
         parameters=_object(
             {
@@ -820,12 +820,13 @@ _TOOLS: tuple[ToolSpec, ...] = (
                     "表目录相对路径，例如 my_signals 或 demo/signals。"
                     "每段以字母开头，只含字母、数字、下划线。"
                 ),
+                "module": _string("目标 custom 模块名（userspace/modules/<id>）"),
                 "kind": _string("表种类：data（默认）/ map / cache / tmp / meta"),
                 "table_name": _string(
                     "可选。schema.name，须 cust_{kind}_主题；省略则按目录叶名生成"
                 ),
             },
-            ["key"],
+            ["key", "module"],
         ),
         implemented=True,
     ),
@@ -872,8 +873,8 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="create_data_source",
         description=(
-            "在 userspace/extensions/data_source/handlers 从空模板新建 handler 骨架。"
-            "目录已存在时不要覆盖；不会自动改 mapping.py。"
+            "在指定启用的 custom 模块 data_source/handlers 从空模板新建 handler 骨架。"
+            "须传 module（写入启用的 custom 模块 data_source/）。"
         ),
         parameters=_object(
             {
@@ -881,11 +882,12 @@ _TOOLS: tuple[ToolSpec, ...] = (
                     "handler 目录相对路径，例如 my_src 或 demo/my_src。"
                     "每段以字母开头，只含字母、数字、下划线。"
                 ),
+                "module": _string("目标 custom 模块名"),
                 "hooks_class_name": _string(
                     "可选。DataSourceHooks 子类名；省略则按目录叶名生成 XxxHooks"
                 ),
             },
-            ["key"],
+            ["key", "module"],
         ),
         implemented=True,
     ),
@@ -941,8 +943,8 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="create_data_contract",
         description=(
-            "在 userspace/extensions/data_contract 从 contract_example 新建契约骨架。"
-            "目录已存在时不要覆盖；不会自动改 data_keys.py。"
+            "在指定启用的 custom 模块 data_contract/ 从 contract_example 新建契约骨架。"
+            "须传 module（写入启用的 custom 模块 data_contract/）。"
         ),
         parameters=_object(
             {
@@ -950,6 +952,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
                     "契约目录相对路径，例如 my_feed。"
                     "每段以字母开头，只含字母、数字、下划线。"
                 ),
+                "module": _string("目标 custom 模块名"),
                 "data_key": _string("点分 data_key，如 my.feed.data；省略则按目录名生成"),
                 "const_name": _string("USER_DATA_KEY 常量名，SCREAMING_SNAKE；可省略"),
                 "contract_type": _string("time_series 或 non_time_series（默认）"),
@@ -957,7 +960,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "list_data_key": _string("scope=per_entity 时必填，如 stock.list"),
                 "display_name": _string("展示名；可省略"),
             },
-            ["key"],
+            ["key", "module"],
         ),
         implemented=True,
     ),
@@ -1043,7 +1046,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="create_series_relation",
         description=(
-            "在 userspace/extensions/series_relation 从空模板新建场景骨架。"
+            "在 userspace/modules/ntq_series_relation/series_relation 从空模板新建场景骨架。"
             "目录已存在时不要覆盖；发现即注册，无需 mapping。"
         ),
         parameters=_object(
@@ -1131,15 +1134,16 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="create_post_process_adapter",
         description=(
-            "在 userspace/extensions/post_process/adapters 从空模板新建 Adapter。"
-            "目录已存在时不要覆盖。"
+            "在指定启用的 custom 模块 post_process/adapters 从空模板新建 Adapter。"
+            "须传 module（写入启用的 custom 模块 post_process/adapters）。"
         ),
         parameters=_object(
             {
                 "name": _string("adapter 目录名，单段，字母开头"),
+                "module": _string("目标 custom 模块名"),
                 "display_name": _string("展示名；可省略"),
             },
-            ["name"],
+            ["name", "module"],
         ),
         implemented=True,
     ),
@@ -1171,17 +1175,18 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="create_post_process_processor",
         description=(
-            "新建 PostProcessor YAML 骨架（默认 is_enabled=false）。"
-            "可选预挂一个 adapter_name。"
+            "在指定 custom 模块下新建 PostProcessor JSON 骨架（默认 is_enabled=false）。"
+            "须传 module；可选预挂 adapter_name。"
         ),
         parameters=_object(
             {
                 "key": _string("方案目录名 / key，单段"),
+                "module": _string("目标 custom 模块名"),
                 "name": _string("展示名；可省略"),
                 "adapter_name": _string("可选，预写入 adapters 的 adapter 名"),
                 "is_enabled": _boolean("是否启用，默认 false"),
             },
-            ["key"],
+            ["key", "module"],
         ),
         implemented=True,
     ),

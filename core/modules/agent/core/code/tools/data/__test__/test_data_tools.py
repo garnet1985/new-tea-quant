@@ -14,10 +14,31 @@ from core.modules.agent.core.code.tools.data.create_table import create_table
 from core.modules.agent.core.code.tools.data.write_table_files import write_table_files
 
 
+from core.infra.module_manager.contracts import ModuleRecord
+
+
+def _rec(name: str, root: Path) -> ModuleRecord:
+    return ModuleRecord(
+        name=name,
+        package="custom",
+        group="tools",
+        version="0.1.0",
+        min_core_version="0.6.0",
+        description="",
+        display_title=None,
+        root=root,
+        enabled=True,
+        can_disable=True,
+        health="ok",
+    )
+
+
 @pytest.fixture()
 def tables_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    tables = tmp_path / "extensions" / "tables"
-    template = tables / "_template" / "empty_table"
+    mod_root = tmp_path / "modules" / "demo_ext"
+    mod_root.mkdir(parents=True)
+    tables = mod_root / "tables"
+    template = tmp_path / "system" / "templates" / "tables" / "empty_table"
     template.mkdir(parents=True)
     (template / "schema.py").write_text(
         'schema = {\n'
@@ -40,21 +61,34 @@ def tables_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "        super().__init__(_schema['name'], db)\n",
         encoding="utf-8",
     )
+    rec = _rec("demo_ext", mod_root)
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_extensions_tables_directory",
-        lambda: tables,
+        "core.infra.project_context.ProjectContext.path.get_table_scaffold_template",
+        lambda: template,
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.get",
+        staticmethod(lambda name: rec if name == "demo_ext" else None),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active",
+        staticmethod(lambda: [rec]),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active_code_modules",
+        staticmethod(lambda: [rec]),
     )
     return tables
 
 
 def test_agent_create_table_delegates(tables_root: Path) -> None:
-    created = create_table({"key": "agent_tbl"})
+    created = create_table({"key": "agent_tbl", "module": "demo_ext"})
     assert created.get("ok") is True, created
     assert (tables_root / "agent_tbl" / "schema.py").is_file()
 
 
 def test_agent_write_rejects_sys(tables_root: Path) -> None:
-    assert create_table({"key": "safe"}).get("ok") is True
+    assert create_table({"key": "safe", "module": "demo_ext"}).get("ok") is True
     out = write_table_files(
         {
             "key": "safe",
@@ -71,9 +105,12 @@ def test_agent_write_rejects_sys(tables_root: Path) -> None:
 
 @pytest.fixture()
 def handlers_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    root = tmp_path / "extensions" / "data_source"
-    handlers = root / "handlers"
-    template = handlers / "_template" / "example"
+    mod_root = tmp_path / "modules" / "demo_ext"
+    mod_root.mkdir(parents=True)
+    handlers_mod = mod_root / "data_source" / "handlers"
+    legacy = tmp_path / "extensions" / "data_source"
+    legacy.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "data_source" / "empty_handler"
     template.mkdir(parents=True)
     (template / "handler.py").write_text(
         "from core.modules.data_source.contracts import DataSourceHooks\n"
@@ -82,20 +119,41 @@ def handlers_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         encoding="utf-8",
     )
     (template / "settings.py").write_text("# placeholder\n", encoding="utf-8")
-    (root / "mapping.py").write_text("DATA_SOURCES = {}\n", encoding="utf-8")
+    (legacy / "mapping.py").write_text("DATA_SOURCES = {}\n", encoding="utf-8")
+    rec = _rec("demo_ext", mod_root)
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_data_source_handler_scaffold_template",
+        lambda: template,
+    )
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_data_source_handlers_directory",
-        lambda: handlers,
+        lambda: legacy / "handlers",
     )
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_data_source_mapping_path",
-        lambda: root / "mapping.py",
+        lambda: legacy / "mapping.py",
     )
-    return handlers
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_data_source_root",
+        lambda: legacy,
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.get",
+        staticmethod(lambda name: rec if name == "demo_ext" else None),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active",
+        staticmethod(lambda: [rec]),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active_code_modules",
+        staticmethod(lambda: [rec]),
+    )
+    return handlers_mod
 
 
 def test_agent_create_data_source_delegates(handlers_root: Path) -> None:
-    created = create_data_source({"key": "agent_src"})
+    created = create_data_source({"module": "demo_ext", "key": "agent_src"})
     assert created.get("ok") is True, created
     assert (handlers_root / "agent_src" / "handler.py").is_file()
     assert "AgentSrcHooks" in (
@@ -105,8 +163,12 @@ def test_agent_create_data_source_delegates(handlers_root: Path) -> None:
 
 @pytest.fixture()
 def contracts_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    root = tmp_path / "extensions" / "data_contract"
-    example = root / "contract_example"
+    mod_root = tmp_path / "modules" / "demo_ext"
+    mod_root.mkdir(parents=True)
+    contracts_mod = mod_root / "data_contract"
+    example = (
+        tmp_path / "system" / "templates" / "data_contract" / "contract_example"
+    )
     example.mkdir(parents=True)
     (example / "declaration.py").write_text("X = {}\n", encoding="utf-8")
     (example / "contract.py").write_text(
@@ -116,20 +178,33 @@ def contracts_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "        return []\n",
         encoding="utf-8",
     )
-    (root / "data_keys.py").write_text(
-        "class USER_DATA_KEY:\n    pass\n",
-        encoding="utf-8",
+    rec = _rec("demo_ext", mod_root)
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_data_contract_scaffold_template",
+        lambda: example,
     )
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_data_contract_root",
-        lambda: root,
+        "core.infra.module_manager.ModuleManager.get",
+        staticmethod(lambda name: rec if name == "demo_ext" else None),
     )
-    return root
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active",
+        staticmethod(lambda: [rec]),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active_code_modules",
+        staticmethod(lambda: [rec]),
+    )
+    return contracts_mod
 
 
 def test_agent_create_data_contract_delegates(contracts_root: Path) -> None:
     created = create_data_contract(
-        {"key": "agent_feed", "data_key": "agent.feed.data"}
+        {
+            "module": "demo_ext",
+            "key": "agent_feed",
+            "data_key": "agent.feed.data",
+        }
     )
     assert created.get("ok") is True, created
     assert (contracts_root / "agent_feed" / "declaration.py").is_file()

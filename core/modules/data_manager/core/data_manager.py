@@ -397,9 +397,12 @@ class DataManager:
                 for table_folder in sorted(_dirs_with_schema(core_tables_dir)):
                     self.register_table(str(table_folder), from_core=True)
 
-            # 2. userspace/extensions/tables（cust_{kind}_主题）
-            userspace_tables_dir = ProjectContext.path.get_extensions_tables_directory()
-            if userspace_tables_dir.exists():
+            # 2. userspace：启用 custom 模块 tables/
+            from core.infra.module_manager import CONTENT_KIND_TABLES, ModuleManager
+
+            for userspace_tables_dir in ModuleManager.list_content_root_paths(
+                CONTENT_KIND_TABLES
+            ):
                 for table_folder in sorted(_dirs_with_schema(userspace_tables_dir)):
                     self.register_table(str(table_folder), from_core=False)
 
@@ -414,7 +417,7 @@ class DataManager:
     # ------------------------------------------------------------------
 
     def rediscover_tables(self) -> None:
-        """重新扫描 ``core/tables`` 与 ``userspace/extensions/tables`` 并刷新缓存。
+        """重新扫描 ``core/tables`` 与启用 custom 模块 ``tables/`` 并刷新缓存。
 
         跨模块请用本方法，勿调用 ``_discover_tables``。
         """
@@ -435,13 +438,16 @@ class DataManager:
     def scaffold_user_table(
         *,
         key: str,
+        module: str,
         kind: str = "data",
         table_name: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """在 ``userspace/extensions/tables`` 从模板新建 cust_* 表骨架。拒写 core/tables。"""
+        """在指定 custom 模块 ``tables/`` 从模板新建 cust_* 表骨架。拒写 core/tables。"""
         from core.modules.data_manager.core.user_tables import UserTableOps
 
-        return UserTableOps.scaffold(key=key, kind=kind, table_name=table_name)
+        return UserTableOps.scaffold(
+            key=key, module=module, kind=kind, table_name=table_name
+        )
 
     @staticmethod
     def write_user_table_files(

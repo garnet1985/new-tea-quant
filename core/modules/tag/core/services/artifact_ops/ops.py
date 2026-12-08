@@ -12,7 +12,6 @@ from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
-_TEMPLATE_REL = Path("_template") / "empty_scenario"
 _CONTRACTS = (
     "from core.modules.tag.contracts import TagCalendarAsOfResult, TagContext, TagHooks"
 )
@@ -28,12 +27,11 @@ class TagArtifactOps:
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
 
-        root = ProjectContext.path.get_tags_root().resolve()
-        template = (root / _TEMPLATE_REL).resolve()
+        template = ProjectContext.path.get_tag_scaffold_template().resolve()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "标签模板不存在: extensions/tags/_template/empty_scenario",
+                "error": "标签模板不存在: system/templates/tags/empty_scenario",
             }
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {dest}"}
@@ -54,7 +52,7 @@ class TagArtifactOps:
                 shutil.rmtree(dest, ignore_errors=True)
             return {"ok": False, "error": str(exc)}
 
-        relative = f"extensions/tags/{key}"
+        relative = f"tags/{key}"
         return {
             "ok": True,
             "key": key,
@@ -306,19 +304,19 @@ class TagArtifactOps:
             try:
                 folder = Tag.resolve_folder(text)
                 path_id = Tag.resolve_path(text)
-                return folder, f"extensions/tags/{path_id}"
+                return folder, f"tags/{path_id}"
             except (FileNotFoundError, ValueError, OSError) as exc:
                 raise ValueError(f"目录名不合法：{text}") from exc
         try:
             folder = Tag.resolve_folder(text)
             path_id = Tag.resolve_path(text)
-            return folder, f"extensions/tags/{path_id}"
+            return folder, f"tags/{path_id}"
         except (FileNotFoundError, ValueError, OSError):
             root = ProjectContext.path.get_tags_root().resolve()
             dest = (root / text).resolve()
             if not dest.is_relative_to(root):
                 raise ValueError(f"目录名不合法：{text}") from None
-            return dest, f"extensions/tags/{text}"
+            return dest, f"tags/{text}"
 
     @classmethod
     def _enable_in_settings(cls, settings_file: Path) -> None:

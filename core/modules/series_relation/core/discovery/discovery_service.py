@@ -1,4 +1,4 @@
-"""扫描 userspace/extensions/series_relation。"""
+"""扫描启用 custom 模块下的 series_relation/ 场景树。"""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from core.infra.discovery import Discovery
-from core.infra.project_context import ProjectContext
+from core.infra.module_manager import CONTENT_KIND_SERIES_RELATION, ModuleManager
 from core.modules.series_relation.const import SETTINGS_FILE_NAME
 from core.modules.series_relation.core.discovery.discovered import DiscoveredRelation
 from core.modules.series_relation.core.settings.relation_settings import (
@@ -25,13 +25,36 @@ class DiscoveryService:
         root: Optional[Path] = None,
         declaration_lookup=None,
     ) -> List[DiscoveredRelation]:
-        base = root if root is not None else ProjectContext.path.get_series_relation_root()
-        if not base.exists():
-            return []
+        bases: List[Path]
+        if root is not None:
+            bases = [root]
+        else:
+            bases = ModuleManager.list_content_root_paths(CONTENT_KIND_SERIES_RELATION)
 
         found: List[DiscoveredRelation] = []
         keys_seen: Dict[str, str] = {}
 
+        for base in bases:
+            if not base.exists():
+                continue
+            DiscoveryService._walk_base(
+                base,
+                declaration_lookup=declaration_lookup,
+                found=found,
+                keys_seen=keys_seen,
+            )
+
+        found.sort(key=lambda item: (item.key, item.relative_path))
+        return found
+
+    @staticmethod
+    def _walk_base(
+        base: Path,
+        *,
+        declaration_lookup,
+        found: List[DiscoveredRelation],
+        keys_seen: Dict[str, str],
+    ) -> None:
         for dirpath, dirnames, filenames in os.walk(base):
             dirnames[:] = [d for d in dirnames if not str(d).startswith("_")]
             if "results" in dirnames:
@@ -77,9 +100,6 @@ class DiscoveryService:
                     settings=normalized,
                 )
             )
-
-        found.sort(key=lambda item: (item.key, item.relative_path))
-        return found
 
     @staticmethod
     def find(

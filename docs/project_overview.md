@@ -34,9 +34,10 @@ new-tea-quant/
 │   ├── system.json         # 发行元数据 SSOT（SystemMeta 只读此文件）
 │   └── default_config/     # 默认配置 JSON
 ├── userspace/              # 用户数据与配置（gitignore 大部）
-│   ├── system/             # config / db / backup / updater 等
+│   ├── system/             # config / db / backup / updater / templates / agent 等
 │   ├── strategies/         # 用户策略包
-│   └── extensions/         # 用户扩展（tags / data_source / post_process…）
+│   ├── tags/               # 用户标签场景
+│   └── modules/            # 可关 custom（ntq_external / ntq_demo / ntq_series_relation…）
 └── experiments/            # 实验与草稿（非产品路径）
 ```
 
@@ -104,7 +105,7 @@ new-tea-quant/
 
 **AI 三角（勿混）：** `infra.ai` = 本机供应商补全；`modules.agent` = 对话与工具编排；`modules.ntq_external` = 官网会员 AI 通道。无独立 `modules.assistant`。
 
-策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`；scan 后处理见 `userspace/extensions/post_process/`。细节以各模块 README 与 `docs/` 为准。
+策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`；scan 后处理进启用 custom 的 `post_process/`（演示见 `ntq_demo`）。细节以各模块 README 与 `docs/` 为准。
 
 ---
 
@@ -197,6 +198,6 @@ Docker 说明见 [`docker.md`](./docker.md)。
 | 某个模块 API / 架构 | 该模块根下 `README.md`、`API.md`、`docs/` |
 | 新建模块骨架 | [`docs/doc_templates/`](./doc_templates/) |
 | 模块边界硬约束 | [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md) |
-| userspace 用户指南 | [`strategies`](../userspace/strategies/USER_GUIDE.md)、[`extensions/tags`](../userspace/extensions/tags/USER_GUIDE.md)、[`extensions/data_source`](../userspace/extensions/data_source/USER_GUIDE.md) |
+| userspace 用户指南 | [`strategies`](../userspace/strategies/USER_GUIDE.md)、[`tags`](../userspace/tags/USER_GUIDE.md)、[`modules/ntq_external/data_source`](../userspace/modules/ntq_external/data_source/USER_GUIDE.md) |
 
 本文件只做**地图**；表结构、命令细节、设计取舍以各模块文档与代码为准。

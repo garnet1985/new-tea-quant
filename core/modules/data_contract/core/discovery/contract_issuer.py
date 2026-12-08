@@ -7,7 +7,6 @@ import logging
 from pathlib import Path
 from typing import ClassVar, Dict, List, Any, Optional
 
-from core.infra.project_context import ProjectContext
 from core.modules.data_contract.core.base.base_contract import (
     BaseDataContract,
     ContractScope,
@@ -36,54 +35,79 @@ class ContractIssuer:
         self._validation_errors: Dict[str, List[str]] = {}  # key -> error list
         self._data_keys: List[str] = []  # 注册的 data keys（系统 + 用户）
 
-    def discover(self, user_space_path: Optional[Path] = None) -> None:
-        """发现所有 contract（系统 + 用户）。
+    def discover(
+        self,
+        user_space_path: Optional[Path] = None,
+        *,
+        user_space_paths: Optional[List[Path]] = None,
+    ) -> None:
+        """发现所有 contract（系统 + 用户内容根）。
 
         Args:
-            user_space_path: 用户空间路径（可选）。传入真值时扫描 userspace。
+            user_space_path: 单一用户内容根（测试/显式覆盖）。
+            user_space_paths: 多个用户内容根（启用 custom 模块的 ``data_contract/``）；优先于单根。
+                生产路径用 ``discover_merged`` / ``reload()``，勿再传 extensions 单根。
         """
         self._declarations = {}
         self._validation_errors = {}
         self._data_keys = []
 
-        # Step 1: 加载并合并 data_keys（系统 + 用户）
-        self._load_data_keys(user_space_path)
-        
+        paths: List[Path] = []
+        if user_space_paths is not None:
+            paths = [Path(p) for p in user_space_paths]
+        elif user_space_path:
+            paths = [Path(user_space_path)]
+
+        # Step 1: 加载并合并 data_keys（系统 + 各用户根）
+        self._load_data_keys_multi(paths)
+
         # Step 2: 发现系统 contract（is_customized=False）
         self._discover_system_declarations(is_customized=False)
 
         # Step 3: 发现用户 contract（is_customized=True）
-        if user_space_path:
-            self._discover_user_declarations(user_space_path, is_customized=True)
+        for root in paths:
+            self._discover_user_declarations(root, is_customized=True)
 
         # 实例 discovery 写回类缓存，避免 issue/is_global 与 get_declaration 分叉
         type(self)._declarations_cache = dict(self._declarations)
         type(self)._discovered = True
         logger.info(f"Discovery 完成：发现 {len(self._declarations)} 个有效 Declaration")
 
+    @classmethod
+    def userspace_content_roots(cls) -> List[Path]:
+        """启用 custom 模块的 ``data_contract/`` 内容根（无扁平 extensions）。"""
+        from core.infra.module_manager import (
+            CONTENT_KIND_DATA_CONTRACT,
+            ModuleManager,
+        )
+
+        return ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_CONTRACT)
+
+    @classmethod
+    def discover_merged(cls) -> "ContractIssuer":
+        """系统 + 各启用 custom 模块 data_contract 合并发现。"""
+        issuer = cls()
+        issuer.discover(user_space_paths=cls.userspace_content_roots())
+        return issuer
+
     def _load_data_keys(self, user_space_path: Optional[Path] = None) -> None:
-        """加载并合并 data_keys（系统 + 用户）。
-        
-        Args:
-            user_space_path: 用户空间路径（可选）
-        
-        流程：
-        1. 加载系统 data_keys.py
-        2. 加载用户 data_keys.py（如果存在）
-        3. 合并（系统 + 用户）
-        """
-        # 加载系统 data_keys
+        """单一用户内容根（无默认 extensions）。"""
+        paths = [Path(user_space_path)] if user_space_path else []
+        self._load_data_keys_multi(paths)
+
+    def _load_data_keys_multi(self, user_space_paths: List[Path]) -> None:
+        """加载并合并 data_keys（系统 + 多个用户根）。"""
         system_keys = self._load_system_data_keys()
-        
-        # 加载用户 data_keys（如果存在）
-        user_keys = []
-        if user_space_path:
-            user_keys = self._load_user_data_keys(user_space_path)
-        
-        # 合并
+        user_keys: List[str] = []
+        for root in user_space_paths:
+            user_keys.extend(self._load_user_data_keys(root))
         self._data_keys = system_keys + user_keys
-        
-        logger.info(f"加载 data_keys：系统={len(system_keys)}个，用户={len(user_keys)}个，合并={len(self._data_keys)}个")
+        logger.info(
+            "加载 data_keys：系统=%s个，用户=%s个，合并=%s个",
+            len(system_keys),
+            len(user_keys),
+            len(self._data_keys),
+        )
         
     def _load_system_data_keys(self) -> List[str]:
         """加载系统 data_keys.py 文件。
@@ -100,19 +124,17 @@ class ContractIssuer:
             return []
             
     def _load_user_data_keys(self, user_space_path: Optional[Path] = None) -> List[str]:
-        """加载用户 data_keys.py 文件（USER_DATA_KEY类）。
+        """加载某一内容根下的 data_keys.py（USER_DATA_KEY）。
 
         Args:
-            user_space_path: userspace ``data_contracts`` 根；缺省则 ``ProjectContext.path.get_data_contract_root()``。
+            user_space_path: custom 模块的 ``data_contract/`` 根；缺省则跳过（无 extensions 回退）。
 
         Returns:
             用户 DATA_KEYS 列表（从USER_DATA_KEY类提取）
         """
-        root = (
-            Path(user_space_path)
-            if user_space_path is not None
-            else ProjectContext.path.get_data_contract_root()
-        )
+        if user_space_path is None:
+            return []
+        root = Path(user_space_path)
         user_data_keys_file = root / "data_keys.py"
         
         if not user_data_keys_file.exists():
@@ -123,7 +145,7 @@ class ContractIssuer:
             # 动态导入用户 data_keys.py（每次重新执行，避免进程内旧定义）
             import sys
 
-            module_name = "user_data_keys"
+            module_name = f"user_data_keys_{abs(hash(str(root.resolve())))}"
             if module_name in sys.modules:
                 del sys.modules[module_name]
             spec = importlib.util.spec_from_file_location(module_name, user_data_keys_file)
@@ -356,8 +378,8 @@ class ContractIssuer:
                 # 根据是否为用户自定义，给出不同的错误提示
                 if is_customized:
                     error_msg = (
-                        f"您的 contract key '{key}' 没有在 userspace/data_keys.py 的 USER_DATA_KEY 类中枚举注册，"
-                        f"请按照 SYS_DATA_KEY 的方式在 USER_DATA_KEY 中添加对应的常量。"
+                        f"您的 contract key '{key}' 没有在所属模块 data_contract/data_keys.py "
+                        f"的 USER_DATA_KEY 中登记，请按 SYS_DATA_KEY 方式添加常量。"
                         f"\n示例：class USER_DATA_KEY:"
                         f"\n    MY_CUSTOM_DATA = '{key}'  # 在此处添加"
                     )
@@ -453,7 +475,11 @@ class ContractIssuer:
             # 如果没有导入 DATA_KEY，给出提示
             if not data_key_imported:
                 data_key_class = "USER_DATA_KEY" if is_customized else "SYS_DATA_KEY"
-                data_key_file = "userspace/extensions/data_contract/data_keys.py" if is_customized else "core/modules/data_contract/core/data_contracts/data_keys.py"
+                data_key_file = (
+                    "userspace/modules/<id>/data_contract/data_keys.py"
+                    if is_customized
+                    else "core/modules/data_contract/core/data_contracts/data_keys.py"
+                )
                 
                 warning_msg = (
                     f"建议：{declaration_file.name} 中的 meta.key '{key}' 没有使用 {data_key_class} 常量，"
@@ -843,13 +869,11 @@ class ContractIssuer:
         cls._discovered = False
         cls._declarations_cache = {}
 
-        root = (
-            Path(user_space_path)
-            if user_space_path is not None
-            else ProjectContext.path.get_data_contract_root()
-        )
-        issuer = ContractIssuer()
-        issuer.discover(user_space_path=root)
+        if user_space_path is not None:
+            issuer = ContractIssuer()
+            issuer.discover(user_space_path=Path(user_space_path))
+        else:
+            issuer = cls.discover_merged()
         cls._declarations_cache = dict(issuer._declarations)
         cls._discovered = True
         logger.info(
@@ -944,7 +968,7 @@ class ContractIssuer:
         from core.modules.data_contract.contracts import ContractScope, ContractType
 
         if force_reload or not cls._discovered:
-            cls.reload(user_space_path=ProjectContext.path.get_data_contract_root())
+            cls.reload()
         rows: List[Dict[str, Any]] = []
         for data_key in sorted(cls.get_all_keys()):
             decl = cls._declarations_cache.get(data_key) or {}
@@ -1004,6 +1028,7 @@ class ContractIssuer:
     def scaffold_user_contract(
         *,
         key: str,
+        module: str,
         data_key: Optional[str] = None,
         const_name: Optional[str] = None,
         contract_type: str = ContractType.NON_TIME_SERIES,
@@ -1011,11 +1036,12 @@ class ContractIssuer:
         list_data_key: str = "",
         display_name: str = "",
     ) -> Dict[str, Any]:
-        """在 ``userspace/extensions/data_contract`` 从 ``contract_example`` 新建契约骨架。"""
+        """在指定 custom 模块 ``data_contract/`` 从 ``contract_example`` 新建契约骨架。"""
         from core.modules.data_contract.core.user_contracts import UserContractOps
 
         return UserContractOps.scaffold(
             key=key,
+            module=module,
             data_key=data_key,
             const_name=const_name,
             contract_type=contract_type,
@@ -1045,12 +1071,20 @@ class ContractIssuer:
         )
 
     @staticmethod
-    def apply_user_data_key(*, const_name: str, data_key: str) -> Dict[str, Any]:
-        """合并写入 ``data_keys.py`` 的 ``USER_DATA_KEY`` 常量。"""
+    def apply_user_data_key(
+        *,
+        const_name: str,
+        data_key: str,
+        key: str,
+    ) -> Dict[str, Any]:
+        """写入契约所在 custom 模块 ``data_keys.py`` 的 ``USER_DATA_KEY``。
+
+        ``key`` 为契约目录名（用于定位模块内容根）。
+        """
         from core.modules.data_contract.core.user_contracts import UserContractOps
 
         return UserContractOps.apply_user_data_key(
-            const_name=const_name, data_key=data_key
+            const_name=const_name, data_key=data_key, key=key
         )
 
     @staticmethod

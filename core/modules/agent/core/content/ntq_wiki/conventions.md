@@ -17,18 +17,21 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 
 ### 用户路径
 
-策略在 `userspace/strategies/`；扩展（标签、契约、数据源、表、适配器）在 `userspace/extensions/`：
+策略 / 标签是运算资产；表 / 契约 / 数据源 / 后处理写在**启用的 custom 模块**内（见 `ntq_demo` 示例）：
 
 | 类型     | 路径                                                 | 最小文件                           |
 | ------ | -------------------------------------------------- | ------------------------------ |
 | 策略     | `userspace/strategies/{name}/`                     | `strategy.py` + `settings.py`  |
-| 标签场景   | `userspace/extensions/tags/{name}/`                | `tag.py` + `settings.py`       |
-| 数据契约   | `userspace/extensions/data_contract/{name}/`       | `declaration.py` + `contract.py` |
-| 数据源    | `userspace/extensions/data_source/handlers/{name}/` | `handler.py` + `settings.py`（登记在 `mapping.py`） |
-| 数据表    | `userspace/extensions/tables/{name}/`              | `schema.py`（+ 可选 `model.py`）   |
-| 后续处理适配器 | `userspace/extensions/post_process/adapters/{name}/` | `adapter.py` |
-| 后续处理声明 | `userspace/extensions/post_process/post_processors/{key}/` | `post_processor.json` |
-| 大模型供应商 | `userspace/extensions/llm_providers/{name}/` | `config.py` |
+| 标签场景   | `userspace/tags/{name}/`                | `tag.py` + `settings.py`       |
+| 数据契约   | `userspace/modules/<id>/data_contract/{name}/`       | `declaration.py` + `contract.py`（模块内 `data_keys.py` 登记） |
+| 数据源    | `userspace/modules/<id>/data_source/handlers/{name}/` | `handler.py` + `settings.py`（登记在该模块 `mapping.py`） |
+| 数据表    | `userspace/modules/<id>/tables/{name}/`              | `schema.py`（+ 可选 `model.py`）   |
+| 后续处理适配器 | `userspace/modules/<id>/post_process/adapters/{name}/` | `adapter.py` |
+| 后续处理声明 | `userspace/modules/<id>/post_process/post_processors/{key}/` | `post_processor.json` |
+| 大模型供应商 | `userspace/system/config/llm_providers/{name}/` | `config.py` + `api_key.txt` |
+| Agent 本机覆盖 | `userspace/system/agent/` | tools / templates / prompts |
+| 官网续传数据源 | `userspace/modules/ntq_external/data_source/` | `mapping.py` + handlers / providers（随 ntq_external 开关） |
+| 序列关系场景 | `userspace/modules/<id>/series_relation/{key}/` | `settings.py` + `results/`（官方包 `ntq_series_relation`；引擎仍 core） |
 
 ### 系统配置路径
 
@@ -49,7 +52,7 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 | 内置表 schema | `core/tables/{category}/`                  |
 | 默认配置       | `core/default_config/database/`            |
 | 演示策略       | `userspace/strategies/demo/`               |
-| 策略模板       | `userspace/strategies/_template/`          |
+| 脚手架模板     | `userspace/system/templates/`              |
 | 配置示例       | `userspace/strategies/settings_example.py` |
 
 ## 命名规范

@@ -18,7 +18,9 @@ class _Provider(BaseProvider):
 
 
 def test_namechange_limit_is_the_token_cap():
-    from userspace.extensions.data_source.providers.tushare.provider import TushareProvider
+    from userspace.modules.ntq_external.data_source.providers.tushare.provider import (
+        TushareProvider,
+    )
 
     assert TushareProvider.api_limits["get_namechange"] == 500
 

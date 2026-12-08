@@ -15,7 +15,7 @@ class DataSourceProviderHelper:
     Provider 相关的辅助方法。
 
     职责：
-    - 发现 userspace 下的 Provider 类
+    - 发现启用 custom 模块 ``data_source/providers`` 下的 Provider 类
     - 使用配置实例化 Provider
     - 提供全局懒加载的 Provider 实例访问（单例模式）
     """
@@ -28,27 +28,36 @@ class DataSourceProviderHelper:
 
     @staticmethod
     def discover_provider_classes() -> Dict[str, Type[Any]]:
-        """
-        发现 userspace 下所有的 Provider 类。
-
-        约定：
-        - 扫描路径: userspace.extensions.data_source.providers
-        - Provider 必须继承 BaseProvider，并声明 provider_name
-        """
+        """合并各启用 custom 模块 ``data_source/providers`` 下的 ``BaseProvider``。"""
         from core.infra.discovery import Discovery
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
+        from core.infra.module_manager.core.activation import custom_import_name
 
-        result = Discovery.discover.subclasses(
-            base_class=BaseProvider,
-            base_module_path="userspace.extensions.data_source.providers",
-            module_name_pattern="userspace.extensions.data_source.providers.{name}.provider",
-            key_extractor=lambda cls: getattr(cls, "provider_name", None),
-            class_filter=lambda cls: (
-                hasattr(cls, "provider_name")
-                and cls.provider_name is not None
+        merged: Dict[str, Type[Any]] = {}
+        for root in ModuleManager.list_content_roots(CONTENT_KIND_DATA_SOURCE):
+            providers_dir = root.path / "providers"
+            if not providers_dir.is_dir():
+                continue
+            module_root = root.path.parent
+            import_base = custom_import_name(module_root)
+            if not import_base:
+                continue
+            providers_pkg = f"{import_base}.data_source.providers"
+            part = Discovery.discover.subclasses(
+                base_class=BaseProvider,
+                base_module_path=providers_pkg,
+                module_name_pattern=providers_pkg + ".{name}.provider",
+                key_extractor=lambda cls: getattr(cls, "provider_name", None),
+                class_filter=lambda cls: (
+                    hasattr(cls, "provider_name") and cls.provider_name is not None
+                ),
             )
-        )
-
-        return result
+            if not isinstance(part, dict):
+                continue
+            for key, cls in part.items():
+                if key not in merged:
+                    merged[key] = cls
+        return merged
 
     @staticmethod
     def create_provider_instance(provider_name: str, provider_class: Type[Any]) -> Any:

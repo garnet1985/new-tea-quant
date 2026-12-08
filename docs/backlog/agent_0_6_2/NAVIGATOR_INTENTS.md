@@ -1,8 +1,8 @@
 # Navigator 意图方向（加型，非只 ask / task）
 
-**状态：** 方向已确认。**2026-12-07 大类已落地**：`identity` / `redline` / `advice` / `explain` / `work` / `feedback` / `confirm` / `out_of_scope`。`gap` 是本地缺口表，不是模型标签。`continues` 是续接标记。`work` 先不拆。下文 §1–§3 里的 `guide` / `advice=荐股` 是旧名，以模块 `PROVIDER_AND_NAVIGATOR.md` 为准。  
+**状态：** 方向已确认。**2026-12-07 大类已落地**：`identity` / `redline` / `advice` / `explain` / `work` / `feedback` / `confirm` / `out_of_scope`。`gap` 是本地缺口表，不是模型标签。`continues` 是续接标记。`work` 先不拆（二次分流见 [WORK_LANES.md](./WORK_LANES.md)）。下文 §1–§3 里的 `guide` / `advice=荐股` 是旧名，以模块 `PROVIDER_AND_NAVIGATOR.md` 为准。  
 **模块 SSOT：** [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent/docs/PROVIDER_AND_NAVIGATOR.md)「Navigator（Nav）范围」——**Nav = 进入各 action 执行管道之前**；各 action 自己的执行模版不在 Nav。  
-**相关：** [`STATE_AND_CONTEXT.md`](./STATE_AND_CONTEXT.md) §12 Q2、[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、`classifier.md`、Agent DEC-01  
+**相关：** [`STATE_AND_CONTEXT.md`](./STATE_AND_CONTEXT.md) §12 Q2、[`BOUNDARY_LOCAL_REMOTE.md`](./BOUNDARY_LOCAL_REMOTE.md)、`classifier.md`、Agent DEC-01、[`WORK_LANES.md`](./WORK_LANES.md)（`data_ext` = custom 模块作用域）  
 **产品动机：** 当前 `guide` 过载；状态机要按意图决定「开不开 Task / 带什么投影」；抱怨 ≠ 知识问 ≠ 动手。
 
 **产品确认（2026-12-06）：**  

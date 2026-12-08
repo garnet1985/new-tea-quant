@@ -259,13 +259,8 @@ class PathManager:
         return PathManager.get_userspace_root() / "strategies"
 
     @staticmethod
-    def get_extensions_root() -> Path:
-        """获取扩展根目录：userspace/extensions/"""
-        return PathManager.get_userspace_root() / "extensions"
-
-    @staticmethod
     def is_safe_extension_id(name: str) -> bool:
-        """userspace 扩展目录/文件名：无路径段、非隐藏。"""
+        """userspace 目录/文件名：无路径段、非隐藏（历史名；用于 module / provider id 等）。"""
         text = str(name or "").strip()
         if not text or text in {".", ".."}:
             return False
@@ -444,16 +439,16 @@ class PathManager:
             / "attribution"
         )
 
-    # ========== extensions: Tag ==========
+    # ========== Tag（运算资产，userspace 根）==========
 
     @staticmethod
     def get_tags_root() -> Path:
-        """获取 Tag 根目录：userspace/extensions/tags/"""
-        return PathManager.get_extensions_root() / "tags"
+        """获取 Tag 根目录：userspace/tags/"""
+        return PathManager.get_userspace_root() / "tags"
 
     @staticmethod
     def get_tag_scenario_directory(scenario_name: str) -> Path:
-        """获取指定 Tag scenario 的目录：userspace/extensions/tags/{scenario_name}/"""
+        """获取指定 Tag scenario 的目录：userspace/tags/{scenario_name}/"""
         return PathManager.get_tags_root() / scenario_name
 
     @staticmethod
@@ -466,16 +461,21 @@ class PathManager:
         """获取指定 Tag scenario 的 hooks 文件：.../tags/{scenario_name}/tag.py"""
         return PathManager.get_tag_scenario_directory(scenario_name) / "tag.py"
 
-    # ========== extensions: SeriesRelation ==========
+    # ========== SeriesRelation 场景（官方写默认：ntq_series_relation）==========
 
     @staticmethod
     def get_series_relation_root() -> Path:
-        """序列关系根目录：userspace/extensions/series_relation/"""
-        return PathManager.get_extensions_root() / "series_relation"
+        """官方场景写根：userspace/modules/ntq_series_relation/series_relation/（发现走内容根聚合）。"""
+        return (
+            PathManager.get_userspace_root()
+            / "modules"
+            / "ntq_series_relation"
+            / "series_relation"
+        )
 
     @staticmethod
     def get_series_relation_directory(key_or_rel: str) -> Path:
-        """指定场景目录：userspace/extensions/series_relation/{key_or_rel}/"""
+        """指定场景目录：…/ntq_series_relation/series_relation/{key_or_rel}/"""
         return PathManager.get_series_relation_root() / str(key_or_rel or "").strip()
 
     @staticmethod
@@ -492,8 +492,13 @@ class PathManager:
 
     @staticmethod
     def get_data_source_root() -> Path:
-        """获取 Data Source 根目录：userspace/extensions/data_source/"""
-        return PathManager.get_extensions_root() / "data_source"
+        """官网续传数据源根：userspace/modules/ntq_external/data_source/（会员通道；发现仍走内容根聚合）。"""
+        return (
+            PathManager.get_userspace_root()
+            / "modules"
+            / "ntq_external"
+            / "data_source"
+        )
 
     @staticmethod
     def get_data_source_mapping_path() -> Path:
@@ -520,75 +525,74 @@ class PathManager:
         """获取指定 Data Source provider 的目录：.../data_source/providers/{provider_name}/"""
         return PathManager.get_data_source_providers_directory() / provider_name
 
-    # ========== extensions: Data Contract ==========
+    # ========== system/templates：脚手架种子（发现不扫这里）==========
 
     @staticmethod
-    def get_data_contract_root() -> Path:
-        """获取 Data Contract 根目录：userspace/extensions/data_contract/"""
-        return PathManager.get_extensions_root() / "data_contract"
+    def get_templates_root() -> Path:
+        """脚手架模板根：userspace/system/templates/"""
+        return PathManager.get_system_root() / "templates"
 
     @staticmethod
-    def get_data_contract_mapping_path() -> Path:
-        """获取 Data Contract mapping 文件：.../data_contract/mapping.py"""
-        return PathManager.get_data_contract_root() / "mapping.py"
+    def get_table_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "tables" / "empty_table"
 
     @staticmethod
-    def get_data_contract_loaders_directory() -> Path:
-        """获取 Data Contract loaders 目录：.../data_contract/loaders/"""
-        return PathManager.get_data_contract_root() / "loaders"
-
-    # ========== extensions: Tables / PostProcess ==========
+    def get_data_contract_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "data_contract" / "contract_example"
 
     @staticmethod
-    def get_extensions_tables_directory() -> Path:
-        """获取用户自定义表目录：userspace/extensions/tables/"""
-        return PathManager.get_extensions_root() / "tables"
+    def get_adapter_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "post_process" / "empty_adapter"
 
     @staticmethod
-    def get_post_process_extensions_directory() -> Path:
-        """后续处理扩展根：userspace/extensions/post_process/"""
-        return PathManager.get_extensions_root() / "post_process"
+    def get_post_processor_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "post_process" / "empty_post_processor"
 
     @staticmethod
-    def get_adapters_directory() -> Path:
-        """后续处理适配器：userspace/extensions/post_process/adapters/"""
-        return PathManager.get_post_process_extensions_directory() / "adapters"
+    def get_data_source_handler_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "data_source" / "empty_handler"
 
     @staticmethod
-    def get_post_processors_directory() -> Path:
-        """后续处理声明：userspace/extensions/post_process/post_processors/"""
-        return PathManager.get_post_process_extensions_directory() / "post_processors"
+    def get_series_relation_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "series_relation" / "empty_relation"
+
+    @staticmethod
+    def get_strategy_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "strategies" / "empty_strategy"
+
+    @staticmethod
+    def get_tag_scaffold_template() -> Path:
+        return PathManager.get_templates_root() / "tags" / "empty_scenario"
 
     # ========== extensions: 大模型供应商（infra.ai） ==========
-
     @staticmethod
     def get_llm_providers_directory() -> Path:
-        """大模型供应商根：userspace/extensions/llm_providers/"""
-        return PathManager.get_extensions_root() / "llm_providers"
+        """大模型供应商根：userspace/system/config/llm_providers/"""
+        return PathManager.get_user_config_root() / "llm_providers"
 
     @staticmethod
     def get_llm_provider_directory(provider_id: str) -> Path:
-        """指定供应商目录：.../llm_providers/{provider_id}/"""
+        """指定供应商目录：system/config/llm_providers/{provider_id}/"""
         return PathManager.get_llm_providers_directory() / provider_id
 
-    # ========== extensions: Agent（modules.agent） ==========
+    # ========== system/agent：本机 Agent 覆盖（非 custom 模块）==========
 
     @staticmethod
     def get_agent_extensions_directory() -> Path:
-        """Agent 用户扩展根：userspace/extensions/agent/"""
-        return PathManager.get_extensions_root() / "agent"
+        """Agent 本机覆盖根：userspace/system/agent/"""
+        return PathManager.get_system_root() / "agent"
 
     @staticmethod
     def get_agent_tools_directory() -> Path:
-        """Agent 用户工具：.../agent/tools/"""
+        """Agent 用户工具：system/agent/tools/"""
         return PathManager.get_agent_extensions_directory() / "tools"
 
     @staticmethod
     def get_agent_templates_directory() -> Path:
-        """Agent 呈现模版：.../agent/templates/"""
+        """Agent 呈现模版：system/agent/templates/"""
         return PathManager.get_agent_extensions_directory() / "templates"
 
     @staticmethod
     def get_agent_prompts_directory() -> Path:
-        """Agent 提示词片段：.../agent/prompts/"""
+        """Agent 提示词片段：system/agent/prompts/"""
         return PathManager.get_agent_extensions_directory() / "prompts"

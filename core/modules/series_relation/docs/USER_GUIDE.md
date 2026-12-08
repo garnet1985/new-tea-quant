@@ -19,7 +19,7 @@
 
 ## 配置说明
 
-在 `userspace/extensions/series_relation/<你的key>/settings.py` 里写：
+在 `userspace/modules/ntq_series_relation/series_relation/<你的key>/settings.py` 里写：
 
 | 配项 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
@@ -38,7 +38,7 @@
 ### 场景 1：对比大盘指数与宏观指标（例：沪深300 vs LPR）
 
 1. 确认本地已有 `index.kline.daily`（000300.SH）和 `macro.lpr` 数据。
-2. 在 `userspace/extensions/series_relation/cn_index_vs_lpr/settings.py` 里列两条序列：一条 `data_key=index.kline.daily, entity_id=000300.SH, field=close`，一条 `data_key=macro.lpr, field=lpr_1_y`。
+2. 在 `userspace/modules/ntq_series_relation/series_relation/cn_index_vs_lpr/settings.py` 里列两条序列：一条 `data_key=index.kline.daily, entity_id=000300.SH, field=close`，一条 `data_key=macro.lpr, field=lpr_1_y`。
 3. 跑 `python cli.py srel cn_index_vs_lpr`。
 4. 终端看核心结论，详细结果落在 `results/` 下的 `summary.json` 和 `findings.md`。
 
@@ -58,7 +58,7 @@
 
 1. `python cli.py srel` 列出所有已定义的对比。
 2. `python cli.py srel <key>` 重新跑某个对比。
-3. 结果文件在 `userspace/extensions/series_relation/<key>/results/`，包含 `report.txt`、`summary.json`、`findings.md`、`series.json`、`meta.json`。
+3. 结果文件在 `userspace/modules/ntq_series_relation/series_relation/<key>/results/`，包含 `report.txt`、`summary.json`、`findings.md`、`series.json`、`meta.json`。
 
 ## 常见坑与注意事项
 

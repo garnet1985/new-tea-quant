@@ -11,7 +11,6 @@ from typing import Any, Dict, List, Optional
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
-_TEMPLATE_REL = Path("_template") / "empty_strategy"
 _CONTRACTS = (
     "from core.modules.strategy.contracts import Records, StrategyContext, StrategyHooks"
 )
@@ -27,12 +26,11 @@ class StrategyArtifactOps:
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
 
-        root = ProjectContext.path.get_strategies_root().resolve()
-        template = (root / _TEMPLATE_REL).resolve()
+        template = ProjectContext.path.get_strategy_scaffold_template().resolve()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "策略模板不存在: strategies/_template/empty_strategy",
+                "error": "策略模板不存在: system/templates/strategies/empty_strategy",
             }
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {dest}"}

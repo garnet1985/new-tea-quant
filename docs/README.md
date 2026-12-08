@@ -7,10 +7,10 @@
 ## 用户指南（userspace）
 
 - [策略开发](../userspace/strategies/USER_GUIDE.md)
-- [数据源扩展](../userspace/extensions/data_source/USER_GUIDE.md)
-- [标签扩展](../userspace/extensions/tags/USER_GUIDE.md)
-- [后续处理扩展](../userspace/extensions/post_process/README.md)
+- [数据源扩展](../userspace/modules/ntq_external/data_source/USER_GUIDE.md)
+- [标签扩展](../userspace/tags/USER_GUIDE.md)
 - [PostProcess 模块](../core/modules/post_process/README.md)
+- [演示后处理（ntq_demo）](../userspace/modules/ntq_demo/README.md)
 
 ## Docker
 

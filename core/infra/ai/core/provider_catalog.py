@@ -23,7 +23,7 @@ class ProviderCatalog:
 
     @staticmethod
     def list_providers() -> List[ProviderInfo]:
-        """发现 ``userspace/extensions/llm_providers/*``。"""
+        """发现 ``userspace/system/config/llm_providers/*``。"""
         providers_root = ProjectContext.path.get_llm_providers_directory()
         if not providers_root.is_dir():
             return []

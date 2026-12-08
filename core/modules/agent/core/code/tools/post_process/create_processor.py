@@ -12,6 +12,12 @@ def create_post_process_processor(arguments: Dict[str, Any]) -> Dict[str, Any]:
     key = args.get("key")
     if not isinstance(key, str) or not key.strip():
         return {"ok": False, "error": "key 不能为空"}
+    module = args.get("module")
+    if not isinstance(module, str) or not module.strip():
+        return {
+            "ok": False,
+            "error": "module 不能为空（写入指定启用的 custom 模块 post_process/post_processors）",
+        }
     name = args.get("name", "")
     if name is None:
         name = ""
@@ -25,11 +31,12 @@ def create_post_process_processor(arguments: Dict[str, Any]) -> Dict[str, Any]:
     is_enabled = args.get("is_enabled", False)
     if not isinstance(is_enabled, bool):
         return {"ok": False, "error": "is_enabled 须为布尔"}
-    extra = set(args) - {"key", "name", "adapter_name", "is_enabled"}
+    extra = set(args) - {"key", "module", "name", "adapter_name", "is_enabled"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
     return PostProcess.scaffold_user_post_processor(
         key=key.strip(),
+        module=module.strip(),
         name=name.strip(),
         adapter_name=adapter_name.strip(),
         is_enabled=is_enabled,

@@ -55,7 +55,7 @@ from pathlib import Path
 from core.infra.discovery import Discovery
 
 cfg = Discovery.file.find_in_tree(
-    Path("userspace/extensions/data_source/handlers"),
+    Path("userspace/modules/ntq_external/data_source/handlers"),
     "kline_daily",
     "config.py",
 )

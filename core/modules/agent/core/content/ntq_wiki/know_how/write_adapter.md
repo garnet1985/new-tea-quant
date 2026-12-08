@@ -8,10 +8,12 @@ summary: 在 userspace 写 BaseAdapter，用 post_processor.json 声明并设 is
 ## 1. 创建 adapter
 
 ```text
-userspace/extensions/post_process/adapters/my_notify/
+userspace/modules/<custom_id>/post_process/adapters/my_notify/
 ├── adapter.py
 └── settings.py   # 可选
 ```
+
+对照演示：`userspace/modules/ntq_demo/post_process/adapters/`。
 
 ```python
 from typing import Any, Dict

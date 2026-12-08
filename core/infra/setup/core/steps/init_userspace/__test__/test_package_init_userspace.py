@@ -30,20 +30,27 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     _write(root / "system/config/database/mysql.json", '{"user":"u","password":"p"}')
     _write(root / "system/config/database/mysql.example.json", "{}")
     _write(root / "system/config/data.json", "{}")
-    _write(root / "extensions/data_source/providers/tushare/auth_token.txt", "secret")
-    _write(root / "extensions/data_source/providers/tushare/auth_token.txt.example", "template")
+    _write(root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt", "secret")
+    _write(
+        root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt.example",
+        "template",
+    )
     _write(root / "system/membership/membership_token.txt", "secret")
     _write(root / "system/membership/membership_token.txt.example", "template")
-    _write(root / "extensions/llm_providers/zhipu/api_key.txt", "secret")
-    _write(root / "extensions/llm_providers/zhipu/api_key.txt.example", "template")
-    _write(root / "extensions/data_source/config.py", "TOKEN='x'")
+    _write(root / "system/config/llm_providers/zhipu/api_key.txt", "secret")
+    _write(root / "system/config/llm_providers/zhipu/api_key.txt.example", "template")
+    _write(root / "modules/ntq_external/data_source/config.py", "TOKEN='x'")
     _write(root / "strategies/demo/results/simulations/1/price/a.csv")
     _write(
         root
         / "strategies/demo/regression/rsi/rsi_v1_without_value_anchor/results/simulations/1/price/a.csv"
     )
     _write(root / "system/db/data.duckdb", "db")
-    _write(root / "extensions/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv", "a,b")
+    _write(
+        root
+        / "modules/ntq_external/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv",
+        "a,b",
+    )
     _write(root / "strategies/demo/strategy.py", "pass")
     _write(root / "system/prefs/ui_helper.json", '{"dismissed":{"welcome":{}}}')
     _write(root / "system/prefs/feedback_prefs.json", '{"prompts_disabled":true}')
@@ -63,19 +70,24 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     assert not (root / "system/config/database/mysql.json").exists()
     assert (root / "system/config/database/mysql.example.json").is_file()
     assert not (root / "system/config/data.json").exists()
-    assert not (root / "extensions/data_source/providers/tushare/auth_token.txt").exists()
-    assert (root / "extensions/data_source/providers/tushare/auth_token.txt.example").is_file()
+    assert not (
+        root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt"
+    ).exists()
+    assert (
+        root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt.example"
+    ).is_file()
     assert not (root / "system/membership/membership_token.txt").exists()
     assert (root / "system/membership/membership_token.txt.example").is_file()
-    assert not (root / "extensions/llm_providers/zhipu/api_key.txt").exists()
-    assert (root / "extensions/llm_providers/zhipu/api_key.txt.example").is_file()
-    assert not (root / "extensions/data_source/config.py").exists()
+    assert not (root / "system/config/llm_providers/zhipu/api_key.txt").exists()
+    assert (root / "system/config/llm_providers/zhipu/api_key.txt.example").is_file()
+    assert not (root / "modules/ntq_external/data_source/config.py").exists()
     assert not (root / "strategies/demo/results").exists()
     assert not (
         root / "strategies/demo/regression/rsi/rsi_v1_without_value_anchor/results"
     ).exists()
     assert not (
-        root / "extensions/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv"
+        root
+        / "modules/ntq_external/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv"
     ).exists()
     assert not (root / "system/db/data.duckdb").exists()
     assert any("auth_token" in n for n in notes)

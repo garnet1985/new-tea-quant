@@ -329,7 +329,7 @@ class UserParser:
             sub,
             "series_relation",
             aliases=UserCommands.aliases_for("series_relation"),
-            help="多序列并置比较（``srel``；配置在 extensions/series_relation）",
+            help="多序列并置比较（``srel``；配置在 modules/ntq_series_relation/series_relation）",
         )
         p.add_argument(
             "key",

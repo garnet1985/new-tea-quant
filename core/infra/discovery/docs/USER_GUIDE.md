@@ -23,7 +23,7 @@
 
 ### 场景 1：装了一个新扩展
 
-1. 把扩展目录放到 userspace 下正确的位置（如数据源放 `userspace/extensions/data_source/`）
+1. 把扩展目录放到 userspace 下正确的位置（如数据源放 `userspace/modules/ntq_external/data_source/`）
 2. 重启应用
 3. 在对应的列表页确认扩展出现了
 

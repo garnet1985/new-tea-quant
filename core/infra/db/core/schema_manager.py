@@ -237,7 +237,7 @@ class SchemaManager:
         validate_table_identity(schema, owner=self._owner_required_for_schema_path(schema_file_path))
 
     def _owner_required_for_schema_path(self, schema_file_path: Optional[Path]) -> Optional[str]:
-        """core/tables 必须是 sys，userspace/extensions/tables 必须是 cust。"""
+        """core/tables → sys；userspace/modules/**/tables → cust。"""
         if schema_file_path is None:
             return None
         resolved = schema_file_path.resolve()
@@ -247,9 +247,11 @@ class SchemaManager:
             return "sys"
         except ValueError:
             pass
-        userspace_tables = ProjectContext.path.get_extensions_tables_directory().resolve()
+        modules_root = (
+            ProjectContext.path.get_userspace_root() / "modules"
+        ).resolve()
         try:
-            resolved.relative_to(userspace_tables)
+            resolved.relative_to(modules_root)
             return "cust"
         except ValueError:
             return None

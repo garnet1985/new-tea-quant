@@ -68,7 +68,7 @@ flowchart LR
 
 被依赖方：`cli`（`srel`）、BFF（`/v1/series-relations/*`）、UI（`seriesRelationPage`）。
 
-`userspace/extensions/series_relation/<key>/results/` 下：
+`userspace/modules/ntq_series_relation/series_relation/<key>/results/` 下：
 
 | 文件 | 内容 |
 |------|------|

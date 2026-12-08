@@ -281,7 +281,7 @@ class UserHandlers:
             if getattr(args, "list", False):
                 names = app.list_tags(enabled_only=False)
                 if not names:
-                    print("未发现 tag（检查 userspace/extensions/tags 下 settings.py + tag.py）")
+                    print("未发现 tag（检查 userspace/tags 下 settings.py + tag.py）")
                     raise SystemExit(1)
                 print("可用 tag:")
                 for name in names:
@@ -1011,7 +1011,7 @@ class UserHandlers:
             if not infos:
                 print(
                     "未发现 series_relation"
-                    "（检查 userspace/extensions/series_relation/*/settings.py）"
+                    "（检查 userspace/modules/ntq_series_relation/series_relation/*/settings.py）"
                 )
                 raise SystemExit(1)
             print("可用 series_relation:")

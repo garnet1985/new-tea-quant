@@ -193,7 +193,7 @@ PRESENTATION_SCENARIOS: Dict[str, str] = {
 PRESENT_MAX_TOKENS = 4096
 PRESENT_TIMEOUT_SECONDS = 60.0
 
-# --- Userspace 扩展（userspace/extensions/agent/）---
+# --- Userspace 本机覆盖（userspace/system/agent/）---
 USERSPACE_PROMPT_SNIPPET_MAX_CHARS = 2000
 USERSPACE_PROMPT_LANES: FrozenSet[str] = frozenset(
     {"context", "worker", "explain", "present"}

@@ -140,8 +140,10 @@ def test_busy_slot_is_waited_out_past_a_handful_of_retries(monkeypatch):
     import json
     import urllib.error
 
-    from userspace.extensions.data_source.providers.ntq import provider as ntq_provider
-    from userspace.extensions.data_source.providers.ntq.provider import NtqProvider
+    from userspace.modules.ntq_external.data_source.providers.ntq import (
+        provider as ntq_provider,
+    )
+    from userspace.modules.ntq_external.data_source.providers.ntq.provider import NtqProvider
 
     calls = {"n": 0}
 
@@ -234,8 +236,10 @@ def test_busy_wait_stops_when_the_slot_hold_is_over(monkeypatch):
     import urllib.error
 
     from core.modules.data_source.core.data_class.error import ProviderError
-    from userspace.extensions.data_source.providers.ntq import provider as ntq_provider
-    from userspace.extensions.data_source.providers.ntq.provider import NtqProvider
+    from userspace.modules.ntq_external.data_source.providers.ntq import (
+        provider as ntq_provider,
+    )
+    from userspace.modules.ntq_external.data_source.providers.ntq.provider import NtqProvider
 
     clock = {"t": 0.0}
 

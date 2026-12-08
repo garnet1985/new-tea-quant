@@ -92,7 +92,8 @@ userspace/extensions/
 | PostProcess | `extensions/post_process/post_processors/` | key = 文件名（无后缀）或子目录名 |
 | Component | `extensions/post_process/adapters/<name>/` | 模块 `userspace.extensions.post_process.adapters.<name>.component` |
 
-PathManager 提供：`get_post_processors_directory()`、`get_adapters_directory()`。
+发现：`ModuleManager.list_content_roots(post_process_*)`（仅启用 custom 模块子树）。  
+PathManager 上 extensions 路径可作模板种子；用户内容不读扁平根。契约见 `docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md`。
 
 ### 文件形态
 

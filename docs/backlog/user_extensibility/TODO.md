@@ -2,7 +2,31 @@
 
 **边界：** [BOUNDARY.md](./BOUNDARY.md)  
 **设计 SSOT：** [DESIGN.md](./DESIGN.md)  
+**Custom 内容：** [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)  
 **排期：** 向 **0.8.0**。语义澄清已基本收口。
+
+---
+
+## Custom 模块内聚扩展（extensions → modules）
+
+契约：[CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)；Agent lanes：[../agent_0_6_2/WORK_LANES.md](../agent_0_6_2/WORK_LANES.md)。
+
+- [x] 设计页：三词表、包内目录、发现顺序、迁移动线、out-of-scope（series_relation / custom 内 agent tools）
+- [x] 回链 DESIGN / TODO / EXTENSION_POINTS / WORK_LANES
+- [x] 发现聚合：`ModuleManager.list_content_roots`（仅启用 custom；无扁平兼容）
+- [x] post_process 列举/加载走聚合根（引擎仍 core）
+- [x] tables / data_contract / data_source 发现与脚手架目标模块
+- [x] Agent / 脚手架：写入指定 custom 子树（须 `module`；无扁平 extensions 兼容）
+- [x] tags → `userspace/tags/`（运算资产根；无旧路径兼容）
+- [x] 官方演示包 `ntq_demo`：迁入标明的表 / 契约 / 后处理 / other_provider_demo
+- [x] 发现调用点：ContractIssuer / BFF / strategy·tag·series_relation 统一 `list_content_roots`（去掉 extensions 单根）
+- [x] 脚手架种子 → `userspace/system/templates/`（tables / contract / post_process / ds / series / strategy / tag）
+- [x] Agent 本机覆盖 → `userspace/system/agent/`（非 custom 模块）
+- [x] `llm_providers` → `userspace/system/config/llm_providers/`
+- [x] 产品 data_source → 官网续传（`ntq_external/data_source`）
+- [ ] 迁移手册/脚本：搬现有扁平扩展进所选模块（可选）
+- [x] 序列关系场景 → `ntq_series_relation`（引擎仍 core；整包迁 custom 另案）
+- [x] 删除 `userspace/extensions/`（无扁平兼容；`get_extensions_root` 已撤）
 
 ---
 

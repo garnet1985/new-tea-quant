@@ -12,7 +12,10 @@ from core.modules.series_relation import SeriesRelation
 @pytest.fixture()
 def relations_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "extensions" / "series_relation"
-    template = root / "_template" / "empty_relation"
+    root.mkdir(parents=True)
+    template = (
+        tmp_path / "system" / "templates" / "series_relation" / "empty_relation"
+    )
     template.mkdir(parents=True)
     (template / "settings.py").write_text(
         "settings = {\n"
@@ -31,6 +34,10 @@ def relations_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_series_relation_root",
         lambda: root,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_series_relation_scaffold_template",
+        lambda: template,
     )
     return root
 

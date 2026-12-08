@@ -11,10 +11,12 @@
 
 | ID | 提供模块 | 协议 / 基类 | userspace 约定 | 说明 |
 |----|----------|-------------|----------------|------|
-| `strategy.hooks` | `modules.strategy` | `StrategyHooks`（`core/modules/strategy/core/hooks/base.py`） | `userspace/strategies/<name>/` | 机会判定、日历切片、组合入选等 |
-| `tag.hooks` | `modules.tag` | `TagHooks`（`…/engines/shared/hooks/tag_hooks.py`） | `userspace/extensions/tags/<name>/tag.py` | `to_entity_list` / `calculate_tag` / `on_calendar_asof` |
-| `data_source.hooks` | `modules.data_source` | `DataSourceHooks`（`…/hooks/base.py`） | `userspace/extensions/data_source/handlers/<name>/` | 更新流水线可改步骤 |
-| `post_process.adapter` | `modules.post_process` | `BaseAdapter`（`contracts.BaseAdapter`） | `userspace/extensions/post_process/adapters/<name>/` | 扫描后处理适配器 |
+| `strategy.hooks` | `modules.strategy` | `StrategyHooks`（`core/modules/strategy/core/hooks/base.py`） | `userspace/strategies/<name>/` | 机会判定、日历切片、组合入选等；**运算资产**，非 custom 模块 |
+| `tag.hooks` | `modules.tag` | `TagHooks`（`…/engines/shared/hooks/tag_hooks.py`） | `userspace/tags/<name>/tag.py` | `to_entity_list` / `calculate_tag` / `on_calendar_asof`；**运算资产** |
+| `data_source.hooks` | `modules.data_source` | `DataSourceHooks`（`…/hooks/base.py`） | `userspace/modules/<id>/data_source/handlers/<name>/` | 更新流水线可改步骤；见 [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md) |
+| `post_process.adapter` | `modules.post_process` | `BaseAdapter`（`contracts.BaseAdapter`） | `userspace/modules/<id>/post_process/adapters/<name>/` | 扫描后处理适配器；引擎留 core |
+
+> **tables / data_contract / post_processors：** 同 CUSTOM_MODULE_CONTENT——只进启用的 custom 模块子树；发现经 `ModuleManager.list_content_roots`（无扁平 extensions 兼容）。
 
 ## UI / conf 扩展面（非 hooks，走 BFF 槽位）
 

@@ -21,16 +21,16 @@
 
 | 配项 | 在哪配 | 默认值 | 说明 |
 |------|--------|--------|------|
-| Tushare token | `userspace/extensions/data_source/providers/tushare/auth_token.txt`，或环境变量 `TUSHARE_TOKEN` | 无 | 必填。token 从 [tushare.pro](https://tushare.pro) 个人页拿 |
-| 各数据源的启用开关、目标表 | `userspace/extensions/data_source/handlers/<name>/settings.py` 里的 `settings` | 全部已启用 | 关掉某个数据源就把对应 entry 禁用 |
-| 数据源列表（哪些 key 存在） | `userspace/extensions/data_source/mapping.py` 的 `DATA_SOURCES` | 系统默认 | 一般不用动；新增数据源时登记 |
+| Tushare token | `userspace/modules/ntq_external/data_source/providers/tushare/auth_token.txt`，或环境变量 `TUSHARE_TOKEN` | 无 | 必填。token 从 [tushare.pro](https://tushare.pro) 个人页拿 |
+| 各数据源的启用开关、目标表 | `userspace/modules/ntq_external/data_source/handlers/<name>/settings.py` 里的 `settings` | 全部已启用 | 关掉某个数据源就把对应 entry 禁用 |
+| 数据源列表（哪些 key 存在） | `userspace/modules/ntq_external/data_source/mapping.py` 的 `DATA_SOURCES` | 系统默认 | 一般不用动；新增数据源时登记 |
 | 抓取样本股票池 | `data.json` 的 `use_sample_stock_list` | `null` | 设为整数则只抓 / 只保留这么多只样本股，开发期省时间 |
 
 ## 两套 userspace 包（勿混用）
 
 | 包 | 用途 | SSOT |
 |----|------|------|
-| **官网续传（本机默认）** | `provider_name: ntq` + 空壳 `*Hooks`；从官网同步已入库数据 | `new-tea-quant/userspace/extensions/data_source/` |
+| **官网续传（本机默认）** | `provider_name: ntq` + 空壳 `*Hooks`；从官网同步已入库数据 | `new-tea-quant/userspace/modules/ntq_external/data_source/` |
 | **中转站 crawl** | Tushare/AKShare 抓取写入同名表；复杂 `*Handler` | Drupal `ntq_data/crawl_handlers.zip` → 一键部署覆盖 mapping + handlers |
 
 开发机**不要**对默认 userspace 点「一键部署 handlers」，除非在做中转站联调——部署会用 crawl mapping **覆盖**官网续传配置。`providers/`（含 Tushare token）不在 zip 内，部署后仍保留。
@@ -46,7 +46,7 @@
 ### 场景 2：中转站首次抓取（Tushare）
 
 1. 在服务器 NTQ 后台 **NTQ data → Settings → 一键部署 handlers**，或手动解压 `crawl_handlers.zip` 覆盖 `mapping.py` + `handlers/`。
-2. 写 `userspace/extensions/data_source/providers/tushare/auth_token.txt`（或 `TUSHARE_TOKEN`）。
+2. 写 `userspace/modules/ntq_external/data_source/providers/tushare/auth_token.txt`（或 `TUSHARE_TOKEN`）。
 3. 跑 `python cli.py renew`。限流见 `providers/tushare` 的 `api_limits`。
 
 ### 场景 3：每日增量更新
@@ -66,14 +66,14 @@
 
 ### 场景 6：接一个新的数据源
 
-1. 在 `userspace/extensions/data_source/providers/` 下加 Provider（继承 `BaseProvider`）。
-2. 在 `userspace/extensions/data_source/handlers/<name>/` 下加 **`DataSourceHooks` 子类** + `settings.py`（勿再子类化引擎内部的 `BaseHandler`）。
-3. 在 `userspace/extensions/data_source/mapping.py` 的 `DATA_SOURCES` 登记一行。
+1. 在 `userspace/modules/ntq_external/data_source/providers/` 下加 Provider（继承 `BaseProvider`）。
+2. 在 `userspace/modules/ntq_external/data_source/handlers/<name>/` 下加 **`DataSourceHooks` 子类** + `settings.py`（勿再子类化引擎内部的 `BaseHandler`）。
+3. 在 `userspace/modules/ntq_external/data_source/mapping.py` 的 `DATA_SOURCES` 登记一行。
 4. 重启后 `renew <新 key>`。
 
 ## 常见坑与注意事项
 
-- **本机被 crawl zip 覆盖后「续传」变抓取：** mapping 会变成 Tushare `*Handler`；从 git 恢复 `userspace/extensions/data_source` 或改回官网包。
+- **本机被 crawl zip 覆盖后「续传」变抓取：** mapping 会变成 Tushare `*Handler`；从 git 恢复 `userspace/modules/ntq_external/data_source` 或改回官网包。
 - **中转站没配 token：** 所有 Tushare 任务报未授权。写 `auth_token.txt` 或 `TUSHARE_TOKEN`。
 - **Tushare 积分不够：** 高积分接口会 401；升级积分或在 mapping / settings 关掉对应源。
 - **限流卡住：** 单 token 约 500 次/分钟，超限会等窗口；勿连按 Ctrl+C 丢进度。

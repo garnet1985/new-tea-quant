@@ -160,3 +160,9 @@
 - [`CORE_MODULE_STANDARDS.md`](../../../CORE_MODULE_STANDARDS.md)、[`CODE_STYLE.md`](../../../CODE_STYLE.md) §13  
 - 市场 / 原 market_profile（归档）：[`../general_market_support/TODO.md`](../general_market_support/TODO.md)  
 - 契约另册：[`../circulating_data_contract/TODO.md`](../circulating_data_contract/TODO.md)
+
+## Userspace 扩展内聚（跟进）
+
+- [x] 产品 data_source → `userspace/modules/ntq_external`（data_source）（handlers + mapping + providers）
+- [x] 序列关系场景 → `userspace/modules/ntq_series_relation`（引擎仍 core）
+- [x] 删除 `userspace/extensions/`（无兼容）

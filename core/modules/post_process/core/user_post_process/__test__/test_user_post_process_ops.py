@@ -1,4 +1,4 @@
-"""UserPostProcessOps：scaffold adapter + post_processor。"""
+"""UserPostProcessOps：scaffold adapter + post_processor（写入 custom 模块）。"""
 
 from __future__ import annotations
 
@@ -7,16 +7,36 @@ from pathlib import Path
 
 import pytest
 
+from core.infra.module_manager.contracts import ModuleRecord
 from core.modules.post_process import PostProcess
+
+
+def _rec(name: str, root: Path) -> ModuleRecord:
+    return ModuleRecord(
+        name=name,
+        package="custom",
+        group="tools",
+        version="0.1.0",
+        min_core_version="0.6.0",
+        description="",
+        display_title=None,
+        root=root,
+        enabled=True,
+        can_disable=True,
+        health="ok",
+    )
 
 
 @pytest.fixture()
 def pp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    root = tmp_path / "extensions" / "post_process"
-    adapters = root / "adapters"
-    processors = root / "post_processors"
-    tmpl_a = root / "_template" / "empty_adapter"
-    tmpl_p = root / "_template" / "empty_post_processor"
+    mod_root = tmp_path / "modules" / "demo_ext"
+    mod_root.mkdir(parents=True)
+    adapters = mod_root / "post_process" / "adapters"
+    processors = mod_root / "post_process" / "post_processors"
+
+    tmpl_root = tmp_path / "system" / "templates" / "post_process"
+    tmpl_a = tmpl_root / "empty_adapter"
+    tmpl_p = tmpl_root / "empty_post_processor"
     tmpl_a.mkdir(parents=True)
     tmpl_p.mkdir(parents=True)
     (tmpl_a / "adapter.py").write_text(
@@ -45,25 +65,45 @@ def pp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
         + "\n",
         encoding="utf-8",
     )
-    adapters.mkdir(parents=True, exist_ok=True)
-    processors.mkdir(parents=True, exist_ok=True)
+
+    rec = _rec("demo_ext", mod_root)
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_post_process_extensions_directory",
-        lambda: root,
+        "core.infra.project_context.ProjectContext.path.get_adapter_scaffold_template",
+        lambda: tmpl_a,
     )
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_adapters_directory",
-        lambda: adapters,
+        "core.infra.project_context.ProjectContext.path.get_post_processor_scaffold_template",
+        lambda: tmpl_p,
     )
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_post_processors_directory",
-        lambda: processors,
+        "core.infra.module_manager.ModuleManager.get",
+        staticmethod(lambda name: rec if name == "demo_ext" else None),
     )
-    return {"root": root, "adapters": adapters, "processors": processors}
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active",
+        staticmethod(lambda: [rec]),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active_code_modules",
+        staticmethod(lambda: [rec]),
+    )
+    return {
+        "mod_root": mod_root,
+        "adapters": adapters,
+        "processors": processors,
+    }
+
+
+def test_scaffold_requires_module(pp_env: dict[str, Path]) -> None:
+    out = PostProcess.scaffold_user_adapter(name="x", module="")
+    assert out.get("ok") is False
+    assert "module" in str(out.get("error") or "").lower()
 
 
 def test_scaffold_adapter(pp_env: dict[str, Path]) -> None:
-    out = PostProcess.scaffold_user_adapter(name="my_notify", display_name="通知")
+    out = PostProcess.scaffold_user_adapter(
+        name="my_notify", module="demo_ext", display_name="通知"
+    )
     assert out.get("ok") is True, out
     text = (pp_env["adapters"] / "my_notify" / "adapter.py").read_text(encoding="utf-8")
     assert "MyNotifyAdapter" in text
@@ -73,6 +113,7 @@ def test_scaffold_adapter(pp_env: dict[str, Path]) -> None:
 def test_scaffold_and_write_processor(pp_env: dict[str, Path]) -> None:
     created = PostProcess.scaffold_user_post_processor(
         key="my_pipe",
+        module="demo_ext",
         adapter_name="my_notify",
     )
     assert created.get("ok") is True, created
@@ -100,7 +141,10 @@ def test_scaffold_and_write_processor(pp_env: dict[str, Path]) -> None:
 def test_validate_adapter_with_mock(
     pp_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert PostProcess.scaffold_user_adapter(name="ok_ad").get("ok") is True
+    assert (
+        PostProcess.scaffold_user_adapter(name="ok_ad", module="demo_ext").get("ok")
+        is True
+    )
     from core.modules.post_process.core import adapter_validator as av
 
     monkeypatch.setattr(

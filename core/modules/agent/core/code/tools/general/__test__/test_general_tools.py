@@ -51,12 +51,11 @@ def userspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "def is_opportunity(self, ctx, records):\n    return False\n",
         encoding="utf-8",
     )
-    ext = root / "extensions" / "tables"
-    ext.mkdir(parents=True)
-    secrets = root / "extensions" / "llm_providers" / "deepseek"
+    (root / "modules" / "demo" / "tables").mkdir(parents=True)
+    (root / "tags").mkdir(parents=True)
+    secrets = root / "system" / "config" / "llm_providers" / "deepseek"
     secrets.mkdir(parents=True)
     (secrets / "api_key.txt").write_text("secret\n", encoding="utf-8")
-    (root / "system").mkdir()
     (root / "system" / "membership.json").write_text("{}\n", encoding="utf-8")
 
     monkeypatch.setattr(
@@ -68,8 +67,8 @@ def userspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         lambda: root / "strategies",
     )
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_extensions_root",
-        lambda: root / "extensions",
+        "core.infra.project_context.ProjectContext.path.get_tags_root",
+        lambda: root / "tags",
     )
     return root
 
@@ -98,7 +97,7 @@ def test_list_search_read(userspace: Path) -> None:
 
 
 def test_read_denies_secrets(userspace: Path) -> None:
-    deny_key = read_file({"path": "extensions/llm_providers/deepseek/api_key.txt"})
+    deny_key = read_file({"path": "system/config/llm_providers/deepseek/api_key.txt"})
     assert deny_key.get("ok") is False
     deny_sys = read_file({"path": "system/membership.json"})
     assert deny_sys.get("ok") is False

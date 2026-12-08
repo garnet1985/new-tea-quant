@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
-from core.infra.project_context import ProjectContext
 from core.modules.post_process.core.adapter_loader import AdapterLoader
 from core.modules.post_process.const import (
     STATUS_DRY_RUN,
@@ -16,12 +15,7 @@ from core.modules.post_process.core.adapter_validator import AdapterValidator
 
 
 def adapter_directory(name: str) -> Optional[Path]:
-    key = str(name or "").strip()
-    if not key:
-        return None
-    root = ProjectContext.path.get_adapters_directory() / key
-    return root if root.is_dir() else None
-
+    return AdapterLoader.adapter_directory(name)
 
 def merge_adapter_config(
     name: str,

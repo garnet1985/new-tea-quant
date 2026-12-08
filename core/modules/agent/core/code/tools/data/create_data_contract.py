@@ -12,9 +12,16 @@ def create_data_contract(arguments: Dict[str, Any]) -> Dict[str, Any]:
     key = args.get("key")
     if not isinstance(key, str) or not key.strip():
         return {"ok": False, "error": "key 不能为空"}
+    module = args.get("module")
+    if not isinstance(module, str) or not module.strip():
+        return {
+            "ok": False,
+            "error": "module 不能为空（写入指定启用的 custom 模块 data_contract/）",
+        }
 
     allowed = {
         "key",
+        "module",
         "data_key",
         "const_name",
         "contract_type",
@@ -60,6 +67,7 @@ def create_data_contract(arguments: Dict[str, Any]) -> Dict[str, Any]:
 
     return ContractIssuer.scaffold_user_contract(
         key=key.strip(),
+        module=module.strip(),
         data_key=data_key,
         const_name=const_name,
         contract_type=contract_type.strip() or "non_time_series",

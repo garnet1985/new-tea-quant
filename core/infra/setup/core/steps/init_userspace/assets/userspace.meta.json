@@ -2,8 +2,8 @@
   "fit_version": ">= 0.6.1",
   "core_version": "v0.6.1",
   "zip_file": "userspace.zip",
-  "built_at": "2026-12-05T08:30:14Z",
-  "git_rev": "338865c1a",
+  "built_at": "2026-12-05T12:12:28Z",
+  "git_rev": "ca7877593",
   "source": "userspace/",
-  "zip_size_bytes": 479675
+  "zip_size_bytes": 480268
 }

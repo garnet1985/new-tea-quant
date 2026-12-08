@@ -35,6 +35,7 @@ from core.modules.agent.core.code.session.context_pack import (
     compact_working_messages,
 )
 from core.modules.agent.core.code.session.session_store import update_state_from_tool
+from core.modules.agent.core.code.tools.general.fs_read_cache import clear_fs_read_cache
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,7 @@ def run_wiki(
     billing: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """产品疑问：白皮书摘录 + 只读工具；可 handoff 给 worker。"""
+    clear_fs_read_cache()
     docs = load_allowlisted_docs("docs_wiki.allowlist")
     messages: List[Dict[str, str]] = [
         {

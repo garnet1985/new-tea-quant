@@ -110,6 +110,7 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
   "ntq": {
     "phase": "navigate",
     "intent": null,
+    "turn_id": "550e8400-e29b-41d4-a716-446655440000",
     "session_id": "default",
     "client": "ntq-app",
     "client_version": "0.1.0"
@@ -121,22 +122,36 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
 |------|------|------|------|
 | `ntq.phase` | string | 是 | `navigate` \| `act` |
 | `ntq.intent` | string \| null | `act` 时必填；`navigate` 时为 `null` | act 种类 |
+| `ntq.turn_id` | string (uuid) | **Provider=ntq 时必填** | 一次用户发送 / 一次 `Agent.run` 共用；Website 按此 hold，settle 后写一条会员流水 |
 | `ntq.session_id` | string | 建议 | 本机会话名 |
 | `ntq.client` | string | 建议 | 如 `ntq-app` |
 | `ntq.client_version` | string | 建议 | App 版本 |
+
+### Prompt / turn 结算
+
+- **Prompt id = `turn_id`**：用户点一次发送 → 一次 `Agent.run` 收口（成功结论或红色失败）。  
+- 同轮所有 `chat/completions`（navigate / act / present / compact / knowledge_brief）携带**同一** `turn_id`。  
+- Website：有 `turn_id` → 每次补全 **hold**（不写会员可见流水）；无 `turn_id` → 旧客户端即时入账（兼容）。  
+- **成功收口**：`POST /api/v1/ntq-ai/turn/settle`，body `{ "turn_id", "question", "outcome": "ok" }` → 一条 `usage` 汇总；回包含 `catfood_spent` / `tokens` / `request_count`。App 气泡总额以该回包为准。  
+- **红色失败**（`AgentError` / 未成功收口）：`POST .../turn/abort`，`outcome=error` → 退回 hold；**猫粮 = 0**。  
+- 中途工具失败但最终有结论 → 仍 **settle**（中途 token 计入）。  
+- 会员流水默认只出 turn **settled** 汇总 + 赠送/调整；hold / `usage_refund` 对用户隐藏。
 
 ### App 发送规则
 
 ```text
 每个用户 prompt（Provider = ntq）：
-  1) navigate（ask）→ complete(ntq.phase=navigate, intent=null)
+  0) Agent.run 生成 turn_id，整轮复用
+  1) navigate（ask）→ complete(ntq.phase=navigate, intent=null, turn_id=…)
   2) 若进入模型流向（work）：
        guide / guide_arch → complete(phase=act, intent=…)  × 0…N
        worker             → complete(phase=act, intent=worker) × 0…N
   3) 若命中呈现 scenario（present）：
        complete(phase=act, intent=present) × 0…1
        无模版则本地透传 work 结论，不请求 Website
-  4) 本地固定回复（identity / advice / out_of_scope）→ 不请求 Website（act 可为 0）
+  4) 本地固定回复（identity / advice / out_of_scope）→ 可不请求 Website（act 可为 0）；
+       若本轮已有 hold（如先 navigate），仍须 settle
+  5) 成功 → settle；AgentError → abort（catfood_spent=0）
 ```
 
 - 自备 Provider：**不传 `ntq` 块**。  
@@ -148,18 +163,20 @@ Website 负责选模型与扣费；因此 **每次请求必须声明 `ntq.phase`
 
 1. 校验会员 token、解析 `ntq` 块。  
 2. 按 `(phase, intent)` → 内部模型路由表（可配置；App 不感知模型名）。  
-3. 按路由结果计量猫粮（navigate 与各类 act 可不同单价）。  
+3. 有 `turn_id`：**hold** 预扣；settle 写一条会员流水。无 `turn_id`：即时入账（兼容）。  
 4. 把 `messages` 转给选定上游；**不要**把 `ntq` 原样转给上游。  
-5. 响应保持 OpenAI 形；可选回传：
+5. 每次补全可写 prompt-track **step**；settle/abort 时按规则写 **主表**（oos/advice/error/heavy 强制；普通按抽样率）。  
+6. 响应保持 OpenAI 形；hold 期间回传预览 `catfood_spent`；结算以 settle/abort 为准：
 
 ```json
 {
   "choices": [...],
   "usage": {...},
   "ntq": {
-    "model_used": "deepseek-flash",
     "phase": "navigate",
     "intent": null,
+    "turn_id": "…",
+    "turn_status": "open",
     "catfood_spent": 0.02,
     "balance": 12.3
   }
@@ -184,5 +201,6 @@ unknown intent     → glm-4-flash
 ## 非目标
 
 - App 不传具体模型名（调试开关除外，默认关）。  
-- 协议不承载本机工具落盘；只承载「这次补全的 phase / intent」。  
-- 会话记忆以 App 拼进 `messages` 为主；`session_id` 供远端审计/限流。
+- 协议不承载本机工具落盘；只承载「这次补全的 phase / intent / turn_id」。  
+- 会话记忆以 App 拼进 `messages` 为主；`session_id` 供远端审计/限流。  
+- 不把多次「发送」合并成一个账单。

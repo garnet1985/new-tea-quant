@@ -468,7 +468,7 @@ class TestGoalSettingsExpiration(unittest.TestCase):
 
 
 class TestInvestmentLimitTradability(unittest.TestCase):
-    def test_buy_blocked_at_limit_up_then_retries_next_day(self) -> None:
+    def test_buy_blocked_at_one_word_limit_up_then_retries_next_day(self) -> None:
         settings = _settings()
         opp = Opportunity(
             stock=StockInfo(id="600000.SH"),
@@ -478,9 +478,9 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         )
         inv = _inv(opp, settings)
 
-        # 次日开盘涨停（pre_close=10 → limit_up=11）→ 不买
+        # 次日一字涨停（pre_close=10 → limit_up=11）→ 不买
         self.assertTrue(
-            _react(inv, _tick("20240103", o=11.0, h=11.0, low=10.5, c=11.0, pre_close=10.0))
+            _react(inv, _tick("20240103", o=11.0, h=11.0, low=11.0, c=11.0, pre_close=10.0))
         )
         self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_ENTER)
 
@@ -491,6 +491,24 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
         self.assertEqual(inv.entry.date, "20240104")
         self.assertEqual(inv.entry.price, 10.5)
+
+    def test_buy_allowed_on_regular_limit_up_open(self) -> None:
+        """开盘贴涨停但非一字（盘中有更低价）仍可按开盘价买入。"""
+        settings = _settings()
+        opp = Opportunity(
+            stock=StockInfo(id="600000.SH"),
+            record_of_today=_bar("20240102", o=10, h=11, low=9, c=10),
+            trigger_date="20240102",
+            trigger_price=10.0,
+        )
+        inv = _inv(opp, settings)
+        self.assertTrue(
+            _react(inv, _tick("20240103", o=11.0, h=11.0, low=10.5, c=11.0, pre_close=10.0))
+        )
+        self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
+        self.assertEqual(inv.entry.date, "20240103")
+        self.assertEqual(inv.entry.price, 11.0)
+        self.assertFalse(bool(inv.entry.at_limit))
 
     def test_allow_enter_at_limit_up_fills(self) -> None:
         settings = _settings(
@@ -601,7 +619,8 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         )
         inv = _inv(opp, settings)
         inv.meta.opportunity_id = "opp-limit-stamp"
-        _react(inv, _tick("20240103", o=11.0, h=11.0, low=10.8, c=11.0, pre_close=10.0))
+        # 一字涨停日买入（allow=True）→ 成交并 stamp at_limit
+        _react(inv, _tick("20240103", o=11.0, h=11.0, low=11.0, c=11.0, pre_close=10.0))
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
         self.assertTrue(inv.entry.at_limit)
         self.assertEqual(inv.entry.prev_close, 10.0)
@@ -635,7 +654,7 @@ class _FixedStatusTags:
 
 class TestInvestmentStStatusTagsLimit(unittest.TestCase):
     def test_st_day_uses_five_percent_band_for_buy_block(self) -> None:
-        """ST 日：pre_close=10 → 涨停 10.5；10.5 应被挡，10.4 可买。"""
+        """ST 日：pre_close=10 → 涨停 10.5；一字涨停应被挡，非一字可买。"""
         settings = _settings()
         opp = Opportunity(
             stock=StockInfo(id="600000.SH"),
@@ -646,9 +665,9 @@ class TestInvestmentStStatusTagsLimit(unittest.TestCase):
         provider = _FixedStatusTags({"20240103": ["st"], "20240104": ["st"]})
         inv = _inv(opp, settings, status_tags_provider=provider)
 
-        # 无 ST 时 10.5 不是 10% 涨停；有 ST 时是 5% 涨停 → 不买
+        # 无 ST 时 10.5 不是 10% 涨停；有 ST 时是 5% 一字涨停 → 不买
         self.assertTrue(
-            _react(inv, _tick("20240103", o=10.5, h=10.5, low=10.2, c=10.5, pre_close=10.0))
+            _react(inv, _tick("20240103", o=10.5, h=10.5, low=10.5, c=10.5, pre_close=10.0))
         )
         self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_ENTER)
 

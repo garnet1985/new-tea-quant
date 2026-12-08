@@ -130,7 +130,7 @@ rsi14 = today.get("rsi14") if today else None  # 单列：{name}{length}；或�
             "exit_price": "close",           # next_open / open / close / high / low
             "slippage": {"enter_bps": 0.0, "exit_bps": 0.0},
             "edges": {
-                "allow_enter_at_limit_up": False,    # 涨停不买
+                "allow_enter_at_limit_up": False,    # 一字涨停不买
                 "allow_exit_at_limit_down": False,    # 一字跌停不卖
             },
             "liquidity": {
@@ -164,7 +164,7 @@ rsi14 = today.get("rsi14") if today else None  # 单列：{name}{length}；或�
 
 | 值          | 说明                  |
 | ---------- | ------------------- |
-| `standard` | 限价触及买入，收盘监控；涨停不买、一字跌停不卖；超参与率裁剪 |
+| `standard` | 限价触及买入，收盘监控；一字涨停不买、一字跌停不卖；超参与率裁剪 |
 | `strict`   | 同 standard 的涨跌停限制，超参与率则跳过 |
 | `ideal`    | 涨跌停也可成交，仍有参与率上限（超限裁剪） |
 | `extreme`  | 次日开盘尝试进场，涨跌停可成交，超限跳过 |

@@ -263,6 +263,33 @@ def complete_work_handoff(
         "task": patched,
     }
 
+def mark_task_down(
+    session_id: str = DEFAULT_SESSION_ID,
+    *,
+    reason: str,
+    status: str = "interrupted",
+    resume_intent: str = "",
+    resume_next: str = "",
+) -> Optional[Dict[str, Any]]:
+    """task down：未交付 output 的中断/失败，供 resume 续或重启。"""
+    st = str(status or "interrupted").strip()
+    if st not in ("interrupted", "failed"):
+        st = "interrupted"
+    why = _clip(str(reason or "").strip(), 200) or "unspecified"
+    updates = {
+        "interrupt_reason": why,
+        "resume_intent": str(resume_intent or "").strip(),
+        "resume_next": str(resume_next or "").strip(),
+    }
+    return patch_task(
+        session_id,
+        status=st,
+        pending="",
+        binding_updates=updates,
+        milestone=f"task_down:{why}",
+    )
+
+
 def close_task(
     session_id: str = DEFAULT_SESSION_ID,
     *,
@@ -545,6 +572,7 @@ __all__ = [
     "get_recent_cards",
     "get_task",
     "handoff_active",
+    "mark_task_down",
     "migrate_flat_into_task",
     "normalize_recent",
     "normalize_task",

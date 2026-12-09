@@ -150,6 +150,14 @@
 
 ---
 
+## DEC-14a：confirm 非 root intent；私有子 nav 结果
+
+- **采用：** root 白名单不含 `confirm`。澄清缺槽 / 认计划 = 各 intent **子 nav 私有结果**（如 resume `ask_clarify`、work `blocked_confirm`）。classifier **禁止**输出 confirm；若模型误标，程序改写到 work/search/explain/…。
+- **理由：** 「今天股市涨了吗」类问句是 search/explain，不是总门 confirm；真·确认是执行中途态，挂在当前 intent 即可。
+- **影响：** [CONCEPTS](./CONCEPTS.md) 白名单；`classifier.md`；`router._remap_confirm_action` 仅作误标兜底。
+
+---
+
 ## DEC-14：call（借用）与 handoff（走错箱）分立；硬顶防环
 
 - **采用：**

@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
+# confirm 非 root intent；仍列入以便解析后由 router 改写（模型误标兜底）
 PLAN_ACTIONS = frozenset(
     {
         "identity",

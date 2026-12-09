@@ -1,4 +1,4 @@
-"""intent=resume 的 short 视图（骨架）：复用被中断 intent 的 short，不另开一套。"""
+"""resume short 视图：复用被中断 intent 的 short，不另开一套。"""
 
 from __future__ import annotations
 
@@ -12,4 +12,6 @@ def empty_state(goal: str = "") -> Dict[str, Any]:
         "path": [],
         "next": None,
         "status": "active",
+        "resume_clarifying": False,
+        "resume_clarify_count": 0,
     }

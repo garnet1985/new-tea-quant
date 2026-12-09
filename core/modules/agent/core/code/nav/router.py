@@ -298,7 +298,7 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
     """模型计划按用户顺序保留。不重排。缺口表可把非红线项改成 gap。
 
     语意计划为准：不按正则改写 identity/chat/work。
-    仅：旧名 out_of_scope→unknown；暂缓 confirm 改写；缺口表 overlay。
+    仅：旧名 out_of_scope→unknown；误标 confirm→改写（confirm 非 root）；缺口表 overlay。
     """
     single = len(plan.items) == 1
     items: List[PlanItem] = []
@@ -345,7 +345,7 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
 
 
 def _remap_confirm_action(text: str) -> str:
-    """Nav confirm 暂缓：动手→work，找答案→search，说明书→explain，闲聊→chat，续跑→resume。"""
+    """confirm 非 root：误标时改写。动手→work，找答案→search，说明书→explain，闲聊→chat，续跑→resume。"""
     raw = str(text or "").strip()
     if not raw:
         return "unknown"

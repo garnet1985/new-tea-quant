@@ -19,13 +19,54 @@
 | **execution chain** | 用工具做事的一段（可一次 1…N 工具） | → 结果回写 → **output** 或再进 **nav** |
 
 **`nav/root` 产出的 intent（现行白名单）：**  
-`identity` · `redline` · `advice` · `explain` · `search` · `work` · `resume` · `feedback` · `chat` · `confirm`（暂缓勿标）· `unknown`。  
-`continues` / `gap` 不是 intent。`search` = 找答案呈现；`resume` = 纯续跑（「继续 / 继续上一步」）；说明书理解仍走 `explain`。
+`identity` · `redline` · `advice` · `explain` · `search` · `work` · `resume` · `feedback` · `chat` · `unknown`。  
+`continues` / `gap` 不是 intent。**`confirm` / `challenge` 都不是 root intent**：澄清/认计划/对上一答质疑 = 各 intent **子 nav 私有**（如 `resume/ask_clarify`、work 计划确认、交付后的 challenge 支路）；总门勿标。模型若误标，程序改写到上列 intent 或挂到上一答所属 intent。  
+`search` = 找答案呈现；`resume` = 纯续跑（「继续 / 继续上一步」）；说明书理解仍走 `explain`；动手做事走 `work`。
 
 **`redline` 二级（已判定红线之后）：**  
 - **A** 有意识要推荐 → `guide_a`（拒+想策略）；**仅 A 计数**，同 session **≥2 次 A → `hard_refuse`**  
 - **B** 无意识/其他帮助 → `guide_b`（拒+正确问法），**沾 B 则 `a_count` 清零**  
 - **insist** → 直接硬拒；合法非红线动机可 `clear_a_count` 开闸  
+
+**`advice`（已判定策略建议）：**  
+`local_scan`（了解本地）→ `decide_search`（rule）→ 否：`reply` 邀请验证/扫描；是：`call search` 接回 `advice/reply`。无「其他建议」分支。  
+
+**`explain`（已判定解释；读类都在此，不进 work）：**  
+`nav/explain` →  
+- **external（app 外）** → **call** `search`（兜底）接回 `reply`  
+- **concept（概念/原理合并）** → gather wiki/kb → 够：`reply`；不够：**call** `search` 接回 `reply`  
+- **report（报告解读）** → gather 文档+报告 → 够或 **call** `search` 接回 → **引导模版** → `reply`  
+- **code（代码解读）** → gather 模块/API 文档 + 调用链（**core 只读**；userspace 可读，写盘仍走 work）→ 够：`reply`；不够：**call** `search` 接回 `reply`  
+
+与 work 的桥：explain **不写盘**；收尾可问是否改/重跑，用户应了再进 work（`continues`）。  
+门禁：有明确动手（写/改/跑/扫/对照/更新）→ **work**；只求读懂 → **explain**；分不清 → **偏 explain**。
+
+**`work`（已判定做事）：** 唯一 root；下面全是子 nav / chain（**不是**再开 data/tag 总门）。  
+`nav/work` →  
+
+| 一级 | 二级 / 主链 | 要点 |
+|------|-------------|------|
+| **扫描** | 依赖齐全? → 否：**work 内**借数据/更新（continue + `return_to`，非 root call）→ 执行 → **present 交付** | 深读报告下一轮 → explain/report |
+| **策略** | **制定**：计划 ⇄ 确认 ⇄ 调整 → 执行 →（可选借标签/数据）→ 可简化因子? → 用户同意则 **借标签**（接回填策略）→ present；**改进**：确认 → 归因&滚动（或缺思路 **call search**）→ 新计划 → 确认 → 执行 → 汇报&对比 | 解读/评估不进策略 nav |
+| **标签** | **新**：计划 → 确认（否→调整）→ 执行；**更新**：需要? → 否：已最新；是 → 执行 | 被策略借来时带着因子，少重复确认 |
+| **数据** | **更新**：需要? → 权限? → 执行 / 会员\|自定义；**查找**：本地有? → 汇报 / 无则 **handoff search**（仅外网事实）；**契约**：问询缺槽 → 执行 → 汇报 | 扫描缺数只借「更新」 |
+| **分析** | 数据关联：问询缺失 → 执行 → 汇报 | ≈ series_relation |
+| **后处理** | **新 adapter**：写代码\|调试（userspace）；**新编排**：计划 → **确认** → 执行 | 可读可 **call explain/code**，写在本箱 |
+| **通用** | 启停 / 导入导出 → 执行 | 直线 |
+
+私有确认 = `blocked_confirm` / suspend，不是总门 confirm。中断 → `task_down` + `resume_next`（如 `work/scan`）。
+
+**`search`（已判定找答案）：**  
+`nav/search` → **in_app**：`local_lookup` → 够？`reply` : `web_search` → `reply`；**out_of_app**：直接 `web_search` → `reply`。  
+
+**`resume`（已判定继续）：** 读 **short + task**。nav 优先级：① 中断/失败可续 → 信息够？**handoff** 断点 : 有 short 目标？**重启 handoff** : **道歉问下一步**；② 计划下一步 → **handoff**；③ 不明 → 私有 `ask_clarify`（跨轮，最多 N 次）→ 够则 handoff / 否则道歉。  
+**task down** = 未 `done`/`cancelled` 但执行已退出且未交付该交的 output → 状态 `interrupted`|`failed` + `interrupt_reason` + `resume_intent`/`resume_next`。  
+
+**`feedback`：** nav 读 root `tone`（frustrated/impatient 或话里火大 → 安抚，否则感谢）→ 固定文案；**异步**记官网（失败用 `*_kept`）。  
+
+**`chat`：** 连续闲聊或首次且有明确话题 → **陪聊**；首次寒暄/无话题 → 闲聊一句并 **导回 NTQ**。  
+
+**`unknown`：** 总门兜底（无法归入上列）→ 固定回复：说明不理解并请换说法。无子 nav、无工具、无 LLM。  
 
 **层与目录：** `code/` 一级为 `infra/` · `policy/` · `nav/` · `tools/` · `intents/`。  
 `nav/` 与 `intents/` **同层**——`nav/<intent>.py` 只选 chain；`intents/<intent>/` 只放 chains / state / classify。  

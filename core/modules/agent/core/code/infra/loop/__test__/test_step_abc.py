@@ -31,11 +31,11 @@ def test_nav_has_no_tools():
     assert RootNavStep().resolve_allowed_tools(["web_search"]) == frozenset()
 
 
-def test_chain_run_not_implemented_yet():
-    with pytest.raises(NotImplementedError):
-        WebSearchChain().run(
-            StepContext(user_text="q", session_id="default")
-        )
+def test_web_search_chain_continues_to_reply():
+    out = WebSearchChain().run(
+        StepContext(user_text="q", session_id="default")
+    )
+    assert out.status == "continue" and out.next == "search/reply"
 
 
 def test_custom_nav_step_shape():

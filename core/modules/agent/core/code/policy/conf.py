@@ -122,8 +122,17 @@ RECENT_TASK_CARD_LIMIT = 5
 TASK_GOAL_MAX_CHARS = 200
 TASK_ONE_LINER_MAX_CHARS = 160
 TASK_STATUSES: FrozenSet[str] = frozenset(
-    {"active", "blocked_confirm", "done", "cancelled"}
+    {
+        "active",
+        "blocked_confirm",
+        "interrupted",  # task down：可从断点续
+        "failed",  # task down：宜重启或澄清
+        "done",
+        "cancelled",
+    }
 )
+# resume 私有澄清最多轮数（跨 bubble）
+RESUME_CLARIFY_MAX = 2
 
 # --- 通用工具 ---
 WEB_SEARCH_PROVIDER_ID = "deepseek"

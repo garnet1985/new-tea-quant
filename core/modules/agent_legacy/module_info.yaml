@@ -1,0 +1,56 @@
+name: modules.agent_legacy
+package: core
+group: core
+version: 0.6.2
+min_core_version: 0.6.1
+description: 归档：原 modules.agent 0.6.2 实现；产品暂仍走此模块。新架构见 modules.agent。
+display_title: Agent（归档 0.6.2）
+dependencies:
+- infra.project_context
+- infra.discovery
+- infra.ai
+- infra.utils
+- modules.strategy
+- modules.tag
+- modules.data_manager
+- modules.data_source
+- modules.data_contract
+- modules.market_rules
+- modules.series_relation
+- modules.post_process
+changelog:
+- version: 0.6.2
+  changes:
+  - work/strategy lane：kind 启发式 + 工具白名单闸（prompt 与执行）
+  - work lanes 扩至 tag / data_ops / data_ext / config_ops（config 仅 inspect）
+  - ideate→plan_confirm：确认短句升 author/run、清 pending；worker 强制出确认单
+  - strategy：start_* 支持 ignore_cache；set_strategy_enabled；decision 不进 agent
+  - strategy lane 写作探查：indicators / stock_pool / calendar / freshness
+  - 五场景交代；契约/标签探查；check_scan_readiness；ops.scan 可 renew
+  - 测试计划默认采样~300；scan 门禁失败带 next_action；CSV 无一键灌入（明示上限）
+  - 跨 lane handoff：handoff_work / complete_work_handoff（tag、data_ext、data_ops）
+  - handoff 同轮刷新 worker 工具白名单
+  - read_strategy_entity_report：按股票解读本次回测实体摘要
+  - tag 探查闸 + set_tag_enabled；data_ops 契约描述/待续传列表；data_ext 空 kind 收紧
+  - Action 管道 E7：正则用户出现序 + 同跨度闸门；删固定 pipeline rank
+  - cancel_job：仅取消 pending；running 诚实告知无法停下（不装协作停）
+  - list/set custom 模块；策略包 export/import（exports + dry_run）；preview_stock_filter
+  - 报告明细 list_strategy_entities / read_sim_series；patch_strategy_settings
+  - list/describe_market；delete_strategy_version / prune_strategy_scans；run_post_process
+  - present：作业+报告工具可套模版；补 backtest_scan / backtest_attribution；实体并进 price
+  - present：PRESENT_METRICS 指标 SSOT；present 金标（命中+版式静态闸）
+  - 猫粮 C0：run 回包 llm_trace（逐步 phase/intent/字符/token/预览）
+  - 猫粮 C1：worker packs + strategy allowlist 收窄（run 不含搜网/探查）
+  - 猫粮 C2：工具观察 slim+硬顶；READ_FILE/URL 1.2万；keep 2 对
+  - 猫粮 C3：present 已排版跳过；入模裁模版/结论；PRESENT_MAX_TOKENS 2048
+  - 猫粮 C4：read_execution_report 支持 layers 一次读多层
+  - 猫粮 C5：llm_trace.route；说明书勿进 work；confirm 改写/空转 flag
+- version: 0.6.1
+  changes:
+  - 对齐发行版本 0.6.1
+  - Prompt 级结算：Agent.run 生成 turn_id，成功 settle / 失败 abort，气泡用总结算猫粮
+- version: 0.6.0
+  changes:
+  - 去掉对 modules.ntq_external 的硬依赖（官网层可关，运行时软降级）
+  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
+  - Provider/环境变量等固定标识迁入 constants；补根 conf loader

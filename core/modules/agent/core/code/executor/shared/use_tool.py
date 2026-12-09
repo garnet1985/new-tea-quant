@@ -10,6 +10,7 @@ from core.modules.agent.core.code.conf.conf import (
     TOOL_AWAIT_SECONDS,
     TOOL_POLL_INTERVAL_SECONDS,
 )
+from core.modules.agent.core.code.executor.shared.json_safe import jsonable
 from core.modules.agent.core.code.tools.strategy.read_reports import read_progress
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 from core.modules.agent.core.code.tools.tool_runner import run_tool
@@ -25,7 +26,7 @@ def use_tool(
     result = run_tool(catalog, name, arguments)
     if result.get("task_id") and result.get("status") == "running":
         return _await_task(result)
-    return result
+    return _as_dict(jsonable(result))
 
 
 def _await_task(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -47,6 +48,10 @@ def _await_task(result: Dict[str, Any]) -> Dict[str, Any]:
                 latest["note"] = "任务已结束。接着读执行报告，数字只能来自报告。"
             elif status == "completed" and progress.get("kind") == "tag":
                 latest["note"] = "打标已结束。接着 read_tag_report，数字只能来自报告。"
-            return latest
+            return _as_dict(jsonable(latest))
     latest["note"] = "等待超时，任务可能仍在跑。不要编写结果数字。"
-    return latest
+    return _as_dict(jsonable(latest))
+
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {"ok": False, "error": str(value)}

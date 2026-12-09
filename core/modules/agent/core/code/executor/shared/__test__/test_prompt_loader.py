@@ -23,7 +23,10 @@ def test_load_redlines_and_replies() -> None:
     assert content_root().name == "content"
     intro = load_reply("intro")
     assert "New Tea Quant" in intro
-    assert load_reply("out_of_scope")
+    assert load_reply("unknown")
+    assert "没太听懂" in load_reply("unknown")
+    assert load_reply("chat")
+    assert "我在呢" in load_reply("chat")
     refuse = load_reply("redline_refuse")
     assert "无法为您做任何投资推荐" in refuse
     assert "保证盈利" in refuse
@@ -43,12 +46,17 @@ def test_worker_and_guide_prompts_assemble() -> None:
     identity = product_identity_text()
     assert "职责·能做" in identity
     assert "职责·不做" in identity
+    assert "禁止" in identity and "能力清单" in identity
+    slim = product_identity_text(include_can_do=False)
+    assert "## 职责·能做" not in slim
+    assert "## 职责·不做" in slim
     catalog = ToolCatalog()
     worker = worker_system_prompt(catalog)
     assert "执行代理" in worker
     assert "create_strategy" in worker
     assert "New Tea Quant" in worker
-    assert "职责·能做" in worker
+    assert "## 职责·能做" not in worker
+    assert "能力清单" in worker or "禁止" in worker
     wiki = wiki_system_prompt(catalog, docs_excerpt="摘录测试")
     assert "新茶" in wiki and "找答案" in wiki
     assert "摘录测试" in wiki
@@ -58,6 +66,7 @@ def test_worker_and_guide_prompts_assemble() -> None:
 def test_nudges() -> None:
     assert "机会数为 0" in load_nudge("worker", "zero_opportunity")
     assert "策略 A/B/C" in load_nudge("explain", "fabricated_strategy")
+    assert "能力清单" in load_nudge("worker", "identity_dump")
     reroute = load_nudge(
         "worker",
         "reroute_tried",

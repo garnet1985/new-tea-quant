@@ -99,6 +99,12 @@ def test_worker_no_progress_budget_on_empty_reply(monkeypatch: pytest.MonkeyPatc
     assert "空转" in out["reply"]
     # 每次空 reply 计无进展；超限后停（不再继续 ask）
     assert calls["ask"] == WORKER_NO_PROGRESS_LIMIT + 1
+    # 空转停住须挂待确认，避免下一句「执行」丢任务
+    from core.modules.agent.core.code.memory.task_memory import get_task
+
+    task = get_task("t")
+    assert task is not None
+    assert task.get("pending") == "awaiting_plan_confirm"
 
 
 def test_worker_stops_on_same_tool_name_wander(monkeypatch: pytest.MonkeyPatch) -> None:

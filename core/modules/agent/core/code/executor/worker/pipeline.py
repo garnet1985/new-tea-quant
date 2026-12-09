@@ -13,6 +13,7 @@ from core.modules.agent.core.code.conf.conf import (
     WORKER_NO_PROGRESS_LIMIT,
     WORKER_OWN_EXTRA_BODY,
     WORKER_OWN_EXTRA_PROVIDER_ID,
+    WORKER_PROBE_STREAK_LIMIT,
     WORKER_REPEAT_TOOL_LIMIT,
     WORKER_REPEAT_TOOL_NAME_LIMIT,
     WORKER_TIMEOUT_SECONDS,
@@ -20,10 +21,12 @@ from core.modules.agent.core.code.conf.conf import (
 )
 from core.modules.agent.core.code.executor.shared.complete import ask
 from core.modules.agent.core.code.executor.shared.decision import decision, usable_reply
+from core.modules.agent.core.code.executor.shared.json_safe import dumps_json
 from core.modules.agent.core.code.reply.present import record_tool_seen
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_nudge
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker.prompt import worker_system_prompt
+from core.modules.agent.core.code.nav import patterns as nav_patterns
 from core.modules.agent.core.code.context.context_pack import (
     build_tried_board,
     clip_tool_result_content,
@@ -43,6 +46,8 @@ from core.modules.agent.core.code.memory.session_store import (
 )
 from core.modules.agent.core.code.executor.worker.work_lanes import (
     ideate_plan_nudge,
+    is_go_now,
+    is_plan_confirm_utterance,
     resolve_allowlist,
 )
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
@@ -84,18 +89,42 @@ def run(
     messages: List[Dict[str, str]] = [
         {
             "role": "system",
-            "content": worker_system_prompt(catalog, allowed_tool_names=allow),
+            "content": worker_system_prompt(
+                catalog,
+                allowed_tool_names=allow,
+                work_lane=work_lane,
+                work_kind=work_kind,
+            ),
         },
         *memory,
         {"role": "user", "content": text},
     ]
-    ideate = str(work_kind or "").strip() == "ideate"
+    kind_key = str(work_kind or "").strip()
+    ideate = kind_key == "ideate"
     ideate_nudged = False
+    # 改准则 / 修错 / 开干：start_* 强制 ignore_cache（pending 默认开干不靠口令正则）
+    _pending = ""
+    try:
+        from core.modules.agent.core.code.memory.task_memory import get_task
+
+        _task = get_task(session_id)
+        _pending = str((_task or {}).get("pending") or "")
+    except Exception:
+        _pending = ""
+    force_rerun = is_go_now(text, pending=_pending, loose=True) or kind_key in {
+        "investigate",
+        "author",
+    } or kind_key.startswith("run.")
     if ideate:
         messages.append(
             {"role": "user", "content": ideate_plan_nudge(work_lane)}
         )
         ideate_nudged = True
+    elif force_rerun:
+        # 用户已开干：先钉死「写/跑」，避免确认后狂读空耗猫粮
+        messages.append(
+            {"role": "user", "content": load_nudge("worker", "execute_now")}
+        )
     names = {
         spec.name
         for spec in catalog.list_tools()
@@ -117,6 +146,10 @@ def run(
     fp_streak = 0
     last_tool_name = ""
     name_streak = 0
+    probe_streak = 0
+    probe_stall_nudged = False
+    _PROBE_TOOLS = frozenset({"read_file", "list_dir", "search_files"})
+    _PROGRESS_TOOLS_PREFIX = ("write_", "create_", "patch_", "start_", "validate_")
     for _ in range(max_steps):
         messages = compact_working_messages(messages)
         messages = strip_tried_board(messages)
@@ -142,10 +175,9 @@ def run(
             if reply and zero_heal_active and not saw_rerun_after_zero:
                 no_progress += 1
                 if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                    return {
-                        "reply": _no_progress_stop_reply(),
-                        "tools_seen": tools_seen,
-                    }
+                    return _stall_stop(
+                        session_id, _no_progress_stop_reply(), tools_seen
+                    )
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 messages.append(
                     {
@@ -172,14 +204,20 @@ def run(
                     set_pending(PENDING_PORTFOLIO_CONFIRM, session_id)
                 elif is_tag_plan_confirm(reply):
                     set_pending(PENDING_TAG_PLAN_CONFIRM, session_id)
+                # C5：确认单空转（无工具）可观测
+                if plan_ok and not tools_seen and billing is not None:
+                    from core.modules.agent.core.code.executor.shared.llm_trace import (
+                        note_route_flag,
+                    )
+
+                    note_route_flag(billing, "confirm_idle")
                 return {"reply": reply, "tools_seen": tools_seen}
             if ideate and reply and not plan_ok:
                 no_progress += 1
                 if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                    return {
-                        "reply": _no_progress_stop_reply(),
-                        "tools_seen": tools_seen,
-                    }
+                    return _stall_stop(
+                        session_id, _no_progress_stop_reply(), tools_seen
+                    )
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 messages.append(
                     {
@@ -200,24 +238,46 @@ def run(
                 asks_user_permission(reply) or is_deferred_plan_reply(reply)
             ):
                 no_progress += 1
+                go_now = is_go_now(text, pending=_pending, loose=True)
+                # 用户已说开测：A/B 空许可最多拦一次，再空转就短停，别烧猫粮
+                if go_now and no_progress > 1:
+                    return _stall_stop(
+                        session_id, _go_now_stall_stop_reply(), tools_seen
+                    )
                 if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                    return {
-                        "reply": _no_progress_stop_reply(),
-                        "tools_seen": tools_seen,
-                    }
+                    return _stall_stop(
+                        session_id,
+                        _go_now_stall_stop_reply()
+                        if go_now
+                        else _no_progress_stop_reply(),
+                        tools_seen,
+                    )
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 messages.append(
                     {"role": "user", "content": load_nudge("worker", "no_permission")}
+                )
+                continue
+            if reply and nav_patterns.looks_like_identity_dump(reply):
+                no_progress += 1
+                if no_progress > WORKER_NO_PROGRESS_LIMIT:
+                    return _stall_stop(
+                        session_id, _identity_dump_stop_reply(), tools_seen
+                    )
+                messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": load_nudge("worker", "identity_dump"),
+                    }
                 )
                 continue
             if reply:
                 return {"reply": reply, "tools_seen": tools_seen}
             no_progress += 1
             if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                return {
-                    "reply": _no_progress_stop_reply(),
-                    "tools_seen": tools_seen,
-                }
+                return _stall_stop(
+                    session_id, _no_progress_stop_reply(), tools_seen
+                )
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
                 {"role": "user", "content": load_nudge("worker", "empty_reply")}
@@ -227,10 +287,9 @@ def run(
         if allow is not None and tool_name not in allow:
             no_progress += 1
             if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                return {
-                    "reply": _no_progress_stop_reply(),
-                    "tools_seen": tools_seen,
-                }
+                return _stall_stop(
+                    session_id, _no_progress_stop_reply(), tools_seen
+                )
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
                 {
@@ -246,19 +305,19 @@ def run(
         if not isinstance(arguments, dict):
             arguments = {}
         arguments = _normalize_tool_arguments(tool_name, arguments)
+        if force_rerun and str(tool_name).startswith("start_"):
+            arguments = {**arguments, "ignore_cache": True}
         fp = tool_call_fingerprint(tool_name, arguments)
         if fp in tried_fps:
             if fp in nudged_fps:
-                return {
-                    "reply": _repeat_tool_stop_reply(tool_name),
-                    "tools_seen": tools_seen,
-                }
+                return _stall_stop(
+                    session_id, _repeat_tool_stop_reply(tool_name), tools_seen
+                )
             no_progress += 1
             if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                return {
-                    "reply": _no_progress_stop_reply(),
-                    "tools_seen": tools_seen,
-                }
+                return _stall_stop(
+                    session_id, _no_progress_stop_reply(), tools_seen
+                )
             nudged_fps.add(fp)
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
@@ -283,23 +342,54 @@ def run(
             last_tool_name = tool_name
             name_streak = 1
         if fp_streak > WORKER_REPEAT_TOOL_LIMIT or name_streak > WORKER_REPEAT_TOOL_NAME_LIMIT:
-            return {
-                "reply": _repeat_tool_stop_reply(tool_name),
-                "tools_seen": tools_seen,
-            }
+            return _stall_stop(
+                session_id, _repeat_tool_stop_reply(tool_name), tools_seen
+            )
+        if tool_name in _PROBE_TOOLS:
+            probe_streak += 1
+            if probe_streak > WORKER_PROBE_STREAK_LIMIT:
+                return _stall_stop(
+                    session_id, _probe_stall_stop_reply(), tools_seen
+                )
+        elif tool_name.startswith(_PROGRESS_TOOLS_PREFIX):
+            probe_streak = 0
         result = use_tool(catalog, tool_name, arguments)
         tried_fps.add(fp)
         tried_briefs[fp] = _result_brief(tool_name, result)
         record_tool_seen(tools_seen, tool_name, result)
-        if result.get("already_done") or not result.get("ok"):
+        if (
+            result.get("already_done")
+            or not result.get("ok")
+            or tool_name in _PROBE_TOOLS
+        ):
+            # 成功空读也不算进展，避免换路径 read_file 重置预算后烧猫粮
             no_progress += 1
             if no_progress > WORKER_NO_PROGRESS_LIMIT:
-                return {
-                    "reply": _no_progress_stop_reply(),
-                    "tools_seen": tools_seen,
-                }
+                return _stall_stop(
+                    session_id,
+                    _probe_stall_stop_reply()
+                    if tool_name in _PROBE_TOOLS
+                    else _no_progress_stop_reply(),
+                    tools_seen,
+                )
         else:
             no_progress = 0
+        if (
+            tool_name in _PROBE_TOOLS
+            and probe_streak >= WORKER_PROBE_STREAK_LIMIT
+            and not probe_stall_nudged
+        ):
+            probe_stall_nudged = True
+            # 工具结果之后立刻警告：下一轮必须写/跑，再空读会硬停
+            # （警告挂在本轮结果后，见下方 messages 追加处）
+            result = {
+                **result,
+                "note": (
+                    str(result.get("note") or "").strip()
+                    + "\n"
+                    + load_nudge("worker", "probe_stall")
+                ).strip(),
+            }
         if zero_heal_active and tool_name.startswith("start_"):
             if str(result.get("status") or "") == "completed":
                 saw_rerun_after_zero = True
@@ -316,7 +406,7 @@ def run(
             zero_heal_active = False
         update_state_from_tool(result, session_id, tool_name=tool_name)
         tool_body = clip_tool_result_content(
-            "工具结果：\n" + json.dumps(result, ensure_ascii=False)
+            "工具结果：\n" + dumps_json(result)
         )
         messages.append({"role": "assistant", "content": raw.strip()})
         messages.append({"role": "user", "content": tool_body})
@@ -348,7 +438,10 @@ def _refresh_work_gate(
         if spec.implemented and (allow_set is None or spec.name in allow_set)
     }
     new_system = worker_system_prompt(
-        catalog, allowed_tool_names=allow_set
+        catalog,
+        allowed_tool_names=allow_set,
+        work_lane=lane,
+        work_kind=kind,
     )
     replaced = False
     for i, row in enumerate(messages):
@@ -479,10 +572,46 @@ def _repeat_tool_stop_reply(tool_name: str) -> str:
     )
 
 
+def _keep_awaiting_execute(session_id: str) -> None:
+    """空转停住后仍挂待确认，下一句「执行」能续上任务。"""
+    sid = str(session_id or "").strip()
+    if sid:
+        set_pending(PENDING_PLAN_CONFIRM, sid)
+
+
+def _stall_stop(
+    session_id: str, reply: str, tools_seen: Sequence[Any]
+) -> Dict[str, Any]:
+    _keep_awaiting_execute(session_id)
+    return {"reply": reply, "tools_seen": tools_seen}
+
+
 def _no_progress_stop_reply() -> str:
     return (
         "这一段我反复空转（无效回复、重复探路或修错未推进），已先停住以免空耗额度。"
         "请给更具体的下一步（例如策略名、要改的文件、或直接说「执行」确认计划）。"
+    )
+
+
+def _identity_dump_stop_reply() -> str:
+    return (
+        "刚才我没有继续动手，还空说了一段能力介绍，已先停住以免再耗额度。"
+        "请再说一次要改什么（例如「把 10/60、20/120 建成对照」），我直接接着改策略文件。"
+    )
+
+
+def _probe_stall_stop_reply() -> str:
+    return (
+        "我连续多次只读文件/目录却没有写策略或开跑，已先停住以免空耗额度。"
+        "请直接说「继续写策略并开跑」，或指明策略名与要跑的一层（价格回测/机会盘点）。"
+    )
+
+
+def _go_now_stall_stop_reply() -> str:
+    return (
+        "你已经说了要测试，但我这轮又卡在选项/空转上了，先停住以免空耗额度。\n"
+        "**请直接回复「执行」**（或「按价格侧 POC 开跑」），我马上写策略并开跑；"
+        "缺财务数据会先只测价格侧，结果里说明缺口。"
     )
 
 
@@ -508,7 +637,8 @@ def is_test_plan_confirm(reply: str) -> bool:
         return False
     return bool(
         re.search(
-            r"(可行吗|需要改动|确认执行|请告诉我|说[「\"]?执行)",
+            r"(可行吗|需要改动|确认执行|请告诉我|请回复|说[「\"]?执行|"
+            r"回复[「\"]?执行|直接说[「\"]?执行)",
             text,
         )
     )
@@ -574,6 +704,17 @@ def asks_user_permission(reply: str) -> bool:
         text,
     ):
         return False
+    # 用户已说开测，却甩 A/B 让再选一次
+    if re.search(
+        r"(请回复|请回|回我|选一下|请选择).{0,12}[AaBb]|"
+        r"(方案|选项|路径)\s*[AaBb]|"
+        r"两条路|两种做法|"
+        r"先跑\s*A|补数据.{0,6}B|"
+        r"回[「\"]?[AaBb][」\"]?|"
+        r"要不要先(补|做).{0,12}(数据|财务)",
+        text,
+    ):
+        return True
     return bool(
         re.search(
             r"(要我改|要不要改|要我帮你改|是否(?:要|需要)?改|要我重跑|要不要重跑|"
@@ -613,15 +754,31 @@ def is_zero_opportunity_report(tool_name: str, result: Dict[str, Any]) -> bool:
         return _as_nonneg_int(result.get("total_opportunities")) == 0
     if name != "read_execution_report":
         return False
+    # 多层一次读：任一层机会/交易为 0 即触发自愈
+    layers = result.get("layers")
+    if isinstance(layers, dict) and layers:
+        for layer_name, body in layers.items():
+            if not isinstance(body, dict) or not body.get("ok"):
+                continue
+            summary = body.get("summary") if isinstance(body.get("summary"), dict) else {}
+            if _layer_summary_is_zero(str(layer_name), summary, body):
+                return True
+        return False
     summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
     layer = str(result.get("layer") or "").strip()
+    return _layer_summary_is_zero(layer, summary, result)
+
+
+def _layer_summary_is_zero(
+    layer: str, summary: Dict[str, Any], fallback: Dict[str, Any]
+) -> bool:
     if layer == "portfolio":
         return _as_nonneg_int(summary.get("total_trades")) == 0
     if layer == "price":
         return _as_nonneg_int(summary.get("total_investments")) == 0
     if "total_opportunities" in summary:
         return _as_nonneg_int(summary.get("total_opportunities")) == 0
-    return _as_nonneg_int(result.get("total_opportunities")) == 0
+    return _as_nonneg_int(fallback.get("total_opportunities")) == 0
 
 
 def _saw_report_tool(tools_seen: Sequence[Dict[str, Any]]) -> bool:

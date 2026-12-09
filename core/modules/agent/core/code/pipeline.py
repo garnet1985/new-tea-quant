@@ -12,10 +12,15 @@ from typing import Any, Dict, Optional
 from core.modules.agent.contracts import AgentError
 from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
 from core.modules.agent.core.code.executor.dispatch import run_queue
-from core.modules.agent.core.code.executor.shared.complete import apply_turn_settlement
+from core.modules.agent.core.code.executor.shared.complete import (
+    apply_turn_settlement,
+    llm_trace,
+)
 from core.modules.agent.core.code.executor.shared.turn_context import (
+    reset_billing,
     reset_session_id,
     reset_turn_id,
+    set_billing,
     set_session_id,
     set_turn_id,
 )
@@ -59,6 +64,7 @@ class RunLoop:
         billing: Dict[str, Any] = {"catfood_spent": 0.0, "balance": None}
         turn_token = None
         session_token = set_session_id(sid)
+        billing_token = set_billing(billing)
         turn_id = ""
         if pid == PRODUCT_PROVIDER_ID:
             turn_id = str(uuid.uuid4())
@@ -87,8 +93,9 @@ class RunLoop:
                     handoff=bool(result.get("handoff")),
                     billing=billing,
                 )
+            _lab_note(question=text, session_id=sid, billing=billing, result=result)
             return result
-        except AgentError:
+        except AgentError as exc:
             if turn_id and not closed:
                 _close_turn(
                     turn_id,
@@ -97,8 +104,16 @@ class RunLoop:
                     abort=True,
                 )
                 closed = True
+            _lab_note(
+                question=text,
+                session_id=sid,
+                billing=billing,
+                result=None,
+                ok=False,
+                error=str(exc),
+            )
             raise
-        except Exception:
+        except Exception as exc:
             if turn_id and not closed:
                 _close_turn(
                     turn_id,
@@ -107,10 +122,19 @@ class RunLoop:
                     abort=True,
                 )
                 closed = True
+            _lab_note(
+                question=text,
+                session_id=sid,
+                billing=billing,
+                result=None,
+                ok=False,
+                error=str(exc),
+            )
             raise
         finally:
             reset_turn_id(turn_token)
             reset_session_id(session_token)
+            reset_billing(billing_token)
 
     def _run_body(
         self,
@@ -200,7 +224,31 @@ def _run_result(
         "mode": "work" if used_worker else "ask",
         "catfood_spent": catfood_spent,
         "balance": balance_out,
+        # 开发电表：每步 phase/intent/字符/token/猫粮预览；不替代 settle 总额
+        "llm_trace": llm_trace(billing),
     }
     if isinstance(memory_meta, dict) and memory_meta:
         out["memory"] = memory_meta
     return out
+
+
+def _lab_note(
+    *,
+    question: str,
+    session_id: str,
+    billing: Dict[str, Any],
+    result: Optional[Dict[str, Any]],
+    ok: bool = True,
+    error: str = "",
+) -> None:
+    """调试旁路：默认关；写盘失败不得影响正式对话。"""
+    from core.modules.agent.core.code.lab.run_log import maybe_append_lab_run
+
+    maybe_append_lab_run(
+        question=question,
+        session_id=session_id,
+        billing=billing,
+        result=result,
+        ok=ok,
+        error=error,
+    )

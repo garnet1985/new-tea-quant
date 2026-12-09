@@ -22,6 +22,7 @@ from core.modules.agent.core.code.executor.shared.decision import (
     json_object,
     usable_reply,
 )
+from core.modules.agent.core.code.executor.shared.json_safe import dumps_json
 from core.modules.agent.core.code.reply.present import record_tool_seen
 from core.modules.agent.core.code.executor.shared.prompt_loader import (
     load_nudge,
@@ -87,6 +88,7 @@ def run_wiki(
     """产品疑问：按路径查找；步数用尽则坦诚收束，不盲目 handoff。"""
     clear_fs_read_cache()
     docs = load_allowlisted_docs("docs_wiki.allowlist")
+    want_quote = nav_patterns.is_spot_quote_question(text)
     messages: List[Dict[str, str]] = [
         {
             "role": "system",
@@ -95,6 +97,10 @@ def run_wiki(
         *memory,
         {"role": "user", "content": text},
     ]
+    if want_quote:
+        messages.append(
+            {"role": "user", "content": load_nudge("explain", "spot_quote")}
+        )
     tools_seen: List[Dict[str, Any]] = []
     for step in range(EXPLAIN_MAX_STEPS):
         messages = compact_working_messages(messages)
@@ -113,6 +119,13 @@ def run_wiki(
         chosen = decision(raw, set(WIKI_READ_TOOLS))
         tool = str(chosen.get("tool") or "").strip()
         if tool:
+            if want_quote and tool == "list_strategy_summaries":
+                logger.warning("explain blocked list_strategy_summaries on spot quote")
+                messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+                messages.append(
+                    {"role": "user", "content": load_nudge("explain", "spot_quote")}
+                )
+                continue
             if tool not in WIKI_READ_TOOLS:
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 messages.append(
@@ -123,7 +136,7 @@ def run_wiki(
             record_tool_seen(tools_seen, tool, result)
             update_state_from_tool(result, session_id)
             tool_body = clip_tool_result_content(
-                "工具结果：\n" + json.dumps(result, ensure_ascii=False)
+                "工具结果：\n" + dumps_json(result)
             )
             messages.append({"role": "assistant", "content": raw.strip()})
             messages.append({"role": "user", "content": tool_body})
@@ -138,6 +151,20 @@ def run_wiki(
             messages.append({"role": "assistant", "content": raw.strip() or "{}"})
             messages.append(
                 {"role": "user", "content": load_nudge("explain", "brand_leak")}
+            )
+            continue
+        if reply and nav_patterns.looks_like_identity_dump(reply):
+            logger.warning("explain reply rejected for identity dump")
+            messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+            messages.append(
+                {"role": "user", "content": load_nudge("explain", "identity_dump")}
+            )
+            continue
+        if reply and want_quote and _looks_like_strategy_list_instead_of_quote(reply):
+            logger.warning("explain reply rejected: strategy list on spot quote")
+            messages.append({"role": "assistant", "content": raw.strip() or "{}"})
+            messages.append(
+                {"role": "user", "content": load_nudge("explain", "spot_quote")}
             )
             continue
         if reply and nav_patterns.FABRICATED_STRATEGY_RE.search(reply):
@@ -160,6 +187,20 @@ def run_wiki(
         provider_id=provider_id,
         billing=billing,
     )
+
+
+def _looks_like_strategy_list_instead_of_quote(reply: str) -> bool:
+    """问股价却甩本机策略列表 /「推荐哪个」拒答。"""
+    raw = str(reply or "")
+    if not raw:
+        return False
+    if "本机现有策略" in raw or "本机现在有哪些策略" in raw:
+        return True
+    if "推荐哪个" in raw and ("策略" in raw or "演示" in raw):
+        return True
+    if raw.count("演示") >= 3 and "股价" not in raw and "现价" not in raw:
+        return True
+    return False
 
 
 def _tool_insufficient(result: Any) -> bool:

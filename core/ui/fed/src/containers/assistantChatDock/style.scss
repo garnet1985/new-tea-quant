@@ -276,6 +276,25 @@ body.ntq-assistant-dock--gesturing {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+  }
 }
 
 .ntq-assistant-dock__empty {
@@ -1014,8 +1033,23 @@ body.ntq-assistant-dock--gesturing {
   max-height: 140px;
   padding: 4px 4px 0 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+  }
 
   &:focus {
     outline: none;

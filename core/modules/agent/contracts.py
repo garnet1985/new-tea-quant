@@ -7,7 +7,7 @@ from typing import Any, Dict
 
 
 class AgentError(Exception):
-    """工具参数不合法，或运行循环尚不能继续。消息中不得包含 api_key。"""
+    """参数不合法，或运行尚不能继续。消息中不得包含 api_key。"""
 
 
 @dataclass(frozen=True)

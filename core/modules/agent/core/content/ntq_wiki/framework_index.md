@@ -26,7 +26,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表再�
 - keywords: 读报告, 回测报告, 怎么看, 夏普怎么读, Calmar
 - wiki: know_how/read_backtest_report.md
 - module: modules.strategy · 各层报告
-- code: core/modules/agent/core/content/templates/backtest_portfolio.md
+- code: core/modules/agent_legacy/core/content/templates/backtest_portfolio.md
 - note: 「怎么读」看报告 wiki；「怎么算」看资金层夏普专文
 
 ## 组合模拟是什么
@@ -42,7 +42,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表再�
 - keywords: 钩子, hooks, is_opportunity, strategy hooks
 - wiki: know_how/use_strategy_hooks.md
 - module: modules.strategy · userspace hooks
-- code: core/modules/agent/core/content/ntq_wiki/know_how/use_strategy_hooks.md
+- code: core/modules/agent_legacy/core/content/ntq_wiki/know_how/use_strategy_hooks.md
 - note: 买卖信号与机会定义
 
 ## 策略 settings 怎么配
@@ -50,7 +50,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表再�
 - keywords: settings, 止盈止损, goal, stages, 配置
 - wiki: know_how/config_strategy_settings.md
 - module: modules.strategy · settings
-- code: core/modules/agent/core/content/ntq_wiki/wiki/goal_management.md
+- code: core/modules/agent_legacy/core/content/ntq_wiki/wiki/goal_management.md
 - note: 配置字段与 goal 纪律
 
 ## 策略 settings 某字段 / 手续费在哪

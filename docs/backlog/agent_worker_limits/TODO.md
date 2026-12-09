@@ -1,7 +1,7 @@
 # Agent worker 步数 / 防死循环 — 未完成
 
 **背景：** 用户反馈单轮做到一半出现「这一轮调用次数已到上限」。原 `PIPELINE_MAX_STEPS=14` 卡的是正经多工具任务，不是死循环。  
-**已做（quick win）：** 默认硬顶抬到 **64**（`conf.PIPELINE_MAX_STEPS`）；决策见 `modules.agent` [`DECISIONS.md` DEC-04](../../../core/modules/agent/docs/DECISIONS.md)。  
+**已做（quick win）：** 默认硬顶抬到 **64**（`conf.PIPELINE_MAX_STEPS`）；决策见 `modules.agent_legacy` [`DECISIONS.md` DEC-04](../../../core/modules/agent_legacy/docs/DECISIONS.md)。  
 **约定：** 只记未做；做完删行。
 
 | 优先级 | 含义 |
@@ -56,6 +56,6 @@
 
 ## 相关
 
-- 常量：`core/modules/agent/core/code/conf/conf.py` → `PIPELINE_MAX_STEPS`
+- 常量：`core/modules/agent_legacy/core/code/conf/conf.py` → `PIPELINE_MAX_STEPS`
 - 抛错点：`executor/worker/pipeline.py`（满步 `AgentError`）
 - 清理债总册：[module_cleanup_backlog/TODO.md](../module_cleanup_backlog/TODO.md)

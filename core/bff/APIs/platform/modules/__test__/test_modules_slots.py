@@ -65,7 +65,7 @@ def test_catalog_localizes_module_copy(client, monkeypatch):
     res = client.get("/api/v1/modules/catalog")
     assert res.status_code == 200
     modules = res.get_json()["message"]["modules"]
-    agent = next(m for m in modules if m["name"] == "modules.agent")
+    agent = next(m for m in modules if m["name"] == "modules.agent_legacy")
     assert agent["display_title"] == "Your AI assistant"
     assert "AI agent" in agent["description"]
     Locale.reload()
@@ -76,7 +76,7 @@ def test_catalog_settings_href_for_exposed_modules(client):
     assert res.status_code == 200
     modules = {m["name"]: m for m in res.get_json()["message"]["modules"]}
     assert modules["infra.ai"]["settings_href"] == "/settings/ai"
-    assert modules["modules.agent"]["settings_href"] == "/settings/agent"
+    assert modules["modules.agent_legacy"]["settings_href"] == "/settings/agent"
     assert "settings_href" not in modules["infra.module_manager"]
 
 

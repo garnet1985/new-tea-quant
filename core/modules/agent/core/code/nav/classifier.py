@@ -32,9 +32,10 @@ ROUTE_KINDS = frozenset(
         "explain",
         "work",
         "feedback",
+        "chat",
         "confirm",
         "gap",
-        "out_of_scope",
+        "unknown",
     }
 )
 
@@ -48,7 +49,7 @@ def classify_route(
     """返回粗计划；失败返回 None（由调用方正则兜底）。
 
     Provider=ntq 时打 ``ntq.phase=navigate``（Website 只选分流模型，不替本地出意图）。
-    ``memory_block`` 为对话态投影（可选），非 transcript。
+    ``memory_block`` 为对话态 + 任务投影（可选），非 transcript。
     """
     raw = str(text or "").strip()
     if not raw:
@@ -75,16 +76,17 @@ def classify_route(
             if turn_id:
                 ntq["turn_id"] = turn_id
             extra = {"ntq": ntq}
+        nav_messages = [
+            {
+                "role": "system",
+                "content": load_prompt(
+                    "specific/nav/classifier.md"
+                ).rstrip(),
+            },
+            {"role": "user", "content": user_content},
+        ]
         result = complete_result(
-            [
-                {
-                    "role": "system",
-                    "content": load_prompt(
-                        "specific/nav/classifier.md"
-                    ).rstrip(),
-                },
-                {"role": "user", "content": user_content},
-            ],
+            nav_messages,
             provider_id=pid,
             max_tokens=max_tokens,
             temperature=CLASSIFIER_TEMPERATURE,
@@ -93,7 +95,17 @@ def classify_route(
         accumulate_billing(
             billing, result.ntq if isinstance(result.ntq, dict) else None
         )
-        note_ask(billing, phase="navigate", intent="")
+        note_ask(
+            billing,
+            phase="navigate",
+            intent="navigate",
+            messages=nav_messages,
+            reply=result.reply,
+            usage=result.usage if isinstance(result.usage, dict) else None,
+            ntq=result.ntq if isinstance(result.ntq, dict) else None,
+            model=str(result.model or ""),
+            provider_id=str(result.provider_id or pid or ""),
+        )
         plan = parse_turn_plan(result.reply)
         if plan is not None:
             return plan

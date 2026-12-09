@@ -1,3 +1,2 @@
-# Module default conf (user overrides: userspace/system/config/modules/<name>.yaml)
-# Extract tunable settings into this file over time.
-{}
+# agent 0.7 用户可配默认（骨架）
+provider_id: ntq

@@ -359,27 +359,138 @@ def list_strategy_summaries(arguments: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def read_execution_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
-    """读枚举、价格或资金层的 overall_report 摘要。"""
-    parsed = _locate(arguments, optional={"version_id"})
+    """读枚举、价格或资金层的 overall_report 摘要。
+
+    - 单层：传 ``layer``
+    - 多层一次读（C4 省回合）：传 ``layers`` 如 ``["enum","price"]``；勿与 ``layer`` 并用
+    """
+    args = arguments if isinstance(arguments, dict) else {}
+    layers_raw = args.get("layers")
+    if layers_raw is not None:
+        return _read_execution_layers(args)
+    parsed = _locate(args, optional={"version_id"})
     if isinstance(parsed, dict) and parsed.get("ok") is False:
         return parsed
     key, layer, folder = parsed
-    version_id = str(arguments.get("version_id") or "").strip().lstrip("v")
+    return _read_one_execution_layer(
+        key=key,
+        layer=layer,
+        folder=folder,
+        version_id=str(args.get("version_id") or "").strip().lstrip("v"),
+    )
+
+
+def _normalize_layers_arg(raw: Any) -> List[str] | Dict[str, Any]:
+    if isinstance(raw, str):
+        parts = [p.strip() for p in raw.replace("，", ",").split(",") if p.strip()]
+    elif isinstance(raw, list):
+        parts = [str(p).strip() for p in raw if str(p).strip()]
+    else:
+        return {"ok": False, "error": "layers 须为数组，如 [\"enum\",\"price\"]"}
+    if not parts:
+        return {"ok": False, "error": "layers 不能为空"}
+    bad = [p for p in parts if p not in _LAYERS]
+    if bad:
+        return {"ok": False, "error": "layer 只能是 enum、price 或 portfolio"}
+    # 保序去重
+    seen: set[str] = set()
+    out: List[str] = []
+    for p in parts:
+        if p in seen:
+            continue
+        seen.add(p)
+        out.append(p)
+    return out
+
+
+def _read_execution_layers(arguments: Dict[str, Any]) -> Dict[str, Any]:
+    allowed = {"key", "layers", "version_id"}
+    if set(arguments) - allowed:
+        return {"ok": False, "error": "多层读取只接受参数 key、layers、version_id"}
+    if "layer" in arguments:
+        return {"ok": False, "error": "不要同时传 layer 与 layers"}
+    located = _locate_key(arguments, optional={"layers", "version_id"})
+    if isinstance(located, dict) and located.get("ok") is False:
+        return located
+    key, folder = located
+    layers = _normalize_layers_arg(arguments.get("layers"))
+    if isinstance(layers, dict):
+        return layers
+    version_hint = str(arguments.get("version_id") or "").strip().lstrip("v")
+    bundle: Dict[str, Any] = {}
+    notes: List[str] = []
+    for layer in layers:
+        one = _read_one_execution_layer(
+            key=key,
+            layer=layer,
+            folder=folder,
+            version_id=version_hint,
+        )
+        if not one.get("ok"):
+            bundle[layer] = {
+                "ok": False,
+                "error": str(one.get("error") or "不可读"),
+            }
+            continue
+        # 嵌套里去掉顶层重复 key/note，保留摘要字段
+        slim = {
+            k: v
+            for k, v in one.items()
+            if k not in {"ok", "key", "note", "strategy_meta"}
+        }
+        slim["ok"] = True
+        bundle[layer] = slim
+        note = str(one.get("note") or "").strip()
+        if note:
+            notes.append(note)
+    ok_any = any(
+        isinstance(v, dict) and v.get("ok") for v in bundle.values()
+    )
+    if not ok_any:
+        return {
+            "ok": False,
+            "key": key,
+            "error": "没有可读的执行报告（请检查 layers 与是否已回测）",
+            "layers": bundle,
+        }
+    primary = "price" if "price" in bundle and bundle["price"].get("ok") else layers[0]
+    return {
+        "ok": True,
+        "key": key,
+        "layer": primary,
+        "layers": bundle,
+        "strategy_meta": _strategy_meta(folder),
+        "note": (
+            "一次读取了多层摘要。解释时只用返回数字；"
+            "默认不要再拆成多次 read_execution_report。"
+            + ((" " + " ".join(notes[:2])) if notes else "")
+        ),
+    }
+
+
+def _read_one_execution_layer(
+    *,
+    key: str,
+    layer: str,
+    folder: Path,
+    version_id: str = "",
+) -> Dict[str, Any]:
     sim_root = folder / "results" / "simulations"
-    if not version_id:
-        version_id = _latest_main_version(sim_root, layer)
-    if not version_id or not _safe_version(version_id):
+    vid = str(version_id or "").strip().lstrip("v")
+    if not vid:
+        vid = _latest_main_version(sim_root, layer)
+    if not vid or not _safe_version(vid):
         return {
             "ok": False,
             "key": key,
             "error": f"没有可读的{_LAYER_LABEL[layer]}执行报告",
         }
-    report_path = sim_root / version_id / layer / "overall_report.json"
+    report_path = sim_root / vid / layer / "overall_report.json"
     if not _inside(folder, report_path) or not report_path.is_file():
         return {
             "ok": False,
             "key": key,
-            "error": f"执行报告不存在: strategies/{key}/results/simulations/{version_id}/{layer}",
+            "error": f"执行报告不存在: strategies/{key}/results/simulations/{vid}/{layer}",
         }
     payload = _read_json(report_path)
     if payload is None:
@@ -395,14 +506,14 @@ def read_execution_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "ok": True,
         "key": key,
         "layer": layer,
-        "version_id": version_id,
+        "version_id": vid,
         "period": {
             "start_date": period.get("start_date") or "",
             "end_date": period.get("end_date") or "",
         },
         "summary": picked,
         "strategy_meta": _strategy_meta(folder),
-        "path": f"strategies/{key}/results/simulations/{version_id}/{layer}/overall_report.json",
+        "path": f"strategies/{key}/results/simulations/{vid}/{layer}/overall_report.json",
         "note": (
             "这是摘要。解释给用户时只用这些数字，不要补充报告里没有的指标。"
             + (

@@ -164,6 +164,44 @@ def test_clip_tool_result() -> None:
     assert "截断" in clipped
 
 
+def test_clip_tool_result_slims_json_fat_fields() -> None:
+    payload = {
+        "ok": True,
+        "path": "strategies/demo/strategy.py",
+        "content": "A" * 5_000,
+        "opportunities": [{"id": i} for i in range(20)],
+    }
+    body = "工具结果：\n" + json.dumps(payload, ensure_ascii=False)
+    clipped = cp.clip_tool_result_content(body)
+    assert len(clipped) < len(body)
+    assert "AAAA" in clipped  # 仍保留开头
+    assert "opportunities_truncated" in clipped or "截断" in clipped
+    # 不应把 20 条机会整表塞进观察
+    assert clipped.count('"id"') <= 10
+
+
+def test_compact_default_keeps_two_pairs() -> None:
+    messages = [{"role": "system", "content": "sys"}, {"role": "user", "content": "帮我建策略"}]
+    for i in range(4):
+        messages.append(
+            {
+                "role": "assistant",
+                "content": json.dumps({"tool": f"t{i}", "arguments": {}}, ensure_ascii=False),
+            }
+        )
+        messages.append(
+            {
+                "role": "user",
+                "content": "工具结果：\n" + json.dumps({"ok": True, "n": i}),
+            }
+        )
+    out = cp.compact_working_messages(messages)
+    tool_results = [
+        m for m in out if str(m.get("content") or "").startswith("工具结果：")
+    ]
+    assert len(tool_results) == 2
+
+
 def test_messages_over_budget() -> None:
     small = [{"role": "user", "content": "hi"}]
     assert cp.messages_over_budget(small, msg_threshold=28, char_threshold=60_000) is False

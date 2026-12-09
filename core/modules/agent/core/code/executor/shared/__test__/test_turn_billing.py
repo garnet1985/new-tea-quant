@@ -55,7 +55,12 @@ def test_ask_injects_turn_id_from_billing(monkeypatch: pytest.MonkeyPatch) -> No
     assert ntq.get("phase") == "act"
     assert billing["catfood_spent"] == 0.05
     assert billing["ask_count"] == 1
-    assert billing["ask_log"] == [{"phase": "act", "intent": "explain"}]
+    step = billing["ask_log"][0]
+    assert step["phase"] == "act"
+    assert step["intent"] == "explain"
+    assert step["prompt_chars"] == len("hi")
+    assert step["reply_chars"] == len("ok")
+    assert step["catfood_preview"] == 0.05
 
 
 def test_apply_turn_settlement_overrides_preview() -> None:

@@ -1,0 +1,230 @@
+# Agent 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.1
+#
+# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
+# aliases / avoid 只做命名纪律，不能代替解释。
+# 可复用主链见 docs/CONCEPTS.md；Provider/Navigator 边界见 docs/PROVIDER_AND_NAVIGATOR.md；裸补全通道见 infra.ai。
+
+terms:
+  Agent:
+    definition: |
+      本模块 Facade：自然语言驱动 NTQ——列工具、调工具、跑多轮 run、管会话偏好。
+      公开静态方法 list_tools / call_tool / run / clear_session / remember / forget / list_preferences。
+      组 context、跑本机工具；不负责发现供应商或存 API Key（infra.ai）；也不挑 ntq 背后用哪家模型。
+    in_code: "from core.modules.agent_legacy import Agent"
+    aliases:
+      - "agent"
+    avoid:
+      - "把 Assistant 当成会执行工具的入口"
+      - "把 AgentManager 当公开入口"
+      - "deep-import core.agent_manager / run_loop / tool_catalog / policy"
+
+  Provider:
+    definition: |
+      用户选定的一路 AI 出入口，全程只用这一路：要么 ntq（官网会员通道，模型由 Website 调度），
+      要么用户自备供应商之一（该供应商 API Key）。不是「通道里再拆三个 provider」，
+      也不是计费档 ask/work。与 infra.ai 的供应商配置配合；本模块锁定后一条路干到底。
+    in_code: "run 前锁定的 Provider；ntq | 用户自备"
+    aliases: []
+    avoid:
+      - "通道里再拆三个 provider"
+      - "与计费档 ask/work 混称"
+
+  Navigator:
+    definition: |
+      顶层 nav（= router）：读用户话与记忆投影，选出有序 intent 队列（实现字段常仍叫
+      action / kinds）。与 intent 内子 nav 同构，仅 level 不同。原称 gate。
+      Website 的 phase=navigate 只为这次分流补选模型，不代替本机出计划。
+      主链与决策点规则见 docs/CONCEPTS.md。
+    in_code: "nav/；classifier / plan / router；phase=navigate 仅选模型"
+    aliases:
+      - "nav"
+      - "router"
+      - "分流"
+      - "原 gate"
+    avoid:
+      - "把 Navigator 当成 Website 专属逻辑"
+      - "以为意图分类在远端做完"
+      - "另造 sub_router 称呼子层"
+      - "凡是 nav 就自动进大模型"
+      - "用口语句式正则当主分流 / 意图过滤（见 DEC-11）"
+
+  Intent:
+    definition: |
+      大类动机：上游是 nav，下游挂一套 execution chain（identity / explain / search /
+      work / chat 等）。决定进哪套执行器与私有状态，不是单次工具调用，也不是计费档。
+      代码与评测过渡期常写作 action / kind。
+    in_code: "PlanItem.action；route.kind / queue；目标名词 intent"
+    aliases:
+      - "action（过渡）"
+      - "kind"
+      - "流向"
+    avoid:
+      - "把 intent 叫成 Provider"
+      - "与单次 tool call 混称"
+
+  ExecutionChain:
+    definition: |
+      Intent 私有的一段工具执行（可一次 1…N 工具）。必须带 ChainToolPolicy。
+      跑完写回记忆/状态后：要么 output，要么回到 nav 换路。不是顶层 Navigator 的一部分。
+    in_code: "各 executor 内工具环 / 目标 chain 图；use_tool"
+    aliases:
+      - "chain"
+      - "执行链路"
+    avoid:
+      - "把 execution chain 叫成 Navigator"
+      - "chain 不声明 tools 就开跑"
+
+  ChainToolPolicy:
+    definition: |
+      单条 execution chain 的工具闸：all（catalog 全集，仍受全局硬闸）、include（仅列出的）、
+      exclude（从基准集剔除）。解析序见 docs/CONCEPTS.md Tool 节与 DEC-10。
+      未声明不得默认全开。Intent 默认可被 chain 覆盖。
+    in_code: "目标字段；现 work resolve_allowlist / explain WIKI_READ_TOOLS ≈ include"
+    aliases:
+      - "tools 声明"
+      - "工具闸"
+    avoid:
+      - "未声明当作 all"
+      - "只靠 system 提示限制工具"
+
+  DecidePoint:
+    definition: |
+      显式声明后才调用大模型的节点或边（decide / policy:llm）。未声明则走规则或固定边。
+      一次决策只推进到下一条可执行 chain；禁止开放 nudge 死循环代替状态机。
+    in_code: "目标契约；见 docs/CONCEPTS.md 与 DEC-07"
+    aliases:
+      - "决策点"
+    avoid:
+      - "凡 nav 分支默认进模型且不声明"
+
+  Memory:
+    definition: |
+      持久真源，分 ShortMemory / LongMemory / Global。与 Context 分开：Memory 是 SSOT，
+      Context 是投影。分层与生命周期见 docs/CONCEPTS.md、DEC-08。
+    in_code: "memory/；session_store；task_memory（过渡）"
+    aliases:
+      - "记忆"
+    avoid:
+      - "把 Memory 与 Context 当成两套互相覆盖的真源"
+      - "用 long 摘要代替 short visited 防环"
+
+  ShortMemory:
+    definition: |
+      一个 chat bubble 内的局部执行态：当前 intent、execution chain 进度、visited、
+      断点 next、本轮工具结果指针。未完成则封存可续；完成可清。断点续跑与防死循环
+      只靠本层硬字段，不靠 LongMemory 摘要。
+    in_code: "目标契约；今日散落在 Task 工作区 / pending / 消息堆（待升格）"
+    aliases:
+      - "short memory"
+      - "局部状态记忆"
+    avoid:
+      - "把未完成 short 直接当成 long 任务卡"
+      - "完成 short 却不清、无限堆积"
+
+  LongMemory:
+    definition: |
+      跨 chat bubble：任务目标、最近若干任务卡、交付摘要。必须总结并维持体积上限。
+      对应今日 Recent 任务卡 + 跨 bubble 目标部分。
+    in_code: "task_memory Recent / working_digest（过渡）；目标 long memory"
+    aliases:
+      - "long memory"
+      - "近任务记忆"
+    avoid:
+      - "把 bubble 内 visited / 工具往返全文塞进 long"
+      - "不总结、只追加"
+
+  GlobalMemory:
+    definition: |
+      用户前提与 preferences 等超长前提；清会话默认可留。不是 short，也不滚进
+      long 的「最近几个任务」摘要。
+    in_code: "preferences；Agent.remember / forget"
+    aliases:
+      - "Global"
+      - "全局前提"
+    avoid:
+      - "把 Global 与 LongMemory 混成一种滚动摘要"
+
+  kind / 流向:
+    definition: |
+      Intent 的过渡旧称（explain=说明向、worker=动手、chat=闲聊、unknown=听不懂等）。
+      新文档优先写 Intent；本词条保留以便读旧测试与日志。
+    in_code: "Navigator 输出的 kinds；guide / worker / …"
+    aliases:
+      - "处理方式"
+      - "流向"
+      - "action（过渡）"
+    avoid:
+      - "把 kind 叫成 Provider"
+
+  ToolSpec:
+    definition: |
+      登记给模型看的工具说明：名字、用途、参数 schema、是否已实现。描述 catalog「能有什么」；
+      本 hop 实际可见集还要过 ChainToolPolicy。list_tools 返回规格；执行走 call_tool / use_tool。
+    in_code: "Agent.list_tools → ToolSpec；tool catalog"
+    aliases:
+      - "工具规格"
+    avoid:
+      - "把可执行函数放进 list_tools 返回值"
+      - "以为 catalog 有就能在任意 chain 调用"
+
+  RunLoop:
+    definition: |
+      内部循环：锁定 Provider → nav → intent → execution chain（工具）→ output 或再 nav。
+      目标契约见 docs/CONCEPTS.md。ntq 时模型由 Website 按 phase/intent 调度。
+      实现不对外导出，不要从包根 import RunLoop。
+    in_code: "pipeline / 内部 run；Agent.run 触发"
+    aliases:
+      - "运行循环"
+    avoid:
+      - "从包根 import RunLoop"
+
+  Context:
+    definition: |
+      按决策点组装的投影（配方），不是存储：从 Memory + 本 hop 裁出 role / global_slice /
+      long_slice / short_slice / working / knowledge_on_demand。用完即弃，无封存生命周期。
+      防环不靠 Context。见 docs/CONCEPTS.md Context 节、DEC-09。
+    in_code: "context/；memory_gate；projection_pack；context_pack"
+    aliases:
+      - "上下文材料"
+      - "投影"
+    avoid:
+      - "把 Context 当成 Provider"
+      - "把 Context 当成与 Memory 并列的第二真源"
+      - "给 Context 做封存 / 断点续跑"
+      - "用 Context 里的叙述代替 short visited 防环"
+
+  ContextPack:
+    definition: |
+      某一决策点（或 chain 合成步）的 Context 组装声明：带哪些槽、预算份额、是否注入
+      按需知识。禁止全链路共用一个万能 messages 堆。
+    in_code: "目标契约；现 projection / context_pack 按车道硬顶（待按决策点分包）"
+    aliases:
+      - "pack 配方"
+    avoid:
+      - "所有 hop 共用同一无差别全量堆料"
+
+  SessionStore:
+    definition: |
+      会话落盘：跨会话 preferences（remember/forget），会话内 transcript 与局部 state。
+      不对外导出实现类。不要把工具 JSON 全文写入 transcript（噪声/泄密）。
+    in_code: "Agent.remember / forget / clear_session；会话目录"
+    aliases:
+      - "会话记录"
+    avoid:
+      - "把工具 JSON 全文写入 transcript"
+
+  write policy:
+    definition: |
+      工具写文件前的硬检查（代码强制，不只写在系统提示里）。只允许相对路径落在
+      strategies/、tags/、以及启用 custom 模块的 tables/data_contract/data_source/post_process
+      子树；禁止整个 userspace，禁止密钥文件。
+    in_code: "core/policy 写入准则；写文件工具前置检查"
+    aliases:
+      - "写入准则"
+      - "policy"
+    avoid:
+      - "只写在系统提示里"
+      - "允许整个 userspace"
+      - "允许 extensions/ai 下的密钥文件"

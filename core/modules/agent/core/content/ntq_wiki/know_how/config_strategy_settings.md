@@ -49,7 +49,7 @@ settings = {
 
 ## core
 
-策略私有参数，自由定义。在钩子里通过 `self.core_int(ctx.settings, key)` 和 `self.core_float(ctx.settings, key, clamp)` 读取。
+策略私有参数，自由定义。在钩子里读 **`ctx.core`**（`settings.core` 的拷贝），例如 `int(ctx.core["lookback_days"])`。**不要**写 `ctx.settings`（`StrategyContext` 无此属性）。
 
 ```python
 "core": {
@@ -360,7 +360,7 @@ settings = {
 | `goal.take_profit.stages[].custom` | `is_take_profit(ctx, custom, stage)`                            | stage 用 custom 而非 ratio |
 | `data.base`                        | `has_opportunity` 里 `data.get(ctx.base_data_key)` | 每日每股调用 |
 | `data.required[]`                  | `has_opportunity` 里 `data.get(data_key)` | 每日每股调用 |
-| `core` 里的字段                        | 钩子里 `self.core_int(ctx.settings, key)` / `self.core_float(...)` | 手动读取                    |
+| `core` 里的字段                        | 钩子里 `ctx.core["…"]`（或 `.get`） | 手动读取                    |
 
 ## 常见配置模式速查
 

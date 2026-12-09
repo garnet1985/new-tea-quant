@@ -1,4 +1,4 @@
-"""报告明细：实体榜 / 净值曲线摘要（对齐 REPORT_DEPTH）。"""
+"""报告明细：实体榜 / 净值曲线摘要（present / 报告解读）。"""
 
 from __future__ import annotations
 

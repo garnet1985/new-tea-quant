@@ -109,6 +109,7 @@ def test_zero_opportunity_report_portfolio_trades():
 
 def test_force_work_intents():
     assert FORCE_WORK_RE.search("帮我建一个20日均线的策略，告诉我结果")
+    assert FORCE_WORK_RE.search("顺便把 10/60 和 20/120 也建成对照，一起比较")
     assert FORCE_WORK_RE.search("不可能，你是不是触发了缓存？")
     assert not FORCE_WORK_RE.search("NTQ 是什么")
     gap = (

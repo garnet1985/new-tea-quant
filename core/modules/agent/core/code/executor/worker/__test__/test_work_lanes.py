@@ -7,6 +7,7 @@ from core.modules.agent.core.code.executor.worker.work_lanes import (
     PENDING_PORTFOLIO,
     PENDING_TAG_PLAN,
     infer_work_lane,
+    is_go_now,
     is_plan_confirm_utterance,
     resolve_allowlist,
     resolve_work_tool_gate,
@@ -115,17 +116,57 @@ def test_confirm_utterance() -> None:
     assert is_plan_confirm_utterance("执行")
     assert is_plan_confirm_utterance("可以")
     assert is_plan_confirm_utterance("按这个来")
+    assert is_plan_confirm_utterance("确认，开始")
+    assert is_plan_confirm_utterance("没问题，测试吧")
     assert not is_plan_confirm_utterance("执行一下看看能不能改参数")
+    assert is_plan_confirm_utterance(
+        "对我们现有的数据使用这个方案测试，不是只是针对深科技哈",
+        loose=True,
+    )
+    assert not is_plan_confirm_utterance(
+        "对我们现有的数据使用这个方案测试，不是只是针对深科技哈",
+    )
+    assert is_plan_confirm_utterance(
+        "对，就是这套准则，请在历史数据里测试一下，看看结果如何",
+        loose=True,
+    )
+    # 修错重跑：须 go_now，不能落到空 lane 空转
+    fix_rerun = "应该是刚才的代码有错误，检查一下重新跑一次"
+    assert is_plan_confirm_utterance(fix_rerun, loose=True)
+    lane_f, kind_f, allow_f, force_f = resolve_work_tool_gate(
+        fix_rerun,
+        existing_task_kind="",
+        pending="",
+    )
+    assert force_f is True and lane_f == "strategy" and kind_f == "investigate"
+    assert allow_f is not None and "write_strategy_files" in allow_f
+    assert "start_price_factor" in allow_f
+    lane, kind, allow, force = resolve_work_tool_gate(
+        "对，就是这套准则，请在历史数据里测试一下，看看结果如何",
+        existing_task_kind="strategy.ideate",
+        pending="",
+    )
+    assert force is True and kind == "investigate"
+    assert allow is not None and "start_price_factor" in allow
+    # Task 丢了也要开 strategy 闸，不能落到无 lane
+    lane3, kind3, allow3, force3 = resolve_work_tool_gate(
+        "对，就是这套准则，请在历史数据里测试一下，看看结果如何",
+        existing_task_kind="",
+        pending="",
+    )
+    assert force3 is True and lane3 == "strategy" and kind3 == "investigate"
+    assert allow3 is not None and "write_strategy_files" in allow3
 
 
 def test_upgrade_after_confirm() -> None:
-    assert upgrade_kind_after_confirm("strategy", "ideate", PENDING_PLAN) == "author"
+    assert upgrade_kind_after_confirm("strategy", "ideate", PENDING_PLAN) == "investigate"
     assert (
         upgrade_kind_after_confirm("strategy", "ideate", PENDING_PORTFOLIO)
         == "run.portfolio"
     )
     assert upgrade_kind_after_confirm("tag", "ideate", PENDING_TAG_PLAN) == "author"
-    assert upgrade_kind_after_confirm("strategy", "author", PENDING_PLAN) == "author"
+    assert upgrade_kind_after_confirm("strategy", "author", PENDING_PLAN) == "investigate"
+    assert upgrade_kind_after_confirm("tag", "ideate", PENDING_PLAN) == "run"
 
 
 def test_gate_confirm_opens_author() -> None:
@@ -136,11 +177,20 @@ def test_gate_confirm_opens_author() -> None:
         pending=PENDING_PLAN,
     )
     assert lane == "strategy"
-    assert kind == "author"
+    assert kind == "investigate"
     assert force is True
     assert allow is not None
     assert "create_strategy" in allow
     assert "write_strategy_files" in allow
+    assert "start_price_factor" in allow
+
+    lane2, kind2, allow2, force2 = resolve_work_tool_gate(
+        "好的，开始",
+        existing_task_kind="strategy.ideate",
+        pending=PENDING_PLAN,
+    )
+    assert kind2 == "investigate" and force2 is True
+    assert allow2 is not None and "start_price_factor" in allow2
 
 
 def test_gate_confirm_tag() -> None:
@@ -182,3 +232,51 @@ def test_gate_pending_ideate_continues_stays_readonly() -> None:
     assert allow is not None
     assert "create_strategy" not in allow
     assert "list_strategy_summaries" in allow
+
+
+def test_pending_defaults_to_go_now_without_magic_phrases() -> None:
+    """有待确认时默认开干：靠 Task 态，不靠「选这个」等口令正则。"""
+    pick = "选这个：现价在过去 3 年价格区间的 20% 分位以下"
+    assert not is_plan_confirm_utterance(pick, loose=True)  # 无 pending 不强行认
+    assert is_go_now(pick, pending=PENDING_PLAN)
+    lane, kind, allow, force = resolve_work_tool_gate(
+        pick,
+        existing_task_kind="strategy.ideate",
+        pending=PENDING_PLAN,
+    )
+    assert force is True
+    assert lane == "strategy"
+    assert kind == "investigate"
+    assert allow is not None
+    assert "write_strategy_files" in allow
+    assert "start_price_factor" in allow
+
+    # 任意补准则也算确认
+    assert is_go_now("按 20% 分位以下来", pending=PENDING_PLAN)
+    # 明确 hold 才继续 ideate
+    assert not is_go_now("先别跑，什么意思？", pending=PENDING_PLAN)
+    hold_lane, hold_kind, hold_allow, _ = resolve_work_tool_gate(
+        "先别跑，什么意思？",
+        continues=True,
+        existing_task_kind="strategy.ideate",
+        pending=PENDING_PLAN,
+    )
+    assert hold_kind == "ideate"
+    assert hold_allow is not None and "write_strategy_files" not in hold_allow
+
+
+def test_gate_resumes_task_when_utterance_has_no_lane() -> None:
+    """通病：本句推不出 lane 时须硬恢复 Task，不能只靠投影软提示。"""
+    vague = "刚才那步好像不对"
+    assert resolve_work_tool_gate(vague)[0] == ""
+    lane, kind, allow, force = resolve_work_tool_gate(
+        vague,
+        existing_task_kind="strategy.author",
+        pending="",
+    )
+    assert force is True
+    assert lane == "strategy"
+    assert kind == "investigate"
+    assert allow is not None
+    assert "write_strategy_files" in allow
+    assert "start_price_factor" in allow

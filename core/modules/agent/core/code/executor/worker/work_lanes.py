@@ -1,4 +1,4 @@
-"""work 二次分流：lane / kind 推断与工具白名单（见 WORK_LANES.md）。"""
+"""work 二次分流：lane / kind 推断与工具白名单（速查 backlog agent_0_6_2/OPEN.md）。"""
 
 from __future__ import annotations
 
@@ -11,11 +11,20 @@ LANE_DATA_OPS = "data_ops"
 LANE_DATA_EXT = "data_ext"
 LANE_CONFIG = "config_ops"
 
-_FS: FrozenSet[str] = frozenset(
+# 文件/算术/handoff：各 lane 作业步几乎都要
+_FS_CORE: FrozenSet[str] = frozenset(
     {
         "list_dir",
         "search_files",
         "read_file",
+        "calculator",
+        "handoff_work",
+        "complete_work_handoff",
+    }
+)
+# 搜网/wiki/说明书：构思与排查才挂，避免 run 每步重贴 schema
+_FS_RESEARCH: FrozenSet[str] = frozenset(
+    {
         "web_search",
         "read_url",
         "search_wiki",
@@ -26,18 +35,16 @@ _FS: FrozenSet[str] = frozenset(
         "search_module_docs",
         "read_module_doc",
         "list_custom_modules",
-        "calculator",
-        "handoff_work",
-        "complete_work_handoff",
     }
 )
+# 兼容旧名：全量「通用」= core ∪ research
+_FS: FrozenSet[str] = _FS_CORE | _FS_RESEARCH
 
 # ----- strategy -----
 _STRAT_READ: FrozenSet[str] = frozenset(
     {
         "read_progress",
         "cancel_job",
-        "export_strategy_package",
         "list_strategy_summaries",
         "read_execution_report",
         "read_attribution_report",
@@ -63,9 +70,25 @@ _STRAT_AUTHOR = frozenset(
         "prune_strategy_scans",
     }
 )
+# 写作/构思期探查（不进 run 公共，省固定税）
+_STRAT_PROBE = frozenset(
+    {
+        "list_indicators",
+        "list_stock_pool_dimensions",
+        "preview_stock_filter",
+        "trading_calendar",
+        "check_data_freshness",
+        "list_data_contract_keys",
+        "describe_data_contract",
+        "list_tag_summaries",
+        "check_scan_readiness",
+        "list_markets",
+        "describe_market",
+    }
+)
 _STRAT_KINDS: dict[str, FrozenSet[str]] = {
-    "ideate": frozenset(),
-    "author": _STRAT_AUTHOR,
+    "ideate": _FS_RESEARCH | _STRAT_PROBE,
+    "author": _STRAT_AUTHOR | _STRAT_PROBE,
     "run.enumerate": frozenset({"validate_strategy", "start_enumerate"}),
     "run.price_factor": frozenset({"validate_strategy", "start_price_factor"}),
     "run.portfolio": frozenset({"validate_strategy", "start_portfolio"}),
@@ -95,29 +118,17 @@ _STRAT_KINDS: dict[str, FrozenSet[str]] = {
             "list_data_sources",
             "start_scan",
         }
-    ),
+    )
+    | _STRAT_PROBE,
     "investigate": frozenset(),  # filled below
 }
-_STRAT_KINDS["investigate"] = frozenset().union(
-    *(_STRAT_KINDS[k] for k in _STRAT_KINDS if k != "investigate")
+_STRAT_KINDS["investigate"] = (
+    frozenset().union(*(_STRAT_KINDS[k] for k in _STRAT_KINDS if k != "investigate"))
+    | _FS_RESEARCH
+    | _STRAT_PROBE
 )
-# 写作期只读探查（prompt 会让模型用；须在 strategy 闸内）
-_STRAT_PROBE = frozenset(
-    {
-        "list_indicators",
-        "list_stock_pool_dimensions",
-        "preview_stock_filter",
-        "trading_calendar",
-        "check_data_freshness",
-        "list_data_contract_keys",
-        "describe_data_contract",
-        "list_tag_summaries",
-        "check_scan_readiness",
-        "list_markets",
-        "describe_market",
-    }
-)
-_STRAT_COMMON = _FS | _STRAT_READ | _STRAT_PROBE
+# 公共：轻文件 + 报告只读（各 kind 收尾可读）；探查/搜网按 kind 加
+_STRAT_COMMON = _FS_CORE | _STRAT_READ
 _STRAT_BROAD = frozenset().union(_STRAT_COMMON, *(_STRAT_KINDS.values()))
 
 # ----- tag -----
@@ -311,6 +322,12 @@ _KIND_RULES_STRATEGY: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
             r"settings\.py|实现.*策略",
         ),
         (
+            "investigate",
+            r"(请|帮我)?.{0,8}(测试|验证).{0,8}(一下|下)|"
+            r"(历史|本机).{0,12}数据.{0,12}(测试|验证|回测)|"
+            r"就是这套|按这套准则|开跑看看",
+        ),
+        (
             "ideate",
             r"策略想法|策略思路|设计(一个)?策略|帮我(做|写)个策略|策略点子",
         ),
@@ -365,8 +382,10 @@ _LANE_CFG_RE = re.compile(
     re.I,
 )
 _LANE_STRAT_RE = re.compile(
-    r"策略|回测|扫描|归因|滚动|枚举|price[_\s]?factor|portfolio|"
-    r"enumerate|simulate|strategy\.py|strategy/",
+    r"策略|回测|扫描|归因|滚动|枚举|准则|price[_\s]?factor|portfolio|"
+    r"enumerate|simulate|strategy\.py|strategy/|"
+    r"(历史|本机).{0,12}(数据)?.{0,8}(里|上)?.{0,8}(测试|验证)|"
+    r"(测试|验证).{0,6}(一下|下)",
     re.I,
 )
 
@@ -438,8 +457,38 @@ def parse_strategy_task_kind(task_kind: str) -> Tuple[str, str]:
 
 
 _CONFIRM_UTTERANCE_RE = re.compile(
-    r"^(执行|开跑|可以|好的|确认|按这个来|按计划来|就这样|同意)"
-    r"([，,。！!\s]*执行)?[。！!？?\s]*$",
+    r"^("
+    r"执行|开跑|开干|开始|可以|好的|确认|同意|没问题|行|中|"
+    r"按这个来|按计划来|就这样|测试吧|测吧"
+    r")"
+    r"([，,。！!\s]*(执行|开始|开跑|开干|测试|测吧|吧))*"
+    r"[。！!？?\s]*$",
+    re.I,
+)
+# 无 pending 时的弱开干信号（有限；有 pending 走「默认确认」不靠堆口令）
+_CONFIRM_GO_AHEAD_RE = re.compile(
+    r"("
+    r"确认|执行|开跑|开干|开始|测试|没问题|可以了|按这个|按计划|用现有|测吧|"
+    r"请.{0,16}(测试|验证|开跑)|"
+    r"(历史|本机).{0,12}(数据)?.{0,8}(里|上)?.{0,8}(测试|验证)|"
+    r"(测试|验证).{0,8}(一下|下)|"
+    r"就是这套|按这套|按这个准则|"
+    r"重新(跑|测|执行)|再(跑|测)(一次|一遍)?|重跑"
+    r")",
+    re.I,
+)
+# 真疑问才挡；「看看结果如何」是开干，不是在提问怎么做
+_CONFIRM_QUESTION_RE = re.compile(
+    r"[吗？?]|(?:^|[^看])怎么|什么意思|哪(个|种)|能不能|可不可以|要不要先|"
+    r"(?<!结果)如何(?!)"
+)
+# 有待确认时：仅这些才继续 ideate（默认其余一律开干）
+_PENDING_HOLD_RE = re.compile(
+    r"("
+    r"不要|先别|先不|等等|稍等|再说|先放|取消|先不问|"
+    r"不是(这个|这条|这样|前者|后者)|换(一个|条|种|方案)|重新想|再想想|"
+    r"什么意思|怎么写|如何写|能不能先|要不要先|先解释|再说明"
+    r")",
     re.I,
 )
 
@@ -448,9 +497,60 @@ PENDING_PORTFOLIO = "awaiting_portfolio_confirm"
 PENDING_TAG_PLAN = "awaiting_tag_plan_confirm"
 
 
-def is_plan_confirm_utterance(text: str) -> bool:
-    """用户短句确认计划（执行 / 可以 / 按这个来 …）。"""
-    return bool(_CONFIRM_UTTERANCE_RE.fullmatch(str(text or "").strip()))
+def is_plan_confirm_utterance(text: str, *, loose: bool = False) -> bool:
+    """用户确认计划 / 明确要求开测（无 Task 态时的弱信号）。
+
+    默认只认短句（执行 / 可以 / 确认，开始…）。
+    ``loose=True``：也认「请测试」等；**有 pending 时请用 ``is_go_now``**。
+    """
+    raw = str(text or "").strip()
+    if not raw:
+        return False
+    if _CONFIRM_UTTERANCE_RE.fullmatch(raw):
+        return True
+    if not loose:
+        return False
+    if len(raw) > 120:
+        return False
+    if _CONFIRM_QUESTION_RE.search(raw) and not _CONFIRM_GO_AHEAD_RE.search(raw):
+        return False
+    if _CONFIRM_GO_AHEAD_RE.search(raw):
+        if re.search(r"(怎么写|如何写|什么意思|能不能先|要不要先)", raw):
+            return False
+        return True
+    return False
+
+
+def is_pending_hold_utterance(text: str) -> bool:
+    """待确认时用户明确要停/换题/追问方案 → 不升级。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return True
+    if _PENDING_HOLD_RE.search(raw):
+        return True
+    # 纯疑问且无短确认口令 → 先答疑，不开跑
+    if _CONFIRM_QUESTION_RE.search(raw) and not _CONFIRM_UTTERANCE_RE.fullmatch(raw):
+        return True
+    return False
+
+
+def is_go_now(
+    text: str,
+    *,
+    pending: str = "",
+    loose: bool = True,
+) -> bool:
+    """是否开干：优先看 Task 待确认，而不是堆用户口令正则。
+
+    - 有 ``pending``：默认 True（选方案/补准则/短回复都算确认），仅 hold 口令除外
+    - 无 ``pending``：退回短句 + 弱开干正则
+    """
+    if str(pending or "").strip():
+        if is_pending_hold_utterance(text):
+            return False
+        raw = str(text or "").strip()
+        return bool(raw) and len(raw) <= 200
+    return is_plan_confirm_utterance(text, loose=loose)
 
 
 def upgrade_kind_after_confirm(lane: str, kind: str, pending: str) -> str:
@@ -466,9 +566,12 @@ def upgrade_kind_after_confirm(lane: str, kind: str, pending: str) -> str:
         return "author" if cur in ("", "ideate") else cur
     if pend == PENDING_PLAN:
         if lane_key == LANE_STRATEGY:
-            return "author" if cur in ("", "ideate") else cur
+            # 用户说开始/测试：要能写文件并开跑，不能停在只写不跑的 author
+            if cur in ("", "ideate", "author"):
+                return "investigate"
+            return cur
         if lane_key == LANE_TAG:
-            return "author" if cur in ("", "ideate") else cur
+            return "run" if cur in ("", "ideate", "author") else cur
     return cur
 
 
@@ -486,27 +589,55 @@ def resolve_work_tool_gate(
     ``handoff_resume``：跨 lane 转交进行中，钉住当前 Task.kind，勿被新话术抢走。
     """
     pend = str(pending or "").strip()
-    if pend and is_plan_confirm_utterance(text):
+    # 有待确认 → 默认开干（口令正则只作无 pending 时的弱兜底）
+    go_now = is_go_now(text, pending=pend, loose=True)
+    if go_now:
         lane, kind = parse_task_kind(existing_task_kind)
         if lane not in _LANE_PACKS:
-            # pending 在但 kind 未带 lane 前缀时，按 pending 猜
             if pend == PENDING_TAG_PLAN:
                 lane, kind = LANE_TAG, "ideate"
-            elif pend in (PENDING_PLAN, PENDING_PORTFOLIO):
+            else:
                 lane, kind = LANE_STRATEGY, "ideate"
-        kind = upgrade_kind_after_confirm(lane, kind, pend)
+        if pend:
+            kind = upgrade_kind_after_confirm(lane, kind, pend)
+        elif lane == LANE_STRATEGY and kind in ("", "ideate", "author"):
+            kind = "investigate"
+        elif lane == LANE_TAG and kind in ("", "ideate", "author"):
+            kind = "run"
+        elif lane == LANE_STRATEGY and not kind:
+            kind = "investigate"
         return lane, kind, resolve_allowlist(lane, kind), True
 
     if continues or handoff_resume:
         lane, kind = parse_task_kind(existing_task_kind)
         if lane in _LANE_PACKS:
-            # 仍在等确认且非确认短句 → 保持 ideate/只读闸
+            # 待确认且用户明确 hold → 保持 ideate 只读；其余开干已在上方处理
             if pend and kind == "ideate":
                 return lane, kind, resolve_allowlist(lane, kind), True
             return lane, kind, resolve_allowlist(lane, kind), bool(handoff_resume)
 
     lane = infer_work_lane(text)
     if lane not in _LANE_PACKS:
+        # 本句推不出 lane：硬恢复进行中的 Task（控制面用 Task，不靠投影碰运气）
+        prev_lane, prev_kind = parse_task_kind(existing_task_kind)
+        if prev_lane in _LANE_PACKS:
+            if pend and prev_kind == "ideate" and is_pending_hold_utterance(text):
+                return (
+                    prev_lane,
+                    prev_kind,
+                    resolve_allowlist(prev_lane, prev_kind),
+                    True,
+                )
+            if prev_lane == LANE_STRATEGY and prev_kind in ("", "ideate", "author"):
+                prev_kind = "investigate"
+            elif prev_lane == LANE_TAG and prev_kind in ("", "ideate", "author"):
+                prev_kind = "run"
+            return (
+                prev_lane,
+                prev_kind,
+                resolve_allowlist(prev_lane, prev_kind),
+                True,
+            )
         return lane, "", None, False
 
     if lane == LANE_STRATEGY:
@@ -534,18 +665,19 @@ def format_task_kind(lane: str, work_kind: str) -> str:
 
 
 def ideate_plan_nudge(lane: str) -> str:
-    """ideate 轮次强制出计划确认单。"""
+    """ideate 轮次：短确认卡，突出「回复执行」。"""
     if str(lane or "").strip() == LANE_TAG:
         return (
-            "本轮为构思确认（ideate）。请只 reply 输出完整「## 特征标签计划」"
-            "（含名称、算什么、股票范围、区间、怎么更新），末尾请用户确认并说「执行」。"
-            "确认前不要调用 create_tag / write_tag_files / start_tag。"
+            "本轮为构思确认（ideate）。只 reply 一张短「## 特征标签计划」确认卡："
+            "一句话目标 + 最多 4 条默认（范围/区间/更新/本轮）+ 加粗「请回复执行」+ [下一步]。"
+            "全文尽量不超过 10 行；不要长背景。确认前不要 create/write/start_tag。"
         )
     return (
-        "本轮为构思确认（ideate）。请只 reply 输出完整「## 测试计划」"
-        "（含策略逻辑、名称、**股票样本**、数据、区间、出场规则、本轮做什么；"
-        "默认随机约 300 只，勿默认全市场），"
-        "末尾请用户确认并说「执行」。确认前不要调用 create/write/start_* 工具。"
+        "本轮为构思确认（ideate）。只 reply 一张短「## 测试计划」确认卡："
+        "一句话准则 + 默认列表（样本约 300、能测范围、区间、出场、本轮做机会盘点+价格回测）"
+        "+ 加粗「请回复执行」+ [下一步]。全文尽量不超过 12 行；禁止复读用户长文、禁止 A/B 论文。"
+        "缺数据就写进「本轮先测××」并仍给出执行口，不要让用户再选路。"
+        "确认前不要 create/write/start_*。"
     )
 
 
@@ -567,6 +699,8 @@ __all__ = [
     "parse_strategy_task_kind",
     "resolve_work_tool_gate",
     "format_task_kind",
+    "is_go_now",
+    "is_pending_hold_utterance",
     "is_plan_confirm_utterance",
     "upgrade_kind_after_confirm",
     "ideate_plan_nudge",

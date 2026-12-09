@@ -12,6 +12,10 @@ from core.modules.agent.core.code.conf.conf import (
     ASK_TEMPERATURE,
     PRODUCT_PROVIDER_ID,
 )
+from core.modules.agent.core.code.executor.shared.llm_trace import (
+    note_llm_step,
+    summarize_llm_trace,
+)
 from core.modules.agent.core.code.executor.shared.turn_context import get_turn_id
 
 
@@ -67,8 +71,10 @@ def ask(
     extra_body: Optional[Dict[str, Any]] = None,
     ntq_phase: str = "",
     ntq_intent: Optional[str] = None,
+    trace_intent: Optional[str] = None,
     billing: Optional[Dict[str, Any]] = None,
 ) -> str:
+    """``trace_intent``：仅写入本地 llm_trace（如 compact 走 navigate 协议但仍要标名）。"""
     body = dict(extra_body or {})
     if provider_id == PRODUCT_PROVIDER_ID:
         phase = str(ntq_phase or "").strip().lower()
@@ -97,10 +103,23 @@ def ask(
     )
     accumulate_billing(billing, result.ntq if isinstance(result.ntq, dict) else None)
     phase_log = str(ntq_phase or "").strip().lower() or "local"
-    intent_log = str(ntq_intent or "").strip() if ntq_intent is not None else ""
-    if provider_id == PRODUCT_PROVIDER_ID and phase_log == "act" and not intent_log:
-        intent_log = "explain"
-    note_ask(billing, phase=phase_log, intent=intent_log)
+    if trace_intent is not None:
+        intent_log = str(trace_intent).strip()
+    else:
+        intent_log = str(ntq_intent or "").strip() if ntq_intent is not None else ""
+        if provider_id == PRODUCT_PROVIDER_ID and phase_log == "act" and not intent_log:
+            intent_log = "explain"
+    note_llm_step(
+        billing,
+        phase=phase_log,
+        intent=intent_log,
+        messages=messages,
+        reply=result.reply,
+        usage=result.usage if isinstance(result.usage, dict) else None,
+        ntq=result.ntq if isinstance(result.ntq, dict) else None,
+        model=str(result.model or ""),
+        provider_id=str(result.provider_id or provider_id or ""),
+    )
     return result.reply
 
 
@@ -109,16 +128,30 @@ def note_ask(
     *,
     phase: str,
     intent: str = "",
+    messages: Sequence[Mapping[str, Any]] | None = None,
+    reply: str = "",
+    usage: Mapping[str, Any] | None = None,
+    ntq: Mapping[str, Any] | None = None,
+    model: str = "",
+    provider_id: str = "",
 ) -> None:
-    """开发诊断：累计本轮补全次数与 phase/intent。"""
-    if billing is None:
-        return
-    billing["ask_count"] = int(billing.get("ask_count") or 0) + 1
-    log = billing.get("ask_log")
-    if not isinstance(log, list):
-        log = []
-        billing["ask_log"] = log
-    log.append({"phase": str(phase or "local"), "intent": str(intent or "")})
+    """兼容旧名：记一步 LLM 轨迹。"""
+    note_llm_step(
+        billing,
+        phase=phase,
+        intent=intent,
+        messages=messages,
+        reply=reply,
+        usage=usage,
+        ntq=ntq,
+        model=model,
+        provider_id=provider_id,
+    )
+
+
+def llm_trace(billing: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """本轮补全分项汇总（开发/诊断）。"""
+    return summarize_llm_trace(billing)
 
 
 def _resolve_turn_id(billing: Optional[Dict[str, Any]]) -> str:

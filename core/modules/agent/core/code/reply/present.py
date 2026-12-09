@@ -14,7 +14,9 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from core.modules.agent.core.code.conf.conf import (
+    PRESENT_CONCLUSION_MAX_CHARS,
     PRESENT_MAX_TOKENS,
+    PRESENT_TEMPLATE_MAX_CHARS,
     PRESENT_TIMEOUT_SECONDS,
     PRESENTATION_SCENARIOS,
     PRODUCT_PROVIDER_ID,
@@ -44,6 +46,10 @@ _WORK_REPORT_RE = re.compile(
 _SKIP_PRESENT_RE = re.compile(
     r"(只要原文|不要排版|不要模版|不要模板|别改写|原样输出|不要呈现)"
 )
+# worker 结论已带版式 → 跳过二次 LLM（C3）
+_HAS_METRICS_RE = re.compile(r"```metrics\b|^\s*[-*]\s+\*\*[^*\n]+\*\*", re.M)
+_HAS_CONCLUSION_RE = re.compile(r">\s*结论|结论[：:]")
+_TEMPLATE_SKELETON_MARK = "## 输出骨架"
 
 
 def load_template(scenario: str) -> str:
@@ -164,16 +170,67 @@ def record_tool_seen(
     tool: str,
     result: Mapping[str, Any] | None,
 ) -> None:
-    """work 循环里追加一条工具痕迹，供 present 解析 scenario。"""
+    """work 循环里追加一条工具痕迹，供 present 解析 scenario。
+
+    ``read_execution_report`` 多层 ``layers`` 时拆成多条 layer 痕迹（C4）。
+    """
     payload = result if isinstance(result, Mapping) else {}
+    name = str(tool or "").strip()
+    ok = bool(payload.get("ok"))
+    layers = payload.get("layers")
+    if name == "read_execution_report" and isinstance(layers, Mapping) and layers:
+        for layer_name, body in layers.items():
+            layer_ok = ok
+            if isinstance(body, Mapping) and "ok" in body:
+                layer_ok = bool(body.get("ok"))
+            if not layer_ok:
+                continue
+            tools_seen.append(
+                {
+                    "tool": name,
+                    "ok": True,
+                    "layer": str(layer_name or "").strip(),
+                }
+            )
+        return
     entry: Dict[str, Any] = {
-        "tool": str(tool or "").strip(),
-        "ok": bool(payload.get("ok")),
+        "tool": name,
+        "ok": ok,
     }
     layer = str(payload.get("layer") or "").strip()
     if layer:
         entry["layer"] = layer
     tools_seen.append(entry)
+
+
+def conclusion_already_presentable(conclusion: str) -> bool:
+    """工作结论已含 metrics + 结论/分段 → 不必再打 present 模型。"""
+    text = str(conclusion or "")
+    if not text.strip():
+        return False
+    has_metrics = bool(_HAS_METRICS_RE.search(text))
+    has_structure = bool(_HAS_CONCLUSION_RE.search(text)) or ("## " in text)
+    return has_metrics and has_structure
+
+
+def _clip_chars(text: str, limit: int, *, label: str) -> str:
+    raw = str(text or "")
+    cap = max(500, int(limit))
+    if len(raw) <= cap:
+        return raw
+    return raw[:cap].rstrip() + f"\n…({label}已截断，原长 {len(raw)} 字)"
+
+
+def template_for_model(template: str) -> str:
+    """入模只留输出骨架，砍掉模版前言说明（省固定税）。"""
+    raw = str(template or "").strip()
+    if _TEMPLATE_SKELETON_MARK in raw:
+        raw = _TEMPLATE_SKELETON_MARK + raw.split(_TEMPLATE_SKELETON_MARK, 1)[1]
+    return _clip_chars(raw, PRESENT_TEMPLATE_MAX_CHARS, label="模版")
+
+
+def conclusion_for_model(conclusion: str) -> str:
+    return _clip_chars(conclusion, PRESENT_CONCLUSION_MAX_CHARS, label="工作结论")
 
 
 def run_present(
@@ -183,12 +240,18 @@ def run_present(
     provider_id: str,
     billing: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """有 scenario 且模版存在 → 打 present；否则原样返回 conclusion。"""
+    """有 scenario 且模版存在 → 打 present；否则原样返回 conclusion。
+
+    C3：结论已带版式则跳过 LLM；入模前裁模版/结论。
+    """
     text = str(conclusion or "").strip()
     if not text:
         return text
     key = str(scenario or "").strip()
     if not key or key not in set(merged_scenario_keys()):
+        return text
+    if conclusion_already_presentable(text):
+        logger.info("present skip llm: conclusion already presentable (%s)", key)
         return text
     try:
         template = load_template(key)
@@ -212,8 +275,8 @@ def run_present(
         "specific/present/user.md",
         variables={
             "scenario": key,
-            "template": template,
-            "conclusion": text,
+            "template": template_for_model(template),
+            "conclusion": conclusion_for_model(text),
         },
     ).rstrip()
     try:

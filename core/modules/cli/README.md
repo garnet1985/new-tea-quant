@@ -23,7 +23,7 @@
 - `infra.job_pipeline`：长任务互斥与队列
 - `infra.trace`：匿名上报
 - `infra.utils`：通用工具
-- `modules.agent`：AI 助手
+- `modules.agent_legacy`：AI 助手
 - `modules.data_contract`：声明式取数
 - `modules.data_manager`：数据访问门面
 - `modules.data_source`：外部数据源对接

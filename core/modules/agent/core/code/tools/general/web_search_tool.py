@@ -53,25 +53,52 @@ def _via_member_knowledge_brief(query: str, count: int) -> Optional[Dict[str, An
     """会员通道：一次远端 knowledge_brief（搜+总结）。无凭证则 None。"""
     try:
         from core.infra.ai.contracts import AiError
+        from core.modules.agent.core.code.executor.shared.complete import (
+            accumulate_billing,
+        )
+        from core.modules.agent.core.code.executor.shared.llm_trace import note_llm_step
+        from core.modules.agent.core.code.executor.shared.turn_context import (
+            get_billing,
+            get_turn_id,
+        )
         from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
         from userspace.modules.ntq_external.ai import member_channel
     except ImportError:
         return None
     if not ntq_enabled() or not member_channel.member_token():
         return None
+    messages = [{"role": "user", "content": query}]
+    ntq_body: Dict[str, Any] = {"phase": "act", "intent": "knowledge_brief"}
+    turn_id = get_turn_id()
+    if turn_id:
+        ntq_body["turn_id"] = turn_id
     try:
         result = member_channel.complete(
-            [{"role": "user", "content": query}],
+            messages,
             max_tokens=1200,
             temperature=0.2,
             timeout_seconds=float(WEB_SEARCH_TIMEOUT_SECONDS) + 25.0,
-            extra_body={"ntq": {"phase": "act", "intent": "knowledge_brief"}},
+            extra_body={"ntq": ntq_body},
         )
     except AiError as exc:
         return {"ok": False, "via": "ntq", "error": str(exc)}
 
     brief = str(result.reply or "").strip()
     ntq = result.ntq if isinstance(result.ntq, dict) else {}
+    billing = get_billing()
+    if billing is not None:
+        accumulate_billing(billing, ntq)
+        note_llm_step(
+            billing,
+            phase="act",
+            intent="knowledge_brief",
+            messages=messages,
+            reply=brief,
+            usage=result.usage if isinstance(result.usage, dict) else None,
+            ntq=ntq,
+            model=str(result.model or ""),
+            provider_id=str(result.provider_id or "ntq"),
+        )
     knowledge = ntq.get("knowledge") if isinstance(ntq.get("knowledge"), dict) else {}
     citations = knowledge.get("citations") if isinstance(knowledge.get("citations"), list) else []
     results: List[Dict[str, Any]] = []

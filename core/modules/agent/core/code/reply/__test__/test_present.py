@@ -6,8 +6,11 @@ from typing import Any, Dict, List, Optional
 
 from core.modules.agent.core.code.reply import present as present_mod
 from core.modules.agent.core.code.reply.present import (
+    conclusion_already_presentable,
+    conclusion_for_model,
     resolve_present_scenario,
     run_present,
+    template_for_model,
 )
 
 
@@ -76,6 +79,43 @@ def test_run_present_passthrough_without_scenario() -> None:
         scenario=None,
         provider_id="deepseek",
     ) == "原样结论"
+
+
+def test_present_skips_llm_when_already_formatted(monkeypatch) -> None:
+    calls: List[Dict[str, Any]] = []
+
+    def fake_ask(*_a: Any, **_k: Any) -> str:
+        calls.append({"hit": True})
+        return "不应调用"
+
+    monkeypatch.setattr(present_mod, "ask", fake_ask)
+    body = (
+        "## 价格回测\n\n"
+        "> 结论：这段偏弱。\n\n"
+        "```metrics\n"
+        "胜率 | 42%\n"
+        "```\n"
+    )
+    assert conclusion_already_presentable(body) is True
+    out = run_present(
+        conclusion=body,
+        scenario="backtest_price",
+        provider_id="ntq",
+    )
+    assert out == body.strip()
+    assert calls == []
+
+
+def test_template_and_conclusion_clip_for_model() -> None:
+    long_preamble = "# 前言\n" + ("说明。" * 200) + "\n## 输出骨架\n#### 一句话总览\n"
+    clipped = template_for_model(long_preamble)
+    assert clipped.startswith("## 输出骨架")
+    assert "一句话总览" in clipped
+    assert "前言" not in clipped
+    fat = "x" * 8_000
+    slim = conclusion_for_model(fat)
+    assert len(slim) < len(fat)
+    assert "工作结论已截断" in slim
 
 
 def test_run_present_calls_ask_with_template(monkeypatch) -> None:

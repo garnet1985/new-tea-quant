@@ -7,7 +7,7 @@ description: FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modul
 dependencies:
 - modules.strategy
 - infra.ai
-- modules.agent
+- modules.agent_legacy
 - modules.tag
 - modules.data_manager
 - modules.data_source

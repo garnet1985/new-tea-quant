@@ -83,7 +83,7 @@ def test_parse_turn_plan_unknown_action_and_tone():
     )
     assert plan is not None
     assert plan.tone == "neutral"
-    assert plan.items[0].action == "out_of_scope"
+    assert plan.items[0].action == "unknown"
     assert parse_turn_plan('{"kinds":["guide"]}') is None
     assert parse_turn_plan("nonsense") is None
 
@@ -183,3 +183,107 @@ def test_classifier_failure_falls_back_to_regex(monkeypatch):
     assert (
         route("帮我改止损并重跑回测", provider_id="ntq", mode="ask").kind == "work"
     )
+
+
+def test_manual_howto_stays_explain_not_work():
+    """C5：说明书口吻勿因「怎么写/怎么跑」误进 work。"""
+    assert regex_route("怎么跑回测").kind == "explain"
+    assert regex_route("如何写策略").kind == "explain"
+    assert regex_route("说明书里股票池怎么配置").kind == "explain"
+    assert regex_route("帮我回测一下").kind == "work"
+
+
+def test_regex_fallback_greeting_and_identity():
+    """正则仅兜底：打招呼→chat；问能力→identity。模型路径以 classifier 为准、不硬改。"""
+    assert regex_route("你好").kind == "chat"
+    assert regex_route("你好新茶").kind == "chat"
+    assert regex_route("在吗").kind == "chat"
+    assert regex_route("今天天气很不错哦").kind == "chat"
+    assert regex_route("新茶是什么").kind == "identity"
+    assert regex_route("你是谁").kind == "identity"
+
+
+def test_model_plan_not_overridden_by_chat_regex():
+    """语意计划里标了 identity/chat/unknown，正则不得再改写。"""
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"chat","text":"你好新茶"}]}'
+    )
+    assert plan is not None
+    assert route_from_plan(plan, "你好新茶").kind == "chat"
+    id_plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"identity","text":"新茶是什么"}]}'
+    )
+    assert id_plan is not None
+    assert route_from_plan(id_plan, "新茶是什么").kind == "identity"
+    alias = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"general_chat","text":"好无聊"}]}'
+    )
+    assert alias is not None
+    assert alias.items[0].action == "chat"
+    legacy = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"out_of_scope","text":"asdf"}]}'
+    )
+    assert legacy is not None
+    assert legacy.items[0].action == "unknown"
+
+
+def test_confirm_action_remapped_and_route_noted():
+    """C5：误标 confirm 改写；billing 记下 route。"""
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"confirm","text":"回测报告怎么看"}]}'
+    )
+    assert plan is not None
+    routed = route_from_plan(plan, plan.items[0].text)
+    assert routed.kind == "explain"
+    assert "confirm_remapped" in routed.flags
+
+    billing: dict = {}
+    from core.modules.agent.core.code.nav.router import note_route
+
+    note_route(billing, routed, source="model")
+    assert billing["_route"]["kind"] == "explain"
+    assert billing["_route"]["flags"]["confirm_remapped"] is True
+
+
+def test_regex_bare_execute_is_work_continues():
+    """短句「执行」正则不得落 explain/unknown。"""
+    r = regex_route("执行")
+    assert r.kind == "work"
+    assert r.queue == ("work",)
+    assert r.plan and r.plan[0].continues is True
+    assert "go_now_regex" in r.flags
+
+
+def test_model_unknown_execute_overlaid_to_work(monkeypatch):
+    """模型把「执行」标成 unknown 时硬补 work+continues。"""
+    from core.modules.agent.core.code.nav import classifier as clf
+    from core.infra.ai.contracts import CompleteResult
+
+    def fake_complete(messages, **kwargs):
+        return CompleteResult(
+            reply='{"tone":"neutral","items":[{"i":1,"action":"unknown","text":"执行"}]}',
+            provider_id="ntq",
+            model="stub",
+        )
+
+    monkeypatch.setattr(clf, "complete_result", fake_complete)
+    r = route("执行", provider_id="ntq", mode="ask")
+    assert r.kind == "work"
+    assert r.plan and r.plan[0].continues is True
+    assert "go_now_overlay" in r.flags
+
+
+def test_nav_memory_includes_task_projection(tmp_path, monkeypatch):
+    """分流记忆须带任务/待确认，否则短句执行会丢准则上下文。"""
+    from core.modules.agent.core.code.memory import task_memory as tm
+    from core.modules.agent.core.code.memory import session_store as ss
+    from core.modules.agent.core.code.nav.router import _nav_memory_block
+
+    sid = "nav_mem_test"
+    monkeypatch.setattr(ss, "sessions_root", lambda: tmp_path / "sessions")
+    tm.open_task(sid, kind="strategy.ideate", goal="按准则测历史数据")
+    ss.set_pending(ss.PENDING_PLAN_CONFIRM, sid)
+    block = _nav_memory_block(sid)
+    assert "当前任务" in block
+    assert "按准则测历史数据" in block
+    assert "待确认" in block

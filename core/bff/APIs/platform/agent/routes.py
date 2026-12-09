@@ -19,7 +19,7 @@ def get_agent_quota():
 
 @agent_api_bp.route("/v1/agent/run", methods=["POST"])
 def post_agent_run():
-    """POST /v1/agent/run — 经 Agent 门控与工具循环处理一句用户消息。"""
+    """POST /v1/agent/run — 同步跑完一句（CLI/兼容）。UI 用 /run/start + /run/progress。"""
     payload = json_payload()
     if not isinstance(payload, dict):
         return error("请求体须为 JSON 对象", 400, code="AGENT_BAD_REQUEST")
@@ -38,6 +38,49 @@ def post_agent_run():
             code = "AGENT_QUOTA"
         elif status == 401:
             code = "AGENT_UNAUTHORIZED"
+        return error(err, status, code=code)
+    return ok(result)
+
+
+@agent_api_bp.route("/v1/agent/run/start", methods=["POST"])
+def post_agent_run_start():
+    """POST /v1/agent/run/start — 异步开一轮，立刻返回 turnId（心跳轮询）。"""
+    payload = json_payload()
+    if not isinstance(payload, dict):
+        return error("请求体须为 JSON 对象", 400, code="AGENT_BAD_REQUEST")
+    content = str(payload.get("content") or "").strip()
+    session_id = str(payload.get("sessionId") or payload.get("session_id") or "").strip() or None
+    provider_id = (
+        str(payload.get("providerId") or payload.get("provider_id") or "").strip() or None
+    )
+    api = agent_impl.lazy_load()
+    result, err, status = api.start_run(
+        content, session_id=session_id, provider_id=provider_id
+    )
+    if err:
+        code = "AGENT_UNAVAILABLE" if status >= 500 else "AGENT_BAD_REQUEST"
+        if status == 429:
+            code = "AGENT_QUOTA"
+        elif status == 401:
+            code = "AGENT_UNAUTHORIZED"
+        elif status == 409:
+            code = "AGENT_BUSY"
+        return error(err, status, code=code)
+    return ok(result)
+
+
+@agent_api_bp.route("/v1/agent/run/progress", methods=["GET"])
+def get_agent_run_progress():
+    """GET /v1/agent/run/progress?turnId= — 读一轮状态；running 时 updatedAt 会心跳刷新。"""
+    turn_id = str(
+        request.args.get("turnId") or request.args.get("turn_id") or ""
+    ).strip()
+    api = agent_impl.lazy_load()
+    result, err, status = api.run_progress(turn_id)
+    if err:
+        code = "AGENT_NOT_FOUND" if status == 404 else (
+            "AGENT_UNAVAILABLE" if status >= 500 else "AGENT_BAD_REQUEST"
+        )
         return error(err, status, code=code)
     return ok(result)
 

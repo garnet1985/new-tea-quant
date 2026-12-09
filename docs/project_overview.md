@@ -101,9 +101,9 @@ new-tea-quant/
 | [`backtest_engine`](../core/modules/backtest_engine/) | 回测时间轴与执行引擎 | [README](../core/modules/backtest_engine/README.md) |
 | [`market_rules`](../core/modules/market_rules/) | 市场交易规则（JSON + mount） | [README](../core/modules/market_rules/README.md) |
 | [`post_process`](../core/modules/post_process/) | `Strategy.scan` 机会协议规范化 + PostProcessor / Adapter | [README](../core/modules/post_process/README.md) |
-| [`agent`](../core/modules/agent/) | AI 助手：多轮对话、工具调度、写策略/读报告/跑扫描 | [README](../core/modules/agent/README.md) |
+| [`agent`](../core/modules/agent_legacy/) | AI 助手：多轮对话、工具调度、写策略/读报告/跑扫描 | [README](../core/modules/agent_legacy/README.md) |
 
-**AI 三角（勿混）：** `infra.ai` = 本机供应商补全；`modules.agent` = 对话与工具编排；`modules.ntq_external` = 官网会员 AI 通道。无独立 `modules.assistant`。
+**AI 三角（勿混）：** `infra.ai` = 本机供应商补全；`modules.agent_legacy` = 对话与工具编排；`modules.ntq_external` = 官网会员 AI 通道。无独立 `modules.assistant`。
 
 策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`；scan 后处理进启用 custom 的 `post_process/`（演示见 `ntq_demo`）。细节以各模块 README 与 `docs/` 为准。
 

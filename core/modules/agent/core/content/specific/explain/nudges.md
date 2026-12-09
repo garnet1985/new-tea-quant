@@ -1,6 +1,12 @@
 ## brand_leak
 上一条回答有误：NTQ 只能是 New Tea Quant（新茶），不是 New Trading Question，也不是茶叶。请按产品事实重新回答，只输出 {"reply":"..."}。
 
+## identity_dump
+上一条回复无效：不要把身份说明书或「我能做什么」能力清单写给用户。请直接回答本轮问题；需要依据就先调工具。只输出一个 JSON（tool 或 reply）。
+
+## spot_quote
+本轮用户在问**单票股价/现价**，不是荐股、也不是列本机策略。禁止 `list_strategy_summaries`，禁止回答「本机有哪些策略 / 推荐哪个」。请立刻 `get_spot_quote`（6 位代码；紫金矿业=601899 等常见名可直接用），再用 {"reply":"..."} 报价格、来源与 as_of，并一句非投资建议。
+
 ## fabricated_strategy
 上一条回复无效：禁止编造「策略 A/B/C」这类占位名。请先调用 list_strategy_summaries，只用工具返回的展示名与数字回答；需要区分时最多在括号里写 key（如 均线回踩（ma20_touch）），不要写路径 id 或 version id；没有报告就如实说明暂无回测。
 

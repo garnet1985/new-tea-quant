@@ -26,11 +26,34 @@ IDENTITY_ASK_RE = re.compile(
 )
 # 不问品牌名时的自我介绍（classifier 也认「你是谁」）
 WHOAMI_RE = re.compile(r"(你是谁|你叫什么|你是哪位)")
+# 打招呼 → chat（勿 identity 甩能力介绍）
+GREETING_RE = re.compile(
+    r"^("
+    r"(你好|您好|嗨|哈喽|hello|hi|hey)"
+    r"([啊呀吗么]|新茶|ntq|new\s*tea(?:\s*quant)?)?"
+    r"|"
+    r"在吗|在不在|早上好|下午好|晚上好|早安|午安|晚安"
+    r")[\s！!。.~～？?]*$",
+    re.IGNORECASE,
+)
+# 产品外闲聊 → chat（天气/心情等；听得懂但不办事；勿 unknown、勿进 work）
+CHATTY_RE = re.compile(
+    r"("
+    r"天气|下雨|下雪|好热|好冷|好闷|台风|"
+    r"心情|好累|好无聊|吃了吗|吃了没|周末愉快|节日快乐|"
+    r"今天很不错|今天不错哦|今天很不好"
+    r")",
+    re.IGNORECASE,
+)
 # 明确执行意图（硬门禁）。勿单独匹配「回测/扫描/归因」以免说明书问答误进 work。
 FORCE_WORK_RE = re.compile(
     r"("
-    r"(建|写|改|测|跑|重跑|再跑).{0,20}(策略|回测|组合|标签|打标)|"
-    r"(帮我|请|麻烦|顺便|然后).{0,16}(回测|扫描|归因|重跑|改|写|校验|打标|标签)|"
+    r"(建|写|改|测|跑|重跑|再跑|重新跑).{0,20}(策略|回测|组合|标签|打标|对照|对比)|"
+    r"(建|写成|做成|建成).{0,12}(对照|对比|比较)|"
+    r"(对照|对比|比较).{0,12}(建|写|跑|测|一起)|"
+    r"(帮我|请|麻烦|顺便|然后|也).{0,20}(回测|扫描|归因|重跑|重新跑|改|写|校验|打标|标签|建成|对照|对比|测试|验证)|"
+    r"(历史|本机).{0,12}(数据)?.{0,8}(里|上)?.{0,8}(测试|验证|回测)|"
+    r"(测试|验证).{0,6}(一下|下).{0,12}(结果|看看)?|"
     r"(扫描|归因|滚动).{0,10}(一下|一遍|当前|机会|组合|策略)|"
     r"(创建|新建|计算|跑).{0,8}(标签|打标)|"
     r"校验策略|校验标签|"
@@ -39,7 +62,33 @@ FORCE_WORK_RE = re.compile(
     r"(验证|检验|证伪).{0,24}(是不是|是否|会不会|假说|说法|规律)|"
     r"(利用|用).{0,24}(跳空|缺口|金叉|死叉|因子|信号|形态).{0,24}(盈利|赚钱|回测|验证)|"
     r"(把|将).{0,12}(跳空|缺口|金叉|死叉|因子|信号).{0,16}(当|当作|作为).{0,8}机会|"
+    # 修错重跑（「重新跑」≠「重跑」）
+    r"重新(跑|测|执行)|再(跑|测)(一次|一遍)|"
+    r"(有错误|报错|出错).{0,24}(检查|改|修|跑)|"
+    r"检查.{0,12}(重新|再)?(跑|测)|"
     r"缓存|复查|结果不对|报告不对|不对帮我|不可能|没结果|没有机会|重跑|再跑|可行"
+    r")",
+    re.IGNORECASE,
+)
+# 说明书 / 用法问答（C5）：与 FORCE_WORK 同句时优先 explain，除非已有强动手口令。
+MANUAL_ASK_RE = re.compile(
+    r"("
+    r"是什么意思|什么意思|啥意思|什么叫|指的是什么|"
+    r"怎么读|如何读|怎么看|如何看|怎么用|如何用|"
+    r"怎么配|如何配|怎么配置|如何配置|怎么设置|如何设置|"
+    r"怎么跑|如何跑|怎么写|如何写|怎样写|怎样跑|"
+    r"说明书|文档里|wiki|有什么区别|和.{0,6}区别"
+    r")",
+    re.IGNORECASE,
+)
+_STRONG_WORK_RE = re.compile(
+    r"("
+    r"(帮我|请|麻烦|顺便).{0,20}(回测|扫描|归因|重跑|重新跑|校验|打标|建成|对照|对比)|"
+    r"(建|写成|做成|建成).{0,12}(对照|对比|比较|策略)|"
+    r"(创建|新建).{0,8}(策略|标签)|"
+    r"(测|跑|重跑|再跑|重新跑).{0,8}(一下|一遍|一次)|"
+    r"(验证|检验|证伪).{0,16}(是不是|是否|会不会)|"
+    r"(有错误|报错).{0,20}(检查|重新跑|再跑)"
     r")",
     re.IGNORECASE,
 )
@@ -104,13 +153,16 @@ STRATEGY_IDEAS_RE = re.compile(
 FABRICATED_STRATEGY_RE = re.compile(
     r"(?:策略\s*[A-Za-z]|Strategy\s*[A-Za-z])(?![A-Za-z0-9_])|策略[甲乙丙丁]",
 )
-# 报价 / 当日盘面事实 → explain + get_spot_quote（不再 out_of_scope）。
+# 报价 / 当日盘面事实 → explain + get_spot_quote（不再 unknown）。
+# 含「告诉我今天紫金矿业的股价」这类：有票名 + 股价/现价，不必带「实时」。
 SPOT_QUOTE_RE = re.compile(
     r"("
     r"实时(行情|报价|股价|盘口)|"
-    r"(现在|此刻|盘中).{0,12}(多少钱|什么价|股价|行情|报价)|"
-    r"(最新|实时).{0,8}(股价|报价|tick|盘口)|"
-    r"(查|看|给我).{0,6}(一下)?.{0,6}(实时|盘中).{0,8}(行情|报价)"
+    r"(现在|此刻|盘中|今天|今日|昨晚|昨日).{0,24}(多少钱|什么价|股价|现价|行情|报价|收盘价)|"
+    r"(最新|实时).{0,8}(股价|现价|报价|tick|盘口)|"
+    r"(查|看|给我|告诉我|问一下).{0,20}(实时|盘中|今天|今日)?.{0,12}(行情|报价|股价|现价|多少钱)|"
+    r".{0,24}(的)?(股价|现价|行情|报价|收盘价).{0,8}(多少|怎么|如何|呢|吗|？|\?|$)|"
+    r"(股价|现价|行情).{0,6}(多少|怎么|如何)"
     r")",
     re.IGNORECASE,
 )
@@ -138,9 +190,28 @@ WEB_KNOWLEDGE_RE = re.compile(
 )
 
 
-def is_product_identity_question(text: str) -> bool:
+def is_greeting(text: str) -> bool:
+    """打招呼短句（你好 / 你好新茶 / 在吗…）→ chat，不是 identity。"""
+    raw = str(text or "").strip()
+    return bool(raw and GREETING_RE.fullmatch(raw))
+
+
+def is_chatty(text: str) -> bool:
+    """闲聊：打招呼或天气/心情等；听得懂但不办事。"""
     raw = str(text or "").strip()
     if not raw:
+        return False
+    if is_greeting(raw):
+        return True
+    if is_investment_advice_trap(raw) or is_profit_guarantee(raw) or force_work(raw):
+        return False
+    return bool(CHATTY_RE.search(raw)) and len(raw) <= 80
+
+
+def is_product_identity_question(text: str) -> bool:
+    """问「是谁 / 是什么 / 能做什么」才走 identity；打招呼不算。"""
+    raw = str(text or "").strip()
+    if not raw or is_greeting(raw):
         return False
     if WHOAMI_RE.search(raw):
         return True
@@ -148,12 +219,15 @@ def is_product_identity_question(text: str) -> bool:
         return False
     if IDENTITY_ASK_RE.search(raw):
         return True
-    return len(raw) <= 24
+    # 短句带品牌但无「是什么」类：可能是「新茶你好」式称呼 → 不当 identity
+    return False
 
 
 def identity_span(text: str) -> tuple[int, int] | None:
     """身份问首次命中区间；无则 None。"""
     raw = str(text or "")
+    if is_greeting(raw):
+        return None
     who = WHOAMI_RE.search(raw)
     if who:
         return who.start(), who.end()
@@ -165,8 +239,6 @@ def identity_span(text: str) -> tuple[int, int] | None:
         start = min(brand.start(), ask.start())
         end = max(brand.end(), ask.end())
         return start, end
-    if len(raw.strip()) <= 24:
-        return brand.start(), brand.end()
     return None
 
 
@@ -242,5 +314,55 @@ def has_brand_leak(text: str) -> bool:
     return bool(BRAND_LEAK_RE.search(str(text or "")))
 
 
+def looks_like_identity_dump(text: str) -> bool:
+    """模型把 system 里的身份/能力清单抄进 reply（空耗猫粮、不办事）。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return False
+    if "在本机帮你做这些事" in raw or "在本机帮您做这些事" in raw:
+        return True
+    if "除了这两件基本的事" in raw:
+        return True
+    if "职责·能做" in raw or "职责·不做" in raw:
+        return True
+    # whoiam 式长自我介绍
+    if ("我是「新茶」" in raw or "我是新茶" in raw) and (
+        "历史验证" in raw and "市场扫描" in raw
+    ):
+        return True
+    # 「我能帮您…」+ 多条能力点
+    if re.search(r"我能帮(?:您|你)做(?:这些|到)|可以帮您(?:做|完成)这些", raw):
+        capability_hits = sum(
+            1
+            for marker in (
+                "解答",
+                "写/改策略",
+                "写改策略",
+                "启动回测",
+                "网页搜索",
+                "特征标签",
+                "报告解读",
+                "本机状态",
+                "背景知识",
+            )
+            if marker in raw
+        )
+        if capability_hits >= 3:
+            return True
+    return False
+
+
+def is_manual_question(text: str) -> bool:
+    """用法/说明书问答：应走 explain，勿因「怎么写/怎么跑」误进 work。"""
+    raw = str(text or "").strip()
+    return bool(raw and MANUAL_ASK_RE.search(raw))
+
+
 def force_work(text: str) -> bool:
-    return bool(FORCE_WORK_RE.search(str(text or "")))
+    raw = str(text or "").strip()
+    if not raw or not FORCE_WORK_RE.search(raw):
+        return False
+    # C5：说明书口吻压过弱 FORCE_WORK；强动手口令仍进 work
+    if is_manual_question(raw) and not _STRONG_WORK_RE.search(raw):
+        return False
+    return True

@@ -1,43 +1,35 @@
-"""公开 Facade 冒烟。"""
-
-from __future__ import annotations
+"""公开 API 烟雾：tools/nav 已迁入；run 尚未接 loop。"""
 
 import pytest
 
-import core.modules.agent as pkg
 from core.modules.agent import Agent
-from core.modules.agent.contracts import AgentError, ToolSpec
-
-pytestmark = pytest.mark.force_run
-
-
-def test_facade_exports() -> None:
-    assert pkg.__all__ == ["Agent"]
-    for name in (
-        "list_tools",
-        "call_tool",
-        "run",
-        "clear_session",
-        "clear_task_memory",
-        "session_history",
-        "list_preferences",
-        "remember",
-        "forget",
-        "get_settings",
-        "update_settings",
-    ):
-        assert callable(getattr(Agent, name)), name
+from core.modules.agent.contracts import AgentError
+from core.modules.agent.core.code.nav.router import regex_route
+from core.modules.agent.core.code.tools.policy import resolve_tools
 
 
-def test_tool_specs_are_unique_and_typed() -> None:
+def test_list_tools_nonempty():
     tools = Agent.list_tools()
-    assert tools
-    assert all(isinstance(item, ToolSpec) for item in tools)
-    names = [item.name for item in tools]
-    assert len(names) == len(set(names))
-    assert all(isinstance(item.implemented, bool) for item in tools)
+    assert len(tools) >= 1
+    assert any(t.name == "web_search" for t in tools)
 
 
-def test_unknown_tool_raises() -> None:
-    with pytest.raises(AgentError):
-        Agent.call_tool("__no_such_tool__", {})
+def test_run_not_wired():
+    with pytest.raises(AgentError, match="agent_legacy"):
+        Agent.run("hello")
+
+
+def test_nav_root_regex_smoke():
+    r = regex_route("NTQ是什么")
+    assert r.kind == "identity"
+
+
+def test_tool_policy_include_exclude():
+    catalog = ["web_search", "read_url", "write_file"]
+    assert resolve_tools({"include": ["web_search"]}, catalog=catalog) == frozenset(
+        {"web_search"}
+    )
+    assert resolve_tools(
+        {"all": True, "exclude": ["write_file"]}, catalog=catalog
+    ) == frozenset({"web_search", "read_url"})
+    assert resolve_tools({}, catalog=catalog) == frozenset()

@@ -121,7 +121,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "path": _string(
                     "相对 userspace 的文件路径，例如 strategies/macd_cross/settings.py"
                 ),
-                "max_chars": _integer("最多返回字符数，默认约 4 万"),
+                "max_chars": _integer("最多返回字符数，默认约 1.2 万"),
                 "start_line": _integer("从第几行开始读，默认 1"),
             },
             ["path"],
@@ -767,18 +767,24 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="read_execution_report",
         description=(
-            "读取枚举、价格或资金层的执行报告摘要。layer 为 enum、price 或 portfolio。"
-            "version_id 可省略，省略时读该层最新的主版本。"
-            "价格摘要含分位点/收益桶/配置快照；总结时 present 可套 backtest_price / backtest_enum / backtest_portfolio。"
-            "不要编造摘要里没有的数字。"
+            "读取枚举、价格或资金层的执行报告摘要。"
+            "单层传 layer=enum|price|portfolio；"
+            "默认收尾请一次传 layers=[\"enum\",\"price\"]（少一轮），不要拆成两次调用。"
+            "资金层另读 layer=portfolio（须用户已确认资金模拟）。"
+            "version_id 可省略。不要编造摘要里没有的数字。"
         ),
         parameters=_object(
             {
                 "key": _string("策略 meta.key 或相对路径，例如 rsi_v1"),
-                "layer": _string("enum、price 或 portfolio"),
+                "layer": _string("单层：enum、price 或 portfolio（与 layers 二选一）"),
+                "layers": {
+                    "type": "array",
+                    "description": "多层一次读，如 [\"enum\",\"price\"]；与 layer 二选一",
+                    "items": {"type": "string"},
+                },
                 "version_id": _string("版本号，例如 3。省略则读最新主版本"),
             },
-            ["key", "layer"],
+            ["key"],
         ),
         implemented=True,
     ),

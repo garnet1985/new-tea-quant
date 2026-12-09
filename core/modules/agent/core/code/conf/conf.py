@@ -8,6 +8,7 @@ from typing import Any, Dict, FrozenSet
 from core.modules.agent.constants import (  # noqa: F401
     DEFAULT_SESSION_ID,
     DEV_OWN_DEFAULT_PROVIDER_ID,
+    LAB_ENV,
     NAVIGATOR_MODE_ENV,
     OWN_KEYS_ENV,
     PRODUCT_PROVIDER_ID,
@@ -19,11 +20,13 @@ from core.modules.agent.constants import (  # noqa: F401
 PIPELINE_MAX_STEPS = 64
 EXPLAIN_MAX_STEPS = 8  # wiki → 模块文档 → core 只读，允许多 1～2 步
 # 同一 tool+arguments 连续超过该次数 → 停（含即将执行的这一次决策，不再调用工具）
-WORKER_REPEAT_TOOL_LIMIT = 3
-# 同一工具名（参数可变）连续超过该次数 → 停，挡住 list_dir 换路径空转
-WORKER_REPEAT_TOOL_NAME_LIMIT = 6
+WORKER_REPEAT_TOOL_LIMIT = 2
+# 同一工具名（参数可变）连续超过该次数 → 停，挡住 list_dir/read_file 换路径空转
+WORKER_REPEAT_TOOL_NAME_LIMIT = 3
+# read_file / list_dir / search_files 连续探路（即使参数不同）上限；超了直接停，免空耗猫粮
+WORKER_PROBE_STREAK_LIMIT = 3
 # empty_reply / no_permission / heal / 软换路 / already_done 等无进展步合计上限（宽总量下的严审查）
-WORKER_NO_PROGRESS_LIMIT = 4
+WORKER_NO_PROGRESS_LIMIT = 3
 # 注入给模型的「本轮已试」板最多保留条数
 WORKER_TRIED_BOARD_MAX_ITEMS = 12
 
@@ -46,14 +49,21 @@ CLASSIFIER_HEAVY_PROVIDER_IDS: FrozenSet[str] = frozenset({"deepseek", "ntq"})
 TOOL_AWAIT_SECONDS = 45 * 60
 TOOL_POLL_INTERVAL_SECONDS = 8
 
+# --- Agent 一轮异步 + 心跳（UI 轮询，避免长同步 POST 被代理掐断）---
+TURN_HEARTBEAT_SEC = 8
+TURN_JOB_TTL_SEC = 30 * 60
+TURN_MAX_IN_FLIGHT = 4
+
 # --- 会话 / context 打包 ---
 SESSION_RECENT_TURNS = 6  # session_history 默认条数；打包另见 VERBATIM / DIGEST
 SESSION_VERBATIM_TURNS = 3
 SESSION_DIGEST_TURNS = 12
 SESSION_DIGEST_USER_CHARS = 80
 SESSION_DIGEST_REPLY_CHARS = 120
-WORKING_KEEP_TOOL_PAIRS = 3
-TOOL_RESULT_MSG_MAX_CHARS = 8000
+WORKING_KEEP_TOOL_PAIRS = 2  # C2：多步只留最近两对全文，更早变摘要
+TOOL_RESULT_MSG_MAX_CHARS = 3500  # C2：单条工具观察硬顶（先瘦 JSON 再截）
+TOOL_RESULT_FAT_FIELD_MAX_CHARS = 1200  # 单字段 content/text 等
+TOOL_RESULT_LIST_MAX_ITEMS = 8  # opportunities/entries 等列表最多留几条
 COMPACT_MSG_THRESHOLD = 28
 COMPACT_CHAR_THRESHOLD = 60_000
 COMPACT_SUMMARY_MAX_CHARS = 4_000
@@ -121,15 +131,15 @@ WEB_SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
 WEB_SEARCH_TIMEOUT_SECONDS = 30.0
 WEB_SEARCH_COUNT_DEFAULT = 5
 WEB_SEARCH_COUNT_MAX = 10
-READ_FILE_MAX_CHARS = 40_000
-READ_URL_MAX_CHARS = 24_000
+READ_FILE_MAX_CHARS = 12_000  # C2：读文件默认上限（仍可用参数下调）
+READ_URL_MAX_CHARS = 12_000
 SEARCH_FILES_MAX_HITS = 40
 SEARCH_FILES_MAX_LINE_CHARS = 200
 TRADING_CALENDAR_RANGE_MAX_DAYS = 400
 PYTHON_SNIPPET_MAX_CHARS = 4_000
 PYTHON_SNIPPET_TIMEOUT_SECONDS = 2.0
-PYTHON_SNIPPET_RESULT_MAX_CHARS = 8_000
-PYTHON_SNIPPET_STDOUT_MAX_CHARS = 4_000
+PYTHON_SNIPPET_RESULT_MAX_CHARS = 4_000
+PYTHON_SNIPPET_STDOUT_MAX_CHARS = 2_000
 
 # --- 写盘 / 说明书摘录 ---
 WRITE_PATH_LIMIT = 240
@@ -192,8 +202,10 @@ PRESENTATION_SCENARIOS: Dict[str, str] = {
     "backtest_scan": "templates/backtest_scan.md",
     "backtest_attribution": "templates/backtest_attribution.md",
 }
-PRESENT_MAX_TOKENS = 4096
+PRESENT_MAX_TOKENS = 2048  # C3：呈现输出顶（解读够用，避免长文再扩）
 PRESENT_TIMEOUT_SECONDS = 60.0
+PRESENT_CONCLUSION_MAX_CHARS = 5000  # 入模工作结论硬顶
+PRESENT_TEMPLATE_MAX_CHARS = 4500  # 入模模版硬顶（优先保留「输出骨架」）
 
 # --- Userspace 本机覆盖（userspace/system/agent/）---
 USERSPACE_PROMPT_SNIPPET_MAX_CHARS = 2000

@@ -67,7 +67,7 @@ export function persistDockChat(providerId, messages) {
       error: Boolean(item.error),
       mode: item.mode || undefined,
       catfoodSpent: item.catfoodSpent == null ? undefined : item.catfoodSpent,
-      showDisclaimer: item.showDisclaimer === false ? false : undefined,
+      showDisclaimer: item.showDisclaimer ? true : false,
       suggestions: Array.isArray(item.suggestions) && item.suggestions.length
         ? item.suggestions.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 2)
         : undefined,
@@ -114,12 +114,12 @@ export function hydrateMessages(rows, { idRef }) {
     let suggestions = Array.isArray(row.suggestions)
       ? row.suggestions.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 2)
       : [];
-    let showDisclaimer = row.showDisclaimer !== false;
+    let showDisclaimer = row.showDisclaimer === true;
     if (role === 'assistant' && !row.error) {
       const split = splitAssistantReply(content);
       content = split.body || content;
       if (!suggestions.length) suggestions = split.suggestions;
-      if (row.showDisclaimer == null) showDisclaimer = split.showDisclaimer !== false;
+      if (row.showDisclaimer == null) showDisclaimer = Boolean(split.showDisclaimer);
     }
     list.push({
       id,

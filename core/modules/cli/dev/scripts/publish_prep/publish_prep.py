@@ -334,7 +334,7 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
         )
     print(
         f"{CmdLayout.icon.i('warning')} 请人工 review Agent wiki 是否仍最新："
-        "core/modules/agent/core/content/ntq_wiki/ "
+        "core/modules/agent_legacy/core/content/ntq_wiki/ "
         "（explain 答 App 问题以 wiki 为准；与模块 API.md 冲突时先改 wiki）。",
         flush=True,
     )

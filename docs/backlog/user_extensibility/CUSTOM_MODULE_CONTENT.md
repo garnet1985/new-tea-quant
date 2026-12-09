@@ -1,7 +1,7 @@
 # Custom 模块内容布局与发现契约
 
 **状态：** 已拍板方向；发现聚合与写路径按本文落地。  
-**相关：** [DESIGN.md](./DESIGN.md) · [TODO.md](./TODO.md) · [EXTENSION_POINTS.md](./EXTENSION_POINTS.md) · Agent work 二次分流 [WORK_LANES.md](../agent_0_6_2/WORK_LANES.md)
+**相关：** [DESIGN.md](./DESIGN.md) · [TODO.md](./TODO.md) · [EXTENSION_POINTS.md](./EXTENSION_POINTS.md) · Agent lanes [OPEN.md](../agent_0_6_2/OPEN.md)
 
 > 把「用户扩展」从扁平 `userspace/extensions/` 收进 **custom 模块包内**。  
 > **strategy / tag** 仍是运算资产，不是模块。  
@@ -139,7 +139,7 @@ typed 投影 `typed.post_process.<key>` 仍表示**编排开关**，不是「内
 | `data_ops` | renew / 预览等运行操作（非包布局） |
 | `config_ops` | 全局配置轨（data.json / markets）；**不**塞进模块包 |
 
-详见 [WORK_LANES.md](../agent_0_6_2/WORK_LANES.md)。
+Lane 速查见 [agent_0_6_2/OPEN.md](../agent_0_6_2/OPEN.md)；实现 `work_lanes.py`。
 
 ---
 

@@ -227,7 +227,7 @@ userspace/
 - **`package: custom`** / `group: official`；路径 **`userspace/modules/ntq_external`**（`import userspace.modules.ntq_external`）；经 `devcli pu` 打进安装 zip。
 - 默认 `enabled=true`；关闭后会员 AI / 反馈 / 官网包拉取 / trace 登记等走软降级。
 - UI 门禁（非 hooks）：关闭后隐藏顶栏 MemberStrip、设置「会员」导航；`infra.membership` 本地凭证文件仍保留。
-- `modules.agent` / `bff` **不**硬依赖本模块（禁 core→custom）。
+- `modules.agent_legacy` / `bff` **不**硬依赖本模块（禁 core→custom）。
 
 ### 位置 × package（双重校验）
 

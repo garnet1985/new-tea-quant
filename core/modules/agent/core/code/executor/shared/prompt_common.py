@@ -11,10 +11,11 @@ from core.modules.agent.core.code.executor.shared.prompt_loader import (
 from core.modules.agent.core.code.policy_bind import active_policy_sections
 
 
-def product_identity_text() -> str:
-    """红线 + 职责边界（注入 explain/worker system；不含越界固定回复全文）。
+def product_identity_text(*, include_can_do: bool = True) -> str:
+    """红线 + 职责边界（注入 explain/worker/chat system；不含越界固定回复全文）。
 
     产品态（会员）优先用 ntq_external 下发的 sections；框架态读本地 md。
+    ``include_can_do=False`` 给 worker/chat：少塞能力清单，避免模型照抄成用户回复。
     """
     remote = active_policy_sections()
     if remote:
@@ -33,11 +34,12 @@ def product_identity_text() -> str:
         ext = load_section("global/responsibility.md", "userspace_extensions")
     except KeyError:
         ext = ""
-    body = (
-        f"{redlines}\n\n"
-        f"## 职责·能做\n{can_do}\n\n"
-        f"## 职责·不做\n{cannot_do}"
-    )
+    parts = [redlines]
+    if include_can_do and can_do.strip():
+        parts.append(f"## 职责·能做\n{can_do}")
+    if cannot_do.strip():
+        parts.append(f"## 职责·不做\n{cannot_do}")
+    body = "\n\n".join(p for p in parts if p and str(p).strip())
     if ext.strip():
         body += f"\n\n## 用户扩展免责\n{ext.strip()}"
     disc = ""
@@ -45,6 +47,11 @@ def product_identity_text() -> str:
         disc = str(remote["disclaimers"].get("specific") or "").strip()
     if disc:
         body += f"\n\n## 特定免责（产品准则）\n{disc}"
+    body += (
+        "\n\n## 对用户说话时\n"
+        "以上是约束，**禁止**把「职责·能做 / 红线全文 / 身份说明书」照抄或改写成给用户的 reply；"
+        "卡住时只说本轮具体障碍和下一步，不要背能力清单。"
+    )
     return body.rstrip()
 
 

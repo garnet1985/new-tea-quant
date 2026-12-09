@@ -1,4 +1,4 @@
-"""Agent implementer — 懒加载 ``modules.agent``。"""
+"""Agent implementer — 懒加载 ``modules.agent_legacy``。"""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ class AgentImplementer:
 
     def lazy_load(self) -> "AgentImplementer":
         if self._Agent is None:
-            from core.modules.agent import Agent
-            from core.modules.agent.contracts import AgentError
+            from core.modules.agent_legacy import Agent
+            from core.modules.agent_legacy.contracts import AgentError
 
             self._Agent = Agent
             self._AgentError = AgentError
@@ -59,6 +59,7 @@ class AgentImplementer:
         session_id: Optional[str] = None,
         provider_id: Optional[str] = None,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[str], int]:
+        """同步跑完一轮（CLI / 测试）。UI 请用 ``start_run`` + ``run_progress``。"""
         assert self._Agent is not None
         assert self._AgentError is not None
         text = str(content or "").strip()
@@ -72,6 +73,55 @@ class AgentImplementer:
             return None, str(exc), _status_for_agent_error(exc)
         except Exception as exc:
             return None, str(exc) or "Agent 执行失败", 502
+        return self._run_payload(outcome, sid), None, 200
+
+    def start_run(
+        self,
+        content: str,
+        session_id: Optional[str] = None,
+        provider_id: Optional[str] = None,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], int]:
+        """异步开一轮；立刻返回 turnId，前端短轮询 progress。"""
+        assert self._Agent is not None
+        assert self._AgentError is not None
+        text = str(content or "").strip()
+        if not text:
+            return None, "消息不能为空", 400
+        sid = str(session_id or "").strip() or None
+        pid = str(provider_id or "").strip() or None
+        try:
+            payload = self._Agent.start_run(text, session_id=sid, provider_id=pid)
+        except self._AgentError as exc:
+            return None, str(exc), _status_for_agent_error(exc)
+        except ValueError as exc:
+            return None, str(exc), 400
+        except RuntimeError as exc:
+            return None, str(exc), 409
+        except Exception as exc:
+            return None, str(exc) or "Agent 启动失败", 502
+        return payload if isinstance(payload, dict) else {}, None, 200
+
+    def run_progress(
+        self, turn_id: str
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], int]:
+        assert self._Agent is not None
+        assert self._AgentError is not None
+        tid = str(turn_id or "").strip()
+        if not tid:
+            return None, "缺少 turnId", 400
+        try:
+            payload = self._Agent.get_run_progress(tid)
+        except self._AgentError as exc:
+            return None, str(exc), _status_for_agent_error(exc)
+        except Exception as exc:
+            return None, str(exc) or "读取进度失败", 502
+        if not payload:
+            return None, "回合不存在或已过期", 404
+        return payload, None, 200
+
+    @staticmethod
+    def _run_payload(outcome: Any, session_id: Optional[str]) -> Dict[str, Any]:
+        sid = str(session_id or "").strip() or "default"
         if isinstance(outcome, dict):
             reply = str(outcome.get("reply") or "")
             mode = str(outcome.get("mode") or ("work" if outcome.get("handoff") else "ask"))
@@ -91,11 +141,11 @@ class AgentImplementer:
             balance_out = None
         return {
             "reply": reply,
-            "sessionId": sid or "default",
+            "sessionId": sid,
             "mode": mode,
             "catfoodSpent": spent,
             "balance": balance_out,
-        }, None, 200
+        }
 
     def clear_session(
         self,

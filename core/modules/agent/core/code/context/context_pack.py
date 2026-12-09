@@ -21,6 +21,8 @@ from core.modules.agent.core.code.conf.conf import (
     SESSION_DIGEST_TURNS,
     SESSION_DIGEST_USER_CHARS,
     SESSION_VERBATIM_TURNS,
+    TOOL_RESULT_FAT_FIELD_MAX_CHARS,
+    TOOL_RESULT_LIST_MAX_ITEMS,
     TOOL_RESULT_MSG_MAX_CHARS,
     WORKING_KEEP_TOOL_PAIRS,
 )
@@ -141,9 +143,87 @@ def build_session_memory(
     return out
 
 
+_FAT_STRING_KEYS = frozenset(
+    {
+        "content",
+        "text",
+        "body",
+        "reply",
+        "source",
+        "strategy_py",
+        "settings_py",
+        "stdout",
+        "stderr",
+        "result",
+    }
+)
+_FAT_LIST_KEYS = frozenset(
+    {
+        "opportunities",
+        "entries",
+        "rows",
+        "strategies",
+        "sections",
+        "hits",
+        "results",
+        "citations",
+        "sensitivity_rank",
+    }
+)
+
+
+def _clip_fat_string(value: str, *, limit: int) -> str:
+    text = str(value or "")
+    cap = max(200, int(limit))
+    if len(text) <= cap:
+        return text
+    return text[:cap].rstrip() + f"\n…(已截断，原长 {len(text)} 字)"
+
+
+def slim_tool_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """进模型前去掉工具 JSON 里的胖字段/长列表（保留 ok/error/关键摘要）。"""
+    field_cap = max(200, int(TOOL_RESULT_FAT_FIELD_MAX_CHARS))
+    list_cap = max(1, int(TOOL_RESULT_LIST_MAX_ITEMS))
+    out: Dict[str, Any] = {}
+    for key, value in payload.items():
+        name = str(key)
+        if name in _FAT_STRING_KEYS and isinstance(value, str):
+            out[name] = _clip_fat_string(value, limit=field_cap)
+            continue
+        if name in _FAT_LIST_KEYS and isinstance(value, list):
+            kept = value[:list_cap]
+            out[name] = kept
+            if len(value) > list_cap:
+                out[f"{name}_truncated"] = True
+                out[f"{name}_total"] = len(value)
+            continue
+        if isinstance(value, dict) and name in {"summary", "result", "data"}:
+            # 一层嵌套也瘦字符串
+            nested: Dict[str, Any] = {}
+            for nk, nv in value.items():
+                if str(nk) in _FAT_STRING_KEYS and isinstance(nv, str):
+                    nested[str(nk)] = _clip_fat_string(nv, limit=field_cap)
+                else:
+                    nested[str(nk)] = nv
+            out[name] = nested
+            continue
+        out[name] = value
+    return out
+
+
 def clip_tool_result_content(content: str) -> str:
+    """工具观察入模：先瘦 JSON，再按硬顶截断。"""
     text = str(content or "")
     limit = max(500, int(TOOL_RESULT_MSG_MAX_CHARS))
+    if text.startswith(_TOOL_RESULT_PREFIX):
+        raw = text[len(_TOOL_RESULT_PREFIX) :].lstrip()
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            slim = slim_tool_payload(payload)
+            text = _TOOL_RESULT_PREFIX + "\n" + json.dumps(slim, ensure_ascii=False)
     if len(text) <= limit:
         return text
     return text[:limit].rstrip() + "\n…(工具结果已截断)"
@@ -271,8 +351,10 @@ def maybe_llm_compact(
             ],
             provider_id=provider_id,
             max_tokens=COMPACT_MAX_TOKENS,
-            ntq_phase="navigate" if provider_id == PRODUCT_PROVIDER_ID else "",
+            # 官网协议仍走 navigate；本地电表标 compact，便于和分流区分
+            ntq_phase="navigate" if provider_id == PRODUCT_PROVIDER_ID else "local",
             ntq_intent=None,
+            trace_intent="compact",
             billing=billing,
         )
     except Exception:

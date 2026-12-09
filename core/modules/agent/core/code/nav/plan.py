@@ -1,6 +1,6 @@
 """问题解析：一轮一个语气，按用户顺序给出粗 action。
 
-不拆 work 的做法。未知 action 收成 out_of_scope。
+不拆 work 的做法。未知 action 收成 unknown。
 gap 不由模型给出，由本地缺口表覆盖。
 """
 
@@ -19,8 +19,9 @@ PLAN_ACTIONS = frozenset(
         "explain",
         "work",
         "feedback",
+        "chat",
         "confirm",
-        "out_of_scope",
+        "unknown",
     }
 )
 PLAN_TONES = frozenset(
@@ -88,8 +89,13 @@ def _normalize_items(raw: object) -> List[PlanItem]:
         if not isinstance(item, dict):
             continue
         action = str(item.get("action") or "").strip()
+        if action in {"general_chat", "general-chat", "chitchat"}:
+            action = "chat"
+        # 旧名 / 模型偶发：out_of_scope → unknown（听不懂，不是闲聊）
+        if action == "out_of_scope":
+            action = "unknown"
         if action not in PLAN_ACTIONS:
-            action = "out_of_scope"
+            action = "unknown"
         text = str(item.get("text") or "").strip()
         if len(text) > PLAN_TEXT_MAX:
             text = text[:PLAN_TEXT_MAX]

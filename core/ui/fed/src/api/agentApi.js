@@ -1,10 +1,16 @@
 import request, { API_VERSION_PREFIX, HTTP_TIMEOUT_MS } from 'service/request';
 
 const API_AGENT_RUN = `${API_VERSION_PREFIX}/agent/run`;
+const API_AGENT_RUN_START = `${API_VERSION_PREFIX}/agent/run/start`;
+const API_AGENT_RUN_PROGRESS = `${API_VERSION_PREFIX}/agent/run/progress`;
 const API_AGENT_QUOTA = `${API_VERSION_PREFIX}/agent/quota`;
 const API_AGENT_SESSION_CLEAR = `${API_VERSION_PREFIX}/agent/session/clear`;
 const API_AGENT_SESSION_HISTORY = `${API_VERSION_PREFIX}/agent/session/history`;
 const API_AGENT_SETTINGS = `${API_VERSION_PREFIX}/agent/settings`;
+
+/** UI 轮询间隔：靠 turn 心跳保活，勿再挂超长同步 POST。 */
+const AGENT_PROGRESS_POLL_MS = 1000;
+const AGENT_PROGRESS_MAX_WAIT_MS = HTTP_TIMEOUT_MS.AGENT;
 
 /**
  * @returns {Promise<{
@@ -37,7 +43,64 @@ export async function fetchAgentQuota() {
   };
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+function mapAgentResult(m) {
+  const spent = m?.catfoodSpent == null ? m?.catfood_spent : m.catfoodSpent;
+  const balance = m?.balance;
+  const mode = String(m?.mode || '').trim().toLowerCase();
+  return {
+    reply: String(m?.reply || ''),
+    sessionId: String(m?.sessionId || 'default'),
+    mode: mode === 'work' || mode === 'ask' ? mode : (m?.handoff ? 'work' : 'ask'),
+    catfoodSpent: spent == null || spent === '' || Number.isNaN(Number(spent))
+      ? null
+      : Number(Number(spent).toFixed(2)),
+    balance: balance == null || balance === '' || Number.isNaN(Number(balance))
+      ? null
+      : Number(Number(balance).toFixed(2)),
+  };
+}
+
 /**
+ * 启动一轮异步执行（立刻返回 turnId）。
+ * @param {{ content: string, sessionId?: string, providerId?: string }} body
+ */
+export async function startAgentRun(body) {
+  const json = await request.postJson(API_AGENT_RUN_START, {
+    timeoutMs: HTTP_TIMEOUT_MS.DEFAULT,
+    body: {
+      content: String(body?.content || ''),
+      sessionId: String(body?.sessionId || '').trim() || undefined,
+      providerId: String(body?.providerId || '').trim() || undefined,
+    },
+  });
+  const m = json?.message || {};
+  return {
+    turnId: String(m.turnId || m.turn_id || '').trim(),
+    sessionId: String(m.sessionId || 'default'),
+    status: String(m.status || 'running'),
+    phase: String(m.phase || ''),
+  };
+}
+
+/**
+ * @param {string} turnId
+ */
+export async function fetchAgentRunProgress(turnId) {
+  const tid = encodeURIComponent(String(turnId || '').trim());
+  const json = await request.getJson(`${API_AGENT_RUN_PROGRESS}?turnId=${tid}`, {
+    timeoutMs: HTTP_TIMEOUT_MS.POLL,
+  });
+  return json?.message || null;
+}
+
+/**
+ * UI 主路径：start + 短轮询 progress（靠服务端心跳刷新 updatedAt）。
  * @param {{ content: string, sessionId?: string, providerId?: string }} body
  * @returns {Promise<{
  *   reply: string,
@@ -48,6 +111,30 @@ export async function fetchAgentQuota() {
  * }>}
  */
 export async function runAgent(body) {
+  const started = await startAgentRun(body);
+  const turnId = String(started.turnId || '').trim();
+  if (!turnId) {
+    throw new Error('助理未返回 turnId');
+  }
+  const deadline = Date.now() + AGENT_PROGRESS_MAX_WAIT_MS;
+  while (Date.now() < deadline) {
+    const progress = await fetchAgentRunProgress(turnId);
+    const status = String(progress?.status || '').toLowerCase();
+    if (status === 'completed') {
+      return mapAgentResult(progress);
+    }
+    if (status === 'failed') {
+      throw new Error(String(progress?.error || '助理执行失败'));
+    }
+    await sleep(AGENT_PROGRESS_POLL_MS);
+  }
+  throw new Error('助理回合等待超时');
+}
+
+/**
+ * 同步跑完一轮（调试/兼容）。产品 UI 请用 ``runAgent``（异步+心跳）。
+ */
+export async function runAgentSync(body) {
   const json = await request.postJson(API_AGENT_RUN, {
     timeoutMs: HTTP_TIMEOUT_MS.AGENT,
     body: {
@@ -56,21 +143,7 @@ export async function runAgent(body) {
       providerId: String(body?.providerId || '').trim() || undefined,
     },
   });
-  const m = json?.message || {};
-  const spent = m.catfoodSpent == null ? m.catfood_spent : m.catfoodSpent;
-  const balance = m.balance;
-  const mode = String(m.mode || '').trim().toLowerCase();
-  return {
-    reply: String(m.reply || ''),
-    sessionId: String(m.sessionId || 'default'),
-    mode: mode === 'work' || mode === 'ask' ? mode : (m.handoff ? 'work' : 'ask'),
-    catfoodSpent: spent == null || spent === '' || Number.isNaN(Number(spent))
-      ? null
-      : Number(Number(spent).toFixed(2)),
-    balance: balance == null || balance === '' || Number.isNaN(Number(balance))
-      ? null
-      : Number(Number(balance).toFixed(2)),
-  };
+  return mapAgentResult(json?.message || {});
 }
 
 /**

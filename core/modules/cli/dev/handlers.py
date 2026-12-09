@@ -374,20 +374,20 @@ class DevHandlers:
         """
         import uuid
 
-        from core.modules.agent.contracts import AgentError
-        from core.modules.agent.core.code.conf.conf import (
+        from core.modules.agent_legacy.contracts import AgentError
+        from core.modules.agent_legacy.core.code.conf.conf import (
             PIPELINE_MAX_STEPS,
             PRODUCT_PROVIDER_ID,
         )
-        from core.modules.agent.core.code.executor.dispatch import run_queue
-        from core.modules.agent.core.code.executor.shared.turn_context import (
+        from core.modules.agent_legacy.core.code.executor.dispatch import run_queue
+        from core.modules.agent_legacy.core.code.executor.shared.turn_context import (
             reset_turn_id,
             set_turn_id,
         )
-        from core.modules.agent.core.code.memory.session_store import clear_session
-        from core.modules.agent.core.code.nav.router import route
-        from core.modules.agent.core.code.provider.provider import resolve_provider
-        from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
+        from core.modules.agent_legacy.core.code.memory.session_store import clear_session
+        from core.modules.agent_legacy.core.code.nav.router import route
+        from core.modules.agent_legacy.core.code.provider.provider import resolve_provider
+        from core.modules.agent_legacy.core.code.tools.tool_catalog import ToolCatalog
 
         text = str(getattr(args, "message", None) or "").strip()
         if not text:
@@ -525,7 +525,7 @@ class DevHandlers:
 
     @staticmethod
     def _agent_try_billing_hint(pid: str, use_regex: bool, loopback: bool) -> str:
-        from core.modules.agent.core.code.conf.conf import PRODUCT_PROVIDER_ID
+        from core.modules.agent_legacy.core.code.conf.conf import PRODUCT_PROVIDER_ID
 
         if use_regex:
             return "billing: local regex（不打远端 · 不扣猫粮）"
@@ -542,7 +542,7 @@ class DevHandlers:
         billing: dict,
         abort: bool,
     ) -> None:
-        from core.modules.agent.core.code.executor.shared.complete import (
+        from core.modules.agent_legacy.core.code.executor.shared.complete import (
             apply_turn_settlement,
         )
 
@@ -690,14 +690,14 @@ class DevHandlers:
 
     @staticmethod
     def _print_redline_diag(text: str, session_id: str) -> None:
-        from core.modules.agent.core.code.executor.redline.motives import (
+        from core.modules.agent_legacy.core.code.executor.redline.motives import (
             REDLINE_TYPE_LABELS,
             detect_redline_type,
         )
-        from core.modules.agent.core.code.executor.redline.refuse_guide import (
+        from core.modules.agent_legacy.core.code.executor.redline.refuse_guide import (
             should_hard_refuse,
         )
-        from core.modules.agent.core.code.memory.dialogue_memory import (
+        from core.modules.agent_legacy.core.code.memory.dialogue_memory import (
             KEY_REDLINE_TYPES,
             get_dialogue_memory,
         )

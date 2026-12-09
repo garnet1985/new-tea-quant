@@ -1,6 +1,6 @@
 """对话态记忆（M0）：会话内旗标与短草稿，投影给 Navigator / context。
 
-Global / Task / Recent 见 STATE_AND_CONTEXT；本期只落对话态。
+Global / Task / Recent 见 PROVIDER_AND_NAVIGATOR Context；本期只落对话态。
 """
 
 from __future__ import annotations

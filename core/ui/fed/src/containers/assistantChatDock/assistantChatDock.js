@@ -547,7 +547,9 @@ function AssistantChatDock() {
       });
       const spent = selectedId === 'ntq' ? result.catfoodSpent : null;
       const rawReply = result.reply || t('ui.assistant.empty_reply', '（空回复）');
-      const { body, suggestions } = splitAssistantReply(rawReply);
+      const { body, suggestions, showDisclaimer } = splitAssistantReply(rawReply);
+      // 气泡黄条：仅后端在回测/扫描结果写入硬免责时为 true（页脚另有总免责）
+      const mode = result.mode || (selectedId === 'ntq' ? 'ask' : undefined);
       setMessages((prev) => prev.map((item) => (
         item.id === pendingId
           ? {
@@ -555,8 +557,8 @@ function AssistantChatDock() {
             pending: false,
             content: body || rawReply,
             suggestions: suggestions.length ? suggestions : undefined,
-            showDisclaimer: true,
-            mode: result.mode || (selectedId === 'ntq' ? 'ask' : undefined),
+            showDisclaimer: Boolean(showDisclaimer),
+            mode,
             catfoodSpent: spent,
             billingReady: false,
           }
@@ -801,7 +803,7 @@ function AssistantChatDock() {
                     body={item.content}
                     spent={item.catfoodSpent}
                     suggestions={item.suggestions}
-                    showDisclaimer={item.showDisclaimer !== false}
+                    showDisclaimer={Boolean(item.showDisclaimer)}
                     animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
                     sending={sending}
                     onProgress={scrollToBottom}

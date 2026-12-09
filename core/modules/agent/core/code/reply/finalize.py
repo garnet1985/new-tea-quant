@@ -15,6 +15,67 @@ from core.modules.agent.core.code.reply.present import (
 
 PRODUCT_DISCLAIMER = "新茶提供的仅仅是参考建议，无法为您的结果负责哦。"
 _NEXT_ITEM_RE = re.compile(r"^(?:[-•*]|\d+[.)、])\s*(.+)$")
+# 气泡内免责仅限回测 / 扫描结果（present scenario 或对应报告工具）
+_REPORT_TOOL_NAMES = frozenset(
+    {
+        "read_scan_report",
+        "read_execution_report",
+        "read_attribution_report",
+        "read_sim_series",
+        "read_strategy_entity_report",
+    }
+)
+_SOFT_DISC_RE = re.compile(
+    r"(?:\n+\s*)?以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?\s*$"
+)
+
+
+def scenario_wants_disclaimer(
+    scenario: Optional[str],
+    tools_seen: Sequence[Any] = (),
+) -> bool:
+    """回测 / 扫描结果才带气泡免责。"""
+    key = str(scenario or "").strip()
+    if key.startswith("backtest_"):
+        return True
+    for row in tools_seen or ():
+        if not isinstance(row, dict):
+            continue
+        if not row.get("ok"):
+            continue
+        if str(row.get("tool") or "").strip() in _REPORT_TOOL_NAMES:
+            return True
+    return False
+
+
+def strip_product_disclaimer(text: str) -> str:
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    if PRODUCT_DISCLAIMER in raw:
+        raw = raw.replace(PRODUCT_DISCLAIMER, "\n")
+    raw = _SOFT_DISC_RE.sub("", raw)
+    return re.sub(r"\n{3,}", "\n\n", raw).strip()
+
+
+def ensure_product_disclaimer(text: str) -> str:
+    raw = strip_product_disclaimer(text)
+    if not raw:
+        return ""
+    return f"{raw}\n\n{PRODUCT_DISCLAIMER}".strip()
+
+
+_STALL_REPLY_MARKERS = (
+    "反复空转",
+    "已先停住以免空耗",
+    "连续多次只读文件",
+    "连续多次调用了",
+)
+
+
+def _is_stall_conclusion(text: str) -> bool:
+    body = str(text or "")
+    return any(mark in body for mark in _STALL_REPLY_MARKERS)
 
 
 def present_outcome(
@@ -24,7 +85,7 @@ def present_outcome(
     provider_id: str,
     billing: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """单段结论：命中 scenario 则套模版，否则透传。"""
+    """单段结论：命中 scenario 则套模版；仅回测/扫描结果保留免责。"""
     if isinstance(outcome, str):
         conclusion = outcome.strip()
         tools_seen: Sequence[Any] = ()
@@ -34,13 +95,19 @@ def present_outcome(
         tools_seen = raw_tools if isinstance(raw_tools, list) else ()
     if not conclusion:
         return ""
+    # 空转停住原文勿套回测模版（否则会编成「报告未完成」假卡片再烧猫粮）
+    if _is_stall_conclusion(conclusion):
+        return strip_product_disclaimer(conclusion)
     scenario = resolve_present_scenario(user_text, tools_seen)
-    return run_present(
+    rendered = run_present(
         conclusion=conclusion,
         scenario=scenario,
         provider_id=provider_id,
         billing=billing,
     )
+    if scenario_wants_disclaimer(scenario, tools_seen):
+        return ensure_product_disclaimer(rendered)
+    return strip_product_disclaimer(rendered)
 
 
 def merge_queue_replies(parts: Sequence[Tuple[str, str]]) -> str:

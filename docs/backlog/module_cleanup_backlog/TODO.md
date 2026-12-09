@@ -108,7 +108,7 @@
 - `compare_run_summaries` 绑死归因 summary → 上 contracts 或迁回 strategy。  
 - XGB SHAP 摘要重复。
 
-### modules.agent
+### modules.agent_legacy
 
 - `_strategy_key` / `_tag_key` 近重复；`tool_runner` 巨型 import map；`read_reports` 过大。  
 - 单测深导入 strategy.core；`conf/__init__` 再导出可缩。  

@@ -35,6 +35,12 @@
 - Agent：实时报价首版（`get_spot_quote` 等）；报告 present 模板与用途色
 - Agent：present 双轴 D1/D2——作业+报告工具可套模版；补扫描/止盈止损对照模版；实体贡献并进价格呈现
 - Agent：present D3/D4——`PRESENT_METRICS` 与报告摘要字段对齐；present 金标（scenario 命中 + 版式静态检查）
+- Agent：猫粮 C0——`llm_trace` 逐步记录 phase/intent/上下文字符/token/猫粮预览
+- Agent：猫粮 C1——worker system 按 kind 挂 pack；strategy run 白名单去掉搜网/探查
+- Agent：猫粮 C2——工具观察硬顶 3.5k + JSON 瘦身；读文件/URL 默认 1.2 万；保留最近 2 对工具
+- Agent：猫粮 C3——present 结论已排版则跳过 LLM；入模裁模版骨架/结论；输出顶 2k
+- Agent：猫粮 C4——`read_execution_report` 支持 `layers` 一次读 enum+price
+- Agent：猫粮 C5——`llm_trace.route`；说明书口吻勿进 work；confirm 误标改写 / 确认单空转可观测
 - 补上了命令行激活/禁止一个模块的能力
 - 补上了命令行能够装载会员执行凭证的能力
 - 聚合设计文档、架构文档和决策文档；重要文档中英文对照

@@ -21,7 +21,7 @@ dependencies:
 - modules.data_contract
 - modules.indicator
 - modules.series_relation
-- modules.agent
+- modules.agent_legacy
 - modules.backtest_engine
 changelog:
 - version: 0.6.1

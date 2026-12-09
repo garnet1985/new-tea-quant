@@ -2,8 +2,11 @@
 
 from core.modules.agent.core.code.reply.finalize import (
     PRODUCT_DISCLAIMER,
+    ensure_product_disclaimer,
     merge_queue_replies,
     present_outcome,
+    scenario_wants_disclaimer,
+    strip_product_disclaimer,
 )
 from core.modules.agent.core.code.reply.present import (
     known_scenarios,
@@ -22,6 +25,7 @@ from core.modules.agent.core.code.reply.present_metrics import (
 __all__ = [
     "PRESENT_METRICS",
     "PRODUCT_DISCLAIMER",
+    "ensure_product_disclaimer",
     "known_scenarios",
     "load_template",
     "merge_queue_replies",
@@ -31,5 +35,7 @@ __all__ = [
     "resolve_present_scenario",
     "run_present",
     "scenario_layout",
+    "scenario_wants_disclaimer",
+    "strip_product_disclaimer",
     "template_tool_note",
 ]

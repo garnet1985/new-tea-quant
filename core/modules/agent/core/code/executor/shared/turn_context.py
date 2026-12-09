@@ -1,14 +1,17 @@
-"""本轮 Agent.run 的 ntq turn_id / session_id（contextvar，供 ask / 工具侧复用）。"""
+"""本轮 Agent.run 的 ntq turn_id / session_id / billing（contextvar，供 ask / 工具侧复用）。"""
 
 from __future__ import annotations
 
 from contextvars import ContextVar, Token
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from core.modules.agent.core.code.conf.conf import DEFAULT_SESSION_ID
 
 _turn_id: ContextVar[str] = ContextVar("ntq_agent_turn_id", default="")
 _session_id: ContextVar[str] = ContextVar("ntq_agent_session_id", default="")
+_billing: ContextVar[Optional[Dict[str, Any]]] = ContextVar(
+    "ntq_agent_billing", default=None
+)
 
 
 def get_turn_id() -> str:
@@ -40,3 +43,19 @@ def reset_session_id(token: Optional[Token] = None) -> None:
         _session_id.reset(token)
     else:
         _session_id.set("")
+
+
+def get_billing() -> Optional[Dict[str, Any]]:
+    raw = _billing.get()
+    return raw if isinstance(raw, dict) else None
+
+
+def set_billing(billing: Optional[Dict[str, Any]]) -> Token:
+    return _billing.set(billing if isinstance(billing, dict) else None)
+
+
+def reset_billing(token: Optional[Token] = None) -> None:
+    if token is not None:
+        _billing.reset(token)
+    else:
+        _billing.set(None)

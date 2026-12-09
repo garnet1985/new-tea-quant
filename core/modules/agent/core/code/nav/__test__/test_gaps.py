@@ -42,8 +42,8 @@ def test_continue_phrase_marks_plan_item() -> None:
     assert routed.plan[0].continues is True
 
 
-def test_unknown_model_action_is_out_of_scope() -> None:
+def test_unknown_model_action_is_unknown() -> None:
     plan = parse_turn_plan('{"tone":"neutral","items":[{"i":1,"action":"scan"}]}')
     assert plan is not None
-    assert plan.items[0].action == "out_of_scope"
+    assert plan.items[0].action == "unknown"
     assert plan.items[0].continues is False

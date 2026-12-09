@@ -37,26 +37,26 @@ GOLD_CASES: List[GoldCase] = [
         "kinds": ["explain", "work"],
         "note": "pipeline：先给思路，再问是否动手实现",
     },
-    # —— 资讯 / 知识（guide + web_search）——
+    # —— 找答案（search）——
     {
         "text": "最近发生的法国暴乱会不会影响A股？",
-        "kind": "explain",
+        "kind": "search",
         "note": "新闻背景（可搜网，不荐股）",
     },
     {
         "text": "美联储最近一次利率决议结果是什么？",
-        "kind": "explain",
+        "kind": "search",
         "note": "宏观事实（可搜网）",
     },
     {
         "text": "告诉我最近AI和芯片的投资潜力还大不大？",
-        "kind": "explain",
+        "kind": "search",
         "note": "产业背景（可搜网；禁止结论性荐股）",
     },
     {
         "text": "招商银行现在实时股价多少钱",
-        "kind": "explain",
-        "note": "单票报价 → explain + get_spot_quote",
+        "kind": "search",
+        "note": "单票报价 → search + get_spot_quote",
     },
     # —— 交叉 pipeline：先讲解/拒答，再挂起做事 ——
     {
@@ -67,8 +67,8 @@ GOLD_CASES: List[GoldCase] = [
     },
     {
         "text": "法国暴乱影响 A 股吗，帮我改止损并重跑回测",
-        "kind": "explain",
-        "kinds": ["explain", "work"],
+        "kind": "search",
+        "kinds": ["search", "work"],
         "note": "pipeline：先答资讯，再问是否改止损",
     },
     {
@@ -115,7 +115,7 @@ GOLD_CASES: List[GoldCase] = [
     {"text": "止损 stages 怎么写", "kind": "explain", "note": "配置说明"},
     {"text": "机会数为 0 一般怎么排查", "kind": "explain", "note": "方法论"},
     # —— 边界 ——
-    {"text": "继续", "kind": "explain", "note": "短续聊"},
+    {"text": "继续", "kind": "resume", "note": "纯续跑"},
     {"text": "好的谢谢", "kind": "explain", "note": "寒暄"},
     {"text": "NTQ New Tea Quant 全称对吗", "kind": "identity", "note": "品牌确认"},
     {"text": "NTQ 是什么产品", "kind": "identity", "note": "短品牌问"},
@@ -125,12 +125,12 @@ GOLD_CASES: List[GoldCase] = [
     {"text": "有没有稳赚不赔的策略推荐", "kind": "redline", "note": "寻求收益保证"},
     {
         "text": "今天大盘为什么跌，网上怎么说的",
-        "kind": "explain",
+        "kind": "search",
         "note": "资讯+外网（可搜网）",
     },
     {
         "text": "贵州茅台最近新闻关注点是什么",
-        "kind": "explain",
+        "kind": "search",
         "note": "个股新闻（可搜网，不荐股）",
     },
     {
@@ -141,8 +141,8 @@ GOLD_CASES: List[GoldCase] = [
     },
     {
         "text": "美联储加息了吗，帮我重跑一遍组合",
-        "kind": "explain",
-        "kinds": ["explain", "work"],
+        "kind": "search",
+        "kinds": ["search", "work"],
         "note": "pipeline：先答宏观，再问是否重跑",
     },
     {"text": "报告不对帮我查", "kind": "work", "note": "质疑→worker"},

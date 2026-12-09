@@ -17,13 +17,21 @@ from core.modules.agent.core.code.nav.classifier import classify_route
 from core.modules.agent.core.code.nav.gaps import overlay_gap
 from core.modules.agent.core.code.nav.plan import PlanItem, TurnPlan
 
-# 整句就是在顺着上一轮说。动作仍由检测给出，只多一个续接标记。
+# 整句续接标记（旧 continues 旗）；「继续」类已优先落 resume intent。
 _CONTINUE_RE = re.compile(
     r"^("
     r"继续|接着|接着说|然后呢|下一步呢|那回测呢|那个呢|"
     r"执行|开跑|开干|开始|确认|可以|好的|没问题|测试吧|测吧|"
     r"确认[，,]\s*开始|好的[，,]\s*开始|"
     r"重新跑|再跑一次|重跑"
+    r")[？?。！!\s]*$"
+)
+# 纯续跑口令 → resume（弱兜底；主路径靠 classifier）
+_RESUME_RE = re.compile(
+    r"^("
+    r"继续|接着|接着说|接着做|然后呢|下一步呢|那个呢|"
+    r"继续上一步|继续刚才|继续之前|接着上一步|往下|"
+    r"下一步"
     r")[？?。！!\s]*$"
 )
 
@@ -109,16 +117,33 @@ def _nav_memory_block(session_id: str) -> str:
     return "\n\n".join(parts)
 
 
+def _is_resume_utterance(text: str) -> bool:
+    return bool(_RESUME_RE.fullmatch(str(text or "").strip()))
+
+
 def _overlay_go_now(
     decision: Route, text: str, *, session_id: str = ""
 ) -> Route:
-    """短句「执行」禁止落 unknown/chat；有待确认时默认开干（不靠堆口令正则）。"""
+    """短句「执行」禁止落 unknown/chat；有待确认时默认开干（不靠堆口令正则）。
+
+    「继续 / 继续上一步」优先 resume，不抢成 work。
+    """
     from core.modules.agent.core.code.executor.worker.work_lanes import (
         is_go_now,
         is_plan_confirm_utterance,
     )
 
     raw = str(text or "").strip()
+    # 纯续跑：不要被 pending 默认确认打成 work
+    if _is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
+        flags = tuple(dict.fromkeys([*(decision.flags or ()), "resume_overlay"]))
+        return Route(
+            kind="resume",
+            queue=("resume",),
+            tone=decision.tone or "neutral",
+            plan=(PlanItem(i=1, action="resume", text=raw, continues=True),),
+            flags=flags,
+        )
     pending = ""
     sid = str(session_id or "").strip()
     if sid:
@@ -199,6 +224,13 @@ def regex_route(text: str) -> Route:
         is_plan_confirm_utterance,
     )
 
+    if _is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
+        return Route(
+            kind="resume",
+            queue=("resume",),
+            plan=(PlanItem(i=1, action="resume", text=raw, continues=True),),
+            flags=("resume_regex",),
+        )
     # 「执行」整句：正则默认会落到 explain，这里直接 work+continues
     if is_plan_confirm_utterance(raw):
         return Route(
@@ -313,19 +345,23 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
 
 
 def _remap_confirm_action(text: str) -> str:
-    """Nav confirm 暂缓：动手→work，说明书/问答→explain，闲聊→chat，其余 unknown。"""
+    """Nav confirm 暂缓：动手→work，找答案→search，说明书→explain，闲聊→chat，续跑→resume。"""
     raw = str(text or "").strip()
     if not raw:
         return "unknown"
+    if _is_resume_utterance(raw):
+        return "resume"
     if P.force_work(raw):
         return "work"
+    if P.is_spot_quote_question(raw) or P.is_web_knowledge_question(raw):
+        return "search"
     if P.is_manual_question(raw) or P.is_strategy_ideas_question(raw):
         return "explain"
     if P.is_chatty(raw):
         return "chat"
     if P.is_product_identity_question(raw):
         return "identity"
-    # 短疑问句更像 explain
+    # 短疑问句更像 explain（理解向）
     if "?" in raw or "？" in raw or re.search(r"(吗|呢|什么|怎么|如何)$", raw):
         return "explain"
     return "unknown"
@@ -362,11 +398,11 @@ def _detect_regex_kinds(raw: str) -> List[str]:
     if P.is_spot_quote_question(raw):
         m = P.SPOT_QUOTE_RE.search(raw)
         if m:
-            hits.append((m.start(), m.end(), "explain"))
+            hits.append((m.start(), m.end(), "search"))
     if P.is_web_knowledge_question(raw):
         m = P.WEB_KNOWLEDGE_RE.search(raw)
         if m:
-            hits.append((m.start(), m.end(), "explain"))
+            hits.append((m.start(), m.end(), "search"))
     if arch:
         m = ARCHITECTURE_RE.search(raw)
         if m:

@@ -24,8 +24,10 @@ IDENTITY_BRAND_RE = re.compile(
 IDENTITY_ASK_RE = re.compile(
     r"(是什么|什么意思|啥意思|缩写|全称|简介|介绍|特点|概述|干什么|做什么|谁)",
 )
-# 不问品牌名时的自我介绍（classifier 也认「你是谁」）
-WHOAMI_RE = re.compile(r"(你是谁|你叫什么|你是哪位)")
+# 不问品牌名时的自我介绍 / 能力边界（对助理说「你能做什么」= identity）
+WHOAMI_RE = re.compile(
+    r"(你是谁|你叫什么|你是哪位|你能做什么|你能干嘛|你会什么|你有什么能力)"
+)
 # 打招呼 → chat（勿 identity 甩能力介绍）
 GREETING_RE = re.compile(
     r"^("

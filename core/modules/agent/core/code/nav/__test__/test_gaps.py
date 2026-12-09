@@ -36,9 +36,9 @@ def test_gap_overlay_keeps_redline(monkeypatch) -> None:
     assert routed.kind == "gap"
 
 
-def test_continue_phrase_marks_plan_item() -> None:
+def test_continue_phrase_is_resume() -> None:
     routed = regex_route("继续")
-    assert routed.kind == "explain"
+    assert routed.kind == "resume"
     assert routed.plan[0].continues is True
 
 

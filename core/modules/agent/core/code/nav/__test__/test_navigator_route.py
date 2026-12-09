@@ -32,14 +32,22 @@ def test_regex_user_order_work_then_redline():
     assert r.queue == ("work", "redline")
 
 
-def test_regex_pipeline_explain_then_work_for_news():
+def test_regex_pipeline_search_then_work_for_news():
     r = regex_route("法国暴乱影响 A 股吗，帮我改止损并重跑回测")
-    assert r.kind == "explain"
-    assert r.queue == ("explain", "work")
+    assert r.kind == "search"
+    assert r.queue == ("search", "work")
 
 
-def test_regex_realtime_quote_is_explain():
-    assert regex_route("招商银行现在实时股价多少钱").kind == "explain"
+def test_regex_realtime_quote_is_search():
+    assert regex_route("招商银行现在实时股价多少钱").kind == "search"
+
+
+def test_regex_resume_bare_continue():
+    r = regex_route("继续")
+    assert r.kind == "resume"
+    assert r.queue == ("resume",)
+    assert r.plan and r.plan[0].continues is True
+    assert regex_route("继续上一步").kind == "resume"
 
 
 def test_regex_arch():
@@ -75,6 +83,17 @@ def test_parse_turn_plan_keeps_user_order():
     assert routed.kind == "work"
     assert routed.queue == ("work", "identity")
     assert routed.tone == "impatient"
+
+
+def test_parse_turn_plan_accepts_search_and_resume():
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":['
+        '{"i":1,"action":"search","text":"股价"},'
+        '{"i":2,"action":"resume","text":"继续"}'
+        "]}"
+    )
+    assert plan is not None
+    assert [p.action for p in plan.items] == ["search", "resume"]
 
 
 def test_parse_turn_plan_unknown_action_and_tone():

@@ -18,6 +18,10 @@
 | **intent** | 大类动机；挂一套可走的 **execution chain** | ← nav → chain |
 | **execution chain** | 用工具做事的一段（可一次 1…N 工具） | → 结果回写 → **output** 或再进 **nav** |
 
+**`nav/root` 产出的 intent（现行白名单）：**  
+`identity` · `redline` · `advice` · `explain` · `search` · `work` · `resume` · `feedback` · `chat` · `confirm`（暂缓勿标）· `unknown`。  
+`continues` / `gap` 不是 intent。`search` = 找答案呈现；`resume` = 纯续跑（「继续 / 继续上一步」）；说明书理解仍走 `explain`。
+
 不要另造 `sub_router`：子层也叫 **nav**，用挂载点区分（如 `nav/root`、`nav/search`）。
 
 ### Step ABC（nav 与 chain 的必要共性）

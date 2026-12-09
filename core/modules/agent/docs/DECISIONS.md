@@ -143,7 +143,29 @@
 - **采用：**
   - 抽象基类 **`Step`**：`id` · `kind` · `run(ctx)→StepResult` · `decide_policy()` · `tool_policy()`。
   - 特化：**`NavStep`**（选路、无工具闸）、**`ChainStep`**（必声明 tools）。
-  - 统一结果 **`StepResult`**（`done|continue|suspend|handoff` + `next` + `short_patch`）。
+  - 统一结果 **`StepResult`**（`done|continue|suspend|call|handoff` + `next` + `short_patch`）。
   - 不靠深继承树堆钩子；第三种节点先归入 nav/chain，重复逻辑 ≥2 再抽 mixin。
 - **理由：** 二者本质是 loop 上同构的一步，必要特点必须显式，不能只靠约定或 Protocol 散落。
 - **影响：** `core/code/infra/loop/step.py`；`nav/root_step.py`、`intents/search/chains/*` 作样例。见 [CONCEPTS](./CONCEPTS.md) Step ABC 节。
+
+---
+
+## DEC-14：call（借用）与 handoff（走错箱）分立；硬顶防环
+
+- **采用：**
+  - **`call`**：borrow 他 intent 链路；必填 `call_intent` + `return_to`； callee 结束后接回原 intent 出回复。
+  - **`handoff`**：误路由转让；必填 `handoff_intent`；由目标收束，不自动回原箱。
+  - 同 bubble 硬顶：`CALL_STACK_MAX=1`、`HANDOFF_HOPS_MAX=1`、`intent_visited` 禁回流；违约固定收束。
+- **理由：** 一种 goto 无法同时满足「体验上仍是原动机」与「总门判错可纠」；混用必答非所问或死跳。防环不能靠模型自觉。
+- **影响：** [CONCEPTS](./CONCEPTS.md) call/handoff 节；`infra/loop/types.py`、`guards.py`。runner 接线时强制 `validate_transition`。
+
+---
+
+## DEC-15：visit = 计数 + 指纹；nav 决策与 chain 都记；`repeat_max` 默认可调
+
+- **采用：**
+  - short.`visit_counts`：键 → 次数。键含 **nav 决策**（`nav:id→next`）、**chain**（可带 input 指纹）、**tool**（args 指纹）。
+  - `Step.repeat_max`（默认 `DEFAULT_REPEAT_MAX=1`）；要合法重复的链显式抬高。
+  - 换输入 → 新指纹 → 新键，允许再跑；同键超上限 → 拒并收束。
+- **理由：** 「进过一次永禁」杀伤合法重试；只记 chain 不记 nav 挡不住选路死循环。
+- **影响：** [CONCEPTS](./CONCEPTS.md) 防环节；`infra/loop/visits.py`、`Step.repeat_max`。runner 每步 `can_visit` / `record_visit`。

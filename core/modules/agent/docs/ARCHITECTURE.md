@@ -35,7 +35,7 @@ core/modules/agent/
     │   ├── intents/             # 执行包（无 nav.py）
     │   │   └── <intent>/{chains,state,classify?,run?}
     │   ├── tools/
-    │   ├── executor/ · pipeline.py · turn_jobs.py   # 过渡：待迁入 intents 后删
+    │   ├── executor/ · pipeline.py · turn_jobs.py   # DEPRECATED：迁入 intents/infra 后删
     └── content/
         ├── global/
         ├── execution/           # intent·chain 文案与 pack

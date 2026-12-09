@@ -10,6 +10,7 @@ from abc import ABC, abstractmethod
 from typing import ClassVar, Dict, Mapping, Optional
 
 from core.modules.agent.core.code.infra.loop.types import (
+    DEFAULT_REPEAT_MAX,
     DecidePolicy,
     StepContext,
     StepKind,
@@ -25,6 +26,8 @@ class Step(ABC):
     id: ClassVar[str]
     #: ``nav`` 或 ``chain``
     kind: ClassVar[StepKind]
+    #: 同一 visit 键（见 DEC-15）允许次数；要重复的链显式抬高
+    repeat_max: ClassVar[int] = DEFAULT_REPEAT_MAX
 
     @abstractmethod
     def run(self, ctx: StepContext) -> StepResult:

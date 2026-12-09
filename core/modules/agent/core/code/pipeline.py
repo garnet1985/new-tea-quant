@@ -1,5 +1,6 @@
-"""运行循环：门卫 → Nav → 按队列分发执行器。
+"""DEPRECATED — legacy 整轮编排；由 ``infra/loop`` + ``intents`` 取代后删除。
 
+原：运行循环：门卫 → Nav → 按队列分发执行器。
 一个 Provider 干到底：补全一律 ``provider_id``；ntq 时模型调度在 Website。
 开发可设 ``NTQ_AGENT_OWN_KEYS=1``：未传 provider 时默认本机 deepseek（仍是 own）。
 """

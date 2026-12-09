@@ -41,7 +41,7 @@
 | 成员 | 含义 |
 |------|------|
 | `id` / `kind` | 稳定标识；`nav` 或 `chain` |
-| `run(ctx) → StepResult` | 读 ctx → 做事 → `short_patch` → `done\|continue\|suspend\|handoff` |
+| `run(ctx) → StepResult` | 读 ctx → 做事 → `short_patch` → `done\|continue\|suspend\|call\|handoff` |
 | `decide_policy()` | `llm` / `rule` / `fixed`（默认 fixed；仅显式才进模型） |
 | `tool_policy()` | chain **必声明** all/include/exclude；nav 为 `None` |
 
@@ -49,6 +49,31 @@
 - **`ChainStep`**：做事，必须覆写 `tool_policy`  
 
 禁止为「稍微不一样」再开第三套基类；新节点先归 nav 或 chain。
+
+### call（借用）vs handoff（走错箱）· [DEC-14](./DECISIONS.md)
+
+| | **call** | **handoff** |
+|--|----------|-------------|
+| 含义 | borrow 别的 intent 的链路取材料 | 进错箱，转让所有权 |
+| 最终回复 | **必须接回** 原 intent（`return_to`） | **由目标 intent 收束**；不自动回原箱 |
+| 字段 | `call_intent` + `return_to` | `handoff_intent` |
+| 典型 | advice 借用 search 查事实再发邀请 | advice 发现其实是 explain |
+
+二者都**不本身耗猫粮**；贵的是目标链上的决策点/补全。默认优先同链工具或 call；handoff 是纠错安全网，不是主路径。
+
+**防环（同 bubble，loop 硬顶，不靠模型自觉）· [DEC-15](./DECISIONS.md)：**
+
+1. **`visit_counts`（计数 + 指纹，不是一次性集合）**  
+   - nav 决策键：`nav:<nav_id>→<next>`  
+   - chain 键：`chain:<id>` 或 `chain:<id>#<input_fp>`（换输入 = 新键，可再跑）  
+   - 工具键：`tool:<name>#<args_fp>`  
+   - 同一键次数 ≥ `repeat_max`（Step 上声明，**默认 1**）→ 拒  
+2. **`call_stack` 深度 ≤ `CALL_STACK_MAX`（=1）**：禁止 call 套 call；callee 未接回前不得再 call/handoff  
+3. **`handoff_hops` ≤ `HANDOFF_HOPS_MAX`（=1）**：同 bubble 最多转让一次  
+4. **`intent_visited`**：禁止 handoff 回到已访问 intent（防 A→B→A）  
+5. 违约 → 固定收束 / `give_up`，禁止静默重试另一跳  
+
+只信 short，不信 Global/long「好像试过」。实现：`infra/loop/visits.py` · `guards.py` · `types.py`。
 
 ---
 
@@ -196,7 +221,7 @@ search: { goal, path: [local_db: miss], next: web_search, status: suspended }
 
 下次进入同一 intent：读 short → 跳过已 **visited** → 从 `next` 续，不必从 `nav/root` 重猜。
 
-终态显式：`output` / `give_up` / `handoff(<other intent>)`。步数用尽不是再 nudge 同一类 chain。防环只信 short 的 visited，不信 long 摘要。
+终态显式：`output` / `give_up` / `call(…, return_to=…)` / `handoff(<other intent>)`。步数用尽不是再 nudge 同一类 chain。防环只信 short 的 visited / call_stack / handoff_hops，不信 long 摘要。
 
 ---
 

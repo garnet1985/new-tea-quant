@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from core.infra.ai import AiChannel
 from core.infra.utils import Utils
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     WEB_SEARCH_COUNT_DEFAULT,
     WEB_SEARCH_COUNT_MAX,
     WEB_SEARCH_PROVIDER_ID,

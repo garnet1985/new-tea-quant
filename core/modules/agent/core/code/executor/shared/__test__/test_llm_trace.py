@@ -7,7 +7,7 @@ from typing import Any, Dict, Mapping, Sequence
 import pytest
 
 from core.infra.ai.contracts import CompleteResult
-from core.modules.agent.core.code.conf.conf import PRODUCT_PROVIDER_ID
+from core.modules.agent.core.code.policy.conf import PRODUCT_PROVIDER_ID
 from core.modules.agent.core.code.executor.shared import complete as complete_mod
 from core.modules.agent.core.code.executor.shared.llm_trace import (
     format_llm_trace,

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import ClassVar, Mapping
 
-from core.modules.agent.core.code.loop.step import ChainStep
-from core.modules.agent.core.code.loop.types import StepContext, StepKind, StepResult
+from core.modules.agent.core.code.infra.loop.step import ChainStep
+from core.modules.agent.core.code.infra.loop.types import StepContext, StepKind, StepResult
 
 
 class LocalLookupChain(ChainStep):

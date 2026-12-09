@@ -8,7 +8,7 @@ from typing import Any, Dict
 
 import pytest
 
-from core.modules.agent.core.code.reply.present import (
+from core.modules.agent.core.code.infra.present.present import (
     record_tool_seen,
     resolve_present_scenario,
 )

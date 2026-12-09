@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, Dict, List
 
-from core.modules.agent.core.code.conf.conf import TRADING_CALENDAR_RANGE_MAX_DAYS
+from core.modules.agent.core.code.policy.conf import TRADING_CALENDAR_RANGE_MAX_DAYS
 from core.modules.data_manager import DataManager
 from core.modules.market_rules import MarketRules
 

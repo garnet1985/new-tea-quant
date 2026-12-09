@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from core.modules.agent.contracts import AgentError, ToolSpec
-from core.modules.agent.core.code.memory.session_store import (
+from core.modules.agent.core.code.infra.memory.session_store import (
     clear_session,
     default_session_id,
     forget_preference,

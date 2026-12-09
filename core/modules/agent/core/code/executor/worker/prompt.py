@@ -1,4 +1,4 @@
-"""Worker system prompt loader（文案在 ``content/specific/worker/``；按 lane/kind 挂 pack）。"""
+"""Worker system prompt loader（文案在 ``content/execution/worker/``；按 lane/kind 挂 pack）。"""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from core.modules.agent.core.code.executor.shared.prompt_common import (
 )
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_prompt
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
-from core.modules.agent.core.code.userspace.prompts import append_userspace_prompt
+from core.modules.agent.core.code.infra.userspace.prompts import append_userspace_prompt
 
 # lane.kind → 追加 pack 相对路径（相对 content/）
-_PACK_ROOT = "specific/worker/packs"
+_PACK_ROOT = "execution/worker/packs"
 
 
 def _packs_for(lane: str, kind: str) -> Tuple[str, ...]:
@@ -91,7 +91,7 @@ def worker_system_prompt(
     tools = "\n".join(tools_lines) if tools_lines else "（无已实现工具）"
     packs = load_worker_packs(work_lane, work_kind)
     body = load_prompt(
-        "specific/worker/system.md",
+        "execution/worker/system.md",
         variables={
             "identity": product_identity_text(include_can_do=False),
             "tools": tools,

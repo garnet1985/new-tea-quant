@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any, Dict, Optional
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     TOOL_AWAIT_SECONDS,
     TOOL_POLL_INTERVAL_SECONDS,
 )

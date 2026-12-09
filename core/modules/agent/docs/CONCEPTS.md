@@ -22,11 +22,21 @@
 `identity` · `redline` · `advice` · `explain` · `search` · `work` · `resume` · `feedback` · `chat` · `confirm`（暂缓勿标）· `unknown`。  
 `continues` / `gap` 不是 intent。`search` = 找答案呈现；`resume` = 纯续跑（「继续 / 继续上一步」）；说明书理解仍走 `explain`。
 
+**`redline` 二级（已判定红线之后）：**  
+- **A** 有意识要推荐 → `guide_a`（拒+想策略）；**仅 A 计数**，同 session **≥2 次 A → `hard_refuse`**  
+- **B** 无意识/其他帮助 → `guide_b`（拒+正确问法），**沾 B 则 `a_count` 清零**  
+- **insist** → 直接硬拒；合法非红线动机可 `clear_a_count` 开闸  
+
+**层与目录：** `code/` 一级为 `infra/` · `policy/` · `nav/` · `tools/` · `intents/`。  
+`nav/` 与 `intents/` **同层**——`nav/<intent>.py` 只选 chain；`intents/<intent>/` 只放 chains / state / classify。  
+支撑（loop / memory / context / present / provider / lab / userspace）进 `infra/`；硬策略与运行旋钮进 `policy/`（模块根 `conf/` 仍是 yaml 可配默认）。  
+**文案：** `content/execution/<intent>/`；`load_reply` 优先查此处。全局品牌仍 `content/global/`。
+
 不要另造 `sub_router`：子层也叫 **nav**，用挂载点区分（如 `nav/root`、`nav/search`）。
 
 ### Step ABC（nav 与 chain 的必要共性）
 
-二者在 loop 里同构为「一步」，用抽象基类钉死必要特点（实现：`core/code/loop/step.py`，[DEC-13](./DECISIONS.md)）：
+二者在 loop 里同构为「一步」，用抽象基类钉死必要特点（实现：`code/infra/loop/step.py`，[DEC-13](./DECISIONS.md)）：
 
 | 成员 | 含义 |
 |------|------|

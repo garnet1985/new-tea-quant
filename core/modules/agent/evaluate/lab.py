@@ -14,7 +14,7 @@ import argparse
 import sys
 
 from core.modules.agent.constants import LAB_ENV
-from core.modules.agent.core.code.lab.run_log import (
+from core.modules.agent.core.code.infra.lab.run_log import (
     compare_runs,
     format_compare,
     format_tail,

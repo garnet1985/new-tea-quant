@@ -9,7 +9,7 @@ import pytest
 
 from core.infra.ai.contracts import CompleteResult
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.conf import PRODUCT_PROVIDER_ID
+from core.modules.agent.core.code.policy.conf import PRODUCT_PROVIDER_ID
 from core.modules.agent.core.code.executor.shared import complete as complete_mod
 from core.modules.agent.core.code.executor.shared.turn_context import (
     get_turn_id,

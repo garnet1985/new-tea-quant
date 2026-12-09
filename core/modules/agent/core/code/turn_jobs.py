@@ -11,7 +11,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, Optional
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     TURN_HEARTBEAT_SEC,
     TURN_JOB_TTL_SEC,
     TURN_MAX_IN_FLIGHT,

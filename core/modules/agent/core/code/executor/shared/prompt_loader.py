@@ -12,16 +12,19 @@ _CONTENT_ROOT = Path(__file__).resolve().parents[3] / "content"
 _SECTION_RE = re.compile(r"^##\s+(\S+)\s*$", re.MULTILINE)
 _VAR_RE = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}")
 
+# 按 intent 就近：execution/<intent>/replies.md；nav 仅剩未成包固定文案；global 兜底
 _REPLY_FILES: Tuple[str, ...] = (
+    "execution/identity/replies.md",
+    "execution/redline/replies.md",
+    "execution/nav/replies.md",
+    "execution/explain/replies.md",
     "global/whoiam.md",
     "global/responsibility.md",
-    "specific/nav/replies.md",
-    "specific/explain/replies.md",
 )
 
 _NUDGE_FILES = {
-    "explain": "specific/explain/nudges.md",
-    "worker": "specific/worker/nudges.md",
+    "explain": "execution/explain/nudges.md",
+    "worker": "execution/worker/nudges.md",
 }
 
 

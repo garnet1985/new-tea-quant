@@ -52,7 +52,7 @@ def overlay_gap(action: str, text: str) -> str:
 @lru_cache(maxsize=1)
 def load_gaps() -> Tuple[Gap, ...]:
     try:
-        body = load_prompt("specific/nav/gaps.md")
+        body = load_prompt("execution/nav/gaps.md")
     except OSError:
         return ()
     return parse_gaps(body)

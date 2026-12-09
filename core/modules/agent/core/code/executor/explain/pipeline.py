@@ -6,7 +6,7 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     EXPLAIN_ARCH_MAX_TOKENS,
     EXPLAIN_MAX_STEPS,
 )
@@ -23,7 +23,7 @@ from core.modules.agent.core.code.executor.shared.decision import (
     usable_reply,
 )
 from core.modules.agent.core.code.executor.shared.json_safe import dumps_json
-from core.modules.agent.core.code.reply.present import record_tool_seen
+from core.modules.agent.core.code.infra.present.present import record_tool_seen
 from core.modules.agent.core.code.executor.shared.prompt_loader import (
     load_nudge,
     load_prompt,
@@ -31,11 +31,11 @@ from core.modules.agent.core.code.executor.shared.prompt_loader import (
 )
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.nav import patterns as nav_patterns
-from core.modules.agent.core.code.context.context_pack import (
+from core.modules.agent.core.code.infra.context.context_pack import (
     clip_tool_result_content,
     compact_working_messages,
 )
-from core.modules.agent.core.code.memory.session_store import update_state_from_tool
+from core.modules.agent.core.code.infra.memory.session_store import update_state_from_tool
 from core.modules.agent.core.code.tools.general.fs_read_cache import clear_fs_read_cache
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 
@@ -52,7 +52,7 @@ def run_architecture(
     """架构路径：注入 arch 白名单，ask 模型作答，不 handoff。"""
     docs = load_allowlisted_docs("docs_arch.allowlist") or load_reply("docs_unavailable")
     user = load_prompt(
-        "specific/explain/arch_user.md",
+        "execution/explain/arch_user.md",
         variables={"question": text, "docs": docs},
     ).rstrip()
     messages: List[Dict[str, str]] = [

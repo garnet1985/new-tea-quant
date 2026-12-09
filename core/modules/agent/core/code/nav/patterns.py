@@ -1,4 +1,4 @@
-"""Navigator traps：仅正则规则；固定回复在 ``content/**/replies.md``。"""
+"""Navigator traps：仅正则规则；固定回复在 ``content/execution/<intent>/replies.md``。"""
 
 from __future__ import annotations
 

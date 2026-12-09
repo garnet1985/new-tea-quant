@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.agent_policy import resolve_user_read_path
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.agent_policy import resolve_user_read_path
+from core.modules.agent.core.code.policy.conf import (
     READ_FILE_MAX_CHARS,
     SEARCH_FILES_MAX_HITS,
     SEARCH_FILES_MAX_LINE_CHARS,

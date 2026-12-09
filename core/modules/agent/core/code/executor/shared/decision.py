@@ -6,7 +6,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from core.modules.agent.core.code.conf.conf import PLACEHOLDER_REPLIES
+from core.modules.agent.core.code.policy.conf import PLACEHOLDER_REPLIES
 
 # 部分模型会输出 DSML / XML 风格工具调用，而不是约定的 JSON。
 _INVOKE_NAME_RE = re.compile(

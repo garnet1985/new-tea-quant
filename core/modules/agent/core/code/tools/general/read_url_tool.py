@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 from core.infra.ai import AiChannel
 from core.infra.utils import Utils
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     READ_URL_MAX_CHARS,
     WEB_SEARCH_PROVIDER_ID,
     WEB_SEARCH_TIMEOUT_SECONDS,

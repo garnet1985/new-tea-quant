@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from core.modules.agent.core.code.conf.conf import NAVIGATOR_MODE_ENV
+from core.modules.agent.core.code.policy.conf import NAVIGATOR_MODE_ENV
 from core.modules.agent.core.code.executor.explain.patterns import (
     ARCHITECTURE_RE,
     is_architecture_question,
@@ -103,10 +103,10 @@ def _nav_memory_block(session_id: str) -> str:
         return ""
     parts: List[str] = []
     try:
-        from core.modules.agent.core.code.memory.dialogue_memory import (
+        from core.modules.agent.core.code.infra.memory.dialogue_memory import (
             dialogue_projection,
         )
-        from core.modules.agent.core.code.memory.task_memory import task_projection
+        from core.modules.agent.core.code.infra.memory.task_memory import task_projection
 
         for block in (dialogue_projection(sid), task_projection(sid)):
             text = str(block or "").strip()
@@ -148,7 +148,7 @@ def _overlay_go_now(
     sid = str(session_id or "").strip()
     if sid:
         try:
-            from core.modules.agent.core.code.memory.task_memory import get_task
+            from core.modules.agent.core.code.infra.memory.task_memory import get_task
 
             task = get_task(sid)
             pending = str((task or {}).get("pending") or "")

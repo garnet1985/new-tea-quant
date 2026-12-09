@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     WRITE_SERIES_RELATION_ALLOWED_FIELDS,
     WRITE_SERIES_RELATION_MAX_CHARS,
 )

@@ -35,7 +35,7 @@ def test_load_redlines_and_replies() -> None:
     assert "新茶都能做些什么" in hard
     assert load_prompt("global/session_preamble.md")
     assert load_reply("arch_unavailable")
-    assert load_prompt("specific/nav/classifier.md")
+    assert load_prompt("execution/nav/classifier.md")
 
 
 def test_worker_and_guide_prompts_assemble() -> None:

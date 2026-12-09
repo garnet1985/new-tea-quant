@@ -7,7 +7,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     PRODUCT_PROVIDER_ID,
     WORKER_MAX_TOKENS,
     WORKER_NO_PROGRESS_LIMIT,
@@ -22,12 +22,12 @@ from core.modules.agent.core.code.conf.conf import (
 from core.modules.agent.core.code.executor.shared.complete import ask
 from core.modules.agent.core.code.executor.shared.decision import decision, usable_reply
 from core.modules.agent.core.code.executor.shared.json_safe import dumps_json
-from core.modules.agent.core.code.reply.present import record_tool_seen
+from core.modules.agent.core.code.infra.present.present import record_tool_seen
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_nudge
 from core.modules.agent.core.code.executor.shared.use_tool import use_tool
 from core.modules.agent.core.code.executor.worker.prompt import worker_system_prompt
 from core.modules.agent.core.code.nav import patterns as nav_patterns
-from core.modules.agent.core.code.context.context_pack import (
+from core.modules.agent.core.code.infra.context.context_pack import (
     build_tried_board,
     clip_tool_result_content,
     compact_working_messages,
@@ -37,7 +37,7 @@ from core.modules.agent.core.code.tools.general.fs_read_cache import (
     clear_fs_read_cache,
     normalize_userspace_rel,
 )
-from core.modules.agent.core.code.memory.session_store import (
+from core.modules.agent.core.code.infra.memory.session_store import (
     PENDING_PLAN_CONFIRM,
     PENDING_PORTFOLIO_CONFIRM,
     PENDING_TAG_PLAN_CONFIRM,
@@ -105,7 +105,7 @@ def run(
     # 改准则 / 修错 / 开干：start_* 强制 ignore_cache（pending 默认开干不靠口令正则）
     _pending = ""
     try:
-        from core.modules.agent.core.code.memory.task_memory import get_task
+        from core.modules.agent.core.code.infra.memory.task_memory import get_task
 
         _task = get_task(session_id)
         _pending = str((_task or {}).get("pending") or "")

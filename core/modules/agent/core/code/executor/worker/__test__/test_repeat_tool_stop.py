@@ -6,7 +6,7 @@ from typing import List
 
 import pytest
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     WORKER_NO_PROGRESS_LIMIT,
     WORKER_REPEAT_TOOL_NAME_LIMIT,
 )
@@ -100,7 +100,7 @@ def test_worker_no_progress_budget_on_empty_reply(monkeypatch: pytest.MonkeyPatc
     # 每次空 reply 计无进展；超限后停（不再继续 ask）
     assert calls["ask"] == WORKER_NO_PROGRESS_LIMIT + 1
     # 空转停住须挂待确认，避免下一句「执行」丢任务
-    from core.modules.agent.core.code.memory.task_memory import get_task
+    from core.modules.agent.core.code.infra.memory.task_memory import get_task
 
     task = get_task("t")
     assert task is not None

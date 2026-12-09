@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     READ_FILE_MAX_CHARS,
     SEARCH_FILES_MAX_HITS,
     SEARCH_FILES_MAX_LINE_CHARS,

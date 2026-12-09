@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextvars import ContextVar, Token
 from typing import Any, Dict, Optional
 
-from core.modules.agent.core.code.conf.conf import DEFAULT_SESSION_ID
+from core.modules.agent.core.code.policy.conf import DEFAULT_SESSION_ID
 
 _turn_id: ContextVar[str] = ContextVar("ntq_agent_turn_id", default="")
 _session_id: ContextVar[str] = ContextVar("ntq_agent_session_id", default="")

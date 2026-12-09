@@ -294,8 +294,8 @@ def test_model_unknown_execute_overlaid_to_work(monkeypatch):
 
 def test_nav_memory_includes_task_projection(tmp_path, monkeypatch):
     """分流记忆须带任务/待确认，否则短句执行会丢准则上下文。"""
-    from core.modules.agent.core.code.memory import task_memory as tm
-    from core.modules.agent.core.code.memory import session_store as ss
+    from core.modules.agent.core.code.infra.memory import task_memory as tm
+    from core.modules.agent.core.code.infra.memory import session_store as ss
     from core.modules.agent.core.code.nav.router import _nav_memory_block
 
     sid = "nav_mem_test"

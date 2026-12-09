@@ -56,6 +56,6 @@
 
 ## 相关
 
-- 常量：`core/modules/agent_legacy/core/code/conf/conf.py` → `PIPELINE_MAX_STEPS`
+- 常量：`core/modules/agent_legacy/core/code/policy/conf.py` → `PIPELINE_MAX_STEPS`
 - 抛错点：`executor/worker/pipeline.py`（满步 `AgentError`）
 - 清理债总册：[module_cleanup_backlog/TODO.md](../module_cleanup_backlog/TODO.md)

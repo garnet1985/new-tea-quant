@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, Set
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.agent_policy import resolve_user_write_path
+from core.modules.agent.core.code.policy.agent_policy import resolve_user_write_path
 from core.modules.tag import Tag
 
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线"

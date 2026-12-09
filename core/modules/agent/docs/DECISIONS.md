@@ -132,7 +132,7 @@
 - **采用：**
   - 原实现重命名为 **`modules.agent_legacy`**；BFF / CLI 暂依赖 legacy，产品不中断。
   - 新 `modules.agent` **版本跟 core = 0.6.2**：按 CONCEPTS 重建。**nav（root）与 tools 已从 legacy 迁入**（tools 暂不整改冗余）；其余 intent / loop 按流程图逐个迁。
-  - 目录：**intent 成包**（`intents/<name>/{nav,chains,state}`）+ 顶层 `nav/` + `loop` + `memory` + `context` + `tools`。
+  - 目录：**intent 成包**（`intents/<name>/{chains,state}`；子 nav 在 `nav/<name>.py`）+ `infra/`（loop/memory/context/present/…）+ `policy/` + `tools`。
 - **理由：** 旧 executor/ 扁平结构无法表达同构 nav 与 short 状态；原地改易混债。版本不另开 0.7，与发行 core 对齐。
 - **影响：** 双模块并存至 cutover；`Agent.run` 未接 loop 时抛 `AgentError` 提示 legacy。目录 SSOT 见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
@@ -146,4 +146,4 @@
   - 统一结果 **`StepResult`**（`done|continue|suspend|handoff` + `next` + `short_patch`）。
   - 不靠深继承树堆钩子；第三种节点先归入 nav/chain，重复逻辑 ≥2 再抽 mixin。
 - **理由：** 二者本质是 loop 上同构的一步，必要特点必须显式，不能只靠约定或 Protocol 散落。
-- **影响：** `core/code/loop/step.py`；`nav/root_step.py`、`intents/search/chains/*` 作样例。见 [CONCEPTS](./CONCEPTS.md) Step ABC 节。
+- **影响：** `core/code/infra/loop/step.py`；`nav/root_step.py`、`intents/search/chains/*` 作样例。见 [CONCEPTS](./CONCEPTS.md) Step ABC 节。

@@ -10,7 +10,7 @@ import uuid
 from typing import Any, Dict, Optional
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
+from core.modules.agent.core.code.policy.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
 from core.modules.agent.core.code.executor.dispatch import run_queue
 from core.modules.agent.core.code.executor.shared.complete import (
     apply_turn_settlement,
@@ -25,9 +25,9 @@ from core.modules.agent.core.code.executor.shared.turn_context import (
     set_turn_id,
 )
 from core.modules.agent.core.code.nav.router import route as navigate
-from core.modules.agent.core.code.provider.provider import resolve_provider
-from core.modules.agent.core.code.context.memory_gate import prepare_turn_memory
-from core.modules.agent.core.code.memory.session_store import (
+from core.modules.agent.core.code.infra.provider.provider import resolve_provider
+from core.modules.agent.core.code.infra.context.memory_gate import prepare_turn_memory
+from core.modules.agent.core.code.infra.memory.session_store import (
     append_turn,
     default_session_id,
 )
@@ -242,7 +242,7 @@ def _lab_note(
     error: str = "",
 ) -> None:
     """调试旁路：默认关；写盘失败不得影响正式对话。"""
-    from core.modules.agent.core.code.lab.run_log import maybe_append_lab_run
+    from core.modules.agent.core.code.infra.lab.run_log import maybe_append_lab_run
 
     maybe_append_lab_run(
         question=question,

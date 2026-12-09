@@ -5,18 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List
 
-from core.modules.agent.core.code.conf.conf import DOCS_EXCERPT_MAX_CHARS
+from core.modules.agent.core.code.policy.conf import DOCS_EXCERPT_MAX_CHARS
 
 # explain → executor → code → core → content/
 _CONTENT_ROOT = Path(__file__).resolve().parents[3] / "content"
 _WIKI_ROOT = _CONTENT_ROOT / "ntq_wiki"
-_ALLOWLIST_DIR = _CONTENT_ROOT / "specific" / "explain"
+_ALLOWLIST_DIR = _CONTENT_ROOT / "execution" / "explain"
 
 
 def load_allowlisted_docs(
     allowlist_name: str, *, max_chars: int = DOCS_EXCERPT_MAX_CHARS
 ) -> str:
-    """``allowlist_name`` 如 ``docs_arch.allowlist``（位于 ``content/specific/explain/``）。"""
+    """``allowlist_name`` 如 ``docs_arch.allowlist``（位于 ``content/execution/explain/``）。"""
     allow_path = _ALLOWLIST_DIR / allowlist_name
     if not allow_path.is_file():
         return ""

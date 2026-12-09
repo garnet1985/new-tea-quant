@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Any, Dict, Set
 
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     PYTHON_SNIPPET_MAX_CHARS,
     PYTHON_SNIPPET_RESULT_MAX_CHARS,
     PYTHON_SNIPPET_STDOUT_MAX_CHARS,

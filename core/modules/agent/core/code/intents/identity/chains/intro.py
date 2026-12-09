@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import ClassVar, Mapping
 
 from core.modules.agent.core.code.executor.shared.prompt_loader import load_reply
-from core.modules.agent.core.code.loop.step import ChainStep
-from core.modules.agent.core.code.loop.types import (
+from core.modules.agent.core.code.infra.loop.step import ChainStep
+from core.modules.agent.core.code.infra.loop.types import (
     DecidePolicy,
     StepContext,
     StepKind,

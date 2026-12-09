@@ -1636,7 +1636,7 @@ def _builtin_names() -> frozenset[str]:
 
 
 def _userspace_specs() -> List[ToolSpec]:
-    from core.modules.agent.core.code.userspace.tools import list_userspace_tool_specs
+    from core.modules.agent.core.code.infra.userspace.tools import list_userspace_tool_specs
 
     return list_userspace_tool_specs(builtin_names=_builtin_names())
 

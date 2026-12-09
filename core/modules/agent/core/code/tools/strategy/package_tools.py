@@ -8,7 +8,7 @@ from typing import Any, Dict
 from core.infra.export_import import ExportImport
 from core.infra.project_context import ProjectContext
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.agent_policy import resolve_user_read_path
+from core.modules.agent.core.code.policy.agent_policy import resolve_user_read_path
 from core.modules.strategy import Strategy
 
 

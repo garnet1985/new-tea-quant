@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from core.infra.ai import AiChannel
 from core.infra.ai.contracts import AiError, CompleteResult
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     ASK_DEFAULT_MAX_TOKENS,
     ASK_TEMPERATURE,
     PRODUCT_PROVIDER_ID,

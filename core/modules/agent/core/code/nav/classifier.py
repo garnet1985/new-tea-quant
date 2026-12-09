@@ -6,7 +6,7 @@ import logging
 from typing import Any, Dict, Optional
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.conf.conf import (
+from core.modules.agent.core.code.policy.conf import (
     CLASSIFIER_HEAVY_PROVIDER_IDS,
     CLASSIFIER_MAX_TOKENS_HEAVY,
     CLASSIFIER_MAX_TOKENS_LIGHT,
@@ -82,7 +82,7 @@ def classify_route(
             {
                 "role": "system",
                 "content": load_prompt(
-                    "specific/nav/classifier.md"
+                    "execution/nav/classifier.md"
                 ).rstrip(),
             },
             {"role": "user", "content": user_content},

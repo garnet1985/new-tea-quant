@@ -11,7 +11,7 @@ from core.modules.agent.core.code.executor.worker.work_lanes import (
     format_task_kind,
 )
 from core.modules.agent.core.code.executor.shared.turn_context import get_session_id
-from core.modules.agent.core.code.memory.task_memory import (
+from core.modules.agent.core.code.infra.memory.task_memory import (
     begin_work_handoff,
     complete_work_handoff,
 )

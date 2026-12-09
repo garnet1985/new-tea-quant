@@ -6,7 +6,7 @@ import pytest
 
 from core.modules.agent.core.code.intents.identity.chains.intro import IdentityIntroChain
 from .cases import IDENTITY_NO, IDENTITY_YES
-from core.modules.agent.core.code.loop.types import StepContext
+from core.modules.agent.core.code.infra.loop.types import StepContext
 from core.modules.agent.core.code.nav.patterns import is_product_identity_question
 from core.modules.agent.core.code.nav.router import regex_route
 

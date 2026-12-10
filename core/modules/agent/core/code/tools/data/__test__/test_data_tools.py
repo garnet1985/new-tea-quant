@@ -1,4 +1,4 @@
-"""Agent data tools：薄封装；域行为由 DataManager / DataSourceManager 覆盖。"""
+"""data_ext 内部助手薄封装（公开入口是 data_ext_ops）。域行为由 DataManager / DataSourceManager 覆盖。"""
 
 from __future__ import annotations
 

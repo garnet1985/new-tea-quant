@@ -63,7 +63,7 @@ def write_tag_files(arguments: Dict[str, Any]) -> Dict[str, Any]:
     )
     if not out.get("ok"):
         err = str(out.get("error") or "写入失败")
-        err = err.replace("scaffold_from_template", "create_tag")
+        err = err.replace("scaffold_from_template", "tag_ops action=create")
         payload = {"ok": False, "error": err}
         if "key" in out:
             payload["key"] = out["key"]
@@ -74,5 +74,5 @@ def write_tag_files(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "key": out.get("key") or parsed,
         "path": out.get("path") or located[1],
         "files": list(out.get("files") or []),
-        "note": "文件已覆盖。接着调用 validate_tag，通过之前不要跑打标。",
+        "note": "文件已覆盖。接着 tag_ops action=validate，通过之前不要跑打标。",
     }

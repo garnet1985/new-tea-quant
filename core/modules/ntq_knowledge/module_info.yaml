@@ -1,0 +1,12 @@
+name: modules.ntq_knowledge
+package: core
+group: core
+version: 0.6.2
+min_core_version: 0.6.1
+description: NTQ 产品知识库：wiki / know_how / framework_index 与本地检索 Facade。
+display_title: 产品知识库 - NTQ Knowledge
+dependencies: []
+changelog:
+- version: 0.6.2
+  changes:
+  - 从 agent 拆出：语料与检索同模块；供 agent explain / 评测复用

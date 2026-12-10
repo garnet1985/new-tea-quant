@@ -47,7 +47,7 @@ def _await_task(result: Dict[str, Any]) -> Dict[str, Any]:
             if status == "completed" and progress.get("kind") not in {"scan", "tag"}:
                 latest["note"] = "任务已结束。接着读执行报告，数字只能来自报告。"
             elif status == "completed" and progress.get("kind") == "tag":
-                latest["note"] = "打标已结束。接着 read_tag_report，数字只能来自报告。"
+                latest["note"] = "打标已结束。接着 read_report kind=tag，数字只能来自报告。"
             return _as_dict(jsonable(latest))
     latest["note"] = "等待超时，任务可能仍在跑。不要编写结果数字。"
     return _as_dict(jsonable(latest))

@@ -67,7 +67,8 @@ def test_patch_rejects_disable(monkeypatch, tmp_path: Path) -> None:
         {"key": "demo", "patch": {"is_enabled": False}}
     )
     assert out["ok"] is False
-    assert "set_strategy_enabled" in str(out.get("error") or "")
+    assert "strategy_ops" in str(out.get("error") or "")
+    assert "action=enable" in str(out.get("error") or "")
 
 
 def test_delete_requires_confirm() -> None:
@@ -84,13 +85,13 @@ def test_list_markets_ok() -> None:
 def test_catalog_wires_new_tools() -> None:
     for name in (
         "list_strategy_entities",
-        "read_sim_series",
-        "patch_strategy_settings",
+        "read_report",
+        "strategy_ops",
         "delete_strategy_version",
         "prune_strategy_scans",
         "list_markets",
         "describe_market",
-        "run_post_process",
+        "post_process_ops",
     ):
         assert ToolCatalog().get(name) is not None
         assert name in run_tool.__globals__.get("_HANDLERS", {}) or True
@@ -98,4 +99,5 @@ def test_catalog_wires_new_tools() -> None:
     from core.modules.agent.core.code.tools import tool_runner as runner
 
     assert "list_strategy_entities" in runner._HANDLERS
-    assert "run_post_process" in runner._HANDLERS
+    assert "post_process_ops" in runner._HANDLERS
+    assert "run_post_process" not in runner._HANDLERS

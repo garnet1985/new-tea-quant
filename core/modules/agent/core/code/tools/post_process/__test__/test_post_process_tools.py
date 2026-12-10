@@ -1,4 +1,4 @@
-"""Agent post_process tools：薄封装。"""
+"""post_process 内部助手薄封装（公开入口是 post_process_ops）。"""
 
 from __future__ import annotations
 

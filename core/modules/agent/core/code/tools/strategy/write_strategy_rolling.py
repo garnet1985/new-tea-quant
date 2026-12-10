@@ -42,7 +42,7 @@ def write_strategy_rolling(arguments: Dict[str, Any]) -> Dict[str, Any]:
     out = Strategy.write_user_rolling(key=parsed, rolling_py=body)
     if not out.get("ok"):
         err = str(out.get("error") or "写入失败").replace(
-            "scaffold_from_template", "create_strategy"
+            "scaffold_from_template", "strategy_ops action=create"
         )
         payload = {"ok": False, "error": err}
         if "key" in out:
@@ -53,5 +53,5 @@ def write_strategy_rolling(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "key": out.get("key") or parsed,
         "path": out.get("path") or located[1],
         "files": list(out.get("files") or ["rolling.py"]),
-        "note": "rolling.py 已覆盖。接着 validate_strategy_rolling，通过后再 start_rolling。",
+        "note": "rolling.py 已覆盖。接着 strategy_ops action=validate_rolling，通过后再 start_strategy_job job=rolling。",
     }

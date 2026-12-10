@@ -10,6 +10,7 @@ dependencies:
 - infra.discovery
 - infra.ai
 - infra.utils
+- modules.ntq_knowledge
 - modules.strategy
 - modules.tag
 - modules.data_manager
@@ -23,3 +24,4 @@ changelog:
   changes:
   - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
   - 原实现归档为 modules.agent_legacy；产品暂仍依赖 legacy
+  - wiki 语料迁入 modules.ntq_knowledge；新增 search_knowledge

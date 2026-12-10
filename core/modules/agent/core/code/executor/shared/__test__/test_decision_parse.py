@@ -53,27 +53,27 @@ def test_usable_reply_rejects_tool_only_residue():
 def test_decision_parses_dsml_invoke():
     raw = (
         '<|DSML|calls>\n'
-        '<|DSML|invoke name="search_wiki">\n'
+        '<|DSML|invoke name="search_knowledge">\n'
         '<|DSML|parameter name="query" string="true">fees 费率 settings</|DSML|parameter>\n'
         '</|DSML|invoke>\n'
         '</|DSML|calls>'
     )
-    chosen = decision(raw, {"search_wiki"})
-    assert chosen.get("tool") == "search_wiki"
+    chosen = decision(raw, {"search_knowledge"})
+    assert chosen.get("tool") == "search_knowledge"
     assert chosen.get("arguments") == {"query": "fees 费率 settings"}
 
 
 def test_usable_reply_rejects_dsml_markup():
     raw = (
         '<｜｜DSML｜｜ calls>\n'
-        '<｜｜DSML｜｜ invoke name="search_wiki">\n'
+        '<｜｜DSML｜｜ invoke name="search_knowledge">\n'
         '<｜｜DSML｜｜ parameter name="query" string="true">fees 费率 settings'
         '</｜｜DSML｜｜ parameter>\n'
         '</｜｜DSML｜｜ invoke>\n'
         '</｜｜DSML｜｜ calls>'
     )
     assert usable_reply(raw) == ""
-    assert decision(raw, {"search_wiki"}).get("tool") == "search_wiki"
+    assert decision(raw, {"search_knowledge"}).get("tool") == "search_knowledge"
 
 
 def test_decision_plain_reply_json():
@@ -83,17 +83,19 @@ def test_decision_plain_reply_json():
 
 def test_zero_opportunity_report_from_enum_summary():
     assert is_zero_opportunity_report(
-        "read_execution_report",
+        "read_report",
         {
             "ok": True,
+            "kind": "execution",
             "layer": "enum",
             "summary": {"total_opportunities": 0, "total_stocks": 300},
         },
     )
     assert not is_zero_opportunity_report(
-        "read_execution_report",
+        "read_report",
         {
             "ok": True,
+            "kind": "execution",
             "layer": "enum",
             "summary": {"total_opportunities": 12},
         },
@@ -102,8 +104,13 @@ def test_zero_opportunity_report_from_enum_summary():
 
 def test_zero_opportunity_report_portfolio_trades():
     assert is_zero_opportunity_report(
-        "read_execution_report",
-        {"ok": True, "layer": "portfolio", "summary": {"total_trades": 0}},
+        "read_report",
+        {
+            "ok": True,
+            "kind": "execution",
+            "layer": "portfolio",
+            "summary": {"total_trades": 0},
+        },
     )
 
 
@@ -160,7 +167,9 @@ def test_is_test_plan_confirm():
 
 
 def test_is_next_step_offer():
-    seen = [{"tool": "read_execution_report", "ok": True, "layer": "price"}]
+    seen = [
+        {"tool": "read_report", "ok": True, "kind": "execution", "layer": "price"}
+    ]
     offer = (
         "## 建议\n"
         "下一步：要不要用 100 万元本金做一版资金模拟，看看最多 10 只持仓时的组合表现？"
@@ -197,4 +206,6 @@ def test_is_portfolio_plan_confirm():
     assert is_portfolio_plan_confirm(plan)
     assert not asks_user_permission(plan)
     assert not is_deferred_plan_reply(plan)
-    assert not is_next_step_offer(plan, [{"tool": "read_execution_report", "ok": True}])
+    assert not is_next_step_offer(
+        plan, [{"tool": "read_report", "ok": True, "kind": "execution"}]
+    )

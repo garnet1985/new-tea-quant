@@ -15,6 +15,16 @@ from core.modules.agent.core.code.infra.loop.types import (
     StepResult,
     StepStatus,
 )
+from core.modules.agent.core.code.infra.loop.trace import (
+    TraceFrame,
+    TraceLog,
+    begin_trace,
+    get_trace,
+    record_step,
+    record_step_obj,
+    run_traced,
+    snapshot_trace,
+)
 from core.modules.agent.core.code.infra.loop.visits import (
     can_visit,
     chain_visit_key,
@@ -48,4 +58,12 @@ __all__ = [
     "can_visit",
     "record_visit",
     "check_and_record",
+    "TraceFrame",
+    "TraceLog",
+    "begin_trace",
+    "get_trace",
+    "record_step",
+    "record_step_obj",
+    "run_traced",
+    "snapshot_trace",
 ]

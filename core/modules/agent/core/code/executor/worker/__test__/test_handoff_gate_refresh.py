@@ -22,11 +22,11 @@ def test_refresh_work_gate_switches_allowlist() -> None:
     assert kind == "author"
     assert ideate is False
     assert allow is not None
-    assert "create_tag" in allow
-    assert "create_strategy" not in allow
-    assert "create_tag" in names
+    assert "tag_ops" in allow
+    assert "strategy_ops" not in allow
+    assert "tag_ops" in names
     assert messages[0]["role"] == "system"
-    assert "create_tag" in messages[0]["content"]
+    assert "tag_ops" in messages[0]["content"]
     assert any(
         m.get("role") == "user" and "白名单已切换" in str(m.get("content") or "")
         for m in messages

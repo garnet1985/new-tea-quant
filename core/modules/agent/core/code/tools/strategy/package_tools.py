@@ -141,5 +141,5 @@ def import_strategy_package(arguments: Dict[str, Any] | None = None) -> Dict[str
         "skipped_count": len(skipped),
         "errors": errors[:12],
         "message": "导入完成" if ok else "导入未完全成功",
-        "note": "导入后可用 list_strategy_summaries / validate_strategy 核对。",
+        "note": "导入后可用 list_strategy_summaries / strategy_ops action=validate 核对。",
     }

@@ -1,4 +1,4 @@
-"""write_post_process_adapter_files：薄封装 PostProcess.write_user_adapter_files。"""
+"""内部助手：post_process_ops(resource=adapter, action=write)。薄封装 PostProcess.write_user_adapter_files。"""
 
 from __future__ import annotations
 

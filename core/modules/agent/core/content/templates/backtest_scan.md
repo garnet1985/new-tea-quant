@@ -15,7 +15,7 @@
 
 #### 关键结果
 
-默认只亮下列（与 `read_scan_report` 摘要对齐；SSOT：`present_metrics`）。
+默认只亮下列（与 `read_report` kind=scan 摘要对齐；SSOT：`present_metrics`）。
 
 ```metrics
 扫描日期 | {YYYYMMDD}

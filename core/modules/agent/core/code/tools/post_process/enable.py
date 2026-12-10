@@ -1,4 +1,4 @@
-"""后处理启用开关：薄封装 PostProcess.set_enabled / set_run_enabled。"""
+"""内部助手：post_process_ops。processor action=enable；control action=set_run|get_run。薄封装 PostProcess.set_enabled / set_run_enabled。"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""按白名单加载 ``content/ntq_wiki`` 下的短文（不做全库 RAG）。"""
+"""按白名单加载 ntq_knowledge wiki 短文（不做全库 RAG）。"""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import List
 
 from core.modules.agent.core.code.policy.conf import DOCS_EXCERPT_MAX_CHARS
+from core.modules.ntq_knowledge import NtqKnowledge
 
-# explain → executor → code → core → content/
-_CONTENT_ROOT = Path(__file__).resolve().parents[3] / "content"
-_WIKI_ROOT = _CONTENT_ROOT / "ntq_wiki"
-_ALLOWLIST_DIR = _CONTENT_ROOT / "execution" / "explain"
+# explain → executor → code → core → content/execution/explain/
+_ALLOWLIST_DIR = (
+    Path(__file__).resolve().parents[3] / "content" / "execution" / "explain"
+)
 
 
 def load_allowlisted_docs(
@@ -22,7 +23,7 @@ def load_allowlisted_docs(
         return ""
     chunks: List[str] = []
     total = 0
-    root = _WIKI_ROOT.resolve()
+    root = NtqKnowledge.wiki_root().resolve()
     for raw in allow_path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):

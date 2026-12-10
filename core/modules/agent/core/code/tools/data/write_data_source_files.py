@@ -1,4 +1,4 @@
-"""write_data_source_files：薄封装 DataSourceManager.write_user_handler_files。"""
+"""内部助手：data_ext_ops(resource=data_source, action=write)。薄封装 DataSourceManager.write_user_handler_files。"""
 
 from __future__ import annotations
 

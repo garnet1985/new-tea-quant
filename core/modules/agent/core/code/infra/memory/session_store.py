@@ -270,10 +270,8 @@ PENDING_TAG_PLAN_CONFIRM = "awaiting_tag_plan_confirm"
 
 _EXECUTE_TOOLS_CLEAR_PENDING = frozenset(
     {
-        "create_strategy",
-        "write_strategy_files",
-        "create_tag",
-        "write_tag_files",
+        "strategy_ops",
+        "tag_ops",
     }
 )
 
@@ -339,23 +337,14 @@ def update_state_from_tool(
     if key:
         name = str(tool_name or "")
         if (
-            name.startswith(
-                ("create_tag", "write_tag", "validate_tag", "start_tag", "read_tag", "list_tag")
-            )
+            name == "tag_ops"
+            or name.startswith(("read_tag", "list_tag"))
             or str(result.get("kind") or "") == "tag"
         ):
             binding_updates["tag_key"] = key
-        elif name.startswith(
-            (
-                "create_table",
-                "write_table",
-                "validate_table",
-                "ensure_physical_table",
-                "list_data",
-                "describe_data",
-                "check_data",
-            )
-        ):
+        elif (
+            name == "data_ext_ops" and str(result.get("resource") or "") == "table"
+        ) or name.startswith(("list_data", "describe_data", "check_data")):
             binding_updates["table_key"] = key
         else:
             binding_updates["strategy_key"] = key

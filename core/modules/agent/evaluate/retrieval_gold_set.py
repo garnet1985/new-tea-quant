@@ -16,8 +16,8 @@ from typing import List, NotRequired, Optional, TypedDict
 
 class RetrievalCase(TypedDict):
     query: str
-    expected_wiki: Optional[str]  # search_wiki 应命中的相对路径；None=不期望命中 wiki
-    expected_index: Optional[str]  # lookup_framework_index 应命中的条目 title；None=不期望
+    expected_wiki: Optional[str]  # search_knowledge scope=wiki 应命中的相对路径；None=不期望命中 wiki
+    expected_index: Optional[str]  # search_knowledge scope=index 应命中的条目 title；None=不期望
     variant: str
     note: NotRequired[str]
 

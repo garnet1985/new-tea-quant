@@ -49,7 +49,7 @@ class WorkScanChain(_WorkEntry):
     """依赖齐全? → 否借 data_renew；是则交付骨架。"""
 
     id: ClassVar[str] = "work/scan"
-    stub_line: ClassVar[str] = "（work/scan）扫描入口；就绪检查与 start_scan 待接线。"
+    stub_line: ClassVar[str] = "（work/scan）扫描入口；就绪检查与 start_strategy_job job=scan 待接线。"
 
     def run(self, ctx: StepContext) -> StepResult:
         ready = ctx.extras.get("deps_ready")

@@ -10,11 +10,11 @@ from core.modules.cli.dev.handlers import DevHandlers
 
 def test_paths_from_tools_maps_explain_routes() -> None:
     paths = DevHandlers._paths_from_tools(
-        ["web_search✓", "search_wiki✗", "get_spot_quote✓", "read_file", "lookup_framework_index"]
+        ["web_search✓", "search_knowledge✗", "get_spot_quote✓", "read_file", "module_docs"]
     )
     assert paths == [
         "wiki（本地文档）",
-        "核心内置文档",
+        "核心模块文档",
         "用户代码",
         "互联网",
         "报价",

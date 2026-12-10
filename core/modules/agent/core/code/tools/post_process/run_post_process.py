@@ -1,4 +1,4 @@
-"""run_post_process：用已有扫描结果显式试跑某 PostProcessor。"""
+"""内部助手：post_process_ops(resource=control, action=run)。用已有扫描结果显式试跑某 PostProcessor。"""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def run_post_process(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     if not day.isdigit() or len(day) != 8:
         return {
             "ok": False,
-            "error": "没有可读的扫描日；请先 start_scan 或传入 date=YYYYMMDD",
+            "error": "没有可读的扫描日；请先 start_strategy_job job=scan 或传入 date=YYYYMMDD",
         }
     opp_path = scan_root / day / "opportunities.csv"
     opportunities = _load_opportunities(opp_path, limit=_clamp(args.get("limit"), 80))

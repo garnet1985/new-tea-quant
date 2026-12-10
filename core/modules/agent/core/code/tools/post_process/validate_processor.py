@@ -1,4 +1,4 @@
-"""validate_post_process_processor：薄封装 PostProcess.validate_user_post_processor。"""
+"""内部助手：post_process_ops(resource=processor, action=validate)。薄封装 PostProcess.validate_user_post_processor。"""
 
 from __future__ import annotations
 

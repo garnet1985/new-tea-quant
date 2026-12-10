@@ -38,20 +38,17 @@ def test_ideate_allowlist_no_writes() -> None:
     assert "list_data_contract_keys" in allow
     assert "list_tag_summaries" in allow
     assert "check_scan_readiness" in allow
-    assert "create_strategy" not in allow
-    assert "write_strategy_files" not in allow
-    assert "start_enumerate" not in allow
+    assert "strategy_ops" not in allow
+    assert "start_strategy_job" not in allow
 
 
 def test_author_allowlist() -> None:
     allow = resolve_strategy_allowlist("author")
-    assert "create_strategy" in allow
-    assert "validate_strategy" in allow
-    assert "set_strategy_enabled" in allow
+    assert "strategy_ops" in allow
     assert "list_indicators" in allow
     assert "describe_data_contract" in allow
-    assert "start_tag" not in allow
-    assert "create_table" not in allow
+    assert "tag_ops" not in allow
+    assert "data_ext_ops" not in allow
 
 
 def test_ops_scan_allows_renew_chain() -> None:
@@ -59,8 +56,8 @@ def test_ops_scan_allows_renew_chain() -> None:
     assert "check_scan_readiness" in allow
     assert "start_data_renew" in allow
     assert "read_renew_progress" in allow
-    assert "start_scan" in allow
-    assert "create_strategy" not in allow
+    assert "start_strategy_job" in allow
+    assert "strategy_ops" in allow
     assert "handoff_work" in allow
     assert "complete_work_handoff" in allow
 
@@ -75,7 +72,7 @@ def test_gate_continues_reuses_kind() -> None:
     assert kind == "author"
     assert force is False
     assert allow is not None
-    assert "create_strategy" in allow
+    assert "strategy_ops" in allow
 
 
 def test_gate_non_strategy_no_filter() -> None:

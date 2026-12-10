@@ -22,9 +22,8 @@ def test_scene_data_gap_strategy_probes_not_write_ext() -> None:
     assert "list_tag_summaries" in allow
     assert "list_indicators" in allow
     assert "handoff_work" in allow
-    assert "create_tag" not in allow
-    assert "create_table" not in allow
-    assert "create_data_contract" not in allow
+    assert "tag_ops" not in allow
+    assert "data_ext_ops" not in allow
 
 
 def test_scene_own_data_handoff_data_ext() -> None:
@@ -33,7 +32,8 @@ def test_scene_own_data_handoff_data_ext() -> None:
     assert lane == "data_ext"
     assert kind == "table"
     assert allow is not None
-    assert "create_table" in allow
+    assert "data_ext_ops" in allow
+    assert "list_data_tables" in allow
     assert "start_data_renew" not in allow  # 灌库不是 renew 捷径
     bad = handoff_work({"to_lane": "config_ops", "reason": "改配置"})
     assert bad.get("ok") is False
@@ -42,12 +42,12 @@ def test_scene_own_data_handoff_data_ext() -> None:
 def test_scene_partial_universe_author_has_probe() -> None:
     """部分股票回测：author 闸开着，采样约定在 prompt（契约侧可写 settings）。"""
     allow = resolve_allowlist("strategy", "author")
-    assert "write_strategy_files" in allow
+    assert "strategy_ops" in allow
     assert "list_stock_pool_dimensions" in allow
 
 
 def test_scene_scan_blocked_ops_scan_chain() -> None:
-    """扫不了：ops.scan 含就绪检查 + renew + start_scan。"""
+    """扫不了：ops.scan 含就绪检查 + renew + start_strategy_job。"""
     lane, kind, allow, _ = resolve_work_tool_gate("扫描今日机会")
     assert lane == "strategy"
     assert kind == "ops.scan"
@@ -57,7 +57,7 @@ def test_scene_scan_blocked_ops_scan_chain() -> None:
         "check_data_freshness",
         "start_data_renew",
         "read_renew_progress",
-        "start_scan",
+        "start_strategy_job",
         "handoff_work",
     ):
         assert name in allow

@@ -53,12 +53,20 @@
 
 ## 后续：省猫粮（工具面）— 未做
 
-**动机：** 全表约 86 工具；explain 白名单约 28。工具名进 system prompt，清单越长越费 token/猫粮。  
-**时机：** 放在「怎么省猫粮」专项里做，**不挡** explain 找答案收尾。
+**动机：** 工具名进 system prompt，清单越长越费 token/猫粮。  
+**时机：** 放在「怎么省猫粮」专项里做，**不挡** explain 找答案收尾。  
+**现状（2026-12-10）：** 已实现公开工具约 **55**（自 ~108 收拢）。
 
-- [ ] **合并 explain 只读族（优先）**
+- [x] **合并 explain 只读族（优先）**
   - `list_module_docs` / `search_module_docs` / `read_module_doc` → 单一 `module_docs`（`action=list|search|read`）
   - `search_core_code` / `read_core_code` → 单一 `core_code`（`action=search|read`）
   - 同步 catalog / runner / `WIKI_READ_TOOLS` / wiki 路径表 / `at` paths / 测试；**无兼容旧工具名**（0.x）
+- [x] **清已合并旧名 + strategy 写作域**
+  - 删 `start_*` 细作业 / `read_*_report` 细报告 / `search_wiki` / `lookup_framework_index` → `start_strategy_job` / `read_report` / `search_knowledge`
+  - `create/write/validate/enable/patch/rolling` → `strategy_ops(action=…)`
 - [ ] 评估 explain 白名单是否还能再瘦（少用的 list_* 是否移出 explain、仅留 work）
-- [ ] work 面 `create_*` / `validate_*` / `start_*` 按域收拢（strategy / tag / data）— 大改，另估；目标同样是缩 prompt 与误选
+- [x] work 面 tag 同构：`tag_ops(action=create|write|validate|enable|start)`
+- [x] work 面 data_ext 核心：`data_ext_ops(resource=table|data_source|data_contract, action=…)`
+- [x] `series_ops` / `post_process_ops` 写作同构
+- [x] `module_docs` / `core_code` 并进 `list_dir` / `search_files` / `read_file` 的 `root=module_doc|core` 分支
+

@@ -1,4 +1,4 @@
-"""create_table：薄封装 DataManager.scaffold_user_table。"""
+"""内部助手：data_ext_ops(resource=table, action=create)。薄封装 DataManager.scaffold_user_table。"""
 
 from __future__ import annotations
 

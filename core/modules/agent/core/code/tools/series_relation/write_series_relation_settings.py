@@ -1,4 +1,4 @@
-"""write_series_relation_settings：薄封装 SeriesRelation.write_user_series_relation_settings。"""
+"""内部助手：series_ops(action=write)。薄封装 SeriesRelation.write_user_series_relation_settings。"""
 
 from __future__ import annotations
 

@@ -181,7 +181,7 @@
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** 覆盖/校验策略目录 `rolling.py`（`rolling = { windows: [...] }`）；读当前主 version 的滚动对照 `report.json`。Agent：`write_strategy_rolling` / `validate_strategy_rolling` / `read_rolling_report`。
+- **描述：** 覆盖/校验策略目录 `rolling.py`（`rolling = { windows: [...] }`）；读当前主 version 的滚动对照 `report.json`。Agent：`strategy_ops`（`action=write_rolling` / `action=validate_rolling`）/ `read_rolling_report`。
 
 ### fetch_workbench_latest / fetch_workbench_by_version / list_workbench_versions
 

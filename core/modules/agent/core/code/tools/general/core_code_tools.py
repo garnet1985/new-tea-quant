@@ -1,4 +1,4 @@
-"""核心代码只读：模块白名单内 search / 片段 read。文档不够时再用来顺着实现。"""
+"""core_code：合并 search / read 核心源码（传参 action）。"""
 
 from __future__ import annotations
 
@@ -23,8 +23,49 @@ _SKIP_DIR_NAMES = frozenset(
 _MAX_READ_LINES = 120
 _MAX_READ_CHARS = min(READ_FILE_MAX_CHARS, 24_000)
 
+_ACTION_ALIASES: Dict[str, str] = {
+    "search": "search",
+    "find": "search",
+    "read": "read",
+    "get": "read",
+}
 
-def search_core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+CORE_CODE_ACTIONS = frozenset({"search", "read"})
+
+
+def core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """统一核心源码只读。``action``: search | read。"""
+    args = dict(arguments or {})
+    raw = args.pop("action", None)
+    action_key = str(raw or "").strip().lower()
+    if not action_key:
+        return {
+            "ok": False,
+            "error": (
+                "缺少 action。"
+                f"可选: {', '.join(sorted(CORE_CODE_ACTIONS))}"
+            ),
+        }
+    canonical = _ACTION_ALIASES.get(action_key)
+    if not canonical:
+        return {
+            "ok": False,
+            "error": (
+                f"未知 action={action_key!r}。"
+                f"可选: {', '.join(sorted(CORE_CODE_ACTIONS))}"
+            ),
+        }
+    if canonical == "search":
+        out = _search_core_code(args)
+    else:
+        out = _read_core_code(args)
+    if isinstance(out, dict) and out.get("ok"):
+        out = dict(out)
+        out.setdefault("action", canonical)
+    return out
+
+
+def _search_core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """在 core/modules/<module> 或 core/infra 内按关键字搜 .py（可限定 module）。"""
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"query", "module"}
@@ -88,7 +129,7 @@ def search_core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     }
 
 
-def read_core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+def _read_core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """读取某模块下一段 .py（默认最多 120 行）。path 相对模块根，如 facade.py。"""
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"module", "path", "start_line", "end_line"}

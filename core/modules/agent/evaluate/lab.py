@@ -13,7 +13,11 @@ from __future__ import annotations
 import argparse
 import sys
 
-from core.modules.agent.constants import LAB_ENV
+from core.modules.agent.constants import DEBUG_ENV, LAB_ENV
+from core.modules.agent.core.code.infra.lab.chain_log import (
+    chains_path,
+    debug_enabled,
+)
 from core.modules.agent.core.code.infra.lab.run_log import (
     compare_runs,
     format_compare,
@@ -47,9 +51,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "status":
         on = lab_enabled()
         print(f"lab_enabled={on} env={LAB_ENV}")
+        print(f"debug_enabled={debug_enabled()} env={DEBUG_ENV}")
         print(f"dir={lab_dir()}")
         print(f"runs={runs_path()}")
-        print("开法: export NTQ_AGENT_LAB=1  或  touch userspace/system/agent/lab/enabled")
+        print(f"chains={chains_path()}")
+        print(
+            "开法: export NTQ_AGENT_LAB=1 或 NTQ_AGENT_DEBUG=1"
+            "  或  touch userspace/system/agent/lab/enabled"
+        )
         return 0
     if args.cmd == "tail":
         print(format_tail(list_recent(max(1, int(args.n)))))

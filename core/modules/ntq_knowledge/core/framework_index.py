@@ -6,12 +6,11 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from core.modules.agent.core.code.tools.general.retrieval_aliases import (
-    expand_terms,
-)
+from core.modules.ntq_knowledge.core.aliases import expand_terms
+from core.modules.ntq_knowledge.core.paths import framework_index_path, wiki_root
 
-_WIKI_ROOT = Path(__file__).resolve().parents[3] / "content" / "ntq_wiki"
-_LOCAL_INDEX = _WIKI_ROOT / "framework_index.md"
+_WIKI_ROOT = wiki_root()
+_LOCAL_INDEX = framework_index_path()
 
 _FIELD_RE = re.compile(
     r"^-\s*(keywords|wiki|module|code|note)\s*:\s*(.*)\s*$",

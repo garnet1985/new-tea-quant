@@ -54,11 +54,8 @@ from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 
 _REPORT_TOOLS = frozenset(
     {
-        "read_execution_report",
-        "read_attribution_report",
-        "read_scan_report",
+        "read_report",
         "list_strategy_summaries",
-        "read_tag_report",
         "list_tag_summaries",
     }
 )
@@ -400,7 +397,7 @@ def run(
         elif (
             zero_heal_active
             and saw_rerun_after_zero
-            and tool_name in {"read_execution_report", "read_scan_report"}
+            and _is_opportunity_report(tool_name, result)
             and result.get("ok")
         ):
             zero_heal_active = False
@@ -746,14 +743,22 @@ def is_deferred_plan_reply(reply: str) -> bool:
     )
 
 
+def _is_opportunity_report(tool_name: str, result: Dict[str, Any]) -> bool:
+    """read_report 的 execution / scan（零机会自愈只认这两类）。"""
+    if str(tool_name or "").strip() != "read_report":
+        return False
+    if not isinstance(result, dict):
+        return False
+    return str(result.get("kind") or "").strip() in {"execution", "scan"}
+
+
 def is_zero_opportunity_report(tool_name: str, result: Dict[str, Any]) -> bool:
     if not isinstance(result, dict) or not result.get("ok"):
         return False
-    name = str(tool_name or "").strip()
-    if name == "read_scan_report":
-        return _as_nonneg_int(result.get("total_opportunities")) == 0
-    if name != "read_execution_report":
+    if not _is_opportunity_report(tool_name, result):
         return False
+    if str(result.get("kind") or "").strip() == "scan":
+        return _as_nonneg_int(result.get("total_opportunities")) == 0
     # 多层一次读：任一层机会/交易为 0 即触发自愈
     layers = result.get("layers")
     if isinstance(layers, dict) and layers:

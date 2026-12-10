@@ -39,8 +39,9 @@ core/modules/agent/
     └── content/
         ├── global/
         ├── execution/           # intent·chain 文案与 pack
-        ├── templates/           # present 模版
-        └── ntq_wiki/
+        └── templates/           # present 模版
+
+产品 wiki → modules.ntq_knowledge（独立模块）
 ```
 
 ```mermaid

@@ -64,7 +64,9 @@ def test_read_execution_layers_one_call(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert out.get("layer") == "price"
 
     seen: list = []
-    record_tool_seen(seen, "read_execution_report", out)
+    stamped = dict(out)
+    stamped["kind"] = "execution"
+    record_tool_seen(seen, "read_report", stamped)
     layers = {row.get("layer") for row in seen}
     assert layers == {"enum", "price"}
     assert resolve_present_scenario("帮我回测怎么样", seen) == "backtest_price"

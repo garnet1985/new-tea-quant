@@ -1,4 +1,4 @@
-"""create_data_contract：薄封装 ContractIssuer.scaffold_user_contract。"""
+"""内部助手：data_ext_ops(resource=data_contract, action=create)。薄封装 ContractIssuer.scaffold_user_contract。"""
 
 from __future__ import annotations
 

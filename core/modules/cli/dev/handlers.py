@@ -647,28 +647,20 @@ class DevHandlers:
     def _paths_from_tools(tools: list) -> list[str]:
         """工具名 → 找答案路径（与 explain 路径表一致；核心代码暂无工具）。"""
         order = (
-            ("wiki（本地文档）", ("search_wiki",)),
+            ("wiki（本地文档）", ("search_knowledge",)),
             ("策略 settings 核验", ("lookup_settings_field",)),
             ("产品版本", ("lookup_product_version",)),
             (
                 "核心模块文档",
-                (
-                    "lookup_framework_index",
-                    "list_module_docs",
-                    "search_module_docs",
-                    "read_module_doc",
-                ),
+                ("list_dir", "search_files", "read_file"),
             ),
             ("用户代码", ("list_dir", "search_files", "read_file")),
-            ("核心代码", ("search_core_code", "read_core_code")),
+            ("核心代码", ("search_files", "read_file")),
             ("互联网", ("web_search", "read_url")),
             (
                 "产出物",
                 (
-                    "read_execution_report",
-                    "read_scan_report",
-                    "read_attribution_report",
-                    "read_rolling_report",
+                    "read_report",
                     "read_progress",
                 ),
             ),

@@ -1,4 +1,4 @@
-"""write_table_files：薄封装 DataManager.write_user_table_files。"""
+"""内部助手：data_ext_ops(resource=table, action=write)。薄封装 DataManager.write_user_table_files。"""
 
 from __future__ import annotations
 

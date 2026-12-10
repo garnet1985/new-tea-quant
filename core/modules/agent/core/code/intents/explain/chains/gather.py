@@ -16,27 +16,18 @@ from core.modules.agent.core.code.infra.loop.types import (
 )
 
 _WIKI_TOOLS: Tuple[str, ...] = (
-    "wiki_search",
-    "list_module_docs",
-    "search_module_docs",
-    "read_module_doc",
+    "search_knowledge",
+    "list_dir",
     "read_file",
     "search_files",
 )
 _REPORT_TOOLS: Tuple[str, ...] = _WIKI_TOOLS + (
-    "read_execution_report",
-    "read_attribution_report",
-    "read_scan_report",
-    "read_rolling_report",
+    "read_report",
     "list_strategy_summaries",
     "list_tag_summaries",
-    "read_tag_report",
 )
 _CODE_TOOLS: Tuple[str, ...] = (
-    "list_module_docs",
-    "search_module_docs",
-    "read_module_doc",
-    "lookup_framework_index",
+    "search_knowledge",
     "list_dir",
     "search_files",
     "read_file",

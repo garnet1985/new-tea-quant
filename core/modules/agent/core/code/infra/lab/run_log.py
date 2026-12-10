@@ -106,6 +106,13 @@ def _append_lab_run(
         "reply_chars": len(reply),
         "reply_preview": reply[:_REPLY_PREVIEW],
     }
+    # 若本轮有 Step chain trace（debug/lab），一并写入 runs 便于对照
+    chain_trace = bill.get("_chain_trace")
+    if isinstance(chain_trace, Mapping) and isinstance(chain_trace.get("chains"), list):
+        entry["chains"] = list(chain_trace.get("chains") or [])
+        entry["chains_intent"] = str(chain_trace.get("intent") or "")
+        entry["chains_ms_total"] = _float(chain_trace.get("ms_total"))
+
     if error:
         entry["error"] = str(error)[:500]
     tag_s = str(tag or "").strip()

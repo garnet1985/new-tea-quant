@@ -27,13 +27,9 @@ _FS_RESEARCH: FrozenSet[str] = frozenset(
     {
         "web_search",
         "read_url",
-        "search_wiki",
-        "lookup_framework_index",
+        "search_knowledge",
         "lookup_settings_field",
         "lookup_product_version",
-        "list_module_docs",
-        "search_module_docs",
-        "read_module_doc",
         "list_custom_modules",
     }
 )
@@ -46,24 +42,15 @@ _STRAT_READ: FrozenSet[str] = frozenset(
         "read_progress",
         "cancel_job",
         "list_strategy_summaries",
-        "read_execution_report",
-        "read_attribution_report",
-        "read_scan_report",
-        "read_rolling_report",
-        "read_strategy_entity_report",
+        "read_report",
         "list_strategy_entities",
-        "read_sim_series",
         "list_markets",
         "describe_market",
     }
 )
 _STRAT_AUTHOR = frozenset(
     {
-        "create_strategy",
-        "write_strategy_files",
-        "patch_strategy_settings",
-        "validate_strategy",
-        "set_strategy_enabled",
+        "strategy_ops",
         "export_strategy_package",
         "import_strategy_package",
         "delete_strategy_version",
@@ -89,34 +76,21 @@ _STRAT_PROBE = frozenset(
 _STRAT_KINDS: dict[str, FrozenSet[str]] = {
     "ideate": _FS_RESEARCH | _STRAT_PROBE,
     "author": _STRAT_AUTHOR | _STRAT_PROBE,
-    "run.enumerate": frozenset({"validate_strategy", "start_enumerate"}),
-    "run.price_factor": frozenset({"validate_strategy", "start_price_factor"}),
-    "run.portfolio": frozenset({"validate_strategy", "start_portfolio"}),
-    "run.simulate": frozenset({"validate_strategy", "start_simulate"}),
-    "analyze.attribute": frozenset(
-        {
-            "write_strategy_files",
-            "start_attribute_enumerate",
-            "start_attribute_price",
-            "start_attribute_portfolio",
-        }
-    ),
-    "analyze.rolling": frozenset(
-        {
-            "write_strategy_rolling",
-            "validate_strategy_rolling",
-            "start_rolling",
-        }
-    ),
+    "run.enumerate": frozenset({"strategy_ops", "start_strategy_job"}),
+    "run.price_factor": frozenset({"strategy_ops", "start_strategy_job"}),
+    "run.portfolio": frozenset({"strategy_ops", "start_strategy_job"}),
+    "run.simulate": frozenset({"strategy_ops", "start_strategy_job"}),
+    "analyze.attribute": frozenset({"strategy_ops", "start_strategy_job"}),
+    "analyze.rolling": frozenset({"strategy_ops", "start_strategy_job"}),
     "ops.scan": frozenset(
         {
-            "validate_strategy",
+            "strategy_ops",
             "check_scan_readiness",
             "check_data_freshness",
             "start_data_renew",
             "read_renew_progress",
             "list_data_sources",
-            "start_scan",
+            "start_strategy_job",
         }
     )
     | _STRAT_PROBE,
@@ -133,16 +107,19 @@ _STRAT_BROAD = frozenset().union(_STRAT_COMMON, *(_STRAT_KINDS.values()))
 
 # ----- tag -----
 _TAG_READ = frozenset(
-    {"read_progress", "cancel_job", "list_tag_summaries", "read_tag_report"}
+    {
+        "read_progress",
+        "cancel_job",
+        "list_tag_summaries",
+        "read_report",
+    }
 )
-_TAG_AUTHOR = frozenset(
-    {"create_tag", "write_tag_files", "validate_tag", "set_tag_enabled"}
-)
+_TAG_AUTHOR = frozenset({"tag_ops"})
 _TAG_KINDS: dict[str, FrozenSet[str]] = {
     "ideate": frozenset(),
     "author": _TAG_AUTHOR,
-    "run": frozenset({"validate_tag", "start_tag"}),
-    "investigate": _TAG_AUTHOR | frozenset({"validate_tag", "start_tag"}),
+    "run": frozenset({"tag_ops"}),
+    "investigate": _TAG_AUTHOR,
 }
 _TAG_PROBE = frozenset(
     {
@@ -196,63 +173,43 @@ _DOPS_BROAD = frozenset().union(_DOPS_COMMON, *(_DOPS_KINDS.values()))
 # ----- data_ext -----
 _DEXT_TABLE = frozenset(
     {
-        "create_table",
-        "write_table_files",
-        "validate_table",
-        "ensure_physical_table",
+        "data_ext_ops",
         "list_data_tables",
         "describe_data_table",
     }
 )
 _DEXT_DS = frozenset(
     {
-        "create_data_source",
-        "write_data_source_files",
-        "register_data_source",
-        "validate_data_source",
+        "data_ext_ops",
         "list_data_sources",
     }
 )
 _DEXT_DC = frozenset(
     {
-        "create_data_contract",
-        "write_data_contract_files",
-        "register_data_contract_key",
-        "validate_data_contract",
+        "data_ext_ops",
         "describe_data_contract",
         "list_data_contract_keys",
     }
 )
 _DEXT_PPA = frozenset(
     {
-        "create_post_process_adapter",
-        "write_post_process_adapter_files",
-        "validate_post_process_adapter",
+        "post_process_ops",
         "list_post_process_adapters",
         "describe_post_process_adapter",
     }
 )
 _DEXT_PPP = frozenset(
     {
-        "create_post_process_processor",
-        "write_post_process_processor",
-        "validate_post_process_processor",
+        "post_process_ops",
         "list_post_process_processors",
         "describe_post_process_processor",
-        "set_post_processor_enabled",
-        "set_post_process_run_enabled",
-        "get_post_process_run_enabled",
-        "run_post_process",
     }
 )
 _DEXT_SERIES = frozenset(
     {
+        "series_ops",
         "list_series_relations",
         "describe_series_relation",
-        "create_series_relation",
-        "write_series_relation_settings",
-        "validate_series_relation",
-        "run_series_relation",
     }
 )
 _DEXT_KINDS: dict[str, FrozenSet[str]] = {
@@ -278,7 +235,7 @@ _DEXT_COMMON = _FS | frozenset(
         "list_post_process_processors",
         "list_series_relations",
         "describe_series_relation",
-        "get_post_process_run_enabled",
+        "post_process_ops",
         "preview_disable_module",
         "set_module_enabled",
     }
@@ -287,7 +244,7 @@ _DEXT_BROAD = frozenset().union(_DEXT_COMMON, *(_DEXT_KINDS.values()))
 
 # ----- config_ops（只读；系统配置写盘未接，mutate=引导）-----
 _CFG_INSPECT = _FS | frozenset(
-    {"lookup_settings_field", "lookup_product_version", "list_module_docs"}
+    {"lookup_settings_field", "lookup_product_version", "read_file", "search_files"}
 )
 _CFG_KINDS: dict[str, FrozenSet[str]] = {
     "inspect": _CFG_INSPECT,
@@ -365,7 +322,7 @@ _KIND_RULES_DEXT = tuple(
         ("pp_adapter", r"后处理|adapter|PostProcess"),
         ("data_contract", r"数据契约|data_contract|契约"),
         ("data_source", r"数据源|data_source|handler"),
-        ("table", r"建表|建一张表|建个表|用户表|create_table|cust_"),
+        ("table", r"建表|建一张表|建个表|用户表|create_table|data_ext_ops|cust_"),
         ("series_relation", r"序列关系|series_relation"),
     )
 )
@@ -670,7 +627,7 @@ def ideate_plan_nudge(lane: str) -> str:
         return (
             "本轮为构思确认（ideate）。只 reply 一张短「## 特征标签计划」确认卡："
             "一句话目标 + 最多 4 条默认（范围/区间/更新/本轮）+ 加粗「请回复执行」+ [下一步]。"
-            "全文尽量不超过 10 行；不要长背景。确认前不要 create/write/start_tag。"
+            "全文尽量不超过 10 行；不要长背景。确认前不要 tag_ops。"
         )
     return (
         "本轮为构思确认（ideate）。只 reply 一张短「## 测试计划」确认卡："

@@ -15,7 +15,7 @@ def test_fees_not_in_active_settings():
     assert out["in_settings"] is False
     assert out["status"] == "ignored"
     assert "market_rules" in out["ssot"]
-    assert "search_module_docs" in out["next"]
+    assert "module_doc" in out["next"] or "search_files" in out["next"]
 
 
 def test_goal_still_active():
@@ -30,7 +30,7 @@ def test_unknown_field_points_to_search():
     assert out["ok"] is True
     assert out["in_settings"] is False
     assert out["status"] == "unknown"
-    assert "search_module_docs" in out["next"] or "search_wiki" in out["next"]
+    assert "module_doc" in out["next"] or "search_knowledge" in out["next"]
 
 
 def test_runner_wires_lookup_settings_field():

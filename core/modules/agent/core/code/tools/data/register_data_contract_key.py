@@ -1,4 +1,4 @@
-"""register_data_contract_key：薄封装 ContractIssuer.apply_user_data_key。"""
+"""内部助手：data_ext_ops(resource=data_contract, action=register)。薄封装 ContractIssuer.apply_user_data_key。"""
 
 from __future__ import annotations
 

@@ -15,14 +15,14 @@ from core.modules.agent.core.code.infra.present.present import (
 
 PRODUCT_DISCLAIMER = "新茶提供的仅仅是参考建议，无法为您的结果负责哦。"
 _NEXT_ITEM_RE = re.compile(r"^(?:[-•*]|\d+[.)、])\s*(.+)$")
-# 气泡内免责仅限回测 / 扫描结果（present scenario 或对应报告工具）
-_REPORT_TOOL_NAMES = frozenset(
+# 气泡内免责仅限回测 / 扫描结果（present scenario 或 read_report 的这些 kind）
+_REPORT_KINDS = frozenset(
     {
-        "read_scan_report",
-        "read_execution_report",
-        "read_attribution_report",
-        "read_sim_series",
-        "read_strategy_entity_report",
+        "scan",
+        "execution",
+        "attribution",
+        "sim_series",
+        "entity",
     }
 )
 _SOFT_DISC_RE = re.compile(
@@ -43,7 +43,9 @@ def scenario_wants_disclaimer(
             continue
         if not row.get("ok"):
             continue
-        if str(row.get("tool") or "").strip() in _REPORT_TOOL_NAMES:
+        if str(row.get("tool") or "").strip() != "read_report":
+            continue
+        if str(row.get("kind") or "").strip() in _REPORT_KINDS:
             return True
     return False
 

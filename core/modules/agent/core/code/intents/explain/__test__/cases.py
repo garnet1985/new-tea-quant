@@ -31,7 +31,7 @@ EXPLAIN_REPORT_NEED_SEARCH = [
 
 # 代码 → gather → reply
 EXPLAIN_CODE = [
-    "validate_strategy 的调用链怎么走",
+    "strategy_ops action=validate 的调用链怎么走",
     "帮我讲讲这段策略源码在做什么",
 ]
 

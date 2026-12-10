@@ -15,13 +15,13 @@ from core.modules.agent.core.code.infra.present.present import (
 
 
 def test_resolve_backtest_price_needs_tool_and_intent() -> None:
-    tools = [{"tool": "read_execution_report", "ok": True, "layer": "price"}]
+    tools = [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "price"}]
     assert resolve_present_scenario("帮我总结一下价格层", tools) == "backtest_price"
     assert resolve_present_scenario("帮我总结一下价格层", []) is None
     assert (
         resolve_present_scenario(
             "随便聊聊",
-            [{"tool": "read_execution_report", "ok": True, "layer": "price"}],
+            [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "price"}],
         )
         is None
     )
@@ -30,25 +30,25 @@ def test_resolve_backtest_price_needs_tool_and_intent() -> None:
     assert (
         resolve_present_scenario(
             "帮我总结",
-            [{"tool": "read_execution_report", "ok": True, "layer": "portfolio"}],
+            [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "portfolio"}],
         )
         == "backtest_portfolio"
     )
     assert (
         resolve_present_scenario(
             "帮我总结一下机会盘点",
-            [{"tool": "read_execution_report", "ok": True, "layer": "enum"}],
+            [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "enum"}],
         )
         == "backtest_enum"
     )
 
 
 def test_resolve_scan_attribution_and_entity_into_price() -> None:
-    scan = [{"tool": "read_scan_report", "ok": True}]
+    scan = [{"tool": "read_report", "ok": True, "kind": "scan"}]
     assert resolve_present_scenario("扫描结果怎么样", scan) == "backtest_scan"
     assert resolve_present_scenario("帮我总结一下", scan) == "backtest_scan"
 
-    attr = [{"tool": "read_attribution_report", "ok": True}]
+    attr = [{"tool": "read_report", "ok": True, "kind": "attribution"}]
     assert resolve_present_scenario("止盈止损对照怎么样", attr) == "backtest_attribution"
     assert resolve_present_scenario("帮我解读一下", attr) == "backtest_attribution"
 
@@ -58,7 +58,7 @@ def test_resolve_scan_attribution_and_entity_into_price() -> None:
     assert (
         resolve_present_scenario(
             "帮我看看报告",
-            [{"tool": "read_strategy_entity_report", "ok": True}],
+            [{"tool": "read_report", "ok": True, "kind": "entity"}],
         )
         == "backtest_price"
     )
@@ -67,7 +67,7 @@ def test_resolve_scan_attribution_and_entity_into_price() -> None:
     assert (
         resolve_present_scenario(
             "只要原文，不要排版",
-            [{"tool": "read_execution_report", "ok": True, "layer": "price"}],
+            [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "price"}],
         )
         is None
     )

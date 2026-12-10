@@ -1,4 +1,4 @@
-"""validate_data_source：薄封装 DataSourceManager.validate_user_handler。"""
+"""内部助手：data_ext_ops(resource=data_source, action=validate)。薄封装 DataSourceManager.validate_user_handler。"""
 
 from __future__ import annotations
 

@@ -103,7 +103,7 @@ def read_tag_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
         return {
             "ok": False,
             "key": parsed,
-            "error": "没有找到标签性能报告。请先 start_tag",
+            "error": "没有找到标签性能报告。请先 tag_ops action=start",
         }
     summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
     picked = {name: summary.get(name) for name in _SUMMARY_FIELDS if name in summary}

@@ -1,4 +1,4 @@
-"""create_series_relation：薄封装 SeriesRelation.scaffold_user_series_relation。"""
+"""内部助手：series_ops(action=create)。薄封装 SeriesRelation.scaffold_user_series_relation。"""
 
 from __future__ import annotations
 

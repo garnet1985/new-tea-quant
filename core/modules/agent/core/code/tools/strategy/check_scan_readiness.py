@@ -23,7 +23,7 @@ def check_scan_readiness(arguments: Dict[str, Any] | None = None) -> Dict[str, A
         "block_reason": block,
         "note": (
             "若 block_reason 非空：用白话告诉用户为何扫不了，并问是否先更新数据；"
-            "用户同意后再 start_data_renew，完成后再 start_scan。"
+            "用户同意后再 start_data_renew，完成后再 start_strategy_job job=scan。"
             "不要擅自全量 renew，也不要静默开扫。"
             if block
             else "数据门禁已通过。开扫前仍须策略已启用且通过校验。"

@@ -196,7 +196,7 @@ def _gate(arguments: Dict[str, Any], label: str) -> str | Dict[str, Any]:
         return located
     folder, relative = located
     if not folder.is_dir():
-        return {"ok": False, "error": f"策略不存在: {relative}。请先 create_strategy"}
+        return {"ok": False, "error": f"策略不存在: {relative}。请先 strategy_ops action=create"}
 
     checked = validate_strategy({"key": parsed})
     if not checked.get("ok"):

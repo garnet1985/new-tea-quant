@@ -1,4 +1,4 @@
-"""run_series_relation：薄封装 SeriesRelation.run（同步跑批）。"""
+"""内部助手：series_ops(action=run)。薄封装 SeriesRelation.run（同步跑批）。"""
 
 from __future__ import annotations
 

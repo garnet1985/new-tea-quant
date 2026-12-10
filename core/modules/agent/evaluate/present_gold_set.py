@@ -27,13 +27,13 @@ class PresentCase(TypedDict):
 PRESENT_RESOLVE_CASES: List[PresentCase] = [
     {
         "text": "这段价格回测怎么样",
-        "tools": [{"tool": "read_execution_report", "ok": True, "layer": "price"}],
+        "tools": [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "price"}],
         "scenario": "backtest_price",
         "note": "价格偏弱解读入口",
     },
     {
         "text": "机会数为 0 怎么回事",
-        "tools": [{"tool": "read_execution_report", "ok": True, "layer": "enum"}],
+        "tools": [{"tool": "read_report", "ok": True, "kind": "execution", "layer": "enum"}],
         "scenario": "backtest_enum",
         "note": "机会盘点为空",
     },
@@ -45,19 +45,19 @@ PRESENT_RESOLVE_CASES: List[PresentCase] = [
     },
     {
         "text": "这只股票这次回测怎么样",
-        "tools": [{"tool": "read_strategy_entity_report", "ok": True}],
+        "tools": [{"tool": "read_report", "ok": True, "kind": "entity"}],
         "scenario": "backtest_price",
         "note": "点名单股",
     },
     {
         "text": "扫描结果怎么样",
-        "tools": [{"tool": "read_scan_report", "ok": True}],
+        "tools": [{"tool": "read_report", "ok": True, "kind": "scan"}],
         "scenario": "backtest_scan",
         "note": "扫描命中",
     },
     {
         "text": "止盈止损对照解读一下",
-        "tools": [{"tool": "read_attribution_report", "ok": True}],
+        "tools": [{"tool": "read_report", "ok": True, "kind": "attribution"}],
         "scenario": "backtest_attribution",
         "note": "参数对照",
     },

@@ -12,17 +12,17 @@ from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 
 def test_run_allowlist_skips_research_and_probe() -> None:
     allow = resolve_allowlist("strategy", "run.price_factor")
-    assert "start_price_factor" in allow
-    assert "read_execution_report" in allow
+    assert "start_strategy_job" in allow
+    assert "read_report" in allow
     assert "web_search" not in allow
-    assert "search_wiki" not in allow
+    assert "search_knowledge" not in allow
     assert "list_indicators" not in allow
     assert "handoff_work" in allow
 
 
 def test_ideate_keeps_probe_and_research() -> None:
     allow = resolve_allowlist("strategy", "ideate")
-    assert "create_strategy" not in allow
+    assert "strategy_ops" not in allow
     assert "list_indicators" in allow
     assert "web_search" in allow
 

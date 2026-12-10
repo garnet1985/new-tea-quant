@@ -29,7 +29,7 @@ _REPORT_RE = re.compile(
     r"报告里|"
     r"中间(数据|结果|层)|"
     r"枚举结果|机会数|资金曲线|回撤|"
-    r"read_execution_report|execution_report"
+    r"read_report|execution_report"
     r")",
     re.IGNORECASE,
 )

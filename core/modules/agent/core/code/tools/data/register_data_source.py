@@ -1,4 +1,4 @@
-"""register_data_source：薄封装 DataSourceManager.apply_mapping_entry。"""
+"""内部助手：data_ext_ops(resource=data_source, action=register)。薄封装 DataSourceManager.apply_mapping_entry。"""
 
 from __future__ import annotations
 

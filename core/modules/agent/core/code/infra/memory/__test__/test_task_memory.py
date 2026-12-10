@@ -64,7 +64,7 @@ def test_update_state_from_tool_writes_binding(session_dir: Path) -> None:
     store.update_state_from_tool(
         {"ok": True, "key": "demo_s", "total_return": 0.12},
         sid,
-        tool_name="create_strategy",
+        tool_name="strategy_ops",
     )
     cur = tm.get_task(sid)
     assert cur is not None

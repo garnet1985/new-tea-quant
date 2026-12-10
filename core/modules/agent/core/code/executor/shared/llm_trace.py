@@ -106,6 +106,21 @@ def note_llm_step(
         billing["ask_log"] = log
     log.append(entry)
 
+    # 开发者 chain trace：费用挂到当前 Step 帧
+    try:
+        from core.modules.agent.core.code.infra.loop.trace import (
+            note_llm_on_current_frame,
+        )
+
+        note_llm_on_current_frame(
+            catfood=float(step_catfood or 0),
+            usage=usage_ints or None,
+            prompt_chars=prompt_chars,
+            reply_chars=reply_chars,
+        )
+    except Exception:
+        pass
+
 
 def summarize_llm_trace(billing: Mapping[str, Any] | None) -> Dict[str, Any]:
     """从 ask_log 汇总：按 intent 聚合 + 逐步列表。"""

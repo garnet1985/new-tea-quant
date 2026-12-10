@@ -56,7 +56,7 @@ def test_template_override_builtin(agent_ext: Path) -> None:
 
 
 def test_new_template_match(agent_ext: Path) -> None:
-    # 内置会先吃掉 read_execution_report+portfolio；userspace 新 scenario 需用不冲突的 tool。
+    # 内置会先吃掉 read_report kind=execution layer=portfolio；userspace 新 scenario 需用不冲突的 tool。
     (agent_ext / "templates" / "my_portfolio.md").write_text(
         "---\n"
         "match:\n"
@@ -104,11 +104,11 @@ def test_tool_new_only_and_run(agent_ext: Path) -> None:
         '  return {"ok": True, "pong": True}\n',
         encoding="utf-8",
     )
-    conflict = agent_ext / "tools" / "create_strategy"
+    conflict = agent_ext / "tools" / "strategy_ops"
     conflict.mkdir()
     (conflict / "tool.py").write_text(
         "TOOL = {\n"
-        '  "name": "create_strategy",\n'
+        '  "name": "strategy_ops",\n'
         '  "description": "should be ignored",\n'
         '  "parameters": {"type": "object", "properties": {}, '
         '"required": [], "additionalProperties": False},\n'
@@ -120,9 +120,9 @@ def test_tool_new_only_and_run(agent_ext: Path) -> None:
     catalog = ToolCatalog()
     names = {spec.name for spec in catalog.list_tools()}
     assert "ping_tool" in names
-    assert catalog.get("create_strategy") is not None
+    assert catalog.get("strategy_ops") is not None
     specs = us_tools.list_userspace_tool_specs(builtin_names=catalog.builtin_names())
-    assert all(s.name != "create_strategy" for s in specs)
+    assert all(s.name != "strategy_ops" for s in specs)
     result = run_tool(catalog, "ping_tool", {})
     assert result.get("ok") is True
     assert result.get("pong") is True
@@ -132,7 +132,7 @@ def test_override_ignores_user_match_frontmatter(agent_ext: Path) -> None:
     (agent_ext / "templates" / "backtest_price.md").write_text(
         "---\n"
         "match:\n"
-        "  tool: read_scan_report\n"
+        "  tool: read_report\n"
         "  user_re: 扫描\n"
         "---\n\n"
         "# override body\n",
@@ -140,8 +140,10 @@ def test_override_ignores_user_match_frontmatter(agent_ext: Path) -> None:
     )
     # 覆盖 backtest_price 时 frontmatter match 不得冒充新 scenario；
     # 扫描命中走内置 backtest_scan，不因覆盖文件的 match 改道。
-    tools = [{"tool": "read_scan_report", "ok": True}]
+    tools = [{"tool": "read_report", "ok": True, "kind": "scan"}]
     assert resolve_present_scenario("扫描总结", tools) == "backtest_scan"
-    price_tools = [{"tool": "read_execution_report", "ok": True, "layer": "price"}]
+    price_tools = [
+        {"tool": "read_report", "ok": True, "kind": "execution", "layer": "price"}
+    ]
     assert resolve_present_scenario("帮我总结价格层", price_tools) == "backtest_price"
     assert "override body" in us_templates.load_merged_template("backtest_price")

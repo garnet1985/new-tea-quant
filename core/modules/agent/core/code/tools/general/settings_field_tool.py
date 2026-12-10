@@ -15,13 +15,13 @@ _STRIPPED_OR_MOVED: Dict[str, Dict[str, str]] = {
         "status": "ignored",
         "summary": "已从策略 settings 迁出；加载时会被忽略并剥掉，改它不影响回测扣费。",
         "ssot": "market_rules.costs.fee_components",
-        "next_tools": "search_module_docs(module=market_rules) → read_module_doc(USER_GUIDE.md)",
+        "next_tools": "search_files(root=module_doc, module=market_rules) → read_file(root=module_doc, path=USER_GUIDE.md)",
     },
     "analysis": {
         "status": "retired",
         "summary": "已退役；旧 settings 残留加载时会被剥掉。",
         "ssot": "",
-        "next_tools": "search_wiki / search_module_docs 确认替代能力",
+        "next_tools": "search_knowledge(scope=wiki) / search_files root=module_doc 确认替代能力",
     },
 }
 
@@ -101,7 +101,7 @@ def lookup_settings_field(arguments: Dict[str, Any] | None = None) -> Dict[str, 
         "ssot": "",
         "next": (
             "先告诉用户：策略 settings 里没有这个生效字段。"
-            " 再 search_wiki / search_module_docs / lookup_framework_index 查它实际落在哪。"
+            " 再 search_knowledge（scope=wiki 或 index）/ search_files root=module_doc 查它实际落在哪。"
         ),
         "note": "不要把用户策略文件里的历史残留当成框架仍支持的配置。",
     }
@@ -116,12 +116,12 @@ def _active_hit(
     summary: str,
 ) -> Dict[str, Any]:
     next_hint = (
-        "用 search_wiki 查 config_strategy_settings 等说明书；"
-        "不够再 search_module_docs（strategy）或 lookup_framework_index。"
+        "用 search_knowledge(scope=wiki) 查 config_strategy_settings 等说明书；"
+        "不够再 search_files(root=module_doc, module=strategy) 或 search_knowledge(scope=index)。"
     )
     if nested:
         next_hint = (
-            f"根块 `{top}` 有效；子路径 `{nested}` 的细节请 search_wiki / "
+            f"根块 `{top}` 有效；子路径 `{nested}` 的细节请 search_knowledge(scope=wiki) / "
             "read 说明书对应小节，不要凭记忆编字段含义。"
         )
     return {

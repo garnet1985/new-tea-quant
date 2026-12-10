@@ -1,4 +1,4 @@
-"""userspace 只读：列目录、搜文件内容、读文件。"""
+"""只读文件：userspace / 模块契约文档 / core 源码（``root`` 分支）。"""
 
 from __future__ import annotations
 
@@ -12,11 +12,13 @@ from core.modules.agent.core.code.policy.conf import (
     SEARCH_FILES_MAX_HITS,
     SEARCH_FILES_MAX_LINE_CHARS,
 )
+from core.modules.agent.core.code.tools.general.core_code_tools import core_code
 from core.modules.agent.core.code.tools.general.fs_read_cache import (
     cache_get,
     cache_put,
     normalize_userspace_rel,
 )
+from core.modules.agent.core.code.tools.general.module_docs_tools import module_docs
 
 _TEXT_SUFFIXES = frozenset(
     {
@@ -33,10 +35,49 @@ _TEXT_SUFFIXES = frozenset(
     }
 )
 
+_ROOT_ALIASES = {
+    "userspace": "userspace",
+    "user": "userspace",
+    "module_doc": "module_doc",
+    "module_docs": "module_doc",
+    "doc": "module_doc",
+    "docs": "module_doc",
+    "core": "core",
+    "code": "core",
+}
+
+
+def _norm_root(raw: Any) -> str | Dict[str, Any]:
+    key = str(raw or "userspace").strip().lower() or "userspace"
+    root = _ROOT_ALIASES.get(key)
+    if not root:
+        return {
+            "ok": False,
+            "error": (
+                f"未知 root={key!r}。"
+                "可选: userspace | module_doc | core"
+            ),
+        }
+    return root
+
 
 def list_dir(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """列出 userspace 下某相对目录的一层条目。"""
-    args = arguments if isinstance(arguments, dict) else {}
+    """列目录。``root=userspace``（默认）或 ``module_doc``（须 module）。"""
+    args = dict(arguments or {})
+    root = _norm_root(args.pop("root", None))
+    if isinstance(root, dict):
+        return root
+    if root == "module_doc":
+        extra = set(args) - {"module"}
+        if extra:
+            return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
+        return module_docs({"action": "list", "module": args.get("module")})
+    if root == "core":
+        return {
+            "ok": False,
+            "error": "root=core 不支持 list_dir；请用 search_files root=core",
+        }
+
     extra = set(args) - {"path"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
@@ -66,6 +107,7 @@ def list_dir(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
         entries.append({"name": name, "kind": kind, "path": f"{rel}/{name}"})
     result = {
         "ok": True,
+        "root": "userspace",
         "path": rel,
         "entries": entries,
         "count": len(entries),
@@ -76,8 +118,34 @@ def list_dir(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
 
 
 def search_files(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """在允许的 userspace 树内按子串搜文件内容（默认 *.py）。"""
-    args = arguments if isinstance(arguments, dict) else {}
+    """按子串搜文件。``root=userspace|module_doc|core``。"""
+    args = dict(arguments or {})
+    root = _norm_root(args.pop("root", None))
+    if isinstance(root, dict):
+        return root
+    if root == "module_doc":
+        extra = set(args) - {"query", "module"}
+        if extra:
+            return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
+        return module_docs(
+            {
+                "action": "search",
+                "query": args.get("query"),
+                "module": args.get("module"),
+            }
+        )
+    if root == "core":
+        extra = set(args) - {"query", "module"}
+        if extra:
+            return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
+        return core_code(
+            {
+                "action": "search",
+                "query": args.get("query"),
+                "module": args.get("module"),
+            }
+        )
+
     extra = set(args) - {"query", "path", "glob"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
@@ -96,16 +164,16 @@ def search_files(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
         return {"ok": False, "error": "glob 须为字符串"}
     glob_pat = glob_pat.strip()
     try:
-        root = resolve_user_read_path(root_rel)
+        root_path = resolve_user_read_path(root_rel)
     except AgentError as exc:
         return {"ok": False, "error": str(exc)}
-    if not root.is_dir():
+    if not root_path.is_dir():
         return {"ok": False, "error": f"目录不存在: {root_rel}"}
 
     hits: List[Dict[str, Any]] = []
     truncated = False
     try:
-        candidates = sorted(root.rglob(glob_pat))
+        candidates = sorted(root_path.rglob(glob_pat))
     except OSError as exc:
         return {"ok": False, "error": f"搜索失败: {exc}"}
     for path in candidates:
@@ -138,6 +206,7 @@ def search_files(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
             break
     return {
         "ok": True,
+        "root": "userspace",
         "query": query,
         "path": root_rel,
         "glob": glob_pat,
@@ -149,8 +218,36 @@ def search_files(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
 
 
 def read_file(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """读取 userspace 内允许的文本文件。"""
-    args = arguments if isinstance(arguments, dict) else {}
+    """读文件。``root=userspace|module_doc|core``。"""
+    args = dict(arguments or {})
+    root = _norm_root(args.pop("root", None))
+    if isinstance(root, dict):
+        return root
+    if root == "module_doc":
+        extra = set(args) - {"module", "path"}
+        if extra:
+            return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
+        return module_docs(
+            {
+                "action": "read",
+                "module": args.get("module"),
+                "path": args.get("path"),
+            }
+        )
+    if root == "core":
+        extra = set(args) - {"module", "path", "start_line", "end_line"}
+        if extra:
+            return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
+        return core_code(
+            {
+                "action": "read",
+                "module": args.get("module"),
+                "path": args.get("path"),
+                "start_line": args.get("start_line"),
+                "end_line": args.get("end_line"),
+            }
+        )
+
     extra = set(args) - {"path", "max_chars", "start_line"}
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
@@ -189,13 +286,14 @@ def read_file(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     body = sliced[:max_chars]
     result = {
         "ok": True,
+        "root": "userspace",
         "path": rel,
         "start_line": start_line,
         "total_lines": len(lines),
         "chars": len(body),
         "truncated": truncated,
         "content": body,
-        "note": "只读。要改策略/标签请用对应 write_* 工具整文件覆盖。",
+        "note": "只读。要改策略/标签请用对应 ops 工具。",
     }
     cache_put("read_file", cache_key, result)
     return result

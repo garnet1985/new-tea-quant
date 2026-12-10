@@ -29,11 +29,10 @@ def test_tag_gate() -> None:
     assert kind == "author"
     assert force is False
     assert allow is not None
-    assert "create_tag" in allow
-    assert "set_tag_enabled" in allow
+    assert "tag_ops" in allow
     assert "list_indicators" in allow
     assert "describe_data_contract" in allow
-    assert "create_strategy" not in allow
+    assert "strategy_ops" not in allow
 
 
 def test_data_ops_renew() -> None:
@@ -43,7 +42,7 @@ def test_data_ops_renew() -> None:
     assert force is False
     assert allow is not None
     assert "start_data_renew" in allow
-    assert "create_table" not in allow
+    assert "data_ext_ops" not in allow
 
 
 def test_data_ext_table() -> None:
@@ -52,8 +51,10 @@ def test_data_ext_table() -> None:
     assert kind == "table"
     assert force is False
     assert allow is not None
-    assert "create_table" in allow
-    assert "start_enumerate" not in allow
+    assert "data_ext_ops" in allow
+    assert "list_data_tables" in allow
+    assert "describe_data_table" in allow
+    assert "start_strategy_job" not in allow
 
 
 def test_config_ops_readonly() -> None:
@@ -65,14 +66,14 @@ def test_config_ops_readonly() -> None:
     assert "lookup_settings_field" in allow
     assert "lookup_product_version" in allow
     assert "start_data_renew" not in allow
-    assert "create_table" not in allow
+    assert "data_ext_ops" not in allow
 
 
 def test_data_ext_empty_kind_readonly_common() -> None:
     allow = resolve_allowlist("data_ext", "")
     assert "list_data_tables" in allow
-    assert "create_table" not in allow
-    assert "create_data_contract" not in allow
+    assert "describe_data_table" in allow
+    assert "data_ext_ops" not in allow
 
 
 def test_data_ops_inspect_has_describe_contract() -> None:
@@ -91,12 +92,12 @@ def test_continues_tag() -> None:
     assert kind == "run"
     assert force is False
     assert allow is not None
-    assert "start_tag" in allow
+    assert "tag_ops" in allow
 
 
 def test_strategy_ideate_still() -> None:
     allow = resolve_allowlist("strategy", "ideate")
-    assert "create_strategy" not in allow
+    assert "strategy_ops" not in allow
     assert "list_strategy_summaries" in allow
     assert "list_indicators" in allow
 
@@ -139,15 +140,15 @@ def test_confirm_utterance() -> None:
         pending="",
     )
     assert force_f is True and lane_f == "strategy" and kind_f == "investigate"
-    assert allow_f is not None and "write_strategy_files" in allow_f
-    assert "start_price_factor" in allow_f
+    assert allow_f is not None and "strategy_ops" in allow_f
+    assert "start_strategy_job" in allow_f
     lane, kind, allow, force = resolve_work_tool_gate(
         "对，就是这套准则，请在历史数据里测试一下，看看结果如何",
         existing_task_kind="strategy.ideate",
         pending="",
     )
     assert force is True and kind == "investigate"
-    assert allow is not None and "start_price_factor" in allow
+    assert allow is not None and "start_strategy_job" in allow
     # Task 丢了也要开 strategy 闸，不能落到无 lane
     lane3, kind3, allow3, force3 = resolve_work_tool_gate(
         "对，就是这套准则，请在历史数据里测试一下，看看结果如何",
@@ -155,7 +156,7 @@ def test_confirm_utterance() -> None:
         pending="",
     )
     assert force3 is True and lane3 == "strategy" and kind3 == "investigate"
-    assert allow3 is not None and "write_strategy_files" in allow3
+    assert allow3 is not None and "strategy_ops" in allow3
 
 
 def test_upgrade_after_confirm() -> None:
@@ -180,9 +181,8 @@ def test_gate_confirm_opens_author() -> None:
     assert kind == "investigate"
     assert force is True
     assert allow is not None
-    assert "create_strategy" in allow
-    assert "write_strategy_files" in allow
-    assert "start_price_factor" in allow
+    assert "strategy_ops" in allow
+    assert "start_strategy_job" in allow
 
     lane2, kind2, allow2, force2 = resolve_work_tool_gate(
         "好的，开始",
@@ -190,7 +190,7 @@ def test_gate_confirm_opens_author() -> None:
         pending=PENDING_PLAN,
     )
     assert kind2 == "investigate" and force2 is True
-    assert allow2 is not None and "start_price_factor" in allow2
+    assert allow2 is not None and "start_strategy_job" in allow2
 
 
 def test_gate_confirm_tag() -> None:
@@ -203,7 +203,7 @@ def test_gate_confirm_tag() -> None:
     assert kind == "author"
     assert force is True
     assert allow is not None
-    assert "create_tag" in allow
+    assert "tag_ops" in allow
 
 
 def test_gate_confirm_portfolio() -> None:
@@ -216,7 +216,7 @@ def test_gate_confirm_portfolio() -> None:
     assert kind == "run.portfolio"
     assert force is True
     assert allow is not None
-    assert "start_portfolio" in allow
+    assert "start_strategy_job" in allow
 
 
 def test_gate_pending_ideate_continues_stays_readonly() -> None:
@@ -230,7 +230,7 @@ def test_gate_pending_ideate_continues_stays_readonly() -> None:
     assert kind == "ideate"
     assert force is True
     assert allow is not None
-    assert "create_strategy" not in allow
+    assert "strategy_ops" not in allow
     assert "list_strategy_summaries" in allow
 
 
@@ -248,8 +248,8 @@ def test_pending_defaults_to_go_now_without_magic_phrases() -> None:
     assert lane == "strategy"
     assert kind == "investigate"
     assert allow is not None
-    assert "write_strategy_files" in allow
-    assert "start_price_factor" in allow
+    assert "strategy_ops" in allow
+    assert "start_strategy_job" in allow
 
     # 任意补准则也算确认
     assert is_go_now("按 20% 分位以下来", pending=PENDING_PLAN)
@@ -262,7 +262,7 @@ def test_pending_defaults_to_go_now_without_magic_phrases() -> None:
         pending=PENDING_PLAN,
     )
     assert hold_kind == "ideate"
-    assert hold_allow is not None and "write_strategy_files" not in hold_allow
+    assert hold_allow is not None and "strategy_ops" not in hold_allow
 
 
 def test_gate_resumes_task_when_utterance_has_no_lane() -> None:
@@ -278,5 +278,5 @@ def test_gate_resumes_task_when_utterance_has_no_lane() -> None:
     assert lane == "strategy"
     assert kind == "investigate"
     assert allow is not None
-    assert "write_strategy_files" in allow
-    assert "start_price_factor" in allow
+    assert "strategy_ops" in allow
+    assert "start_strategy_job" in allow

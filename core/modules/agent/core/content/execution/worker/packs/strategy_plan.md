@@ -27,4 +27,4 @@
 ```
 
 - 标题下**第一屏必须能看清要用户做什么**（「回复执行」）；细节用短列表，不要散文。
-- 确认后：create → write → validate → start_enumerate / start_price_factor → read；**本阶段不要 start_portfolio**。
+- 确认后：`strategy_ops`（目录不存在 `action=create`，已存在 `action=write`）→ `action=validate` → `start_strategy_job`（`job=enumerate` 或 `job=price_factor`）→ `read_report`；**本阶段不要 `job=portfolio`**。

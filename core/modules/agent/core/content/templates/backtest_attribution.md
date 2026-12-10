@@ -17,7 +17,7 @@
 
 #### 关键结果
 
-默认只亮下列（与 `read_attribution_report` 对齐；SSOT：`present_metrics`）：
+默认只亮下列（与 `read_report` kind=attribution 对齐；SSOT：`present_metrics`）：
 
 ```metrics
 对照结论 | {headline 白话一句}

@@ -1,12 +1,9 @@
-"""检索召回评测：跑 search_wiki + lookup_framework_index，算 Recall@K。
-
-与线上一致：直接调底层检索函数（search_wiki / load_local_entries + match_entries），
-不触发远端会员通道、不记账。改进前后跑同一套 ``RETRIEVAL_CASES`` 对比。
+"""检索召回评测：跑 search_knowledge（scope=wiki）与 NtqKnowledge 索引，算 Recall@K。
 
 用法::
 
-    python -m core.modules.agent.evaluate.retrieval_harness            # 基线
-    python -m core.modules.agent.evaluate.retrieval_harness --rerank   # 开启 rerank 后对比
+    python -m core.modules.agent.evaluate.retrieval_harness
+    python -m core.modules.agent.evaluate.retrieval_harness --rerank
 """
 
 from __future__ import annotations
@@ -16,12 +13,11 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence
 
-from core.modules.agent.core.code.tools.general.framework_index_lib import (
-    load_local_entries,
-    match_entries,
+from core.modules.agent.core.code.tools.general.knowledge_search_tool import (
+    search_knowledge,
 )
-from core.modules.agent.core.code.tools.general.wiki_search_tool import search_wiki
 from core.modules.agent.evaluate.retrieval_gold_set import RETRIEVAL_CASES, RetrievalCase
+from core.modules.ntq_knowledge import NtqKnowledge
 
 
 @dataclass
@@ -31,7 +27,7 @@ class RetrievalMetrics:
     wiki_relevant: int = 0
     index_recall_at_k: Dict[int, int] = field(default_factory=dict)
     index_relevant: int = 0
-    false_positive: int = 0  # negative 却命中
+    false_positive: int = 0
     misses: List[Dict[str, str]] = field(default_factory=list)
 
 
@@ -44,17 +40,17 @@ def _index_hit_titles(hits: Sequence[Dict[str, Any]]) -> List[str]:
 
 
 def run_wiki(query: str) -> List[Dict[str, Any]]:
-    out = search_wiki({"query": query})
+    out = search_knowledge({"query": query, "scope": "wiki"})
     if not isinstance(out, dict) or not out.get("ok"):
         return []
     return list(out.get("hits") or [])
 
 
 def run_index(query: str, limit: int = 10) -> List[Dict[str, Any]]:
-    entries = load_local_entries()
-    if not entries:
+    out = NtqKnowledge.lookup_index(query, limit=limit)
+    if not out.get("ok"):
         return []
-    return match_entries(query, entries, limit=limit)
+    return list(out.get("hits") or [])
 
 
 def evaluate(
@@ -63,7 +59,6 @@ def evaluate(
     ks: Sequence[int] = (1, 3, 5),
     rerank: bool = False,
 ) -> Dict[str, RetrievalMetrics]:
-    """返回 overall + 各 variant 的指标。"""
     buckets: Dict[str, RetrievalMetrics] = {"overall": RetrievalMetrics()}
     for case in cases:
         variant = str(case.get("variant") or "unknown")
@@ -112,16 +107,13 @@ def evaluate(
                             target.index_recall_at_k.get(k, 0) + 1
                         )
 
-        if variant == "negative":
-            # 负样本：命中了任意 wiki 即误报
-            if wiki_hits:
-                for target in (buckets["overall"], m):
-                    target.false_positive += 1
+        if variant == "negative" and wiki_hits:
+            for target in (buckets["overall"], m):
+                target.false_positive += 1
     return buckets
 
 
 def _rerank_wiki(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """B3 接入点：预留 rerank 后处理。未启用 rerank 模块时原样返回。"""
     try:
         from core.modules.agent.core.code.tools.general import rerank as _rerank
     except ImportError:
@@ -140,7 +132,9 @@ def _fmt(name: str, m: RetrievalMetrics, ks: Sequence[int]) -> str:
 
     parts = [f"[{name}] n={m.total}"]
     if m.wiki_relevant:
-        wr = " ".join(f"R@{k}={rate(m.wiki_recall_at_k.get(k, 0), m.wiki_relevant)}" for k in ks)
+        wr = " ".join(
+            f"R@{k}={rate(m.wiki_recall_at_k.get(k, 0), m.wiki_relevant)}" for k in ks
+        )
         parts.append(f"wiki({m.wiki_relevant}): {wr}")
     if m.index_relevant:
         ir = " ".join(
@@ -153,12 +147,8 @@ def _fmt(name: str, m: RetrievalMetrics, ks: Sequence[int]) -> str:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--rerank", action="store_true", help="启用 wiki rerank 后处理")
-    parser.add_argument(
-        "--variant",
-        default="",
-        help="只跑某 variant（exact/paraphrase/negative），默认全部",
-    )
+    parser.add_argument("--rerank", action="store_true")
+    parser.add_argument("--variant", default="")
     args = parser.parse_args(argv)
 
     cases = list(RETRIEVAL_CASES)
@@ -172,7 +162,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         if name in buckets:
             print(_fmt(name, buckets[name], ks))
 
-    # 漏召明细（paraphrase 最值得看）
     para = buckets.get("paraphrase")
     if para and para.misses:
         print("\n-- paraphrase 漏召 Top --")

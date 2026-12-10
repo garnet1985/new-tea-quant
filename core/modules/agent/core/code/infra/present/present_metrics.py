@@ -1,6 +1,6 @@
 """Present 指标优先级 SSOT（RD1）。
 
-与 ``read_execution_report`` / ``read_scan_report`` 摘要字段对齐：
+与 ``read_report``（kind=execution / scan）摘要字段对齐：
 默认只亮 ``highlight``；其余进「若你想看更多」；禁止向模型要摘要里没有的键。
 """
 

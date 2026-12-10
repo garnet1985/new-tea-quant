@@ -73,7 +73,7 @@ def _gate(arguments: Dict[str, Any]) -> str | Dict[str, Any]:
         return located
     folder, relative = located
     if not folder.is_dir():
-        return {"ok": False, "error": f"标签不存在: {relative}。请先 create_tag"}
+        return {"ok": False, "error": f"标签不存在: {relative}。请先 tag_ops action=create"}
 
     checked = validate_tag({"key": parsed})
     if not checked.get("ok"):

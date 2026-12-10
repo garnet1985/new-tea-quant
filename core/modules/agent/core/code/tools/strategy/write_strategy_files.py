@@ -70,7 +70,7 @@ def write_strategy_files(arguments: Dict[str, Any]) -> Dict[str, Any]:
     )
     if not out.get("ok"):
         err = str(out.get("error") or "写入失败")
-        err = err.replace("scaffold_from_template", "create_strategy")
+        err = err.replace("scaffold_from_template", "strategy_ops action=create")
         payload = {"ok": False, "error": err}
         if "key" in out:
             payload["key"] = out["key"]
@@ -79,7 +79,7 @@ def write_strategy_files(arguments: Dict[str, Any]) -> Dict[str, Any]:
     written = list(out.get("files") or [])
     note = "文件已覆盖。"
     if "strategy.py" in written or "settings.py" in written:
-        note += "接着调用 validate_strategy，通过之前不要回测。"
+        note += "接着调用 strategy_ops action=validate，通过之前不要回测。"
     if "attribution.py" in written:
         note += "归因配置已更新，可重新 start_attribute_*。"
     return {

@@ -17,8 +17,9 @@ _LOCAL_TOOLS = (
     "list_data_tables",
     "list_data_sources",
     "list_data_contract_keys",
-    "wiki_search",
-    "list_module_docs",
+    "search_knowledge",
+    "read_file",
+    "list_dir",
     "search_files",
     "read_file",
 )

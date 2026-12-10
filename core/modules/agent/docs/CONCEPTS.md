@@ -68,6 +68,20 @@
 
 **`unknown`：** 总门兜底（无法归入上列）→ 固定回复：说明不理解并请换说法。无子 nav、无工具、无 LLM。  
 
+**知识语料：** 产品 wiki / framework_index 在 **`modules.ntq_knowledge`**（语料+检索同模块）。agent 工具 `search_knowledge`（scope=wiki|index|all）；模块契约 / 核心源码经 `list_dir` / `search_files` / `read_file` 的 `root=module_doc|core` 分支。
+
+**策略工具：** 写作 `strategy_ops`（action=create|write|validate|enable|patch|write_rolling|validate_rolling）；作业 `start_strategy_job`（job=…）；报告 `read_report`（kind=…）。
+
+**标签工具：** `tag_ops`（action=create|write|validate|enable|start）；摘要 `list_tag_summaries`；报告 `read_report`（kind=tag）。
+
+**数据扩展工具：** 写作 `data_ext_ops`（resource=table|data_source|data_contract，action=create|write|validate|register|ensure；ensure 仅 table，register 仅 data_source/data_contract；table 的表种类仍用 kind=data|map|…）。只读仍 `list_data_tables` / `describe_data_table` / `list_data_sources` / `list_data_contract_keys` / `describe_data_contract`。
+
+**序列关系工具：** 写作 `series_ops`（action=create|write|validate|run）。只读仍 `list_series_relations` / `describe_series_relation`。
+
+**后处理工具：** 写作 `post_process_ops`（resource=adapter|processor|control。adapter：create|write|validate；processor：create|write|validate|enable；control：set_run|get_run|run）。只读仍 `list_post_process_adapters` / `describe_post_process_adapter` / `list_post_process_processors` / `describe_post_process_processor`。
+
+**开发者 chain trace（debug）：** 每步用稳定 **Step.id**；一轮对话在内存组 `TraceLog`（`input` + `chains[]`：id / kind / status / **visit_key·fp·visit_n·repeat_max** / catfood / tokens / ms / call|handoff…；整轮附 `visit_counts`）。`run_traced` 按 DEC-15 `check_and_record`；超限帧 `visit_ok=false` 并收束。`NTQ_AGENT_DEBUG=1` 或 `NTQ_AGENT_LAB=1`（或 lab/enabled）→ `lab/chains.jsonl`；schema 供远端复用。实现：`infra/loop/trace.py` · `infra/lab/chain_log.py`。不进用户气泡。
+
 **层与目录：** `code/` 一级为 `infra/` · `policy/` · `nav/` · `tools/` · `intents/`。  
 `nav/` 与 `intents/` **同层**——`nav/<intent>.py` 只选 chain；`intents/<intent>/` 只放 chains / state / classify。  
 支撑（loop / memory / context / present / provider / lab / userspace）进 `infra/`；硬策略与运行旋钮进 `policy/`（模块根 `conf/` 仍是 yaml 可配默认）。  

@@ -1,4 +1,4 @@
-"""validate_series_relation：薄封装 SeriesRelation.validate_user_series_relation。"""
+"""内部助手：series_ops(action=validate)。薄封装 SeriesRelation.validate_user_series_relation。"""
 
 from __future__ import annotations
 

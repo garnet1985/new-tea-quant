@@ -1,0 +1,4 @@
+# ntq_knowledge 可配默认（当前检索上限以 constants 为准）
+search:
+  max_hits: 40
+  snippet_max_chars: 200

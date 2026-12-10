@@ -67,13 +67,13 @@ def test_wiki_insufficient_tool_keeps_searching(
             if "还没有足够答案" in body or "换一条" in body:
                 seen_nudges.append(body)
         if step["n"] == 1:
-            return '{"tool":"search_wiki","arguments":{"query":"夏普"}}'
+            return '{"tool":"search_knowledge","arguments":{"query":"夏普","scope":"wiki"}}'
         if step["n"] == 2:
             return '{"reply":"根据工具结果，夏普在报告里是这样读的。"}'
         return '{"reply":"收束"}'
 
     def fake_use_tool(_catalog: Any, tool: str, _args: Any) -> Dict[str, Any]:
-        assert tool == "search_wiki"
+        assert tool == "search_knowledge"
         return {"ok": False, "error": "not found"}
 
     monkeypatch.setattr(explain_pipe, "ask", fake_ask)

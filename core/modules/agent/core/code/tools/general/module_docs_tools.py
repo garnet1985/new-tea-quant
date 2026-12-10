@@ -1,4 +1,4 @@
-"""只读各模块文档（API / USER_GUIDE 等）：wiki 不够时的契约兜底。"""
+"""module_docs：合并 list / search / read 模块契约文档（传参 action）。"""
 
 from __future__ import annotations
 
@@ -24,8 +24,53 @@ _ALLOWED_DOC_NAMES = frozenset(
     }
 )
 
+_ACTION_ALIASES: Dict[str, str] = {
+    "list": "list",
+    "ls": "list",
+    "search": "search",
+    "find": "search",
+    "read": "read",
+    "get": "read",
+}
 
-def list_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+MODULE_DOCS_ACTIONS = frozenset({"list", "search", "read"})
+
+
+def module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """统一模块契约文档。``action``: list | search | read。"""
+    args = dict(arguments or {})
+    raw = args.pop("action", None)
+    action_key = str(raw or "").strip().lower()
+    if not action_key:
+        return {
+            "ok": False,
+            "error": (
+                "缺少 action。"
+                f"可选: {', '.join(sorted(MODULE_DOCS_ACTIONS))}"
+            ),
+        }
+    canonical = _ACTION_ALIASES.get(action_key)
+    if not canonical:
+        return {
+            "ok": False,
+            "error": (
+                f"未知 action={action_key!r}。"
+                f"可选: {', '.join(sorted(MODULE_DOCS_ACTIONS))}"
+            ),
+        }
+    if canonical == "list":
+        out = _list_module_docs(args)
+    elif canonical == "search":
+        out = _search_module_docs(args)
+    else:
+        out = _read_module_doc(args)
+    if isinstance(out, dict) and out.get("ok"):
+        out = dict(out)
+        out.setdefault("action", canonical)
+    return out
+
+
+def _list_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """列出某模块可读的文档文件（试点：模块文档 SSOT）。"""
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"module"}
@@ -47,7 +92,7 @@ def list_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     }
 
 
-def read_module_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+def _read_module_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """读取模块文档全文（截断）。path 如 USER_GUIDE.md 或 docs/USER_GUIDE.md / API.md。"""
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"module", "path"}
@@ -87,7 +132,7 @@ def read_module_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     }
 
 
-def search_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+def _search_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """在各模块白名单文档内按子串搜索（可限定 module）。"""
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"query", "module"}
@@ -144,7 +189,7 @@ def search_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
         "hits": hits,
         "count": len(hits),
         "truncated": truncated,
-        "note": "模块契约文档检索。App 用法优先 search_wiki。",
+        "note": "模块契约文档检索。App 用法优先 search_knowledge(scope=wiki)。",
     }
 
 

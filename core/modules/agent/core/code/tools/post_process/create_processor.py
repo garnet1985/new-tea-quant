@@ -1,4 +1,4 @@
-"""create_post_process_processor：薄封装 PostProcess.scaffold_user_post_processor。"""
+"""内部助手：post_process_ops(resource=processor, action=create)。薄封装 PostProcess.scaffold_user_post_processor。"""
 
 from __future__ import annotations
 

@@ -6,6 +6,7 @@ from typing import Any, Dict, FrozenSet
 
 # 再导出：大量代码从 conf.conf 取常量（SSOT 在 agent.constants）
 from core.modules.agent.constants import (  # noqa: F401
+    DEBUG_ENV,
     DEFAULT_SESSION_ID,
     DEV_OWN_DEFAULT_PROVIDER_ID,
     LAB_ENV,

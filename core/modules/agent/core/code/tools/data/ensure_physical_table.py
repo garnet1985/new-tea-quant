@@ -1,4 +1,4 @@
-"""ensure_physical_table：薄封装 DataManager.ensure_user_table。"""
+"""内部助手：data_ext_ops(resource=table, action=ensure)。薄封装 DataManager.ensure_user_table。"""
 
 from __future__ import annotations
 

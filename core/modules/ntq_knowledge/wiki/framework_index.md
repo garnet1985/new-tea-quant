@@ -59,7 +59,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表再�
 - wiki: know_how/config_strategy_settings.md
 - module: modules.market_rules · costs.fee_components（fees 已迁出）
 - code: core/modules/strategy/.../execute_fp_whitelist.py; core/modules/market_rules/docs/USER_GUIDE.md
-- note: 先 lookup_settings_field 核验；ignored/unknown 再 search_module_docs，勿堆专用 FAQ
+- note: 先 lookup_settings_field 核验；ignored/unknown 再 search_files root=module_doc，勿堆专用 FAQ
 
 ## 当前 NTQ / 模块版本号
 

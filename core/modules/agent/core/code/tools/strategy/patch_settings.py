@@ -37,7 +37,7 @@ def patch_strategy_settings(arguments: Dict[str, Any] | None = None) -> Dict[str
     if "is_enabled" in patch and patch.get("is_enabled") is not True:
         return {
             "ok": False,
-            "error": "请用 set_strategy_enabled 改启用状态，不要在 patch 里关 is_enabled",
+            "error": "请用 strategy_ops action=enable 改启用状态，不要在 patch 里关 is_enabled",
         }
 
     # JSON + apply_settings_patch 内 _python_literals 转 True/False/None
@@ -56,6 +56,6 @@ def patch_strategy_settings(arguments: Dict[str, Any] | None = None) -> Dict[str
         "files": out.get("files") or ["settings.py"],
         "note": (
             "已浅合并 settings 顶层键（嵌套块整体替换该顶层键）。"
-            "接着 validate_strategy；通过前不要 start_*。"
+            "接着 strategy_ops action=validate；通过前不要 start_*。"
         ),
     }

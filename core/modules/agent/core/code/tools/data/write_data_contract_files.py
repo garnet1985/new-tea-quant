@@ -1,4 +1,4 @@
-"""write_data_contract_files：薄封装 ContractIssuer.write_user_contract_files。"""
+"""内部助手：data_ext_ops(resource=data_contract, action=write)。薄封装 ContractIssuer.write_user_contract_files。"""
 
 from __future__ import annotations
 

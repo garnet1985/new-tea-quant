@@ -53,7 +53,7 @@ def test_worker_and_guide_prompts_assemble() -> None:
     catalog = ToolCatalog()
     worker = worker_system_prompt(catalog)
     assert "执行代理" in worker
-    assert "create_strategy" in worker
+    assert "strategy_ops" in worker
     assert "New Tea Quant" in worker
     assert "## 职责·能做" not in worker
     assert "能力清单" in worker or "禁止" in worker

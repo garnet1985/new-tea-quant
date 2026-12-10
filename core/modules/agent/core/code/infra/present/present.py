@@ -94,17 +94,21 @@ def resolve_present_scenario(
     if not want_format:
         return match_userspace_scenario(user_text, tools_seen)
 
-    saw_price = _saw_ok_tool(tools_seen, "read_execution_report", layer="price")
-    saw_portfolio = _saw_ok_tool(
-        tools_seen, "read_execution_report", layer="portfolio"
+    saw_price = _saw_ok_tool(
+        tools_seen, "read_report", kind="execution", layer="price"
     )
-    saw_enum = _saw_ok_tool(tools_seen, "read_execution_report", layer="enum")
-    saw_scan = _saw_ok_tool(tools_seen, "read_scan_report")
-    saw_attr = _saw_ok_tool(tools_seen, "read_attribution_report")
+    saw_portfolio = _saw_ok_tool(
+        tools_seen, "read_report", kind="execution", layer="portfolio"
+    )
+    saw_enum = _saw_ok_tool(
+        tools_seen, "read_report", kind="execution", layer="enum"
+    )
+    saw_scan = _saw_ok_tool(tools_seen, "read_report", kind="scan")
+    saw_attr = _saw_ok_tool(tools_seen, "read_report", kind="attribution")
     saw_entity = _saw_ok_tool(
-        tools_seen, "read_strategy_entity_report"
+        tools_seen, "read_report", kind="entity"
     ) or _saw_ok_tool(tools_seen, "list_strategy_entities")
-    saw_series = _saw_ok_tool(tools_seen, "read_sim_series")
+    saw_series = _saw_ok_tool(tools_seen, "read_report", kind="sim_series")
 
     ask_entity = bool(re.search(r"贡献|哪些股|哪只|单股|这只|那只", text))
     ask_attr = bool(re.search(r"归因|敏感度|止盈|止损.*对照|对照.*止", text))
@@ -148,9 +152,11 @@ def _saw_ok_tool(
     tools_seen: Sequence[Mapping[str, Any]] | None,
     tool: str,
     *,
+    kind: str = "",
     layer: str = "",
 ) -> bool:
     want = str(tool or "").strip()
+    want_kind = str(kind or "").strip()
     want_layer = str(layer or "").strip()
     for row in tools_seen or ():
         if not isinstance(row, Mapping):
@@ -158,6 +164,8 @@ def _saw_ok_tool(
         if str(row.get("tool") or "").strip() != want:
             continue
         if not row.get("ok"):
+            continue
+        if want_kind and str(row.get("kind") or "").strip() != want_kind:
             continue
         if want_layer and str(row.get("layer") or "").strip() != want_layer:
             continue
@@ -172,13 +180,19 @@ def record_tool_seen(
 ) -> None:
     """work 循环里追加一条工具痕迹，供 present 解析 scenario。
 
-    ``read_execution_report`` 多层 ``layers`` 时拆成多条 layer 痕迹（C4）。
+    ``read_report`` kind=execution 且带多层 ``layers`` 时拆成多条 layer 痕迹（C4）。
     """
     payload = result if isinstance(result, Mapping) else {}
     name = str(tool or "").strip()
     ok = bool(payload.get("ok"))
+    kind = str(payload.get("kind") or "").strip()
     layers = payload.get("layers")
-    if name == "read_execution_report" and isinstance(layers, Mapping) and layers:
+    if (
+        name == "read_report"
+        and kind == "execution"
+        and isinstance(layers, Mapping)
+        and layers
+    ):
         for layer_name, body in layers.items():
             layer_ok = ok
             if isinstance(body, Mapping) and "ok" in body:
@@ -189,6 +203,7 @@ def record_tool_seen(
                 {
                     "tool": name,
                     "ok": True,
+                    "kind": "execution",
                     "layer": str(layer_name or "").strip(),
                 }
             )
@@ -197,6 +212,8 @@ def record_tool_seen(
         "tool": name,
         "ok": ok,
     }
+    if kind:
+        entry["kind"] = kind
     layer = str(payload.get("layer") or "").strip()
     if layer:
         entry["layer"] = layer

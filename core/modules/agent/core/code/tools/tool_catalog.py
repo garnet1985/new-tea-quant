@@ -81,14 +81,17 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="list_dir",
         description=(
-            "列出 userspace 下某一层目录（strategies/ 或 extensions/ 内）。"
-            "不含密钥与 system。用于找策略/扩展路径。"
+            "列目录。root=userspace（默认）列 strategies 等；"
+            "root=module_doc 须 module，列出该模块契约文档。"
+            "root=core 请改用 search_files。"
         ),
         parameters=_object(
             {
+                "root": _string("userspace（默认）| module_doc"),
                 "path": _string(
-                    "相对 userspace 的目录，例如 strategies 或 extensions/tables；默认 strategies"
+                    "userspace：相对目录，默认 strategies"
                 ),
+                "module": _string("module_doc：模块名，如 market_rules"),
             },
             [],
         ),
@@ -97,14 +100,18 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="search_files",
         description=(
-            "在 userspace 允许树内按子串搜索文件内容（默认 *.py）。"
-            "返回路径与行号；改文件前先 read_file。"
+            "按子串搜文件。root=userspace（默认 *.py）；"
+            "root=module_doc 搜模块契约文档（可限定 module）；"
+            "root=core 搜 core/modules 或 infra 源码（可限定 module）。"
+            "改文件前先 read_file。"
         ),
         parameters=_object(
             {
-                "query": _string("要搜索的子串，例如 is_opportunity 或 ma20"),
-                "path": _string("搜索根目录，相对 userspace，默认 strategies"),
-                "glob": _string("文件 glob，默认 *.py"),
+                "root": _string("userspace（默认）| module_doc | core"),
+                "query": _string("要搜索的子串"),
+                "path": _string("userspace：搜索根，默认 strategies"),
+                "glob": _string("userspace：文件 glob，默认 *.py"),
+                "module": _string("module_doc/core：可选限定模块"),
             },
             ["query"],
         ),
@@ -113,16 +120,21 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="read_file",
         description=(
-            "读取 userspace 内允许的文本文件（strategies/、extensions/，不含密钥）。"
-            "改策略/标签仍用对应 write_* 整文件覆盖。"
+            "读文件。root=userspace（默认）读 userspace 文本；"
+            "root=module_doc 读模块契约（须 module+path，如 USER_GUIDE.md）；"
+            "root=core 读核心 .py 片段（须 module+path；可选 start_line/end_line）。"
+            "App 用法仍优先 search_knowledge；改策略/标签用对应 ops。"
         ),
         parameters=_object(
             {
+                "root": _string("userspace（默认）| module_doc | core"),
                 "path": _string(
-                    "相对 userspace 的文件路径，例如 strategies/macd_cross/settings.py"
+                    "userspace：相对路径；module_doc/core：相对模块根"
                 ),
-                "max_chars": _integer("最多返回字符数，默认约 1.2 万"),
-                "start_line": _integer("从第几行开始读，默认 1"),
+                "module": _string("module_doc/core：模块名，如 market_rules、infra"),
+                "max_chars": _integer("userspace：最多返回字符数"),
+                "start_line": _integer("起始行，默认 1"),
+                "end_line": _integer("core：结束行；默认 start+119"),
             },
             ["path"],
         ),
@@ -209,28 +221,17 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="search_wiki",
+        name="search_knowledge",
         description=(
-            "在 NTQ 产品说明书（ntq_wiki）内按关键字检索。"
-            "用法/配置/钩子优先用本工具；外网新闻用 web_search。"
-        ),
-        parameters=_object(
-            {"query": _string("关键字，例如 stock_list_filter 或 止损 stages")},
-            ["query"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="lookup_framework_index",
-        description=(
-            "查框架「某某怎么算 / 在哪实现」快速索引：返回 wiki 路径、模块与核心文件。"
-            "用户问夏普怎么算、指标在哪算、报告口径时先用本工具，再 search_wiki 打开 wiki。"
-            "会员通道优先远端可运营索引；否则用本机 framework_index.md。"
+            "统一检索 NTQ 产品知识（wiki 说明书 + framework_index）。"
+            "scope=wiki（默认）查用法/配置；scope=index 查「怎么算/在哪」；"
+            "scope=all 两者都查。外网新闻用 web_search；模块契约用 read_file/search_files root=module_doc。"
         ),
         parameters=_object(
             {
-                "query": _string("问题关键字，例如 夏普怎么算 或 Sortino"),
-                "limit": _integer("最多返回条数，默认 5"),
+                "query": _string("关键字，例如 夏普怎么算 或 止损 stages"),
+                "scope": _string("wiki | index | all，默认 wiki"),
+                "limit": _integer("最多返回条数"),
             },
             ["query"],
         ),
@@ -241,7 +242,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "核验策略 settings.py 某字段是否仍生效。"
             "用户问「settings 里的 xxx 是做什么的」时先用本工具："
-            "不在/已忽略就如实说，再 search_module_docs 或 search_wiki 找真正 SSOT；"
+            "不在/已忽略就如实说，再 search_files root=module_doc 或 search_knowledge 找真正 SSOT；"
             "不要为每个字段写死专用说明书。"
         ),
         parameters=_object(
@@ -260,80 +261,6 @@ _TOOLS: tuple[ToolSpec, ...] = (
         parameters=_object(
             {"module": _string("可选；模块名如 agent、strategy")},
             [],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="list_module_docs",
-        description=(
-            "列出某核心模块可读的契约文档（API.md / USER_GUIDE / DECISIONS 等）。"
-            "App 用法仍优先 search_wiki；wiki 没有再来这里。"
-        ),
-        parameters=_object(
-            {"module": _string("模块目录名，如 market_rules、strategy")},
-            ["module"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="search_module_docs",
-        description=(
-            "在各模块 API.md / docs 白名单文档内按关键字检索。"
-            "wiki 不够时用来找模块契约；可限定 module。"
-        ),
-        parameters=_object(
-            {
-                "query": _string("关键字，例如 fee_components 或 mount"),
-                "module": _string("可选；只搜该模块，如 market_rules"),
-            },
-            ["query"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_module_doc",
-        description=(
-            "读取某模块的一份契约文档全文（截断）。"
-            "path 如 USER_GUIDE.md、API.md、docs/DECISIONS.md。"
-        ),
-        parameters=_object(
-            {
-                "module": _string("模块目录名，如 market_rules"),
-                "path": _string("文档名或 docs/…，如 USER_GUIDE.md"),
-            },
-            ["module", "path"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="search_core_code",
-        description=(
-            "在核心模块源码（core/modules 或 infra）内按关键字搜 .py。"
-            "wiki/模块文档不够、要看实现或挂载链路时再用；可限定 module。"
-        ),
-        parameters=_object(
-            {
-                "query": _string("关键字，例如 mount 或 fee_components"),
-                "module": _string("可选；如 market_rules、strategy、infra"),
-            },
-            ["query"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_core_code",
-        description=(
-            "读取核心模块某 .py 的一段（默认最多约 120 行）。"
-            "path 相对模块根，如 __init__.py；可用 start_line/end_line。"
-        ),
-        parameters=_object(
-            {
-                "module": _string("模块名，如 market_rules 或 infra"),
-                "path": _string("相对路径，如 core/facade.py"),
-                "start_line": _integer("起始行，默认 1"),
-                "end_line": _integer("结束行；默认 start+119"),
-            },
-            ["module", "path"],
         ),
         implemented=True,
     ),
@@ -380,7 +307,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         description=(
             "在受限沙箱跑短 Python：列表/复利/分位等 calculator 不够用时。"
             "预置 math、statistics；须把最终值赋给 result。禁止 import/文件/网络/while。"
-            "回测收益仍以 read_*_report 为准。"
+            "回测收益仍以 read_report 为准。"
         ),
         parameters=_object(
             {
@@ -393,227 +320,59 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="create_strategy",
+        name="strategy_ops",
         description=(
-            "从空模板新建一个策略。先检查目录名和是否已存在，再复制模板、启用并写入 meta.key。"
-            "目录已存在时不要覆盖。不检查行情数据是否已下载。成功后仍是空模板，信号逻辑要另写。"
+            "统一策略写作操作。"
+            "action=create 从空模板新建；write 覆盖 strategy/settings/attribution；"
+            "validate 加载校验（未通过勿开跑）；enable 改 is_enabled；"
+            "patch 浅合并 settings 顶层键；write_rolling / validate_rolling 管 rolling.py。"
+            "写完 strategy/settings 后 validate；跑批用 start_strategy_job。"
         ),
         parameters=_object(
             {
-                "key": _string(
-                    "策略目录名，同时写入 meta.key。每一段以字母开头，只含字母、数字、下划线。例如 macd_cross。"
-                )
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_strategy_files",
-        description=(
-            "覆盖已有策略的 strategy.py、settings.py 或 attribution.py。"
-            "目录必须已经存在；至少提供一个文件正文。改了 strategy/settings 后调用 validate_strategy；"
-            "只改 attribution 后可直接重跑归因。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "strategy_py": _string(
-                    "strategy.py 全文。公开类继承 StrategyHooks，并实现 is_opportunity。可省略。"
+                "action": _string(
+                    "create | write | validate | enable | patch | "
+                    "write_rolling | validate_rolling"
                 ),
-                "settings_py": _string(
-                    "settings.py 全文。必须有 settings 字典，meta.key 等于目录名，is_enabled 为 True。可省略。"
-                ),
-                "attribution_py": _string(
-                    "attribution.py 全文。须含 attribution = { ... }。可省略。"
-                ),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_strategy",
-        description=(
-            "加载 strategy.py 和 settings.py。检查语法、meta.key 能否标识本策略"
-            "（等于目录名/叶名，或经发现解析到同一文件夹）、is_enabled 为 True、"
-            "公开类继承 StrategyHooks 并实现 is_opportunity。未通过则不要启动回测。不检查行情数据。"
-        ),
-        parameters=_object(
-            {"key": _string("策略 meta.key 或相对路径，例如 rsi_v1 或 demo/regression/rsi/rsi_v1_baseline")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="set_strategy_enabled",
-        description=(
-            "启用或禁用策略（改写 settings.py 的 is_enabled）。"
-            "未启用的策略不能 start_* / start_scan；新建脚手架默认已启用。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("策略 meta.key 或相对路径"),
-                "is_enabled": _boolean("true=启用，false=禁用"),
-            },
-            ["key", "is_enabled"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_enumerate",
-        description=(
-            "对已启用且通过校验的策略启动枚举，并立刻返回。不要等待跑完。"
-            "回测区间用 settings 里的 start_date / end_date，不要在参数里传年数或股票数量。"
-            "任务完成前不要给出机会数。同指纹想强制重跑时传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_price_factor",
-        description=(
-            "对已启用且通过校验的策略启动价格回测，并立刻返回。不要等待跑完。"
-            "缺同指纹机会盘点产物时会先补跑机会盘点。区间用 settings，不要传年数或股票数量。"
-            "任务完成前不要给出收益数字。同指纹想强制重跑时传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_portfolio",
-        description=(
-            "对已启用且通过校验的策略启动资金模拟，并立刻返回。不要等待跑完。"
-            "区间用 settings，不要传年数或股票数量。任务完成前不要给出收益数字。"
-            "同指纹想强制重跑时传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_simulate",
-        description=(
-            "依次启动枚举、价格回测、资金模拟，任一层失败即停，并立刻返回。不要等待跑完。"
-            "区间用 settings，不要传年数或股票数量。任务完成前不要给出结果数字。"
-            "同指纹想强制重跑时传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_attribute_enumerate",
-        description=(
-            "启动机会盘点层归因，并立刻返回。须已有该层主 version；"
-            "归因参数配置在该策略目录的 attribution.py 中，此处只需传当前策略的 key。"
-            "任务完成前不要给出归因结论。强制重跑传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_attribute_price",
-        description=(
-            "启动价格层归因，并立刻返回。须已有该层主 version；"
-            "归因参数配置在该策略目录的 attribution.py 中，此处只需传当前策略的 key。"
-            "任务完成前不要给出归因结论。强制重跑传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_attribute_portfolio",
-        description=(
-            "启动资金层归因，并立刻返回。须已有该层主 version；"
-            "归因参数配置在该策略目录的 attribution.py 中，此处只需传当前策略的 key。"
-            "任务完成前不要给出归因结论。强制重跑传 ignore_cache=true。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_strategy_rolling",
-        description=(
-            "覆盖已有策略的 rolling.py（须含 rolling = { windows: [...] }）。"
-            "目录必须已存在；改完后 validate_strategy_rolling，通过后再 start_rolling。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的策略目录名，例如 macd_cross"),
+                "key": _string("策略目录名 / meta.key 或相对路径"),
+                "strategy_py": _string("write：strategy.py 全文，可省略"),
+                "settings_py": _string("write：settings.py 全文，可省略"),
+                "attribution_py": _string("write：attribution.py 全文，可省略"),
+                "is_enabled": _boolean("enable：true=启用，false=禁用"),
+                "patch": {
+                    "type": "object",
+                    "description": "patch：要合并的 settings 顶层键对象",
+                    "additionalProperties": True,
+                },
                 "rolling_py": _string(
-                    "rolling.py 全文。须含 rolling 字典与 windows 列表。"
+                    "write_rolling：rolling.py 全文（须含 rolling/windows）"
                 ),
             },
-            ["key", "rolling_py"],
+            ["action", "key"],
         ),
         implemented=True,
     ),
     ToolSpec(
-        name="validate_strategy_rolling",
+        name="start_strategy_job",
         description=(
-            "校验策略目录 rolling.py 的窗口列表。未通过则不要 start_rolling。"
-            "不跑批；三层回测是否齐全由 start_rolling / 就绪检查负责。"
-        ),
-        parameters=_object(
-            {"key": _string("策略 meta.key 或相对路径")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_rolling",
-        description=(
-            "按策略目录里的 rolling.py 启动滚动对照，并立刻返回。"
-            "须先有合法 rolling.py 且三层回测齐全。任务完成前不要给出对照结论；"
-            "结束后用 read_rolling_report。强制重跑传 ignore_cache=true。"
+            "统一启动策略后台任务。job="
+            "enumerate|price_factor|portfolio|simulate|"
+            "attribute_enumerate|attribute_price|attribute_portfolio|"
+            "rolling|scan。"
+            "须已启用且校验通过；区间用 settings，不要传年数或股票数量。"
+            "任务完成前不要给结果数字；强制重跑传 ignore_cache=true（scan 除外）。"
         ),
         parameters=_object(
             {
                 "key": _string("已存在的策略目录名，例如 macd_cross"),
-                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false"),
+                "job": _string(
+                    "enumerate | price_factor | portfolio | simulate | "
+                    "attribute_enumerate | attribute_price | attribute_portfolio | "
+                    "rolling | scan"
+                ),
+                "ignore_cache": _boolean("true=忽略缓存强制重跑；默认 false（scan 忽略）"),
             },
-            ["key"],
+            ["key", "job"],
         ),
         implemented=True,
     ),
@@ -631,18 +390,6 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 ),
             },
             [],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_scan",
-        description=(
-            "扫描该策略在当前交易日的机会，并立刻返回。任务完成前不要给出股票名单。"
-            "开扫前宜先 check_scan_readiness；门禁未过不要硬扫。"
-        ),
-        parameters=_object(
-            {"key": _string("已存在的策略目录名，例如 macd_cross")},
-            ["key"],
         ),
         implemented=True,
     ),
@@ -765,86 +512,38 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="read_execution_report",
+        name="read_report",
         description=(
-            "读取枚举、价格或资金层的执行报告摘要。"
-            "单层传 layer=enum|price|portfolio；"
-            "默认收尾请一次传 layers=[\"enum\",\"price\"]（少一轮），不要拆成两次调用。"
-            "资金层另读 layer=portfolio（须用户已确认资金模拟）。"
-            "version_id 可省略。不要编造摘要里没有的数字。"
+            "统一读取策略/标签报告。"
+            "kind=execution|attribution|rolling|scan|tag|entity|sim_series。"
+            "execution：单层 layer 或 layers=[\"enum\",\"price\"]；"
+            "attribution 须 layer；entity 须 stock_id；"
+            "不要编造摘要里没有的数字。"
         ),
         parameters=_object(
             {
-                "key": _string("策略 meta.key 或相对路径，例如 rsi_v1"),
-                "layer": _string("单层：enum、price 或 portfolio（与 layers 二选一）"),
+                "kind": _string(
+                    "execution | attribution | rolling | scan | tag | "
+                    "entity | sim_series"
+                ),
+                "key": _string("策略或标签 meta.key / 相对路径"),
+                "layer": _string("enum / price / portfolio（execution/attribution/entity）"),
                 "layers": {
                     "type": "array",
-                    "description": "多层一次读，如 [\"enum\",\"price\"]；与 layer 二选一",
+                    "description": "execution 多层一次读，如 [\"enum\",\"price\"]",
                     "items": {"type": "string"},
                 },
-                "version_id": _string("版本号，例如 3。省略则读最新主版本"),
+                "version_id": _string("可选版本号"),
+                "group_id": _string("归因组号；省略则最新一组"),
+                "date": _string("扫描日 YYYYMMDD；省略则最新一天"),
+                "stock_id": _string("entity 必填，例如 600519.SH"),
+                "metric": _string("sim_series：equity 或 cum_exit_roi"),
+                "entity_id": _string("sim_series price 层实体 id"),
+                "start_date": _string("sim_series 可选起点"),
+                "end_date": _string("sim_series 可选终点"),
+                "max_points": _integer("sim_series 降采样点数"),
             },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_attribution_report",
-        description=(
-            "读取一层归因报告的结论和敏感度排名。layer 为 enum、price 或 portfolio。"
-            "group_id 可省略，省略时读最新一组。改进时一次只改敏感度最高的一个参数。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("策略目录名，例如 macd_cross"),
-                "layer": _string("enum、price 或 portfolio"),
-                "group_id": _string("归因组号。省略则读最新一组"),
-            },
-            ["key", "layer"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_scan_report",
-        description=(
-            "读取一次扫描的摘要和前几条机会。date 可省略，省略时读最新一天。"
-            "不要补充名单里没有的股票。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("策略目录名，例如 macd_cross"),
-                "date": _string("扫描日，例如 20260101。省略则读最新一天"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_rolling_report",
-        description=(
-            "读取当前主 version 的滚动对照报告。不要编造报告里没有的数字。"
-        ),
-        parameters=_object(
-            {"key": _string("策略目录名，例如 macd_cross")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_strategy_entity_report",
-        description=(
-            "用户点名某只股票、问它在本次回测里表现如何时使用。"
-            "按策略 key + stock_id 读该 version 下机会盘点/价格/资金层实体摘要。"
-            "只用返回字段解释；没有该股就说明本版本结果里没有。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("策略 meta.key 或相对路径"),
-                "stock_id": _string("股票代码，例如 600519.SH"),
-                "version_id": _string("可选。回测主版本号；默认最新有报告的版本"),
-                "layer": _string("可选。enum / price / portfolio；默认三层都试"),
-            },
-            ["key", "stock_id"],
+            ["kind", "key"],
         ),
         implemented=True,
     ),
@@ -863,47 +562,6 @@ _TOOLS: tuple[ToolSpec, ...] = (
                 "sort_by": _string("排序字段，默认 avg_roi；enum 可用 opportunities"),
             },
             ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_sim_series",
-        description=(
-            "读资金净值（portfolio/equity）或单票价格累计 ROI（price/cum_exit_roi）曲线摘要。"
-            "自动降采样；解释走势只用返回点，禁止荐股。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("策略 meta.key 或相对路径"),
-                "layer": _string("portfolio（默认）或 price"),
-                "metric": _string("portfolio 用 equity；price 用 cum_exit_roi"),
-                "entity_id": _string("price 层必填，如 600519.SH"),
-                "version_id": _string("可选；默认 latest"),
-                "start_date": _string("可选 YYYYMMDD"),
-                "end_date": _string("可选 YYYYMMDD"),
-                "max_points": _integer("采样点数，默认 40"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="patch_strategy_settings",
-        description=(
-            "用 JSON 片段浅合并 settings 顶层键（如只改 goal/simulation/data），"
-            "不必整文件 write_strategy_files。"
-            "嵌套块按顶层键整体替换；改完 validate_strategy。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("策略 meta.key 或相对路径"),
-                "patch": {
-                    "type": "object",
-                    "description": "要合并的 settings 顶层键对象",
-                    "additionalProperties": True,
-                },
-            },
-            ["key", "patch"],
         ),
         implemented=True,
     ),
@@ -957,80 +615,24 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="create_tag",
+        name="tag_ops",
         description=(
-            "从空模板新建一个标签场景。先检查目录名和是否已存在，再复制模板、启用并写入 meta.key。"
-            "目录已存在时不要覆盖。成功后仍是空模板，打标逻辑要另写。"
+            "统一标签操作。"
+            "action=create 从空模板新建；write 覆盖 tag/settings；"
+            "validate 加载校验（未通过勿 start）；enable 改 is_enabled；"
+            "start 启动计算并立刻返回（区间用 settings；完成前不要报写入条数）。"
         ),
         parameters=_object(
             {
+                "action": _string("create | write | validate | enable | start"),
                 "key": _string(
-                    "标签相对路径，同时作为目录名；meta.key 写叶名。"
-                    "每一段以字母开头，只含字母、数字、下划线。例如 market_cap_tier 或 demo/rsi_band。"
-                )
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_tag_files",
-        description=(
-            "覆盖已有标签的 tag.py 或 settings.py。"
-            "目录必须已经存在；至少提供一个文件正文。改完后调用 validate_tag。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的标签相对路径，例如 market_cap_tier"),
-                "tag_py": _string(
-                    "tag.py 全文。公开类继承 TagHooks，并实现 calculate_tag。可省略。"
+                    "标签相对路径或 meta.key；create 时同时作目录名（叶名写入 meta.key）"
                 ),
-                "settings_py": _string(
-                    "settings.py 全文。必须有 settings 字典，含 meta.key、tag_definitions，"
-                    "is_enabled 为 True。可省略。"
-                ),
+                "tag_py": _string("write：tag.py 全文，可省略"),
+                "settings_py": _string("write：settings.py 全文，可省略"),
+                "is_enabled": _boolean("enable：true=启用，false=禁用"),
             },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_tag",
-        description=(
-            "加载 tag.py 和 settings.py。检查语法、meta.key、is_enabled、"
-            "tag_definitions、公开类继承 TagHooks 并实现 calculate_tag。"
-            "未通过则不要启动打标。"
-        ),
-        parameters=_object(
-            {"key": _string("标签 meta.key 或相对路径，例如 market_cap_tier")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="set_tag_enabled",
-        description=(
-            "启用或禁用标签（改写 settings.py 的 is_enabled）。"
-            "未启用不能 start_tag。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("标签 meta.key 或相对路径"),
-                "is_enabled": _boolean("true=启用，false=禁用"),
-            },
-            ["key", "is_enabled"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="start_tag",
-        description=(
-            "对已启用且通过校验的标签启动计算，并立刻返回。不要等待跑完。"
-            "区间与更新模式用 settings（默认 incremental）。任务完成前不要给出写入条数。"
-        ),
-        parameters=_object(
-            {"key": _string("已存在的标签相对路径或 meta.key")},
-            ["key"],
+            ["action", "key"],
         ),
         implemented=True,
     ),
@@ -1041,21 +643,6 @@ _TOOLS: tuple[ToolSpec, ...] = (
             "用于客观陈述已算好的标签；不要据此给投资建议。"
         ),
         parameters=_object({}, []),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="read_tag_report",
-        description=(
-            "读取标签性能报告摘要。version_id 可省略，省略时读最新版本。"
-            "不要编造摘要里没有的数字。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("标签 meta.key 或相对路径"),
-                "version_id": _string("版本号，例如 3。省略则读最新"),
-            },
-            ["key"],
-        ),
         implemented=True,
     ),
     # --- data 底层工具链（少用；供其它工具/建扩展表探查）---
@@ -1169,214 +756,48 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="create_table",
+        name="data_ext_ops",
         description=(
-            "在指定启用的 custom 模块 tables/ 从空模板新建用户表骨架。"
-            "须传 module（写入启用的 custom 模块 tables/）。"
-            "表名须 cust_{kind}_主题；禁止写入 core/tables 或使用 sys_。"
+            "统一 custom 模块 data_ext 写作。"
+            "resource=table|data_source|data_contract；"
+            "action=create|write|validate|register|ensure（ensure 仅 table；register 仅 source/contract）。"
+            "table create 另传 kind=data|map|…；须 module 写入启用的 custom。"
+            "list/describe 仍用专用只读工具。"
         ),
         parameters=_object(
             {
-                "key": _string(
-                    "表目录相对路径，例如 my_signals 或 demo/signals。"
-                    "每段以字母开头，只含字母、数字、下划线。"
+                "resource": _string("table | data_source | data_contract"),
+                "action": _string(
+                    "create | write | validate | register | ensure"
                 ),
-                "module": _string("目标 custom 模块名（userspace/modules/<id>）"),
-                "kind": _string("表种类：data（默认）/ map / cache / tmp / meta"),
-                "table_name": _string(
-                    "可选。schema.name，须 cust_{kind}_主题；省略则按目录叶名生成"
-                ),
-            },
-            ["key", "module"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_table_files",
-        description=(
-            "覆盖已有 userspace 表的 schema.py 或 model.py。"
-            "name 必须是 cust_*；改完后调用 validate_table。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的表目录相对路径"),
-                "schema_py": _string("schema.py 全文。须含 schema 字典。可省略。"),
-                "model_py": _string("model.py 全文。公开类继承 DbBaseModel。可省略。"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_table",
-        description=(
-            "校验 userspace 表的 schema/model，并尝试注册到 DataManager。"
-            "未通过则不要 ensure_physical_table。"
-        ),
-        parameters=_object(
-            {"key": _string("表目录相对路径，例如 my_signals")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="ensure_physical_table",
-        description=(
-            "对已通过校验的 cust_* 用户表调用 create_table() 确保物理表存在。"
-            "系统表（sys_* / core/tables）一律拒绝。"
-        ),
-        parameters=_object(
-            {"key": _string("表目录相对路径")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="create_data_source",
-        description=(
-            "在指定启用的 custom 模块 data_source/handlers 从空模板新建 handler 骨架。"
-            "须传 module（写入启用的 custom 模块 data_source/）。"
-        ),
-        parameters=_object(
-            {
-                "key": _string(
-                    "handler 目录相对路径，例如 my_src 或 demo/my_src。"
-                    "每段以字母开头，只含字母、数字、下划线。"
-                ),
-                "module": _string("目标 custom 模块名"),
-                "hooks_class_name": _string(
-                    "可选。DataSourceHooks 子类名；省略则按目录叶名生成 XxxHooks"
-                ),
-            },
-            ["key", "module"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_data_source_files",
-        description=(
-            "覆盖已有 userspace handler 的 handler.py 或 settings.py。"
-            "settings 须定义 settings={...}；改完后 register_data_source（若未登记）再 validate_data_source。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的 handler 目录相对路径"),
-                "handler_py": _string("handler.py 全文。须继承 DataSourceHooks。可省略。"),
-                "settings_py": _string("settings.py 全文。须含 settings 字典。可省略。"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="register_data_source",
-        description=(
-            "把数据源写入 mapping.py 的 DATA_SOURCES（扁平 key）。"
-            "handler 形如 my_src.MySrcHooks；嵌套目录用点分路径。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("mapping 扁平 key，例如 my_src（不要斜杠）"),
-                "handler": _string("模块.类名，例如 my_src.MySrcHooks"),
-                "is_enabled": _boolean("是否启用，默认 true"),
+                "key": _string("目录相对路径或 mapping 扁平 key"),
+                "module": _string("create：目标 custom 模块名"),
+                "kind": _string("table create：data（默认）/ map / cache / tmp / meta"),
+                "table_name": _string("table create：可选 schema.name"),
+                "schema_py": _string("table write"),
+                "model_py": _string("table write"),
+                "hooks_class_name": _string("data_source create：可选类名"),
+                "handler_py": _string("data_source write"),
+                "settings_py": _string("data_source write"),
+                "handler": _string("data_source register：模块.类名"),
+                "is_enabled": _boolean("data_source register：默认 true"),
                 "depends_on": _array(
-                    _string("依赖的 mapping key 或保留字"),
-                    "依赖列表，可为其他数据源 key 或 latest_completed_trading_date",
+                    _string("依赖 mapping key"),
+                    "data_source register：依赖列表",
                 ),
-                "weight": _integer("越大越先执行；可省略"),
+                "weight": _integer("data_source register：越大越先"),
+                "data_key": _string("contract create/register：点分键"),
+                "const_name": _string("contract create/register：USER_DATA_KEY 常量名"),
+                "contract_type": _string("contract create：time_series 或 non_time_series"),
+                "scope": _string("contract create：global 或 per_entity"),
+                "list_data_key": _string("contract create：per_entity 时必填"),
+                "display_name": _string("contract create：展示名"),
+                "declaration_py": _string("contract write"),
+                "contract_py": _string("contract write"),
+                "issued_py": _string("contract write"),
+                "reload": _boolean("contract validate：默认 true"),
             },
-            ["key", "handler"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_data_source",
-        description=(
-            "按 mapping key 校验 settings、handler 类与绑定表是否已注册。"
-            "不执行 renew；未通过则不要拉取。"
-        ),
-        parameters=_object(
-            {"key": _string("mapping 扁平 key，例如 my_src")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="create_data_contract",
-        description=(
-            "在指定启用的 custom 模块 data_contract/ 从 contract_example 新建契约骨架。"
-            "须传 module（写入启用的 custom 模块 data_contract/）。"
-        ),
-        parameters=_object(
-            {
-                "key": _string(
-                    "契约目录相对路径，例如 my_feed。"
-                    "每段以字母开头，只含字母、数字、下划线。"
-                ),
-                "module": _string("目标 custom 模块名"),
-                "data_key": _string("点分 data_key，如 my.feed.data；省略则按目录名生成"),
-                "const_name": _string("USER_DATA_KEY 常量名，SCREAMING_SNAKE；可省略"),
-                "contract_type": _string("time_series 或 non_time_series（默认）"),
-                "scope": _string("global（默认）或 per_entity"),
-                "list_data_key": _string("scope=per_entity 时必填，如 stock.list"),
-                "display_name": _string("展示名；可省略"),
-            },
-            ["key", "module"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_data_contract_files",
-        description=(
-            "覆盖已有 userspace 契约的 declaration.py / contract.py / "
-            "issued.py / schema.py。"
-            "改完后 register_data_contract_key（若未登记）再 validate_data_contract。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的契约目录相对路径"),
-                "declaration_py": _string(
-                    "declaration.py 全文。须导出 *_DECLARATION。可省略。"
-                ),
-                "contract_py": _string(
-                    "contract.py 全文。须继承 BaseContract。可省略。"
-                ),
-                "issued_py": _string(
-                    "issued.py 全文（可选专用句柄子类）。可省略。"
-                ),
-                "schema_py": _string("schema.py 全文。可省略。"),
-            },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="register_data_contract_key",
-        description=(
-            "把 data_key 写入 userspace data_keys.py 的 USER_DATA_KEY。"
-            "declaration 的 meta.key 必须等于该 data_key。"
-        ),
-        parameters=_object(
-            {
-                "const_name": _string("常量名，如 MY_FEED_DATA"),
-                "data_key": _string("点分键，如 my.feed.data"),
-            },
-            ["const_name", "data_key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_data_contract",
-        description=(
-            "校验 userspace 契约 declaration/loader，确认 data_key 已登记，并默认 reload 生效。"
-            "未通过则不要在策略里引用该键。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("契约目录相对路径，例如 my_feed"),
-                "reload": _boolean("是否 reload 发现缓存，默认 true"),
-            },
-            ["key"],
+            ["resource", "action"],
         ),
         implemented=True,
     ),
@@ -1405,60 +826,20 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="create_series_relation",
+        name="series_ops",
         description=(
-            "在 userspace/modules/ntq_series_relation/series_relation 从空模板新建场景骨架。"
-            "目录已存在时不要覆盖；发现即注册，无需 mapping。"
+            "统一序列关系场景操作。"
+            "action=create 建骨架；write 覆盖 settings；validate 校验；"
+            "run 同步跑批写 results/。list/describe 仍用专用只读工具。"
         ),
         parameters=_object(
             {
-                "key": _string(
-                    "场景目录相对路径，例如 my_compare。"
-                    "每段以字母开头，只含字母、数字、下划线。"
-                ),
-                "display_name": _string("展示名；可省略，默认用目录叶名"),
+                "action": _string("create | write | validate | run"),
+                "key": _string("场景目录相对路径或 meta.key"),
+                "display_name": _string("create：展示名，可省略"),
+                "settings_py": _string("write：settings.py 全文"),
             },
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_series_relation_settings",
-        description=(
-            "覆盖已有序列关系场景的 settings.py。"
-            "须含 settings={...}、meta.key 与非空 series；meta.key 会强制对齐目录叶名。"
-            "改完后 validate_series_relation。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("已存在的场景目录相对路径"),
-                "settings_py": _string("settings.py 全文"),
-            },
-            ["key", "settings_py"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_series_relation",
-        description=(
-            "校验序列关系 settings（data_key 须为已发现时序契约等）。"
-            "未通过则不要 run_series_relation。"
-        ),
-        parameters=_object(
-            {"key": _string("场景目录相对路径，例如 my_compare")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="run_series_relation",
-        description=(
-            "对已通过校验的序列关系场景同步跑批，写入 results/。"
-            "需要本地已有对应行情/宏观数据。"
-        ),
-        parameters=_object(
-            {"key": _string("场景 meta.key 或相对路径")},
-            ["key"],
+            ["action", "key"],
         ),
         implemented=True,
     ),
@@ -1493,138 +874,36 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
-        name="create_post_process_adapter",
+        name="post_process_ops",
         description=(
-            "在指定启用的 custom 模块 post_process/adapters 从空模板新建 Adapter。"
-            "须传 module（写入启用的 custom 模块 post_process/adapters）。"
+            "统一后处理操作。"
+            "resource=adapter：create|write|validate；"
+            "resource=processor：create|write|validate|enable；"
+            "resource=control：set_run|get_run|run（工作区总开关 / 显式试跑）。"
+            "list/describe 仍用专用只读工具。"
         ),
         parameters=_object(
             {
-                "name": _string("adapter 目录名，单段，字母开头"),
-                "module": _string("目标 custom 模块名"),
-                "display_name": _string("展示名；可省略"),
+                "resource": _string("adapter | processor | control"),
+                "action": _string(
+                    "create | write | validate | enable | set_run | get_run | run"
+                ),
+                "name": _string("adapter：目录名"),
+                "module": _string("create：目标 custom 模块"),
+                "display_name": _string("adapter create：展示名"),
+                "adapter_py": _string("adapter write"),
+                "settings_py": _string("adapter write"),
+                "key": _string("processor：方案 key"),
+                "adapter_name": _string("processor create：预挂 adapter"),
+                "is_enabled": _boolean("processor create/enable"),
+                "json_body": _string("processor write：post_processor.json 全文"),
+                "enabled": _boolean("control set_run：工作区总开关"),
+                "processor_key": _string("control run：方案 key"),
+                "strategy_key": _string("control run：策略 key"),
+                "date": _string("control run：可选扫描日"),
+                "limit": _integer("control run：机会条数上限"),
             },
-            ["name", "module"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_post_process_adapter_files",
-        description=(
-            "覆盖已有 Adapter 的 adapter.py 或 settings.py。"
-            "须继承 BaseAdapter 并实现 run；改完后 validate_post_process_adapter。"
-        ),
-        parameters=_object(
-            {
-                "name": _string("已存在的 adapter 目录名"),
-                "adapter_py": _string("adapter.py 全文。可省略。"),
-                "settings_py": _string("settings.py 全文。可省略。"),
-            },
-            ["name"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_post_process_adapter",
-        description="校验 Adapter 可加载（BaseAdapter 子类、可实例化）。",
-        parameters=_object(
-            {"name": _string("adapter 目录名")},
-            ["name"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="create_post_process_processor",
-        description=(
-            "在指定 custom 模块下新建 PostProcessor JSON 骨架（默认 is_enabled=false）。"
-            "须传 module；可选预挂 adapter_name。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("方案目录名 / key，单段"),
-                "module": _string("目标 custom 模块名"),
-                "name": _string("展示名；可省略"),
-                "adapter_name": _string("可选，预写入 adapters 的 adapter 名"),
-                "is_enabled": _boolean("是否启用，默认 false"),
-            },
-            ["key", "module"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="write_post_process_processor",
-        description=(
-            "覆盖 post_processor.json 全文。"
-            "须含 adapters 对象；key 会强制对齐目录名。改完后 validate。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("方案 key"),
-                "json_body": _string("post_processor.json 全文"),
-            },
-            ["key", "json_body"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="validate_post_process_processor",
-        description=(
-            "校验 PostProcessor 声明、所引用 Adapter 与 depends_on 拓扑。"
-            "启用前须通过。"
-        ),
-        parameters=_object(
-            {"key": _string("方案 key")},
-            ["key"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="set_post_processor_enabled",
-        description=(
-            "开关单个 PostProcessor 方案（写入 post_processor.json 的 is_enabled）。"
-            "关闭后扫描不会再跑该方案。"
-        ),
-        parameters=_object(
-            {
-                "key": _string("方案 key"),
-                "is_enabled": _boolean("是否启用"),
-            },
-            ["key", "is_enabled"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="set_post_process_run_enabled",
-        description=(
-            "开关工作区级「扫描后是否跑后处理」。关闭后所有方案都不会跑。"
-        ),
-        parameters=_object(
-            {"enabled": _boolean("是否允许扫描后处理")},
-            ["enabled"],
-        ),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="get_post_process_run_enabled",
-        description="读取工作区级扫描后处理总开关。只读。",
-        parameters=_object({}, []),
-        implemented=True,
-    ),
-    ToolSpec(
-        name="run_post_process",
-        description=(
-            "用策略已有扫描日产物显式试跑某个 PostProcessor（忽略 is_enabled）。"
-            "须 processor_key + strategy_key；date 可省略用最新扫描日。"
-            "不是荐股；扫描后自动跑仍看方案启用与总开关。"
-        ),
-        parameters=_object(
-            {
-                "processor_key": _string("方案 key，如 presenter"),
-                "strategy_key": _string("策略 meta.key 或相对路径"),
-                "date": _string("可选扫描日 YYYYMMDD"),
-                "limit": _integer("最多载入机会条数，默认 80"),
-            },
-            ["processor_key", "strategy_key"],
+            ["resource", "action"],
         ),
         implemented=True,
     ),

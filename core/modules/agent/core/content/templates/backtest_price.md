@@ -52,7 +52,7 @@
 
 #### 哪些股票贡献大（仅当用户明确问贡献/名单，或结论已含实体榜/单股摘要时才写）
 
-来源：`list_strategy_entities` / `read_strategy_entity_report` 写入的 work 结论。  
+来源：`list_strategy_entities` / `read_report`（kind=entity）写入的 work 结论。  
 最多点名 2～5 只作事实引用（代码/名称 + 一两句盈亏事实）；说明是历史回测贡献，不是买卖建议。  
 用户没问且结论没有名单/单股 → **整节省略**，不要主动加。
 

@@ -19,7 +19,7 @@ def test_scenario_wants_disclaimer_only_backtest_or_report_tools() -> None:
     assert not scenario_wants_disclaimer("other")
     assert scenario_wants_disclaimer(
         None,
-        [{"tool": "read_scan_report", "ok": True}],
+        [{"tool": "read_report", "ok": True, "kind": "scan"}],
     )
     assert not scenario_wants_disclaimer(
         None,
@@ -79,7 +79,7 @@ def test_present_outcome_skips_template_for_stall(monkeypatch) -> None:
         "选这个：20% 分位以下",
         {
             "reply": stall,
-            "tools_seen": [{"tool": "start_price_factor", "ok": True}],
+            "tools_seen": [{"tool": "start_strategy_job", "ok": True}],
         },
         provider_id="ntq",
     )
@@ -104,7 +104,7 @@ def test_present_outcome_keeps_disclaimer_for_scan(
         "解读一下扫描",
         {
             "reply": "扫到 3 个机会",
-            "tools_seen": [{"tool": "read_scan_report", "ok": True}],
+            "tools_seen": [{"tool": "read_report", "ok": True, "kind": "scan"}],
         },
         provider_id="ntq",
     )

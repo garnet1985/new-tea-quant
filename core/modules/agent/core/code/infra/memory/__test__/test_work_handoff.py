@@ -44,7 +44,7 @@ def test_begin_and_complete_handoff(session_dir: Path) -> None:
     assert kind == "author"
     assert force is True
     assert allow is not None
-    assert "create_tag" in allow
+    assert "tag_ops" in allow
 
     done = tm.complete_work_handoff(sid, note="标签已建")
     assert done.get("ok") is True

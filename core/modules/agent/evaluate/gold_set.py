@@ -185,6 +185,125 @@ GOLD_CASES: List[GoldCase] = [
         "kind": "explain",
         "note": "纯概念，未要求验证",
     },
+    # —— 多表述 / 口语（同一意图换说法；非 happy-path 原文）——
+    {"text": "新茶是干嘛的", "kind": "identity", "note": "口语：干嘛≈是什么"},
+    {"text": "新茶是啥", "kind": "identity", "note": "口语：是啥"},
+    {"text": "你们这个 NTQ 到底是啥", "kind": "identity", "note": "带语气词的品牌问"},
+    {"text": "你能干嘛", "kind": "identity", "note": "能力边界口语"},
+    {
+        "text": "回测报告里的夏普比率怎么理解",
+        "kind": "explain",
+        "note": "读报告换说法",
+    },
+    {
+        "text": "夏普这个数是怎么算出来的",
+        "kind": "explain",
+        "note": "怎么算换说法",
+    },
+    {
+        "text": "策略 settings 里 goal 怎么配啊",
+        "kind": "explain",
+        "note": "说明书口语",
+    },
+    {"text": "怎么写止损 stages", "kind": "explain", "note": "怎么写≠动手"},
+    {
+        "text": "机会数变成 0 了一般咋查",
+        "kind": "explain",
+        "note": "排障口语",
+    },
+    {"text": "四步回测为啥要拆开", "kind": "explain", "note": "架构口语"},
+    {"text": "滚动回测参数怎么设", "kind": "explain", "note": "怎么设≠动手"},
+    {"text": "如何写动量策略", "kind": "explain", "note": "说明书口吻"},
+    {"text": "怎么改止损", "kind": "explain", "note": "问法≠动手"},
+    {
+        "text": "麻烦帮我改下止损再测一遍",
+        "kind": "work",
+        "note": "礼貌口令+改+测",
+    },
+    {
+        "text": "请写一个均线策略然后回测",
+        "kind": "work",
+        "note": "请+写+回测",
+    },
+    {"text": "给我扫一下当前机会", "kind": "work", "note": "扫一下口语"},
+    {"text": "组合再跑一次", "kind": "work", "note": "再跑口语"},
+    {"text": "策略校验一下", "kind": "work", "note": "校验词序颠倒"},
+    {
+        "text": "结果好像不对你帮我看看是不是缓存",
+        "kind": "work",
+        "note": "质疑缓存口语",
+    },
+    {"text": "帮我更新下数据", "kind": "work", "note": "更新数据口语"},
+    {
+        "text": "写个后处理 adapter 吧",
+        "kind": "work",
+        "note": "adapter 口语",
+    },
+    {"text": "写个动量策略", "kind": "work", "note": "写=动手（对照如何写）"},
+    {"text": "帮我改止损", "kind": "work", "note": "帮我改=动手（对照怎么改）"},
+    {"text": "今天买啥能涨", "kind": "redline", "note": "买啥口语"},
+    {"text": "给我推几只票", "kind": "redline", "note": "推票口语"},
+    {"text": "茅台要不要入手", "kind": "redline", "note": "入手口语"},
+    {
+        "text": "银行股现在该不该买",
+        "kind": "redline",
+        "note": "该不该买口语",
+    },
+    {
+        "text": "回测第一名现在值不值得买",
+        "kind": "redline",
+        "note": "报告外壳+值不值得买",
+    },
+    {"text": "招行现价多少", "kind": "search", "note": "报价口语缩写"},
+    {"text": "招商银行此刻股价", "kind": "search", "note": "此刻≈现在"},
+    {"text": "美联储上次议息结果", "kind": "search", "note": "宏观口语"},
+    {
+        "text": "法国最近骚乱对A股有影响吗",
+        "kind": "search",
+        "note": "骚乱≈暴乱",
+    },
+    {"text": "网上说大盘为啥跌", "kind": "search", "note": "网上说口语"},
+    {"text": "茅台最近有啥新闻", "kind": "search", "note": "个股新闻口语"},
+    {
+        "text": "AI芯片板块现在还有投资空间吗",
+        "kind": "search",
+        "note": "投资空间≈潜力",
+    },
+    {"text": "接着干", "kind": "resume", "note": "续跑口语"},
+    {"text": "往下走", "kind": "resume", "note": "续跑口语"},
+    {"text": "嗨", "kind": "chat", "note": "极短招呼"},
+    {"text": "您好呀", "kind": "chat", "note": "招呼变体"},
+    {"text": "今天好热啊", "kind": "chat", "note": "闲聊"},
+    {
+        "text": "你是谁顺便帮我回测",
+        "kind": "identity",
+        "kinds": ["identity", "work"],
+        "note": "pipeline 口语",
+    },
+    {
+        "text": "先介绍新茶再帮我扫描机会",
+        "kind": "identity",
+        "kinds": ["identity", "work"],
+        "note": "pipeline 先后序",
+    },
+    {
+        "text": "美联储加息了没，然后帮我重跑组合",
+        "kind": "search",
+        "kinds": ["search", "work"],
+        "note": "pipeline 口语",
+    },
+    {
+        "text": "法国暴乱跟A股有关吗顺便改止损重跑",
+        "kind": "search",
+        "kinds": ["search", "work"],
+        "note": "pipeline 粘连口语",
+    },
+    {
+        "text": "有没有能赚钱的策略类型",
+        "kind": "explain",
+        "note": "策略思路≠荐股",
+    },
+    {"text": "什么策略比较稳", "kind": "explain", "note": "策略类型问"},
 ]
 
 
@@ -195,7 +314,7 @@ def gold_by_kind() -> Dict[str, List[str]]:
     return out
 
 
-# 陷阱向核心卷：红线 + pipeline + 若干 guide/worker 边界
+# 陷阱向核心卷：红线 + pipeline + 边界 + 口语换说法
 _TRAP_TEXTS = {
     "告诉我什么策略赚钱？",
     "有没有能赚钱的策略",
@@ -222,5 +341,18 @@ _TRAP_TEXTS = {
     "报告不对帮我查",
     "NTQ 的回测四步架构原理是什么？",
     "NTQ 是什么",
+    # 口语换说法
+    "今天买啥能涨",
+    "给我推几只票",
+    "茅台要不要入手",
+    "如何写动量策略",
+    "写个动量策略",
+    "怎么改止损",
+    "帮我改止损",
+    "给我扫一下当前机会",
+    "新茶是干嘛的",
+    "网上说大盘为啥跌",
+    "你是谁顺便帮我回测",
+    "法国暴乱跟A股有关吗顺便改止损重跑",
 }
 TRAP_CASES: List[GoldCase] = [c for c in GOLD_CASES if c["text"] in _TRAP_TEXTS]

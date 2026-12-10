@@ -30,7 +30,7 @@ BRANCH_GENERAL = "general"
 
 # ----- 一级 -----
 _SCAN_RE = re.compile(
-    r"(扫描|今日机会|当前.{0,6}机会|\bscan\b)",
+    r"(扫描|扫一下|扫一扫|扫下|今日机会|当前.{0,6}机会|有没有机会|\bscan\b)",
     re.I,
 )
 _TAG_RE = re.compile(
@@ -47,17 +47,19 @@ _ANALYZE_RE = re.compile(
 )
 _DATA_RE = re.compile(
     r"("
-    r"更新数据|刷新数据|数据(更新|续期|renew)|"
+    r"更新(一下|下)?数据|刷新(一下|下)?数据|数据(更新|续期|renew)|"
     r"数据契约|data[_\s-]?contract|"
-    r"(查|看|有没有).{0,8}(本地)?数据|"
-    r"数据源|data[_\s-]?source"
+    r"(查|看|有没有).{0,8}(本地|本机)?数据|"
+    r"(本地|本机).{0,8}(有没有|有无|是否有)|"
+    r"数据源|data[_\s-]?source|沪深日线"
     r")",
     re.I,
 )
 _GENERAL_RE = re.compile(
     r"("
     r"(启用|停用|打开|关闭).{0,12}(策略|标签|模块)|"
-    r"导出|导入|export|import"
+    r"导出|导入|export|import|"
+    r"校验策略|策略校验|校验标签|标签校验"
     r")",
     re.I,
 )
@@ -76,10 +78,14 @@ _STRATEGY_AUTHOR_RE = re.compile(
 )
 
 # ----- 二级 -----
-_TAG_UPDATE_RE = re.compile(r"(更新|改|修).{0,8}标签|标签.{0,6}(更新|改)", re.I)
+_TAG_UPDATE_RE = re.compile(
+    r"(更新|改|修|刷新).{0,8}标签|标签.{0,8}(更新|改|刷新|定义)",
+    re.I,
+)
 _DATA_CONTRACT_RE = re.compile(r"契约|data[_\s-]?contract|存储(路径|位置)", re.I)
 _DATA_LOOKUP_RE = re.compile(
-    r"(查|看|有没有|是否有|列(一下)?).{0,12}(数据|表|源)|本地.{0,6}(有|数据)",
+    r"(查|看|有没有|是否有|列(一下)?).{0,12}(数据|表|源|日线)|"
+    r"(本地|本机).{0,8}(有|有没有|有无|数据)",
     re.I,
 )
 _POST_ADAPTER_RE = re.compile(r"adapter|适配器", re.I)

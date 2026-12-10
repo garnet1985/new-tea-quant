@@ -11,6 +11,8 @@ from core.modules.agent.core.policy.conf import (
     RECENT_TASK_CARD_LIMIT,
     TASK_GOAL_MAX_CHARS,
     TASK_ONE_LINER_MAX_CHARS,
+    TASK_STAGE_ORDER,
+    TASK_STAGES,
     TASK_STATUSES,
 )
 
@@ -22,6 +24,7 @@ def empty_task() -> Dict[str, Any]:
         "goal": "",
         "binding": {},
         "pending": "",
+        "stage": "",
         "milestones": [],
         "facts": {},
         "working_digest": "",
@@ -36,7 +39,12 @@ def normalize_task(raw: Any) -> Optional[Dict[str, Any]]:
         return None
     if not str(raw.get("id") or "").strip() and not str(raw.get("goal") or "").strip():
         # 空壳当无任务
-        if not raw.get("pending") and not raw.get("facts") and not raw.get("binding"):
+        if (
+            not raw.get("pending")
+            and not raw.get("facts")
+            and not raw.get("binding")
+            and not raw.get("stage")
+        ):
             return None
     base = empty_task()
     base["id"] = str(raw.get("id") or "").strip()
@@ -50,6 +58,8 @@ def normalize_task(raw: Any) -> Optional[Dict[str, Any]]:
             if str(k).strip() and v not in (None, "")
         }
     base["pending"] = str(raw.get("pending") or "").strip()
+    stage = str(raw.get("stage") or "").strip()
+    base["stage"] = stage if stage in TASK_STAGES else ""
     milestones = raw.get("milestones")
     if isinstance(milestones, list):
         base["milestones"] = [str(x).strip() for x in milestones if str(x).strip()][:20]
@@ -313,6 +323,7 @@ def patch_task(
     pending: Optional[str] = None,
     status: Optional[str] = None,
     kind: Optional[str] = None,
+    stage: Optional[str] = None,
     binding_updates: Optional[Dict[str, Any]] = None,
     facts_updates: Optional[Dict[str, Any]] = None,
     milestone: Optional[str] = None,
@@ -324,7 +335,13 @@ def patch_task(
     state = load_state(session_id)
     task = normalize_task(state.get("task"))
     if task is None:
-        if pending is None and not binding_updates and not facts_updates and kind is None:
+        if (
+            pending is None
+            and not binding_updates
+            and not facts_updates
+            and kind is None
+            and stage is None
+        ):
             return None
         task = empty_task()
         task["id"] = uuid.uuid4().hex[:12]
@@ -344,6 +361,15 @@ def patch_task(
         key = str(status or "").strip()
         if key in TASK_STATUSES:
             task["status"] = key
+    if stage is not None:
+        key = str(stage or "").strip()
+        if key in TASK_STAGES:
+            cur = str(task.get("stage") or "")
+            # 单调推进；write/patch 例外：旧 validate/结果作废，允许倒退回 written
+            if key == "written" or (
+                TASK_STAGE_ORDER.index(key) > TASK_STAGE_ORDER.index(cur)
+            ):
+                task["stage"] = key
     if goal is not None:
         task["goal"] = _clip(str(goal or "").strip(), TASK_GOAL_MAX_CHARS)
     if binding_updates:
@@ -422,6 +448,9 @@ def task_projection(session_id: str = DEFAULT_SESSION_ID) -> str:
         lines.append(f"- 表：{binding['table_key']}")
     if task.get("pending"):
         lines.append(f"- 待确认：{task['pending']}")
+    stage = str(task.get("stage") or "").strip()
+    if stage:
+        lines.append(f"- 管线进度：{stage}")
     facts = task.get("facts") if isinstance(task.get("facts"), dict) else {}
     if facts:
         import json
@@ -513,6 +542,7 @@ def _close_into_state(
         "kind": task.get("kind") or "",
         "goal": task.get("goal") or "",
         "binding": dict(task.get("binding") or {}),
+        "stage": str(task.get("stage") or ""),
         "metrics": dict(metrics) if isinstance(metrics, dict) else dict(task.get("facts") or {}),
         "one_liner": _clip(str(one_liner or "").strip(), TASK_ONE_LINER_MAX_CHARS),
         "closed_at": datetime.now(timezone.utc).isoformat(),
@@ -537,6 +567,7 @@ def _normalize_card(raw: Any) -> Optional[Dict[str, Any]]:
         "task_id": task_id,
         "kind": str(raw.get("kind") or "").strip(),
         "goal": _clip(str(raw.get("goal") or "").strip(), TASK_GOAL_MAX_CHARS),
+        "stage": str(raw.get("stage") or "").strip(),
         "binding": {
             str(k): str(v).strip()
             for k, v in binding.items()

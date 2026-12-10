@@ -6,10 +6,6 @@ import re
 
 from core.modules.agent.core.nav import patterns as P
 
-_RESUME_RE = re.compile(
-    r"^(继续(上一步|刚才|之前|刚才那步|做)?|接着(做|干|来)?|下一步(呢|啊|吧)?)$"
-)
-
 
 def coerce_plan_action(action: str, text: str = "") -> str:
     """把解析到的 action 收成合法粗类。``confirm`` 静默改写，不作 root。"""
@@ -28,7 +24,7 @@ def _remap_confirm(text: str) -> str:
     raw = str(text or "").strip()
     if not raw:
         return "unknown"
-    if _RESUME_RE.fullmatch(raw):
+    if P.is_resume_utterance(raw):
         return "resume"
     if P.force_work(raw):
         return "work"

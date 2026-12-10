@@ -73,3 +73,33 @@ def test_pending_nav_regex_intents():
         == INTENT_REVISE
     )
     assert classify_pending_regex("先别跑了", pending=PENDING_PLAN) == INTENT_ABORT
+
+
+def test_conservative_fallback_when_llm_classify_fails(monkeypatch):
+    """有 provider 但 LLM 分类失败：歧义句追问（clarify），不再默认开干。"""
+    from core.modules.agent.core.intents.work import pending_nav
+
+    monkeypatch.setattr(pending_nav, "_classify_pending_llm", lambda *a, **k: None)
+    # 无关新请求 / 较长歧义句 → clarify，禁止误当 confirm 开闸写盘
+    assert (
+        pending_nav.classify_pending_turn(
+            "帮我看看贵州茅台最新财报", pending=PENDING_PLAN, provider_id="p1"
+        )
+        == INTENT_CLARIFY
+    )
+    # 显式确认 / 叫停口令仍可判
+    assert (
+        pending_nav.classify_pending_turn("执行", pending=PENDING_PLAN, provider_id="p1")
+        == INTENT_CONFIRM
+    )
+    assert (
+        pending_nav.classify_pending_turn(
+            "先别跑了", pending=PENDING_PLAN, provider_id="p1"
+        )
+        == INTENT_ABORT
+    )
+    # 无 provider：保持旧默认开干语义（探针/UT 路径）
+    assert (
+        pending_nav.classify_pending_turn("随便，就这样", pending=PENDING_PLAN)
+        == INTENT_CONFIRM
+    )

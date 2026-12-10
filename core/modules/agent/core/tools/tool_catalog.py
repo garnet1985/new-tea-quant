@@ -609,7 +609,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
             "不切换进程挂载；省略 market_id 则用默认市场。"
         ),
         parameters=_object(
-            {"market_id": _string("可选，如 CN 或 SSE 对应配置 id")},
+            {"market_id": _string("可选，如 china_a_stock / us_stock（list_markets）")},
             [],
         ),
         implemented=True,

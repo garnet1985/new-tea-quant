@@ -21,7 +21,7 @@
 **`nav/root` 产出的 intent（现行白名单）：**  
 `identity` · `redline` · `advice` · `explain` · `search` · `work` · `resume` · `feedback` · `chat` · `unknown`。  
 `continues` / `gap` 不是 intent。**`confirm` / `challenge` 都不是 root intent**：澄清/认计划/对上一答质疑 = 各 intent **子 nav 私有**（如 `resume/ask_clarify`、work 计划确认、交付后的 challenge 支路）；总门勿标。模型若误标，程序改写到上列 intent 或挂到上一答所属 intent。  
-`search` = 找答案呈现；`resume` = 纯续跑（「继续 / 继续上一步」）；说明书理解仍走 `explain`；动手做事走 `work`。
+`search` = 找答案呈现；`resume` = 只表延续、无新信息时接上文未完成 action（找不到再问）；说明书理解仍走 `explain`；动手做事走 `work`。
 
 **`redline` 二级（已判定红线之后）：**  
 - **A** 有意识要推荐 → `guide_a`（拒+想策略）；**仅 A 计数**，同 session **≥2 次 A → `hard_refuse`**  
@@ -59,7 +59,7 @@
 **`search`（已判定找答案）：**  
 `nav/search` → **in_app**：`local_lookup` → 够？`reply` : `web_search` → `reply`；**out_of_app**：直接 `web_search` → `reply`。  
 
-**`resume`（已判定继续）：** 读 **short + task**。nav 优先级：① 中断/失败可续 → 信息够？**handoff** 断点 : 有 short 目标？**重启 handoff** : **道歉问下一步**；② 计划下一步 → **handoff**；③ 不明 → 私有 `ask_clarify`（跨轮，最多 N 次）→ 够则 handoff / 否则道歉。  
+**`resume`（已判定继续）：** 用户只表延续、无新任务信息 → 接 **上文/当前 task 里未完成的 action**。读 **short + task**。nav 优先级：① 中断/失败可续 → 信息够？**handoff** 断点 : 有 short 目标？**重启 handoff** : **道歉问下一步**；② 计划下一步 → **handoff**；③ **找不到可续 action** → 私有 `ask_clarify`（跨轮，最多 N 次）→ 够则 handoff / 否则道歉。  
 **task down** = 未 `done`/`cancelled` 但执行已退出且未交付该交的 output → 状态 `interrupted`|`failed` + `interrupt_reason` + `resume_intent`/`resume_next`。  
 
 **`feedback`：** nav 读 root `tone`（frustrated/impatient 或话里火大 → 安抚，否则感谢）→ 固定文案；**异步**记官网（失败用 `*_kept`）。  
@@ -275,6 +275,8 @@ search: { goal, path: [local_db: miss], next: web_search, status: suspended }
 ```
 
 下次进入同一 intent：读 short → 跳过已 **visited** → 从 `next` 续，不必从 `nav/root` 重猜。
+
+**策略 run 管线的跨 bubble 进度记 `task.stage`**（`planned → created → written → validated → running → reported`），由 `update_state_from_tool` 按工具结果**唯一推进**（write/patch 例外：旧 validate/结果作废，允许倒退回 `written`）。worker 入口把 stage 折进 presence nudge 指路；空转停住（stall）时把 `stall：stage=…；last_tool=…` 写进 Task milestones——下一句「执行」从断点续，不靠重探磁盘还原现场。
 
 终态显式：`output` / `give_up` / `call(…, return_to=…)` / `handoff(<other intent>)`。步数用尽不是再 nudge 同一类 chain。防环只信 short 的 visited / call_stack / handoff_hops，不信 long 摘要。
 

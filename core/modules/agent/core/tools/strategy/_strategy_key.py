@@ -57,3 +57,15 @@ def strategy_folder(key: str) -> tuple[Path, str] | Dict[str, Any]:
     except AgentError as exc:
         return {"ok": False, "error": str(exc)}
     return discovered, discovered_rel
+
+
+def strategy_dir_exists(key: str) -> bool:
+    """本地步骤：策略目录是否已脚手架好（有 settings.py）。不调 LLM。"""
+    raw = str(key or "").strip().strip("/")
+    if not raw:
+        return False
+    located = strategy_folder(raw)
+    if isinstance(located, dict):
+        return False
+    folder, _rel = located
+    return folder.is_dir() and (folder / "settings.py").is_file()

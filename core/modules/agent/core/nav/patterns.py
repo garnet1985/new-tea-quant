@@ -358,6 +358,19 @@ _BARE_REJECT_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+# 纯续跑口令 → resume（与 router overlay / coerce 共用）
+RESUME_UTTERANCE_RE = re.compile(
+    r"^("
+    r"继续|接着|接着说|接着做|接着干|接着来|然后呢|下一步呢|那个呢|"
+    r"继续上一步|继续刚才|继续之前|接着上一步|往下|往下走|往下进行|"
+    r"下一步"
+    r")[？?。！!\s]*$"
+)
+
+
+def is_resume_utterance(text: str) -> bool:
+    """整句只表延续、无新任务信息（「继续 / 接着做」）→ resume：接上文 action，找不到再问。"""
+    return bool(RESUME_UTTERANCE_RE.fullmatch(str(text or "").strip()))
 
 
 def is_name_correction(text: str) -> bool:
@@ -374,6 +387,9 @@ def is_bare_symbol_probe(text: str) -> bool:
     """整句就是短票名/代码，像在补上一轮报价查询。"""
     raw = str(text or "").strip()
     if not raw or len(raw) > 12:
+        return False
+    # 「继续」等两字续跑口令会误匹配 2～4 字中文票名；绝不当票名
+    if is_resume_utterance(raw):
         return False
     if _WORKISH_RE.search(raw) or _ASKISH_RE.search(raw) or _BARE_REJECT_RE.search(raw):
         return False

@@ -272,13 +272,19 @@ def compact_working_messages(
         out.extend(pair)
     out.extend(leftover)
 
-    # 截断仍在场的工具结果
+    # 截断仍在场的工具结果；旧 how-to 注入只留标题，防上下文膨胀 → 官网空响应
     for item in out:
         if str(item.get("role") or "") != "user":
             continue
         content = str(item.get("content") or "")
         if content.startswith(_TOOL_RESULT_PREFIX):
             item["content"] = clip_tool_result_content(content)
+        elif "### 注入说明书" in content and len(content) > 1_200:
+            head, _, _rest = content.partition("### 注入说明书")
+            item["content"] = (
+                head.rstrip()
+                + "\n### 注入说明书（正文已收起，勿再 read 同一 id）\n"
+            )
     return out
 
 
@@ -407,6 +413,10 @@ def _is_tool_or_nudge(content: str) -> bool:
         return True
     # nudges / heal prompts are synthetic user turns
     if c.startswith("工具") and "结果" in c[:20]:
+        return True
+    if "### 注入说明书" in c or c.startswith("写盘/校验/开跑已被拦住"):
+        return True
+    if "系统已按短目录选中" in c or "上一轮模型没有返回内容" in c:
         return True
     return False
 

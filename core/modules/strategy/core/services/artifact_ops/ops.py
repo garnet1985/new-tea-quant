@@ -239,6 +239,27 @@ class StrategyArtifactOps:
                 )
             if settings.get("is_enabled") is not True:
                 errors.append("is_enabled 必须为 True，否则不能回测")
+            # 与发现层 DiscoveredStrategy 对齐：缺这些则 find/start 必失败，
+            # 不能只靠 hooks/语法绿灯误导 agent 去 start_*。
+            simulation = settings.get("simulation")
+            if not isinstance(simulation, dict):
+                errors.append("settings 缺少 simulation（须为 dict）")
+            else:
+                execution = simulation.get("execution")
+                if not isinstance(execution, dict):
+                    errors.append("settings.simulation.execution 须为 dict")
+                elif execution.get("mode") not in ("entity_based", "slice_based"):
+                    errors.append(
+                        "settings.simulation.execution.mode 须为 "
+                        "entity_based 或 slice_based"
+                    )
+            data = settings.get("data")
+            if isinstance(data, dict):
+                base = data.get("base")
+                if isinstance(base, dict) and not str(base.get("data_key") or "").strip():
+                    errors.append("settings.data.base 缺少 data_key")
+            else:
+                errors.append("settings 缺少 data（须为 dict）")
         else:
             errors.append(
                 cls._scrub(f"无法加载settings.py: {settings}", folder, relative)
@@ -250,6 +271,19 @@ class StrategyArtifactOps:
         bar_access = cls._bar_attribute_access(strategy_file)
         if bar_access:
             errors.append(bar_access)
+
+        # 与开跑同一套：StrategySettings.to_usable（抓住 goal.ratio / indicators 等）
+        if isinstance(settings, dict) and not errors:
+            try:
+                from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
+                    StrategySettings,
+                )
+
+                StrategySettings.to_usable(settings)
+            except ValueError as exc:
+                errors.append(str(exc))
+            except Exception as exc:
+                errors.append(f"settings 可用性校验异常: {exc}")
 
         if errors:
             return {"ok": False, "key": key, "errors": cls._unique(errors)}
@@ -450,6 +484,20 @@ class StrategyArtifactOps:
             source = path.read_text(encoding="utf-8")
         except OSError:
             return ""
+        if "len(records)" in source or "len( records )" in source:
+            return (
+                "Records 没有 len()。"
+                "条数门槛用 settings.data.min_required_records；"
+                "序列用 records.series() / records.field()，"
+                "Series.at(字段, 下标) / mean_of(字段, n)，禁止 len(records) 或 at(-1)。"
+            )
+        if re.search(r"\.at\(\s*-\s*\d+", source) or re.search(
+            r"\.mean_of\(\s*-\s*\d+", source
+        ):
+            return (
+                "Series.at / mean_of 第一个参数是字段名（如 \"close\"），"
+                "不是下标。正确：s.at(\"close\")、s.mean_of(\"amount\", 20)。"
+            )
         if ".macd_" in source or ".get(" not in source and "records.last" in source:
             return 'K 线是 dict。用 bar.get("字段")，不要写成 bar.字段'
         return ""

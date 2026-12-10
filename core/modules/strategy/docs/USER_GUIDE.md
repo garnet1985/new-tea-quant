@@ -1,6 +1,6 @@
 # Strategy — 用户指南
 
-**模块：** `modules.strategy` · **版本：** `0.6.1`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -998,6 +998,7 @@ def is_take_profit(self, ctx, records, *, custom, stage) -> bool:
 | 不要 | 要 |
 | --- | --- |
 | 在 `ctx` 上找当日 K 线 | 用 `records` / `calendar_slice.records_of` |
+| `len(records)` / `s.at(-1)` / `s.mean_of(-20)` | 条数靠 `min_required_records`；`s.at("close")` / `s.mean_of("close", 20)`（见 [use_strategy_hooks.md](./use_strategy_hooks.md)） |
 | 手写 RSI/EMA 循环 | settings 声明指标，读字段 |
 | `is_opportunity` 里 `Opportunity(...)` | 只返回 `bool` |
 | `select_portfolio_entries` 返回 id 列表 | 返回 `Opportunity` |
@@ -1036,7 +1037,7 @@ python cli.py sim -f
 
 `sim` 才是一次跑完三层回测。报告在 `{strategy}/results/simulations/`，没有 `reports/`。
 
-概念上的四步见 [回测四步流程](../wiki/strategy/backtest_pipeline.md)。CLI `sim` **不包含**决策者（`sd`）。
+概念上的四步见 [如何跑回测](./run_backtest.md)。CLI `sim` **不包含**决策者（`sd`）。
 
 ## 分步执行
 
@@ -1113,7 +1114,7 @@ MACD / RSI 怎么写再怎么跑，见 [用技术指标](use_indicators.md)。�
 
 > 原 ntq_knowledge know_how / wiki 用法并入；助手请以本 USER_GUIDE 为准。
 
-回测拆成几步，就是为了**分层诊断**。先看当前步右侧「回测报告」，标题旁的问号是指标说明。概念见 [回测四步](../wiki/strategy/backtest_pipeline.md)。
+回测拆成几步，就是为了**分层诊断**。先看当前步右侧「回测报告」，标题旁的问号是指标说明。概念见 [怎么读回测报告](./read_backtest_report.md)。
 
 每步报告通常先有 **逐股样本** 表，下面是全局块。机会盘点和价格回测：点股票代码进入单股 K 线（机会点或买卖点）。投资模拟：有逐股盈亏表，不下钻 K 线。
 
@@ -1412,7 +1413,7 @@ Sortino 同理：分子仍是超额收益均值，分母用下行波动；上涨
 
 | 类型 | 位置 |
 |------|------|
-| 产品说明 | 本文；组合概念见 [组合模拟](../wiki/strategy/strategy_portfolio.md) |
+| 产品说明 | 本文；组合概念见 [怎么读回测报告](./read_backtest_report.md) |
 | 模块 | `modules.strategy` · portfolio 资金模拟 |
 | 算法说明（开发） | `core/modules/strategy/core/engines/portfolio/docs/DAILY_MTM_RISK_RATIOS.md` |
 | 核心计算 | `core/modules/strategy/core/engines/portfolio/report_manager/capital_metrics.py` |

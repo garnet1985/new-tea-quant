@@ -22,7 +22,10 @@ def _write_nested_strategy(root: Path, *, folder_key: str, meta_key: str) -> Pat
     (folder / "settings.py").write_text(
         "settings = {\n"
         '  "is_enabled": True,\n'
-        f'  "meta": {{"key": "{meta_key}", "display_name": "{meta_key}"}}\n'
+        f'  "meta": {{"key": "{meta_key}", "display_name": "{meta_key}"}},\n'
+        '  "data": {"base": {"data_key": "stock.kline.daily"}, '
+        '"min_required_records": 60},\n'
+        '  "simulation": {"execution": {"mode": "entity_based"}},\n'
         "}\n",
         encoding="utf-8",
     )

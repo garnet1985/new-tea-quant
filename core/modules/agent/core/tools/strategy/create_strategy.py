@@ -22,7 +22,22 @@ def create_strategy(arguments: Dict[str, Any]) -> Dict[str, Any]:
     _dest, relative = located
     out = Strategy.scaffold_from_template(parsed)
     if not out.get("ok"):
-        return {"ok": False, "error": _short_create_error(str(out.get("error") or ""), relative)}
+        err = _short_create_error(str(out.get("error") or ""), relative)
+        # 目录已在：幂等成功。否则模型会反复 create→ok:false，撞连击闸却像「无报错空转」。
+        if err.startswith("目标已存在"):
+            return {
+                "ok": True,
+                "already_done": True,
+                "key": parsed,
+                "path": relative,
+                "action": "create",
+                "note": (
+                    "目录已存在，跳过 create。"
+                    "下一步 strategy_ops action=write（或 patch）→ validate → start_strategy_job；"
+                    "禁止再 create。"
+                ),
+            }
+        return {"ok": False, "error": err}
     return {
         "ok": True,
         "key": out.get("key") or parsed,

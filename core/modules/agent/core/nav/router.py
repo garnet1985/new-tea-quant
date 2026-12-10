@@ -26,14 +26,6 @@ _CONTINUE_RE = re.compile(
     r"重新跑|再跑一次|重跑"
     r")[？?。！!\s]*$"
 )
-# 纯续跑口令 → resume（弱兜底；主路径靠 classifier）
-_RESUME_RE = re.compile(
-    r"^("
-    r"继续|接着|接着说|接着做|接着干|接着来|然后呢|下一步呢|那个呢|"
-    r"继续上一步|继续刚才|继续之前|接着上一步|往下|往下走|往下进行|"
-    r"下一步"
-    r")[？?。！!\s]*$"
-)
 
 Hit = Tuple[int, int, str]  # start, end, action
 
@@ -202,10 +194,6 @@ def nav_user_with_memory(text: str, session_id: str = "") -> str:
     return f"{block}\n\n用户本轮：\n{raw}"
 
 
-def _is_resume_utterance(text: str) -> bool:
-    return bool(_RESUME_RE.fullmatch(str(text or "").strip()))
-
-
 def _overlay_go_now(
     decision: Route,
     text: str,
@@ -233,8 +221,8 @@ def _overlay_go_now(
     )
 
     raw = str(text or "").strip()
-    # 纯续跑：不要被 pending 默认确认打成 work
-    if _is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
+    # 纯续跑：专用 resume action；不要被 pending 默认确认打成 work
+    if P.is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
         flags = tuple(dict.fromkeys([*(decision.flags or ()), "resume_overlay"]))
         return Route(
             kind="resume",
@@ -373,7 +361,7 @@ def regex_route(text: str) -> Route:
         is_plan_confirm_utterance,
     )
 
-    if _is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
+    if P.is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
         return Route(
             kind="resume",
             queue=("resume",),

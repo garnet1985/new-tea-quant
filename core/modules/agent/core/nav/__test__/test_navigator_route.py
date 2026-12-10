@@ -55,6 +55,35 @@ def test_regex_resume_bare_continue():
     assert regex_route("继续上一步").kind == "resume"
 
 
+def test_continue_is_not_bare_symbol():
+    from core.modules.agent.core.nav.patterns import (
+        is_bare_symbol_probe,
+        is_resume_utterance,
+    )
+
+    assert is_resume_utterance("继续")
+    assert is_resume_utterance("接着做")
+    assert not is_bare_symbol_probe("继续")
+    assert not is_bare_symbol_probe("接着")
+    assert is_bare_symbol_probe("深科技")
+
+
+def test_overlay_keeps_continue_as_resume_even_if_model_says_work():
+    from core.modules.agent.core.nav.router import PlanItem, Route, _overlay_go_now
+
+    wrong = Route(
+        kind="work",
+        queue=("work",),
+        tone="neutral",
+        plan=(PlanItem(i=1, action="work", text="继续", continues=False),),
+        flags=("model",),
+    )
+    fixed = _overlay_go_now(wrong, "继续", session_id="sess-resume")
+    assert fixed.kind == "resume"
+    assert fixed.queue == ("resume",)
+    assert "resume_overlay" in fixed.flags
+
+
 def test_regex_arch():
     assert regex_route("NTQ 的回测四步架构原理是什么？").kind == "explain"
 

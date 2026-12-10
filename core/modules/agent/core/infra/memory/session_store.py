@@ -389,13 +389,40 @@ def update_state_from_tool(
         if nested.get(name) not in (None, ""):
             facts_updates[name] = nested.get(name)
     pending_clear = "" if should_clear_pending_for_tool(tool_name) else None
+    stage_target = _stage_after_tool(tool_name, result)
     patch_task(
         session_id,
         pending=pending_clear,
+        stage=stage_target or None,
         binding_updates=binding_updates or None,
         facts_updates=facts_updates or None,
     )
     return load_state(session_id)
+
+
+def _stage_after_tool(tool_name: str, result: Dict[str, Any]) -> str:
+    """策略管线 stage 推进：按工具结果算目标 stage；无事件返回空。"""
+    name = str(tool_name or "").strip()
+    if not isinstance(result, dict) or not result.get("ok"):
+        return ""
+    action = str(result.get("action") or "").strip().lower()
+    if name == "strategy_ops":
+        if action == "create":
+            return "created"
+        if action in {"write", "patch", "write_rolling"}:
+            # 重写后旧 validate/结果作废 → 倒退回 written
+            return "written"
+        if action in {"validate", "validate_rolling"}:
+            return "validated"
+        return ""
+    if name == "start_strategy_job":
+        return "running"
+    if name == "read_report":
+        status = str(result.get("status") or "").strip().lower()
+        if status in {"running", "pending", "queued"}:
+            return ""
+        return "reported"
+    return ""
 
 
 def clear_task_memory(

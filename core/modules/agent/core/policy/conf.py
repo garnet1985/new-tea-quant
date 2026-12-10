@@ -73,17 +73,21 @@ COMPACT_CHAR_THRESHOLD = 60_000
 COMPACT_SUMMARY_MAX_CHARS = 4_000
 COMPACT_MAX_TOKENS = 800
 # --- 模型 context 窗口（tokens，官方规格 SSOT；换模型时改这里）---
-# 不每轮探测 API。Website 车道：navigate/worker≈flash；guide≈glm-4-flash。
+# 不每轮探测 API。官网真实路由 DeepSeek→MiniMax；下列 id 仅作预算别名（客户端 model 会被忽略）。
 MODEL_CONTEXT_WINDOW_TOKENS: Dict[str, int] = {
     "deepseek-flash": 1_048_576,
     "MiniMax-M3.1-Flash": 1_048_576,
-    "glm-4-flash": 128_000,
+    "ntq-auto": 128_000,
+    "ntq-navigate": 128_000,
+    "ntq-work": 128_000,
+    "glm-4-flash": 128_000,  # 旧别名，预算同 ntq-auto
 }
-LANE_NARROW_MODEL_ID = "glm-4-flash"
+LANE_NARROW_MODEL_ID = "ntq-auto"
 LANE_WIDE_MODEL_ID = "deepseek-flash"
 # 投影只用窗口的一小部分（产品软顶，远小于满窗）
 PROJECTION_WINDOW_FRACTION_NARROW = 0.25  # 128K × 0.25
 PROJECTION_WINDOW_FRACTION_WIDE = 0.09  # 1M × 0.09
+
 # 字符≈token 的保守换算（偏紧，宁少勿满）
 CHARS_PER_TOKEN_APPROX = 1
 
@@ -135,6 +139,18 @@ TASK_STATUSES: FrozenSet[str] = frozenset(
         "cancelled",
     }
 )
+# 策略管线 stage（task.stage）：跨 bubble 持久的执行进度。
+# 只由 update_state_from_tool 按工具结果推进；write/patch 允许倒退（旧 validate 失效）。
+TASK_STAGE_ORDER: tuple[str, ...] = (
+    "",
+    "planned",  # 计划已确认待执行
+    "created",  # 目录已建
+    "written",  # 文件已写（validate 前置态）
+    "validated",  # validate 已过，待 start
+    "running",  # 作业已启动
+    "reported",  # 报告已读，待汇报/改进
+)
+TASK_STAGES: FrozenSet[str] = frozenset(TASK_STAGE_ORDER)
 # resume 私有澄清最多轮数（跨 bubble）
 RESUME_CLARIFY_MAX = 2
 

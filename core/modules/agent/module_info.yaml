@@ -25,3 +25,6 @@ changelog:
   - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
   - 原实现归档为 modules.agent_legacy；产品暂仍依赖 legacy
   - wiki 语料迁入 modules.ntq_knowledge；新增 search_knowledge
+  - 写盘 pack 固定注入 strategy/docs/use_strategy_hooks.md；doc_heal 候选改短卡
+  - how-to 短目录 + LLM/启发式选卡注入（doc_catalog）；失败后按 id 喂正文
+  - task.stage 管线进度（created→…→reported，update_state_from_tool 唯一推进）；stall 记断点进 Task；pending LLM 失败兜底改保守（歧义追问，不再默认开干）

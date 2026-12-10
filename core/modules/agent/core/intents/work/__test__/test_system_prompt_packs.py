@@ -36,6 +36,20 @@ def test_prompt_packs_differ_by_kind() -> None:
     assert "测试计划" not in run
 
 
+def test_author_pack_injects_hooks_and_settings_cards() -> None:
+    author = load_worker_packs("strategy", "author")
+    assert "策略编写" in author
+    assert "How-to 短目录" in author
+    assert "`hooks`" in author or "hooks" in author
+    assert "策略钩子短卡" in author
+    assert "策略 settings 短卡" in author
+    assert "is_opportunity(self, ctx, records)" in author
+    assert "禁止 `len(records)`" in author
+    assert "不是 `has_opportunity`" in author
+    assert "china_a_stock" in author
+    assert "goal" in author and "ratio" in author
+
+
 def test_run_prompt_smaller_than_full_investigate() -> None:
     catalog = ToolCatalog()
     run_allow = set(resolve_allowlist("strategy", "run.price_factor"))

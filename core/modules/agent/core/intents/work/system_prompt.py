@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional, Sequence, Set, Tuple
 
 from core.modules.agent.core.infra.llm.prompt_common import (
@@ -14,6 +15,14 @@ from core.modules.agent.core.infra.userspace.prompts import append_userspace_pro
 
 # lane.kind → 追加 pack 相对路径（相对 agent/core/）
 _PACK_ROOT = "intents/work/prompts/packs"
+# 策略写盘固定短卡 + 短目录（modules/strategy/docs）
+_STRATEGY_DOCS = Path(__file__).resolve().parents[4] / "strategy" / "docs"
+_STRATEGY_HOOKS_CARD = _STRATEGY_DOCS / "use_strategy_hooks.md"
+_STRATEGY_SETTINGS_CARD = _STRATEGY_DOCS / "config_strategy_settings.md"
+_STRATEGY_HOWTO_INDEX = _STRATEGY_DOCS / "HOW_TO_INDEX.md"
+_STRATEGY_HOOKS_CARD_MAX_CHARS = 8_000
+_STRATEGY_SETTINGS_CARD_MAX_CHARS = 8_000
+_STRATEGY_INDEX_MAX_CHARS = 4_000
 
 
 def _packs_for(lane: str, kind: str) -> Tuple[str, ...]:
@@ -60,6 +69,18 @@ def _packs_for(lane: str, kind: str) -> Tuple[str, ...]:
     return ()
 
 
+def _read_doc_clip(path: Path, *, max_chars: int, heading: str) -> str:
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    if not text:
+        return ""
+    if len(text) > max_chars:
+        text = text[:max_chars] + "\n…\n"
+    return f"{heading}\n\n{text}"
+
+
 def load_worker_packs(lane: str = "", kind: str = "") -> str:
     chunks: list[str] = []
     for rel in _packs_for(lane, kind):
@@ -69,6 +90,29 @@ def load_worker_packs(lane: str = "", kind: str = "") -> str:
             continue
         if text:
             chunks.append(text)
+            # 写作 / 排查包：固定注入短目录 + hooks 短卡
+            if rel.endswith("strategy_write.md"):
+                index = _read_doc_clip(
+                    _STRATEGY_HOWTO_INDEX,
+                    max_chars=_STRATEGY_INDEX_MAX_CHARS,
+                    heading="## How-to 短目录（系统注入；换文只许从表内 id 选）",
+                )
+                if index:
+                    chunks.append(index)
+                hooks = _read_doc_clip(
+                    _STRATEGY_HOOKS_CARD,
+                    max_chars=_STRATEGY_HOOKS_CARD_MAX_CHARS,
+                    heading="## 策略钩子短卡（系统注入，优先遵守）",
+                )
+                if hooks:
+                    chunks.append(hooks)
+                settings = _read_doc_clip(
+                    _STRATEGY_SETTINGS_CARD,
+                    max_chars=_STRATEGY_SETTINGS_CARD_MAX_CHARS,
+                    heading="## 策略 settings 短卡（系统注入，优先遵守）",
+                )
+                if settings:
+                    chunks.append(settings)
     return "\n\n".join(chunks)
 
 

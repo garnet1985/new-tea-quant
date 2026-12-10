@@ -1,0 +1,131 @@
+"""本地步骤：策略目录是否已存在、是否已有回测结果（不调 LLM）。"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Mapping, Optional, Tuple
+
+from core.modules.agent.core.tools.strategy._strategy_key import (
+    strategy_dir_exists,
+    strategy_folder,
+)
+
+
+def strategy_key_from_task(task: Optional[Mapping[str, Any]]) -> str:
+    if not isinstance(task, Mapping):
+        return ""
+    binding = task.get("binding")
+    if not isinstance(binding, Mapping):
+        return ""
+    return str(binding.get("strategy_key") or "").strip().strip("/")
+
+
+def resolve_strategy_presence(
+    key: str = "",
+    *,
+    task: Optional[Mapping[str, Any]] = None,
+) -> Tuple[str, bool]:
+    """返回 ``(key, exists)``。无 key 时 ``exists=False``。"""
+    raw = str(key or "").strip().strip("/") or strategy_key_from_task(task)
+    if not raw:
+        return "", False
+    return raw, strategy_dir_exists(raw)
+
+
+def latest_simulation_version(key: str) -> str:
+    """若本地已有 simulation 产物，返回最新 version_id（字符串）；否则空。"""
+    raw = str(key or "").strip().strip("/")
+    if not raw:
+        return ""
+    located = strategy_folder(raw)
+    if isinstance(located, dict):
+        return ""
+    folder, _rel = located
+    meta_path = folder / "results" / "simulations" / "meta.json"
+    if not meta_path.is_file():
+        return ""
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, TypeError, ValueError, json.JSONDecodeError):
+        return ""
+    if not isinstance(meta, dict):
+        return ""
+    registry = meta.get("registry")
+    if isinstance(registry, dict) and registry:
+        # 取数字最大的版本号
+        best = ""
+        best_n = -1
+        for vid, row in registry.items():
+            try:
+                n = int(str(vid))
+            except (TypeError, ValueError):
+                continue
+            if n < best_n:
+                continue
+            steps = (row or {}).get("steps") if isinstance(row, dict) else None
+            if isinstance(steps, dict) and not any(
+                str(v).lower() == "ok" for v in steps.values()
+            ):
+                continue
+            best_n = n
+            best = str(vid)
+        if best:
+            return best
+    # meta 无 registry 时扫子目录
+    sims = folder / "results" / "simulations"
+    if not sims.is_dir():
+        return ""
+    nums = []
+    for child in sims.iterdir():
+        if child.is_dir() and child.name.isdigit():
+            nums.append(int(child.name))
+    return str(max(nums)) if nums else ""
+
+
+# task.stage → 下一步指引（与本地盘上事实互补：stage 是任务进度，存在性看上面两条）
+_STAGE_HINTS: dict[str, str] = {
+    "planned": "计划已确认：按 create（若缺目录）→ write/patch → validate → start 推进。",
+    "created": "目录已建：下一步 strategy_ops action=write（或 patch），写齐 strategy.py 与 settings。",
+    "written": "文件已写：下一步 strategy_ops action=validate；validate 过了才准 start。",
+    "validated": "validate 已过：下一步 start_strategy_job（ignore_cache:true），禁止再 ops 空转。",
+    "running": "作业已启动：下一步 read_report（kind=execution）；禁止直接 reply 空转。",
+    "reported": "报告已读：向用户汇报结果；要改先 write/patch，再 validate → start 重跑。",
+}
+
+
+def strategy_presence_nudge(
+    key: str,
+    *,
+    exists: bool,
+    result_version: str = "",
+    stage: str = "",
+) -> str:
+    """写入 worker 上下文的本地事实卡。"""
+    k = str(key or "").strip().strip("/")
+    if not k:
+        return ""
+    bits = []
+    if exists:
+        bits.append(
+            f"【本地状态】策略 `{k}` 目录已存在。"
+            "禁止 strategy_ops action=create；"
+            "只能 write / patch → validate → start_strategy_job（开干须 ignore_cache:true）。"
+        )
+    else:
+        bits.append(
+            f"【本地状态】策略 `{k}` 目录尚不存在。"
+            "须先 strategy_ops action=create，再 write → validate → start_strategy_job。"
+        )
+    ver = str(result_version or "").strip()
+    if ver:
+        bits.append(
+            f"【本地结果】已有 simulation 版本 `{ver}`（enum/price 已落盘）。"
+            "禁止空转；立刻 `read_report`（kind=execution，layers:[\"enum\",\"price\"]，"
+            f"version_id={ver}）读出机会数/收益后再 reply。"
+            "机会数为 0 也要先读报告说明，不要假装没跑完。"
+        )
+    st = str(stage or "").strip()
+    hint = _STAGE_HINTS.get(st, "")
+    if hint:
+        bits.append(f"【任务进度】stage={st}：{hint}")
+    return "\n".join(bits)

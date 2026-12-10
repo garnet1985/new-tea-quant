@@ -74,6 +74,56 @@ def test_update_state_from_tool_writes_binding(session_dir: Path) -> None:
     assert "demo_s" in block
 
 
+def test_stage_advances_with_tool_results(session_dir: Path) -> None:
+    """策略管线 stage：由工具结果推进，跨 load_state 持久。"""
+    sid = "tstage"
+    tm.ensure_worker_task(sid, goal="写策略")
+
+    def feed(result: dict, tool: str) -> dict:
+        return store.update_state_from_tool(result, sid, tool_name=tool)
+
+    cur = feed({"ok": True, "key": "k1", "action": "create"}, "strategy_ops")
+    assert cur["task"]["stage"] == "created"
+    cur = feed({"ok": True, "key": "k1", "action": "write"}, "strategy_ops")
+    assert cur["task"]["stage"] == "written"
+    cur = feed({"ok": True, "key": "k1", "action": "validate"}, "strategy_ops")
+    assert cur["task"]["stage"] == "validated"
+    # 无关工具 / 失败结果不推进也不倒退
+    cur = feed({"ok": True, "count": 1}, "list_dir")
+    assert cur["task"]["stage"] == "validated"
+    cur = feed({"ok": False, "action": "write"}, "strategy_ops")
+    assert cur["task"]["stage"] == "validated"
+    cur = feed({"ok": True, "status": "running"}, "start_strategy_job")
+    assert cur["task"]["stage"] == "running"
+    cur = feed({"ok": True, "status": "completed"}, "read_report")
+    assert cur["task"]["stage"] == "reported"
+    # 仍在跑的 read_report 不推进
+    cur = feed({"ok": True, "status": "running"}, "read_report")
+    assert cur["task"]["stage"] == "reported"
+    # patch 重写 → 旧 validate/结果作废，倒退回 written
+    cur = feed({"ok": True, "key": "k1", "action": "patch"}, "strategy_ops")
+    assert cur["task"]["stage"] == "written"
+    # 落盘持久
+    assert store.load_state(sid)["task"]["stage"] == "written"
+
+
+def test_patch_stage_monotonic_unless_write(session_dir: Path) -> None:
+    sid = "tstage2"
+    tm.ensure_worker_task(sid, goal="写策略")
+    tm.patch_task(sid, stage="validated")
+    # 低位 stage 不许倒退
+    tm.patch_task(sid, stage="created")
+    assert tm.get_task(sid)["stage"] == "validated"
+    # write 例外：允许倒退
+    tm.patch_task(sid, stage="written")
+    assert tm.get_task(sid)["stage"] == "written"
+    # 非法 stage 忽略
+    tm.patch_task(sid, stage="bogus")
+    assert tm.get_task(sid)["stage"] == "written"
+    # 投影带进度行
+    assert "管线进度" in tm.task_projection(sid)
+
+
 def test_migrate_flat_state(session_dir: Path) -> None:
     sid = "t4"
     path = store.session_directory(sid) / "state.json"

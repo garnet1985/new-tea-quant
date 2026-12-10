@@ -70,6 +70,14 @@ def _run_worker_lane(
         sk = guess_strategy_key(text)
     if sk:
         hints.append(f"策略 key：{sk}")
+        if lane == "strategy":
+            from core.modules.agent.core.intents.work.strategy_presence import (
+                resolve_strategy_presence,
+            )
+
+            _key, exists = resolve_strategy_presence(sk)
+            if _key:
+                hints.append("目录已存在" if exists else "目录尚不存在")
     tk = str(ctx.extras.get("tag_key") or "").strip()
     if not tk and lane == "tag":
         tk = guess_tag_key(text)
@@ -267,11 +275,16 @@ class WorkStrategyAuthorChain(_WorkEntry):
             correction_symbol_hint,
             is_bare_symbol_probe,
             is_name_correction,
+            is_resume_utterance,
         )
 
         text = str(ctx.user_text or "").strip()
+        # 「继续」是 resume，不是票名；勿交 search（resume→work 后 user_text 仍是续跑口令）
         # 纠错票名误进 work：交回 search，禁止用「抱歉，深科技」当测试计划
-        if is_name_correction(text) or is_bare_symbol_probe(text):
+        if (
+            not is_resume_utterance(text)
+            and (is_name_correction(text) or is_bare_symbol_probe(text))
+        ):
             hint = correction_symbol_hint(text) or text
             return StepResult(
                 status="handoff",
@@ -308,6 +321,23 @@ class WorkStrategyAuthorChain(_WorkEntry):
         if intent in {"clarify", "revise"} or ctx.extras.get("pending_clarify") or ctx.extras.get(
             "pending_revise"
         ):
+            # revise：换新 draft key，避免钉死旧目录写了却开不了跑
+            if intent == "revise" or ctx.extras.get("pending_revise"):
+                from core.modules.agent.core.intents.work.keys import guess_strategy_key
+
+                key = guess_strategy_key(text)
+                job = str(ctx.extras.get("job") or "price_factor").strip()
+                begin_plan_confirm(
+                    ctx.session_id,
+                    goal=text if _looks_like_strategy_goal(text) else "制定并回测策略",
+                    work_entry=self.id,
+                    pending=PENDING_PLAN_CONFIRM,
+                    kind="strategy.ideate",
+                    strategy_key=key,
+                    job=job,
+                )
+                if key and not ctx.extras.get("strategy_key"):
+                    ctx.extras["strategy_key"] = key
             return _run_worker_lane(
                 self,
                 ctx,

@@ -85,3 +85,14 @@ def test_actions_set():
             "validate_rolling",
         }
     )
+
+
+def test_create_existing_is_idempotent_already_done():
+    with patch(
+        "core.modules.agent.core.tools.strategy.create_strategy.Strategy.scaffold_from_template",
+        return_value={"ok": False, "error": "目标已存在: strategies/draft/x"},
+    ):
+        out = strategy_ops({"action": "create", "key": "draft/x"})
+    assert out["ok"] is True
+    assert out.get("already_done") is True
+    assert "write" in str(out.get("note") or "")

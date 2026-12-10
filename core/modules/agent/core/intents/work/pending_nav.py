@@ -43,8 +43,13 @@ def classify_pending_regex(
     text: str,
     *,
     pending: str = "",
+    conservative: bool = False,
 ) -> PendingIntent:
-    """无模型时的弱兜底：对齐旧 hold / 默认开干语义。"""
+    """无模型时的弱兜底：对齐旧 hold / 默认开干语义。
+
+    ``conservative=True``（有 provider 但 LLM 分类失败）：只认显式确认/叫停口令，
+    歧义一律追问（clarify）——禁止把无关新请求误当 confirm 开闸写盘。
+    """
     raw = str(text or "").strip()
     if not raw:
         return INTENT_CLARIFY
@@ -63,8 +68,8 @@ def classify_pending_regex(
         return INTENT_CLARIFY
     if is_plan_confirm_utterance(raw, loose=True):
         return INTENT_CONFIRM
-    # 有 pending：旧默认开干（选方案/补准则也算 confirm）
-    if str(pending or "").strip() and len(raw) <= 200:
+    # 有 pending：旧默认开干（选方案/补准则也算 confirm）；保守模式不默认
+    if str(pending or "").strip() and not conservative and len(raw) <= 200:
         return INTENT_CONFIRM
     return INTENT_CLARIFY
 
@@ -78,7 +83,7 @@ def classify_pending_turn(
     billing: Optional[Dict[str, Any]] = None,
     session_id: str = "",
 ) -> PendingIntent:
-    """有 provider → 模型；否则 / 失败 → 正则兜底。"""
+    """有 provider → 模型；模型失败 → 保守正则；无 provider → 正则弱兜底。"""
     pid = str(provider_id or "").strip()
     if pid and str(pending or "").strip():
         decided = _classify_pending_llm(
@@ -91,6 +96,7 @@ def classify_pending_turn(
         )
         if decided is not None:
             return decided
+        return classify_pending_regex(text, pending=pending, conservative=True)
     return classify_pending_regex(text, pending=pending)
 
 

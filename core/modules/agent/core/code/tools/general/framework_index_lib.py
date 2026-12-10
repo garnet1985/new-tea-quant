@@ -6,6 +6,10 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
+from core.modules.agent.core.code.tools.general.retrieval_aliases import (
+    expand_terms,
+)
+
 _WIKI_ROOT = Path(__file__).resolve().parents[3] / "content" / "ntq_wiki"
 _LOCAL_INDEX = _WIKI_ROOT / "framework_index.md"
 
@@ -136,10 +140,12 @@ def _score(query: str, entry: Dict[str, Any]) -> int:
     title = str(entry.get("title") or "").lower()
     if query in title:
         score += 8
+    keywords = []
     for kw in entry.get("keywords") or []:
         k = str(kw).lower()
         if not k:
             continue
+        keywords.append(k)
         if k in query or query in k:
             score += 5
         elif len(k) >= 2 and k in title:
@@ -150,6 +156,12 @@ def _score(query: str, entry: Dict[str, Any]) -> int:
     note = str(entry.get("note") or "").lower()
     if query in note:
         score += 1
+    # 别名扩展：query 与条目文本扩展后有交集（换说法）即增量加分；
+    # 权重低于精确子串，避免喧宾夺主。
+    entry_text = " ".join([title, " ".join(keywords), note])
+    overlap = len(expand_terms(query) & expand_terms(entry_text))
+    if overlap:
+        score += overlap * 2
     return score
 
 

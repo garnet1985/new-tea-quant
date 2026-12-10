@@ -19,9 +19,11 @@ from core.modules.agent.core.code.executor.shared.complete import (
 )
 from core.modules.agent.core.code.executor.shared.turn_context import (
     reset_billing,
+    reset_provider_id,
     reset_session_id,
     reset_turn_id,
     set_billing,
+    set_provider_id,
     set_session_id,
     set_turn_id,
 )
@@ -64,8 +66,10 @@ class RunLoop:
         pid = provider.id
         billing: Dict[str, Any] = {"catfood_spent": 0.0, "balance": None}
         turn_token = None
+        provider_token = None
         session_token = set_session_id(sid)
         billing_token = set_billing(billing)
+        provider_token = set_provider_id(pid)
         turn_id = ""
         if pid == PRODUCT_PROVIDER_ID:
             turn_id = str(uuid.uuid4())
@@ -134,6 +138,7 @@ class RunLoop:
             raise
         finally:
             reset_turn_id(turn_token)
+            reset_provider_id(provider_token)
             reset_session_id(session_token)
             reset_billing(billing_token)
 

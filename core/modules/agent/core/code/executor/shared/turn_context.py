@@ -12,6 +12,7 @@ _session_id: ContextVar[str] = ContextVar("ntq_agent_session_id", default="")
 _billing: ContextVar[Optional[Dict[str, Any]]] = ContextVar(
     "ntq_agent_billing", default=None
 )
+_provider_id: ContextVar[str] = ContextVar("ntq_agent_provider_id", default="")
 
 
 def get_turn_id() -> str:
@@ -59,3 +60,18 @@ def reset_billing(token: Optional[Token] = None) -> None:
         _billing.reset(token)
     else:
         _billing.set(None)
+
+
+def get_provider_id() -> str:
+    return str(_provider_id.get() or "").strip()
+
+
+def set_provider_id(provider_id: str) -> Token:
+    return _provider_id.set(str(provider_id or "").strip())
+
+
+def reset_provider_id(token: Optional[Token] = None) -> None:
+    if token is not None:
+        _provider_id.reset(token)
+    else:
+        _provider_id.set("")

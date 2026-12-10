@@ -72,13 +72,17 @@ def route(
     key = (mode or _mode_from_env()).strip().lower()
     if key == "regex":
         # 正则弱兜底也要吃 pending / 短句执行 overlay（否则探针与只读 ideate 对不上）
-        decision = _overlay_go_now(regex_route(raw), raw, session_id=sid)
+        decision = _overlay_go_now(
+            regex_route(raw), raw, session_id=sid
+        )
         note_route(billing, decision, source="regex")
         return decision
 
     pid = str(provider_id or "").strip()
     if not pid:
-        decision = _overlay_go_now(regex_route(raw), raw, session_id=sid)
+        decision = _overlay_go_now(
+            regex_route(raw), raw, session_id=sid
+        )
         note_route(billing, decision, source="regex")
         return decision
 
@@ -88,10 +92,22 @@ def route(
     )
     if plan is not None:
         # 语意分流为准；短句执行 / 有待确认时硬补 work+continues。
-        decision = _overlay_go_now(route_from_plan(plan, raw), raw, session_id=sid)
+        decision = _overlay_go_now(
+            route_from_plan(plan, raw),
+            raw,
+            session_id=sid,
+            provider_id=pid,
+            billing=billing,
+        )
         note_route(billing, decision, source="model")
         return decision
-    decision = _overlay_go_now(regex_route(raw), raw, session_id=sid)
+    decision = _overlay_go_now(
+        regex_route(raw),
+        raw,
+        session_id=sid,
+        provider_id=pid,
+        billing=billing,
+    )
     note_route(billing, decision, source="regex")
     return decision
 
@@ -191,12 +207,26 @@ def _is_resume_utterance(text: str) -> bool:
 
 
 def _overlay_go_now(
-    decision: Route, text: str, *, session_id: str = ""
+    decision: Route,
+    text: str,
+    *,
+    session_id: str = "",
+    provider_id: str = "",
+    billing: Optional[Dict[str, Any]] = None,
 ) -> Route:
-    """短句「执行」禁止落 unknown/chat；有待确认时默认开干（不靠堆口令正则）。
+    """短句「执行」/ 待确认子分流：钉住 work，禁止落 unknown/chat。
 
+    有 pending 时用 LLM pending 分流（无 provider 则正则）。clarify/revise/abort
+    仍钉 work+continues（好 pin 入口），但不开干 overlay。
     「继续 / 继续上一步」优先 resume，不抢成 work。
     """
+    from core.modules.agent.core.intents.work.pending_nav import (
+        INTENT_CLARIFY,
+        INTENT_CONFIRM,
+        INTENT_REVISE,
+        INTENT_ABORT,
+        classify_pending_turn,
+    )
     from core.modules.agent.core.intents.work_lanes import (
         is_go_now,
         is_plan_confirm_utterance,
@@ -214,6 +244,7 @@ def _overlay_go_now(
             flags=flags,
         )
     pending = ""
+    digest = ""
     sid = str(session_id or "").strip()
     if sid:
         try:
@@ -221,16 +252,43 @@ def _overlay_go_now(
 
             task = get_task(sid)
             pending = str((task or {}).get("pending") or "")
+            digest = str((task or {}).get("working_digest") or "").strip()
         except Exception:
             pending = ""
+            digest = ""
     if P.is_name_correction(raw) or P.is_bare_symbol_probe(raw):
         # 纠错票名绝不开干 / 不改写为 work
         return decision
-    short = is_plan_confirm_utterance(raw)
-    loose = is_go_now(raw, pending=pending, loose=True)
-    if not short and not loose:
-        return decision
-    kind = str(decision.kind or "")
+
+    pending_intent = ""
+    if pending:
+        bill = billing if isinstance(billing, dict) else None
+        cached = ""
+        if bill is not None:
+            cached = str(bill.get("_pending_intent") or "").strip().lower()
+        if cached:
+            pending_intent = cached
+        else:
+            pending_intent = classify_pending_turn(
+                raw,
+                pending=pending,
+                digest=digest,
+                provider_id=str(provider_id or "").strip(),
+                billing=bill,
+                session_id=sid,
+            )
+            if bill is not None and pending_intent:
+                bill["_pending_intent"] = pending_intent
+
+    def _force_work(*extra_flags: str) -> Route:
+        flags = tuple(dict.fromkeys([*(decision.flags or ()), *extra_flags]))
+        return Route(
+            kind="work",
+            queue=("work",),
+            tone=decision.tone or "neutral",
+            plan=(PlanItem(i=1, action="work", text=raw, continues=True),),
+            flags=flags,
+        )
 
     def _with_continues(route: Route, *extra_flags: str) -> Route:
         items = tuple(
@@ -252,6 +310,25 @@ def _overlay_go_now(
             plan=items,
             flags=flags,
         )
+
+    # 待确认 hold：钉 work 续跑，不开干
+    if pending_intent in {
+        INTENT_CLARIFY,
+        INTENT_REVISE,
+        INTENT_ABORT,
+    }:
+        return _force_work("pending_hold_overlay", pending_intent)
+
+    short = is_plan_confirm_utterance(raw)
+    loose = is_go_now(
+        raw, pending=pending, loose=True, pending_intent=pending_intent
+    )
+    if pending_intent == INTENT_CONFIRM:
+        short = True
+        loose = True
+    if not short and not loose:
+        return decision
+    kind = str(decision.kind or "")
 
     # 整句就是确认口令：一律 work+continues
     if short:

@@ -1,9 +1,14 @@
-"""work 一级 / 二级分支（rule 骨架；语意总门仍由 root classifier）。"""
+"""work 一级 / 二级分支。
+
+产品路径用模型判定入口；正则仅作无 provider / 失败时的弱兜底。
+"""
 
 from __future__ import annotations
 
+import json
+import logging
 import re
-from typing import Literal, Tuple
+from typing import Any, Dict, Literal, Optional, Tuple
 
 WorkBranch = Literal[
     "scan",
@@ -14,6 +19,25 @@ WorkBranch = Literal[
     "postprocess",
     "general",
 ]
+
+logger = logging.getLogger(__name__)
+
+_ENTRY_IDS = frozenset(
+    {
+        "work/scan",
+        "work/strategy_author",
+        "work/strategy_improve",
+        "work/tag_create",
+        "work/tag_update",
+        "work/data_renew",
+        "work/data_lookup",
+        "work/data_contract",
+        "work/analyze",
+        "work/post_adapter",
+        "work/post_orchestrate",
+        "work/general",
+    }
+)
 
 StrategySub = Literal["author", "improve"]
 TagSub = Literal["create", "update"]
@@ -144,8 +168,8 @@ def classify_branch(text: str) -> WorkBranch:
     return BRANCH_STRATEGY
 
 
-def resolve_entry(text: str) -> Tuple[WorkBranch, str, str]:
-    """返回 (一级, 二级或 '', 入口 chain id)。"""
+def resolve_entry_regex(text: str) -> Tuple[WorkBranch, str, str]:
+    """返回 (一级, 二级或 '', 入口 chain id)。正则弱兜底。"""
     branch = classify_branch(text)
     if branch == BRANCH_SCAN:
         return branch, "", "work/scan"
@@ -164,3 +188,137 @@ def resolve_entry(text: str) -> Tuple[WorkBranch, str, str]:
         sub = classify_post_sub(text)
         return branch, sub, f"work/post_{sub}"
     return branch, "", "work/general"
+
+
+def resolve_entry(
+    text: str,
+    *,
+    provider_id: str = "",
+    billing: Optional[Dict[str, Any]] = None,
+    session_id: str = "",
+) -> Tuple[WorkBranch, str, str]:
+    """有 provider → 模型选入口；否则 / 失败 → 正则。"""
+    pid = str(provider_id or "").strip()
+    if pid:
+        decided = _resolve_entry_llm(
+            text,
+            provider_id=pid,
+            billing=billing,
+            session_id=session_id,
+        )
+        if decided is not None:
+            return _unpack_entry(decided)
+    return resolve_entry_regex(text)
+
+
+def _unpack_entry(entry_id: str) -> Tuple[WorkBranch, str, str]:
+    eid = str(entry_id or "").strip()
+    if eid == "work/scan":
+        return BRANCH_SCAN, "", eid
+    if eid == "work/strategy_author":
+        return BRANCH_STRATEGY, "author", eid
+    if eid == "work/strategy_improve":
+        return BRANCH_STRATEGY, "improve", eid
+    if eid == "work/tag_create":
+        return BRANCH_TAG, "create", eid
+    if eid == "work/tag_update":
+        return BRANCH_TAG, "update", eid
+    if eid == "work/data_renew":
+        return BRANCH_DATA, "renew", eid
+    if eid == "work/data_lookup":
+        return BRANCH_DATA, "lookup", eid
+    if eid == "work/data_contract":
+        return BRANCH_DATA, "contract", eid
+    if eid == "work/analyze":
+        return BRANCH_ANALYZE, "", eid
+    if eid == "work/post_adapter":
+        return BRANCH_POST, "adapter", eid
+    if eid == "work/post_orchestrate":
+        return BRANCH_POST, "orchestrate", eid
+    return BRANCH_GENERAL, "", "work/general"
+
+
+def _resolve_entry_llm(
+    text: str,
+    *,
+    provider_id: str,
+    billing: Optional[Dict[str, Any]],
+    session_id: str = "",
+) -> Optional[str]:
+    from core.modules.agent.contracts import AgentError
+    from core.modules.agent.core.infra.llm.complete import (
+        accumulate_billing,
+        complete_result,
+        note_ask,
+    )
+    from core.modules.agent.core.infra.llm.decision import json_object
+    from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
+    from core.modules.agent.core.infra.llm.turn_context import get_turn_id
+    from core.modules.agent.core.policy.conf import (
+        CLASSIFIER_MAX_TOKENS_LIGHT,
+        CLASSIFIER_TEMPERATURE,
+        PRODUCT_PROVIDER_ID,
+    )
+
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    try:
+        extra = None
+        if provider_id == PRODUCT_PROVIDER_ID:
+            ntq: Dict[str, Any] = {"phase": "navigate", "intent": None}
+            turn_id = ""
+            if isinstance(billing, dict):
+                turn_id = str(billing.get("turn_id") or "").strip()
+            if not turn_id:
+                turn_id = get_turn_id()
+            if turn_id:
+                ntq["turn_id"] = turn_id
+            extra = {"ntq": ntq}
+        from core.modules.agent.core.nav.router import nav_user_with_memory
+
+        user_body = nav_user_with_memory(raw, session_id)
+        messages = [
+            {
+                "role": "system",
+                "content": load_prompt("nav/prompts/work_branch.md").rstrip(),
+            },
+            {"role": "user", "content": user_body},
+        ]
+        result = complete_result(
+            messages,
+            provider_id=provider_id,
+            max_tokens=CLASSIFIER_MAX_TOKENS_LIGHT,
+            temperature=CLASSIFIER_TEMPERATURE,
+            extra_body=extra,
+        )
+        accumulate_billing(
+            billing, result.ntq if isinstance(result.ntq, dict) else None
+        )
+        note_ask(
+            billing,
+            phase="navigate",
+            intent="work_branch",
+            messages=messages,
+            reply=result.reply,
+            usage=result.usage if isinstance(result.usage, dict) else None,
+            ntq=result.ntq if isinstance(result.ntq, dict) else None,
+            model=str(result.model or ""),
+            provider_id=str(result.provider_id or provider_id or ""),
+        )
+        payload = json_object(result.reply)
+        if not isinstance(payload, dict):
+            try:
+                payload = json.loads(str(result.reply or "").strip())
+            except (TypeError, ValueError, json.JSONDecodeError):
+                payload = None
+        if not isinstance(payload, dict):
+            return None
+        entry = str(payload.get("entry") or "").strip()
+        if entry in _ENTRY_IDS:
+            return entry
+    except (AgentError, OSError, TimeoutError, ValueError) as exc:
+        logger.warning("work branch classifier failed: %s", exc)
+    except Exception as exc:
+        logger.warning("work branch classifier unexpected: %s", exc)
+    return None

@@ -47,19 +47,28 @@ from core.modules.agent.core.infra.memory.session_store import (
     set_pending,
     update_state_from_tool,
 )
+from core.modules.agent.core.intents.work.pending_nav import (
+    INTENT_CLARIFY,
+    INTENT_CONFIRM,
+    INTENT_REVISE,
+    classify_pending_turn,
+)
 from core.modules.agent.core.intents.work_lanes import (
+    ideate_clarify_nudge,
     ideate_plan_nudge,
     is_go_now,
     resolve_allowlist,
 )
 from core.modules.agent.core.intents.work.reply_detect import (
     asks_user_permission,
+    extract_plan_one_liner,
     is_deferred_plan_reply,
     is_next_step_offer,
     is_portfolio_plan_confirm,
     is_tag_plan_confirm,
     is_test_plan_confirm,
     is_zero_opportunity_report,
+    plan_criterion_ok,
 )
 from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 
@@ -76,11 +85,15 @@ def run(
     allowed_tool_names: Optional[Sequence[str]] = None,
     work_lane: str = "",
     work_kind: str = "",
+    pending_intent: str = "",
+    fresh_ideate: bool = False,
 ) -> Dict[str, Any]:
     """返回 ``{reply, tools_seen}``，供 present 解析 scenario。
 
     ``allowed_tool_names`` 非空时只暴露并执行白名单内工具（work lane 闸）。
     ``work_kind=ideate`` 时强制先出计划确认单。
+    ``pending_intent``：上游 pending 子分流结果，有则不再二次 classify。
+    ``fresh_ideate``：本轮刚挂 pending、首出计划卡——跳过 pending 分流，避免把定案话当确认。
     """
     clear_fs_read_cache()
     allow: Optional[set[str]] = None
@@ -104,24 +117,65 @@ def run(
     ideate_nudged = False
     # 改准则 / 修错 / 开干：start_* 强制 ignore_cache（pending 默认开干不靠口令正则）
     _pending = ""
+    _digest = ""
     try:
         from core.modules.agent.core.infra.memory.task_memory import get_task
 
         _task = get_task(session_id)
         _pending = str((_task or {}).get("pending") or "")
+        _digest = str((_task or {}).get("working_digest") or "").strip()
     except Exception:
         _pending = ""
-    force_rerun = is_go_now(text, pending=_pending, loose=True) or kind_key in {
-        "investigate",
-        "author",
-    } or kind_key.startswith("run.")
-    if ideate:
+        _digest = ""
+    # 待确认子分流（LLM 优先）：上游已分则复用；首出计划跳过
+    _pending_intent = str(pending_intent or "").strip().lower()
+    if _pending and not _pending_intent and not fresh_ideate:
+        _pending_intent = classify_pending_turn(
+            text,
+            pending=_pending,
+            digest=_digest,
+            provider_id=str(provider_id or "").strip(),
+            billing=billing if isinstance(billing, dict) else None,
+            session_id=session_id,
+        )
+    clarify_pending = bool(
+        ideate and _pending and _pending_intent == INTENT_CLARIFY
+    )
+    revise_pending = bool(
+        ideate and _pending and _pending_intent == INTENT_REVISE
+    )
+    force_rerun = (
+        is_go_now(
+            text,
+            pending=_pending,
+            loose=True,
+            pending_intent=_pending_intent,
+        )
+        or kind_key
+        in {
+            "investigate",
+            "author",
+        }
+        or kind_key.startswith("run.")
+    )
+    if clarify_pending:
+        messages.append(
+            {
+                "role": "user",
+                "content": ideate_clarify_nudge(work_lane, digest=_digest),
+            }
+        )
+    elif revise_pending or ideate:
         messages.append(
             {"role": "user", "content": ideate_plan_nudge(work_lane)}
         )
         ideate_nudged = True
-    elif force_rerun:
+    elif force_rerun and _pending_intent == INTENT_CONFIRM:
         # 用户已开干：先钉死「写/跑」，避免确认后狂读空耗猫粮
+        messages.append(
+            {"role": "user", "content": load_nudge("worker", "execute_now")}
+        )
+    elif force_rerun and not _pending:
         messages.append(
             {"role": "user", "content": load_nudge("worker", "execute_now")}
         )
@@ -186,7 +240,7 @@ def run(
                     }
                 )
                 continue
-            plan_ok = bool(
+            plan_shaped = bool(
                 reply
                 and (
                     is_test_plan_confirm(reply)
@@ -194,49 +248,72 @@ def run(
                     or is_tag_plan_confirm(reply)
                 )
             )
+            # 笼统提问定案：确认卡「一句话」必须是可检验准则，禁止复读/空话
+            criterion_bad = bool(
+                plan_shaped
+                and is_test_plan_confirm(reply)
+                and not plan_criterion_ok(reply, user_text=text)
+            )
+            plan_ok = plan_shaped and not criterion_bad
+            if clarify_pending and reply and not plan_shaped:
+                # 追问算法：接受自然语言说明，保持 pending
+                return {"reply": reply, "tools_seen": tools_seen}
             if reply and (
                 plan_ok
                 or (not ideate and is_next_step_offer(reply, tools_seen))
             ):
                 if is_test_plan_confirm(reply):
                     set_pending(PENDING_PLAN_CONFIRM, session_id)
+                    _remember_plan_digest(session_id, reply)
                 elif is_portfolio_plan_confirm(reply):
                     set_pending(PENDING_PORTFOLIO_CONFIRM, session_id)
+                    _remember_plan_digest(session_id, reply)
                 elif is_tag_plan_confirm(reply):
                     set_pending(PENDING_TAG_PLAN_CONFIRM, session_id)
+                    _remember_plan_digest(session_id, reply)
                 # C5：确认单空转（无工具）可观测
                 if plan_ok and not tools_seen and billing is not None:
                     from core.modules.agent.core.infra.llm.llm_trace import note_route_flag
 
                     note_route_flag(billing, "confirm_idle")
                 return {"reply": reply, "tools_seen": tools_seen}
-            if ideate and reply and not plan_ok:
+            if ideate and reply and (not plan_ok or criterion_bad):
                 no_progress += 1
                 if no_progress > WORKER_NO_PROGRESS_LIMIT:
                     return _stall_stop(
                         session_id, _no_progress_stop_reply(), tools_seen
                     )
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
-                messages.append(
-                    {
-                        "role": "user",
-                        "content": (
-                            ideate_plan_nudge(work_lane)
-                            if not ideate_nudged
-                            else (
-                                "请改成完整计划确认单格式（含 ## 标题与「确认执行请说执行」），"
-                                "不要空聊；确认前不要调用写盘工具。"
-                            )
-                        ),
-                    }
-                )
+                if clarify_pending:
+                    redo = ideate_clarify_nudge(work_lane, digest=_digest)
+                elif criterion_bad:
+                    bad = extract_plan_one_liner(reply) or "（空）"
+                    redo = (
+                        f"「一句话」不合格（当前：{bad}）。"
+                        "必须 invent 具体可检验准则（主题池+入场信号），"
+                        "禁止复读用户原话或空话；然后仍用完整 ## 测试计划格式。"
+                        "不要追问用户。确认前不要写盘工具。"
+                    )
+                elif not ideate_nudged:
+                    redo = ideate_plan_nudge(work_lane)
+                else:
+                    redo = (
+                        "请改成完整计划确认单格式（含 ## 标题、合格「一句话」准则、"
+                        "与「请回复执行」），不要空聊、不要复读用户；确认前不要写盘工具。"
+                    )
+                messages.append({"role": "user", "content": redo})
                 ideate_nudged = True
                 continue
             if reply and (
                 asks_user_permission(reply) or is_deferred_plan_reply(reply)
             ):
                 no_progress += 1
-                go_now = is_go_now(text, pending=_pending, loose=True)
+                go_now = is_go_now(
+                    text,
+                    pending=_pending,
+                    loose=True,
+                    pending_intent=_pending_intent,
+                )
                 # 用户已说开测：A/B 空许可最多拦一次，再空转就短停，别烧猫粮
                 if go_now and no_progress > 1:
                     return _stall_stop(
@@ -575,6 +652,22 @@ def _keep_awaiting_execute(session_id: str) -> None:
     sid = str(session_id or "").strip()
     if sid:
         set_pending(PENDING_PLAN_CONFIRM, sid)
+
+
+def _remember_plan_digest(session_id: str, reply: str) -> None:
+    """把确认卡「一句话」写入 task.working_digest，供分流/后续轮记忆。"""
+    sid = str(session_id or "").strip()
+    if not sid:
+        return
+    line = extract_plan_one_liner(reply)
+    if not line:
+        return
+    try:
+        from core.modules.agent.core.infra.memory.task_memory import patch_task
+
+        patch_task(sid, working_digest=line[:400])
+    except Exception:
+        return
 
 
 def _stall_stop(

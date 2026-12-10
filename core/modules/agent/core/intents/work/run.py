@@ -24,9 +24,6 @@ def run(
     billing: Optional[Dict[str, Any]] = None,
     provider_id: str = "",
 ) -> StepResult:
-    extras = inject_confirm_extras(
-        dict(extras or {}), session_id=session_id, text=text
-    )
     from core.modules.agent.core.infra.loop.trace import get_trace, snapshot_trace
 
     owned = get_trace() is None
@@ -34,6 +31,13 @@ def run(
     state: Dict[str, Any] = dict(short or {})
     bill = billing if isinstance(billing, dict) else None
     pid = str(provider_id or "").strip()
+    extras = inject_confirm_extras(
+        dict(extras or {}),
+        session_id=session_id,
+        text=text,
+        provider_id=pid,
+        billing=bill,
+    )
     ctx = StepContext(
         user_text=text,
         session_id=session_id,

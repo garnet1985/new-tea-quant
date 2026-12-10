@@ -445,12 +445,14 @@ _CONFIRM_QUESTION_RE = re.compile(
     r"[吗？?]|(?:^|[^看])怎么|什么意思|哪(个|种)|能不能|可不可以|要不要先|"
     r"(?<!结果)如何(?!)"
 )
-# 有待确认时：仅这些才继续 ideate（默认其余一律开干）
+# 有待确认时：仅这些才继续 ideate / 答疑（默认其余一律开干）
 _PENDING_HOLD_RE = re.compile(
     r"("
     r"不要|先别|先不|等等|稍等|再说|先放|取消|先不问|"
     r"不是(这个|这条|这样|前者|后者)|换(一个|条|种|方案)|重新想|再想想|"
-    r"什么意思|怎么写|如何写|能不能先|要不要先|先解释|再说明"
+    r"什么意思|怎么写|如何写|能不能先|要不要先|先解释|再说明|"
+    r"(算法|准则|规则|逻辑|入场|出场).{0,8}(是什么|怎么|如何)|"
+    r"(是什么|怎么|如何).{0,8}(算法|准则|规则|逻辑)"
     r")",
     re.I,
 )
@@ -510,12 +512,17 @@ def is_go_now(
     *,
     pending: str = "",
     loose: bool = True,
+    pending_intent: str = "",
 ) -> bool:
-    """是否开干：优先看 Task 待确认，而不是堆用户口令正则。
+    """是否开干。
 
-    - 有 ``pending``：默认 True（选方案/补准则/短回复都算确认），仅 hold 口令除外
+    - 有 ``pending_intent``（LLM/正则 pending 分流）：仅 ``confirm`` 开干
+    - 有 ``pending`` 无 intent：弱兜底——默认 True，仅 hold 口令除外
     - 无 ``pending``：退回短句 + 弱开干正则
     """
+    intent = str(pending_intent or "").strip().lower()
+    if intent:
+        return intent == "confirm"
     if str(pending or "").strip():
         if is_pending_hold_utterance(text):
             return False
@@ -553,15 +560,20 @@ def resolve_work_tool_gate(
     existing_task_kind: str = "",
     pending: str = "",
     handoff_resume: bool = False,
+    pending_intent: str = "",
 ) -> Tuple[str, str, Optional[FrozenSet[str]], bool]:
     """返回 (lane, work_kind, allowlist, force_continues)。
 
     allowlist 为 None 表示不闸。``force_continues`` 为真时沿用当前 Task（如用户说「执行」）。
     ``handoff_resume``：跨 lane 转交进行中，钉住当前 Task.kind，勿被新话术抢走。
+    ``pending_intent``：pending 子分流结果（confirm/clarify/revise/abort）；有则优先生效。
     """
     pend = str(pending or "").strip()
-    # 有待确认 → 默认开干（口令正则只作无 pending 时的弱兜底）
-    go_now = is_go_now(text, pending=pend, loose=True)
+    intent = str(pending_intent or "").strip().lower()
+    # 有待确认 → 开干看 pending_intent / 弱兜底（口令正则只作无模型时）
+    go_now = is_go_now(
+        text, pending=pend, loose=True, pending_intent=intent
+    )
     if go_now:
         lane, kind = parse_task_kind(existing_task_kind)
         if lane not in _LANE_PACKS:
@@ -579,6 +591,21 @@ def resolve_work_tool_gate(
             kind = "investigate"
         return lane, kind, resolve_allowlist(lane, kind), True
 
+    # pending clarify/revise/abort：保持 ideate 只读，勿升闸
+    hold_pending = pend and intent in {"clarify", "revise", "abort"}
+    if hold_pending or (
+        pend and not intent and is_pending_hold_utterance(text)
+    ):
+        lane, kind = parse_task_kind(existing_task_kind)
+        if lane not in _LANE_PACKS:
+            if pend == PENDING_TAG_PLAN:
+                lane, kind = LANE_TAG, "ideate"
+            else:
+                lane, kind = LANE_STRATEGY, "ideate"
+        if kind != "ideate":
+            kind = "ideate"
+        return lane, kind, resolve_allowlist(lane, kind), True
+
     if continues or handoff_resume:
         lane, kind = parse_task_kind(existing_task_kind)
         if lane in _LANE_PACKS:
@@ -592,7 +619,10 @@ def resolve_work_tool_gate(
         # 本句推不出 lane：硬恢复进行中的 Task（控制面用 Task，不靠投影碰运气）
         prev_lane, prev_kind = parse_task_kind(existing_task_kind)
         if prev_lane in _LANE_PACKS:
-            if pend and prev_kind == "ideate" and is_pending_hold_utterance(text):
+            if pend and prev_kind == "ideate" and (
+                (intent and intent != "confirm")
+                or (not intent and is_pending_hold_utterance(text))
+            ):
                 return (
                     prev_lane,
                     prev_kind,
@@ -636,18 +666,41 @@ def format_task_kind(lane: str, work_kind: str) -> str:
 
 
 def ideate_plan_nudge(lane: str) -> str:
-    """ideate 轮次：短确认卡，突出「回复执行」。"""
+    """ideate 轮次：短确认卡，突出「回复执行」。
+
+    产品定案（笼统提问）：**直接给出具体算法**等确认，禁止空追问、禁止复读用户原话。
+    """
     if str(lane or "").strip() == LANE_TAG:
         return (
             "本轮为构思确认（ideate）。只 reply 一张短「## 特征标签计划」确认卡："
-            "一句话目标 + 最多 4 条默认（范围/区间/更新/本轮）+ 加粗「请回复执行」+ [下一步]。"
-            "全文尽量不超过 10 行；不要长背景。确认前不要 tag_ops。"
+            "一句话目标（须具体可算，禁止复读用户问句）+ 最多 4 条默认"
+            "（范围/区间/更新/本轮）+ 加粗「请回复执行」+ [下一步]。"
+            "全文尽量不超过 10 行；不要长背景、不要反问用户。确认前不要 tag_ops。"
         )
     return (
-        "本轮为构思确认（ideate）。只 reply 一张短「## 测试计划」确认卡："
-        "一句话准则 + 默认列表（样本约 300、能测范围、区间、出场、本轮做机会盘点+价格回测）"
-        "+ 加粗「请回复执行」+ [下一步]。全文尽量不超过 12 行；禁止复读用户长文、禁止 A/B 论文。"
-        "缺数据就写进「本轮先测××」并仍给出执行口，不要让用户再选路。"
+        "本轮为构思确认（ideate）。用户话可以很笼统——你必须**直接 invent 一条可检验准则**，"
+        "只 reply 一张短「## 测试计划」确认卡，**不要追问、不要让用户先补充**。"
+        "「一句话」= 主题池 + 入场信号（可带一句出场），例如"
+        "「科技股中收盘价站上 20 日均线且当日成交额高于近 20 日均额，按默认止盈止损验证」。"
+        "禁止复读用户原句，禁止「按你的要求定默认配置」「帮我想一个…」空话。"
+        "再跟默认列表（样本约 300、日线全区间、出场止损 10%/止盈 10%·20%/最长 30 日、"
+        "本轮机会盘点+价格回测）+ 加粗「请回复执行」+ [下一步]。"
+        "全文尽量不超过 12 行；禁止 A/B 论文。缺数据就写「本轮先测××」仍给出执行口。"
+        "确认前不要 create/write/start_*。"
+    )
+
+
+def ideate_clarify_nudge(lane: str, *, digest: str = "") -> str:
+    """待确认下用户追问算法/准则：说明已有计划，禁止再出一张空确认卡。"""
+    tip = str(digest or "").strip()
+    tip_line = f"当前计划一句话是：「{tip}」。" if tip else "请根据上文「## 测试计划」说明。"
+    _ = lane
+    return (
+        "用户在问**当前待确认计划**的算法/准则，不是要你新开一张计划。"
+        f"{tip_line}"
+        "用 3～6 句自然语言讲清：选什么池、何时入场、默认出场；"
+        "可以承认这是你代为拟定的默认算法，用户可改。"
+        "不要再输出「## 测试计划」整卡；末尾一句提醒：没问题请回复「执行」。"
         "确认前不要 create/write/start_*。"
     )
 
@@ -675,4 +728,5 @@ __all__ = [
     "is_plan_confirm_utterance",
     "upgrade_kind_after_confirm",
     "ideate_plan_nudge",
+    "ideate_clarify_nudge",
 ]

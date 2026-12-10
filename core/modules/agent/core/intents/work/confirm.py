@@ -1,13 +1,9 @@
-"""work 计划确认：Task.pending + 短句「执行」→ 开干。"""
+"""work 计划确认：Task.pending + pending 子分流 → 开干 / 追问 / 改方案。"""
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from core.modules.agent.core.intents.work_lanes import (
-    is_plan_confirm_utterance,
-    is_pending_hold_utterance,
-)
 from core.modules.agent.core.infra.memory.session_store import (
     PENDING_PLAN_CONFIRM,
     PENDING_TAG_PLAN_CONFIRM,
@@ -18,6 +14,13 @@ from core.modules.agent.core.infra.memory.task_memory import (
     ensure_worker_task,
     get_task,
     patch_task,
+)
+from core.modules.agent.core.intents.work.pending_nav import (
+    INTENT_ABORT,
+    INTENT_CLARIFY,
+    INTENT_CONFIRM,
+    INTENT_REVISE,
+    classify_pending_turn,
 )
 
 
@@ -33,10 +36,12 @@ def inject_confirm_extras(
     *,
     session_id: str,
     text: str,
+    provider_id: str = "",
+    billing: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """根据 Task.pending 与用户话，写入 ``confirmed`` / binding 键。
+    """根据 Task.pending 与 pending 子分流，写入 ``confirmed`` / ``pending_intent``。
 
-    仅短确认口令（或极短续句）算确认；长句新意图留给支路重出计划卡。
+    有 provider 时走 LLM；否则正则弱兜底。票名纠错硬拦，不开干。
     """
     out = dict(extras)
     if out.get("confirmed") is True or out.get("skip_confirm") is True:
@@ -46,30 +51,59 @@ def inject_confirm_extras(
     if not pending:
         return out
     raw = str(text or "").strip()
-    if is_pending_hold_utterance(raw):
-        out.setdefault("await_confirm", True)
-        return out
-    # 仅认明确确认口令；禁止「任意 ≤40 字 + pinned」把纠错票名当成执行
     try:
         from core.modules.agent.core.nav.patterns import is_name_correction
 
         if is_name_correction(raw):
+            out["pending_intent"] = INTENT_CLARIFY
             out.setdefault("await_confirm", True)
             return out
     except Exception:
         pass
-    if not is_plan_confirm_utterance(raw):
+
+    digest = str(task.get("working_digest") or "").strip()
+    bill = billing if isinstance(billing, dict) else None
+    cached = ""
+    if bill is not None:
+        cached = str(bill.get("_pending_intent") or "").strip().lower()
+    if cached in {
+        INTENT_CONFIRM,
+        INTENT_CLARIFY,
+        INTENT_REVISE,
+        INTENT_ABORT,
+    }:
+        intent = cached  # type: ignore[assignment]
+    else:
+        intent = classify_pending_turn(
+            raw,
+            pending=pending,
+            digest=digest,
+            provider_id=str(provider_id or "").strip(),
+            billing=bill,
+            session_id=session_id,
+        )
+        if bill is not None and intent:
+            bill["_pending_intent"] = intent
+    out["pending_intent"] = intent
+    if intent == INTENT_CONFIRM:
+        binding = task.get("binding") if isinstance(task.get("binding"), dict) else {}
+        out["confirmed"] = True
+        out["await_confirm"] = False
+        for src, dst in (
+            ("strategy_key", "strategy_key"),
+            ("tag_key", "tag_key"),
+            ("job", "job"),
+        ):
+            if binding.get(src) and not out.get(dst):
+                out[dst] = binding[src]
         return out
-    binding = task.get("binding") if isinstance(task.get("binding"), dict) else {}
-    out["confirmed"] = True
-    out["await_confirm"] = False
-    for src, dst in (
-        ("strategy_key", "strategy_key"),
-        ("tag_key", "tag_key"),
-        ("job", "job"),
-    ):
-        if binding.get(src) and not out.get(dst):
-            out[dst] = binding[src]
+    out.setdefault("await_confirm", True)
+    if intent == INTENT_ABORT:
+        out["pending_abort"] = True
+    elif intent == INTENT_REVISE:
+        out["pending_revise"] = True
+    elif intent == INTENT_CLARIFY:
+        out["pending_clarify"] = True
     return out
 
 
@@ -129,9 +163,19 @@ def strategy_plan_text(goal: str, *, strategy_key: str = "") -> str:
         "- 策略 key：确认后请带上，或下轮说明目录名\n"
     )
     g = str(goal or "制定并回测策略").strip()
+    # 无模型 stub：把笼统 goal 收成可检验默认准则，避免复读用户问句
+    from core.modules.agent.core.intents.work.reply_detect import plan_criterion_ok
+
+    stub_line = g
+    probe = f"## 测试计划\n\n一句话：{g}\n\n**请回复「执行」开始。**\n"
+    if not plan_criterion_ok(probe, user_text=g):
+        stub_line = (
+            "相关主题股票中，收盘价站上 20 日均线且当日成交额高于近 20 日均额，"
+            "按默认止盈止损做价格回测验证"
+        )
     return (
         "## 测试计划\n\n"
-        f"一句话：{g}\n\n"
+        f"一句话：{stub_line}\n\n"
         "就按下面默认跑（有意见再说）：\n"
         f"{key_line}"
         "- 样本：随机约 300 只\n"

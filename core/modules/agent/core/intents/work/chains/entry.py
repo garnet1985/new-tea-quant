@@ -44,6 +44,7 @@ def _run_worker_lane(
     lane: str,
     kind: str,
     path_leaf: str,
+    fresh_ideate: bool = False,
 ) -> StepResult:
     """确认后进入 LLM 工具环（``worker_loop``）。"""
     from core.modules.agent.core.infra.context.turn_messages import memory_messages
@@ -90,6 +91,8 @@ def _run_worker_lane(
         allowed_tool_names=allow,
         work_lane=lane,
         work_kind=kind,
+        pending_intent=str(ctx.extras.get("pending_intent") or "").strip(),
+        fresh_ideate=fresh_ideate,
     )
     reply = str(out.get("reply") or "").strip() or str(
         getattr(step, "stub_line", "") or path_leaf
@@ -286,6 +289,32 @@ class WorkStrategyAuthorChain(_WorkEntry):
 
         confirmed = bool(ctx.extras.get("confirmed"))
         skip = bool(ctx.extras.get("skip_confirm"))
+        intent = str(ctx.extras.get("pending_intent") or "").strip().lower()
+        if intent == "abort" or ctx.extras.get("pending_abort"):
+            finish_plan_confirm(ctx.session_id)
+            return StepResult(
+                status="done",
+                output="好的，已取消本轮计划。需要时再说一声即可。",
+                summary="work/strategy_author → abort",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "strategy_author"),
+                    "work_entry": self.id,
+                    "pending_abort": True,
+                },
+            )
+        # 待确认下追问/改方案：进 ideate worker，禁止再吐 stub 空卡
+        if intent in {"clarify", "revise"} or ctx.extras.get("pending_clarify") or ctx.extras.get(
+            "pending_revise"
+        ):
+            return _run_worker_lane(
+                self,
+                ctx,
+                lane="strategy",
+                kind="ideate",
+                path_leaf="strategy_author",
+            )
         # 显式 await、或尚未确认且未跳过 → 出计划卡
         need_plan = (not confirmed and not skip) or bool(
             ctx.extras.get("await_confirm")
@@ -303,10 +332,20 @@ class WorkStrategyAuthorChain(_WorkEntry):
                 goal=goal,
                 work_entry=self.id,
                 pending=PENDING_PLAN_CONFIRM,
-                kind="strategy.author",
+                kind="strategy.ideate",
                 strategy_key=key,
                 job=job,
             )
+            # 有 provider → LLM invent 计划；无 provider → stub
+            if str(ctx.provider_id or "").strip():
+                return _run_worker_lane(
+                    self,
+                    ctx,
+                    lane="strategy",
+                    kind="ideate",
+                    path_leaf="strategy_author",
+                    fresh_ideate=True,
+                )
             return StepResult(
                 status="suspend",
                 summary="work/strategy_author → blocked_confirm",
@@ -405,6 +444,31 @@ class WorkTagCreateChain(_WorkEntry):
 
         confirmed = bool(ctx.extras.get("confirmed"))
         skip = bool(ctx.extras.get("skip_confirm"))
+        intent = str(ctx.extras.get("pending_intent") or "").strip().lower()
+        if intent == "abort" or ctx.extras.get("pending_abort"):
+            finish_plan_confirm(ctx.session_id)
+            return StepResult(
+                status="done",
+                output="好的，已取消本轮标签计划。需要时再说一声即可。",
+                summary="work/tag_create → abort",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "tag_create"),
+                    "work_entry": self.id,
+                    "pending_abort": True,
+                },
+            )
+        if intent in {"clarify", "revise"} or ctx.extras.get("pending_clarify") or ctx.extras.get(
+            "pending_revise"
+        ):
+            return _run_worker_lane(
+                self,
+                ctx,
+                lane="tag",
+                kind="ideate",
+                path_leaf="tag_create",
+            )
         need_plan = (not confirmed and not skip) or bool(
             ctx.extras.get("await_confirm")
         )
@@ -419,9 +483,18 @@ class WorkTagCreateChain(_WorkEntry):
                 goal=str(ctx.user_text or ""),
                 work_entry=self.id,
                 pending=PENDING_TAG_PLAN_CONFIRM,
-                kind="tag.author",
+                kind="tag.ideate",
                 tag_key=key,
             )
+            if str(ctx.provider_id or "").strip():
+                return _run_worker_lane(
+                    self,
+                    ctx,
+                    lane="tag",
+                    kind="ideate",
+                    path_leaf="tag_create",
+                    fresh_ideate=True,
+                )
             return StepResult(
                 status="suspend",
                 summary="work/tag_create → blocked_confirm",

@@ -28,6 +28,44 @@ def is_test_plan_confirm(reply: str) -> bool:
     )
 
 
+_EMPTY_CRITERION_RE = re.compile(
+    r"("
+    r"按你的要求|按您的要求|先定一个可跑|默认配置|"
+    r"帮我(想|设计|构思)|想一个|投资策略吗|"
+    r"算法是什么|准则是什么|策略是什么"
+    r")",
+    re.I,
+)
+
+
+def extract_plan_one_liner(reply: str) -> str:
+    """从确认卡抽出「一句话：…」。"""
+    for raw in str(reply or "").splitlines():
+        s = raw.strip()
+        if s.startswith("一句话：") or s.startswith("一句话:"):
+            return s.split("：", 1)[-1].split(":", 1)[-1].strip()
+    return ""
+
+
+def plan_criterion_ok(reply: str, *, user_text: str = "") -> bool:
+    """结构闸：禁止空/问句/复读用户；内容是否「像策略」交给 ideate LLM。
+
+    不再用领域关键词当主判定（那是编译用户话，不是结构检查）。
+    """
+    line = extract_plan_one_liner(reply)
+    if not line or len(line) < 8:
+        return False
+    if line.endswith(("？", "?", "吗")):
+        return False
+    user = str(user_text or "").strip()
+    if user and (line == user or user in line or line in user):
+        if len(line) >= max(12, int(len(user) * 0.6)):
+            return False
+    if _EMPTY_CRITERION_RE.search(line):
+        return False
+    return True
+
+
 def is_portfolio_plan_confirm(reply: str) -> bool:
     text = str(reply or "")
     if not re.search(r"##\s*(资金模拟计划|组合模拟计划|资金计划)", text):

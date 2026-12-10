@@ -20,6 +20,7 @@
 
 | 项 | 决定 | 说明 |
 |----|------|------|
+| **凡 nav 必 LLM** | **硬规则** | agent 核心是 nav；nav 错则后链必错。凡分流决策（root / search·explain·work 支路 / pending confirm·clarify·revise·abort）产品路径进模型；正则只作无 provider / 失败弱兜底。禁止再堆「编译用户话」正则当主闸。 |
 | **Nav `confirm`** | **去掉粗 action** | 澄清/认计划是 intent **子链私有**（work `pending` 等）。模型误标 `confirm` 在 parse/coerce 静默改写，不作 root。 |
 | **记忆 Q1** | **不做自然语言静默写 Global** | 「以后用英文」这类话**不会**自动写进跨会话偏好。可靠路径：设置页 / `Agent.remember`。若以后要 NL→Global，需单独产品确认，不是默认。 |
 | **记忆 Q2 / Task** | **仅多步作业开 Task** | 一步问一步答（explain/search/chat…）不建 Task。计划→确认→执行、扫描借数据等多步 work 才 `ensure_worker_task` / pending。 |

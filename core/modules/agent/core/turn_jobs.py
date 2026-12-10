@@ -1,6 +1,5 @@
-"""DEPRECATED — 挂在 legacy ``pipeline`` 上的异步一轮；loop 接线后重做或删除。
+"""Agent 一轮异步执行 + 心跳。
 
-原：Agent 一轮异步执行 + 心跳。
 UI 用 start + progress 轮询，避免开发代理 / 中间层掐断长同步 POST。
 本机进程内登记；不入 job_pipeline（一轮对话不是策略任务槽）。
 """

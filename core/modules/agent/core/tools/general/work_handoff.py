@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from core.modules.agent.core.executor.worker.work_lanes import (
+from core.modules.agent.core.intents.work_lanes import (
     LANE_DATA_EXT,
     LANE_DATA_OPS,
     LANE_TAG,
     format_task_kind,
 )
-from core.modules.agent.core.executor.shared.turn_context import get_session_id
+from core.modules.agent.core.infra.llm.turn_context import get_session_id
 from core.modules.agent.core.infra.memory.task_memory import (
     begin_work_handoff,
     complete_work_handoff,

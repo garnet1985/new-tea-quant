@@ -28,16 +28,18 @@ core/modules/agent/
     │   ├── memory/ · context/（含 prompts/）
     │   ├── present/         # 出站呈现 + prompts/
     │   ├── provider/ · lab/ · userspace/
+    │   └── llm/             # complete / prompt_loader / turn_context …
     ├── policy/              # 运行旋钮 + 写路径硬闸
     ├── nav/                 # 全部 NavStep + prompts/
     │   ├── router.py · classifier.py · root_step.py · …
     │   ├── redline.py · search.py · …
     ├── intents/             # 执行包（无 nav.py）
-    │   └── <intent>/{chains,state,classify?,run?,prompts/}
+    │   ├── work_lanes.py · work/worker_loop.py（LLM 工具环）
+    │   └── <intent>/{chains,run,prompts/} …
     ├── tools/
     ├── brand/               # 品牌 / 红线硬准则
     ├── templates/           # present 模版
-    └── executor/ · pipeline.py · turn_jobs.py   # DEPRECATED：迁入 intents/infra 后删
+    └── pipeline.py · turn_jobs.py   # 整轮壳 + 异步 turn
 ```
 
 ```mermaid
@@ -50,6 +52,9 @@ flowchart TB
   Loop --> SubNav[nav/redline 等]
   SubNav --> Chain[intents/*/chains]
   Chain --> Tools[tools + tool policy]
+  Chain -->|work 确认后| Worker[work/worker_loop]
+  Worker --> Tools
+  Worker --> LLM[infra.llm]
   Chain --> Short[infra.memory.short]
   Short --> Loop
   Loop -->|output| Present[infra.present]

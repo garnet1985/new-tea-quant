@@ -156,7 +156,8 @@
 ### ntq_knowledge / 模块 USER_GUIDE 并入后精修
 
 - 已将原 `know_how` 整段并入 `strategy` / `tag` / `post_process` / `indicator` 的 `USER_GUIDE.md`，wiki 改薄入口；**择机**删重复小节、统一口吻、拆过长 strategy USER_GUIDE 为模块内多文（仍禁止 wiki 双写）。
-- agent `core/executor/` · `pipeline.py` · `turn_jobs.py` 仍标 DEPRECATED → 接线完成后删除；legacy dispatch 仅供 billing 测试。
+- agent `core/executor/`：**已删**（`shared`→`infra/llm`；`work_lanes`→`intents/work_lanes`；旧 worker/explain pipeline 已移除）。
+- agent LLM worker 环：**已迁** `intents/work/worker_loop.py`；`strategy_author` / `tag_create` 确认后走 worker（不再只做 create/validate 骨架）。
 
 ---
 

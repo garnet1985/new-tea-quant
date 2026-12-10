@@ -1,11 +1,8 @@
-"""explain/guided_template — 报告支路：引导模版后再回复。
-
-真 present 在 infra/present；此处标记 scenario 并给出可测 output。
-"""
+"""explain/guided_template — 报告支路：引导模版 + gather 材料。"""
 
 from __future__ import annotations
 
-from typing import ClassVar, Mapping
+from typing import Any, ClassVar, Dict, List, Mapping
 
 from core.modules.agent.core.infra.loop.step import ChainStep
 from core.modules.agent.core.infra.loop.types import (
@@ -35,11 +32,7 @@ class ExplainGuidedTemplateChain(ChainStep):
         )
         draft = str(ctx.extras.get("explain_draft") or "").strip()
         if not draft:
-            draft = (
-                f"（引导模版：{scenario}）"
-                "下面按总览 → 关键结果 → 推论 → 下一步来读这份本机结果；"
-                "不构成投资建议。"
-            )
+            draft = _compose_guided(ctx.short, scenario)
         return StepResult(
             status="done",
             output=draft,
@@ -52,3 +45,22 @@ class ExplainGuidedTemplateChain(ChainStep):
                 "use_guided_template": True,
             },
         )
+
+
+def _compose_guided(short: Dict[str, Any], scenario: str) -> str:
+    hits = list(short.get("explain_hits") or [])
+    lines: List[str] = [
+        f"（引导模版：{scenario}）",
+        "下面按总览 → 关键结果 → 推论 → 下一步来读这份本机结果；不构成投资建议。",
+        "",
+    ]
+    report_bits = [h for h in hits if h.get("source") in {"report", "wiki", "index"}]
+    if report_bits:
+        lines.append("材料摘录：")
+        for hit in report_bits[:4]:
+            text = (hit.get("text") or "").replace("\n", " ")[:240]
+            label = hit.get("strategy") or hit.get("path") or hit.get("source")
+            lines.append(f"- {label}: {text}")
+    else:
+        lines.append("（尚未取到报告正文；您可以点名策略名或报告类型再问一次。）")
+    return "\n".join(lines)

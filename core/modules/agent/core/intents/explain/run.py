@@ -51,15 +51,38 @@ def run(
     extras: Optional[Dict[str, Any]] = None,
     follow_call: bool = True,
     billing: Optional[Dict[str, Any]] = None,
+    provider_id: str = "",
 ) -> StepResult:
     extras = dict(extras or {})
+    owned = True
+    from core.modules.agent.core.infra.loop.trace import get_trace
+
+    if get_trace() is not None:
+        owned = False
     begin_trace(text, session_id=session_id, intent="explain")
     short: Dict[str, Any] = {}
+    pid = str(provider_id or "").strip()
+    bill = billing if isinstance(billing, dict) else None
     ctx = StepContext(
-        user_text=text, session_id=session_id, short=short, extras=extras
+        user_text=text,
+        session_id=session_id,
+        provider_id=pid,
+        short=short,
+        billing=bill,
+        extras=extras,
     )
     nav_out = run_traced(_NAV, ctx)
     short.update(nav_out.short_patch or {})
+
+    def _ctx() -> StepContext:
+        return StepContext(
+            user_text=text,
+            session_id=session_id,
+            provider_id=pid,
+            short=short,
+            billing=bill,
+            extras=extras,
+        )
 
     try:
         if nav_out.status == "handoff":
@@ -67,27 +90,30 @@ def run(
         if nav_out.status == "call":
             if not follow_call:
                 return nav_out
-            ctx = StepContext(
-                user_text=text, session_id=session_id, short=short, extras=extras
+            from core.modules.agent.core.intents.search.run import run as search_run
+
+            search_out = search_run(
+                text,
+                session_id=session_id,
+                extras=extras,
+                billing=bill,
+                provider_id=pid,
             )
-            return _finish(nav_out.return_to or "explain/reply", ctx)
+            short.update(search_out.short_patch or {})
+            if search_out.output:
+                short["search_materials"] = search_out.output
+            return _finish(nav_out.return_to or "explain/reply", _ctx())
 
         gather = _GATHER.get(str(nav_out.next or ""))
         if gather is None:
             return nav_out
-        ctx = StepContext(
-            user_text=text, session_id=session_id, short=short, extras=extras
-        )
-        g_out = run_traced(gather, ctx)
+        g_out = run_traced(gather, _ctx())
         short.update(g_out.short_patch or {})
 
         decide = _DECIDE.get(str(g_out.next or ""))
         if decide is None:
             return g_out
-        ctx = StepContext(
-            user_text=text, session_id=session_id, short=short, extras=extras
-        )
-        d_out = run_traced(decide, ctx)
+        d_out = run_traced(decide, _ctx())
         short.update(d_out.short_patch or {})
 
         if d_out.status == "handoff":
@@ -95,16 +121,29 @@ def run(
         if d_out.status == "call":
             if not follow_call:
                 return d_out
-            ctx = StepContext(
-                user_text=text, session_id=session_id, short=short, extras=extras
-            )
-            return _finish(d_out.return_to or "explain/reply", ctx)
+            from core.modules.agent.core.intents.search.run import run as search_run
 
-        ctx = StepContext(
-            user_text=text, session_id=session_id, short=short, extras=extras
-        )
-        return _finish(str(d_out.next or "explain/reply"), ctx)
+            search_out = search_run(
+                text,
+                session_id=session_id,
+                extras=extras,
+                billing=bill,
+                provider_id=pid,
+            )
+            short.update(search_out.short_patch or {})
+            if search_out.output:
+                short["search_materials"] = search_out.output
+            return _finish(d_out.return_to or "explain/reply", _ctx())
+
+        return _finish(str(d_out.next or "explain/reply"), _ctx())
     finally:
-        snap = finish_and_log(billing=billing)
+        if owned:
+            snap = finish_and_log(billing=bill)
+        else:
+            from core.modules.agent.core.infra.loop.trace import snapshot_trace
+
+            snap = snapshot_trace()
+            if isinstance(bill, dict) and snap:
+                bill["_chain_trace"] = snap
         if snap:
             short["_chain_trace"] = snap

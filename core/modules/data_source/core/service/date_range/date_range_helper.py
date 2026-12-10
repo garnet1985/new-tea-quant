@@ -512,10 +512,15 @@ def compute_entity_date_ranges(
     entity_list = dependencies.get(entity_list_name)
 
     if not entity_list:
-        logger.warning(
+        msg = (
             f"needs_stock_grouping=True 但 dependencies['{entity_list_name}'] 为空，返回空日期范围。"
             f"请在 handler 的 on_prepare_context 中注入 {entity_list_name}。"
         )
+        # 列表页 freshness 探针会扫全部源；缺依赖是常态，勿 warning 刷启动日志
+        if str(context.get("purpose") or "").strip() == "freshness":
+            logger.debug(msg)
+        else:
+            logger.warning(msg)
         return {}
 
     # 检查是否是多字段分组（通过检查 last_update_map 的 key 是否包含分隔符 "::"）

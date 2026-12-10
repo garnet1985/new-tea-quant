@@ -13,18 +13,18 @@ from core.modules.agent.core.policy.conf import (
     CLASSIFIER_TEMPERATURE,
     PRODUCT_PROVIDER_ID,
 )
-from core.modules.agent.core.executor.shared.complete import (
+from core.modules.agent.core.infra.llm.complete import (
     accumulate_billing,
     complete_result,
     note_ask,
 )
-from core.modules.agent.core.executor.shared.prompt_loader import load_prompt
-from core.modules.agent.core.executor.shared.turn_context import get_turn_id
+from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
+from core.modules.agent.core.infra.llm.turn_context import get_turn_id
 from core.modules.agent.core.nav.plan import TurnPlan, parse_turn_plan
 
 logger = logging.getLogger(__name__)
 
-# 终态路由种类（confirm 非 root，误标在 route_from_plan 改写）
+# 终态路由种类（confirm 非 root，误标在 parse/coerce 改写）
 ROUTE_KINDS = frozenset(
     {
         "identity",
@@ -51,7 +51,7 @@ def classify_route(
     """返回粗计划；失败返回 None（由调用方正则兜底）。
 
     Provider=ntq 时打 ``ntq.phase=navigate``（Website 只选分流模型，不替本地出意图）。
-    ``memory_block`` 为对话态 + 任务投影（可选），非 transcript。
+    ``memory_block``：对话态 + 任务投影 + 最近几轮原文（见 ``_nav_memory_block``）。
     """
     raw = str(text or "").strip()
     if not raw:
@@ -65,7 +65,11 @@ def classify_route(
         else CLASSIFIER_MAX_TOKENS_LIGHT
     )
     block = str(memory_block or "").strip()
-    user_content = f"{block}\n\n用户本轮：\n{raw}" if block else raw
+    user_content = (
+        f"{block}\n\n用户本轮（请结合「最近对话」理解指代/纠错）：\n{raw}"
+        if block
+        else raw
+    )
     try:
         extra = None
         if pid == PRODUCT_PROVIDER_ID:

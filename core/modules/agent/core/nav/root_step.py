@@ -35,6 +35,9 @@ class RootNavStep(NavStep):
         )
         queue = list(decision.queue or (decision.kind,))
         first = str(queue[0]) if queue else "explain"
+        route_meta = {}
+        if isinstance(ctx.billing, dict) and isinstance(ctx.billing.get("_route"), dict):
+            route_meta = dict(ctx.billing["_route"])
         # 顶层选 intent：continue 到 intents/<first>（挂载约定）
         return StepResult(
             status="continue",
@@ -44,6 +47,8 @@ class RootNavStep(NavStep):
                 "root_kind": decision.kind,
                 "tone": decision.tone,
                 "flags": list(decision.flags or ()),
+                "route_source": str(route_meta.get("source") or ""),
+                "route": route_meta,
             },
-            summary=f"nav/root → {first}",
+            summary=f"nav/root → {first} ({route_meta.get('source') or '?'})",
         )

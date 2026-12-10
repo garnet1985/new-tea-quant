@@ -1,4 +1,4 @@
-"""Agent 门面 — 0.6.2 重构；完整运行仍请用 modules.agent_legacy。"""
+"""Agent 门面 — 0.6.2：loop + present + 异步 turn。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from core.modules.agent.core.runtime import AgentRuntime
 
 
 class Agent:
-    """AI agent 门面（重构中）。"""
+    """AI agent 门面。"""
 
     _runtime = AgentRuntime()
 
@@ -54,16 +54,47 @@ class Agent:
         Agent._runtime.clear_session(session_id)
 
     @staticmethod
-    def remember(text: str, *, session_id: Optional[str] = None) -> None:
-        Agent._runtime.remember(text, session_id=session_id)
+    def clear_task_memory(
+        session_id: Optional[str] = None, *, clear_recent: bool = False
+    ) -> Dict[str, Any]:
+        return Agent._runtime.clear_task_memory(
+            session_id, clear_recent=clear_recent
+        )
 
     @staticmethod
-    def forget(text: str, *, session_id: Optional[str] = None) -> None:
-        Agent._runtime.forget(text, session_id=session_id)
+    def session_history(
+        session_id: Optional[str] = None, *, limit: int = 20
+    ) -> Dict[str, Any]:
+        return Agent._runtime.session_history(session_id, limit=limit)
+
+    @staticmethod
+    def remember(text: str, *, session_id: Optional[str] = None) -> List[str]:
+        return Agent._runtime.remember(text, session_id=session_id)
+
+    @staticmethod
+    def forget(text: str, *, session_id: Optional[str] = None) -> List[str]:
+        return Agent._runtime.forget(text, session_id=session_id)
 
     @staticmethod
     def list_preferences(*, session_id: Optional[str] = None) -> List[str]:
         return Agent._runtime.list_preferences(session_id=session_id)
+
+    @staticmethod
+    def get_settings() -> Dict[str, Any]:
+        return Agent._runtime.get_settings()
+
+    @staticmethod
+    def update_settings(
+        *,
+        default_provider_id: Optional[str] = None,
+        context_prompt: Optional[str] = None,
+        preferences: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        return Agent._runtime.update_settings(
+            default_provider_id=default_provider_id,
+            context_prompt=context_prompt,
+            preferences=preferences,
+        )
 
 
 __all__ = ["Agent", "AgentError"]

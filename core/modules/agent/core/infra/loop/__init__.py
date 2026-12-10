@@ -25,6 +25,12 @@ from core.modules.agent.core.infra.loop.trace import (
     run_traced,
     snapshot_trace,
 )
+from core.modules.agent.core.infra.loop.invoke import (
+    catalog_tool_names,
+    invoke_allowed,
+    invoke_many,
+)
+from core.modules.agent.core.infra.loop.runner import run_turn, run_until_output
 from core.modules.agent.core.infra.loop.visits import (
     can_visit,
     chain_visit_key,
@@ -66,4 +72,9 @@ __all__ = [
     "record_step_obj",
     "run_traced",
     "snapshot_trace",
+    "invoke_allowed",
+    "invoke_many",
+    "catalog_tool_names",
+    "run_until_output",
+    "run_turn",
 ]

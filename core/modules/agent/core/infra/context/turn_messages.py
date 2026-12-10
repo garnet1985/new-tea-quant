@@ -9,7 +9,7 @@ from core.modules.agent.core.infra.context.projection_pack import (
     pack_context_layers,
     session_memory_verbatim_for_lane,
 )
-from core.modules.agent.core.executor.shared.prompt_loader import load_prompt
+from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
 from core.modules.agent.core.infra.userspace.prompts import append_userspace_prompt
 
 

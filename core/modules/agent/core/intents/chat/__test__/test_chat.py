@@ -38,3 +38,38 @@ def test_ongoing_companion():
     )
     assert out.short_patch.get("path") == ["companion"]
     assert out.short_patch.get("chat_turns") == 2
+
+
+def test_companion_llm_gets_memory(monkeypatch):
+    from core.modules.agent.core.intents.chat.chains import companion as mod
+
+    captured = {}
+
+    def fake_memory(session_id, *, lane="narrow"):
+        return (
+            [{"role": "system", "content": f"mem:{session_id}:{lane}"}],
+            {},
+        )
+
+    def fake_ask(messages, **kwargs):
+        captured["messages"] = messages
+        captured["provider_id"] = kwargs.get("provider_id")
+        return "聊天气挺好的。"
+
+    monkeypatch.setattr(
+        "core.modules.agent.core.infra.context.turn_messages.memory_messages",
+        fake_memory,
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.infra.llm.complete.ask",
+        fake_ask,
+    )
+    out = run(
+        "今天天气怎么样",
+        session_id="c_mem",
+        provider_id="ntq",
+    )
+    assert out.output == "聊天气挺好的。"
+    assert captured.get("provider_id") == "ntq"
+    roles = [m.get("content") for m in captured.get("messages") or []]
+    assert any(str(c).startswith("mem:c_mem:narrow") for c in roles)

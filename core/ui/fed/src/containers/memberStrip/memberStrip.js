@@ -3,6 +3,7 @@ import MemberStripView from 'ntq-ui/memberStrip';
 import {
   fetchMemberProfile,
   fetchMembershipSettings,
+  invalidateMemberProfileCache,
   MEMBERSHIP_CHANGED_EVENT,
 } from 'api/settingsApi';
 import { FALLBACK_REGISTER_URL, resolveRegisterUrl } from 'api/siteApi';
@@ -45,6 +46,7 @@ function MemberStrip() {
           if (!next?.signed_in && next?.reason === 'unreachable') {
             window.clearTimeout(unreachableRetryId);
             unreachableRetryId = window.setTimeout(() => {
+              invalidateMemberProfileCache();
               if (!cancelled) load();
             }, 2500);
           }

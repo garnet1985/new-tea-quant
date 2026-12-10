@@ -45,7 +45,7 @@
 
 - **采用：** 用户上下文分为 **Global**（跨任务前提）与 **Task**（单项任务工作记忆）；任务结束后写入 **Recent 任务卡** 供跨任务对比。每轮模型输入是状态的**最小投影**，不是全文 transcript。配套 **压缩** 与 **选择性遗忘**；文档/wiki **按需切片**注入。实现与投影规则见 [`PROVIDER_AND_NAVIGATOR.md`](./PROVIDER_AND_NAVIGATOR.md)（Context / 门卫节）。
 - **理由：** 猫粮随用上升主要来自上下文只增不减；碎片式 preferences/pending/compact 不足以约束体积与跨任务引用。
-- **影响：** 已替换 `context_block` / session 记忆主路径（0.x 无兼容垫片）；UI 历史可仍读 transcript。清会话默认保留 Global。开放口（Q1 自然语言→prefs、Q2 非 work 是否开 Task、多 session）见 [`docs/backlog/agent_0_6_2/OPEN.md`](../../../../docs/backlog/agent_0_6_2/OPEN.md)。
+- **影响：** 已替换 `context_block` / session 记忆主路径（0.x 无兼容垫片）；UI 历史可仍读 transcript。清会话默认保留 Global。**Task 仅多步 work**（计划确认 / 借数据等）；一步问答不建 Task。Q1（NL→Global）已拍板不做静默写入，见 [`docs/backlog/agent_0_6_2/OPEN.md`](../../../../docs/backlog/agent_0_6_2/OPEN.md)。
 - **版本：** 0.6.2 落地；本分支是否再升 `module_info` 视其它改动。
 
 ---

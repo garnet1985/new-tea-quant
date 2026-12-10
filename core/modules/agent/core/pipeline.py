@@ -1,6 +1,5 @@
-"""DEPRECATED — legacy 整轮编排；由 ``infra/loop`` + ``intents`` 取代后删除。
+"""整轮编排：门卫 → loop.runner → present → 落盘 / 猫粮结算。
 
-原：运行循环：门卫 → Nav → 按队列分发执行器。
 一个 Provider 干到底：补全一律 ``provider_id``；ntq 时模型调度在 Website。
 开发可设 ``NTQ_AGENT_OWN_KEYS=1``：未传 provider 时默认本机 deepseek（仍是 own）。
 """
@@ -8,16 +7,14 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.policy.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
-from core.modules.agent.core.executor.dispatch import run_queue
-from core.modules.agent.core.executor.shared.complete import (
+from core.modules.agent.core.infra.llm.complete import (
     apply_turn_settlement,
     llm_trace,
 )
-from core.modules.agent.core.executor.shared.turn_context import (
+from core.modules.agent.core.infra.llm.turn_context import (
     reset_billing,
     reset_provider_id,
     reset_session_id,
@@ -27,18 +24,22 @@ from core.modules.agent.core.executor.shared.turn_context import (
     set_session_id,
     set_turn_id,
 )
-from core.modules.agent.core.nav.router import route as navigate
-from core.modules.agent.core.infra.provider.provider import resolve_provider
 from core.modules.agent.core.infra.context.memory_gate import prepare_turn_memory
+from core.modules.agent.core.infra.lab.run_log import maybe_append_lab_run
+from core.modules.agent.core.infra.loop.runner import run_until_output
+from core.modules.agent.core.infra.loop.types import StepResult
 from core.modules.agent.core.infra.memory.session_store import (
     append_turn,
     default_session_id,
 )
+from core.modules.agent.core.infra.present.finalize import present_outcome
+from core.modules.agent.core.infra.provider.provider import resolve_provider
+from core.modules.agent.core.policy.conf import PIPELINE_MAX_STEPS, PRODUCT_PROVIDER_ID
 from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 
 
 class RunLoop:
-    """门卫 → Nav → 按队列分发；回复服务在 reply。"""
+    """门卫 → intent queue → present 收口。"""
 
     def __init__(self, catalog: ToolCatalog) -> None:
         self._catalog = catalog
@@ -51,12 +52,10 @@ class RunLoop:
         session_id: Optional[str] = None,
         provider_id: Optional[str] = None,
     ) -> Dict[str, Any]:
+        del max_steps  # 步数硬顶在各 intent / worker；整轮入口保留签名
         text = str(content or "").strip()
         if not text:
             raise AgentError("消息不能为空")
-        steps = int(max_steps)
-        if steps < 1 or steps > PIPELINE_MAX_STEPS:
-            raise AgentError(f"一轮最多 {PIPELINE_MAX_STEPS} 次模型调用")
         sid = str(session_id or "").strip() or default_session_id()
         provider = resolve_provider(provider_id)
         if not provider.available:
@@ -79,7 +78,6 @@ class RunLoop:
         try:
             result = self._run_body(
                 text,
-                steps=steps,
                 sid=sid,
                 pid=pid,
                 billing=billing,
@@ -92,7 +90,6 @@ class RunLoop:
                     abort=False,
                 )
                 closed = True
-                # settle 覆盖 billing 后，气泡总额与流水对齐
                 result = _run_result(
                     str(result.get("reply") or ""),
                     handoff=bool(result.get("handoff")),
@@ -146,7 +143,6 @@ class RunLoop:
         self,
         text: str,
         *,
-        steps: int,
         sid: str,
         pid: str,
         billing: Dict[str, Any],
@@ -154,22 +150,65 @@ class RunLoop:
         gate_info = prepare_turn_memory(sid, provider_id=pid, billing=billing)
         billing["_memory"] = gate_info if isinstance(gate_info, dict) else {}
 
-        # 准则：框架态用本地 md（可改）；产品态（Provider=ntq）由官网在
-        # chat/completions 服务端强制注入，不依赖本机拉 policy API。
-        decision = navigate(text, provider_id=pid, billing=billing, session_id=sid)
-        reply, handoff = run_queue(
-            self._catalog,
-            decision,
-            text,
-            steps=steps,
+        step = run_until_output(
+            user_text=text,
             session_id=sid,
             provider_id=pid,
             billing=billing,
+            extras={"catalog": self._catalog},
         )
+        short = dict(step.short_patch or {})
+        tools_seen = _tools_seen(step, short)
+        raw = str(step.output or "").strip()
+        reply = present_outcome(
+            text,
+            {"reply": raw, "tools_seen": tools_seen},
+            provider_id=pid,
+            billing=billing,
+        )
+        used_work = _used_work(short, step)
         append_turn(
-            user=text, reply=reply, channel=pid, handoff=handoff, session_id=sid
+            user=text,
+            reply=reply,
+            channel=pid,
+            handoff=used_work,
+            session_id=sid,
         )
-        return _run_result(reply, handoff=handoff, billing=billing)
+        return _run_result(reply, handoff=used_work, billing=billing)
+
+
+def _tools_seen(step: StepResult, short: Dict[str, Any]) -> List[Dict[str, Any]]:
+    seen: List[Dict[str, Any]] = []
+    for row in step.tools_seen or []:
+        if isinstance(row, dict):
+            seen.append(row)
+    for row in short.get("visited") or []:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("tool") or row.get("name") or "").strip()
+        if not name:
+            continue
+        seen.append(
+            {
+                "tool": name,
+                "ok": bool(row.get("ok", True)),
+                "denied": bool(row.get("denied")),
+            }
+        )
+    return seen
+
+
+def _used_work(short: Dict[str, Any], step: StepResult) -> bool:
+    queue = short.get("root_queue") or []
+    if "work" in queue:
+        return True
+    if str(short.get("intent") or "") == "work":
+        return True
+    if str(short.get("root_kind") or "") == "work":
+        return True
+    if str(step.summary or "").startswith("work"):
+        return True
+    return False
 
 
 def _close_turn(
@@ -198,7 +237,6 @@ def _close_turn(
         if isinstance(snap, dict) and snap.get("ok"):
             apply_turn_settlement(billing, snap, aborted=False)
         elif isinstance(snap, dict) and (snap.get("error") or "") == "not_found":
-            # 本轮无 upstream hold（纯本地文案）
             billing["catfood_spent"] = 0.0
     except Exception:
         if abort:
@@ -221,7 +259,6 @@ def _run_result(
         balance_out = None if balance is None else round(max(0.0, float(balance)), 2)
     except (TypeError, ValueError):
         balance_out = None
-    # mode：给 UI/BFF 的简写（是否进过执行者）；语义上等于 handoff，不是 ntq.phase。
     used_worker = bool(handoff)
     memory_meta = billing.get("_memory") if isinstance(billing, dict) else None
     out: Dict[str, Any] = {
@@ -230,11 +267,30 @@ def _run_result(
         "mode": "work" if used_worker else "ask",
         "catfood_spent": catfood_spent,
         "balance": balance_out,
-        # 开发电表：每步 phase/intent/字符/token/猫粮预览；不替代 settle 总额
         "llm_trace": llm_trace(billing),
     }
     if isinstance(memory_meta, dict) and memory_meta:
         out["memory"] = memory_meta
+    from core.modules.agent.core.infra.lab.chain_log import debug_enabled
+
+    if debug_enabled():
+        route = billing.get("_route") if isinstance(billing.get("_route"), dict) else {}
+        chain = (
+            billing.get("_chain_trace")
+            if isinstance(billing.get("_chain_trace"), dict)
+            else {}
+        )
+        out["debug"] = {
+            "route": route,
+            "route_source": str(route.get("source") or ""),
+            "chain_ids": [
+                str(f.get("id") or "")
+                for f in (chain.get("chains") or [])
+                if isinstance(f, dict)
+            ],
+            "chain_trace": chain,
+            "lab_dir": "userspace/system/agent/lab",
+        }
     return out
 
 
@@ -247,9 +303,6 @@ def _lab_note(
     ok: bool = True,
     error: str = "",
 ) -> None:
-    """调试旁路：默认关；写盘失败不得影响正式对话。"""
-    from core.modules.agent.core.infra.lab.run_log import maybe_append_lab_run
-
     maybe_append_lab_run(
         question=question,
         session_id=session_id,

@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Any, Dict, Literal, Optional
 
-from core.modules.agent.core.executor.explain.patterns import (
+from core.modules.agent.core.intents.explain.patterns import (
     is_architecture_question,
 )
 from core.modules.agent.core.nav import patterns as P
@@ -73,7 +73,7 @@ def is_external_question(text: str) -> bool:
     return False
 
 
-def classify_branch(text: str) -> ExplainBranch:
+def classify_branch_regex(text: str) -> ExplainBranch:
     raw = str(text or "").strip()
     if is_report_question(raw):
         return BRANCH_REPORT
@@ -82,3 +82,113 @@ def classify_branch(text: str) -> ExplainBranch:
     if is_external_question(raw):
         return BRANCH_EXTERNAL
     return BRANCH_CONCEPT
+
+
+def classify_branch(
+    text: str,
+    *,
+    provider_id: str = "",
+    billing: Optional[Dict[str, Any]] = None,
+    session_id: str = "",
+) -> ExplainBranch:
+    """有 provider → 模型；否则 / 失败 → 正则兜底。"""
+    pid = str(provider_id or "").strip()
+    if pid:
+        decided = _classify_branch_llm(
+            text,
+            provider_id=pid,
+            billing=billing,
+            session_id=session_id,
+        )
+        if decided is not None:
+            return decided
+    return classify_branch_regex(text)
+
+
+def _classify_branch_llm(
+    text: str,
+    *,
+    provider_id: str,
+    billing: Optional[Dict[str, Any]],
+    session_id: str = "",
+) -> Optional[ExplainBranch]:
+    import json
+    import logging
+
+    from core.modules.agent.contracts import AgentError
+    from core.modules.agent.core.infra.llm.complete import (
+        accumulate_billing,
+        complete_result,
+        note_ask,
+    )
+    from core.modules.agent.core.infra.llm.decision import json_object
+    from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
+    from core.modules.agent.core.infra.llm.turn_context import get_turn_id
+    from core.modules.agent.core.nav.router import nav_user_with_memory
+    from core.modules.agent.core.policy.conf import (
+        CLASSIFIER_MAX_TOKENS_LIGHT,
+        CLASSIFIER_TEMPERATURE,
+        PRODUCT_PROVIDER_ID,
+    )
+
+    logger = logging.getLogger(__name__)
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    allowed = {BRANCH_EXTERNAL, BRANCH_CONCEPT, BRANCH_REPORT, BRANCH_CODE}
+    try:
+        extra = None
+        if provider_id == PRODUCT_PROVIDER_ID:
+            ntq: Dict[str, Any] = {"phase": "navigate", "intent": None}
+            turn_id = ""
+            if isinstance(billing, dict):
+                turn_id = str(billing.get("turn_id") or "").strip()
+            if not turn_id:
+                turn_id = get_turn_id()
+            if turn_id:
+                ntq["turn_id"] = turn_id
+            extra = {"ntq": ntq}
+        messages = [
+            {
+                "role": "system",
+                "content": load_prompt("nav/prompts/explain_branch.md").rstrip(),
+            },
+            {"role": "user", "content": nav_user_with_memory(raw, session_id)},
+        ]
+        result = complete_result(
+            messages,
+            provider_id=provider_id,
+            max_tokens=CLASSIFIER_MAX_TOKENS_LIGHT,
+            temperature=CLASSIFIER_TEMPERATURE,
+            extra_body=extra,
+        )
+        accumulate_billing(
+            billing, result.ntq if isinstance(result.ntq, dict) else None
+        )
+        note_ask(
+            billing,
+            phase="navigate",
+            intent="explain_branch",
+            messages=messages,
+            reply=result.reply,
+            usage=result.usage if isinstance(result.usage, dict) else None,
+            ntq=result.ntq if isinstance(result.ntq, dict) else None,
+            model=str(result.model or ""),
+            provider_id=str(result.provider_id or provider_id or ""),
+        )
+        payload = json_object(result.reply)
+        if not isinstance(payload, dict):
+            try:
+                payload = json.loads(str(result.reply or "").strip())
+            except (TypeError, ValueError, json.JSONDecodeError):
+                payload = None
+        if not isinstance(payload, dict):
+            return None
+        branch = str(payload.get("branch") or "").strip().lower()
+        if branch in allowed:
+            return branch  # type: ignore[return-value]
+    except (AgentError, OSError, TimeoutError, ValueError) as exc:
+        logger.warning("explain branch classifier failed: %s", exc)
+    except Exception as exc:
+        logger.warning("explain branch classifier unexpected: %s", exc)
+    return None

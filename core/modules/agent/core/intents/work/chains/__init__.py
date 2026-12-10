@@ -1,4 +1,4 @@
-"""work chains：入口骨架（执行环待从 executor/worker 迁入）。"""
+"""work chains：入口与执行环。"""
 
 from core.modules.agent.core.intents.work.chains.entry import (
     ENTRY_BY_ID,

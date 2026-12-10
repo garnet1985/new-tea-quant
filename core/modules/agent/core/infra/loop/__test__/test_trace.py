@@ -95,7 +95,7 @@ def test_debug_writes_chains_jsonl(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_explain_run_fills_trace():
-    out = explain_run("回测四步的原理是什么", session_id="e-trace")
+    out = explain_run("回测四步的原理是什么", session_id="e_trace")
     assert out.status == "done"
     log = get_trace()
     assert log is not None
@@ -110,7 +110,7 @@ def test_explain_run_fills_trace():
 def test_work_scan_borrow_trace_order():
     out = work_run(
         "扫描当前机会",
-        session_id="w-trace",
+        session_id="w_trace",
         extras={"deps_ready": False},
     )
     assert out.status == "done"

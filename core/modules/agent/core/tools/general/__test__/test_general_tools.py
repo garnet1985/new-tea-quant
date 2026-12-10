@@ -120,7 +120,7 @@ def test_web_search_prefers_member(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         web_search_mod,
         "_via_member_knowledge_brief",
-        lambda q, c: {
+        lambda q, c, **_k: {
             "ok": True,
             "via": "ntq",
             "query": q,
@@ -157,8 +157,11 @@ def test_web_search_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         web_search_mod.AiChannel, "load_api_key", staticmethod(lambda _pid: "sk-test")
     )
+    # Utils.net.urlopen_https 包装；测时直接补 request 路径
     monkeypatch.setattr(
-        web_search_mod.urllib.request, "urlopen", lambda *a, **k: _Resp()
+        web_search_mod.Utils.net,
+        "urlopen_https",
+        lambda *a, **k: _Resp(),
     )
     out = web_search({"query": "美联储", "count": 3})
     assert out.get("ok") is True, out

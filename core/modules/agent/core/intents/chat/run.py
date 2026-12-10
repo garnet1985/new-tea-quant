@@ -24,13 +24,19 @@ def run(
     session_id: str,
     short: Optional[Dict[str, Any]] = None,
     extras: Optional[Dict[str, Any]] = None,
+    provider_id: str = "",
+    billing: Optional[Dict[str, Any]] = None,
 ) -> StepResult:
     extras = dict(extras or {})
     short_state: Dict[str, Any] = dict(short or {})
+    pid = str(provider_id or "").strip()
+    bill = billing if isinstance(billing, dict) else None
     ctx = StepContext(
         user_text=text,
         session_id=session_id,
+        provider_id=pid,
         short=short_state,
+        billing=bill,
         extras=extras,
     )
     nav_out = _NAV.run(ctx)
@@ -39,7 +45,9 @@ def run(
     ctx = StepContext(
         user_text=text,
         session_id=session_id,
+        provider_id=pid,
         short=short_state,
+        billing=bill,
         extras=extras,
     )
     return chain.run(ctx)

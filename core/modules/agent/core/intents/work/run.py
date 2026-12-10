@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from core.modules.agent.core.intents.work.chains.entry import get_entry
+from core.modules.agent.core.intents.work.confirm import inject_confirm_extras
 from core.modules.agent.core.infra.lab.chain_log import finish_and_log
 from core.modules.agent.core.infra.loop.trace import begin_trace, run_traced
 from core.modules.agent.core.infra.loop.types import StepContext, StepResult
@@ -21,12 +22,25 @@ def run(
     extras: Optional[Dict[str, Any]] = None,
     short: Optional[Dict[str, Any]] = None,
     billing: Optional[Dict[str, Any]] = None,
+    provider_id: str = "",
 ) -> StepResult:
-    extras = dict(extras or {})
+    extras = inject_confirm_extras(
+        dict(extras or {}), session_id=session_id, text=text
+    )
+    from core.modules.agent.core.infra.loop.trace import get_trace, snapshot_trace
+
+    owned = get_trace() is None
     begin_trace(text, session_id=session_id, intent="work")
     state: Dict[str, Any] = dict(short or {})
+    bill = billing if isinstance(billing, dict) else None
+    pid = str(provider_id or "").strip()
     ctx = StepContext(
-        user_text=text, session_id=session_id, short=state, extras=extras
+        user_text=text,
+        session_id=session_id,
+        provider_id=pid,
+        short=state,
+        billing=bill,
+        extras=extras,
     )
     nav_out = run_traced(_NAV, ctx)
     state.update(nav_out.short_patch or {})
@@ -39,7 +53,12 @@ def run(
             if chain is None:
                 return last
             ctx = StepContext(
-                user_text=text, session_id=session_id, short=state, extras=extras
+                user_text=text,
+                session_id=session_id,
+                provider_id=pid,
+                short=state,
+                billing=bill,
+                extras=extras,
             )
             last = run_traced(chain, ctx)
             state.update(last.short_patch or {})
@@ -48,6 +67,11 @@ def run(
             next_id = str(last.next)
         return last
     finally:
-        snap = finish_and_log(billing=billing)
+        if owned:
+            snap = finish_and_log(billing=bill)
+        else:
+            snap = snapshot_trace()
+            if isinstance(bill, dict) and snap:
+                bill["_chain_trace"] = snap
         if snap:
             state["_chain_trace"] = snap

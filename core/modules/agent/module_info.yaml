@@ -3,7 +3,7 @@ package: core
 group: core
 version: 0.6.2
 min_core_version: 0.6.1
-description: AI agent（重构中）：nav→intent→chain；Memory short/long；Context 投影；chain 工具闸。
+description: AI agent：nav→intent→chain；Memory short/long；Context 投影；chain 工具闸；BFF 产品入口。
 display_title: 您的AI助手 - Agent模块
 dependencies:
 - infra.project_context

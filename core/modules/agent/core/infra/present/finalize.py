@@ -1,6 +1,6 @@
 """回复收尾服务：多问拼段、免责与 [下一步] 归一；单段可先走 present 模版。
 
-dispatch 只负责按队列跑执行器；最终给用户看的文字由本服务收口。
+整轮由 ``pipeline.RunLoop`` / ``infra.loop`` 跑完后，最终给用户看的文字由本服务收口。
 """
 
 from __future__ import annotations

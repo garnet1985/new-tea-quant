@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
-# confirm 非 root intent；仍列入以便解析后由 router 改写（模型误标兜底）
+# 粗 action 白名单。confirm 不是 root：误标在 coerce 里改写，不进本集合。
 PLAN_ACTIONS = frozenset(
     {
         "identity",
@@ -23,7 +23,6 @@ PLAN_ACTIONS = frozenset(
         "resume",
         "feedback",
         "chat",
-        "confirm",
         "unknown",
     }
 )
@@ -91,17 +90,14 @@ def _normalize_items(raw: object) -> List[PlanItem]:
     for index, item in enumerate(raw):
         if not isinstance(item, dict):
             continue
-        action = str(item.get("action") or "").strip()
-        if action in {"general_chat", "general-chat", "chitchat"}:
-            action = "chat"
-        # 旧名 / 模型偶发：out_of_scope → unknown（听不懂，不是闲聊）
-        if action == "out_of_scope":
-            action = "unknown"
-        if action not in PLAN_ACTIONS:
-            action = "unknown"
+        from core.modules.agent.core.nav.coerce import coerce_plan_action
+
         text = str(item.get("text") or "").strip()
         if len(text) > PLAN_TEXT_MAX:
             text = text[:PLAN_TEXT_MAX]
+        action = coerce_plan_action(str(item.get("action") or "").strip(), text)
+        if action not in PLAN_ACTIONS:
+            action = "unknown"
         order = _item_index(item.get("i"), fallback=index + 1)
         staged.append(
             (

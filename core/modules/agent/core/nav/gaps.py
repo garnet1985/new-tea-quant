@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Optional, Tuple
 
-from core.modules.agent.core.executor.shared.prompt_loader import load_prompt
+from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
 
 _SECTION_RE = re.compile(r"^##\s+(\S+)\s*$", re.MULTILINE)
 
@@ -33,14 +33,13 @@ def match_gap(text: str) -> Optional[Gap]:
 
 
 def overlay_gap(action: str, text: str) -> str:
-    """红线、身份、动手、确认、反馈不被缺口表改写。"""
+    """红线、身份、动手、反馈不被缺口表改写。"""
     if action in {
         "redline",
         "identity",
         "work",
         "resume",
         "search",
-        "confirm",
         "feedback",
     }:
         return action

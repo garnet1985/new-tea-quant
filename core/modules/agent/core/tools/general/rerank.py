@@ -17,7 +17,7 @@ from core.modules.agent.core.policy.conf import (
     WIKI_RERANK_MAX_TOKENS,
     WIKI_RERANK_MIN_HITS,
 )
-from core.modules.agent.core.executor.shared.turn_context import (
+from core.modules.agent.core.infra.llm.turn_context import (
     get_provider_id,
 )
 
@@ -49,7 +49,7 @@ def rerank_wiki_hits(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, A
     prompt = _PROMPT.format(query=query, candidates="\n".join(lines))
 
     try:
-        from core.modules.agent.core.executor.shared.complete import (
+        from core.modules.agent.core.infra.llm.complete import (
             complete_result,
         )
 

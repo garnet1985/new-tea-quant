@@ -6,7 +6,7 @@ from core.modules.agent.core.tools.strategy.entity_report import (
     _brief_investment,
     read_strategy_entity_report,
 )
-from core.modules.agent.core.executor.worker.work_lanes import resolve_allowlist
+from core.modules.agent.core.intents.work_lanes import resolve_allowlist
 
 
 def test_entity_report_rejects_bad_args() -> None:

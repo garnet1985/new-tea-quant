@@ -11,7 +11,7 @@ from core.modules.agent.core.infra.present.present import (
     load_template,
     resolve_present_scenario,
 )
-from core.modules.agent.core.executor.worker.prompt import worker_system_prompt
+from core.modules.agent.core.intents.work.system_prompt import worker_system_prompt
 from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 from core.modules.agent.core.tools.tool_runner import run_tool
 from core.modules.agent.core.infra.userspace import prompts as us_prompts

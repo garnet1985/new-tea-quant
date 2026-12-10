@@ -9,7 +9,7 @@ import { addUnreadJob, dismissUnreadMatchingPath } from 'service/jobPipelineUnre
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import logClientError from 'service/logClientError';
 
-const IDLE_POLL_MS = 4000;
+const IDLE_POLL_MS = 10000;
 const BUSY_POLL_MS = 1500;
 const TOAST_MS = 8000;
 const SHELL_PREFIX = 'ui.shell.';

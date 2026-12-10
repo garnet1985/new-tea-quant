@@ -42,32 +42,63 @@ def web_search(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
             "error": f"count 须在 1～{WEB_SEARCH_COUNT_MAX}",
         }
 
-    remote = _via_member_knowledge_brief(query, count)
+    lang = _reply_lang(query)
+    remote = _via_member_knowledge_brief(query, count, lang=lang)
     if remote is not None:
         return remote
 
-    return _via_local_deepseek(query, count)
+    return _via_local_deepseek(query, count, lang=lang)
 
 
-def _via_member_knowledge_brief(query: str, count: int) -> Optional[Dict[str, Any]]:
+def _reply_lang(query: str) -> str:
+    try:
+        from core.modules.agent.core.intents.search.lang_pref import resolve_reply_lang
+
+        return resolve_reply_lang(user_text=query)
+    except Exception:
+        return "zh_hans"
+
+
+def _filter_results(
+    rows: List[Dict[str, Any]], *, lang: str, limit: int
+) -> List[Dict[str, Any]]:
+    try:
+        from core.modules.agent.core.intents.search.lang_pref import filter_hits_for_lang
+
+        return filter_hits_for_lang(rows, lang=lang, limit=limit)
+    except Exception:
+        return rows[:limit]
+
+
+def _via_member_knowledge_brief(
+    query: str, count: int, *, lang: str = "zh_hans"
+) -> Optional[Dict[str, Any]]:
     """会员通道：一次远端 knowledge_brief（搜+总结）。无凭证则 None。"""
     try:
         from core.infra.ai.contracts import AiError
-        from core.modules.agent.core.executor.shared.complete import (
+        from core.modules.agent.core.infra.llm.complete import (
             accumulate_billing,
         )
-        from core.modules.agent.core.executor.shared.llm_trace import note_llm_step
-        from core.modules.agent.core.executor.shared.turn_context import (
+        from core.modules.agent.core.infra.llm.llm_trace import note_llm_step
+        from core.modules.agent.core.infra.llm.turn_context import (
             get_billing,
             get_turn_id,
         )
+        from core.modules.agent.core.intents.search.lang_pref import prefers_cjk
         from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
         from userspace.modules.ntq_external.ai import member_channel
     except ImportError:
         return None
     if not ntq_enabled() or not member_channel.member_token():
         return None
-    messages = [{"role": "user", "content": query}]
+    content = query
+    if prefers_cjk(lang):
+        content = (
+            f"{query}\n\n"
+            "请用简体中文写简报；引用优先中文财经来源，"
+            "不要混入阿拉伯语/其它异语页面摘要。"
+        )
+    messages = [{"role": "user", "content": content}]
     ntq_body: Dict[str, Any] = {"phase": "act", "intent": "knowledge_brief"}
     turn_id = get_turn_id()
     if turn_id:
@@ -102,7 +133,7 @@ def _via_member_knowledge_brief(query: str, count: int) -> Optional[Dict[str, An
     knowledge = ntq.get("knowledge") if isinstance(ntq.get("knowledge"), dict) else {}
     citations = knowledge.get("citations") if isinstance(knowledge.get("citations"), list) else []
     results: List[Dict[str, Any]] = []
-    for item in citations[:count]:
+    for item in citations:
         if not isinstance(item, dict):
             continue
         results.append(
@@ -113,6 +144,7 @@ def _via_member_knowledge_brief(query: str, count: int) -> Optional[Dict[str, An
                 "summary": str(item.get("summary") or "")[:800],
             }
         )
+    results = _filter_results(results, lang=lang, limit=count)
     if not brief and not results:
         return {"ok": False, "via": "ntq", "error": "远端未返回简报"}
     return {
@@ -129,7 +161,10 @@ def _via_member_knowledge_brief(query: str, count: int) -> Optional[Dict[str, An
     }
 
 
-def _via_local_deepseek(query: str, count: int) -> Dict[str, Any]:
+
+def _via_local_deepseek(
+    query: str, count: int, *, lang: str = "zh_hans"
+) -> Dict[str, Any]:
     api_key = AiChannel.load_api_key(WEB_SEARCH_PROVIDER_ID)
     if not api_key:
         return {
@@ -140,9 +175,11 @@ def _via_local_deepseek(query: str, count: int) -> Dict[str, Any]:
             ),
         }
 
+    # 多取一些再按语言滤，避免异语页占满名额
+    fetch_n = min(max(count * 2, count), WEB_SEARCH_COUNT_MAX)
     payload = {
         "query": query,
-        "count": count,
+        "count": fetch_n,
         "ori_question": query[:128],
         "need_content": False,
     }
@@ -195,7 +232,7 @@ def _via_local_deepseek(query: str, count: int) -> Dict[str, Any]:
         return {"ok": False, "via": "local_deepseek", "error": "搜索响应格式异常"}
 
     results: List[Dict[str, Any]] = []
-    for item in rows[:count]:
+    for item in rows:
         if not isinstance(item, dict):
             continue
         results.append(
@@ -210,6 +247,7 @@ def _via_local_deepseek(query: str, count: int) -> Dict[str, Any]:
                 "rerank_score": item.get("rerank_score"),
             }
         )
+    results = _filter_results(results, lang=lang, limit=count)
     return {
         "ok": True,
         "via": "local_deepseek",
@@ -220,3 +258,4 @@ def _via_local_deepseek(query: str, count: int) -> Dict[str, Any]:
             "只作事实与背景参考；对用户可不强制贴链接；禁止据此荐股、预测涨跌或编造未出现的报价。"
         ),
     }
+

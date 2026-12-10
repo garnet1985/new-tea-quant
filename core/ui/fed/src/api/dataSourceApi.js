@@ -38,56 +38,69 @@ export function getDataSourceRenewTypeIcon(mode) {
   return getUpdateModeIcon(mode);
 }
 
+/** StrictMode / 进页连挂：同 page+limit 合并 in-flight。 */
+const _listInflight = new Map();
+
 /**
  * DS-01：Data source 目录
  * @returns {Promise<{ data: object[], total: number, dataEnd: object }>}
  */
 export async function fetchDataSourceList({ page = 1, limit = 200 } = {}) {
+  const key = `${page}:${limit}`;
+  const existing = _listInflight.get(key);
+  if (existing) return existing;
   const params = new URLSearchParams({
     page: String(page),
     limit: String(limit),
   });
-  const json = await request.getJson(`${API_DATA_SOURCES_LIST}?${params.toString()}`);
-  const m = json?.message || {};
-  const items = Array.isArray(m.items) ? m.items : [];
-  const dataEnd = m.data_end && typeof m.data_end === 'object' ? m.data_end : {};
-  return {
-    data: items.map((item) => {
-      const name = String(item.name || '').trim();
-      const origin = String(item.origin || 'system').trim().toLowerCase() === 'userspace'
-        ? 'userspace'
-        : 'system';
+  const pending = request.getJson(`${API_DATA_SOURCES_LIST}?${params.toString()}`)
+    .then((json) => {
+      const m = json?.message || {};
+      const items = Array.isArray(m.items) ? m.items : [];
+      const dataEnd = m.data_end && typeof m.data_end === 'object' ? m.data_end : {};
       return {
-        id: name,
-        name,
-        display_name: getDataSourceDisplayLabel(item),
-        target_table: String(item.target_table || '').trim(),
-        is_enabled: Boolean(item.is_enabled),
-        depends_on: Array.isArray(item.depends_on) ? item.depends_on : [],
-        providers: Array.isArray(item.providers) ? item.providers : [],
-        providers_label: String(item.providers_label || '').trim(),
-        renew_type: String(item.renew_type || '').trim(),
-        renew_type_label: getDataSourceRenewTypeLabel(item),
-        renew_interval_days: item.renew_interval_days ?? null,
-        rate_limit_per_minute: item.rate_limit_per_minute ?? null,
-        requires_auth: Boolean(item.requires_auth),
-        auth_ready: Boolean(item.auth_ready),
-        missing_auth_providers: Array.isArray(item.missing_auth_providers)
-          ? item.missing_auth_providers
-          : [],
-        auth_hint: String(item.auth_hint || '').trim(),
-        can_renew: Boolean(item.can_renew),
-        freshness_pending: true,
-        update_status: '',
-        update_status_label: '',
-        update_status_hint: '',
-        origin,
-        is_custom: Boolean(item.is_custom),
+        data: items.map((item) => {
+          const name = String(item.name || '').trim();
+          const origin = String(item.origin || 'system').trim().toLowerCase() === 'userspace'
+            ? 'userspace'
+            : 'system';
+          return {
+            id: name,
+            name,
+            display_name: getDataSourceDisplayLabel(item),
+            target_table: String(item.target_table || '').trim(),
+            is_enabled: Boolean(item.is_enabled),
+            depends_on: Array.isArray(item.depends_on) ? item.depends_on : [],
+            providers: Array.isArray(item.providers) ? item.providers : [],
+            providers_label: String(item.providers_label || '').trim(),
+            renew_type: String(item.renew_type || '').trim(),
+            renew_type_label: getDataSourceRenewTypeLabel(item),
+            renew_interval_days: item.renew_interval_days ?? null,
+            rate_limit_per_minute: item.rate_limit_per_minute ?? null,
+            requires_auth: Boolean(item.requires_auth),
+            auth_ready: Boolean(item.auth_ready),
+            missing_auth_providers: Array.isArray(item.missing_auth_providers)
+              ? item.missing_auth_providers
+              : [],
+            auth_hint: String(item.auth_hint || '').trim(),
+            can_renew: Boolean(item.can_renew),
+            freshness_pending: true,
+            update_status: '',
+            update_status_label: '',
+            update_status_hint: '',
+            origin,
+            is_custom: Boolean(item.is_custom),
+          };
+        }),
+        total: Number(m.total) || items.length,
+        dataEnd: mapDataEnd(dataEnd),
       };
-    }),
-    total: Number(m.total) || items.length,
-    dataEnd: mapDataEnd(dataEnd),
-  };
+    })
+    .finally(() => {
+      _listInflight.delete(key);
+    });
+  _listInflight.set(key, pending);
+  return pending;
 }
 
 function mapFreshnessItem(name, item) {
@@ -99,32 +112,45 @@ function mapFreshnessItem(name, item) {
   };
 }
 
+/** 同 names 并发合并，避免 StrictMode 双挂载打两次重探针。 */
+const _freshnessInflight = new Map();
+
 /**
  * DS-01：Lazy freshness — DB last update + renew_if_over_days vs data.json.
  * @param {{ names?: string[] }} [options]
  * @returns {Promise<{ items: Record<string, object>, dataEnd: object }>}
  */
 export async function fetchDataSourceFreshness({ names } = {}) {
+  const nameKey = Array.isArray(names) && names.length > 0
+    ? names.map((n) => String(n || '').trim()).filter(Boolean).join(',')
+    : '*';
+  const existing = _freshnessInflight.get(nameKey);
+  if (existing) return existing;
   const params = new URLSearchParams();
-  if (Array.isArray(names) && names.length > 0) {
-    params.set('names', names.map((n) => String(n || '').trim()).filter(Boolean).join(','));
-  }
+  if (nameKey !== '*') params.set('names', nameKey);
   const query = params.toString();
   const url = query ? `${API_DATA_SOURCES_FRESHNESS}?${query}` : API_DATA_SOURCES_FRESHNESS;
-  const json = await request.getJson(url);
-  const m = json?.message || {};
-  const rawItems = m.items && typeof m.items === 'object' ? m.items : {};
-  const dataEnd = m.data_end && typeof m.data_end === 'object' ? m.data_end : {};
-  const items = {};
-  Object.entries(rawItems).forEach(([name, item]) => {
-    const key = String(name || '').trim();
-    if (!key) return;
-    items[key] = mapFreshnessItem(key, item);
-  });
-  return {
-    items,
-    dataEnd: mapDataEnd(dataEnd),
-  };
+  const pending = request.getJson(url)
+    .then((json) => {
+      const m = json?.message || {};
+      const rawItems = m.items && typeof m.items === 'object' ? m.items : {};
+      const dataEnd = m.data_end && typeof m.data_end === 'object' ? m.data_end : {};
+      const items = {};
+      Object.entries(rawItems).forEach(([name, item]) => {
+        const key = String(name || '').trim();
+        if (!key) return;
+        items[key] = mapFreshnessItem(key, item);
+      });
+      return {
+        items,
+        dataEnd: mapDataEnd(dataEnd),
+      };
+    })
+    .finally(() => {
+      _freshnessInflight.delete(nameKey);
+    });
+  _freshnessInflight.set(nameKey, pending);
+  return pending;
 }
 
 /**

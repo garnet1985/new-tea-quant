@@ -2,16 +2,32 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+_CODE_RE = re.compile(r"(?<!\d)(\d{6})(?:\.(?:SH|SZ|BJ))?(?!\d)", re.I)
+
+
+def _symbol_from_query(query: str) -> str:
+    raw = str(query or "").strip()
+    if not raw:
+        return ""
+    m = _CODE_RE.search(raw)
+    return m.group(1) if m else ""
+
 
 def get_spot_quote(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """入参 ``symbol``（6 位或 000001.SZ）；返回价/涨跌/来源/时间。禁止当荐股。"""
+    """入参 ``symbol``（6 位或 000001.SZ）；也认 ``query`` 里抽出的代码。禁止当荐股。"""
     args = arguments if isinstance(arguments, dict) else {}
     symbol = str(args.get("symbol") or "").strip()
     if not symbol:
-        return {"ok": False, "error": "需要 symbol（A 股 6 位代码，如 600036）"}
+        symbol = _symbol_from_query(str(args.get("query") or ""))
+    if not symbol:
+        return {
+            "ok": False,
+            "error": "需要 symbol（A 股 6 位代码，如 600036）；中文名请先 web_search 核对代码",
+        }
 
     attempts: List[Dict[str, Any]] = []
     quote = _via_akshare_spot(symbol, attempts)

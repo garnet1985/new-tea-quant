@@ -15,7 +15,7 @@ from core.modules.agent.constants import (  # noqa: F401
     PRODUCT_PROVIDER_ID,
 )
 
-# --- Pipeline / executor 步数 ---
+# --- Pipeline 步数 ---
 # Worker 单轮模型调用硬顶（极端兜底，不是「小任务预算」）。正常任务应远低于此；
 # 防死循环：同指纹 / 同工具名连击见下方；其余见 docs/backlog/agent_worker_limits/TODO.md。
 PIPELINE_MAX_STEPS = 64
@@ -58,6 +58,9 @@ TURN_MAX_IN_FLIGHT = 4
 # --- 会话 / context 打包 ---
 SESSION_RECENT_TURNS = 6  # session_history 默认条数；打包另见 VERBATIM / DIGEST
 SESSION_VERBATIM_TURNS = 3
+# Navigator 分流：带最近几轮原文（纠错/指代），不是全文 transcript
+NAV_RECENT_TURNS = 2
+NAV_RECENT_REPLY_CHARS = 280
 SESSION_DIGEST_TURNS = 12
 SESSION_DIGEST_USER_CHARS = 80
 SESSION_DIGEST_REPLY_CHARS = 120

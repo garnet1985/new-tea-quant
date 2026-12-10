@@ -134,7 +134,16 @@ def begin_trace(
     task_id: str = "",
     intent: str = "",
 ) -> TraceLog:
-    """开启本轮 trace；覆盖同 context 旧缓冲。"""
+    """开启本轮 trace。
+
+    若同 context 已有缓冲（runner 已开），**不覆盖**，以免嵌套 intent
+    冲掉 nav/root 帧；仅在缺 intent 时补标。
+    """
+    existing = _trace_log.get()
+    if existing is not None:
+        if intent and not existing.intent:
+            existing.intent = str(intent)
+        return existing
     log = TraceLog(
         input=str(user_text or ""),
         session_id=str(session_id or ""),

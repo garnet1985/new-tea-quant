@@ -21,8 +21,8 @@ from core.modules.agent.core.policy.conf import (
     PRESENTATION_SCENARIOS,
     PRODUCT_PROVIDER_ID,
 )
-from core.modules.agent.core.executor.shared.complete import ask
-from core.modules.agent.core.executor.shared.prompt_loader import load_prompt
+from core.modules.agent.core.infra.llm.complete import ask
+from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
 from core.modules.agent.core.infra.userspace.prompts import append_userspace_prompt
 from core.modules.agent.core.infra.userspace.templates import (
     load_merged_template,

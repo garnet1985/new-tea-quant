@@ -4,6 +4,8 @@
 
 门面：`from core.modules.agent import Agent`
 
-与 0.6 门面方法同名（`run` / `list_tools` / `call_tool` / `start_run` / …）。**run/loop 尚未接线**；`list_tools`/`call_tool` 已可用；调用会抛 `AgentError` 并提示使用 `modules.agent_legacy`。
+与产品同名方法：`run` / `start_run` / `get_run_progress` / `list_tools` / `call_tool` / `clear_session` / `session_history` / `get_settings` / `update_settings` / 偏好读写。
 
-契约：`AgentError`、`ToolSpec`（`contracts.py`）。
+`run`：门卫 → `infra.loop.runner`（root queue → intents）→ present → 落盘 / 猫粮结算。返回 `reply` / `handoff` / `mode` / `catfood_spent` / `balance` 等。
+
+契约：`AgentError`、`ToolSpec`（`contracts.py`）。归档实现仍在 `modules.agent_legacy`。

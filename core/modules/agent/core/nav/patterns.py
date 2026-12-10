@@ -53,6 +53,9 @@ FORCE_WORK_RE = re.compile(
     r"(建|写|改|测|跑|重跑|再跑|重新跑).{0,20}(策略|回测|组合|标签|打标|对照|对比)|"
     r"(建|写成|做成|建成).{0,12}(对照|对比|比较)|"
     r"(对照|对比|比较).{0,12}(建|写|跑|测|一起)|"
+    # 请助理代为构思一条可验证准则 → work/ideate（≠「什么策略能赚钱」说明书）
+    r"(帮我|请|麻烦|可不可以|能不能).{0,16}(想|设计|构思|琢磨).{0,12}(一个|一条|个)?.{0,24}策略|"
+    r"(想|设计|构思).{0,4}(一个|一条|个).{0,24}(投资)?策略|"
     r"(帮我|请|麻烦|顺便|然后|也).{0,20}(回测|扫描|归因|重跑|重新跑|改|写|校验|打标|标签|建成|对照|对比|测试|验证)|"
     r"(历史|本机).{0,12}(数据)?.{0,8}(里|上)?.{0,8}(测试|验证|回测)|"
     r"(测试|验证).{0,6}(一下|下).{0,12}(结果|看看)?|"
@@ -90,6 +93,7 @@ _STRONG_WORK_RE = re.compile(
     r"(帮我|请|麻烦|顺便).{0,20}(回测|扫描|归因|重跑|重新跑|校验|打标|建成|对照|对比)|"
     r"(建|写成|做成|建成).{0,12}(对照|对比|比较|策略)|"
     r"(创建|新建).{0,8}(策略|标签)|"
+    r"(帮我|请|麻烦|可不可以|能不能).{0,16}(想|设计|构思).{0,12}(一个|一条|个)?.{0,24}策略|"
     r"(测|跑|重跑|再跑|重新跑).{0,8}(一下|一遍|一次)|"
     r"(验证|检验|证伪).{0,16}(是不是|是否|会不会)|"
     r"(有错误|报错).{0,20}(检查|重新跑|再跑)"
@@ -181,7 +185,10 @@ WEB_KNOWLEDGE_RE = re.compile(
     r"美联储|"
     r"(今天|昨日|本周|最近|最新).{0,16}(资讯|新闻|热点|消息)|"
     r"(几条|三条|两条|一条).{0,8}(资讯|新闻)|"
-    r"(今天|昨日|本周|最近).{0,16}(大盘|上证|指数).{0,16}(怎么|为何|为什么|走|跌|涨)|"
+    # 日级大盘/指数事实（含「表现/总结」，勿只认跌涨）
+    r"(今天|今日|昨日|本周|最近).{0,24}(大盘|上证|深证|指数|A\s*股).{0,24}"
+    r"(怎么|为何|为什么|走|跌|涨|表现|走势|情况|怎么样|复盘|总结)|"
+    r"(看看|看一下|帮我看).{0,16}(今天|今日).{0,20}(大盘|上证|深证|A\s*股|行情)|"
     r"投资潜力|"
     r"(热度|流行度?).{0,10}(高不高|还大|怎么样)|"
     r"网上.{0,8}(流行|热门|验证|怎么说|说)|"
@@ -304,9 +311,86 @@ def is_own_idea_question(text: str) -> bool:
 
 
 def is_spot_quote_question(text: str) -> bool:
-    """要准实时报价 / 盘中价：应走 explain + get_spot_quote。"""
+    """要准实时报价 / 盘中价：应走 search + get_spot_quote。"""
     raw = str(text or "").strip()
-    return bool(raw and SPOT_QUOTE_RE.search(raw))
+    if not raw:
+        return False
+    if SPOT_QUOTE_RE.search(raw):
+        return True
+    # 纠错/短票名补问也当报价意图（勿先 web 扫一堆异语页）
+    if is_name_correction(raw) or is_bare_symbol_probe(raw):
+        return True
+    return False
+
+
+# 纠错 / 改口票名：「抱歉，深科技」「我说错了是平安银行」「不是深发展，是深科技」
+_NAME_CORRECTION_RE = re.compile(
+    r"^("
+    r"(抱歉|对不起|不好意思|我说错了|打错了|搞错了|"
+    r"不是.{0,12}[，,是]|我是说|我说的是|改成|换成)"
+    r"[，,：:\s]*)+"
+    r"(?P<name>[\u4e00-\u9fffA-Za-z0-9.*·\-_]{2,20})"
+    r"[。.!！？?\s]*$",
+    re.IGNORECASE,
+)
+# 纯短票名探针：「深科技」「000001」。中文默认 2～4 字；5～6 仅常见公司后缀。
+_BARE_SYMBOL_PROBE_RE = re.compile(
+    r"^("
+    r"[\u4e00-\u9fff]{2,4}"
+    r"|[\u4e00-\u9fff]{2,4}(银行|科技|证券|股份|集团|能源|医药|地产)"
+    r"|[0-9]{6}(?:\.(?:SH|SZ|BJ))?"
+    r"|[A-Za-z]{1,5}\d{0,4}"
+    r")[。.!！？?\s]*$",
+    re.IGNORECASE,
+)
+_WORKISH_RE = re.compile(
+    r"(策略|回测|扫描|写一个|帮我写|测试计划|打标|后处理|执行|开跑)",
+)
+_ASKISH_RE = re.compile(
+    r"(怎么|什么|如何|为什么|为何|为啥|吗|呢|多少|怎样|哪些|有没有)",
+)
+# 闲聊/身份/寒暄：绝不当短票名
+_BARE_REJECT_RE = re.compile(
+    r"("
+    r"啊|呀|哦|嗯|吧|哈|嗨|嘿|谢|热|冷|"
+    r"你好|您好|谢谢|好的|在吗|新茶|NTQ|"
+    r"能干|是啥|是谁|干嘛|今天|昨天|明天|网上|大盘|指数"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def is_name_correction(text: str) -> bool:
+    """改口/道歉后跟短票名：应走 search，不是写策略。"""
+    raw = str(text or "").strip()
+    if not raw or len(raw) > 40:
+        return False
+    if _WORKISH_RE.search(raw) or _ASKISH_RE.search(raw):
+        return False
+    return bool(_NAME_CORRECTION_RE.match(raw))
+
+
+def is_bare_symbol_probe(text: str) -> bool:
+    """整句就是短票名/代码，像在补上一轮报价查询。"""
+    raw = str(text or "").strip()
+    if not raw or len(raw) > 12:
+        return False
+    if _WORKISH_RE.search(raw) or _ASKISH_RE.search(raw) or _BARE_REJECT_RE.search(raw):
+        return False
+    if is_name_correction(raw):
+        return True
+    return bool(_BARE_SYMBOL_PROBE_RE.match(raw))
+
+
+def correction_symbol_hint(text: str) -> str:
+    """从纠错句抽出票名；抽不到则空。"""
+    raw = str(text or "").strip()
+    m = _NAME_CORRECTION_RE.match(raw)
+    if m:
+        return str(m.group("name") or "").strip()
+    if is_bare_symbol_probe(raw) and not is_name_correction(raw):
+        return raw.rstrip("。.!！？? \t")
+    return ""
 
 
 def is_web_knowledge_question(text: str) -> bool:

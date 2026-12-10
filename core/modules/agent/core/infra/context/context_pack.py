@@ -327,8 +327,8 @@ def maybe_llm_compact(
         return False
 
     try:
-        from core.modules.agent.core.executor.shared.complete import ask
-        from core.modules.agent.core.executor.shared.prompt_loader import (
+        from core.modules.agent.core.infra.llm.complete import ask
+        from core.modules.agent.core.infra.llm.prompt_loader import (
             load_prompt,
         )
     except Exception:

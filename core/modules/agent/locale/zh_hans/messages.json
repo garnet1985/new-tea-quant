@@ -1,4 +1,4 @@
 {
-  "modules.agent.module_description": "AI 助手（重构中）：nav→intent→chain；短/长记忆；上下文投影；工具闸。",
+  "modules.agent.module_description": "AI 助手：nav→intent→chain；短/长记忆；上下文投影；工具闸。",
   "modules.agent.module_title": "您的AI助手"
 }

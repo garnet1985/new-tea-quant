@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.agent.core.policy.conf import NAVIGATOR_MODE_ENV
-from core.modules.agent.core.executor.explain.patterns import (
+from core.modules.agent.core.intents.explain.patterns import (
     ARCHITECTURE_RE,
     is_architecture_question,
 )
@@ -97,7 +97,11 @@ def route(
 
 
 def _nav_memory_block(session_id: str) -> str:
-    """分流器要看到任务/待确认，否则「执行」会被当成听不懂。"""
+    """分流器上下文：对话态 + 任务投影 + **最近几轮原文**。
+
+    缺最近原文时，「抱歉，深科技」这类指代/纠错模型看不见上一轮，
+    会瞎标 work。此处只投薄切片，不是全文 transcript。
+    """
     sid = str(session_id or "").strip()
     if not sid:
         return ""
@@ -107,14 +111,79 @@ def _nav_memory_block(session_id: str) -> str:
             dialogue_projection,
         )
         from core.modules.agent.core.infra.memory.task_memory import task_projection
+        from core.modules.agent.core.policy.conf import (
+            NAV_RECENT_REPLY_CHARS,
+            NAV_RECENT_TURNS,
+        )
 
         for block in (dialogue_projection(sid), task_projection(sid)):
             text = str(block or "").strip()
             if text:
                 parts.append(text)
+        recent = _nav_recent_dialogue(
+            sid,
+            turns=int(NAV_RECENT_TURNS),
+            reply_chars=int(NAV_RECENT_REPLY_CHARS),
+        )
+        if recent:
+            parts.append(recent)
+    except Exception:
+        return "\n\n".join(parts)
+    return "\n\n".join(parts)
+
+
+def _nav_recent_dialogue(
+    session_id: str, *, turns: int = 2, reply_chars: int = 280
+) -> str:
+    """最近 N 轮 user/assistant 原文，供分流理解指代与纠错。"""
+    try:
+        from core.modules.agent.core.infra.memory.session_store import recent_turns
     except Exception:
         return ""
-    return "\n\n".join(parts)
+    n = max(1, int(turns or 1))
+    rows = recent_turns(session_id, limit=n)
+    if not rows:
+        return ""
+    clip = max(40, int(reply_chars or 280))
+    lines: List[str] = ["最近对话："]
+    # recent_turns 已是 user/assistant 交错；按对展示
+    i = 0
+    while i < len(rows):
+        row = rows[i]
+        role = str(row.get("role") or "")
+        content = str(row.get("content") or "").strip()
+        if role == "user" and content:
+            lines.append(f"- 用户：{content}")
+            if i + 1 < len(rows) and str(rows[i + 1].get("role") or "") == "assistant":
+                reply = str(rows[i + 1].get("content") or "").strip()
+                if reply:
+                    if len(reply) > clip:
+                        reply = reply[: clip - 1].rstrip() + "…"
+                    lines.append(f"- 助理：{reply}")
+                i += 2
+                continue
+        elif role == "assistant" and content:
+            reply = content if len(content) <= clip else content[: clip - 1].rstrip() + "…"
+            lines.append(f"- 助理：{reply}")
+        i += 1
+    if len(lines) <= 1:
+        return ""
+    return "\n".join(lines)
+
+
+def nav_user_with_memory(text: str, session_id: str = "") -> str:
+    """二级分流 / 薄 LLM：记忆块 + 本轮原文（无 session 则纯原文）。"""
+    raw = str(text or "").strip()
+    sid = str(session_id or "").strip()
+    if not sid or not raw:
+        return raw
+    try:
+        block = _nav_memory_block(sid)
+    except Exception:
+        block = ""
+    if not block:
+        return raw
+    return f"{block}\n\n用户本轮：\n{raw}"
 
 
 def _is_resume_utterance(text: str) -> bool:
@@ -128,7 +197,7 @@ def _overlay_go_now(
 
     「继续 / 继续上一步」优先 resume，不抢成 work。
     """
-    from core.modules.agent.core.executor.worker.work_lanes import (
+    from core.modules.agent.core.intents.work_lanes import (
         is_go_now,
         is_plan_confirm_utterance,
     )
@@ -154,6 +223,9 @@ def _overlay_go_now(
             pending = str((task or {}).get("pending") or "")
         except Exception:
             pending = ""
+    if P.is_name_correction(raw) or P.is_bare_symbol_probe(raw):
+        # 纠错票名绝不开干 / 不改写为 work
+        return decision
     short = is_plan_confirm_utterance(raw)
     loose = is_go_now(raw, pending=pending, loose=True)
     if not short and not loose:
@@ -220,7 +292,7 @@ def regex_route(text: str) -> Route:
     raw = str(text or "").strip()
     if not raw:
         return _empty_route()
-    from core.modules.agent.core.executor.worker.work_lanes import (
+    from core.modules.agent.core.intents.work_lanes import (
         is_plan_confirm_utterance,
     )
 
@@ -298,19 +370,13 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
     """模型计划按用户顺序保留。不重排。缺口表可把非红线项改成 gap。
 
     语意计划为准：不按正则改写 identity/chat/work。
-    仅：旧名 out_of_scope→unknown；误标 confirm→改写（confirm 非 root）；缺口表 overlay。
+    仅：缺口表 overlay（confirm 已在 parse 阶段 coerce 掉，不作 root）。
     """
     single = len(plan.items) == 1
     items: List[PlanItem] = []
-    flags: List[str] = []
     for item in plan.items:
         probe = item.text or (text if single else "")
         action = str(item.action or "")
-        if action == "out_of_scope":
-            action = "unknown"
-        if action == "confirm":
-            flags.append("confirm_remapped")
-            action = _remap_confirm_action(probe or text)
         probe_text = probe or text
         action = overlay_gap(action, probe_text)
         if action == item.action:
@@ -327,44 +393,12 @@ def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
     if not items:
         items = [PlanItem(i=1, action="unknown", text=text)]
     actions = [item.action for item in items]
-    # 去重 flags 保序
-    seen_f: set[str] = set()
-    uniq_flags: List[str] = []
-    for name in flags:
-        if name in seen_f:
-            continue
-        seen_f.add(name)
-        uniq_flags.append(name)
     return Route(
         kind=actions[0],
         queue=tuple(actions),
         tone=plan.tone,
         plan=tuple(items),
-        flags=tuple(uniq_flags),
     )
-
-
-def _remap_confirm_action(text: str) -> str:
-    """confirm 非 root：误标时改写。动手→work，找答案→search，说明书→explain，闲聊→chat，续跑→resume。"""
-    raw = str(text or "").strip()
-    if not raw:
-        return "unknown"
-    if _is_resume_utterance(raw):
-        return "resume"
-    if P.force_work(raw):
-        return "work"
-    if P.is_spot_quote_question(raw) or P.is_web_knowledge_question(raw):
-        return "search"
-    if P.is_manual_question(raw) or P.is_strategy_ideas_question(raw):
-        return "explain"
-    if P.is_chatty(raw):
-        return "chat"
-    if P.is_product_identity_question(raw):
-        return "identity"
-    # 短疑问句更像 explain（理解向）
-    if "?" in raw or "？" in raw or re.search(r"(吗|呢|什么|怎么|如何)$", raw):
-        return "explain"
-    return "unknown"
 
 
 def _detect_regex_kinds(raw: str) -> List[str]:
@@ -399,6 +433,9 @@ def _detect_regex_kinds(raw: str) -> List[str]:
         m = P.SPOT_QUOTE_RE.search(raw)
         if m:
             hits.append((m.start(), m.end(), "search"))
+        elif P.is_name_correction(raw) or P.is_bare_symbol_probe(raw):
+            # 短票名/纠错无 SPOT_QUOTE 字面，仍走 search
+            hits.append((0, len(raw), "search"))
     if P.is_web_knowledge_question(raw):
         m = P.WEB_KNOWLEDGE_RE.search(raw)
         if m:

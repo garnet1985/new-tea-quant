@@ -42,6 +42,11 @@ def test_regex_realtime_quote_is_search():
     assert regex_route("招商银行现在实时股价多少钱").kind == "search"
 
 
+def test_regex_a_share_day_performance_is_search():
+    assert regex_route("帮我看看今天A股大盘的表现，总结一下").kind == "search"
+    assert regex_route("今天大盘表现怎么样").kind == "search"
+
+
 def test_regex_resume_bare_continue():
     r = regex_route("继续")
     assert r.kind == "resume"
@@ -246,22 +251,16 @@ def test_model_plan_not_overridden_by_chat_regex():
     assert legacy.items[0].action == "unknown"
 
 
-def test_confirm_action_remapped_and_route_noted():
-    """C5：误标 confirm 改写；billing 记下 route。"""
+def test_confirm_action_coerced_at_parse():
+    """误标 confirm 在 parse 阶段改写为真实粗 action；不作 root。"""
     plan = parse_turn_plan(
         '{"tone":"neutral","items":[{"i":1,"action":"confirm","text":"回测报告怎么看"}]}'
     )
     assert plan is not None
+    assert plan.items[0].action == "explain"
     routed = route_from_plan(plan, plan.items[0].text)
     assert routed.kind == "explain"
-    assert "confirm_remapped" in routed.flags
-
-    billing: dict = {}
-    from core.modules.agent.core.nav.router import note_route
-
-    note_route(billing, routed, source="model")
-    assert billing["_route"]["kind"] == "explain"
-    assert billing["_route"]["flags"]["confirm_remapped"] is True
+    assert "confirm_remapped" not in (routed.flags or ())
 
 
 def test_regex_bare_execute_is_work_continues():
@@ -306,3 +305,41 @@ def test_nav_memory_includes_task_projection(tmp_path, monkeypatch):
     assert "当前任务" in block
     assert "按准则测历史数据" in block
     assert "待确认" in block
+
+
+def test_classifier_user_content_includes_recent_when_block_set():
+    """分流 user 消息须提示结合最近对话（指代/纠错）。"""
+    from core.modules.agent.core.nav import classifier as clf
+
+    captured = {}
+
+    class _R:
+        reply = '{"tone":"neutral","items":[{"i":1,"text":"x","action":"search"}]}'
+        ntq = {}
+        usage = {}
+        model = "t"
+        provider_id = "deepseek"
+
+    def fake_complete(messages, **_k):
+        captured["messages"] = messages
+        return _R()
+
+    import core.modules.agent.core.nav.classifier as mod
+
+    # patch via monkeypatch in caller — use direct setattr for isolation
+    old = mod.complete_result
+    mod.complete_result = fake_complete
+    try:
+        plan = clf.classify_route(
+            "抱歉，深科技",
+            provider_id="deepseek",
+            memory_block="最近对话：\n- 用户：深发展股价\n- 助理：找不到",
+        )
+        assert plan is not None
+        user = captured["messages"][1]["content"]
+        assert "最近对话" in user
+        assert "深发展" in user
+        assert "用户本轮" in user
+        assert "抱歉，深科技" in user
+    finally:
+        mod.complete_result = old

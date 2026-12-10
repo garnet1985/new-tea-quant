@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Mapping
 
-from core.modules.agent.core.executor.shared.prompt_loader import load_reply
+from core.modules.agent.core.infra.llm.prompt_loader import load_reply
 from core.modules.agent.core.infra.loop.step import ChainStep
 from core.modules.agent.core.infra.loop.types import (
     DecidePolicy,

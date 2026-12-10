@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
 from core.modules.agent.core.policy.conf import PRESENTATION_SCENARIOS
-from core.modules.agent.core.executor.shared.prompt_loader import load_prompt
+from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
 from core.modules.agent.core.infra.userspace.frontmatter import split_frontmatter
 
 logger = logging.getLogger(__name__)

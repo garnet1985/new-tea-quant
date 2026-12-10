@@ -73,7 +73,7 @@ def _append_lab_run(
     error: str,
     tag: str,
 ) -> str:
-    from core.modules.agent.core.executor.shared.llm_trace import (
+    from core.modules.agent.core.infra.llm.llm_trace import (
         summarize_llm_trace,
     )
 

@@ -12,6 +12,7 @@ from core.modules.agent.core.infra.loop.types import (
     StepResult,
 )
 from core.modules.agent.core.intents.work.classify import resolve_entry
+from core.modules.agent.core.intents.work.confirm import pin_entry_from_task
 
 
 class WorkNavStep(NavStep):
@@ -22,7 +23,13 @@ class WorkNavStep(NavStep):
         return "rule"
 
     def run(self, ctx: StepContext) -> StepResult:
-        branch, sub, next_id = resolve_entry(ctx.user_text)
+        pinned = pin_entry_from_task(ctx.session_id)
+        if pinned:
+            next_id = pinned
+            branch = next_id.split("/", 1)[-1].split("_", 1)[0]
+            sub = ""
+        else:
+            branch, sub, next_id = resolve_entry(ctx.user_text)
         patch: Dict[str, Any] = {
             "intent": "work",
             "work_branch": branch,
@@ -30,6 +37,8 @@ class WorkNavStep(NavStep):
         }
         if sub:
             patch["work_sub"] = sub
+        if pinned:
+            patch["pinned_entry"] = True
         return StepResult(
             status="continue",
             next=next_id,

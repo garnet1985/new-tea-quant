@@ -1,13 +1,11 @@
-"""work 入口 chain 骨架：记录支路；真工具环仍在 DEPRECATED executor/worker。
-
-扫描缺数 → continue 到 data_renew 并带 return_to（work 内借用，非 root call）。
-后处理编排 → suspend 等确认。
-"""
+"""work 入口 chain：扫描借用 / 确认环；各支路经 invoke_allowed 调工具。"""
 
 from __future__ import annotations
 
-from typing import ClassVar, Mapping, Optional
+import re
+from typing import ClassVar, Dict, List, Mapping, Optional
 
+from core.modules.agent.core.infra.loop.invoke import invoke_allowed
 from core.modules.agent.core.infra.loop.step import ChainStep
 from core.modules.agent.core.infra.loop.types import (
     DecidePolicy,
@@ -15,10 +13,103 @@ from core.modules.agent.core.infra.loop.types import (
     StepKind,
     StepResult,
 )
+from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 
 
 def _path(ctx: StepContext, tag: str) -> list:
     return list(ctx.short.get("path") or []) + [tag]
+
+
+def _catalog(ctx: StepContext) -> ToolCatalog:
+    cat = ctx.extras.get("catalog")
+    return cat if isinstance(cat, ToolCatalog) else ToolCatalog()
+
+
+def _looks_like_strategy_goal(text: str) -> bool:
+    raw = str(text or "").strip()
+    if not raw:
+        return False
+    return bool(
+        re.search(
+            r"(策略|回测|均线|动量|金叉|假说|验证|写一个|帮我写|扫描机会)",
+            raw,
+        )
+    )
+
+
+def _run_worker_lane(
+    step: ChainStep,
+    ctx: StepContext,
+    *,
+    lane: str,
+    kind: str,
+    path_leaf: str,
+) -> StepResult:
+    """确认后进入 LLM 工具环（``worker_loop``）。"""
+    from core.modules.agent.core.infra.context.turn_messages import memory_messages
+    from core.modules.agent.core.intents.work import worker_loop
+    from core.modules.agent.core.intents.work.keys import (
+        guess_strategy_key,
+        guess_tag_key,
+    )
+    from core.modules.agent.core.intents.work_lanes import resolve_allowlist
+    from core.modules.agent.core.policy.conf import (
+        PIPELINE_MAX_STEPS,
+        PRODUCT_PROVIDER_ID,
+    )
+
+    short = dict(ctx.short or {})
+    catalog = _catalog(ctx)
+    allow = resolve_allowlist(lane, kind)
+    mem, _meta = memory_messages(ctx.session_id, lane="wide")
+    text = str(ctx.user_text or "").strip()
+    hints: List[str] = []
+    sk = str(ctx.extras.get("strategy_key") or "").strip()
+    if not sk and lane == "strategy":
+        sk = guess_strategy_key(text)
+    if sk:
+        hints.append(f"策略 key：{sk}")
+    tk = str(ctx.extras.get("tag_key") or "").strip()
+    if not tk and lane == "tag":
+        tk = guess_tag_key(text)
+    if tk:
+        hints.append(f"标签 key：{tk}")
+    job = str(ctx.extras.get("job") or "").strip()
+    if job:
+        hints.append(f"作业：{job}")
+    if hints:
+        text = (text + "\n（" + "；".join(hints) + "）").strip()
+    out = worker_loop.run(
+        catalog,
+        text or path_leaf,
+        memory=list(mem),
+        max_steps=int(PIPELINE_MAX_STEPS),
+        session_id=ctx.session_id,
+        provider_id=str(ctx.provider_id or PRODUCT_PROVIDER_ID),
+        billing=ctx.billing if isinstance(ctx.billing, dict) else None,
+        allowed_tool_names=allow,
+        work_lane=lane,
+        work_kind=kind,
+    )
+    reply = str(out.get("reply") or "").strip() or str(
+        getattr(step, "stub_line", "") or path_leaf
+    )
+    tools = list(out.get("tools_seen") or [])
+    return StepResult(
+        status="done",
+        output=reply,
+        summary=f"{step.id} · worker {lane}.{kind}",
+        tools_seen=tools,
+        short_patch={
+            "intent": "work",
+            "status": "done",
+            "path": _path(ctx, path_leaf),
+            "work_entry": step.id,
+            "work_lane": lane,
+            "work_kind": kind,
+            "visited": short.get("visited"),
+        },
+    )
 
 
 class _WorkEntry(ChainStep):
@@ -46,13 +137,33 @@ class _WorkEntry(ChainStep):
 
 
 class WorkScanChain(_WorkEntry):
-    """依赖齐全? → 否借 data_renew；是则交付骨架。"""
+    """依赖齐全? → 否借 data_renew；是则 scan_exec。"""
 
     id: ClassVar[str] = "work/scan"
-    stub_line: ClassVar[str] = "（work/scan）扫描入口；就绪检查与 start_strategy_job job=scan 待接线。"
+    stub_line: ClassVar[str] = "（work/scan）扫描入口。"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "check_scan_readiness",
+                "check_data_freshness",
+                "list_data_sources",
+            ]
+        }
 
     def run(self, ctx: StepContext) -> StepResult:
         ready = ctx.extras.get("deps_ready")
+        short = dict(ctx.short or {})
+        if ready is None and not ctx.extras.get("force_data_borrow"):
+            catalog = _catalog(ctx)
+            out = invoke_allowed(
+                self, catalog, "check_scan_readiness", {}, short=short
+            )
+            res = out.get("result") or {}
+            if out.get("ok"):
+                ready = bool(res.get("can_scan_data", False))
+            else:
+                ready = False
         if ready is False or (
             ready is None and ctx.extras.get("force_data_borrow")
         ):
@@ -66,6 +177,7 @@ class WorkScanChain(_WorkEntry):
                     "work_entry": self.id,
                     "return_to": "work/scan_exec",
                     "borrow": "data_renew",
+                    "visited": short.get("visited"),
                 },
             )
         return StepResult(
@@ -76,21 +188,125 @@ class WorkScanChain(_WorkEntry):
                 "intent": "work",
                 "path": _path(ctx, "scan"),
                 "work_entry": self.id,
+                "visited": short.get("visited"),
             },
         )
 
 
 class WorkScanExecChain(_WorkEntry):
     id: ClassVar[str] = "work/scan_exec"
-    stub_line: ClassVar[str] = "（work/scan）执行/present 交付骨架（深读归 explain/report）。"
+    stub_line: ClassVar[str] = "（work/scan）执行扫描。"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "check_scan_readiness",
+                "start_strategy_job",
+                "read_progress",
+                "list_strategy_summaries",
+            ]
+        }
+
+    def run(self, ctx: StepContext) -> StepResult:
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        key = str(ctx.extras.get("strategy_key") or ctx.short.get("strategy_key") or "").strip()
+        args: Dict[str, object] = {"job": "scan"}
+        if key:
+            args["key"] = key
+        out = invoke_allowed(
+            self, catalog, "start_strategy_job", args, short=short
+        )
+        res = out.get("result") or {}
+        if out.get("ok"):
+            msg = str(
+                res.get("message")
+                or res.get("job_id")
+                or "已启动机会扫描；深读报告请再问 explain。"
+            )
+        else:
+            msg = (
+                f"扫描未能启动：{out.get('error') or res.get('error') or '请确认策略 key'}。"
+            )
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/scan_exec",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "scan_exec"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkStrategyAuthorChain(_WorkEntry):
     id: ClassVar[str] = "work/strategy_author"
-    stub_line: ClassVar[str] = "（work/strategy·制定）计划→确认→执行 待接线。"
+    stub_line: ClassVar[str] = "（work/strategy·制定）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        from core.modules.agent.core.intents.work_lanes import resolve_allowlist
+
+        return {"include": sorted(resolve_allowlist("strategy", "investigate"))}
 
     def run(self, ctx: StepContext) -> StepResult:
-        if ctx.extras.get("await_confirm"):
+        from core.modules.agent.core.infra.memory.session_store import (
+            PENDING_PLAN_CONFIRM,
+        )
+        from core.modules.agent.core.intents.work.confirm import (
+            begin_plan_confirm,
+            finish_plan_confirm,
+            strategy_plan_text,
+        )
+        from core.modules.agent.core.nav.patterns import (
+            correction_symbol_hint,
+            is_bare_symbol_probe,
+            is_name_correction,
+        )
+
+        text = str(ctx.user_text or "").strip()
+        # 纠错票名误进 work：交回 search，禁止用「抱歉，深科技」当测试计划
+        if is_name_correction(text) or is_bare_symbol_probe(text):
+            hint = correction_symbol_hint(text) or text
+            return StepResult(
+                status="handoff",
+                handoff_intent="search",
+                summary="work/strategy_author → handoff search (name correction)",
+                short_patch={
+                    "intent": "work",
+                    "path": _path(ctx, "strategy_author"),
+                    "work_entry": self.id,
+                    "symbol_hint": hint,
+                    "handoff_reason": "name_correction",
+                },
+                output="",
+            )
+
+        confirmed = bool(ctx.extras.get("confirmed"))
+        skip = bool(ctx.extras.get("skip_confirm"))
+        # 显式 await、或尚未确认且未跳过 → 出计划卡
+        need_plan = (not confirmed and not skip) or bool(
+            ctx.extras.get("await_confirm")
+        )
+        if need_plan and not confirmed:
+            from core.modules.agent.core.intents.work.keys import guess_strategy_key
+
+            key = str(ctx.extras.get("strategy_key") or "").strip()
+            if not key:
+                key = guess_strategy_key(text)
+            job = str(ctx.extras.get("job") or "price_factor").strip()
+            goal = text if _looks_like_strategy_goal(text) else "制定并回测策略"
+            begin_plan_confirm(
+                ctx.session_id,
+                goal=goal,
+                work_entry=self.id,
+                pending=PENDING_PLAN_CONFIRM,
+                kind="strategy.author",
+                strategy_key=key,
+                job=job,
+            )
             return StepResult(
                 status="suspend",
                 summary="work/strategy_author → blocked_confirm",
@@ -101,22 +317,111 @@ class WorkStrategyAuthorChain(_WorkEntry):
                     "blocked_confirm": True,
                     "status": "suspend",
                 },
-                output="请确认策略计划后再执行。",
+                output=strategy_plan_text(goal, strategy_key=key),
             )
-        return super().run(ctx)
+
+        finish_plan_confirm(ctx.session_id)
+        return _run_worker_lane(
+            self,
+            ctx,
+            lane="strategy",
+            kind="investigate",
+            path_leaf="strategy_author",
+        )
 
 
 class WorkStrategyImproveChain(_WorkEntry):
     id: ClassVar[str] = "work/strategy_improve"
-    stub_line: ClassVar[str] = "（work/strategy·改进）归因/滚动/新计划 待接线。"
+    stub_line: ClassVar[str] = "（work/strategy·改进）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "strategy_ops",
+                "start_strategy_job",
+                "read_report",
+                "list_strategy_summaries",
+            ]
+        }
+
+    def run(self, ctx: StepContext) -> StepResult:
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        key = str(ctx.extras.get("strategy_key") or "").strip()
+        text = str(ctx.user_text or "")
+        job = "attribute_portfolio"
+        if re.search(r"滚动", text):
+            job = "rolling"
+        elif re.search(r"归因|改进", text):
+            job = "attribute_portfolio"
+        args: Dict[str, object] = {"job": job}
+        if key:
+            args["key"] = key
+        out = invoke_allowed(
+            self, catalog, "start_strategy_job", args, short=short
+        )
+        res = out.get("result") or {}
+        msg = str(
+            res.get("message")
+            or res.get("job_id")
+            or (
+                f"已请求 {job}。"
+                if out.get("ok")
+                else f"改进作业未启动：{out.get('error') or res.get('error') or '请提供策略 key'}"
+            )
+        )
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/strategy_improve",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "strategy_improve"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkTagCreateChain(_WorkEntry):
     id: ClassVar[str] = "work/tag_create"
-    stub_line: ClassVar[str] = "（work/tag·新）计划→确认→执行 待接线。"
+    stub_line: ClassVar[str] = "（work/tag·新）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        from core.modules.agent.core.intents.work_lanes import resolve_allowlist
+
+        return {"include": sorted(resolve_allowlist("tag", "author"))}
 
     def run(self, ctx: StepContext) -> StepResult:
-        if ctx.extras.get("await_confirm"):
+        from core.modules.agent.core.infra.memory.session_store import (
+            PENDING_TAG_PLAN_CONFIRM,
+        )
+        from core.modules.agent.core.intents.work.confirm import (
+            begin_plan_confirm,
+            finish_plan_confirm,
+            tag_plan_text,
+        )
+
+        confirmed = bool(ctx.extras.get("confirmed"))
+        skip = bool(ctx.extras.get("skip_confirm"))
+        need_plan = (not confirmed and not skip) or bool(
+            ctx.extras.get("await_confirm")
+        )
+        if need_plan and not confirmed:
+            from core.modules.agent.core.intents.work.keys import guess_tag_key
+
+            key = str(ctx.extras.get("tag_key") or "").strip()
+            if not key:
+                key = guess_tag_key(str(ctx.user_text or ""))
+            begin_plan_confirm(
+                ctx.session_id,
+                goal=str(ctx.user_text or ""),
+                work_entry=self.id,
+                pending=PENDING_TAG_PLAN_CONFIRM,
+                kind="tag.author",
+                tag_key=key,
+            )
             return StepResult(
                 status="suspend",
                 summary="work/tag_create → blocked_confirm",
@@ -127,14 +432,25 @@ class WorkTagCreateChain(_WorkEntry):
                     "blocked_confirm": True,
                     "status": "suspend",
                 },
-                output="请确认标签计划后再执行。",
+                output=tag_plan_text(str(ctx.user_text or ""), tag_key=key),
             )
-        return super().run(ctx)
+
+        finish_plan_confirm(ctx.session_id)
+        return _run_worker_lane(
+            self,
+            ctx,
+            lane="tag",
+            kind="author",
+            path_leaf="tag_create",
+        )
 
 
 class WorkTagUpdateChain(_WorkEntry):
     id: ClassVar[str] = "work/tag_update"
-    stub_line: ClassVar[str] = "（work/tag·更新）需要更新?→执行 待接线。"
+    stub_line: ClassVar[str] = "（work/tag·更新）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {"include": ["tag_ops", "list_tag_summaries"]}
 
     def run(self, ctx: StepContext) -> StepResult:
         if ctx.extras.get("need_update") is False:
@@ -150,12 +466,50 @@ class WorkTagUpdateChain(_WorkEntry):
                     "already_fresh": True,
                 },
             )
-        return super().run(ctx)
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        key = str(ctx.extras.get("tag_key") or "").strip()
+        args: Dict[str, object] = {"action": "start"}
+        if key:
+            args["key"] = key
+        out = invoke_allowed(self, catalog, "tag_ops", args, short=short)
+        res = out.get("result") or {}
+        msg = str(
+            res.get("message")
+            or res.get("job_id")
+            or (
+                "标签更新已启动。"
+                if out.get("ok")
+                else f"标签更新未启动：{out.get('error') or res.get('error')}"
+            )
+        )
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/tag_update",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "tag_update"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkDataRenewChain(_WorkEntry):
     id: ClassVar[str] = "work/data_renew"
     stub_line: ClassVar[str] = "（work/data·更新）续期执行骨架。"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "check_data_freshness",
+                "list_data_sources",
+                "start_data_renew",
+                "read_renew_progress",
+            ]
+        }
 
     def run(self, ctx: StepContext) -> StepResult:
         return_to = str(ctx.short.get("return_to") or "").strip()
@@ -196,12 +550,73 @@ class WorkDataRenewChain(_WorkEntry):
                     "no_perms": True,
                 },
             )
-        return super().run(ctx)
+
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        fresh = invoke_allowed(
+            self, catalog, "check_data_freshness", {}, short=short
+        )
+        fresh_res = fresh.get("result") or {}
+        needs = bool(fresh_res.get("stale") or fresh_res.get("need_renew"))
+        if ctx.extras.get("need_update") is True:
+            needs = True
+        if not needs and fresh.get("ok"):
+            return StepResult(
+                status="done",
+                output="数据新鲜度检查通过，暂不需要续期。",
+                summary="work/data_renew → fresh",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "data_renew"),
+                    "already_fresh": True,
+                    "visited": short.get("visited"),
+                },
+            )
+
+        started = invoke_allowed(
+            self, catalog, "start_data_renew", {}, short=short
+        )
+        res = started.get("result") or {}
+        if started.get("ok"):
+            msg = str(
+                res.get("message")
+                or res.get("job_id")
+                or "已启动数据续期。"
+            )
+        else:
+            msg = (
+                f"尝试续期未成功：{started.get('error') or res.get('error') or '未知错误'}。"
+                "您也可以检查数据源配置后再试。"
+            )
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/data_renew → start",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "data_renew"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+                "renew_result": res if isinstance(res, dict) else {},
+            },
+        )
 
 
 class WorkDataLookupChain(_WorkEntry):
     id: ClassVar[str] = "work/data_lookup"
     stub_line: ClassVar[str] = "（work/data·查找）本地汇报骨架。"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "list_data_tables",
+                "list_data_sources",
+                "check_data_freshness",
+                "list_dir",
+            ]
+        }
 
     def run(self, ctx: StepContext) -> StepResult:
         if ctx.extras.get("local_hit") is False:
@@ -216,12 +631,79 @@ class WorkDataLookupChain(_WorkEntry):
                     "work_entry": self.id,
                 },
             )
-        return super().run(ctx)
+
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        tables = invoke_allowed(
+            self, catalog, "list_data_tables", {}, short=short
+        )
+        sources = invoke_allowed(
+            self, catalog, "list_data_sources", {}, short=short
+        )
+        t_res = tables.get("result") or {}
+        s_res = sources.get("result") or {}
+        table_items = (
+            t_res.get("tables") or t_res.get("items") or t_res.get("keys") or []
+        )
+        source_items = s_res.get("sources") or s_res.get("items") or []
+        hit = bool(table_items or source_items)
+        if ctx.extras.get("local_hit") is True:
+            hit = True
+        if not hit and ctx.extras.get("local_hit") is None:
+            return StepResult(
+                status="handoff",
+                handoff_intent="search",
+                summary="work/data_lookup → handoff search (empty)",
+                short_patch={
+                    "intent": "work",
+                    "path": _path(ctx, "data_lookup"),
+                    "misroute_from": "work",
+                    "work_entry": self.id,
+                    "visited": short.get("visited"),
+                },
+            )
+
+        lines: List[str] = ["本机数据探查结果："]
+        if table_items:
+            lines.append(f"- 表：{len(table_items)} 项（展示前 5）")
+            for item in list(table_items)[:5]:
+                name = item.get("name") if isinstance(item, dict) else item
+                lines.append(f"  · {name}")
+        if source_items:
+            lines.append(f"- 数据源：{len(source_items)} 项（展示前 5）")
+            for item in list(source_items)[:5]:
+                name = item.get("name") if isinstance(item, dict) else item
+                lines.append(f"  · {name}")
+        if len(lines) == 1:
+            lines.append("- （有命中标记，但列表为空摘要。）")
+
+        return StepResult(
+            status="done",
+            output="\n".join(lines),
+            summary="work/data_lookup → report",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "data_lookup"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+                "local_hit": True,
+            },
+        )
 
 
 class WorkDataContractChain(_WorkEntry):
     id: ClassVar[str] = "work/data_contract"
-    stub_line: ClassVar[str] = "（work/data·契约）问询→执行→汇报 待接线。"
+    stub_line: ClassVar[str] = "（work/data·契约）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "list_data_sources",
+                "list_data_tables",
+                "check_data_freshness",
+            ]
+        }
 
     def run(self, ctx: StepContext) -> StepResult:
         if ctx.extras.get("need_slots"):
@@ -237,22 +719,166 @@ class WorkDataContractChain(_WorkEntry):
                 },
                 output="请补充契约键 / 存储等信息。",
             )
-        return super().run(ctx)
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        src = invoke_allowed(
+            self, catalog, "list_data_sources", {}, short=short
+        )
+        tbl = invoke_allowed(
+            self, catalog, "list_data_tables", {}, short=short
+        )
+        lines = ["数据契约现状："]
+        if src.get("ok"):
+            s_res = src.get("result") or {}
+            n = int(
+                s_res.get("count")
+                or len(s_res.get("sources") or s_res.get("items") or [])
+            )
+            lines.append(f"- 数据源：{n} 个")
+        else:
+            lines.append(f"- 数据源：不可用（{src.get('error')}）")
+        if tbl.get("ok"):
+            t_res = tbl.get("result") or {}
+            n = int(
+                t_res.get("count")
+                or len(
+                    t_res.get("keys")
+                    or t_res.get("tables")
+                    or t_res.get("items")
+                    or []
+                )
+            )
+            lines.append(f"- 表/契约：{n} 个")
+        else:
+            lines.append(f"- 表：不可用（{tbl.get('error')}）")
+        return StepResult(
+            status="done",
+            output="\n".join(lines),
+            summary="work/data_contract",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "data_contract"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkAnalyzeChain(_WorkEntry):
     id: ClassVar[str] = "work/analyze"
-    stub_line: ClassVar[str] = "（work/analyze）数据关联：问询→执行→汇报 待接线。"
+    stub_line: ClassVar[str] = "（work/analyze）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "series_ops",
+                "list_series_relations",
+                "list_data_tables",
+                "read_progress",
+            ]
+        }
+
+    def run(self, ctx: StepContext) -> StepResult:
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        series_key = str(ctx.extras.get("series_key") or "").strip()
+        if series_key:
+            out = invoke_allowed(
+                self,
+                catalog,
+                "series_ops",
+                {"action": "validate", "key": series_key},
+                short=short,
+            )
+            res = out.get("result") or {}
+            msg = str(
+                res.get("message")
+                or (
+                    f"序列 {series_key} 校验完成。"
+                    if out.get("ok")
+                    else f"序列校验失败：{out.get('error') or res.get('error')}"
+                )
+            )
+        else:
+            out = invoke_allowed(
+                self, catalog, "list_series_relations", {}, short=short
+            )
+            res = out.get("result") or {}
+            items = (
+                res.get("items")
+                or res.get("summaries")
+                or res.get("relations")
+                or []
+            )
+            if out.get("ok"):
+                msg = f"可分析序列关系 {len(items)} 个；请指定 series_key 做校验/关联。"
+            else:
+                msg = f"列出序列失败：{out.get('error') or res.get('error')}"
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/analyze",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "analyze"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkPostAdapterChain(_WorkEntry):
     id: ClassVar[str] = "work/post_adapter"
-    stub_line: ClassVar[str] = "（work/后处理·adapter）写代码|调试 待接线。"
+    stub_line: ClassVar[str] = "（work/后处理·adapter）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "list_post_process_adapters",
+                "post_process_ops",
+            ]
+        }
+
+    def run(self, ctx: StepContext) -> StepResult:
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        out = invoke_allowed(
+            self, catalog, "list_post_process_adapters", {}, short=short
+        )
+        res = out.get("result") or {}
+        items = res.get("items") or res.get("summaries") or res.get("adapters") or []
+        if out.get("ok"):
+            msg = f"后处理 adapter {len(items)} 个；调试/写代码请指定 adapter 后用 post_process_ops。"
+        else:
+            msg = f"列出 adapter 失败：{out.get('error') or res.get('error')}"
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/post_adapter",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "post_adapter"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkPostOrchestrateChain(_WorkEntry):
     id: ClassVar[str] = "work/post_orchestrate"
-    stub_line: ClassVar[str] = "（work/后处理·编排）计划→确认→执行。"
+    stub_line: ClassVar[str] = "（work/后处理·编排）"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "post_process_ops",
+                "list_post_process_adapters",
+                "read_progress",
+            ]
+        }
 
     def run(self, ctx: StepContext) -> StepResult:
         if ctx.extras.get("await_confirm", True) and not ctx.extras.get(
@@ -270,12 +896,155 @@ class WorkPostOrchestrateChain(_WorkEntry):
                 },
                 output="请确认后处理编排计划后再执行。",
             )
-        return super().run(ctx)
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        resource = str(ctx.extras.get("post_resource") or "control").strip()
+        action = str(ctx.extras.get("post_action") or "get_run").strip()
+        key = str(ctx.extras.get("adapter_key") or "").strip()
+        args: Dict[str, object] = {"resource": resource, "action": action}
+        if key:
+            if resource == "adapter":
+                args["name"] = key
+            elif resource == "processor":
+                args["key"] = key
+            elif resource == "control" and action == "run":
+                args["processor_key"] = key
+        out = invoke_allowed(
+            self, catalog, "post_process_ops", args, short=short
+        )
+        res = out.get("result") or {}
+        msg = str(
+            res.get("message")
+            or (
+                f"后处理 {action} 完成。"
+                if out.get("ok")
+                else f"后处理未执行：{out.get('error') or res.get('error')}"
+            )
+        )
+        return StepResult(
+            status="done",
+            output=msg,
+            summary="work/post_orchestrate",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "post_orchestrate"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 class WorkGeneralChain(_WorkEntry):
     id: ClassVar[str] = "work/general"
     stub_line: ClassVar[str] = "（work/通用）启停/导入导出 执行骨架。"
+
+    def tool_policy(self) -> Mapping[str, object]:
+        return {
+            "include": [
+                "strategy_ops",
+                "list_strategy_summaries",
+                "list_custom_modules",
+                "set_module_enabled",
+                "export_strategy_package",
+                "preview_disable_module",
+            ]
+        }
+
+    def run(self, ctx: StepContext) -> StepResult:
+        short = dict(ctx.short or {})
+        catalog = _catalog(ctx)
+        text = str(ctx.user_text or "")
+        lines: List[str] = []
+
+        if re.search(r"校验", text):
+            out = invoke_allowed(
+                self,
+                catalog,
+                "strategy_ops",
+                {"action": "validate"},
+                short=short,
+            )
+            res = out.get("result") or {}
+            if out.get("denied"):
+                lines.append("校验工具被闸拒绝。")
+            elif out.get("ok"):
+                lines.append(
+                    str(res.get("message") or res.get("summary") or "策略校验已完成。")
+                )
+            else:
+                lines.append(
+                    f"校验未通过：{out.get('error') or res.get('error') or '未知错误'}"
+                )
+        elif re.search(r"启用|停用|打开|关闭", text):
+            enable = bool(re.search(r"启用|打开", text))
+            out = invoke_allowed(
+                self,
+                catalog,
+                "set_module_enabled",
+                {"enabled": enable},
+                short=short,
+            )
+            res = out.get("result") or {}
+            if out.get("ok"):
+                lines.append(
+                    str(res.get("message") or ("已启用。" if enable else "已停用。"))
+                )
+            else:
+                # 缺模块名等常见；仍给可读反馈
+                lines.append(
+                    str(
+                        out.get("error")
+                        or res.get("error")
+                        or "启停需要明确模块/策略标识；请补充名称后再试。"
+                    )
+                )
+        elif re.search(r"导出", text):
+            out = invoke_allowed(
+                self, catalog, "export_strategy_package", {}, short=short
+            )
+            res = out.get("result") or {}
+            lines.append(
+                str(
+                    res.get("message")
+                    or res.get("path")
+                    or out.get("error")
+                    or "导出请求已提交（请确认策略名）。"
+                )
+            )
+        else:
+            out = invoke_allowed(
+                self, catalog, "list_strategy_summaries", {}, short=short
+            )
+            res = out.get("result") or {}
+            items = res.get("summaries") or res.get("items") or []
+            lines.append(f"本机策略摘要：{len(items)} 项。")
+            for item in list(items)[:5]:
+                name = (
+                    item.get("key") or item.get("name")
+                    if isinstance(item, dict)
+                    else item
+                )
+                lines.append(f"- {name}")
+
+        # 越界写工具应 deny（测用）
+        if ctx.extras.get("probe_deny_write"):
+            invoke_allowed(
+                self, catalog, "write_file", {"path": "x"}, short=short
+            )
+
+        return StepResult(
+            status="done",
+            output="\n".join(lines) or self.stub_line,
+            summary="work/general → tools",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "general"),
+                "work_entry": self.id,
+                "visited": short.get("visited"),
+            },
+        )
 
 
 def _entries() -> dict[str, ChainStep]:

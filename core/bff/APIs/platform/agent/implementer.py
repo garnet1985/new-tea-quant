@@ -1,4 +1,4 @@
-"""Agent implementer — 懒加载 ``modules.agent_legacy``。"""
+"""Agent implementer — 懒加载 ``modules.agent``。"""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ class AgentImplementer:
 
     def lazy_load(self) -> "AgentImplementer":
         if self._Agent is None:
-            from core.modules.agent_legacy import Agent
-            from core.modules.agent_legacy.contracts import AgentError
+            from core.modules.agent import Agent
+            from core.modules.agent.contracts import AgentError
 
             self._Agent = Agent
             self._AgentError = AgentError
@@ -139,13 +139,18 @@ class AgentImplementer:
             mode = "ask"
             spent = 0.0
             balance_out = None
-        return {
+        payload = {
             "reply": reply,
             "sessionId": sid,
             "mode": mode,
             "catfoodSpent": spent,
             "balance": balance_out,
         }
+        if isinstance(outcome, dict) and isinstance(outcome.get("debug"), dict):
+            payload["debug"] = outcome["debug"]
+        if isinstance(outcome, dict) and outcome.get("llm_trace") is not None:
+            payload["llmTrace"] = outcome.get("llm_trace")
+        return payload
 
     def clear_session(
         self,

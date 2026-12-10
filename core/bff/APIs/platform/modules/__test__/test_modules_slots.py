@@ -76,7 +76,7 @@ def test_catalog_settings_href_for_exposed_modules(client):
     assert res.status_code == 200
     modules = {m["name"]: m for m in res.get_json()["message"]["modules"]}
     assert modules["infra.ai"]["settings_href"] == "/settings/ai"
-    assert modules["modules.agent_legacy"]["settings_href"] == "/settings/agent"
+    assert modules["modules.agent"]["settings_href"] == "/settings/agent"
     assert "settings_href" not in modules["infra.module_manager"]
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from core.modules.agent.core.executor.worker.work_lanes import resolve_work_tool_gate
+from core.modules.agent.core.intents.work_lanes import resolve_work_tool_gate
 from core.modules.agent.core.infra.memory import session_store as store
 from core.modules.agent.core.infra.memory import task_memory as tm
 

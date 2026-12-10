@@ -16,13 +16,13 @@
 
 ---
 
-## 待拍板
+## 已拍板
 
-| 项 | 选项 | 现状 |
+| 项 | 决定 | 说明 |
 |----|------|------|
-| **Nav `confirm`** | ① 保留缺槽固定句 ② 并入 work/explain 追问 ③ 删除粗 action | 分类器暂勿标；误标会改写并打 `confirm_remapped`。≠ worker `plan_confirm` |
-| **记忆 Q1** | 自然语言「以后用英文」→ 写 Global：提示确认 vs 静默 | 未验证；可靠路径仍是设置 / `--remember` |
-| **记忆 Q2** | 非 work 话轮是否开 Task | 现：worker 开 Task；其余不绑旧工具 JSON |
+| **Nav `confirm`** | **去掉粗 action** | 澄清/认计划是 intent **子链私有**（work `pending` 等）。模型误标 `confirm` 在 parse/coerce 静默改写，不作 root。 |
+| **记忆 Q1** | **不做自然语言静默写 Global** | 「以后用英文」这类话**不会**自动写进跨会话偏好。可靠路径：设置页 / `Agent.remember`。若以后要 NL→Global，需单独产品确认，不是默认。 |
+| **记忆 Q2 / Task** | **仅多步作业开 Task** | 一步问一步答（explain/search/chat…）不建 Task。计划→确认→执行、扫描借数据等多步 work 才 `ensure_worker_task` / pending。 |
 
 ---
 
@@ -66,7 +66,7 @@
 | `data_ops` | renew / 预览等运行操作 |
 | `config_ops` | 全局配置（data.json / markets）；不进模块包 |
 
-实现：`core/modules/agent_legacy/.../work_lanes.py`。
+实现：`core/modules/agent/core/intents/work_lanes.py`（legacy 归档仍有一份对照）。
 
 ---
 

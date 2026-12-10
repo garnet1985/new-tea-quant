@@ -8,11 +8,12 @@
 
 ---
 
-## 目录（按层 · 迁入中）
+## 目录（按层）
 
 一级面：`infra`（支撑）· `policy`（硬策略/旋钮）· `nav` · `tools` · `intents`。  
-`nav/` 与 `intents/` **同层**：前者只选路，后者只挂 chains / state / classify。  
-模块根 `conf/defaults.yaml` 是用户可配默认；**不要**与 `code/policy/` 混淆。
+`nav/` 与 `intents/` **同层**：前者只选路，后者只挂 chains / state / classify / prompts。  
+模块根 `conf/defaults.yaml` 是用户可配默认；**不要**与 `core/policy/` 混淆。  
+产品 wiki → `modules.ntq_knowledge`（独立模块）；执行文案跟功能包走，无单独 `content/`。
 
 ```text
 core/modules/agent/
@@ -21,27 +22,22 @@ core/modules/agent/
 ├── docs/
 ├── evaluate/
 └── core/
-    ├── code/
-    │   ├── runtime.py
-    │   ├── infra/               # 通用支撑
-    │   │   ├── loop/            # Step ABC + runner
-    │   │   ├── memory/ · context/
-    │   │   ├── present/         # 出站呈现（原 reply/）
-    │   │   ├── provider/ · lab/ · userspace/
-    │   ├── policy/              # 运行旋钮 + 写路径硬闸（原 code/conf/）
-    │   ├── nav/                 # 全部 NavStep（root + 各 intent 子 nav）
-    │   │   ├── router.py · classifier.py · root_step.py · …
-    │   │   ├── redline.py · search.py · … 
-    │   ├── intents/             # 执行包（无 nav.py）
-    │   │   └── <intent>/{chains,state,classify?,run?}
-    │   ├── tools/
-    │   ├── executor/ · pipeline.py · turn_jobs.py   # DEPRECATED：迁入 intents/infra 后删
-    └── content/
-        ├── global/
-        ├── execution/           # intent·chain 文案与 pack
-        └── templates/           # present 模版
-
-产品 wiki → modules.ntq_knowledge（独立模块）
+    ├── runtime.py
+    ├── infra/               # 通用支撑
+    │   ├── loop/            # Step ABC + runner
+    │   ├── memory/ · context/（含 prompts/）
+    │   ├── present/         # 出站呈现 + prompts/
+    │   ├── provider/ · lab/ · userspace/
+    ├── policy/              # 运行旋钮 + 写路径硬闸
+    ├── nav/                 # 全部 NavStep + prompts/
+    │   ├── router.py · classifier.py · root_step.py · …
+    │   ├── redline.py · search.py · …
+    ├── intents/             # 执行包（无 nav.py）
+    │   └── <intent>/{chains,state,classify?,run?,prompts/}
+    ├── tools/
+    ├── brand/               # 品牌 / 红线硬准则
+    ├── templates/           # present 模版
+    └── executor/ · pipeline.py · turn_jobs.py   # DEPRECATED：迁入 intents/infra 后删
 ```
 
 ```mermaid
@@ -57,12 +53,12 @@ flowchart TB
   Chain --> Short[infra.memory.short]
   Short --> Loop
   Loop -->|output| Present[infra.present]
-  Content[content/execution] -.-> Chain
-  Policy[code/policy] -.-> Tools
+  Prompts[intents/*/prompts] -.-> Chain
+  Policy[policy] -.-> Tools
   Policy -.-> Chain
 ```
 
-**扩展：** 新粗分流 → `nav/`（root 白名单）；新二级选路 → `nav/<intent>.py`；新执行 → `intents/<intent>/chains/` + `content/execution/<intent>/`。
+**扩展：** 新粗分流 → `nav/`（root 白名单）；新二级选路 → `nav/<intent>.py`；新执行 → `intents/<intent>/chains/` + `intents/<intent>/prompts/`。
 
 ---
 

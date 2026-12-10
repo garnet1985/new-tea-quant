@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from core.modules.agent.contracts import AgentError, ToolSpec
-from core.modules.agent.core.code.runtime import AgentRuntime
+from core.modules.agent.core.runtime import AgentRuntime
 
 
 class Agent:

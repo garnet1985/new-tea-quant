@@ -153,6 +153,11 @@
 - 自动升级主线（P0–P2）已落地；剩余推迟项见 [`../auto_upgrade/TODO.md`](../auto_upgrade/TODO.md)。
 - 择机：Slow renew 子进程化、orchestrator 文档再瘦、cleanup review 按文件夹扫一遍。
 
+### ntq_knowledge / 模块 USER_GUIDE 并入后精修
+
+- 已将原 `know_how` 整段并入 `strategy` / `tag` / `post_process` / `indicator` 的 `USER_GUIDE.md`，wiki 改薄入口；**择机**删重复小节、统一口吻、拆过长 strategy USER_GUIDE 为模块内多文（仍禁止 wiki 双写）。
+- agent `core/executor/` · `pipeline.py` · `turn_jobs.py` 仍标 DEPRECATED → 接线完成后删除；legacy dispatch 仅供 billing 测试。
+
 ---
 
 ## 相关

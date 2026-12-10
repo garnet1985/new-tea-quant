@@ -1,24 +1,21 @@
-# 扫描后续处理（PostProcess）
+---
+title: 扫描后续处理（PostProcess）
+aliases:
+  - adapter
+  - post process
+  - 后处理
+  - 扫描后续
+  - 扫描
+  - scan
+  - 机会数为 0
+  - 实时行情
+summary: 后处理与扫描 SSOT 在模块 post_process。
+---
 
-扫描结束后，框架把机会规范成协议，再跑启用 custom 模块里所有 **`is_enabled: true`** 的 **PostProcessor**（各含一组 **Adapter**）。与策略 settings 无关。
+# 扫描后续处理（PostProcess）（助手入口）
 
-## 目录
+**正文 SSOT 在模块，不在本 wiki 复制。**
 
-```text
-userspace/modules/<custom_id>/post_process/
-├── adapters/<name>/adapter.py
-└── post_processors/<key>/post_processor.json   # is_enabled: true|false
-```
+- 写 adapter / 扫描流程：模块 `post_process` 的 `USER_GUIDE.md`
 
-官方演示：`userspace/modules/ntq_demo/post_process/`。
-
-## 启用
-
-```json
-{
-  "key": "presenter",
-  "is_enabled": true
-}
-```
-
-详见 `core/modules/post_process/docs/`。
+细节用工具 `read_file`（root=module_doc）读模块 `post_process` 的 `USER_GUIDE.md`（及 API/DECISIONS）；勿双写。

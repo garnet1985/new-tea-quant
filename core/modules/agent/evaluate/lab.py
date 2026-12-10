@@ -14,11 +14,11 @@ import argparse
 import sys
 
 from core.modules.agent.constants import DEBUG_ENV, LAB_ENV
-from core.modules.agent.core.code.infra.lab.chain_log import (
+from core.modules.agent.core.infra.lab.chain_log import (
     chains_path,
     debug_enabled,
 )
-from core.modules.agent.core.code.infra.lab.run_log import (
+from core.modules.agent.core.infra.lab.run_log import (
     compare_runs,
     format_compare,
     format_tail,

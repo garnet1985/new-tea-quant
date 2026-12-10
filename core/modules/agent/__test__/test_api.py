@@ -4,8 +4,8 @@ import pytest
 
 from core.modules.agent import Agent
 from core.modules.agent.contracts import AgentError
-from core.modules.agent.core.code.nav.router import regex_route
-from core.modules.agent.core.code.tools.policy import resolve_tools
+from core.modules.agent.core.nav.router import regex_route
+from core.modules.agent.core.tools.policy import resolve_tools
 
 
 def test_list_tools_nonempty():

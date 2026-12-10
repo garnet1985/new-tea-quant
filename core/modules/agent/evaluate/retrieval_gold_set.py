@@ -1,6 +1,6 @@
 """检索召回金标：query → 应命中的 wiki 路径 / framework_index 条目。
 
-合成自 ntq_wiki 现有文档（36 篇）与 framework_index.md。
+合成自 ntq_knowledge wiki 薄入口 + 跨模块叙事与 framework_index.md。
 每条标注 ``variant``：
 - ``exact``     精确措辞（当前关键词检索应命中）
 - ``paraphrase`` 换说法 / 口语（测语义漏召回——低成本改进与语义检索的主攻点）
@@ -26,58 +26,58 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 夏普 / 风险收益（framework_index 有专条）——
     {
         "query": "夏普怎么算",
-        "expected_wiki": "know_how/how_sharpe_is_calculated.md",
+        "expected_wiki": "wiki/strategy/strategy_portfolio.md",
         "expected_index": "资金层夏普怎么算",
         "variant": "exact",
     },
     {
         "query": "收益和风险的比值是怎么计算的",
-        "expected_wiki": "know_how/how_sharpe_is_calculated.md",
+        "expected_wiki": "wiki/strategy/strategy_portfolio.md",
         "expected_index": "资金层夏普怎么算",
         "variant": "paraphrase",
         "note": "换说法：不说「夏普」",
     },
     {
         "query": "Sortino 在哪实现",
-        "expected_wiki": "know_how/how_sharpe_is_calculated.md",
+        "expected_wiki": "wiki/strategy/strategy_portfolio.md",
         "expected_index": "资金层夏普怎么算",
         "variant": "exact",
     },
     # —— 读报告 ——
     {
         "query": "怎么读回测报告",
-        "expected_wiki": "know_how/read_backtest_report.md",
+        "expected_wiki": "wiki/strategy/read_backtest_report.md",
         "expected_index": "怎么读回测报告",
         "variant": "exact",
     },
     {
         "query": "回测出来的这些数字怎么看",
-        "expected_wiki": "know_how/read_backtest_report.md",
+        "expected_wiki": "wiki/strategy/read_backtest_report.md",
         "expected_index": "怎么读回测报告",
         "variant": "paraphrase",
     },
     {
         "query": "资金报告里的夏普怎么读",
-        "expected_wiki": "know_how/read_backtest_report.md",
+        "expected_wiki": "wiki/strategy/read_backtest_report.md",
         "expected_index": "怎么读回测报告",
         "variant": "paraphrase",
     },
     # —— 策略 settings / 止盈止损 ——
     {
         "query": "策略 settings 怎么配",
-        "expected_wiki": "know_how/config_strategy_settings.md",
+        "expected_wiki": "wiki/strategy/config_strategy_settings.md",
         "expected_index": "策略 settings 怎么配",
         "variant": "exact",
     },
     {
         "query": "止损 stages 怎么写",
-        "expected_wiki": "know_how/config_strategy_settings.md",
+        "expected_wiki": "wiki/strategy/config_strategy_settings.md",
         "expected_index": "策略 settings 怎么配",
         "variant": "exact",
     },
     {
         "query": "怎么设置止盈止损",
-        "expected_wiki": "know_how/config_strategy_settings.md",
+        "expected_wiki": "wiki/strategy/config_strategy_settings.md",
         "expected_index": "策略 settings 怎么配",
         "variant": "paraphrase",
         "note": "换说法：止盈止损 vs goal/stages",
@@ -91,13 +91,13 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 手续费 / fees ——
     {
         "query": "手续费在哪配置",
-        "expected_wiki": "know_how/config_strategy_settings.md",
+        "expected_wiki": "wiki/strategy/config_strategy_settings.md",
         "expected_index": "策略 settings 某字段 / 手续费在哪",
         "variant": "paraphrase",
     },
     {
         "query": "fees 费率 settings",
-        "expected_wiki": "know_how/config_strategy_settings.md",
+        "expected_wiki": "wiki/strategy/config_strategy_settings.md",
         "expected_index": "策略 settings 某字段 / 手续费在哪",
         "variant": "exact",
     },
@@ -110,26 +110,26 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 写策略 ——
     {
         "query": "如何编写策略",
-        "expected_wiki": "know_how/write_strategy.md",
+        "expected_wiki": "wiki/strategy/write_strategy.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "写一个策略要哪些文件",
-        "expected_wiki": "know_how/write_strategy.md",
+        "expected_wiki": "wiki/strategy/write_strategy.md",
         "expected_index": None,
         "variant": "paraphrase",
     },
     # —— 策略钩子 ——
     {
         "query": "策略钩子怎么写",
-        "expected_wiki": "know_how/use_strategy_hooks.md",
+        "expected_wiki": "wiki/strategy/strategy_hooks.md",
         "expected_index": "策略钩子怎么写",
         "variant": "exact",
     },
     {
         "query": "怎么定义买卖信号",
-        "expected_wiki": "know_how/use_strategy_hooks.md",
+        "expected_wiki": "wiki/strategy/strategy_hooks.md",
         "expected_index": "策略钩子怎么写",
         "variant": "paraphrase",
         "note": "换说法：买卖信号 vs is_opportunity",
@@ -137,7 +137,7 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 运行回测 ——
     {
         "query": "如何运行回测",
-        "expected_wiki": "know_how/run_backtest.md",
+        "expected_wiki": "wiki/strategy/run_backtest.md",
         "expected_index": None,
         "variant": "exact",
     },
@@ -169,13 +169,13 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 机会盘点 / 扫描 ——
     {
         "query": "如何扫描实时行情",
-        "expected_wiki": "know_how/scan_market.md",
+        "expected_wiki": "wiki/adapter.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "机会数为 0 怎么排查",
-        "expected_wiki": "know_how/scan_market.md",
+        "expected_wiki": "wiki/adapter.md",
         "expected_index": None,
         "variant": "paraphrase",
     },
@@ -188,7 +188,7 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 决策者模式 ——
     {
         "query": "如何使用决策者模式",
-        "expected_wiki": "know_how/use_decision_maker_mode.md",
+        "expected_wiki": "wiki/strategy/decision_maker.md",
         "expected_index": None,
         "variant": "exact",
     },
@@ -201,20 +201,20 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 技术指标 ——
     {
         "query": "如何用技术指标",
-        "expected_wiki": "know_how/use_indicators.md",
+        "expected_wiki": "wiki/indicators.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "指标字段名怎么取",
-        "expected_wiki": "know_how/use_indicators.md",
+        "expected_wiki": "wiki/indicators.md",
         "expected_index": None,
         "variant": "paraphrase",
     },
     # —— 标签 ——
     {
         "query": "如何创建标签",
-        "expected_wiki": "know_how/create_tag.md",
+        "expected_wiki": "wiki/create_tag.md",
         "expected_index": None,
         "variant": "exact",
     },
@@ -227,32 +227,32 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     # —— 后续处理 Adapter ——
     {
         "query": "怎么写扫描后续处理 Adapter",
-        "expected_wiki": "know_how/write_adapter.md",
+        "expected_wiki": "wiki/adapter.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "PostProcess 适配器怎么开发",
-        "expected_wiki": "know_how/write_adapter.md",
+        "expected_wiki": "wiki/adapter.md",
         "expected_index": None,
         "variant": "paraphrase",
     },
     # —— 数据库 ——
     {
         "query": "如何切换数据库",
-        "expected_wiki": "know_how/switch_database.md",
+        "expected_wiki": "wiki/ops/switch_database.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "DuckDB 文件占用怎么清理",
-        "expected_wiki": "know_how/fix_duckdb_lock.md",
+        "expected_wiki": "wiki/ops/fix_duckdb_lock.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "数据库锁了怎么办",
-        "expected_wiki": "know_how/fix_duckdb_lock.md",
+        "expected_wiki": "wiki/ops/fix_duckdb_lock.md",
         "expected_index": None,
         "variant": "paraphrase",
     },
@@ -284,26 +284,26 @@ RETRIEVAL_CASES: List[RetrievalCase] = [
     },
     {
         "query": "如何管理版本",
-        "expected_wiki": "know_how/manage_versions.md",
+        "expected_wiki": "wiki/ops/manage_versions.md",
         "expected_index": None,
         "variant": "exact",
     },
     # —— 安装 / AI key ——
     {
         "query": "如何安装 NTQ",
-        "expected_wiki": "know_how/install_ntq.md",
+        "expected_wiki": "wiki/ops/install_ntq.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "怎么配置 AI Key",
-        "expected_wiki": "know_how/configure_ai_key.md",
+        "expected_wiki": "wiki/ops/configure_ai_key.md",
         "expected_index": None,
         "variant": "exact",
     },
     {
         "query": "助理密钥在哪填",
-        "expected_wiki": "know_how/configure_ai_key.md",
+        "expected_wiki": "wiki/ops/configure_ai_key.md",
         "expected_index": None,
         "variant": "paraphrase",
     },

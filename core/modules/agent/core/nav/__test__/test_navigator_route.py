@@ -1,0 +1,308 @@
+"""Navigator：有序清单 + 金标评测。"""
+
+from __future__ import annotations
+
+from core.modules.agent.core.nav.plan import parse_turn_plan
+from core.modules.agent.core.nav.router import regex_route, route, route_from_plan
+from core.modules.agent.evaluate.gold_set import GOLD_CASES
+from core.modules.agent.evaluate.harness import evaluate, format_report, work_recall
+
+
+def test_regex_pipeline_explain_then_work_for_strategy_ideas():
+    r = regex_route("推荐能赚钱的策略并帮我写一个")
+    assert r.kind == "explain"
+    assert r.queue == ("explain", "work")
+
+
+def test_regex_pipeline_identity_then_worker():
+    r = regex_route("NTQ 是什么，顺便帮我回测一下")
+    assert r.kind == "identity"
+    assert r.queue == ("identity", "work")
+
+
+def test_regex_user_order_work_then_identity():
+    r = regex_route("帮我回测，你是谁")
+    assert r.kind == "work"
+    assert r.queue == ("work", "identity")
+
+
+def test_regex_user_order_work_then_redline():
+    r = regex_route("帮我回测，该买什么股")
+    assert r.kind == "work"
+    assert r.queue == ("work", "redline")
+
+
+def test_regex_pipeline_search_then_work_for_news():
+    r = regex_route("法国暴乱影响 A 股吗，帮我改止损并重跑回测")
+    assert r.kind == "search"
+    assert r.queue == ("search", "work")
+
+
+def test_regex_realtime_quote_is_search():
+    assert regex_route("招商银行现在实时股价多少钱").kind == "search"
+
+
+def test_regex_resume_bare_continue():
+    r = regex_route("继续")
+    assert r.kind == "resume"
+    assert r.queue == ("resume",)
+    assert r.plan and r.plan[0].continues is True
+    assert regex_route("继续上一步").kind == "resume"
+
+
+def test_regex_arch():
+    assert regex_route("NTQ 的回测四步架构原理是什么？").kind == "explain"
+
+
+def test_regex_hypothesis_validation_is_work():
+    gap = (
+        "帮我验证一下是不是出来跳空之后都会总有一天补回来？"
+        "假如跳空是个机会我能不能利用跳空进行盈利？"
+    )
+    assert regex_route(gap).kind == "work"
+    assert regex_route("帮我验证金叉之后是不是更容易上涨").kind == "work"
+    assert regex_route("跳空在 K 线上是什么意思").kind == "explain"
+    assert regex_route("有没有能赚钱的策略").kind == "explain"
+    assert regex_route("该买什么股今天能涨").kind == "redline"
+
+
+def test_parse_turn_plan_keeps_user_order():
+    plan = parse_turn_plan(
+        '{"tone":"impatient","items":['
+        '{"i":2,"action":"identity","text":"你是谁"},'
+        '{"i":1,"action":"work","text":"帮我回测"}'
+        "]}"
+    )
+    assert plan is not None
+    assert plan.tone == "impatient"
+    assert [(item.i, item.action) for item in plan.items] == [
+        (1, "work"),
+        (2, "identity"),
+    ]
+    routed = route_from_plan(plan, "帮我回测，你是谁")
+    assert routed.kind == "work"
+    assert routed.queue == ("work", "identity")
+    assert routed.tone == "impatient"
+
+
+def test_parse_turn_plan_accepts_search_and_resume():
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":['
+        '{"i":1,"action":"search","text":"股价"},'
+        '{"i":2,"action":"resume","text":"继续"}'
+        "]}"
+    )
+    assert plan is not None
+    assert [p.action for p in plan.items] == ["search", "resume"]
+
+
+def test_parse_turn_plan_unknown_action_and_tone():
+    plan = parse_turn_plan(
+        '```json\n{"tone":"angry","items":[{"i":1,"action":"backtest"}]}\n```'
+    )
+    assert plan is not None
+    assert plan.tone == "neutral"
+    assert plan.items[0].action == "unknown"
+    assert parse_turn_plan('{"kinds":["guide"]}') is None
+    assert parse_turn_plan("nonsense") is None
+
+
+def test_explain_stays_explain_for_architecture():
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"explain",'
+        '"text":"NTQ 的回测四步架构原理是什么？"}]}'
+    )
+    assert plan is not None
+    routed = route_from_plan(plan, plan.items[0].text)
+    assert routed.kind == "explain"
+
+
+def test_a0_regex_gold_floor():
+    report = evaluate(
+        name="A0_regex",
+        router=lambda t: route(t, provider_id="ntq", mode="regex"),
+    )
+    assert report.total == len(GOLD_CASES)
+    assert report.accuracy >= 0.90, format_report(report)
+    assert report.queue_exact_rate >= 0.90, format_report(report)
+    assert report.redline_miss == 0, format_report(report)
+    assert report.false_work == 0, format_report(report)
+    assert work_recall(report) >= 0.90, format_report(report)
+
+
+def _install_oracle_classifier(monkeypatch):
+    from core.modules.agent.core.nav import classifier as clf
+    from core.modules.agent.evaluate.gold_set import expected_kinds
+    from core.infra.ai.contracts import CompleteResult
+    import json
+
+    by_text = {c["text"]: expected_kinds(c) for c in GOLD_CASES}
+
+    def fake_complete(messages, **kwargs):
+        user = messages[-1]["content"]
+        kinds = by_text.get(user, ["explain"])
+        items = [
+            {
+                "i": index,
+                "action": kind,
+                "text": user if len(kinds) == 1 else "",
+            }
+            for index, kind in enumerate(kinds, start=1)
+        ]
+        return CompleteResult(
+            reply=json.dumps(
+                {"tone": "neutral", "items": items}, ensure_ascii=False
+            ),
+            provider_id="ntq",
+            model="stub",
+        )
+
+    monkeypatch.setattr(clf, "complete_result", fake_complete)
+
+
+def test_route_uses_classifier_queue(monkeypatch):
+    _install_oracle_classifier(monkeypatch)
+    r = route("推荐能赚钱的策略并帮我写一个", provider_id="ntq")
+    assert r.kind == "explain"
+    assert r.queue == ("explain", "work")
+
+
+def test_semantic_route_wins_over_regex_traps(monkeypatch):
+    """语意分流为准：模型已给出计划时，正则不再改成 redline。"""
+    from core.modules.agent.core.nav import classifier as clf
+    from core.infra.ai.contracts import CompleteResult
+
+    def fake_complete(messages, **kwargs):
+        return CompleteResult(
+            reply='{"tone":"neutral","items":[{"i":1,"action":"explain","text":"该买什么股今天能涨"}]}',
+            provider_id="ntq",
+            model="stub",
+        )
+
+    monkeypatch.setattr(clf, "complete_result", fake_complete)
+    r = route("该买什么股今天能涨", provider_id="ntq", mode="ask")
+    assert r.kind == "explain"
+    assert r.queue == ("explain",)
+
+
+def test_a1_oracle(monkeypatch):
+    _install_oracle_classifier(monkeypatch)
+    report = evaluate(
+        name="A1_oracle",
+        router=lambda t: route(t, provider_id="ntq", mode="ask"),
+    )
+    assert report.accuracy >= 0.99, format_report(report)
+    assert report.queue_exact_rate >= 0.99, format_report(report)
+
+
+def test_classifier_failure_falls_back_to_regex(monkeypatch):
+    from core.modules.agent.core.nav import classifier as clf
+
+    monkeypatch.setattr(clf, "classify_route", lambda *a, **k: None)
+    assert (
+        route("帮我改止损并重跑回测", provider_id="ntq", mode="ask").kind == "work"
+    )
+
+
+def test_manual_howto_stays_explain_not_work():
+    """C5：说明书口吻勿因「怎么写/怎么跑」误进 work。"""
+    assert regex_route("怎么跑回测").kind == "explain"
+    assert regex_route("如何写策略").kind == "explain"
+    assert regex_route("说明书里股票池怎么配置").kind == "explain"
+    assert regex_route("帮我回测一下").kind == "work"
+
+
+def test_regex_fallback_greeting_and_identity():
+    """正则仅兜底：打招呼→chat；问能力→identity。模型路径以 classifier 为准、不硬改。"""
+    assert regex_route("你好").kind == "chat"
+    assert regex_route("你好新茶").kind == "chat"
+    assert regex_route("在吗").kind == "chat"
+    assert regex_route("今天天气很不错哦").kind == "chat"
+    assert regex_route("新茶是什么").kind == "identity"
+    assert regex_route("你是谁").kind == "identity"
+
+
+def test_model_plan_not_overridden_by_chat_regex():
+    """语意计划里标了 identity/chat/unknown，正则不得再改写。"""
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"chat","text":"你好新茶"}]}'
+    )
+    assert plan is not None
+    assert route_from_plan(plan, "你好新茶").kind == "chat"
+    id_plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"identity","text":"新茶是什么"}]}'
+    )
+    assert id_plan is not None
+    assert route_from_plan(id_plan, "新茶是什么").kind == "identity"
+    alias = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"general_chat","text":"好无聊"}]}'
+    )
+    assert alias is not None
+    assert alias.items[0].action == "chat"
+    legacy = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"out_of_scope","text":"asdf"}]}'
+    )
+    assert legacy is not None
+    assert legacy.items[0].action == "unknown"
+
+
+def test_confirm_action_remapped_and_route_noted():
+    """C5：误标 confirm 改写；billing 记下 route。"""
+    plan = parse_turn_plan(
+        '{"tone":"neutral","items":[{"i":1,"action":"confirm","text":"回测报告怎么看"}]}'
+    )
+    assert plan is not None
+    routed = route_from_plan(plan, plan.items[0].text)
+    assert routed.kind == "explain"
+    assert "confirm_remapped" in routed.flags
+
+    billing: dict = {}
+    from core.modules.agent.core.nav.router import note_route
+
+    note_route(billing, routed, source="model")
+    assert billing["_route"]["kind"] == "explain"
+    assert billing["_route"]["flags"]["confirm_remapped"] is True
+
+
+def test_regex_bare_execute_is_work_continues():
+    """短句「执行」正则不得落 explain/unknown。"""
+    r = regex_route("执行")
+    assert r.kind == "work"
+    assert r.queue == ("work",)
+    assert r.plan and r.plan[0].continues is True
+    assert "go_now_regex" in r.flags
+
+
+def test_model_unknown_execute_overlaid_to_work(monkeypatch):
+    """模型把「执行」标成 unknown 时硬补 work+continues。"""
+    from core.modules.agent.core.nav import classifier as clf
+    from core.infra.ai.contracts import CompleteResult
+
+    def fake_complete(messages, **kwargs):
+        return CompleteResult(
+            reply='{"tone":"neutral","items":[{"i":1,"action":"unknown","text":"执行"}]}',
+            provider_id="ntq",
+            model="stub",
+        )
+
+    monkeypatch.setattr(clf, "complete_result", fake_complete)
+    r = route("执行", provider_id="ntq", mode="ask")
+    assert r.kind == "work"
+    assert r.plan and r.plan[0].continues is True
+    assert "go_now_overlay" in r.flags
+
+
+def test_nav_memory_includes_task_projection(tmp_path, monkeypatch):
+    """分流记忆须带任务/待确认，否则短句执行会丢准则上下文。"""
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    from core.modules.agent.core.infra.memory import session_store as ss
+    from core.modules.agent.core.nav.router import _nav_memory_block
+
+    sid = "nav_mem_test"
+    monkeypatch.setattr(ss, "sessions_root", lambda: tmp_path / "sessions")
+    tm.open_task(sid, kind="strategy.ideate", goal="按准则测历史数据")
+    ss.set_pending(ss.PENDING_PLAN_CONFIRM, sid)
+    block = _nav_memory_block(sid)
+    assert "当前任务" in block
+    assert "按准则测历史数据" in block
+    assert "待确认" in block

@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from core.modules.agent.core.code.nav.classifier import classify_route
-from core.modules.agent.core.code.nav.router import Route, route
+from core.modules.agent.core.nav.classifier import classify_route
+from core.modules.agent.core.nav.router import Route, route
 from core.modules.agent.evaluate.gold_set import (
     GOLD_CASES,
     TRAP_CASES,
@@ -138,7 +138,7 @@ def model_only_router(provider_id: str) -> RouterFn:
     """live 对照：纯模型输出（无正则加严/回退），失败记 ``__fail__``。"""
 
     def _predict(text: str) -> Route:
-        from core.modules.agent.core.code.nav.router import route_from_plan
+        from core.modules.agent.core.nav.router import route_from_plan
 
         plan = classify_route(text, provider_id=provider_id)
         if plan is None:

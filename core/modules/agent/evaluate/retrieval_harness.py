@@ -13,7 +13,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence
 
-from core.modules.agent.core.code.tools.general.knowledge_search_tool import (
+from core.modules.agent.core.tools.general.knowledge_search_tool import (
     search_knowledge,
 )
 from core.modules.agent.evaluate.retrieval_gold_set import RETRIEVAL_CASES, RetrievalCase
@@ -115,7 +115,7 @@ def evaluate(
 
 def _rerank_wiki(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     try:
-        from core.modules.agent.core.code.tools.general import rerank as _rerank
+        from core.modules.agent.core.tools.general import rerank as _rerank
     except ImportError:
         return hits
     if not hasattr(_rerank, "rerank_wiki_hits"):

@@ -114,7 +114,7 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 - 加载时会对缺块补默认，省略某些块也能跑；新建仍应用模板写全（`data` / `goal` / `simulation` / `portfolio`），不要只留 `meta.key`
 - 费率不在策略 `settings.py`：SSOT 是当前市场的 `market_rules` → `costs.fee_components`；旧 `settings.fees` 加载时会被忽略并剥掉
 
-- **助手文档厚度**：模块契约（API / 挂载 / 费率 SSOT）以模块文档为准，wiki 只做薄入口+白话，禁止双写；产品用法与 `know_how`（怎么回测/读报告）可以厚。冲突采模块契约。
+- **助手文档厚度**：单模块怎么用 → 该模块 `USER_GUIDE.md`（机器用 `read_file root=module_doc`）；wiki 只做薄入口+别名，禁止双写。跨模块叙事（设计原理/隔离/基建/运维）可厚写在 `ntq_knowledge/wiki`。冲突采模块契约。
 
 - 钩子里顶层 `open/close` 已是前复权
 

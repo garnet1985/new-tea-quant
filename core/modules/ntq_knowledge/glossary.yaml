@@ -2,7 +2,7 @@ version: "1"
 terms:
   - id: wiki_corpus
     term: wiki corpus
-    definition: Markdown under this module (know_how / wiki / overview); searched by the Facade.
+    definition: Markdown under this module (thin stubs / cross-cutting narrative / ops / overview); searched by the Facade.
     code: ntq_knowledge/wiki/
   - id: framework_index
     term: framework index

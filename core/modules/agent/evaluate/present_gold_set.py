@@ -10,8 +10,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, TypedDict
 
-from core.modules.agent.core.code.infra.present.present import resolve_present_scenario
-from core.modules.agent.core.code.infra.present.present_metrics import (
+from core.modules.agent.core.infra.present.present import resolve_present_scenario
+from core.modules.agent.core.infra.present.present_metrics import (
     PRESENT_METRICS,
     scenario_layout,
 )
@@ -202,7 +202,7 @@ def evaluate_format_fixtures(
 
 def assert_metrics_aligned_with_reports() -> None:
     """highlight/more 键必须落在工具摘要字段内。"""
-    from core.modules.agent.core.code.tools.strategy.read_reports import (
+    from core.modules.agent.core.tools.strategy.read_reports import (
         ATTRIBUTION_SUMMARY_FIELDS,
         ENUM_SUMMARY_FIELDS,
         PORTFOLIO_SUMMARY_FIELDS,

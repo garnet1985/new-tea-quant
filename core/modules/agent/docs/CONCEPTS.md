@@ -82,16 +82,16 @@
 
 **开发者 chain trace（debug）：** 每步用稳定 **Step.id**；一轮对话在内存组 `TraceLog`（`input` + `chains[]`：id / kind / status / **visit_key·fp·visit_n·repeat_max** / catfood / tokens / ms / call|handoff…；整轮附 `visit_counts`）。`run_traced` 按 DEC-15 `check_and_record`；超限帧 `visit_ok=false` 并收束。`NTQ_AGENT_DEBUG=1` 或 `NTQ_AGENT_LAB=1`（或 lab/enabled）→ `lab/chains.jsonl`；schema 供远端复用。实现：`infra/loop/trace.py` · `infra/lab/chain_log.py`。不进用户气泡。
 
-**层与目录：** `code/` 一级为 `infra/` · `policy/` · `nav/` · `tools/` · `intents/`。  
-`nav/` 与 `intents/` **同层**——`nav/<intent>.py` 只选 chain；`intents/<intent>/` 只放 chains / state / classify。  
+**层与目录：** `core/` 一级为 `infra/` · `policy/` · `nav/` · `tools/` · `intents/` · `brand/` · `templates/`。  
+`nav/` 与 `intents/` **同层**——`nav/<intent>.py` 只选 chain；`intents/<intent>/` 放 chains / state / classify / prompts。  
 支撑（loop / memory / context / present / provider / lab / userspace）进 `infra/`；硬策略与运行旋钮进 `policy/`（模块根 `conf/` 仍是 yaml 可配默认）。  
-**文案：** `content/execution/<intent>/`；`load_reply` 优先查此处。全局品牌仍 `content/global/`。
+**文案：** `intents/<intent>/prompts/`；`load_reply` 优先查此处。全局品牌在 `brand/`。
 
 不要另造 `sub_router`：子层也叫 **nav**，用挂载点区分（如 `nav/root`、`nav/search`）。
 
 ### Step ABC（nav 与 chain 的必要共性）
 
-二者在 loop 里同构为「一步」，用抽象基类钉死必要特点（实现：`code/infra/loop/step.py`，[DEC-13](./DECISIONS.md)）：
+二者在 loop 里同构为「一步」，用抽象基类钉死必要特点（实现：`infra/loop/step.py`，[DEC-13](./DECISIONS.md)）：
 
 | 成员 | 含义 |
 |------|------|

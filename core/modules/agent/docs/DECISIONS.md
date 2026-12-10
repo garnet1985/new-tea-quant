@@ -146,7 +146,7 @@
   - 统一结果 **`StepResult`**（`done|continue|suspend|call|handoff` + `next` + `short_patch`）。
   - 不靠深继承树堆钩子；第三种节点先归入 nav/chain，重复逻辑 ≥2 再抽 mixin。
 - **理由：** 二者本质是 loop 上同构的一步，必要特点必须显式，不能只靠约定或 Protocol 散落。
-- **影响：** `core/code/infra/loop/step.py`；`nav/root_step.py`、`intents/search/chains/*` 作样例。见 [CONCEPTS](./CONCEPTS.md) Step ABC 节。
+- **影响：** `core/infra/loop/step.py`；`nav/root_step.py`、`intents/search/chains/*` 作样例。见 [CONCEPTS](./CONCEPTS.md) Step ABC 节。
 
 ---
 

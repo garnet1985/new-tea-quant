@@ -1,6 +1,7 @@
 # modules.ntq_knowledge
 
-产品说明书（wiki / know_how）与 framework_index，**语料与检索同模块**。
+产品说明书（wiki 薄入口 + 跨模块叙事 + framework_index），**语料与检索同模块**。  
+单模块怎么用 → 各业务模块 `USER_GUIDE.md`（助手用 `read_file root=module_doc`）；本模块 wiki 不双写模块契约。
 
 ```python
 from core.modules.ntq_knowledge import NtqKnowledge

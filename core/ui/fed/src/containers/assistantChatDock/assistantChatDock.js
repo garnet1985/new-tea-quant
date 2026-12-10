@@ -13,7 +13,8 @@ import {
 } from 'api/agentApi';
 import { listAiProviders } from 'api/aiApi';
 import { fetchMembershipSettings, notifyMembershipChanged } from 'api/settingsApi';
-import { fetchSiteUrls } from 'api/siteApi';
+import { FALLBACK_REGISTER_URL } from 'api/siteApi';
+import { getShellSnapshot, subscribeShellSnapshot } from 'service/shellBus';
 import { isHttpStatusError } from 'service/request';
 import { GLOBAL_HELPER_SESSION_EVENT } from 'containers/globalHelper';
 import {
@@ -186,15 +187,13 @@ function AssistantChatDock() {
   }, []);
 
   useEffect(() => {
-    let alive = true;
-    fetchSiteUrls()
-      .then((urls) => {
-        if (alive) setRegisterUrl(urls.registerUrl);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
+    const apply = (snap) => {
+      const url = String(snap?.siteUrls?.registerUrl || '').trim();
+      const fromProfile = String(snap?.memberProfile?.register_url || '').trim();
+      setRegisterUrl(url || fromProfile || FALLBACK_REGISTER_URL);
     };
+    apply(getShellSnapshot());
+    return subscribeShellSnapshot(apply);
   }, []);
 
   useEffect(() => {

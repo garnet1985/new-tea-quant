@@ -12,6 +12,7 @@ from core.modules.agent.core.code.executor.shared.prompt_loader import load_prom
 from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
 from core.modules.agent.core.code.infra.userspace.prompts import append_userspace_prompt
 
+# explain 系统提示只挂解读常用只读工具；写作/建表/选股池探查留在 work lane。
 WIKI_READ_TOOLS: FrozenSet[str] = frozenset(
     {
         "web_search",
@@ -30,15 +31,8 @@ WIKI_READ_TOOLS: FrozenSet[str] = frozenset(
         "read_progress",
         "list_strategy_summaries",
         "read_report",
-        "list_indicators",
-        "list_stock_pool_dimensions",
-        "preview_stock_filter",
         "list_markets",
         "describe_market",
-        "list_strategy_entities",
-        "check_data_freshness",
-        "list_data_contract_keys",
-        "list_custom_modules",
     }
 )
 

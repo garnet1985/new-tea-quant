@@ -46,3 +46,24 @@ def test_wiki_read_tools_include_fs_roots():
     assert "lookup_settings_field" in prompt
     assert "module_docs" not in prompt
     assert "core_code" not in prompt
+
+
+def test_wiki_read_tools_exclude_work_probes():
+    from core.modules.agent.core.code.executor.explain.prompt import WIKI_READ_TOOLS
+
+    for name in (
+        "list_indicators",
+        "list_stock_pool_dimensions",
+        "preview_stock_filter",
+        "list_strategy_entities",
+        "check_data_freshness",
+        "list_data_contract_keys",
+        "list_custom_modules",
+    ):
+        assert name not in WIKI_READ_TOOLS
+    assert len(WIKI_READ_TOOLS) <= 20
+    catalog = ToolCatalog()
+    prompt = wiki_system_prompt(catalog, docs_excerpt="")
+    assert "list_indicators" not in prompt
+    assert "preview_stock_filter" not in prompt
+    assert "list_custom_modules" not in prompt

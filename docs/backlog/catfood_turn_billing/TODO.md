@@ -64,7 +64,7 @@
 - [x] **清已合并旧名 + strategy 写作域**
   - 删 `start_*` 细作业 / `read_*_report` 细报告 / `search_wiki` / `lookup_framework_index` → `start_strategy_job` / `read_report` / `search_knowledge`
   - `create/write/validate/enable/patch/rolling` → `strategy_ops(action=…)`
-- [ ] 评估 explain 白名单是否还能再瘦（少用的 list_* 是否移出 explain、仅留 work）
+- [x] 瘦 explain 白名单：移出 `list_indicators` / `list_stock_pool_*` / `preview_stock_filter` / `list_strategy_entities` / `check_data_freshness` / `list_data_contract_keys` / `list_custom_modules`（仅留 work）；`WIKI_READ_TOOLS` ≈18
 - [x] work 面 tag 同构：`tag_ops(action=create|write|validate|enable|start)`
 - [x] work 面 data_ext 核心：`data_ext_ops(resource=table|data_source|data_contract, action=…)`
 - [x] `series_ops` / `post_process_ops` 写作同构

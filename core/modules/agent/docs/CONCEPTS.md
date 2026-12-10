@@ -245,6 +245,8 @@ flowchart LR
 
 **禁止：** 靠 `FORCE_WORK` / 「执行|重跑|…」一类嘴替短语正则代替 intent 判断。续跑、确认优先读 **short / Task pending**，再决策点，不先扫正则。
 
+**pending 子分流规则先行：** pending 已知时，显式短确认（白名单 fullmatch）与硬叫停（取消/先别跑等，且无改准则意图、无疑问）走**确定性白名单不进模型**；歧义句才进 LLM 决策点；LLM 失败的兜底是 **clarify（追问）**，禁止把无关新请求默认当 confirm 开闸写盘。
+
 与 [大模型何时介入](#大模型何时介入) 合读：不是「永远 LLM」，而是 **语义靠 LLM 或状态逻辑；正则不是语义引擎**。
 
 现状：`nav/patterns.py` 弱兜底与口令正则视为 **债**，新路径不得加厚；金标与 probe 以 classifier / 状态为准。
@@ -277,6 +279,12 @@ search: { goal, path: [local_db: miss], next: web_search, status: suspended }
 下次进入同一 intent：读 short → 跳过已 **visited** → 从 `next` 续，不必从 `nav/root` 重猜。
 
 **策略 run 管线的跨 bubble 进度记 `task.stage`**（`planned → created → written → validated → running → reported`），由 `update_state_from_tool` 按工具结果**唯一推进**（write/patch 例外：旧 validate/结果作废，允许倒退回 `written`）。worker 入口把 stage 折进 presence nudge 指路；空转停住（stall）时把 `stall：stage=…；last_tool=…` 写进 Task milestones——下一句「执行」从断点续，不靠重探磁盘还原现场。
+
+**连击闸按「工具:维度」拆键，轮询不算违约：** 多 action 门面按 action 拆（`strategy_ops:write`），`read_report` 按 `kind+layers+version_id` 拆——连续读多层报告（enum→price→portfolio→rolling）是合法流水线，不得当游走误杀。`read_report` 返回 `running/pending/queued` 时重打是**合法轮询**：不计指纹/连击违约，但同一 bubble 轮询超 `WORKER_RUNNING_POLL_LIMIT` → **优雅收束交还话筒**（话术「作业还在跑，完成后回复「执行」」，挂 pending、milestone 记 `job_polling` 断点），禁止紧循环烧猫粮直到撞闸误报「空转」。
+
+**Guided 自动步（P2-lite）：** 策略执行管（`run.*` / `investigate` / `ops.scan`）里**幂等/无歧义的管线步骤由 harness 直接执行，不问 LLM**：① 读报告（read gate 已要求或作业运行中）→ 直接 `read_report`；② 进 bubble 时 `stage=validated`（上轮 validate 过没开跑）→ 直接 `start_strategy_job(ignore_cache)`；③ 开跑前缺目录 → 直接 `create`。LLM 只保留内容槽：write/patch 修准则、修错 heal、最终叙述。确定性步骤**结构上不再空转**且零模型调用；start 失败立即交回模型走 how-to heal，不自动重试。
+
+**Worker 结构化协议（P1）：** worker 输出除 `{"tool":…}` / `{"reply":…}` 外，可显式声明 `action`（`propose_plan` / `ask` / `deliver`）并携带 `plan` 对象（`kind / one_liner / pool / entry / exits / key / defaults`）。harness 对 plan 做 schema 校验后落 **`task.plan`**（revise 按对象整替，不再整卡重生成；「一句话」结构闸唯一实现在 `plan_object.criterion_line_ok`）。确认卡正则（`reply_detect`）降级为「模型未给 plan 时的过渡兜底」；新路径一律走 plan 对象。
 
 终态显式：`output` / `give_up` / `call(…, return_to=…)` / `handoff(<other intent>)`。步数用尽不是再 nudge 同一类 chain。防环只信 short 的 visited / call_stack / handoff_hops，不信 long 摘要。
 

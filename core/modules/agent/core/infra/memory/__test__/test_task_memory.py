@@ -124,6 +124,28 @@ def test_patch_stage_monotonic_unless_write(session_dir: Path) -> None:
     assert "管线进度" in tm.task_projection(sid)
 
 
+def test_plan_object_stored_replaced_and_projected(session_dir: Path) -> None:
+    """task.plan：结构化计划对象落盘、整对象替换、投影可见。"""
+    sid = "tplan"
+    tm.ensure_worker_task(sid, goal="想策略")
+    tm.patch_task(
+        sid,
+        plan={"kind": "test", "one_liner": "科技股站上20日均线且放量", "pool": "科技股"},
+    )
+    task = tm.get_task(sid)
+    assert task is not None
+    assert task["plan"]["one_liner"] == "科技股站上20日均线且放量"
+    assert "计划对象" in tm.task_projection(sid)
+    # 整对象替换（revise 语义）
+    tm.patch_task(sid, plan={"kind": "test", "one_liner": "改成60日均线再验证"})
+    assert tm.get_task(sid)["plan"]["one_liner"] == "改成60日均线再验证"
+    # 非法形状被清洗；落盘持久
+    tm.patch_task(sid, plan={"one_liner": "ok", "weird": {"a": 1}})
+    state = store.load_state(sid)
+    assert state["task"]["plan"]["one_liner"] == "ok"
+    assert "weird" not in state["task"]["plan"]
+
+
 def test_migrate_flat_state(session_dir: Path) -> None:
     sid = "t4"
     path = store.session_directory(sid) / "state.json"

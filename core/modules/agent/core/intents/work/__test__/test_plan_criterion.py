@@ -103,3 +103,52 @@ def test_conservative_fallback_when_llm_classify_fails(monkeypatch):
         pending_nav.classify_pending_turn("随便，就这样", pending=PENDING_PLAN)
         == INTENT_CONFIRM
     )
+
+
+def test_pending_rule_first_short_circuits_llm(monkeypatch):
+    """规则先行：显式短确认 / 硬叫停走白名单不进模型；歧义句才进 LLM。"""
+    from core.modules.agent.core.intents.work import pending_nav
+
+    calls = {"n": 0}
+
+    def fake_llm(*_a, **_k):
+        calls["n"] += 1
+        return "confirm"
+
+    monkeypatch.setattr(pending_nav, "_classify_pending_llm", fake_llm)
+    assert (
+        pending_nav.classify_pending_turn(
+            "执行", pending=PENDING_PLAN, provider_id="p1"
+        )
+        == INTENT_CONFIRM
+    )
+    assert (
+        pending_nav.classify_pending_turn(
+            "取消", pending=PENDING_PLAN, provider_id="p1"
+        )
+        == INTENT_ABORT
+    )
+    assert calls["n"] == 0
+    # 歧义句才进 LLM 决策点
+    assert (
+        pending_nav.classify_pending_turn(
+            "帮我看看贵州茅台最新财报", pending=PENDING_PLAN, provider_id="p1"
+        )
+        == INTENT_CONFIRM
+    )
+    assert calls["n"] == 1
+
+
+def test_pending_hard_abort_yields_to_revise(monkeypatch):
+    """「先别跑 + 改准则」是 revise 意图，硬叫停白名单不误杀（交 LLM/兜底）。"""
+    from core.modules.agent.core.intents.work import pending_nav
+
+    monkeypatch.setattr(
+        pending_nav, "_classify_pending_llm", lambda *a, **k: "revise"
+    )
+    assert (
+        pending_nav.classify_pending_turn(
+            "先别跑，我想改一下准则", pending=PENDING_PLAN, provider_id="p1"
+        )
+        == INTENT_REVISE
+    )

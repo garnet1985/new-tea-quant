@@ -28,6 +28,9 @@ WORKER_REPEAT_TOOL_NAME_LIMIT = 3
 WORKER_PROBE_STREAK_LIMIT = 3
 # empty_reply / no_permission / heal / 软换路 / already_done 等无进展步合计上限（宽总量下的严审查）
 WORKER_NO_PROGRESS_LIMIT = 3
+# 同一 bubble 内对运行中作业（read_report 返回 running/pending/queued）的轮询上限；
+# 超过则不再紧循环打点，交还话筒（挂 pending，用户回「执行」按 stage 断点续读）
+WORKER_RUNNING_POLL_LIMIT = 2
 # 注入给模型的「本轮已试」板最多保留条数
 WORKER_TRIED_BOARD_MAX_ITEMS = 12
 

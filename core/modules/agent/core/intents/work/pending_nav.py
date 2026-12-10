@@ -74,6 +74,12 @@ def classify_pending_regex(
     return INTENT_CLARIFY
 
 
+_PENDING_HARD_ABORT_RE = re.compile(
+    r"(取消|不要了|先别(跑|做|测|改)|先不(要|跑|做)|别跑了|停下)",
+    re.I,
+)
+
+
 def classify_pending_turn(
     text: str,
     *,
@@ -83,7 +89,28 @@ def classify_pending_turn(
     billing: Optional[Dict[str, Any]] = None,
     session_id: str = "",
 ) -> PendingIntent:
-    """有 provider → 模型；模型失败 → 保守正则；无 provider → 正则弱兜底。"""
+    """pending 子分流：规则先行，歧义才进 LLM 决策点。
+
+    ① 确定性白名单（DEC-11）：pending 下的显式短确认 / 硬叫停不进模型；
+    ② 歧义句 → LLM 决策点；LLM 失败 → 保守正则（clarify，不默认开干）；
+    ③ 无 provider → 正则弱兜底。
+    """
+    raw = str(text or "").strip()
+    if raw:
+        from core.modules.agent.core.intents.work_lanes import (
+            is_plan_confirm_utterance,
+        )
+
+        if is_plan_confirm_utterance(raw):
+            return INTENT_CONFIRM
+        if (
+            _PENDING_HARD_ABORT_RE.search(raw)
+            and not _REVISE_RE.search(raw)
+            and not re.search(r"(执行|开跑|开干|确认)", raw)
+            and "？" not in raw
+            and "?" not in raw
+        ):
+            return INTENT_ABORT
     pid = str(provider_id or "").strip()
     if pid and str(pending or "").strip():
         decided = _classify_pending_llm(

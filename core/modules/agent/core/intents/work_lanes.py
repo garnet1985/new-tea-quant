@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+import json
 import re
-from typing import FrozenSet, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Optional, Tuple
 
 LANE_STRATEGY = "strategy"
 LANE_TAG = "tag"
@@ -665,29 +666,51 @@ def format_task_kind(lane: str, work_kind: str) -> str:
     return f"{lane_key}.{wk}" if wk else lane_key
 
 
-def ideate_plan_nudge(lane: str) -> str:
-    """ideate 轮次：短确认卡，突出「回复执行」。
+def ideate_plan_nudge(
+    lane: str, *, plan: Optional[Dict[str, Any]] = None
+) -> str:
+    """ideate 轮次：结构化 plan 对象 + 短确认卡，突出「回复执行」。
 
     产品定案（笼统提问）：**直接给出具体算法**等确认，禁止空追问、禁止复读用户原话。
+    ``plan``：当前 task.plan（revise 时带上，模型在其上改并输出完整新对象）。
     """
+    current = ""
+    if isinstance(plan, dict) and plan:
+        try:
+            current = (
+                "当前计划对象（在其上改，输出完整新对象）："
+                + json.dumps(plan, ensure_ascii=False)
+                + "\n"
+            )
+        except (TypeError, ValueError):
+            current = ""
     if str(lane or "").strip() == LANE_TAG:
         return (
-            "本轮为构思确认（ideate）。只 reply 一张短「## 特征标签计划」确认卡："
-            "一句话目标（须具体可算，禁止复读用户问句）+ 最多 4 条默认"
-            "（范围/区间/更新/本轮）+ 加粗「请回复执行」+ [下一步]。"
-            "全文尽量不超过 10 行；不要长背景、不要反问用户。确认前不要 tag_ops。"
+            "本轮为构思确认（ideate）。只输出一个 JSON："
+            '{"action":"propose_plan","plan":{"kind":"tag","one_liner":"<具体可算目标>",'
+            '"defaults":["…"]},"reply":"<同一张短「## 特征标签计划」卡全文>"}。'
+            "一句话目标须具体可算，禁止复读用户问句；"
+            "reply 卡 ≤10 行：一句话目标 + 最多 4 条默认（范围/区间/更新/本轮）"
+            "+ 加粗「请回复执行」+ [下一步]。不要长背景、不要反问用户。"
+            + current
+            + "确认前不要 tag_ops。"
         )
     return (
         "本轮为构思确认（ideate）。用户话可以很笼统——你必须**直接 invent 一条可检验准则**，"
-        "只 reply 一张短「## 测试计划」确认卡，**不要追问、不要让用户先补充**。"
+        "只输出一个 JSON："
+        '{"action":"propose_plan","plan":{"kind":"test","one_liner":"<主题池+入场信号>",'
+        '"pool":"…","entry":"…","exits":"…","key":"…","defaults":["…"]},'
+        '"reply":"<同一张短「## 测试计划」卡全文>"}，**不要追问、不要让用户先补充**。'
         "「一句话」= 主题池 + 入场信号（可带一句出场），例如"
         "「科技股中收盘价站上 20 日均线且当日成交额高于近 20 日均额，按默认止盈止损验证」。"
         "禁止复读用户原句，禁止「按你的要求定默认配置」「帮我想一个…」空话。"
         "默认列表须含一行「策略 key：`…`」（用系统提示/用户附注里的 key，没有就 invent 一个 draft_时间戳）；"
         "再跟样本约 300、日线全区间、出场止损 10%/止盈 10%·20%/最长 30 日、"
         "本轮机会盘点+价格回测 + 加粗「请回复执行」+ [下一步]。"
-        "全文尽量不超过 12 行；禁止 A/B 论文。缺数据就写「本轮先测××」仍给出执行口。"
-        "确认前不要 create/write/start_*。"
+        "reply 卡全文尽量不超过 12 行；plan 与 reply 内容保持一致。"
+        "禁止 A/B 论文。缺数据就写「本轮先测××」仍给出执行口。"
+        + current
+        + "确认前不要 create/write/start_*。"
     )
 
 

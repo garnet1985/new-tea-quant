@@ -19,6 +19,7 @@ from core.modules.agent.core.policy.conf import (
     WORKER_PROBE_STREAK_LIMIT,
     WORKER_REPEAT_TOOL_LIMIT,
     WORKER_REPEAT_TOOL_NAME_LIMIT,
+    WORKER_RUNNING_POLL_LIMIT,
     WORKER_TIMEOUT_SECONDS,
     WORKER_TRIED_BOARD_MAX_ITEMS,
 )
@@ -76,6 +77,10 @@ from core.modules.agent.core.intents.work.doc_catalog import (
     doc_read_key_for_card,
     resolve_and_load,
 )
+from core.modules.agent.core.intents.work.plan_object import (
+    parse_plan_obj,
+    plan_obj_ok,
+)
 from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 
 
@@ -121,20 +126,35 @@ def run(
     kind_key = str(work_kind or "").strip()
     ideate = kind_key == "ideate"
     ideate_nudged = False
+    # P2-lite：策略执行管的确定性步骤由 harness 直接推进（读报告 / 断点续跑 start /
+    # 缺目录 create），LLM 只留内容槽（write、修错、叙述）——这些步骤结构上不再空转
+    guided = (
+        str(work_lane or "").strip() == "strategy"
+        and (
+            kind_key == "investigate"
+            or kind_key == "ops.scan"
+            or kind_key.startswith("run.")
+        )
+    )
+    auto_started = False
     # 改准则 / 修错 / 开干：start_* 强制 ignore_cache（pending 默认开干不靠口令正则）
     _pending = ""
     _digest = ""
     _task: Any = None
+    _task_plan: Any = None
     try:
         from core.modules.agent.core.infra.memory.task_memory import get_task
 
         _task = get_task(session_id)
         _pending = str((_task or {}).get("pending") or "")
         _digest = str((_task or {}).get("working_digest") or "").strip()
+        if isinstance(_task, dict):
+            _task_plan = _task.get("plan") or None
     except Exception:
         _pending = ""
         _digest = ""
         _task = None
+        _task_plan = None
     # 待确认子分流（LLM 优先）：上游已分则复用；首出计划跳过
     _pending_intent = str(pending_intent or "").strip().lower()
     if _pending and not _pending_intent and not fresh_ideate:
@@ -175,7 +195,10 @@ def run(
         )
     elif revise_pending or ideate:
         messages.append(
-            {"role": "user", "content": ideate_plan_nudge(work_lane)}
+            {
+                "role": "user",
+                "content": ideate_plan_nudge(work_lane, plan=_task_plan),
+            }
         )
         ideate_nudged = True
     elif force_rerun and _pending_intent == INTENT_CONFIRM:
@@ -192,6 +215,13 @@ def run(
     _strategy_exists = False
     _result_version = ""
     need_read_report = False
+    _stage_live = ""
+    _entry_stage = ""
+    _job_hint = ""
+    if isinstance(_task, dict):
+        _binding = _task.get("binding")
+        if isinstance(_binding, dict):
+            _job_hint = str(_binding.get("job") or "").strip()
     if str(work_lane or "").strip() == "strategy" and not ideate:
         try:
             from core.modules.agent.core.intents.work.strategy_presence import (
@@ -208,6 +238,8 @@ def run(
             _stage = ""
             if isinstance(_task, dict):
                 _stage = str(_task.get("stage") or "").strip()
+            _stage_live = _stage
+            _entry_stage = _stage
             presence = strategy_presence_nudge(
                 _strategy_key,
                 exists=_strategy_exists,
@@ -257,6 +289,7 @@ def run(
     name_streak = 0
     probe_streak = 0
     probe_stall_nudged = False
+    running_polls = 0
     _PROBE_TOOLS = frozenset({"read_file", "list_dir", "search_files"})
     _PROGRESS_TOOLS_PREFIX = ("write_", "create_", "patch_", "start_", "validate_")
     for _ in range(max_steps):
@@ -267,39 +300,61 @@ def run(
         )
         if board:
             messages.append(board)
-        try:
-            raw = ask(
-                messages,
-                provider_id=provider_id,
-                max_tokens=WORKER_MAX_TOKENS,
-                timeout_seconds=WORKER_TIMEOUT_SECONDS,
-                extra_body=extra or None,
-                ntq_phase="act" if provider_id == PRODUCT_PROVIDER_ID else "",
-                ntq_intent="worker" if provider_id == PRODUCT_PROVIDER_ID else None,
-                billing=billing,
+        auto_chosen = None
+        if guided:
+            auto_chosen = _guided_auto_step(
+                stage=_stage_live,
+                entry_stage=_entry_stage,
+                key=_strategy_key,
+                exists=_strategy_exists,
+                need_read_report=need_read_report,
+                result_version=_result_version,
+                job_hint=_job_hint,
+                kind=kind_key,
+                auto_started=auto_started,
+                names=names,
             )
-        except AgentError as exc:
-            # 官网/供应商空响应：勿整轮炸死；短催一次，超限再停
-            err = str(exc or "")
-            emptyish = ("没有返回内容" in err) or ("空响应" in err) or ("应答超时" in err)
-            no_progress += 1
-            if (not emptyish) or no_progress > WORKER_NO_PROGRESS_LIMIT:
-                if emptyish:
-                    return _stall_stop(
-                        session_id, _provider_empty_stop_reply(err), tools_seen
-                    )
-                raise
-            messages.append(
-                {
-                    "role": "user",
-                    "content": load_nudge("worker", "provider_empty"),
-                }
-            )
-            continue
-        chosen = decision(raw, names)
+        if auto_chosen is not None:
+            # harness 直接推进确定性步骤：本轮不调用模型
+            chosen = auto_chosen
+            raw = "（系统按管线进度自动推进该步骤，未调用模型）"
+            if str(chosen.get("tool") or "") == "start_strategy_job":
+                auto_started = True
+        else:
+            try:
+                raw = ask(
+                    messages,
+                    provider_id=provider_id,
+                    max_tokens=WORKER_MAX_TOKENS,
+                    timeout_seconds=WORKER_TIMEOUT_SECONDS,
+                    extra_body=extra or None,
+                    ntq_phase="act" if provider_id == PRODUCT_PROVIDER_ID else "",
+                    ntq_intent="worker" if provider_id == PRODUCT_PROVIDER_ID else None,
+                    billing=billing,
+                )
+            except AgentError as exc:
+                # 官网/供应商空响应：勿整轮炸死；短催一次，超限再停
+                err = str(exc or "")
+                emptyish = ("没有返回内容" in err) or ("空响应" in err) or ("应答超时" in err)
+                no_progress += 1
+                if (not emptyish) or no_progress > WORKER_NO_PROGRESS_LIMIT:
+                    if emptyish:
+                        return _stall_stop(
+                            session_id, _provider_empty_stop_reply(err), tools_seen
+                        )
+                    raise
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": load_nudge("worker", "provider_empty"),
+                    }
+                )
+                continue
+            chosen = decision(raw, names)
         tool = chosen.get("tool")
         if not tool:
             reply = usable_reply(chosen.get("reply"))
+            action_field = str(chosen.get("action") or "").strip().lower()
             # 开跑后 / 本地已有结果：禁止未读报告就 reply
             if reply and need_read_report:
                 no_progress += 1
@@ -332,37 +387,59 @@ def run(
                     }
                 )
                 continue
-            plan_shaped = bool(
-                reply
-                and (
-                    is_test_plan_confirm(reply)
-                    or is_portfolio_plan_confirm(reply)
-                    or is_tag_plan_confirm(reply)
-                )
+            # P1 结构化协议：plan 对象优先；确认卡正则降级为过渡兜底
+            struct_plan = parse_plan_obj(chosen)
+            struct_bad = struct_plan is not None and not plan_obj_ok(
+                struct_plan, user_text=text
             )
+            if struct_bad:
+                struct_plan = None
+            card_kind = _card_kind_of(reply)
+            plan_shaped = bool(reply and card_kind)
             # 笼统提问定案：确认卡「一句话」必须是可检验准则，禁止复读/空话
             criterion_bad = bool(
-                plan_shaped
-                and is_test_plan_confirm(reply)
-                and not plan_criterion_ok(reply, user_text=text)
+                struct_bad
+                or (
+                    plan_shaped
+                    and card_kind == "test"
+                    and struct_plan is None
+                    and not plan_criterion_ok(reply, user_text=text)
+                )
             )
-            plan_ok = plan_shaped and not criterion_bad
-            if clarify_pending and reply and not plan_shaped:
+            plan_ok = struct_plan is not None or (
+                plan_shaped and not criterion_bad
+            )
+            if (
+                clarify_pending
+                and reply
+                and not plan_shaped
+                and struct_plan is None
+                and action_field != "ask"
+            ):
                 # 追问算法：接受自然语言说明，保持 pending
+                return {"reply": reply, "tools_seen": tools_seen}
+            if (
+                reply
+                and action_field == "deliver"
+                and not plan_shaped
+                and struct_plan is None
+            ):
+                # 模型自声明最终交付；未读报告/零机会闸已在其上方把关
                 return {"reply": reply, "tools_seen": tools_seen}
             if reply and (
                 plan_ok
                 or (not ideate and is_next_step_offer(reply, tools_seen))
             ):
-                if is_test_plan_confirm(reply):
-                    set_pending(PENDING_PLAN_CONFIRM, session_id)
-                    _remember_plan_digest(session_id, reply)
-                elif is_portfolio_plan_confirm(reply):
+                plan_kind = card_kind or str(
+                    (struct_plan or {}).get("kind") or "test"
+                )
+                if plan_kind == "portfolio":
                     set_pending(PENDING_PORTFOLIO_CONFIRM, session_id)
-                    _remember_plan_digest(session_id, reply)
-                elif is_tag_plan_confirm(reply):
+                elif plan_kind == "tag":
                     set_pending(PENDING_TAG_PLAN_CONFIRM, session_id)
-                    _remember_plan_digest(session_id, reply)
+                else:
+                    set_pending(PENDING_PLAN_CONFIRM, session_id)
+                _remember_plan(session_id, struct_plan, reply)
                 # C5：确认单空转（无工具）可观测
                 if plan_ok and not tools_seen and billing is not None:
                     from core.modules.agent.core.infra.llm.llm_trace import note_route_flag
@@ -378,26 +455,37 @@ def run(
                 messages.append({"role": "assistant", "content": raw.strip() or "{}"})
                 if clarify_pending:
                     redo = ideate_clarify_nudge(work_lane, digest=_digest)
+                elif struct_bad:
+                    redo = (
+                        "plan 对象不合格：one_liner 必须是具体可检验准则"
+                        "（主题池+入场信号），禁止复读用户原话或空话。"
+                        '重新输出 {"action":"propose_plan","plan":{…},"reply":"<短确认卡>"}；'
+                        "不要追问用户。确认前不要写盘工具。"
+                    )
                 elif criterion_bad:
                     bad = extract_plan_one_liner(reply) or "（空）"
                     redo = (
                         f"「一句话」不合格（当前：{bad}）。"
                         "必须 invent 具体可检验准则（主题池+入场信号），"
-                        "禁止复读用户原话或空话；然后仍用完整 ## 测试计划格式。"
+                        "禁止复读用户原话或空话；并带 plan 对象"
+                        '（{"action":"propose_plan","plan":{…}}）。'
                         "不要追问用户。确认前不要写盘工具。"
                     )
                 elif not ideate_nudged:
-                    redo = ideate_plan_nudge(work_lane)
+                    redo = ideate_plan_nudge(work_lane, plan=_task_plan)
                 else:
                     redo = (
-                        "请改成完整计划确认单格式（含 ## 标题、合格「一句话」准则、"
-                        "与「请回复执行」），不要空聊、不要复读用户；确认前不要写盘工具。"
+                        "请改成完整计划确认单格式（plan 对象 + ## 标题、"
+                        "合格「一句话」准则、与「请回复执行」），"
+                        "不要空聊、不要复读用户；确认前不要写盘工具。"
                     )
                 messages.append({"role": "user", "content": redo})
                 ideate_nudged = True
                 continue
             if reply and (
-                asks_user_permission(reply) or is_deferred_plan_reply(reply)
+                action_field == "ask"
+                or asks_user_permission(reply)
+                or is_deferred_plan_reply(reply)
             ):
                 no_progress += 1
                 go_now = is_go_now(
@@ -492,6 +580,17 @@ def run(
             )
             continue
         fp = tool_call_fingerprint(tool_name, arguments)
+        # 后台作业轮询：同一 read_report 上一结果仍在 running/pending/queued
+        # → 重打是合法轮询，不算重复/连击违约（有界，见 read_report 结果分支）
+        if tool_name == "read_report" and any(
+            f"status={s}" in (tried_briefs.get(fp) or "")
+            for s in ("running", "pending", "queued")
+        ):
+            tried_fps.discard(fp)
+            nudged_fps.discard(fp)
+            # 连击计数一并复位：本轮按新的一跳计
+            last_fp = None
+            last_tool_name = ""
         if fp in tried_fps:
             if fp in nudged_fps:
                 return _stall_stop(
@@ -750,7 +849,11 @@ def run(
             # 已注入新 how-to → 允许下一刀改写；勿再拦 write
             doc_heal_pending = False
             doc_heal_blocks = 0
-        update_state_from_tool(result, session_id, tool_name=tool_name)
+        _state_now = update_state_from_tool(result, session_id, tool_name=tool_name)
+        if isinstance(_state_now, dict):
+            _task_now = _state_now.get("task")
+            if isinstance(_task_now, dict):
+                _stage_live = str(_task_now.get("stage") or "").strip()
         tool_body = clip_tool_result_content(
             "工具结果：\n" + dumps_json(result)
         )
@@ -797,8 +900,17 @@ def run(
             )
         if tool_name == "read_report" and result.get("ok"):
             status = str(result.get("status") or "").strip().lower()
-            # 仍在跑：继续催读；已完成/失败/有分层摘要：解除闸
+            # 仍在跑：有界轮询；超限则优雅收束交还话筒（挂 pending，断点续读）
             if status in {"running", "pending", "queued"}:
+                running_polls += 1
+                if running_polls > WORKER_RUNNING_POLL_LIMIT:
+                    return _stall_stop(
+                        session_id,
+                        _job_polling_suspend_reply(),
+                        tools_seen,
+                        last_tool="read_report",
+                        label="job_polling",
+                    )
                 need_read_report = True
                 messages.append(
                     {
@@ -807,6 +919,7 @@ def run(
                     }
                 )
             else:
+                running_polls = 0
                 need_read_report = False
         if result.get("ok") and result.get("work_gate_switched"):
             allow, names, work_lane, work_kind, ideate = _refresh_work_gate(
@@ -860,6 +973,76 @@ def _refresh_work_gate(
         }
     )
     return allow_set, names, lane, kind, kind == "ideate"
+
+
+def _job_from_kind(kind: str) -> str:
+    """run.* / ops.scan → start_strategy_job 的 job 名。"""
+    key = str(kind or "").strip()
+    if key.startswith("run."):
+        return key.partition(".")[2].strip() or ""
+    if key == "ops.scan":
+        return "scan"
+    return ""
+
+
+def _guided_auto_step(
+    *,
+    stage: str,
+    entry_stage: str,
+    key: str,
+    exists: bool,
+    need_read_report: bool,
+    result_version: str,
+    job_hint: str,
+    kind: str,
+    auto_started: bool,
+    names: set[str],
+) -> Optional[Dict[str, Any]]:
+    """P2-lite：策略执行管的确定性步骤由 harness 直接推进，不耗 LLM。
+
+    只接管幂等/无歧义步骤：
+    - 读报告：gate 已要求（need_read_report）或作业运行中（stage=running）→ 直接读
+    - 断点续跑的 start：进本 bubble 时 stage 已是 validated（上轮 validate 过没开跑）
+      → 直接开跑（ignore_cache），不再靠 nudge 劝模型
+    - 缺目录 create：开跑前目录尚不存在 → 直接建
+    写内容 / 修错 / 叙述仍归模型；start 失败也交回模型走 heal。
+    """
+    k = str(key or "").strip()
+    if not k:
+        return None
+    if (
+        need_read_report or str(stage or "") == "running"
+    ) and "read_report" in names:
+        args: Dict[str, Any] = {
+            "kind": "execution",
+            "key": k,
+            "layers": ["enum", "price"],
+        }
+        if str(result_version or "").strip():
+            args["version_id"] = str(result_version).strip()
+        return {"tool": "read_report", "arguments": args}
+    if (
+        not auto_started
+        and str(stage or "") == "validated"
+        and str(entry_stage or "") == "validated"
+        and "start_strategy_job" in names
+    ):
+        job = (
+            str(job_hint or "").strip()
+            or _job_from_kind(kind)
+            or "price_factor"
+        )
+        return {
+            "tool": "start_strategy_job",
+            "arguments": {"job": job, "key": k, "ignore_cache": True},
+        }
+    if (
+        str(stage or "") in ("", "planned")
+        and not exists
+        and "strategy_ops" in names
+    ):
+        return {"tool": "strategy_ops", "arguments": {"action": "create", "key": k}}
+    return None
 
 
 def _zero_opportunity_heal_nudge() -> str:
@@ -1127,18 +1310,44 @@ def _keep_awaiting_execute(session_id: str) -> None:
         set_pending(PENDING_PLAN_CONFIRM, sid)
 
 
-def _remember_plan_digest(session_id: str, reply: str) -> None:
-    """把确认卡「一句话」写入 task.working_digest，供分流/后续轮记忆。"""
+def _card_kind_of(reply: str) -> str:
+    """确认卡类型（过渡兜底：模型未给 plan 对象时由正则判卡）。"""
+    if not reply:
+        return ""
+    if is_test_plan_confirm(reply):
+        return "test"
+    if is_portfolio_plan_confirm(reply):
+        return "portfolio"
+    if is_tag_plan_confirm(reply):
+        return "tag"
+    return ""
+
+
+def _remember_plan(
+    session_id: str,
+    plan_obj: Optional[Dict[str, Any]],
+    reply: str,
+) -> None:
+    """计划落 Task：结构化 plan 对象优先；过渡期卡片只抽「一句话」。"""
     sid = str(session_id or "").strip()
     if not sid:
         return
-    line = extract_plan_one_liner(reply)
+    line = ""
+    if isinstance(plan_obj, dict) and plan_obj:
+        line = str(plan_obj.get("one_liner") or "").strip()
     if not line:
+        line = extract_plan_one_liner(reply)
+    has_obj = isinstance(plan_obj, dict) and bool(plan_obj)
+    if not line and not has_obj:
         return
     try:
         from core.modules.agent.core.infra.memory.task_memory import patch_task
 
-        patch_task(sid, working_digest=line[:400])
+        patch_task(
+            sid,
+            working_digest=line[:400] if line else None,
+            plan=plan_obj if has_obj else None,
+        )
     except Exception:
         return
 
@@ -1149,14 +1358,17 @@ def _stall_stop(
     tools_seen: Sequence[Any],
     *,
     last_tool: str = "",
+    label: str = "stall",
 ) -> Dict[str, Any]:
     _keep_awaiting_execute(session_id)
-    _record_stall(session_id, last_tool=last_tool)
+    _record_stall(session_id, last_tool=last_tool, label=label)
     return {"reply": reply, "tools_seen": tools_seen}
 
 
-def _record_stall(session_id: str, *, last_tool: str = "") -> None:
-    """空转停住：把断点（stage + 最后动作）写进 Task，下一轮免重探。"""
+def _record_stall(
+    session_id: str, *, last_tool: str = "", label: str = "stall"
+) -> None:
+    """停住收束：把断点（stage + 最后动作）写进 Task，下一轮免重探。"""
     sid = str(session_id or "").strip()
     if not sid:
         return
@@ -1175,7 +1387,7 @@ def _record_stall(session_id: str, *, last_tool: str = "") -> None:
             bits.append(f"last_tool={last_tool}")
         if not bits:
             return
-        patch_task(sid, milestone="stall：" + "；".join(bits))
+        patch_task(sid, milestone=f"{label}：" + "；".join(bits))
     except Exception:
         return
 
@@ -1198,6 +1410,15 @@ def _probe_stall_stop_reply() -> str:
     return (
         "我连续多次只读文件/目录却没有写策略或开跑，已先停住以免空耗额度。"
         "请直接说「继续写策略并开跑」，或指明策略名与要跑的一层（价格回测/机会盘点）。"
+    )
+
+
+def _job_polling_suspend_reply() -> str:
+    """后台作业仍在运行：有界轮询已到上限，交还话筒（非故障停摆）。"""
+    return (
+        "后台回测/扫描作业还在运行，结果尚未落盘，我先停在这里以免空耗额度。\n"
+        "**作业完成后回复「执行」**，我会直接读取最新报告并汇报结果，"
+        "不需要补充其他信息。"
     )
 
 
@@ -1225,7 +1446,11 @@ def _normalize_tool_arguments(tool: str, arguments: Dict[str, Any]) -> Dict[str,
 
 
 def _tool_name_streak_key(tool: str, arguments: Dict[str, Any]) -> str:
-    """同名连击键：带 action 的门面工具按 action 拆开。"""
+    """同名连击键：带 action 的门面工具按 action 拆开。
+
+    read_report 同理按 kind+layers+version_id 拆开——连续读多层报告
+    （enum→price→portfolio…）是合法流水线，不得当游走误杀。
+    """
     name = str(tool or "").strip()
     action = ""
     if isinstance(arguments, dict):
@@ -1235,5 +1460,18 @@ def _tool_name_streak_key(tool: str, arguments: Dict[str, Any]) -> str:
         or name in {"strategy_ops", "tag_ops", "data_ext_ops", "post_process_ops"}
     ):
         return f"{name}:{action}"
+    if name == "read_report" and isinstance(arguments, dict):
+        kind = str(arguments.get("kind") or "").strip().lower()
+        layers = arguments.get("layers")
+        if isinstance(layers, list):
+            layer_key = ",".join(
+                sorted(str(x).strip() for x in layers if str(x).strip())
+            )
+        else:
+            layer_key = ""
+        version = str(arguments.get("version_id") or "").strip()
+        parts = [p for p in (kind, layer_key, version) if p]
+        if parts:
+            return f"{name}:{':'.join(parts)}"
     return name
 

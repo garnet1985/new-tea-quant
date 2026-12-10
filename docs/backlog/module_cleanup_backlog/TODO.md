@@ -116,6 +116,14 @@
 - 步数 / 防死循环后续（trace、重复工具停、无进展预算、设置项、软停可续）：见 [`../agent_worker_limits/TODO.md`](../agent_worker_limits/TODO.md)（默认硬顶已抬至 64）。  
 - **工具合并省猫粮（推迟）：** module_docs / core_code 收成 `action=` 工具等 — 见 [`../catfood_turn_billing/TODO.md`](../catfood_turn_billing/TODO.md)「后续：省猫粮（工具面）」。
 
+### modules.agent · P0/P1 后续（stage + 结构化协议线）
+
+- **reply_detect 检测器退役（有意推迟）：** `is_test_plan_confirm` / `is_portfolio_plan_confirm` / `is_tag_plan_confirm` / `asks_user_permission` / `is_deferred_plan_reply` / `is_next_step_offer` 已降级为「模型未给 plan/action 时的过渡兜底」；待 `lab/chains.jsonl` 加 `plan_unstructured` 采纳率计数跑 1–2 周后删正则、只留 schema 校验。  
+- **run.\* 管线收归程序驱动（P2）：** ~~harness 按 `task.stage` 自发下一步工具调用~~ **P2-lite 已落地**（读报告 / 断点 start / 缺目录 create 三类幂等步由 harness 直接执行）；剩余：write 槽也收成结构化输出（`{"action":"write_files","strategy_py":…,"settings_py":…}`）、mid-bubble 转移（validate→start）同样自动化，完成后删 `execute_now` / `read_report_now` / `probe_stall` / `no_permission` nudge。  
+- **worker `tried_fps` 并入 DEC-15 `visit_counts`**（键已兼容 `tool:<name>#<args_fp>`）；tried board 从散文注入改 short 结构化投影。  
+- **`work_lanes._KIND_RULES_*` / `nav/patterns` 口令正则退役：** kind 只信 `task.kind` + 显式决策点。  
+- create-exists 三处判定（worker 本地闸 / 工具层幂等 / `_strategy_exists` 变量）收敛到 `strategy_presence` 单源。
+
 ### machine_capacity · Windows `get_disk_type`
 
 - Win 用全机 `PhysicalDisk.MediaType`，忽略 `path`（DEC-03）。产品要按数据目录选盘时再补卷→磁盘映射。

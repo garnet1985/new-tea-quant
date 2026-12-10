@@ -25,11 +25,36 @@ def empty_task() -> Dict[str, Any]:
         "binding": {},
         "pending": "",
         "stage": "",
+        "plan": {},
         "milestones": [],
         "facts": {},
         "working_digest": "",
         "status": "active",
     }
+
+
+def _normalize_plan(raw: Any) -> Dict[str, Any]:
+    """task.plan 通用规范化（字符串截断 / defaults 列表）。
+
+    schema 语义（字段名、合格判定）在 ``intents/work/plan_object``；
+    这里只保证落盘形状稳定，避免 infra 反向依赖 intents。
+    """
+    if not isinstance(raw, dict):
+        return {}
+    out: Dict[str, Any] = {}
+    for key, val in raw.items():
+        name = str(key or "").strip()
+        if not name:
+            continue
+        if isinstance(val, str):
+            text = val.strip()
+            if text:
+                out[name] = text[:400]
+        elif isinstance(val, list):
+            items = [str(x).strip()[:120] for x in val if str(x or "").strip()]
+            if items:
+                out[name] = items[:8]
+    return out
 
 
 def normalize_task(raw: Any) -> Optional[Dict[str, Any]]:
@@ -44,6 +69,7 @@ def normalize_task(raw: Any) -> Optional[Dict[str, Any]]:
             and not raw.get("facts")
             and not raw.get("binding")
             and not raw.get("stage")
+            and not raw.get("plan")
         ):
             return None
     base = empty_task()
@@ -69,6 +95,7 @@ def normalize_task(raw: Any) -> Optional[Dict[str, Any]]:
             str(k): v for k, v in facts.items() if str(k).strip() and v is not None
         }
     base["working_digest"] = str(raw.get("working_digest") or "").strip()
+    base["plan"] = _normalize_plan(raw.get("plan"))
     status = str(raw.get("status") or "active").strip()
     base["status"] = status if status in TASK_STATUSES else "active"
     return base
@@ -324,6 +351,7 @@ def patch_task(
     status: Optional[str] = None,
     kind: Optional[str] = None,
     stage: Optional[str] = None,
+    plan: Optional[Dict[str, Any]] = None,
     binding_updates: Optional[Dict[str, Any]] = None,
     facts_updates: Optional[Dict[str, Any]] = None,
     milestone: Optional[str] = None,
@@ -341,6 +369,7 @@ def patch_task(
             and not facts_updates
             and kind is None
             and stage is None
+            and plan is None
         ):
             return None
         task = empty_task()
@@ -370,6 +399,9 @@ def patch_task(
                 TASK_STAGE_ORDER.index(key) > TASK_STAGE_ORDER.index(cur)
             ):
                 task["stage"] = key
+    if plan is not None:
+        # 整对象替换（对象小；revise 时由 harness 按新计划整体写入）
+        task["plan"] = _normalize_plan(plan)
     if goal is not None:
         task["goal"] = _clip(str(goal or "").strip(), TASK_GOAL_MAX_CHARS)
     if binding_updates:
@@ -451,6 +483,14 @@ def task_projection(session_id: str = DEFAULT_SESSION_ID) -> str:
     stage = str(task.get("stage") or "").strip()
     if stage:
         lines.append(f"- 管线进度：{stage}")
+    try:
+        from core.modules.agent.core.intents.work.plan_object import plan_projection
+
+        plan_text = plan_projection(task.get("plan"))
+    except Exception:
+        plan_text = ""
+    if plan_text:
+        lines.append(plan_text)
     facts = task.get("facts") if isinstance(task.get("facts"), dict) else {}
     if facts:
         import json

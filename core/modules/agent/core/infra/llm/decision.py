@@ -60,7 +60,12 @@ def decision(text: str, tool_names: set[str]) -> Dict[str, Any]:
     if isinstance(payload, dict):
         cleaned = usable_reply(payload.get("reply"))
         if cleaned:
-            return {"reply": cleaned}
+            # P1 协议：reply 可携带 action / plan 伴生字段，透传给调用方
+            out: Dict[str, Any] = {"reply": cleaned}
+            for key in ("action", "plan"):
+                if key in payload:
+                    out[key] = payload[key]
+            return out
         named = _tool_name_before_json(raw, tool_names)
         if named:
             return {"tool": named, "arguments": payload}

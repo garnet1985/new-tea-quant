@@ -96,6 +96,7 @@ def test_local_lookup_invokes_knowledge(monkeypatch):
                         {
                             "path": "wiki/strategy/strategy_portfolio.md",
                             "text": "夏普怎么算",
+                            "score": 120,
                         }
                     ],
                 },

@@ -37,3 +37,5 @@ changelog:
   - evaluate 金标整合：intent/（level1+harness+probe+二级）与 knowledge/（retrieval 并入 runner、colloquial）各就各位；修 4 个与产品口径冲突的金标（报价/大盘→search、待确认追问/叫停→work）；修「选这个」被票名探针抢走的 overlay 顺序 bug；新增金标自检测试（结构+语料对齐），删除死副本与悬空 advice_semantic 分支
   - nav route_from_plan 队列去重：模型同 action 多问（explain×2）不再重复入队重复执行
   - nav 重构为「LLM 全权语义 + 正则只做非语义硬闸」：删 go_now 长句 overlay 与 confirm 正则猜测（模型结果原样生效）、删缺口表死链（gaps.*）；状态契约（pending 白名单/纯续跑）前置短路零模型调用；红线安全网（收益保证）只加不减；LLM 失败重试一次、降级正则时 billing 记 degraded 可统计；classifier.md 补反过拒例。TRAP 卷 live 94.6%→100%，探针新增英文用例 I35/I36（多语言仅 LLM 可靠）
+  - 知识底线（找不到不瞎编）：gather/local_lookup 加相关性闸（词面分 ≥10 才算找到，阈值由检索金标校准），decide 链材料过闸后由 LLM 判「能否回答」（llm_reject → call search 兜底，防蹭词高分当答案）
+  - explain 合成接 LLM（P0-1）：decide 决策点一次调用完成「相关性判断 + 答案合成」（answer_style + synthesize 契约，材料没提的不编造），explain_draft 落 short 由 reply/guided 呈现；模板拼贴降级为无 provider 兜底；删除从未有写入方的 extras.explain_draft 死路径与独立 relevance 调用

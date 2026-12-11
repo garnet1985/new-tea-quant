@@ -74,8 +74,8 @@ class _GatherBase(ChainStep):
         elif hit is not None:
             enough = bool(hit)
         else:
-            # 零命中绝不装作「够」：miss 必须显式，走 call search 兜底或诚实追问
-            enough = bool(materials)
+            # 底线：零命中或全低分（不相干）都不算「找到了」→ miss 走 call search / 诚实收束
+            enough = bool(materials) and any(_relevant(m) for m in materials)
 
         patch: Dict[str, Any] = {
             "intent": "explain",
@@ -226,6 +226,21 @@ class _GatherBase(ChainStep):
         return out
 
 
+def _relevant(material: Dict[str, Any]) -> bool:
+    """材料相关性闸：得分制命中须过阈值；确定性来源（模块文档/报告/代码）直接算。"""
+    from core.modules.agent.core.policy.conf import KNOWLEDGE_RELEVANCE_MIN_SCORE
+
+    if str(material.get("source") or "") in {"module_doc", "report", "code"}:
+        return True
+    score = material.get("score")
+    if score is None:
+        return False
+    try:
+        return int(score) >= KNOWLEDGE_RELEVANCE_MIN_SCORE
+    except (TypeError, ValueError):
+        return False
+
+
 def _knowledge_hits(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if not isinstance(result, dict) or not result.get("ok"):
         return []
@@ -239,6 +254,7 @@ def _knowledge_hits(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
                     "source": "wiki",
                     "path": h.get("path"),
                     "text": (h.get("text") or h.get("heading") or "")[:500],
+                    "score": h.get("score"),
                 }
             )
     index = result.get("index") if isinstance(result.get("index"), dict) else None
@@ -249,6 +265,7 @@ def _knowledge_hits(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
                     "source": "index",
                     "title": h.get("title"),
                     "text": (h.get("note") or h.get("wiki") or "")[:500],
+                    "score": h.get("score"),
                 }
             )
     return out

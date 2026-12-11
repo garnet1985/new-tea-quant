@@ -79,7 +79,8 @@ class LocalLookupChain(ChainStep):
         elif hit is not None:
             enough = bool(hit)
         else:
-            enough = bool(materials)
+            # 相关性闸：低分命中不算「本地有了」
+            enough = bool(materials) and any(_relevant(m) for m in materials)
             # 日级行情/外网事实：wiki 噪声不得当「本地够了」挡 web
             if enough and _market_fact_needs_web(str(ctx.user_text or "")):
                 enough = False
@@ -145,6 +146,25 @@ class LocalLookupChain(ChainStep):
         return materials
 
 
+def _relevant(material: Dict[str, Any]) -> bool:
+    """相关性闸：得分制命中须过阈值；确定性清单（策略/数据列表）直接算。"""
+    from core.modules.agent.core.policy.conf import KNOWLEDGE_RELEVANCE_MIN_SCORE
+
+    if str(material.get("source") or "") in {
+        "strategy",
+        "data_table",
+        "data_source",
+    }:
+        return True
+    score = material.get("score")
+    if score is None:
+        return False
+    try:
+        return int(score) >= KNOWLEDGE_RELEVANCE_MIN_SCORE
+    except (TypeError, ValueError):
+        return False
+
+
 def _hits_from_knowledge(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if not isinstance(result, dict) or not result.get("ok"):
         return []
@@ -161,6 +181,7 @@ def _hits_from_knowledge(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any
                         "source": "wiki",
                         "path": h.get("path"),
                         "text": (h.get("text") or h.get("heading") or "")[:400],
+                        "score": h.get("score"),
                     }
                 )
         for h in index_hits:
@@ -170,6 +191,7 @@ def _hits_from_knowledge(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any
                         "source": "index",
                         "title": h.get("title"),
                         "text": (h.get("note") or h.get("wiki") or "")[:400],
+                        "score": h.get("score"),
                     }
                 )
         return out
@@ -181,6 +203,7 @@ def _hits_from_knowledge(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any
                     "source": "wiki",
                     "path": h.get("path"),
                     "text": (h.get("text") or h.get("heading") or "")[:400],
+                    "score": h.get("score"),
                 }
             )
     return out

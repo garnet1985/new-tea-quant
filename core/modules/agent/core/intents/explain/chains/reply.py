@@ -30,7 +30,8 @@ class ExplainReplyChain(ChainStep):
 
     def run(self, ctx: StepContext) -> StepResult:
         path = list(ctx.short.get("path") or []) + ["reply"]
-        draft = str(ctx.extras.get("explain_draft") or "").strip()
+        # decide 合成的草稿（short）优先；无草稿走模板拼贴降级
+        draft = str(ctx.short.get("explain_draft") or "").strip()
         if not draft:
             draft = _compose(ctx.short)
         if not draft:

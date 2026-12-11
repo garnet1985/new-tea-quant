@@ -8,6 +8,7 @@ aliases:
   - 扫描
   - scan
   - 机会数为 0
+  - 机会数为0
   - 实时行情
 summary: 后处理与扫描 SSOT 在模块 post_process。
 ---

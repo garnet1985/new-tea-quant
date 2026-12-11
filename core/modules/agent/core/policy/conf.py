@@ -167,6 +167,12 @@ READ_FILE_MAX_CHARS = 12_000  # C2：读文件默认上限（仍可用参数下�
 READ_URL_MAX_CHARS = 12_000
 SEARCH_FILES_MAX_HITS = 40
 SEARCH_FILES_MAX_LINE_CHARS = 200
+# 知识相关性闸：wiki/index 命中分数低于此值不算「找到了」（防不相干材料当答案）。
+# 由 retrieval 金标校准：正样本命中分 ≥12、负样本 ≤9，取中间值。
+KNOWLEDGE_RELEVANCE_MIN_SCORE = 10
+# explain 合成（decide 决策点：相关性判断 + 答案合成一次调用）
+EXPLAIN_SYNTH_MAX_TOKENS = 900
+EXPLAIN_SYNTH_TEMPERATURE = 0.2
 # wiki 检索 LLM 重排（默认开；仅命中数超阈值才触发，控成本；失败自动回退原序）
 WIKI_RERANK_ENABLED = True
 WIKI_RERANK_MIN_HITS = 6

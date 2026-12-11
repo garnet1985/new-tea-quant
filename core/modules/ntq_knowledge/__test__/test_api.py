@@ -29,3 +29,24 @@ def test_search_scope_all():
     out = NtqKnowledge.search("止损", scope="all")
     assert out["ok"] is True
     assert "wiki" in out and "index" in out
+
+
+def test_frontmatter_aliases_searchable():
+    """frontmatter aliases 必须参与检索（别名机制曾整体失效）。"""
+    out = NtqKnowledge.search_wiki("stock_list_filter")
+    assert out["ok"] is True
+    assert out["count"] >= 1
+    assert any(
+        "config_strategy_settings.md" in str(h.get("path") or "")
+        for h in out["hits"]
+    )
+
+
+def test_hits_carry_score():
+    """hit 必须携带 score，供相关性闸使用。"""
+    out = NtqKnowledge.search_wiki("夏普")
+    assert out["count"] >= 1
+    assert all(isinstance(h.get("score"), int) for h in out["hits"])
+    idx = NtqKnowledge.lookup_index("夏普怎么算")
+    assert idx["count"] >= 1
+    assert all(isinstance(h.get("score"), int) for h in idx["hits"])

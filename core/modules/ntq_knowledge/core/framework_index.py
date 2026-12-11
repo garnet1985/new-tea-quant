@@ -131,7 +131,12 @@ def match_entries(
         if score > 0:
             scored.append((score, entry))
     scored.sort(key=lambda x: (-x[0], str(x[1].get("title") or "")))
-    return [dict(e) for _, e in scored[: max(1, min(20, int(limit or 5)))]]
+    out: List[Dict[str, Any]] = []
+    for score, entry in scored[: max(1, min(20, int(limit or 5)))]:
+        row = dict(entry)
+        row["score"] = score
+        out.append(row)
+    return out
 
 
 def _score(query: str, entry: Dict[str, Any]) -> int:

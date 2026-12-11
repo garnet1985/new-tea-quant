@@ -31,7 +31,7 @@ class ExplainGuidedTemplateChain(ChainStep):
             or ctx.short.get("present_scenario")
             or "backtest_price"
         )
-        draft = str(ctx.extras.get("explain_draft") or "").strip()
+        draft = str(ctx.short.get("explain_draft") or "").strip()
         if not draft:
             draft = _compose_guided(ctx.short, scenario)
         return StepResult(

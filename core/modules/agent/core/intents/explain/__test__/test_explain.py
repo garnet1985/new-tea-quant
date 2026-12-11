@@ -135,6 +135,7 @@ def test_gather_concept_invokes_knowledge(monkeypatch):
                         {
                             "path": "wiki/strategy/config_strategy_settings.md",
                             "text": "策略 settings SSOT 在模块 strategy；USER_GUIDE",
+                            "score": 120,
                         }
                     ],
                 },
@@ -256,6 +257,52 @@ def _empty_invoke(step, catalog, name, arguments=None, *, short=None):
     }
 
 
+def _low_score_invoke(step, catalog, name, arguments=None, *, short=None):
+    """检索有返回但分数低于相关性阈值（换主题蹭词）。"""
+    if name == "search_knowledge":
+        return {
+            "ok": True,
+            "denied": False,
+            "name": name,
+            "result": {
+                "ok": True,
+                "hits": [
+                    {
+                        "path": "wiki/strategy/run_backtest.md",
+                        "text": "如何跑回测",
+                        "score": 3,
+                    }
+                ],
+            },
+            "error": None,
+        }
+    return {
+        "ok": True,
+        "denied": False,
+        "name": name,
+        "result": {"ok": True},
+        "error": None,
+    }
+
+
+def test_gather_low_score_hits_are_miss(monkeypatch):
+    """底线：不相干低分命中不许当「找到了」（防瞎编答案）。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+    from core.modules.agent.core.intents.explain.chains.gather import (
+        ExplainGatherConceptChain,
+    )
+
+    monkeypatch.setattr(mod, "invoke_allowed", _low_score_invoke)
+    out = ExplainGatherConceptChain().run(
+        StepContext(user_text="量子纠缠对回测有什么影响", session_id="g0low")
+    )
+    assert out.short_patch.get("wiki_enough") is False
+    assert out.miss is True
+    # 材料仍记录（trace 可见），但不作为答案依据
+    assert (out.short_patch.get("explain_hits") or [])[0].get("score") == 3
+
+
 def test_gather_zero_hits_is_miss(monkeypatch):
     """知识检索零命中：不允许装作「够」，miss 必须显式。"""
     from core.modules.agent.core.infra.loop.types import StepContext
@@ -337,3 +384,123 @@ def test_guided_template_zero_hits_uses_search_text():
         )
     )
     assert "尚未取到报告正文" in (without.output or "")
+
+
+def _fake_synth_reply(monkeypatch, payload_json: str):
+    from core.modules.agent.core.infra.llm import complete as complete_mod
+
+    def fake_complete(messages, **kwargs):
+        class _R:
+            reply = payload_json
+            usage = {}
+            ntq = None
+            model = "stub"
+            provider_id = "stub"
+
+        return _R()
+
+    monkeypatch.setattr(complete_mod, "complete_result", fake_complete)
+
+
+def test_decide_synthesizes_draft(monkeypatch):
+    """合成成功：relevant+answer → explain_draft 落 short，continue 收敛链。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.decide import (
+        ExplainDecideConceptChain,
+    )
+
+    _fake_synth_reply(
+        monkeypatch,
+        '{"relevant": true, "answer": "止盈止损在策略 settings 里配。"}',
+    )
+    out = ExplainDecideConceptChain().run(
+        StepContext(
+            user_text="怎么设置止盈止损",
+            session_id="d1",
+            provider_id="stub",
+            short={
+                "wiki_enough": True,
+                "explain_hits": [
+                    {"source": "wiki", "path": "a.md", "text": "止盈止损", "score": 14}
+                ],
+            },
+        )
+    )
+    assert out.status == "continue"
+    assert out.next == "explain/reply"
+    assert out.short_patch.get("explain_draft") == "止盈止损在策略 settings 里配。"
+    assert out.short_patch.get("enough_reason") == "llm_synth"
+
+
+def test_decide_llm_reject_calls_search(monkeypatch):
+    """合成判不相干（蹭词材料）→ call search。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.decide import (
+        ExplainDecideConceptChain,
+    )
+
+    _fake_synth_reply(monkeypatch, '{"relevant": false}')
+    out = ExplainDecideConceptChain().run(
+        StepContext(
+            user_text="量子纠缠对回测有什么影响",
+            session_id="d2",
+            provider_id="stub",
+            short={
+                "wiki_enough": True,
+                "explain_hits": [
+                    {"source": "wiki", "path": "b.md", "text": "如何跑回测", "score": 16}
+                ],
+            },
+        )
+    )
+    assert out.status == "call"
+    assert out.call_intent == "search"
+    assert out.short_patch.get("enough_reason") == "llm_reject"
+
+
+def test_decide_synth_failure_keeps_lexical(monkeypatch):
+    """合成失败 → 沿用词面闸结论（无草稿，reply 模板降级）。"""
+    from core.modules.agent.core.infra.llm import complete as complete_mod
+
+    def boom(messages, **kwargs):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(complete_mod, "complete_result", boom)
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.decide import (
+        ExplainDecideConceptChain,
+    )
+
+    out = ExplainDecideConceptChain().run(
+        StepContext(
+            user_text="怎么设置止盈止损",
+            session_id="d3",
+            provider_id="stub",
+            short={
+                "wiki_enough": True,
+                "explain_hits": [
+                    {"source": "wiki", "path": "a.md", "text": "止盈止损", "score": 14}
+                ],
+            },
+        )
+    )
+    assert out.status == "continue"
+    assert not (out.short_patch or {}).get("explain_draft")
+
+
+def test_reply_prefers_short_draft():
+    """reply 优先呈现 decide 合成的草稿。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.reply import ExplainReplyChain
+
+    out = ExplainReplyChain().run(
+        StepContext(
+            user_text="怎么设置止盈止损",
+            session_id="r9",
+            short={
+                "explain_draft": "止盈止损在策略 settings 里配。",
+                "explain_hits": [{"source": "wiki", "path": "a.md", "text": "旧材料"}],
+            },
+        )
+    )
+    assert (out.output or "").strip() == "止盈止损在策略 settings 里配。"

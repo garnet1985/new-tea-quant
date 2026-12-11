@@ -172,3 +172,13 @@
 - [x] 产品 data_source → `userspace/modules/ntq_external`（data_source）（handlers + mapping + providers）
 - [x] 序列关系场景 → `userspace/modules/ntq_series_relation`（引擎仍 core）
 - [x] 删除 `userspace/extensions/`（无兼容）
+
+## Agent 知识/nav 线遗留（2026-12-11 评审）
+
+| 优先级 | 项 | 说明 |
+|--------|------|------|
+| P1 | 工具证据类结果保留更长 | `WORKING_KEEP_TOOL_PAIRS=2` + 3500 字硬顶会把多步 work 中第 3 步前的检索/读文件结果压成「只留工具名」，模型可能重复劳动。建议对证据类（search/read/read_report）保留更长，只压写类结果。评审四-6 |
+| P1 | worker 写操作失败幂等性端到端用例 | 工具第一次返回失败 → 断言不重复写、task 状态停在可恢复点。评审三「未验证」项；这是「用户以为做完了但其实没做」唯一的提前拦截点。不要靠读代码，补 e2e |
+| P2 | A/B 选卡回放进 CI | `--select` 需真 provider；可做成录播式（录制 provider 应答回放），让选卡质量回归可自动跑。评审四-4 |
+| P2 | catalog 提取字段名列 | `stock_list_filter` 类精确标识符靠 aliases 显式声明；可从 aliases 自动提取带下划线的项进目录。评审二-8（E05 现 R@3 已过，收益边际） |
+| P3 | 词典缺口：回撤/K线词条本体 | 排查路径已通（data_infrastructure 新节），报告/组合文档缺「回撤」词条本身；可由 AI 批量补 |

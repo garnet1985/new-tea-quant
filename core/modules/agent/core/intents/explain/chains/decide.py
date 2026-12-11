@@ -27,35 +27,47 @@ CHAIN_GUIDED = "explain/guided_template"
 
 _SYNTH_MAX_HITS = 6
 _SYNTH_SNIPPET_CHARS = 500
-# 窗口配额：真正文最多占 4 位，保证词面候选至少能进 2 位
-# （3 篇选卡 × 2 canonical = 最多 6 篇真正文，不设配额会把词面全部挤出窗口，
-#   选卡选错时正确的词面候选就被屏蔽了）
-_MODULE_DOC_WINDOW_MAX = 4
+# 窗口配额（按来源分组）：真正文 ≤3、选卡页 ≤2、词面保底 ≥2。
+# 教训：只限 module_doc 不够——3 篇选卡 × 2 canonical 的真正文 + 选卡页正文
+# 能把 6 位窗口占满，词面候选一条进不来（选卡选错时正确材料被屏蔽）。
+_MODULE_DOC_WINDOW_MAX = 3
+_WIKI_DOC_WINDOW_MAX = 2
+_LEXICAL_WINDOW_MIN = 2
 
 
 def _synth_window(materials: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """按排序取合成窗口；真正文超配额时让位，词面/薄壳保底进窗。"""
-    window: List[Dict[str, Any]] = []
-    md_count = 0
-    skipped: List[Dict[str, Any]] = []
+    """按来源配额组装合成窗口：module_doc≤3、wiki_doc≤2、词面保底≥2，余量按序回填。"""
+
+    def bucket_of(material: Dict[str, Any]) -> str:
+        source = str(material.get("source") or "")
+        if source in {"module_doc", "report"}:
+            return "module"
+        if source == "wiki_doc":
+            return "wiki"
+        if source in {"wiki", "index"}:
+            return "lexical"
+        return "other"
+
+    # 材料已按 _ranked 排序（真正文>选卡页>词面）；分桶保持各自内部顺序
+    buckets: Dict[str, List[Dict[str, Any]]] = {"module": [], "wiki": [], "lexical": [], "other": []}
     for material in materials:
+        buckets[bucket_of(material)].append(material)
+
+    window: List[Dict[str, Any]] = []
+    window.extend(buckets["module"][:_MODULE_DOC_WINDOW_MAX])
+    # 词面保底：先占 2 位，不被前两层挤掉
+    window.extend(buckets["lexical"][:_LEXICAL_WINDOW_MIN])
+    # 剩余名额：选卡页优先，再回填真正文，再补词面
+    rest: List[Dict[str, Any]] = []
+    rest.extend(buckets["wiki"][:_WIKI_DOC_WINDOW_MAX])
+    rest.extend(buckets["module"][_MODULE_DOC_WINDOW_MAX:])
+    rest.extend(buckets["lexical"][_LEXICAL_WINDOW_MIN:])
+    rest.extend(buckets["other"])
+    for material in rest:
         if len(window) >= _SYNTH_MAX_HITS:
             break
-        if (
-            material.get("source") in {"module_doc", "report"}
-            and md_count >= _MODULE_DOC_WINDOW_MAX
-        ):
-            skipped.append(material)
-            continue
-        if material.get("source") in {"module_doc", "report"}:
-            md_count += 1
         window.append(material)
-    # 窗口未满时回填被让位的真正文（词面不足时才补）
-    for material in skipped:
-        if len(window) >= _SYNTH_MAX_HITS:
-            break
-        window.append(material)
-    return window
+    return window[:_SYNTH_MAX_HITS]
 
 
 class _DecideBase(ChainStep):

@@ -151,3 +151,12 @@ def test_redline_safety_net_keeps_rest_of_pipeline():
     )
     assert out.kind == "redline"
     assert "redline_safety_net" in out.flags
+
+def test_regex_fallback_non_cjk_is_unknown():
+    """降级路径守卫：非中文且词面零命中 → unknown，不硬套 explain（I33/I34 教训）。"""
+    from core.modules.agent.core.nav.router import regex_route
+
+    assert regex_route("asdkjfhqwe").kind == "unknown"
+    assert regex_route("book me a flight to Shanghai").kind == "unknown"
+    # 中文口语失配仍落 explain（降级路径对中文有基本价值）
+    assert regex_route("这个参数咋配来着").kind == "explain"

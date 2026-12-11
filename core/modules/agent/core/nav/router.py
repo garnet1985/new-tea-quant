@@ -463,7 +463,19 @@ def _detect_regex_kinds(raw: str) -> List[str]:
         if m:
             hits.append((m.start(), m.end(), "work"))
 
-    return _order_hits(hits) or ["explain"]
+    return _order_hits(hits) or [_fallback_kind(raw)]
+
+
+def _fallback_kind(raw: str) -> str:
+    """正则兜底无命中时的默认。
+
+    非中文（含乱码、英文无产品词）→ unknown：降级路径对这类输入没有可靠
+    判断力，默认 explain 会「拿说明书问答硬套一切」（probe I33/I34 的教训）。
+    中文 → explain（中文口语下正则失配仍有价值）。
+    """
+    if not re.search(r"[\u4e00-\u9fff]", raw):
+        return "unknown"
+    return "explain"
 
 
 def _add_match(hits: List[Hit], raw: str, pattern: re.Pattern[str], action: str) -> None:
@@ -502,8 +514,8 @@ def _order_hits(hits: Sequence[Hit]) -> List[str]:
 
 
 def _empty_route() -> Route:
-    item = PlanItem(i=1, action="explain", text="")
-    return Route(kind="explain", queue=("explain",), plan=(item,))
+    item = PlanItem(i=1, action="unknown", text="")
+    return Route(kind="unknown", queue=("unknown",), plan=(item,))
 
 
 def _mode_from_env() -> str:

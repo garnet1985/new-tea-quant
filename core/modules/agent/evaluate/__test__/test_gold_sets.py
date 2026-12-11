@@ -174,3 +174,40 @@ def test_wiki_canonical_docs_point_to_real_module_docs() -> None:
             assert target.is_file(), (
                 f"canonical 指针目标不存在: {pointer}（{entry['id']} 指向 {target}）"
             )
+
+# ---------------------------------------------------------------------------
+# 知识召回门禁（把前几轮「改文档 + 改排序」的收益锁成资产）
+# 任何动 wiki / 排序 / 别名的改动退步越过下限 → CI 红。纯离线，不打 LLM。
+# ---------------------------------------------------------------------------
+
+def test_knowledge_recall_floor() -> None:
+    from core.modules.agent.evaluate.knowledge.colloquial import (
+        KNOWLEDGE_CASES,
+        evaluate,
+    )
+
+    buckets = evaluate(list(KNOWLEDGE_CASES), ks=(1, 3))
+    colloquial = buckets["colloquial"]
+    exact = buckets.get("exact")
+
+    r1 = colloquial.doc_at_k.get(1, 0) / max(1, colloquial.doc_relevant)
+    r3 = colloquial.doc_at_k.get(3, 0) / max(1, colloquial.doc_relevant)
+    assert r1 >= 0.80, (
+        f"口语卷 R@1={r1:.0%} 跌破门禁 0.80（改动 wiki/_ranked/别名前先跑 "
+        "python -m core.modules.agent.evaluate.knowledge.colloquial 对照）"
+    )
+    assert r3 >= 0.95, f"口语卷 R@3={r3:.0%} 跌破门禁 0.95"
+
+    # 零命中 = 模型拿不到任何证据；只统计正样本（negative 零命中是期望行为）
+    positive_zero = colloquial.zero_hit + (exact.zero_hit if exact else 0)
+    positive_total = colloquial.total + (exact.total if exact else 0)
+    assert positive_zero <= 1, (
+        f"正样本零命中 {positive_zero}/{positive_total} 超过门禁 1："
+        f"{colloquial.zero_queries + (exact.zero_queries if exact else [])}"
+    )
+    # 负样本：wiki 没有的主题不得误报
+    neg = buckets.get("negative")
+    if neg is not None:
+        assert neg.false_positive == 0, (
+            f"negative 误报 {neg.false_positive}/{neg.total}：检索把无关主题当答案"
+        )

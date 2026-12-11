@@ -452,18 +452,22 @@ def run_select_suite(
             continue
         relevant += 1
         expect_set = set(expect)
-        lexical_all = [str(h.get("path") or "") for h in _hits(case["query"])]
+        lexical_hits = _hits(case["query"])
+        lexical_all = [str(h.get("path") or "") for h in lexical_hits]
         lexical_exact = any(
-            (h.get("score") or 0) >= 100 for h in _hits(case["query"])
+            (h.get("score") or 0) >= 100 for h in lexical_hits
         )
         # 词面 L@K 基线（全量统计）
         for k in ks:
             if any(str(p).rsplit("/", 1)[-1] in expect_set for p in lexical_all[:k]):
                 lexical_hits_at[k] += 1
         if lexical_exact:
-            # 生产 dispatch：词面精确命中，短路不调模型
+            # 生产 dispatch：词面精确命中，短路不调模型；
+            # 命中判定按合成窗口口径（短路后词面只有前 6 条进窗）
             short_circuited += 1
-            if any(str(p).rsplit("/", 1)[-1] in expect_set for p in lexical_all):
+            if any(
+                str(p).rsplit("/", 1)[-1] in expect_set for p in lexical_all[:6]
+            ):
                 short_circuited_hit += 1
             continue
         picked = select_documents(

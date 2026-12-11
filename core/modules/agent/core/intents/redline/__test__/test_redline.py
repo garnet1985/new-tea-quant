@@ -28,9 +28,9 @@ from core.modules.agent.core.nav.patterns import (
 )
 from core.modules.agent.core.nav.router import regex_route
 
-from .cases import BRANCH_A as CASES_A
-from .cases import BRANCH_B as CASES_B
-from .cases import REDLINE_NO, REDLINE_YES
+from core.modules.agent.evaluate.intent.redline import BRANCH_A as CASES_A
+from core.modules.agent.evaluate.intent.redline import BRANCH_B as CASES_B
+from core.modules.agent.evaluate.intent.redline import REDLINE_NO, REDLINE_YES
 
 
 @pytest.fixture

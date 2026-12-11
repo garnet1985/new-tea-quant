@@ -145,10 +145,10 @@ def _score(query: str, entry: Dict[str, Any]) -> int:
         if not k:
             continue
         keywords.append(k)
+        # 只按 query↔条目的实际相关度给分；与 query 无关的自证（关键词在自家标题里）
+        # 不给分，否则任何 query 都有保底命中，miss 永远不可见
         if k in query or query in k:
             score += 5
-        elif len(k) >= 2 and k in title:
-            score += 1
     wiki = str(entry.get("wiki") or "").lower()
     if query in wiki:
         score += 2

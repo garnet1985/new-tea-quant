@@ -65,7 +65,7 @@ def test_catalog_localizes_module_copy(client, monkeypatch):
     res = client.get("/api/v1/modules/catalog")
     assert res.status_code == 200
     modules = res.get_json()["message"]["modules"]
-    agent = next(m for m in modules if m["name"] == "modules.agent_legacy")
+    agent = next(m for m in modules if m["name"] == "modules.agent")
     assert agent["display_title"] == "Your AI assistant"
     assert "AI agent" in agent["description"]
     Locale.reload()

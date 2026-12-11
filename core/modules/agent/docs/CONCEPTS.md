@@ -47,7 +47,7 @@
 | 一级 | 二级 / 主链 | 要点 |
 |------|-------------|------|
 | **扫描** | 依赖齐全? → 否：**work 内**借数据/更新（continue + `return_to`，非 root call）→ 执行 → **present 交付** | 深读报告下一轮 → explain/report |
-| **策略** | **制定**：计划 ⇄ 确认 ⇄ 调整 → 执行 →（可选借标签/数据）→ 可简化因子? → 用户同意则 **借标签**（接回填策略）→ present；**改进**：确认 → 归因&滚动（或缺思路 **call search**）→ 新计划 → 确认 → 执行 → 汇报&对比 | 解读/评估不进策略 nav |
+| **策略** | **制定**：计划 ⇄ 确认 ⇄ 调整 → 执行。`stage` 为 written / validated / reported 且已有 strategy key：改条件走封闭链（程序预加载规则，一次决策只出 patch 或一句追问，然后程序 validate 并 start），不进开放 worker。作业 running 时不改文件。**改进**：未执行完仍进 worker（归因/滚动）；已执行则同一条封闭链。空 key 不开作业。入口由模型选，不靠口语句式正则改写 | 解读/评估不进策略 nav |
 | **标签** | **新**：计划 → 确认（否→调整）→ 执行；**更新**：需要? → 否：已最新；是 → 执行 | 被策略借来时带着因子，少重复确认 |
 | **数据** | **更新**：需要? → 权限? → 执行 / 会员\|自定义；**查找**：本地有? → 汇报 / 无则 **handoff search**（仅外网事实）；**契约**：问询缺槽 → 执行 → 汇报 | 扫描缺数只借「更新」 |
 | **分析** | 数据关联：问询缺失 → 执行 → 汇报 | ≈ series_relation |
@@ -282,7 +282,7 @@ search: { goal, path: [local_db: miss], next: web_search, status: suspended }
 
 **连击闸按「工具:维度」拆键，轮询不算违约：** 多 action 门面按 action 拆（`strategy_ops:write`），`read_report` 按 `kind+layers+version_id` 拆——连续读多层报告（enum→price→portfolio→rolling）是合法流水线，不得当游走误杀。`read_report` 返回 `running/pending/queued` 时重打是**合法轮询**：不计指纹/连击违约，但同一 bubble 轮询超 `WORKER_RUNNING_POLL_LIMIT` → **优雅收束交还话筒**（话术「作业还在跑，完成后回复「执行」」，挂 pending、milestone 记 `job_polling` 断点），禁止紧循环烧猫粮直到撞闸误报「空转」。
 
-**Guided 自动步（P2-lite）：** 策略执行管（`run.*` / `investigate` / `ops.scan`）里**幂等/无歧义的管线步骤由 harness 直接执行，不问 LLM**：① 读报告（read gate 已要求或作业运行中）→ 直接 `read_report`；② 进 bubble 时 `stage=validated`（上轮 validate 过没开跑）→ 直接 `start_strategy_job(ignore_cache)`；③ 开跑前缺目录 → 直接 `create`。LLM 只保留内容槽：write/patch 修准则、修错 heal、最终叙述。确定性步骤**结构上不再空转**且零模型调用；start 失败立即交回模型走 how-to heal，不自动重试。
+**Guided 自动步（P2-lite）：** 策略执行管（`run.*` / `investigate` / `ops.scan`）里**幂等/无歧义的管线步骤由 harness 直接执行，不问 LLM**：① 读报告（本轮作业刚启动，或 stage 尚不是 written/validated/reported）→ 直接 `read_report`；② 进 bubble 时 `stage=validated`（上轮 validate 过没开跑）→ 直接 `start_strategy_job(ignore_cache)`；③ 开跑前缺目录 → 直接 `create`。**`stage=reported` 表示报告已交付**。已执行策略上的改条件不进开放 worker：程序先加载 `strategy.py` 与 `settings.py`，一次决策只返回 settings `patch`（阈值写死在钩子里时可附完整 `strategy_py`，走现有 write）或一句追问；程序接着 `validate` → `start_strategy_job(ignore_cache)`。validate 或 start 失败只再决策一次，并带上错误和已加载的 how-to，仍然不开放探路。新报告只在这轮作业跑完后呈现。开放 worker 留给第一次写策略，以及尚未执行完的归因/滚动。
 
 **Worker 结构化协议（P1）：** worker 输出除 `{"tool":…}` / `{"reply":…}` 外，可显式声明 `action`（`propose_plan` / `ask` / `deliver`）并携带 `plan` 对象（`kind / one_liner / pool / entry / exits / key / defaults`）。harness 对 plan 做 schema 校验后落 **`task.plan`**（revise 按对象整替，不再整卡重生成；「一句话」结构闸唯一实现在 `plan_object.criterion_line_ok`）。确认卡正则（`reply_detect`）降级为「模型未给 plan 时的过渡兜底」；新路径一律走 plan 对象。
 

@@ -108,14 +108,6 @@
 - `compare_run_summaries` 绑死归因 summary → 上 contracts 或迁回 strategy。  
 - XGB SHAP 摘要重复。
 
-### modules.agent_legacy
-
-- `_strategy_key` / `_tag_key` 近重复；`tool_runner` 巨型 import map；`read_reports` 过大。  
-- 单测深导入 strategy.core；`conf/__init__` 再导出可缩。  
-- `read_url` / `web_search` User-Agent 与 module 版本漂移。  
-- 步数 / 防死循环后续（trace、重复工具停、无进展预算、设置项、软停可续）：见 [`../agent_worker_limits/TODO.md`](../agent_worker_limits/TODO.md)（默认硬顶已抬至 64）。  
-- **工具合并省猫粮（推迟）：** module_docs / core_code 收成 `action=` 工具等 — 见 [`../catfood_turn_billing/TODO.md`](../catfood_turn_billing/TODO.md)「后续：省猫粮（工具面）」。
-
 ### modules.agent · P0/P1 后续（stage + 结构化协议线）
 
 - **reply_detect 检测器退役（有意推迟）：** `is_test_plan_confirm` / `is_portfolio_plan_confirm` / `is_tag_plan_confirm` / `asks_user_permission` / `is_deferred_plan_reply` / `is_next_step_offer` 已降级为「模型未给 plan/action 时的过渡兜底」；待 `lab/chains.jsonl` 加 `plan_unstructured` 采纳率计数跑 1–2 周后删正则、只留 schema 校验。  

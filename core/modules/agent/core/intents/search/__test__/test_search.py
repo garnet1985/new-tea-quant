@@ -17,7 +17,7 @@ from core.modules.agent.core.intents.search.run import run
 from core.modules.agent.core.infra.loop.types import StepContext
 from core.modules.agent.core.nav.search import SearchNavStep, route
 
-from .cases import (
+from core.modules.agent.evaluate.intent.search import (
     SEARCH_IN_APP,
     SEARCH_LOCAL_ENOUGH,
     SEARCH_LOCAL_MISS,

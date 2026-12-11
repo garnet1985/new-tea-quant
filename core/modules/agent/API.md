@@ -8,4 +8,4 @@
 
 `run`：门卫 → `infra.loop.runner`（root queue → intents）→ present → 落盘 / 猫粮结算。返回 `reply` / `handoff` / `mode` / `catfood_spent` / `balance` 等。
 
-契约：`AgentError`、`ToolSpec`（`contracts.py`）。归档实现仍在 `modules.agent_legacy`。
+契约：`AgentError`、`ToolSpec`（`contracts.py`）。

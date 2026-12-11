@@ -45,7 +45,6 @@ class _GatherBase(ChainStep):
     kind: ClassVar[StepKind] = "chain"
     decide_next: ClassVar[str]
     tools: ClassVar[Sequence[str]]
-    default_enough: ClassVar[bool] = True
     mode: ClassVar[str] = "concept"
 
     def decide_policy(self) -> DecidePolicy:
@@ -75,7 +74,8 @@ class _GatherBase(ChainStep):
         elif hit is not None:
             enough = bool(hit)
         else:
-            enough = bool(materials) if materials else self.default_enough
+            # 零命中绝不装作「够」：miss 必须显式，走 call search 兜底或诚实追问
+            enough = bool(materials)
 
         patch: Dict[str, Any] = {
             "intent": "explain",
@@ -265,7 +265,6 @@ class ExplainGatherConceptChain(_GatherBase):
     id: ClassVar[str] = "explain/gather_concept"
     decide_next: ClassVar[str] = "explain/decide_concept"
     tools: ClassVar[Sequence[str]] = _WIKI_TOOLS
-    default_enough: ClassVar[bool] = True
     mode: ClassVar[str] = "concept"
 
 
@@ -273,7 +272,6 @@ class ExplainGatherReportChain(_GatherBase):
     id: ClassVar[str] = "explain/gather_report"
     decide_next: ClassVar[str] = "explain/decide_report"
     tools: ClassVar[Sequence[str]] = _REPORT_TOOLS
-    default_enough: ClassVar[bool] = False
     mode: ClassVar[str] = "report"
 
 
@@ -281,5 +279,4 @@ class ExplainGatherCodeChain(_GatherBase):
     id: ClassVar[str] = "explain/gather_code"
     decide_next: ClassVar[str] = "explain/decide_code"
     tools: ClassVar[Sequence[str]] = _CODE_TOOLS
-    default_enough: ClassVar[bool] = True
     mode: ClassVar[str] = "code"

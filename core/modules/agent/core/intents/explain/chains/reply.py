@@ -1,4 +1,8 @@
-"""explain/reply — 用 gather 材料拼解释（套 answer_style 语气约束）。"""
+"""explain/reply — 用 gather 材料拼解释（套 answer_style 语气约束）。
+
+零材料时不装懂：优先透传 call search 带回的答复；再落诚实 miss 文案
+（``explain_exhausted``）。禁止自信 stub。
+"""
 
 from __future__ import annotations
 
@@ -30,13 +34,13 @@ class ExplainReplyChain(ChainStep):
         if not draft:
             draft = _compose(ctx.short)
         if not draft:
+            # 本机没摘到材料时：先透传 call search 带回的答复（含其诚实 miss 文案）
+            draft = search_pass_through(ctx.short)
+        if not draft:
             try:
-                draft = load_reply("explain_stub").strip()
+                draft = load_reply("explain_exhausted").strip()
             except Exception:
-                draft = (
-                    "这块我可以按产品文档帮您讲清楚。"
-                    "更细的用法或报告解读，您可以再具体问一句。"
-                )
+                draft = "这题我暂时没查到足够依据，怕跟您说错。您可以换个问法再试。"
         return StepResult(
             status="done",
             output=draft,
@@ -75,3 +79,11 @@ def _compose(short: Dict[str, Any]) -> str:
         lines.append("")
         lines.append("（以上按产品文档归纳，不构成投资建议。）")
     return "\n".join(lines).strip()
+
+
+def search_pass_through(short: Dict[str, Any]) -> str:
+    """call search 带回的答复直接透传（search 侧已含诚实 miss 文案）。"""
+    materials = short.get("search_materials")
+    if isinstance(materials, str):
+        return materials.strip()
+    return ""

@@ -23,7 +23,7 @@ changelog:
 - version: 0.6.2
   changes:
   - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
-  - 原实现归档为 modules.agent_legacy；产品暂仍依赖 legacy
+  - CLI 与 BFF 都走本模块；归档包 agent_legacy 已删除
   - wiki 语料迁入 modules.ntq_knowledge；新增 search_knowledge
   - 写盘 pack 固定注入 strategy/docs/use_strategy_hooks.md；doc_heal 候选改短卡
   - how-to 短目录 + LLM/启发式选卡注入（doc_catalog）；失败后按 id 喂正文
@@ -31,3 +31,6 @@ changelog:
   - P1 结构化协议：worker 输出 action（propose_plan/ask/deliver）+ plan 对象，落 task.plan（revise 整替）；「一句话」结构闸收敛到 plan_object；pending 规则先行（白名单确认/硬叫停不进模型，歧义才进 LLM）
   - read_report 连击误杀根治：连击键按 kind+layers+version 拆分（多层连读不再误判游走）；运行中作业轮询有界（超 WORKER_RUNNING_POLL_LIMIT 优雅交还话筒挂 pending 续跑，不再烧猫粮后误报空转）
   - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
+  - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
+  - 已执行策略改条件走封闭链：程序预加载规则，一次决策只出 patch 或追问，然后 validate 并 start；不再把这轮丢进开放 worker 让模型 read_file。zero_opportunity 不再要求自己去读文件
+  - 知识检索零命中显式化：gather 统一「有材料才算够」，miss 进链 trace；explain 收敛先透传 call search 答复、再落诚实 miss 文案，删除自信 stub（explain_stub）

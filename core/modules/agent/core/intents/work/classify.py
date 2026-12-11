@@ -197,7 +197,7 @@ def resolve_entry(
     billing: Optional[Dict[str, Any]] = None,
     session_id: str = "",
 ) -> Tuple[WorkBranch, str, str]:
-    """有 provider → 模型选入口；否则 / 失败 → 正则。"""
+    """有 provider → 模型选入口；否则 / 失败 → 正则弱兜底。"""
     pid = str(provider_id or "").strip()
     if pid:
         decided = _resolve_entry_llm(

@@ -20,6 +20,57 @@ def strategy_key_from_task(task: Optional[Mapping[str, Any]]) -> str:
     return str(binding.get("strategy_key") or "").strip().strip("/")
 
 
+# 文件已写过或作业已跑过：下一句是接着这条策略，不是新开一条
+_EXECUTED_STAGES = frozenset({"written", "validated", "running", "reported"})
+# 可以改规则并重跑的进度。running 先等作业结束，不在半路改文件。
+REVISE_STAGES = frozenset({"written", "validated", "reported"})
+
+
+def bound_strategy_key(session_id: str) -> str:
+    """当前任务或最近一张任务卡上的策略 key。"""
+    from core.modules.agent.core.infra.memory.task_memory import (
+        get_recent_cards,
+        get_task,
+    )
+
+    key = strategy_key_from_task(get_task(session_id))
+    if key:
+        return key
+    for card in reversed(get_recent_cards(session_id)):
+        key = strategy_key_from_task(card)
+        if key:
+            return key
+    return ""
+
+
+def executed_strategy(session_id: str) -> Tuple[str, str]:
+    """管线已写过或跑过时返回 ``(key, stage)``；否则 ``("", "")``。看 stage，不看用户原话。"""
+    from core.modules.agent.core.infra.memory.task_memory import (
+        get_recent_cards,
+        get_task,
+    )
+
+    task = get_task(session_id)
+    stage = str((task or {}).get("stage") or "").strip()
+    if stage in _EXECUTED_STAGES:
+        key = strategy_key_from_task(task)
+        if key:
+            return key, stage
+    for card in reversed(get_recent_cards(session_id)):
+        stage = str(card.get("stage") or "").strip()
+        if stage not in _EXECUTED_STAGES:
+            continue
+        key = strategy_key_from_task(card)
+        if key:
+            return key, stage
+    return "", ""
+
+
+def executed_strategy_key(session_id: str) -> str:
+    """管线已写过或跑过时返回策略 key；否则空。"""
+    return executed_strategy(session_id)[0]
+
+
 def resolve_strategy_presence(
     key: str = "",
     *,
@@ -89,7 +140,7 @@ _STAGE_HINTS: dict[str, str] = {
     "written": "文件已写：下一步 strategy_ops action=validate；validate 过了才准 start。",
     "validated": "validate 已过：下一步 start_strategy_job（ignore_cache:true），禁止再 ops 空转。",
     "running": "作业已启动：下一步 read_report（kind=execution）；禁止直接 reply 空转。",
-    "reported": "报告已读：向用户汇报结果；要改先 write/patch，再 validate → start 重跑。",
+    "reported": "报告已经交给过用户。不要再 read_report 复述。按用户这句 write/patch → validate → start 重跑。",
 }
 
 
@@ -117,14 +168,24 @@ def strategy_presence_nudge(
             "须先 strategy_ops action=create，再 write → validate → start_strategy_job。"
         )
     ver = str(result_version or "").strip()
-    if ver:
+    st = str(stage or "").strip()
+    if ver and st == "reported":
+        bits.append(
+            f"【本地结果】版本 `{ver}` 的报告已经交付。"
+            "禁止 read_report 再讲一遍。按用户这句改策略并重跑。"
+        )
+    elif ver and st in {"written", "validated"}:
+        bits.append(
+            f"【本地结果】盘上有旧版本 `{ver}`。"
+            "先完成当前 write/validate/start，不要先读旧报告复述。"
+        )
+    elif ver:
         bits.append(
             f"【本地结果】已有 simulation 版本 `{ver}`（enum/price 已落盘）。"
             "禁止空转；立刻 `read_report`（kind=execution，layers:[\"enum\",\"price\"]，"
             f"version_id={ver}）读出机会数/收益后再 reply。"
             "机会数为 0 也要先读报告说明，不要假装没跑完。"
         )
-    st = str(stage or "").strip()
     hint = _STAGE_HINTS.get(st, "")
     if hint:
         bits.append(f"【任务进度】stage={st}：{hint}")

@@ -15,7 +15,6 @@ _OFFICIAL_MODULE_SETTINGS_HREF: Dict[str, str] = {
     "infra.db": "/settings/database",
     "infra.ai": "/settings/ai",
     "modules.agent": "/settings/agent",
-    "modules.agent_legacy": "/settings/agent",
     "infra.trace": "/settings/feedback",
 }
 

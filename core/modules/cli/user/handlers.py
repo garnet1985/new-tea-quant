@@ -888,8 +888,8 @@ class UserHandlers:
 
     @staticmethod
     def _run_agent(args: argparse.Namespace) -> None:
-        from core.modules.agent_legacy import Agent
-        from core.modules.agent_legacy.contracts import AgentError
+        from core.modules.agent import Agent
+        from core.modules.agent.contracts import AgentError
 
         UserHandlers.setup_logging(verbose=bool(getattr(args, "verbose", False)))
         session_id = str(getattr(args, "agent_session", None) or "").strip() or None

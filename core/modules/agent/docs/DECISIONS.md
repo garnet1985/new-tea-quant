@@ -130,11 +130,11 @@
 ## DEC-12：归档为 agent_legacy；同版本 0.6.2 按 intent 成包重建
 
 - **采用：**
-  - 原实现重命名为 **`modules.agent_legacy`**；BFF / CLI 暂依赖 legacy，产品不中断。
+  - 原实现曾暂存为 `modules.agent_legacy`，便于对照。CLI 与 BFF 已切到本模块后，归档包删除。
   - 新 `modules.agent` **版本跟 core = 0.6.2**：按 CONCEPTS 重建。**nav（root）与 tools 已从 legacy 迁入**（tools 暂不整改冗余）；其余 intent / loop 按流程图逐个迁。
   - 目录：**intent 成包**（`intents/<name>/{chains,state}`；子 nav 在 `nav/<name>.py`）+ `infra/`（loop/memory/context/present/…）+ `policy/` + `tools`。
 - **理由：** 旧 executor/ 扁平结构无法表达同构 nav 与 short 状态；原地改易混债。版本不另开 0.7，与发行 core 对齐。
-- **影响：** 双模块并存至 cutover；`Agent.run` 未接 loop 时抛 `AgentError` 提示 legacy。目录 SSOT 见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+- **影响：** 产品只保留 `modules.agent`。目录 SSOT 见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
 ---
 

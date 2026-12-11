@@ -31,7 +31,7 @@
 - **核心引擎：** [strategy](../core/modules/strategy/README.md)、[backtest_engine](../core/modules/backtest_engine/README.md)、[cli](../core/modules/cli/README.md)
 - **数据：** [data_manager](../core/modules/data_manager/README.md)、[data_source](../core/modules/data_source/README.md)、[data_contract](../core/modules/data_contract/README.md)
 - **分析：** [analysis](../core/modules/analysis/README.md)、[indicator](../core/modules/indicator/README.md)、[market_rules](../core/modules/market_rules/README.md)、[series_relation](../core/modules/series_relation/README.md)、[tag](../core/modules/tag/README.md)
-- **Agent：** [agent](../core/modules/agent_legacy/README.md)
+- **Agent：** [agent](../core/modules/agent/README.md)
 - **后处理：** [post_process](../core/modules/post_process/README.md)
 
 ## 用户空间自定义模块（`userspace/modules/`）

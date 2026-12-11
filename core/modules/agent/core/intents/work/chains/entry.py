@@ -25,6 +25,104 @@ def _catalog(ctx: StepContext) -> ToolCatalog:
     return cat if isinstance(cat, ToolCatalog) else ToolCatalog()
 
 
+def _bind_strategy_for_rerun(session_id: str, key: str, *, goal: str) -> None:
+    """把已有策略 key 钉回当前任务，供 worker 的 presence / guided 步读取。"""
+    from core.modules.agent.core.infra.memory.task_memory import (
+        ensure_worker_task,
+        get_task,
+        patch_task,
+    )
+
+    raw = str(key or "").strip()
+    if not raw:
+        return
+    try:
+        cur = get_task(session_id)
+        job = "price_factor"
+        if cur and isinstance(cur.get("binding"), dict):
+            job = str(cur["binding"].get("job") or "").strip() or job
+        if cur and cur.get("status") in ("active", "blocked_confirm"):
+            patch_task(
+                session_id,
+                kind="strategy.investigate",
+                pending="",
+                status="active",
+                binding_updates={"strategy_key": raw, "job": job},
+            )
+            return
+        ensure_worker_task(
+            session_id,
+            goal=goal or "继续当前策略",
+            kind="strategy.investigate",
+            binding_updates={"strategy_key": raw, "job": job},
+        )
+    except ValueError:
+        return
+
+
+def _run_revise_lane(
+    step: ChainStep,
+    ctx: StepContext,
+    *,
+    key: str,
+    path_leaf: str,
+) -> StepResult:
+    """已执行策略：一次改规则决策，程序 validate 并开跑。不进开放 worker。"""
+    from core.modules.agent.core.infra.memory.task_memory import get_task
+    from core.modules.agent.core.intents.work.revise_chain import run_revise
+
+    task = get_task(ctx.session_id)
+    job = ""
+    binding = task.get("binding") if isinstance(task, dict) else None
+    if isinstance(binding, dict):
+        job = str(binding.get("job") or "").strip()
+    out = run_revise(
+        session_id=ctx.session_id,
+        key=key,
+        user_text=str(ctx.user_text or ""),
+        provider_id=str(ctx.provider_id or ""),
+        job=job,
+        billing=ctx.billing if isinstance(ctx.billing, dict) else None,
+    )
+    return StepResult(
+        status="done",
+        output=str(out.get("reply") or "").strip() or "没能改出一版条件。",
+        summary=f"{step.id} · revise {path_leaf}",
+        tools_seen=list(out.get("tools_seen") or []),
+        short_patch={
+            "intent": "work",
+            "status": "done",
+            "path": _path(ctx, path_leaf),
+            "work_entry": step.id,
+            "work_lane": "strategy",
+            "work_kind": "revise",
+        },
+    )
+
+
+def _running_strategy_reply(
+    step: ChainStep,
+    ctx: StepContext,
+    *,
+    key: str,
+    path_leaf: str,
+) -> StepResult:
+    return StepResult(
+        status="done",
+        output=(
+            f"策略 `{key}` 的作业还在跑。"
+            "完成后回复「执行」看结果；要改条件等这轮结束再说。"
+        ),
+        summary=f"{step.id} · running {path_leaf}",
+        short_patch={
+            "intent": "work",
+            "status": "done",
+            "path": _path(ctx, path_leaf),
+            "work_entry": step.id,
+        },
+    )
+
+
 def _looks_like_strategy_goal(text: str) -> bool:
     raw = str(text or "").strip()
     if not raw:
@@ -351,6 +449,24 @@ class WorkStrategyAuthorChain(_WorkEntry):
         )
         if need_plan and not confirmed:
             from core.modules.agent.core.intents.work.keys import guess_strategy_key
+            from core.modules.agent.core.intents.work.strategy_presence import (
+                REVISE_STAGES,
+                executed_strategy,
+            )
+
+            # 管线已跑过：改条件走封闭链，不进开放 worker 自己找文件
+            executed, stage = executed_strategy(ctx.session_id)
+            if executed:
+                _bind_strategy_for_rerun(ctx.session_id, executed, goal=text)
+                ctx.extras["strategy_key"] = executed
+                if stage == "running":
+                    return _running_strategy_reply(
+                        self, ctx, key=executed, path_leaf="strategy_author"
+                    )
+                if stage in REVISE_STAGES:
+                    return _run_revise_lane(
+                        self, ctx, key=executed, path_leaf="strategy_author"
+                    )
 
             key = str(ctx.extras.get("strategy_key") or "").strip()
             if not key:
@@ -414,42 +530,54 @@ class WorkStrategyImproveChain(_WorkEntry):
         }
 
     def run(self, ctx: StepContext) -> StepResult:
-        short = dict(ctx.short or {})
-        catalog = _catalog(ctx)
-        key = str(ctx.extras.get("strategy_key") or "").strip()
+        from core.modules.agent.core.intents.work.strategy_presence import (
+            REVISE_STAGES,
+            bound_strategy_key,
+            executed_strategy,
+        )
+
         text = str(ctx.user_text or "")
-        job = "attribute_portfolio"
-        if re.search(r"滚动", text):
-            job = "rolling"
-        elif re.search(r"归因|改进", text):
-            job = "attribute_portfolio"
-        args: Dict[str, object] = {"job": job}
-        if key:
-            args["key"] = key
-        out = invoke_allowed(
-            self, catalog, "start_strategy_job", args, short=short
+        key = str(ctx.extras.get("strategy_key") or "").strip() or bound_strategy_key(
+            ctx.session_id
         )
-        res = out.get("result") or {}
-        msg = str(
-            res.get("message")
-            or res.get("job_id")
-            or (
-                f"已请求 {job}。"
-                if out.get("ok")
-                else f"改进作业未启动：{out.get('error') or res.get('error') or '请提供策略 key'}"
+        if not key:
+            return StepResult(
+                status="done",
+                output=(
+                    "要改进策略，需要先确定是哪一条。"
+                    "请回复策略名，或先把策略跑完再改进。"
+                ),
+                summary="work/strategy_improve → missing key",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "strategy_improve"),
+                    "work_entry": self.id,
+                },
             )
+        _bind_strategy_for_rerun(ctx.session_id, key, goal=text)
+        ctx.extras["strategy_key"] = key
+        executed, stage = executed_strategy(ctx.session_id)
+        if executed == key and stage == "running":
+            return _running_strategy_reply(
+                self, ctx, key=key, path_leaf="strategy_improve"
+            )
+        if executed == key and stage in REVISE_STAGES:
+            return _run_revise_lane(
+                self, ctx, key=key, path_leaf="strategy_improve"
+            )
+        ctx.user_text = (
+            text
+            + f"\n（系统：当前策略 `{key}`。"
+            "按用户这句做：改条件就 patch 后重跑；归因或滚动才启动对应作业。"
+            "不要新建目录。）"
         )
-        return StepResult(
-            status="done",
-            output=msg,
-            summary="work/strategy_improve",
-            short_patch={
-                "intent": "work",
-                "status": "done",
-                "path": _path(ctx, "strategy_improve"),
-                "work_entry": self.id,
-                "visited": short.get("visited"),
-            },
+        return _run_worker_lane(
+            self,
+            ctx,
+            lane="strategy",
+            kind="investigate",
+            path_leaf="strategy_improve",
         )
 
 

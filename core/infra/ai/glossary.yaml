@@ -4,7 +4,7 @@
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、相关对比）。
 # aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块只管本机 HTTP 通道；官网会员见 ntq_external；多轮 / 工具见 modules.agent_legacy。
+# 本模块只管本机 HTTP 通道；官网会员见 ntq_external；多轮 / 工具见 modules.agent。
 
 terms:
   AiChannel:
@@ -55,7 +55,7 @@ terms:
       - "裸补全"
       - "completion"
     avoid:
-      - "对话 / chat session（多轮与工具是 modules.agent_legacy）"
+      - "对话 / chat session（多轮与工具是 modules.agent）"
       - "以为 complete 会走官网会员"
 
   complete_http:

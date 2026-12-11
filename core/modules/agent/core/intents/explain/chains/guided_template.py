@@ -11,6 +11,7 @@ from core.modules.agent.core.infra.loop.types import (
     StepKind,
     StepResult,
 )
+from core.modules.agent.core.intents.explain.chains.reply import search_pass_through
 
 
 class ExplainGuidedTemplateChain(ChainStep):
@@ -62,5 +63,10 @@ def _compose_guided(short: Dict[str, Any], scenario: str) -> str:
             label = hit.get("strategy") or hit.get("path") or hit.get("source")
             lines.append(f"- {label}: {text}")
     else:
-        lines.append("（尚未取到报告正文；您可以点名策略名或报告类型再问一次。）")
+        # 本机没摘到报告材料：透传 call search 带回的答复（含其诚实 miss 文案）
+        search_text = search_pass_through(short)
+        if search_text:
+            lines.append(search_text)
+        else:
+            lines.append("（尚未取到报告正文；您可以点名策略名或报告类型再问一次。）")
     return "\n".join(lines)

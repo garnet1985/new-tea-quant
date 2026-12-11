@@ -4,7 +4,7 @@
 
 **最低支持核心版本：** `0.6.1`
 
-本模块是本机 AI 供应商的 HTTP 通道：发现、密钥、裸补全。**不管官网会员、多轮对话、工具调度**（会员见 `modules.ntq_external`；对话编排见 `modules.agent_legacy`）。
+本模块是本机 AI 供应商的 HTTP 通道：发现、密钥、裸补全。**不管官网会员、多轮对话、工具调度**（会员见 `modules.ntq_external`；对话编排见 `modules.agent`）。
 
 ---
 
@@ -19,7 +19,7 @@
 **不负责**
 
 - 官网会员通道、凭证装载、猫粮计费（`modules.ntq_external`）
-- 多轮对话 / 上下文管理 / 工具调度 / 系统提示词（`modules.agent_legacy`）
+- 多轮对话 / 上下文管理 / 工具调度 / 系统提示词（`modules.agent`）
 - 模型路由策略
 
 ---

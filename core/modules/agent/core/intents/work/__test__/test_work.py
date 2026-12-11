@@ -11,11 +11,12 @@ from core.modules.agent.core.intents.work.classify import (
 from core.modules.agent.core.intents.work.run import run
 from core.modules.agent.core.nav.work import route
 
-from .cases import CASES
+from core.modules.agent.evaluate.intent.work import CASES
 
 
-@pytest.mark.parametrize("text,branch,entry", CASES)
-def test_classify_and_route(text: str, branch: str, entry: str):
+@pytest.mark.parametrize("case", CASES)
+def test_classify_and_route(case: dict):
+    text, branch, entry = case["text"], case["branch"], case["entry"]
     assert classify_branch(text) == branch
     assert resolve_entry(text)[2] == entry
     assert route(text) == entry
@@ -63,6 +64,118 @@ def test_strategy_author_defaults_to_plan(tmp_path, monkeypatch):
     assert task and task.get("pending") == "awaiting_plan_confirm"
     binding = task.get("binding") or {}
     assert binding.get("strategy_key")
+
+
+def test_nav_trusts_model_over_utterance(monkeypatch):
+    """入口以模型为准，不用口语句式正则改写。"""
+    from core.modules.agent.core.intents.work import classify as clf
+
+    monkeypatch.setattr(clf, "_resolve_entry_llm", lambda *a, **k: "work/strategy_improve")
+    assert (
+        clf.resolve_entry("可以适当放宽条件", provider_id="deepseek")[2]
+        == "work/strategy_improve"
+    )
+
+
+def test_executed_strategy_revises_without_worker(tmp_path, monkeypatch):
+    """stage 已交付：改条件走封闭链，不进 worker，也不新开计划。"""
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    import core.modules.agent.core.intents.work.revise_chain as revise
+    import core.modules.agent.core.intents.work.worker_loop as wl
+    import core.modules.agent.core.tools.strategy.jobs as jobs
+    import core.modules.agent.core.tools.strategy.ops as ops
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    sid = "w_loosen"
+    tm.ensure_worker_task(sid, goal="回测", kind="strategy.investigate")
+    tm.patch_task(
+        sid,
+        stage="reported",
+        binding_updates={"strategy_key": "demo/ma", "job": "price_factor"},
+    )
+    actions = []
+
+    def fake_worker(*_a, **_k):
+        raise AssertionError("已执行策略不应进入开放 worker")
+
+    def fake_ops(arguments):
+        actions.append(str(arguments.get("action") or ""))
+        return {"ok": True, "key": "demo/ma", "action": arguments.get("action")}
+
+    def fake_start(arguments):
+        actions.append(("start", arguments.get("job"), arguments.get("ignore_cache")))
+        return {"ok": True, "status": "running", "job": arguments.get("job")}
+
+    monkeypatch.setattr(wl, "run", fake_worker)
+    monkeypatch.setattr(revise, "load_strategy_rules", lambda key: "settings core")
+    monkeypatch.setattr(
+        revise,
+        "decide_revision",
+        lambda **_k: {"patch": {"core": {"amount_ratio": 0.8}}},
+    )
+    monkeypatch.setattr(ops, "strategy_ops", fake_ops)
+    monkeypatch.setattr(jobs, "start_strategy_job", fake_start)
+    out = run(
+        "OK，跑出来没有机会，是不是太严格，可以适当放宽条件",
+        session_id=sid,
+    )
+    assert "重新开跑" in (out.output or "")
+    assert "demo/ma" in (out.output or "")
+    assert "测试计划" not in (out.output or "")
+    assert "read_file" not in (out.output or "")
+    assert actions[:2] == ["patch", "validate"]
+    assert actions[2] == ("start", "price_factor", True)
+
+
+def test_running_stage_does_not_revise(tmp_path, monkeypatch):
+    """作业还在跑：不改文件，也不进 worker。"""
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    import core.modules.agent.core.intents.work.revise_chain as revise
+    import core.modules.agent.core.intents.work.worker_loop as wl
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    sid = "w_running"
+    tm.ensure_worker_task(sid, goal="回测", kind="strategy.investigate")
+    tm.patch_task(
+        sid,
+        stage="running",
+        binding_updates={"strategy_key": "demo/ma", "job": "price_factor"},
+    )
+
+    def boom(*_a, **_k):
+        raise AssertionError("running 不应改条件或进 worker")
+
+    monkeypatch.setattr(wl, "run", boom)
+    monkeypatch.setattr(revise, "run_revise", boom)
+    out = run("可以适当放宽条件", session_id=sid)
+    assert "还在跑" in (out.output or "")
+
+
+def test_improve_uses_task_key_in_worker(tmp_path, monkeypatch):
+    """改进作业：key 来自任务，交给 worker，不再空 key 直接 start。"""
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    import core.modules.agent.core.intents.work.worker_loop as wl
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    sid = "w_attr"
+    tm.ensure_worker_task(sid, goal="回测", kind="strategy.investigate")
+    tm.patch_task(sid, binding_updates={"strategy_key": "demo/ma"})
+    seen = {}
+
+    def fake_worker(_catalog, text, **kwargs):
+        seen["text"] = text
+        seen["kind"] = kwargs.get("work_kind")
+        return {"reply": "按这条改进", "tools_seen": []}
+
+    monkeypatch.setattr(wl, "run", fake_worker)
+    out = run("对这个策略做归因改进", session_id=sid)
+    assert out.output == "按这条改进"
+    assert "不能为空" not in (out.output or "")
+    assert "demo/ma" in str(seen.get("text") or "")
+    assert seen.get("kind") == "investigate"
 
 
 def test_strategy_author_confirm_runs_worker(monkeypatch, tmp_path):

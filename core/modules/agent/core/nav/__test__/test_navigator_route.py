@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from core.modules.agent.core.nav.plan import parse_turn_plan
 from core.modules.agent.core.nav.router import regex_route, route, route_from_plan
-from core.modules.agent.evaluate.gold_set import GOLD_CASES
+from core.modules.agent.evaluate.intent.level1 import GOLD_CASES
 from core.modules.agent.evaluate.harness import evaluate, format_report, work_recall
 
 
@@ -166,7 +166,7 @@ def test_a0_regex_gold_floor():
 
 def _install_oracle_classifier(monkeypatch):
     from core.modules.agent.core.nav import classifier as clf
-    from core.modules.agent.evaluate.gold_set import expected_kinds
+    from core.modules.agent.evaluate.intent.level1 import expected_kinds
     from core.infra.ai.contracts import CompleteResult
     import json
 

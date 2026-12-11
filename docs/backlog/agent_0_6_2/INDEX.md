@@ -1,7 +1,7 @@
 # Agent 0.6.2 backlog
 
 **原则：** 准度 / 不断档第一；locale / 语气靠后；模块驾驭先跳过。  
-**模块 SSOT：** [`PROVIDER_AND_NAVIGATOR.md`](../../../core/modules/agent_legacy/docs/PROVIDER_AND_NAVIGATOR.md) · [`ARCHITECTURE.md`](../../../core/modules/agent_legacy/docs/ARCHITECTURE.md) · [`DECISIONS.md`](../../../core/modules/agent_legacy/docs/DECISIONS.md)
+**模块 SSOT：** [`ARCHITECTURE.md`](../../../core/modules/agent/docs/ARCHITECTURE.md) · [`DECISIONS.md`](../../../core/modules/agent/docs/DECISIONS.md) · [`CONCEPTS.md`](../../../core/modules/agent/docs/CONCEPTS.md)
 
 本目录只留总表 + 未竟清单。已收口施工稿（记忆、lanes、Nav、猫粮 C0–C5、present D1–D4、报价 RT.1–4、固定 action、拒引链、UX dock 等）**已删**；实现以代码与模块文档为准。
 

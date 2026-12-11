@@ -7,10 +7,9 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from core.modules.agent.core.nav.classifier import classify_route
 from core.modules.agent.core.nav.router import Route, route
-from core.modules.agent.evaluate.gold_set import (
+from core.modules.agent.evaluate.intent.level1 import (
     GOLD_CASES,
     TRAP_CASES,
-    GoldCase,
     expected_kinds,
 )
 

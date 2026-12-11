@@ -4,7 +4,7 @@
 
 **最低支持核心版本：** `0.6.1`
 
-运作契约见 [CONCEPTS.md](./CONCEPTS.md)。归档实现见 `modules.agent_legacy`。
+运作契约见 [CONCEPTS.md](./CONCEPTS.md)。
 
 ---
 
@@ -71,4 +71,3 @@ flowchart TB
 
 - [概念与运作](./CONCEPTS.md)
 - [决策](./DECISIONS.md)
-- [归档实现](../../agent_legacy/docs/ARCHITECTURE.md)

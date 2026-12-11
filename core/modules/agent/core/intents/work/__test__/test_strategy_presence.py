@@ -43,6 +43,16 @@ def test_presence_nudge_stage_hint() -> None:
     assert "任务进度" not in plain
 
 
+def test_reported_stage_does_not_demand_reread() -> None:
+    nudge = strategy_presence_nudge(
+        "k", exists=True, result_version="3", stage="reported"
+    )
+    assert "已经交付" in nudge
+    assert "立刻 `read_report`" not in nudge
+    fresh = strategy_presence_nudge("k", exists=True, result_version="3")
+    assert "立刻 `read_report`" in fresh
+
+
 def test_latest_simulation_version_draft_1312() -> None:
     from core.modules.agent.core.intents.work.strategy_presence import (
         latest_simulation_version,

@@ -248,7 +248,8 @@ def run(
             )
             if presence:
                 messages.append({"role": "user", "content": presence})
-            if _result_version:
+            # 报告已交付（reported）或正在改文件（written/validated）：不要为了旧版本再强制解读
+            if _result_version and _stage not in {"written", "validated", "reported"}:
                 need_read_report = True
                 messages.append(
                     {

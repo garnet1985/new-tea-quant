@@ -964,3 +964,62 @@ def test_worker_deliver_action_short_circuits(
         pending_intent="confirm",
     )
     assert out["reply"] == "要不要我改成60日均线再测？"
+
+
+def test_reported_stage_edits_instead_of_rereading(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """报告已交付：用户要改条件时直接改文件，不再强制读报告重讲。"""
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    import core.modules.agent.core.intents.work.strategy_presence as presence
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    sid = "t_reported_edit"
+    tm.ensure_worker_task(sid, goal="回测", kind="strategy.investigate")
+    tm.patch_task(
+        sid, stage="reported", binding_updates={"strategy_key": "demo/ma"}
+    )
+    monkeypatch.setattr(
+        presence, "resolve_strategy_presence", lambda key="", task=None: ("demo/ma", True)
+    )
+    monkeypatch.setattr(presence, "latest_simulation_version", lambda key: "3")
+    calls = {"tools": [], "ask": 0, "saw_reread": False}
+
+    def fake_ask(messages, **_kwargs):
+        blob = "\n".join(str(m.get("content") or "") for m in messages)
+        if "立刻 `read_report`" in blob or "read_report_now" in blob:
+            calls["saw_reread"] = True
+        calls["ask"] += 1
+        if calls["ask"] == 1:
+            return (
+                '{"tool":"strategy_ops","arguments":'
+                '{"action":"patch","key":"demo/ma","patch":{"hooks":"looser"}}}'
+            )
+        return '{"action":"deliver","reply":"已放宽条件，准备重跑"}'
+
+    def fake_use_tool(_catalog, name, arguments):
+        calls["tools"].append((name, str(arguments.get("action") or "")))
+        return {"ok": True, "action": arguments.get("action"), "key": "demo/ma"}
+
+    monkeypatch.setattr(worker, "ask", fake_ask)
+    monkeypatch.setattr(worker, "use_tool", fake_use_tool)
+    monkeypatch.setattr(
+        worker, "worker_system_prompt", lambda _catalog, **_kw: "sys"
+    )
+
+    out = worker.run(
+        ToolCatalog(),
+        "可以适当放宽条件",
+        memory=[],
+        max_steps=6,
+        session_id=sid,
+        provider_id="deepseek",
+        work_lane="strategy",
+        work_kind="investigate",
+        pending_intent="confirm",
+    )
+    assert calls["saw_reread"] is False
+    assert calls["tools"][0] == ("strategy_ops", "patch")
+    assert "read_report" not in {name for name, _action in calls["tools"]}
+    assert out["reply"] == "已放宽条件，准备重跑"

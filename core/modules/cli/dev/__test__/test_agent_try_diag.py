@@ -16,6 +16,7 @@ def test_paths_from_tools_maps_explain_routes() -> None:
         "wiki（本地文档）",
         "核心模块文档",
         "用户代码",
+        "核心代码",
         "互联网",
         "报价",
     ]

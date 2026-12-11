@@ -14,7 +14,7 @@ from core.modules.agent.core.intents.explain.classify import (
 from core.modules.agent.core.intents.explain.run import run
 from core.modules.agent.core.nav.explain import ExplainNavStep, route
 
-from .cases import (
+from core.modules.agent.evaluate.intent.explain import (
     EXPLAIN_CODE,
     EXPLAIN_CODE_INSUFFICIENT,
     EXPLAIN_CONCEPT,
@@ -244,3 +244,96 @@ def test_gather_report_prefers_task_strategy(monkeypatch):
     assert seen.get("key") == "ma_cross"
     hits = out.short_patch.get("explain_hits") or []
     assert any("ma_cross" in str(h.get("text") or "") for h in hits)
+
+
+def _empty_invoke(step, catalog, name, arguments=None, *, short=None):
+    return {
+        "ok": True,
+        "denied": False,
+        "name": name,
+        "result": {"ok": True, "hits": [], "count": 0},
+        "error": None,
+    }
+
+
+def test_gather_zero_hits_is_miss(monkeypatch):
+    """知识检索零命中：不允许装作「够」，miss 必须显式。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+    from core.modules.agent.core.intents.explain.chains.gather import (
+        ExplainGatherConceptChain,
+    )
+
+    monkeypatch.setattr(mod, "invoke_allowed", _empty_invoke)
+    out = ExplainGatherConceptChain().run(
+        StepContext(user_text="一个查不到的冷门概念", session_id="g0")
+    )
+    assert out.short_patch.get("wiki_enough") is False
+    assert out.miss is True
+    assert not (out.short_patch.get("explain_hits") or [])
+
+
+def test_gather_zero_hits_calls_search(monkeypatch):
+    """gather 零命中 → decide → call search（不许静默出 stub）。"""
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+
+    monkeypatch.setattr(mod, "invoke_allowed", _empty_invoke)
+    stopped = run(
+        "这个冷门概念文档里怎么讲",
+        session_id="g0run",
+        follow_call=False,
+    )
+    assert stopped.status == "call"
+    assert stopped.call_intent == "search"
+
+
+def test_reply_zero_hits_honest_miss():
+    """explain 收敛零材料：说「没查到」，禁止自信 stub。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.reply import ExplainReplyChain
+
+    out = ExplainReplyChain().run(
+        StepContext(user_text="一个查不到的冷门概念", session_id="r0", short={})
+    )
+    text = out.output or ""
+    assert "没查到" in text
+    assert "按产品文档帮您讲清楚" not in text
+
+
+def test_reply_passes_through_search_materials():
+    """call search 带回的答复须透传给用户，不许被 stub 覆盖。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.reply import ExplainReplyChain
+
+    out = ExplainReplyChain().run(
+        StepContext(
+            user_text="这个冷门概念文档里怎么讲",
+            session_id="r0s",
+            short={"search_materials": "外网检索结果：……"},
+        )
+    )
+    assert (out.output or "").strip() == "外网检索结果：……"
+
+
+def test_guided_template_zero_hits_uses_search_text():
+    """报告支路零材料：优先透传 search 答复；都没有才提示点名报告。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain.chains.guided_template import (
+        ExplainGuidedTemplateChain,
+    )
+
+    with_search = ExplainGuidedTemplateChain().run(
+        StepContext(
+            user_text="报告里这笔回撤怎么回事",
+            session_id="gt1",
+            short={"search_materials": "搜索侧已核对：……"},
+        )
+    )
+    assert "搜索侧已核对：……" in (with_search.output or "")
+
+    without = ExplainGuidedTemplateChain().run(
+        StepContext(
+            user_text="报告里这笔回撤怎么回事", session_id="gt2", short={}
+        )
+    )
+    assert "尚未取到报告正文" in (without.output or "")

@@ -5,8 +5,8 @@
 
 chain_id 只能是下列之一：
 - work/scan — 扫描今日/当前机会
-- work/strategy_author — 制定/写/回测/验证策略（默认策略作业）
-- work/strategy_improve — 改进/优化/归因/滚动对照已有策略
+- work/strategy_author — 制定/写/回测/验证策略；改准则、放宽或收紧条件、机会为 0 后改规则重跑（默认策略作业）
+- work/strategy_improve — 仅归因或滚动对照。放宽/收紧条件不是这条
 - work/tag_create — 新建特征标签
 - work/tag_update — 更新已有标签
 - work/data_renew — 更新/续期行情或数据源

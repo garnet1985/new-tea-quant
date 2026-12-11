@@ -16,7 +16,10 @@ from typing import Any, Dict, List, Optional, Sequence
 from core.modules.agent.core.tools.general.knowledge_search_tool import (
     search_knowledge,
 )
-from core.modules.agent.evaluate.retrieval_gold_set import RETRIEVAL_CASES, RetrievalCase
+from core.modules.agent.evaluate.knowledge.retrieval import (
+    RETRIEVAL_CASES,
+    RetrievalCase,
+)
 from core.modules.ntq_knowledge import NtqKnowledge
 
 

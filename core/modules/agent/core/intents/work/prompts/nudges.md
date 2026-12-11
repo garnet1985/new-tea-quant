@@ -19,7 +19,7 @@
 ## read_report_now
 后台作业已启动或本地已有回测产物。**禁止**现在 reply / 空转 / 再 create。
 立刻只输出一个 JSON：`read_report`，`kind=execution`，`layers: ["enum","price"]`（有 version_id 就带上）。
-读到机会数 / 收益（即使是 0）后再用中文 reply 总结；0 机会按 zero_opportunity 流程修钩子，不要装作没结果。
+读到机会数 / 收益（即使是 0）后再用中文 reply 总结；0 机会按 zero_opportunity 改规则后重跑，不要 read_file 找文件，也不要装作没结果。
 
 ## probe_stall
 你连续多次只读探路（read_file/list_dir/search_files）却没有写改或开跑，已造成空耗。下一步必须是写文件、validate、或 start_*；不要再换路径空读。只输出一个 JSON。
@@ -31,7 +31,8 @@
 当前已进入执行或用户已要求测试：不要再征求「要我改吗 / 选 A 还是 B / 要不要先补数据」，也不要只写「我接下来会…」。数据拼不全就**降期望**写能测的部分（如只测价格侧），立刻 `strategy_ops`（`action=write`）→ `strategy_ops`（`action=validate`）→ `start_strategy_job`（`job=price_factor` 或 `job=enumerate`，默认随机约 300 只），读报告后 reply，并在结论里说明缺了什么。禁止再甩选项菜单。
 
 ## zero_opportunity
-机会数为 0：现在禁止向用户 reply，也不要问「要不要改」。立刻读取 strategy.py 与 settings.py，核对 indicators 与 hooks 字段：禁止 ma_ma20 这类臆造名；有 alias 只读 alias；无 alias 时 length=20 读 ma20；参数用 length 不用 window。修正后先 `strategy_ops`（`action=validate`），再启动回测/扫描并读取报告，然后才能 reply。
+机会数为 0。禁止 read_file、list_dir、search_files 去找规则，也禁止问用户要不要改。
+规则已在上下文里：直接 `strategy_ops`（`action=patch` 浅合并 settings，或 `action=write` 覆盖 strategy.py），再 `action=validate`，再 `start_strategy_job`（`ignore_cache:true`）。禁止 ma_ma20 这类臆造名；有 alias 只读 alias；无 alias 时 length=20 读 ma20；参数用 length 不用 window。
 
 ## validate_heal
 `strategy_ops` validate 未通过。系统已按短目录选中并注入 how-to（`{{doc_id}}`）。**按下面正文改文件**，再 write→validate；禁止无视注入另开一篇空读。

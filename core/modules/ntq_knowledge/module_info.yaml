@@ -10,3 +10,4 @@ changelog:
 - version: 0.6.2
   changes:
   - 从 agent 拆出：语料与检索同模块；供 agent explain / 评测复用
+  - framework_index 打分删除与 query 无关的「关键词在自家标题」送分分支：不相关条目不再保底命中，检索 miss 恢复可见

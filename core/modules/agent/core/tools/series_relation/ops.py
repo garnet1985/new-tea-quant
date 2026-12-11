@@ -17,15 +17,6 @@ from core.modules.agent.core.tools.series_relation import (
     write_series_relation_settings as write_mod,
 )
 
-_ACTION_ALIASES: Dict[str, str] = {
-    "create": "create",
-    "scaffold": "create",
-    "write": "write",
-    "validate": "validate",
-    "run": "run",
-    "start": "run",
-}
-
 _HANDLER_ATTRS: Dict[str, tuple[object, str]] = {
     "create": (create_mod, "create_series_relation"),
     "write": (write_mod, "write_series_relation_settings"),
@@ -56,8 +47,7 @@ def series_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(SERIES_OPS_ACTIONS))}"
             ),
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in _HANDLER_ATTRS:
         return {
             "ok": False,
             "error": (
@@ -65,6 +55,7 @@ def series_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(SERIES_OPS_ACTIONS))}"
             ),
         }
+    canonical = action_key
     extra = set(args) - _PASSTHROUGH[canonical]
     if extra:
         return {

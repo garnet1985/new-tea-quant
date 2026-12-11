@@ -36,21 +36,6 @@ def test_start_strategy_job_unknown_job():
     assert "未知 job" in out["error"]
 
 
-def test_start_strategy_job_dispatches_alias():
-    with patch(
-        "core.modules.agent.core.tools.strategy.jobs.bg.start_enumerate",
-        return_value={"ok": True, "task_id": "enum-1"},
-    ) as mock_enum:
-        out = start_strategy_job(
-            {"key": "demo", "job": "enum", "ignore_cache": True}
-        )
-    assert out["ok"] is True
-    assert out["job"] == "enumerate"
-    mock_enum.assert_called_once_with(
-        {"key": "demo", "ignore_cache": True}
-    )
-
-
 def test_start_strategy_job_scan_strips_ignore_cache():
     with patch(
         "core.modules.agent.core.tools.strategy.jobs.bg.start_scan",
@@ -98,19 +83,6 @@ def test_read_report_rejects_bad_passthrough():
     )
     assert out["ok"] is False
     assert "不支持的参数" in out["error"]
-
-
-def test_read_report_dispatches_execution_alias():
-    with patch(
-        "core.modules.agent.core.tools.strategy.reports.rr.read_execution_report",
-        return_value={"ok": True, "key": "demo", "layer": "price"},
-    ) as mock_exec:
-        out = read_report(
-            {"kind": "backtest", "key": "demo", "layer": "price"}
-        )
-    assert out["ok"] is True
-    assert out["kind"] == "execution"
-    mock_exec.assert_called_once_with({"key": "demo", "layer": "price"})
 
 
 def test_read_report_kinds():

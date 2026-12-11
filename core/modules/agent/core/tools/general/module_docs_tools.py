@@ -24,15 +24,6 @@ _ALLOWED_DOC_NAMES = frozenset(
     }
 )
 
-_ACTION_ALIASES: Dict[str, str] = {
-    "list": "list",
-    "ls": "list",
-    "search": "search",
-    "find": "search",
-    "read": "read",
-    "get": "read",
-}
-
 MODULE_DOCS_ACTIONS = frozenset({"list", "search", "read"})
 
 
@@ -49,8 +40,7 @@ def module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(MODULE_DOCS_ACTIONS))}"
             ),
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in MODULE_DOCS_ACTIONS:
         return {
             "ok": False,
             "error": (
@@ -58,6 +48,7 @@ def module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(MODULE_DOCS_ACTIONS))}"
             ),
         }
+    canonical = action_key
     if canonical == "list":
         out = _list_module_docs(args)
     elif canonical == "search":

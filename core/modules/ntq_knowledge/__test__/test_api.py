@@ -92,10 +92,10 @@ def test_frontmatter_inline_array_parses():
 
 
 def test_read_page_guard_and_content():
-    """读页：正常路径返回正文；越界路径拒绝；薄入口带 canonical 指针。"""
+    """读页：正常路径返回正文；越界路径拒绝；how-to 页已升格为全文（无指针）。"""
     out = NtqKnowledge.read_page("wiki/strategy/run_backtest.md")
     assert out["ok"] is True
     assert "回测" in out["content"]
-    assert out.get("canonical_docs") == ["strategy:docs/run_backtest.md"]
+    assert out.get("canonical_docs") is None  # how-to 正文已归位 wiki，薄指针已退役
     bad = NtqKnowledge.read_page("../../etc/passwd")
     assert bad["ok"] is False

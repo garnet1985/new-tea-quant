@@ -10,13 +10,9 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
-
-# intents/work → intents → core → agent → modules
-_MODULES_ROOT = Path(__file__).resolve().parents[4]
 
 
 @dataclass(frozen=True)
@@ -24,69 +20,69 @@ class HowToCard:
     doc_id: str
     title: str
     when: str
-    # module_doc path under strategy/，或 userspace 相对 path
+    # knowledge=ntq_knowledge wiki 相对 path；userspace 相对 path
     path: str
-    root: str = "module_doc"  # module_doc | userspace
+    root: str = "knowledge"  # knowledge | userspace
     inject: bool = False  # True = author 包固定注入
 
 
-# SSOT 与 strategy/docs/HOW_TO_INDEX.md 对齐
+# 用法知识 SSOT 在 ntq_knowledge wiki（模块 docs 只留 USER_GUIDE 与开发规格）
 HOWTO_CARDS: Tuple[HowToCard, ...] = (
     HowToCard(
         "hooks",
         "钩子与参数",
         "写 strategy.py：钩子签名 / ctx / records / Series",
-        "docs/use_strategy_hooks.md",
+        "wiki/strategy/strategy_hooks.md",
         inject=True,
     ),
     HowToCard(
         "indicators",
         "技术指标字段",
         "indicators 声明与 rsi14/ma20/alias",
-        "docs/use_indicators.md",
+        "wiki/strategy/strategy_hooks.md",
     ),
     HowToCard(
         "write",
         "编写策略步骤",
         "从模板新建与启用",
-        "docs/write_strategy.md",
+        "wiki/strategy/write_strategy.md",
     ),
     HowToCard(
         "settings",
         "settings 怎么用",
         "market_id / core / goal.ratio / 采样与写盘纪律",
-        "docs/config_strategy_settings.md",
+        "wiki/strategy/config_strategy_settings.md",
         inject=True,
     ),
     HowToCard(
         "run",
         "跑回测",
         "start_strategy_job / ignore_cache / 分层 job",
-        "docs/run_backtest.md",
+        "wiki/strategy/run_backtest.md",
     ),
     HowToCard(
         "report",
         "读回测报告",
         "分层诊断与 0 机会",
-        "docs/read_backtest_report.md",
+        "wiki/strategy/read_backtest_report.md",
     ),
     HowToCard(
         "workbench",
         "策略工作台",
         "Web 制定策略界面",
-        "docs/use_strategy_workbench.md",
+        "wiki/strategy/strategy_workbench.md",
     ),
     HowToCard(
         "decision",
         "决策者模式",
         "人机回放选仓（非默认 sim）",
-        "docs/use_decision_maker_mode.md",
+        "wiki/strategy/decision_maker.md",
     ),
     HowToCard(
         "sharpe",
         "夏普口径",
         "资金层夏普怎么算",
-        "docs/how_sharpe_is_calculated.md",
+        "wiki/strategy/strategy_portfolio.md",
     ),
     HowToCard(
         "tpl_settings",
@@ -149,28 +145,30 @@ def catalog_index_text(*, exclude_ids: Optional[Sequence[str]] = None) -> str:
         lines.append(f"- {c.doc_id}: {c.when} → {c.path}{mark}")
     return "\n".join(lines)
 
-
 def card_by_id(doc_id: str) -> Optional[HowToCard]:
     return _BY_ID.get(str(doc_id or "").strip())
 
 
 def doc_read_key_for_card(card: HowToCard) -> str:
-    if card.root == "module_doc":
-        return f"read:module_doc:strategy:{card.path}"
+    if card.root == "knowledge":
+        return f"read:knowledge:{card.path}"
     return f"read:userspace::{card.path}"
 
 
 def load_card_body(card: HowToCard, *, max_chars: int = 8_000) -> str:
-    """读短卡正文；userspace 卡经 PathManager，失败则空。"""
+    """读卡片正文；knowledge 卡走 ntq_knowledge wiki，userspace 卡经 PathManager，失败则空。"""
     try:
-        if card.root == "module_doc":
-            path = _MODULES_ROOT / "strategy" / card.path
-            text = path.read_text(encoding="utf-8").strip()
-        else:
-            from core.infra.project_context import PathManager
+        if card.root == "knowledge":
+            from core.modules.ntq_knowledge import NtqKnowledge
 
-            path = Path(PathManager.get_userspace_dir()) / card.path
-            text = path.read_text(encoding="utf-8").strip()
+            out = NtqKnowledge.read_page(card.path, max_chars=max_chars)
+            if not out.get("ok"):
+                return ""
+            return str(out.get("content") or "").strip()
+        from core.infra.project_context import PathManager
+
+        path = Path(PathManager.get_userspace_dir()) / card.path
+        text = path.read_text(encoding="utf-8").strip()
     except Exception:
         return ""
     if not text:

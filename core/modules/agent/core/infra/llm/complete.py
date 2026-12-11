@@ -143,7 +143,7 @@ def note_ask(
     model: str = "",
     provider_id: str = "",
 ) -> None:
-    """兼容旧名：记一步 LLM 轨迹（含 UI 进度——complete_result 路径也走这里）。"""
+    """记一步 LLM 轨迹，并同步 UI 进度。"""
     try:
         from core.modules.agent.core.turn_jobs import note_llm_progress
 

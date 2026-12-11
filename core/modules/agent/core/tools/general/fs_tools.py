@@ -35,22 +35,12 @@ _TEXT_SUFFIXES = frozenset(
     }
 )
 
-_ROOT_ALIASES = {
-    "userspace": "userspace",
-    "user": "userspace",
-    "module_doc": "module_doc",
-    "module_docs": "module_doc",
-    "doc": "module_doc",
-    "docs": "module_doc",
-    "core": "core",
-    "code": "core",
-}
+_ROOTS = frozenset({"userspace", "module_doc", "core"})
 
 
 def _norm_root(raw: Any) -> str | Dict[str, Any]:
     key = str(raw or "userspace").strip().lower() or "userspace"
-    root = _ROOT_ALIASES.get(key)
-    if not root:
+    if key not in _ROOTS:
         return {
             "ok": False,
             "error": (
@@ -58,7 +48,7 @@ def _norm_root(raw: Any) -> str | Dict[str, Any]:
                 "可选: userspace | module_doc | core"
             ),
         }
-    return root
+    return key
 
 
 def list_dir(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:

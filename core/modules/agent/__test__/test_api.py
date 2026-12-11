@@ -56,8 +56,8 @@ def test_start_run_returns_turn_id(monkeypatch):
     monkeypatch.setattr(Agent, "_runtime", rt)
 
     started = Agent.start_run("hi", session_id="api_async")
-    assert started.get("turnId") or started.get("turn_id")
-    assert started.get("status") in {"running", "completed", "accepted", None} or True
+    assert started.get("turnId")
+    assert started.get("status") in {"running", "completed"}
 
 
 def test_nav_root_regex_smoke():

@@ -6,32 +6,6 @@ from typing import Any, Dict
 
 from core.modules.agent.core.tools.strategy import background_run as bg
 
-# 规范名 → 实现；别名映射到规范名
-_JOB_ALIASES: Dict[str, str] = {
-    "enumerate": "enumerate",
-    "enum": "enumerate",
-    "opportunity": "enumerate",
-    "price_factor": "price_factor",
-    "price": "price_factor",
-    "portfolio": "portfolio",
-    "port": "portfolio",
-    "simulate": "simulate",
-    "sim": "simulate",
-    "full": "simulate",
-    "attribute_enumerate": "attribute_enumerate",
-    "attr_enum": "attribute_enumerate",
-    "attribute_price": "attribute_price",
-    "attr_price": "attribute_price",
-    "attribute_portfolio": "attribute_portfolio",
-    "attr_portfolio": "attribute_portfolio",
-    "attribution_enumerate": "attribute_enumerate",
-    "attribution_price": "attribute_price",
-    "attribution_portfolio": "attribute_portfolio",
-    "rolling": "rolling",
-    "roll": "rolling",
-    "scan": "scan",
-}
-
 # 规范名 → background_run 函数名（运行时 getattr，便于测试 patch）
 _HANDLER_NAMES: Dict[str, str] = {
     "enumerate": "start_enumerate",
@@ -56,8 +30,6 @@ def start_strategy_job(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
 
     raw_job = args.get("job")
-    if raw_job is None or str(raw_job).strip() == "":
-        raw_job = args.get("kind")
     job_key = str(raw_job or "").strip().lower()
     if not job_key:
         return {
@@ -67,8 +39,7 @@ def start_strategy_job(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
                 f"可选: {', '.join(sorted(STRATEGY_JOBS))}"
             ),
         }
-    canonical = _JOB_ALIASES.get(job_key)
-    if not canonical:
+    if job_key not in _HANDLER_NAMES:
         return {
             "ok": False,
             "error": (
@@ -76,6 +47,7 @@ def start_strategy_job(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
                 f"可选: {', '.join(sorted(STRATEGY_JOBS))}"
             ),
         }
+    canonical = job_key
 
     payload: Dict[str, Any] = {"key": args.get("key")}
     if "ignore_cache" in args:

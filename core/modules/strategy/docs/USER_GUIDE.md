@@ -166,7 +166,7 @@ class RsiStrategy(StrategyHooks):
         return rsi < 30
 ```
 
-指标在 `settings.data.base.indicators` 声明，钩子只读 K 线字段。不要手写 RSI/EMA。MACD 金叉见 [用技术指标](use_indicators.md)。
+指标在 `settings.data.base.indicators` 声明，钩子只读 K 线字段。不要手写 RSI/EMA。MACD 金叉见 [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)。
 
 ### 钩子与取数（摘要）
 
@@ -178,7 +178,7 @@ class RsiStrategy(StrategyHooks):
 `ctx`：信息、池、`state`（跨日）、`capture`（本笔归因）。**当日数据在 `records` 等载荷上，不在 `ctx`。**  
 常用：`records.latest`、`records.series(key)`、`records.series().crossed_above(...)`。
 
-完整钩子签名、`Series` / `Records` / `CalendarSlice` / `Opportunities` 工具表与示例 → **[策略钩子与载荷工具](use_strategy_hooks.md)**（用户与 AI 写 `strategy.py` 时优先读）。
+完整钩子签名、`Series` / `Records` / `CalendarSlice` / `Opportunities` 工具表与示例 → **[策略钩子与载荷工具](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)**（用户与 AI 写 `strategy.py` 时优先读）。
 
 ## settings.py
 
@@ -236,7 +236,7 @@ settings = {
 | `simulation.assumption.template` | 交易假设模板                         |
 | `portfolio.allocation.mode`      | 资金分配模式                         |
 
-详细的 settings 字段参考见 [配置策略 settings](config_strategy_settings.md)。
+详细的 settings 字段参考见 [配置策略 settings](../../ntq_knowledge/wiki/wiki/strategy/config_strategy_settings.md)。
 
 ## 执行模式选择
 
@@ -280,12 +280,12 @@ settings.py 中对应配置：
 
 1. `python cli.py -n my_strategy` — 从模板创建（界面列表不能直接「新建」）
 2. 把 `settings.py` 的 `meta.key` 改成 `my_strategy`（与目录名一致）
-3. 编写 `strategy.py` 的 `is_opportunity`（指标见 [用技术指标](use_indicators.md)）
+3. 编写 `strategy.py` 的 `is_opportunity`（指标见 [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)）
 4. 配齐 `settings.py`（也可之后在制定策略左侧改参数）
 5. 导航 **制定策略** 分步跑，或 `python cli.py sim --strategy my_strategy`
 6. 报告在 `{strategy}/results/simulations/{vid}/`，看图诊断
 
-界面操作见 [从界面制定策略](use_strategy_workbench.md)。看图见 [如何读回测报告](read_backtest_report.md)。
+界面操作见 [从界面制定策略](../../ntq_knowledge/wiki/wiki/strategy/strategy_workbench.md)。看图见 [如何读回测报告](../../ntq_knowledge/wiki/wiki/strategy/read_backtest_report.md)。
 
 ---
 
@@ -390,7 +390,7 @@ finance = list(records.series("stock.finance.quarterly"))
 rsi14 = today.get("rsi14") if today else None  # 单列：{name}{length}；或读 alias
 ```
 
-指标在 `data.base.indicators` 声明，钩子读 K 线上的字段，不要钩子里再手算一遍。顶层 OHLC 已是前复权。单列默认 `{name}{length}`（`rsi14`）；可写 `alias` 固定字段名。MACD 等多列见 [用技术指标](use_indicators.md)。
+指标在 `data.base.indicators` 声明，钩子读 K 线上的字段，不要钩子里再手算一遍。顶层 OHLC 已是前复权。单列默认 `{name}{length}`（`rsi14`）；可写 `alias` 固定字段名。MACD 等多列见 [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)。
 
 ## simulation
 
@@ -719,7 +719,7 @@ def is_take_profit(self, ctx, records, *, custom, stage):
 > 原 ntq_knowledge know_how / wiki 用法并入；助手请以本 USER_GUIDE 为准。
 
 写 `strategy.py` 时：**钩子只返回决策结果；当日数据在显式载荷上，不在 `ctx`。**  
-指标在 `settings.data.base.indicators` 声明后写在 K 线字段上，见 [用技术指标](use_indicators.md)。新建策略流程见 [编写策略](write_strategy.md)。
+指标在 `settings.data.base.indicators` 声明后写在 K 线字段上，见 [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)。新建策略流程见 [编写策略](../../ntq_knowledge/wiki/wiki/strategy/write_strategy.md)。
 
 导入：
 
@@ -998,7 +998,7 @@ def is_take_profit(self, ctx, records, *, custom, stage) -> bool:
 | 不要 | 要 |
 | --- | --- |
 | 在 `ctx` 上找当日 K 线 | 用 `records` / `calendar_slice.records_of` |
-| `len(records)` / `s.at(-1)` / `s.mean_of(-20)` | 条数靠 `min_required_records`；`s.at("close")` / `s.mean_of("close", 20)`（见 [use_strategy_hooks.md](./use_strategy_hooks.md)） |
+| `len(records)` / `s.at(-1)` / `s.mean_of(-20)` | 条数靠 `min_required_records`；`s.at("close")` / `s.mean_of("close", 20)`（见 [use_strategy_hooks.md](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)） |
 | 手写 RSI/EMA 循环 | settings 声明指标，读字段 |
 | `is_opportunity` 里 `Opportunity(...)` | 只返回 `bool` |
 | `select_portfolio_entries` 返回 id 列表 | 返回 `Opportunity` |
@@ -1010,9 +1010,9 @@ def is_take_profit(self, ctx, records, *, custom, stage) -> bool:
 
 ## 相关
 
-- [编写策略](write_strategy.md) — 模板、settings 骨架  
-- [配置策略 settings](config_strategy_settings.md) — 字段说明  
-- [用技术指标](use_indicators.md) — 指标字段命名  
+- [编写策略](../../ntq_knowledge/wiki/wiki/strategy/write_strategy.md) — 模板、settings 骨架  
+- [配置策略 settings](../../ntq_knowledge/wiki/wiki/strategy/config_strategy_settings.md) — 字段说明  
+- [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md) — 指标字段命名  
 - 模块 API：`core/modules/strategy/API.md`（contracts 表）  
 - 设计背景：`core/modules/strategy/docs/notes/HOOKS_REDESIGN_0_6_0.md`
 
@@ -1037,7 +1037,7 @@ python cli.py sim -f
 
 `sim` 才是一次跑完三层回测。报告在 `{strategy}/results/simulations/`，没有 `reports/`。
 
-概念上的四步见 [如何跑回测](./run_backtest.md)。CLI `sim` **不包含**决策者（`sd`）。
+概念上的四步见 [如何跑回测](../../ntq_knowledge/wiki/wiki/strategy/run_backtest.md)。CLI `sim` **不包含**决策者（`sd`）。
 
 ## 分步执行
 
@@ -1095,7 +1095,7 @@ sd 是决策者，基于已有机会盘点版本交互回放。
 
 ## 输出
 
-每步结束后终端有摘要，完整报告在版本目录。策略回测 version **没有**列表 CLI；`python cli.py v` 只打印 NTQ 核心版本。目录在 `{strategy}/results/simulations/`，日常在制定策略工作台看图。各步看哪些表见 [如何读回测报告](read_backtest_report.md)。
+每步结束后终端有摘要，完整报告在版本目录。策略回测 version **没有**列表 CLI；`python cli.py v` 只打印 NTQ 核心版本。目录在 `{strategy}/results/simulations/`，日常在制定策略工作台看图。各步看哪些表见 [如何读回测报告](../../ntq_knowledge/wiki/wiki/strategy/read_backtest_report.md)。
 
 ## 常见操作
 
@@ -1106,7 +1106,7 @@ sd 是决策者，基于已有机会盘点版本交互回放。
 | 只想看有没有机会        | `python cli.py se --strategy my_strategy`    |
 | 删一个版本           | `python cli.py sdv --strategy my_strategy:3` |
 
-MACD / RSI 怎么写再怎么跑，见 [用技术指标](use_indicators.md)。新建策略见 [编写策略](write_strategy.md)。
+MACD / RSI 怎么写再怎么跑，见 [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)。新建策略见 [编写策略](../../ntq_knowledge/wiki/wiki/strategy/write_strategy.md)。
 
 ---
 
@@ -1114,7 +1114,7 @@ MACD / RSI 怎么写再怎么跑，见 [用技术指标](use_indicators.md)。�
 
 > 原 ntq_knowledge know_how / wiki 用法并入；助手请以本 USER_GUIDE 为准。
 
-回测拆成几步，就是为了**分层诊断**。先看当前步右侧「回测报告」，标题旁的问号是指标说明。概念见 [怎么读回测报告](./read_backtest_report.md)。
+回测拆成几步，就是为了**分层诊断**。先看当前步右侧「回测报告」，标题旁的问号是指标说明。概念见 [怎么读回测报告](../../ntq_knowledge/wiki/wiki/strategy/read_backtest_report.md)。
 
 每步报告通常先有 **逐股样本** 表，下面是全局块。机会盘点和价格回测：点股票代码进入单股 K 线（机会点或买卖点）。投资模拟：有逐股盈亏表，不下钻 K 线。
 
@@ -1154,7 +1154,7 @@ MACD / RSI 怎么写再怎么跑，见 [用技术指标](use_indicators.md)。�
 | 先看 | 含义 |
 | --- | --- |
 | 资金结果总览：最终总资产、总收益率、资产与回撤曲线 | 最接近账户结果 |
-| Calmar / 夏普 / Sortino | 收益相对回撤或波动；**夏普怎么算**见 [资金层夏普怎么算](./how_sharpe_is_calculated.md) |
+| Calmar / 夏普 / Sortino | 收益相对回撤或波动；**夏普怎么算**见 [资金层夏普怎么算](../../ntq_knowledge/wiki/wiki/strategy/strategy_portfolio.md) |
 | 交易质量：次数、胜率、总盈亏、单笔平均盈亏 | 赚得稳不稳 |
 | 仓位与资金利用率：平均持仓数、满仓天数、现金占比、平均/最高资金利用率 | 长期满仓或长期闲置 |
 | 风险结构：最大回撤、回撤持续、连续亏损 | 能不能执行纪律 |
@@ -1193,7 +1193,7 @@ MACD / RSI 怎么写再怎么跑，见 [用技术指标](use_indicators.md)。�
 python cli.py -n my_rsi_strategy
 ```
 
-会在 `userspace/strategies/my_rsi_strategy/` 放下 `strategy.py` 和 `settings.py`。把 `meta.key` 从 `empty_strategy` 改成 `my_rsi_strategy`。刷新制定策略列表即可看到。写钩子见 [如何编写策略](write_strategy.md)。MACD / RSI 见 [用技术指标](use_indicators.md)。
+会在 `userspace/strategies/my_rsi_strategy/` 放下 `strategy.py` 和 `settings.py`。把 `meta.key` 从 `empty_strategy` 改成 `my_rsi_strategy`。刷新制定策略列表即可看到。写钩子见 [如何编写策略](../../ntq_knowledge/wiki/wiki/strategy/write_strategy.md)。MACD / RSI 见 [用技术指标](../../ntq_knowledge/wiki/wiki/strategy/strategy_hooks.md)。
 
 ## 选策略
 
@@ -1224,9 +1224,9 @@ python cli.py -n my_rsi_strategy
 
 改了核心参数（阈值、数据依赖等）后，回到**机会盘点**重跑。点开始模拟会把当前编辑器写回 `settings.py` 再跑。指纹变了才开新磁盘 version，方便对比。
 
-第四步是人机回放，不走「开始模拟」那套并行回测。操作细节见 [使用决策者模式](use_decision_maker_mode.md)。
+第四步是人机回放，不走「开始模拟」那套并行回测。操作细节见 [使用决策者模式](../../ntq_knowledge/wiki/wiki/strategy/decision_maker.md)。
 
-跑完看图见 [如何读回测报告](read_backtest_report.md)。命令行等价命令见 [运行回测](run_backtest.md)。
+跑完看图见 [如何读回测报告](../../ntq_knowledge/wiki/wiki/strategy/read_backtest_report.md)。命令行等价命令见 [运行回测](../../ntq_knowledge/wiki/wiki/strategy/run_backtest.md)。
 
 ## 验证
 
@@ -1413,7 +1413,7 @@ Sortino 同理：分子仍是超额收益均值，分母用下行波动；上涨
 
 | 类型 | 位置 |
 |------|------|
-| 产品说明 | 本文；组合概念见 [怎么读回测报告](./read_backtest_report.md) |
+| 产品说明 | 本文；组合概念见 [怎么读回测报告](../../ntq_knowledge/wiki/wiki/strategy/read_backtest_report.md) |
 | 模块 | `modules.strategy` · portfolio 资金模拟 |
 | 算法说明（开发） | `core/modules/strategy/core/engines/portfolio/docs/DAILY_MTM_RISK_RATIOS.md` |
 | 核心计算 | `core/modules/strategy/core/engines/portfolio/report_manager/capital_metrics.py` |

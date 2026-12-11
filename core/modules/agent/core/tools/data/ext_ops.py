@@ -31,27 +31,8 @@ from core.modules.agent.core.tools.data import (
 )
 from core.modules.agent.core.tools.data import write_table_files as table_write
 
-_RESOURCE_ALIASES: Dict[str, str] = {
-    "table": "table",
-    "tables": "table",
-    "data_source": "data_source",
-    "source": "data_source",
-    "ds": "data_source",
-    "data_contract": "data_contract",
-    "contract": "data_contract",
-    "dc": "data_contract",
-}
-
-_ACTION_ALIASES: Dict[str, str] = {
-    "create": "create",
-    "scaffold": "create",
-    "write": "write",
-    "write_files": "write",
-    "validate": "validate",
-    "register": "register",
-    "ensure": "ensure",
-    "ensure_physical": "ensure",
-}
+_RESOURCES = frozenset({"table", "data_source", "data_contract"})
+_ACTIONS = frozenset({"create", "write", "validate", "register", "ensure"})
 
 _HANDLERS: Dict[str, Dict[str, tuple[object, str]]] = {
     "table": {
@@ -140,8 +121,7 @@ def data_ext_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
             "error": "缺少 action。可选: create | write | validate | register | ensure",
         }
 
-    resource = _RESOURCE_ALIASES.get(resource_key)
-    if not resource:
+    if resource_key not in _RESOURCES:
         return {
             "ok": False,
             "error": (
@@ -149,9 +129,10 @@ def data_ext_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(DATA_EXT_RESOURCES))}"
             ),
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in _ACTIONS:
         return {"ok": False, "error": f"未知 action={action_key!r}"}
+    resource = resource_key
+    canonical = action_key
     handlers = _HANDLERS[resource]
     if canonical not in handlers:
         return {

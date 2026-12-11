@@ -45,7 +45,3 @@ class StepResult:
     tools_seen: List[Dict[str, Any]] = field(default_factory=list)
     summary: str = ""
     miss: bool = False
-
-
-# 过渡别名：旧骨架名
-ChainOutcome = StepResult

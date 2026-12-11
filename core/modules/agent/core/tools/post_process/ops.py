@@ -13,24 +13,15 @@ from core.modules.agent.core.tools.post_process import validate_processor as vp
 from core.modules.agent.core.tools.post_process import write_adapter_files as wa
 from core.modules.agent.core.tools.post_process import write_processor as wp
 
-_RESOURCE_ALIASES: Dict[str, str] = {
-    "adapter": "adapter",
-    "processor": "processor",
-    "control": "control",
-    "run_flag": "control",
-    "pipeline": "control",
-}
-
-_ACTION_ALIASES: Dict[str, str] = {
-    "create": "create",
-    "write": "write",
-    "validate": "validate",
-    "enable": "enable",
-    "set_enabled": "enable",
-    "set_run": "set_run",
-    "get_run": "get_run",
-    "run": "run",
-}
+_ACTIONS = frozenset({
+    "create",
+    "write",
+    "validate",
+    "enable",
+    "set_run",
+    "get_run",
+    "run",
+})
 
 _HANDLERS: Dict[str, Dict[str, tuple[object, str]]] = {
     "adapter": {
@@ -97,15 +88,15 @@ def post_process_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
             "ok": False,
             "error": "缺少 action（随 resource 不同：create/write/validate/enable/set_run/get_run/run）",
         }
-    resource = _RESOURCE_ALIASES.get(resource_key)
-    if not resource:
+    if resource_key not in POST_PROCESS_RESOURCES:
         return {
             "ok": False,
             "error": f"未知 resource={resource_key!r}",
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in _ACTIONS:
         return {"ok": False, "error": f"未知 action={action_key!r}"}
+    resource = resource_key
+    canonical = action_key
     handlers = _HANDLERS[resource]
     if canonical not in handlers:
         return {

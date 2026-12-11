@@ -270,16 +270,6 @@ def test_model_plan_not_overridden_by_chat_regex():
     )
     assert id_plan is not None
     assert route_from_plan(id_plan, "新茶是什么").kind == "identity"
-    alias = parse_turn_plan(
-        '{"tone":"neutral","items":[{"i":1,"action":"general_chat","text":"好无聊"}]}'
-    )
-    assert alias is not None
-    assert alias.items[0].action == "chat"
-    legacy = parse_turn_plan(
-        '{"tone":"neutral","items":[{"i":1,"action":"out_of_scope","text":"asdf"}]}'
-    )
-    assert legacy is not None
-    assert legacy.items[0].action == "unknown"
 
 
 def test_confirm_action_coerced_at_parse():

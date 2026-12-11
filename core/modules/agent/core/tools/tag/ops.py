@@ -10,18 +10,6 @@ from core.modules.agent.core.tools.tag import set_enabled as enable_mod
 from core.modules.agent.core.tools.tag import validate_tag as validate_mod
 from core.modules.agent.core.tools.tag import write_tag_files as write_mod
 
-_ACTION_ALIASES: Dict[str, str] = {
-    "create": "create",
-    "scaffold": "create",
-    "write": "write",
-    "write_files": "write",
-    "validate": "validate",
-    "enable": "enable",
-    "set_enabled": "enable",
-    "start": "start",
-    "run": "start",
-}
-
 _HANDLER_ATTRS: Dict[str, tuple[object, str]] = {
     "create": (create_mod, "create_tag"),
     "write": (write_mod, "write_tag_files"),
@@ -54,8 +42,7 @@ def tag_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(TAG_OPS_ACTIONS))}"
             ),
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in _HANDLER_ATTRS:
         return {
             "ok": False,
             "error": (
@@ -63,6 +50,7 @@ def tag_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(TAG_OPS_ACTIONS))}"
             ),
         }
+    canonical = action_key
 
     allowed = _PASSTHROUGH[canonical]
     extra = set(args) - allowed

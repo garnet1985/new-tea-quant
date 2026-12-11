@@ -68,11 +68,13 @@ class NtqKnowledge:
         return wiki_catalog_entries()
 
     @classmethod
-    def read_page(cls, rel_path: str) -> Dict[str, Any]:
+    def read_page(cls, rel_path: str, *, max_chars: Optional[int] = None) -> Dict[str, Any]:
         """读 wiki 页正文（选卡后喂正文）。"""
         from core.modules.ntq_knowledge.core.wiki_search import read_wiki_page
 
-        return read_wiki_page(rel_path)
+        if max_chars is None:
+            return read_wiki_page(rel_path)
+        return read_wiki_page(rel_path, max_chars=max_chars)
 
     @classmethod
     def lookup_index(

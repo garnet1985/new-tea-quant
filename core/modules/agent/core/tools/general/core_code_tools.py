@@ -23,13 +23,6 @@ _SKIP_DIR_NAMES = frozenset(
 _MAX_READ_LINES = 120
 _MAX_READ_CHARS = min(READ_FILE_MAX_CHARS, 24_000)
 
-_ACTION_ALIASES: Dict[str, str] = {
-    "search": "search",
-    "find": "search",
-    "read": "read",
-    "get": "read",
-}
-
 CORE_CODE_ACTIONS = frozenset({"search", "read"})
 
 
@@ -46,8 +39,7 @@ def core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(CORE_CODE_ACTIONS))}"
             ),
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in CORE_CODE_ACTIONS:
         return {
             "ok": False,
             "error": (
@@ -55,6 +47,7 @@ def core_code(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(CORE_CODE_ACTIONS))}"
             ),
         }
+    canonical = action_key
     if canonical == "search":
         out = _search_core_code(args)
     else:

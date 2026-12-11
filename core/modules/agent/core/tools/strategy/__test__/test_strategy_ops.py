@@ -60,19 +60,6 @@ def test_dispatches_validate():
     mock_fn.assert_called_once_with({"key": "demo"})
 
 
-def test_dispatches_enable_alias():
-    with patch(
-        "core.modules.agent.core.tools.strategy.ops.enable_mod.set_strategy_enabled",
-        return_value={"ok": True, "key": "demo", "is_enabled": True},
-    ) as mock_fn:
-        out = strategy_ops(
-            {"action": "set_enabled", "key": "demo", "is_enabled": True}
-        )
-    assert out["ok"] is True
-    assert out["action"] == "enable"
-    mock_fn.assert_called_once_with({"key": "demo", "is_enabled": True})
-
-
 def test_actions_set():
     assert STRATEGY_OPS_ACTIONS == frozenset(
         {

@@ -16,20 +16,6 @@ from core.modules.agent.core.tools.strategy import (
     write_strategy_rolling as write_rolling_mod,
 )
 
-_ACTION_ALIASES: Dict[str, str] = {
-    "create": "create",
-    "scaffold": "create",
-    "write": "write",
-    "write_files": "write",
-    "validate": "validate",
-    "enable": "enable",
-    "set_enabled": "enable",
-    "patch": "patch",
-    "patch_settings": "patch",
-    "write_rolling": "write_rolling",
-    "validate_rolling": "validate_rolling",
-}
-
 _HANDLER_ATTRS: Dict[str, tuple[object, str]] = {
     "create": (create_mod, "create_strategy"),
     "write": (write_mod, "write_strategy_files"),
@@ -68,8 +54,7 @@ def strategy_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(STRATEGY_OPS_ACTIONS))}"
             ),
         }
-    canonical = _ACTION_ALIASES.get(action_key)
-    if not canonical:
+    if action_key not in _HANDLER_ATTRS:
         return {
             "ok": False,
             "error": (
@@ -77,6 +62,7 @@ def strategy_ops(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
                 f"可选: {', '.join(sorted(STRATEGY_OPS_ACTIONS))}"
             ),
         }
+    canonical = action_key
 
     allowed = _PASSTHROUGH[canonical]
     extra = set(args) - allowed

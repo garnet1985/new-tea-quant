@@ -37,7 +37,6 @@ _FS_RESEARCH: FrozenSet[str] = frozenset(
         "list_custom_modules",
     }
 )
-# 兼容旧名：全量「通用」= core ∪ research
 _FS: FrozenSet[str] = _FS_CORE | _FS_RESEARCH
 
 # ----- strategy -----

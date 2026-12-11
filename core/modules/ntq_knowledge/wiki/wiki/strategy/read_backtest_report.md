@@ -6,19 +6,32 @@ aliases:
   - 怎么看
   - Calmar
   - 资金报告
-summary: 读回测报告 SSOT 在模块 strategy 短卡 read_backtest_report.md。
-canonical_docs:
-  - strategy:docs/read_backtest_report.md
-  - strategy:docs/how_sharpe_is_calculated.md
-
+summary: 回测报告分三层看：机会盘点（有没有信号）、价格（单笔赚不赚）、资金（账户整体）；数字一律来自工具摘要。
 ---
 
-# 怎么读回测报告（助手入口）
+# 怎么读回测报告
 
-**正文 SSOT 在模块，不在本 wiki 复制。**
+**对象：** 回测跑完后生成的执行报告。分三层看，每层回答一个不同的问题；数字一律来自 `read_report` 工具摘要，不要凭记忆报数。
 
-- 优先：模块 `strategy` 的 `docs/read_backtest_report.md`
-- 夏普：`docs/how_sharpe_is_calculated.md`
-- 目录：`docs/HOW_TO_INDEX.md`
+## 三层各看什么
 
-细节用工具 `read_file`（root=module_doc）读上述 path；勿双写。
+一次回测从上到下过三关：先看「有没有信号」，再看「每笔交易赚不赚」，最后看「把钱分配进去整体赚不赚」。
+
+| 层 | 回答的问题 | 结果不好时先改什么 |
+| --- | --- | --- |
+| 机会盘点 `enum` | 策略到底找没找到买入机会？机会是太少还是扎堆？ | 判定机会的钩子 `is_opportunity`、股票池范围、`min_required_records`（最少历史数据条数）、指标字段名 |
+| 价格 `price` | 假设每笔交易不设资金上限，单笔买入卖出到底赚不赚钱？有多少次信号出现后因为涨停/跌停/数据不足而没能按计划买卖（跳过）？ | 止盈止损配置 `goal`、成交价假设 |
+| 资金 `portfolio` | 把真实资金按规则分配到多笔机会上，账户整体表现如何？回撤有多大？ | 资金分配 `portfolio.allocation`、本金大小；**信号层的问题不要在这一层修** |
+
+「跳过」= 信号出现了但当天没法成交（比如涨停买不进、跌停卖不出、数据缺失）。跳过多说明成交假设和实际行情脱节，先看成交假设。
+
+## Agent 读法（操作契约）
+
+- 默认一次读两层：`read_report(kind=execution, layers=["enum","price"])`
+- 要看资金层再单独读：`layer=portfolio`（或 layers 里加 portfolio）
+- 机会数为 0：先核对钩子和指标的字段名拼写（字段名必须以声明为准，禁止凭空编造如 `ma_ma20`），见 [策略钩子怎么写](./strategy_hooks.md)；数据层面排查见 [数据基建](../data_infrastructure.md)
+- 单股明细榜、单股资金曲线（`entity` / `sim_series` 两层）：用户点名要看时才读，默认不读
+
+## 夏普
+
+资金层账户夏普的算法与口径见 [NTQ 组合模拟](./strategy_portfolio.md)。注意：不要拿价格层的单笔收益率去凑账户夏普——两者口径不同，混着算是错的。

@@ -35,7 +35,7 @@ def test_dispatches_start():
         "core.modules.agent.core.tools.tag.ops.start_mod.start_tag",
         return_value={"ok": True, "task_id": "tag-1"},
     ) as mock_fn:
-        out = tag_ops({"action": "run", "key": "demo"})
+        out = tag_ops({"action": "start", "key": "demo"})
     assert out["ok"] is True
     assert out["action"] == "start"
     mock_fn.assert_called_once_with({"key": "demo"})

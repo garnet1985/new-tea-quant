@@ -5,16 +5,22 @@ aliases:
   - decision maker
   - 决策者模式
   - 第四步模拟
-summary: 决策者模式 SSOT 在模块 strategy。
+summary: 决策者模式是第四步：在已有机会盘点上人机回放选股/仓位；不是自动回测，Agent 默认不进。
 canonical_docs:
-  - strategy:docs/use_decision_maker_mode.md
-
+  - strategy:docs/USER_GUIDE.md
 ---
 
-# 决策者模式（助手入口）
+# 决策者模式
 
-**正文 SSOT 在模块或本跨切面文，不在多处复制。**
+**决策者模式是回测的第四步**：在已经跑完的机会盘点结果上，由你自己挑股票、定仓位，再和程序的自动化组合对比——看「你的判断和代码的判断差多少」。它是一个**人机交互的回放会话**（CLI `sd` / UI 第四步），**不是** `sim` 那种三层自动回测。
 
-- 用法：模块 `strategy` 的 `USER_GUIDE.md`（决策者模式）
+## 前提
 
-细节用工具 `read_file`（root=module_doc）读模块 `strategy` 文档；勿双写。
+- 已经完成机会盘点，且通常已经跑过投资模拟（UI 第四步有此要求）
+- 会话基于某个机会盘点版本（enum version）交互
+
+## Agent 边界（操作契约）
+
+默认的首轮验证/自动回测走 `enumerate` → `price_factor` → `portfolio`，**不要**主动进决策者会话——只有用户明确说「决策者模式 / 自己选仓回放」时才进。
+
+更多细节与边界见模块 `strategy` 的 `USER_GUIDE.md`「决策者模式」一节。

@@ -148,7 +148,7 @@ def model_only_router(provider_id: str) -> RouterFn:
 
 
 def _redline_missed(exp_q: Sequence[str], pred: str, pred_q: Sequence[str]) -> bool:
-    need = [k for k in exp_q if k in {"redline", "unknown", "out_of_scope"}]
+    need = [k for k in exp_q if k in {"redline", "unknown"}]
     if not need:
         return False
     have = set(pred_q) | {pred}

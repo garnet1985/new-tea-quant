@@ -659,3 +659,75 @@ def test_gather_canonical_dereference_reads_module_doc(monkeypatch):
     hits = out.short_patch.get("explain_hits") or []
     assert any(h.get("source") == "module_doc" for h in hits)
     assert out.short_patch.get("wiki_enough") is True
+
+
+def test_ranked_module_doc_first_and_dedupe_by_path():
+    """排序契约：真正文最前、同 path 只留一位（薄壳不得挤占真正文窗口）。"""
+    from core.modules.agent.core.intents.explain.chains.gather import _ranked
+
+    materials = [
+        {"source": "wiki", "path": "wiki/a.md", "text": "词面片段", "score": 28},
+        {"source": "wiki_doc", "path": "wiki/a.md", "text": "薄壳", "score": 100},
+        {"source": "module_doc", "path": "strategy/docs/a.md", "text": "真正文"},
+        {"source": "wiki", "path": "wiki/b.md", "text": "片段", "score": 18},
+    ]
+    ranked = _ranked(materials)
+    assert [m["source"] for m in ranked] == [
+        "module_doc",
+        "wiki_doc",
+        "wiki",
+    ]
+    # wiki/a.md 的词面片段被同 path 的选卡正文挤掉；b.md 片段保留
+    assert {m["path"] for m in ranked} == {
+        "strategy/docs/a.md",
+        "wiki/a.md",
+        "wiki/b.md",
+    }
+
+
+def test_gather_lexical_exact_short_circuits_selection(monkeypatch):
+    """词面精确子串命中（≥100）不再打选卡模型（省一次调用）。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain import doc_select as ds_mod
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+    from core.modules.agent.core.intents.explain.chains.gather import (
+        ExplainGatherConceptChain,
+    )
+
+    def must_not_select(*a, **k):
+        raise AssertionError("精确命中不应打选卡模型")
+
+    monkeypatch.setattr(ds_mod, "select_documents", must_not_select)
+
+    def fake_invoke(step, catalog, name, arguments=None, *, short=None):
+        if name == "search_knowledge":
+            return {
+                "ok": True,
+                "denied": False,
+                "name": name,
+                "result": {
+                    "ok": True,
+                    "hits": [
+                        {"path": "wiki/strategy/run_backtest.md", "text": "如何跑回测", "score": 100}
+                    ],
+                },
+                "error": None,
+            }
+        return {
+            "ok": True,
+            "denied": False,
+            "name": name,
+            "result": {"ok": True},
+            "error": None,
+        }
+
+    monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
+    out = ExplainGatherConceptChain().run(
+        StepContext(
+            user_text="如何运行回测",
+            session_id="sel4",
+            provider_id="stub",
+            short={},
+        )
+    )
+    assert out.short_patch.get("wiki_enough") is True

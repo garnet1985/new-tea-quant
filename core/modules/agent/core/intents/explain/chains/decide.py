@@ -133,8 +133,13 @@ def synthesize_answer(
     for hit in materials[:_SYNTH_MAX_HITS]:
         text = (hit.get("text") or hit.get("title") or "").replace("\n", " ")
         label = hit.get("path") or hit.get("title") or hit.get("module") or hit.get("source") or ""
-        # 整页正文（选卡读出）给更宽窗口；检索片段维持 500
-        cap = 1200 if hit.get("source") == "wiki_doc" else _SYNTH_SNIPPET_CHARS
+        # 窗口按来源分档：真正文 > 选卡页 > 检索片段
+        if hit.get("source") in {"module_doc", "report"}:
+            cap = 1200
+        elif hit.get("source") == "wiki_doc":
+            cap = 800
+        else:
+            cap = _SYNTH_SNIPPET_CHARS
         lines.append(f"- [{label}] {text[:cap]}")
     user = f"用户问题：{question}\n\n本机检索材料：\n" + "\n".join(lines)
     try:

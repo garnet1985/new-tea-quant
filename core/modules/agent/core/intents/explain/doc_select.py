@@ -38,7 +38,8 @@ def select_documents(
         eid = str(entry.get("id") or entry.get("path") or "")
         title = str(entry.get("title") or "")
         summary = str(entry.get("summary") or "")[:80]
-        lines.append(f"{eid} | {title} | {summary}")
+        aliases = "、".join(list(entry.get("aliases") or [])[:6])
+        lines.append(f"{eid} | {title} | {summary} | {aliases}")
     user = f"用户问题：{raw_q}\n\n目录：\n" + "\n".join(lines)
     try:
         from core.modules.agent.core.infra.llm.complete import (
@@ -47,8 +48,7 @@ def select_documents(
         )
         from core.modules.agent.core.infra.llm.turn_context import get_turn_id
         from core.modules.agent.core.policy.conf import (
-            CLASSIFIER_MAX_TOKENS_LIGHT,
-            CLASSIFIER_TEMPERATURE,
+            EXPLAIN_SELECT_MAX_TOKENS,
             PRODUCT_PROVIDER_ID,
         )
 
@@ -71,8 +71,8 @@ def select_documents(
         result = complete_result(
             messages,
             provider_id=pid,
-            max_tokens=CLASSIFIER_MAX_TOKENS_LIGHT,
-            temperature=CLASSIFIER_TEMPERATURE,
+            max_tokens=EXPLAIN_SELECT_MAX_TOKENS,
+            temperature=0.0,
             extra_body=extra,
         )
         note_ask(

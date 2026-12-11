@@ -140,8 +140,15 @@ class _GatherBase(ChainStep):
         )
         materials.extend(_knowledge_hits(sk.get("result")))
 
-        # LLM 目录选卡（语义找文档）：选中即读整页正文；词面召回为降级兜底
-        picked = self._select_docs(ctx, short)
+        # LLM 目录选卡（语义找文档）：选中即读整页正文；词面召回为降级兜底。
+        # 词面已有精确子串命中（≥100）时短路——标识符/原句命中不必再问模型。
+        lexical_exact = any(
+            (m.get("score") or 0) >= 100 for m in materials if isinstance(m, dict)
+        )
+        if lexical_exact:
+            picked: List[str] = []
+        else:
+            picked = self._select_docs(ctx, short)
         for rel in picked:
             doc = invoke_allowed(
                 self,
@@ -153,16 +160,9 @@ class _GatherBase(ChainStep):
             res = doc.get("result") or {}
             body = res.get("content") or ""
             if doc.get("ok") and body:
-                materials.append(
-                    {
-                        "source": "wiki_doc",
-                        "path": rel,
-                        "text": str(body)[:1600],
-                        "score": 100,
-                    }
-                )
                 # 薄入口 → canonical 指针自动解引用（一跳，不递归）：
                 # 真正文（模块 SSOT）进材料，模型从不见指针
+                resolved_texts: List[str] = []
                 for pointer in list(res.get("canonical_docs") or [])[:2]:
                     mod, _, doc_path = str(pointer).partition(":")
                     if not mod or not doc_path:
@@ -177,6 +177,7 @@ class _GatherBase(ChainStep):
                     mres = mdoc.get("result") or {}
                     mbody = mres.get("content") or ""
                     if mdoc.get("ok") and mbody:
+                        resolved_texts.append(str(mbody)[:2400])
                         materials.append(
                             {
                                 "source": "module_doc",
@@ -185,6 +186,16 @@ class _GatherBase(ChainStep):
                                 "text": str(mbody)[:2400],
                             }
                         )
+                # 解引用成功后，薄壳正文只当来源标注（前 400 字），不占合成窗口主体
+                cap = 400 if resolved_texts else 1600
+                materials.append(
+                    {
+                        "source": "wiki_doc",
+                        "path": rel,
+                        "text": str(body)[:cap],
+                        "score": 100,
+                    }
+                )
 
         if self.mode == "report":
             materials.extend(self._probe_report(ctx, catalog, short))
@@ -266,9 +277,10 @@ class _GatherBase(ChainStep):
 
 
 def _ranked(materials: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """材料排序：选卡正文 > 模块/报告文档 > 词面片段（分高在前）。
+    """材料排序与去重：模块/报告真正文 > 选卡页正文 > 词面片段；同 path 只留最高位。
 
-    合成窗口只看前几条，真正文必须先进窗口；词面片段（短标题块）垫底补充。
+    合成窗口只看前几条：真正文必须先进窗口；同页的词面片段与选卡正文
+    不得重复占位。
     """
 
     def key(material: Dict[str, Any]) -> tuple:
@@ -277,13 +289,22 @@ def _ranked(materials: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             score = int(material.get("score") or 0)
         except (TypeError, ValueError):
             score = 0
-        if source == "wiki_doc":
-            return (0, -score)
         if source in {"module_doc", "report"}:
-            return (1, 0)
+            return (0, 0)
+        if source == "wiki_doc":
+            return (1, -score)
         return (2, -score)
 
-    return sorted(materials, key=key)
+    seen_paths: set = set()
+    out: List[Dict[str, Any]] = []
+    for material in sorted(materials, key=key):
+        path = str(material.get("path") or "")
+        if path and path in seen_paths:
+            continue
+        if path:
+            seen_paths.add(path)
+        out.append(material)
+    return out
 
 
 def _relevant(material: Dict[str, Any]) -> bool:

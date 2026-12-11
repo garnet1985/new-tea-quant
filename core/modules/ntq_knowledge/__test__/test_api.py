@@ -63,6 +63,34 @@ def test_wiki_catalog_entries():
         assert "summary" in entry
 
 
+def test_wiki_catalog_covers_all_pages():
+    """目录覆盖 lint：除索引表外每页必须可见（无 frontmatter 回退一级标题）。"""
+    from pathlib import Path
+
+    root = NtqKnowledge.wiki_root()
+    all_pages = {
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*.md")
+        if p.relative_to(root).as_posix() != "framework_index.md"
+    }
+    catalog_ids = {e["id"] for e in NtqKnowledge.wiki_catalog()}
+    missing = all_pages - catalog_ids
+    assert not missing, f"目录不可见页（补 frontmatter 或一级标题）: {sorted(missing)}"
+    # 回退标题的页必须解析出标题（userspace_isolation 历史上被静默跳过）
+    iso = [e for e in NtqKnowledge.wiki_catalog() if e["id"] == "wiki/userspace_isolation.md"]
+    assert iso and iso[0]["title"].strip()
+
+
+def test_frontmatter_inline_array_parses():
+    """行内数组 canonical_docs: [a, b] 不得静默丢失。"""
+    from core.modules.ntq_knowledge.core.wiki_search import _split_frontmatter
+
+    meta, _ = _split_frontmatter(
+        "---\ntitle: X\ncanonical_docs: [strategy:docs/a.md, tag:docs/b.md]\nsummary: s\n---\n正文"
+    )
+    assert meta.get("canonical_docs") == ["strategy:docs/a.md", "tag:docs/b.md"]
+
+
 def test_read_page_guard_and_content():
     """读页：正常路径返回正文；越界路径拒绝；薄入口带 canonical 指针。"""
     out = NtqKnowledge.read_page("wiki/strategy/run_backtest.md")

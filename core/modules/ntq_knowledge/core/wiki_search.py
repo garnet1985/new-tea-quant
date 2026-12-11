@@ -114,13 +114,40 @@ def _meta_text(meta: Dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
+_INDEX_PAGES = frozenset({"framework_index.md"})  # 索引/指路表不进目录，选卡只选内容页
+
+
+def _catalog_cache_key(root: Path) -> tuple:
+    """mtime 指纹：文件变了缓存失效，避免每次 read_file 全量读。"""
+    marks = []
+    for path in sorted(root.rglob("*.md")):
+        try:
+            marks.append((path.name, path.stat().st_mtime_ns))
+        except OSError:
+            continue
+    return tuple(marks)
+
+
+_CATALOG_CACHE: Dict[Any, Any] = {"key": None, "entries": None}
+
+
 def wiki_catalog_entries() -> List[Dict[str, Any]]:
-    """目录条目（LLM 选卡用）：id/path/title/summary，来自各页 frontmatter SSOT。"""
+    """目录条目（LLM 选卡用）：id/path/title/summary/aliases。
+
+    title 回退一级标题（无 frontmatter 的页也必须可见）；
+    索引/指路表（framework_index.md）除外。mtime 缓存，写盘不重读。
+    """
     root = wiki_root().resolve()
     if not root.is_dir():
         return []
+    key = _catalog_cache_key(root)
+    if _CATALOG_CACHE["key"] == key and _CATALOG_CACHE["entries"] is not None:
+        return _CATALOG_CACHE["entries"]
     out: List[Dict[str, Any]] = []
     for path in sorted(root.rglob("*.md")):
+        rel = path.relative_to(root).as_posix()
+        if rel in _INDEX_PAGES:
+            continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -128,21 +155,37 @@ def wiki_catalog_entries() -> List[Dict[str, Any]]:
         meta, _ = _split_frontmatter(text)
         title = str(meta.get("title") or "").strip()
         if not title:
+            title = _first_heading(text)
+        if not title:
             continue
-        rel = path.relative_to(root).as_posix()
         entry = {
             "id": rel,
             "path": rel,
             "title": title,
             "summary": str(meta.get("summary") or "").strip(),
         }
+        aliases = [str(x).strip() for x in (meta.get("aliases") or []) if str(x).strip()]
+        if aliases:
+            entry["aliases"] = aliases
         canonical = [
             str(x).strip() for x in (meta.get("canonical_docs") or []) if str(x).strip()
         ]
         if canonical:
             entry["canonical_docs"] = canonical
         out.append(entry)
+    _CATALOG_CACHE["key"] = key
+    _CATALOG_CACHE["entries"] = out
     return out
+
+
+def _first_heading(text: str) -> str:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("# "):
+            return stripped[2:].strip()
+        if stripped.startswith("---"):
+            continue
+    return ""
 
 
 def read_wiki_page(rel_path: str, *, max_chars: int = 8000) -> Dict[str, Any]:
@@ -192,6 +235,12 @@ def _split_frontmatter(text: str) -> Tuple[Dict[str, Any], str]:
             cur_key = m.group(1)
             value = m.group(2).strip()
             if cur_key in {"aliases", "canonical_docs"}:
+                # 行内数组 ``key: [a, b]``：解析入列；块状列表走下面的 ``- x``
+                if value.startswith("[") and value.endswith("]"):
+                    for item in value[1:-1].split(","):
+                        item = item.strip().strip("'\"")
+                        if item:
+                            meta.setdefault(cur_key, []).append(item)
                 continue
             meta[cur_key] = value
             continue

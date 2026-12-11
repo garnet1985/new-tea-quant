@@ -173,6 +173,8 @@ KNOWLEDGE_RELEVANCE_MIN_SCORE = 10
 # explain 合成（decide 决策点：相关性判断 + 答案合成一次调用）
 EXPLAIN_SYNTH_MAX_TOKENS = 900
 EXPLAIN_SYNTH_TEMPERATURE = 0.2
+# 目录选卡：3 个长 path 的 JSON + 余量，防截断后静默退词面
+EXPLAIN_SELECT_MAX_TOKENS = 256
 # wiki 检索 LLM 重排（默认开；仅命中数超阈值才触发，控成本；失败自动回退原序）
 WIKI_RERANK_ENABLED = True
 WIKI_RERANK_MIN_HITS = 6

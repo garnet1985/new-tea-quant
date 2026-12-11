@@ -41,3 +41,4 @@ changelog:
   - explain 合成接 LLM（P0-1）：decide 决策点一次调用完成「相关性判断 + 答案合成」（answer_style + synthesize 契约，材料没提的不编造），explain_draft 落 short 由 reply/guided 呈现；模板拼贴降级为无 provider 兜底；删除从未有写入方的 extras.explain_draft 死路径与独立 relevance 调用
   - 知识查找接 LLM 目录选卡：wiki frontmatter（title/summary）自动生成目录，LLM 语义选 ≤3 篇（不要求字面相同），经新工具 read_knowledge_doc 读整页正文喂给合成；词面召回降级为无 provider 兜底。换说法零命中（「收益和风险的比值」→夏普）实测闭环
   - 薄入口两全改造：wiki 页 frontmatter 增机器可读 canonical_docs 指针（21 页，模块 SSOT 文档），gather 选卡读页后自动一跳解引用读真正文（删散文指针正则 _MODULE_DOC_RE）；module_docs 白名单受控放行 canonical 目标（worker 从此可读主题短卡）；材料排序（选卡正文 > 模块文档 > 词面片段）保证真正文先进合成窗口；金标自检指针存在性（模块挪文档未更新 wiki → CI 红）
+  - 外部评审修正：目录对无 frontmatter 页回退一级标题并加覆盖 lint（userspace_isolation 曾被静默跳过）；目录条目带 aliases（口语对齐）；索引页不进目录；排序改真正文优先 + 同 path 去重 + 薄壳解引用后降权；词面精确命中（≥100）短路选卡；目录 mtime 缓存；行内数组解析；选卡 max_tokens 256；新增 --select A/B 评测（选卡 S@1=81% vs 词面 L@1=67%，top1 精度 +14pp）

@@ -95,13 +95,11 @@ from core.modules.agent.core.tools.general.trading_calendar_tool import (
 )
 from core.modules.agent.core.tools.general.web_search_tool import web_search
 from core.modules.agent.core.tools.general.knowledge_search_tool import (
+    read_knowledge_doc,
     search_knowledge,
 )
 from core.modules.agent.core.tools.general.settings_field_tool import (
     lookup_settings_field,
-)
-from core.modules.agent.core.tools.general.knowledge_search_tool import (
-    read_knowledge_doc,
 )
 from core.modules.agent.core.tools.general.version_tool import (
     lookup_product_version,

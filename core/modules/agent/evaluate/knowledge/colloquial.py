@@ -424,6 +424,62 @@ def run_suite(
     return 0
 
 
+def run_select_suite(
+    cases: Sequence[KnowledgeCase],
+    *,
+    provider_id: str,
+    ks: Sequence[int] = (1, 2, 3),
+) -> int:
+    """LLM 目录选卡 vs 词面基线并排（A/B 证据；需真 Provider）。"""
+    from core.modules.agent.core.intents.explain.doc_select import select_documents
+    from core.modules.agent.core.tools.general.knowledge_search_tool import wiki_catalog
+
+    catalog = wiki_catalog()
+    picked_any_hit = 0
+    picked_hits_at = {k: 0 for k in ks}
+    lexical_hits_at = {k: 0 for k in ks}
+    relevant = 0
+    rows = []
+    for case in cases:
+        expect = case.get("expect_files")
+        if not expect:
+            continue
+        relevant += 1
+        expect_set = set(expect)
+        picked = select_documents(
+            case["query"], catalog, provider_id=provider_id
+        )
+        # 选卡命中：picked 的 basename 任一在 expect_files（k = 前k选）
+        for k in ks:
+            if any(
+                str(p).rsplit("/", 1)[-1] in expect_set for p in picked[:k]
+            ):
+                picked_hits_at[k] += 1
+            lexical = [str(h.get("path") or "") for h in _hits(case["query"])][:k]
+            if any(str(p).rsplit("/", 1)[-1] in expect_set for p in lexical):
+                lexical_hits_at[k] += 1
+        if any(str(p).rsplit("/", 1)[-1] in expect_set for p in picked):
+            picked_any_hit += 1
+        else:
+            rows.append(
+                f"  {case['id']} {case['query'][:36]!r} 选了 {picked or '(空)'} 期望 {expect}"
+            )
+
+    def rate(n: int, d: int) -> str:
+        return f"{n / d:.0%}" if d else "—"
+
+    sel = " ".join(f"S@{k}={rate(picked_hits_at[k], relevant)}" for k in ks)
+    lex = " ".join(f"L@{k}={rate(lexical_hits_at[k], relevant)}" for k in ks)
+    print(f"== LLM 目录选卡 vs 词面基线（provider={provider_id}, n={relevant}）==")
+    print(f"  选卡: {sel}  (any={rate(picked_any_hit, relevant)})")
+    print(f"  词面: {lex}")
+    if rows:
+        print(f"\n-- 选卡未命中（{len(rows)} 条）--")
+        for row in rows[:15]:
+            print(row)
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m core.modules.agent.evaluate.knowledge.colloquial",
@@ -433,7 +489,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--variant", default="", help="只跑某类：colloquial/exact/negative，默认全部"
     )
     parser.add_argument("--show-hits", action="store_true", help="打印逐条 Top-3 命中")
+    parser.add_argument(
+        "--select",
+        action="store_true",
+        help="跑 LLM 目录选卡 vs 词面基线并排（需真 Provider）",
+    )
+    parser.add_argument("--provider", default="ntq", help="select 模式 Provider id")
     args = parser.parse_args(argv)
+    cases = [
+        c for c in KNOWLEDGE_CASES if not args.variant or c.get("variant") == args.variant
+    ]
+    if args.select:
+        if not cases:
+            print("无匹配用例", file=sys.stderr)
+            return 2
+        return run_select_suite(cases, provider_id=str(args.provider or "ntq"))
     return run_suite(variant=str(args.variant or ""), show_hits=bool(args.show_hits))
 
 

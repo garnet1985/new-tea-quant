@@ -10,6 +10,9 @@ aliases:
   - 资金层夏普
   - 净值
 summary: 组合模拟与资金层风险指标 SSOT 在模块 strategy。
+canonical_docs:
+  - strategy:docs/how_sharpe_is_calculated.md
+
 ---
 
 # NTQ 组合模拟（助手入口）

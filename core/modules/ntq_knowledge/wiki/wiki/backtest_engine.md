@@ -5,6 +5,9 @@ aliases:
   - 回测引擎
   - engine
 summary: 回测引擎 SSOT 在模块 backtest_engine；本页只作助手入口。
+canonical_docs:
+  - backtest_engine:docs/USER_GUIDE.md
+
 ---
 
 # 回测引擎（助手入口）

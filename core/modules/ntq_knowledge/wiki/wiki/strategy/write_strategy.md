@@ -7,6 +7,10 @@ aliases:
   - strategy.py
   - 策略文件
 summary: 写策略 SSOT 在模块 strategy 的 write_strategy.md / use_strategy_hooks.md。
+canonical_docs:
+  - strategy:docs/write_strategy.md
+  - strategy:docs/use_strategy_hooks.md
+
 ---
 
 # 如何编写策略（助手入口）

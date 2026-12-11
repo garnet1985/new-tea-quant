@@ -6,6 +6,9 @@ aliases:
   - 打标签
   - tag 场景
 summary: 创建标签 SSOT 在模块 tag。
+canonical_docs:
+  - tag:docs/USER_GUIDE.md
+
 ---
 
 # 创建标签（助手入口）

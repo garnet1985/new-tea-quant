@@ -5,6 +5,9 @@ aliases:
   - pipeline
   - 回测流程
 summary: 回测四步 SSOT 在模块 strategy；本页只作助手入口。
+canonical_docs:
+  - strategy:docs/USER_GUIDE.md
+
 ---
 
 # NTQ 回测四步流程（助手入口）

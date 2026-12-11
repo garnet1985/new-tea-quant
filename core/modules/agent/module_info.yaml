@@ -39,3 +39,5 @@ changelog:
   - nav 重构为「LLM 全权语义 + 正则只做非语义硬闸」：删 go_now 长句 overlay 与 confirm 正则猜测（模型结果原样生效）、删缺口表死链（gaps.*）；状态契约（pending 白名单/纯续跑）前置短路零模型调用；红线安全网（收益保证）只加不减；LLM 失败重试一次、降级正则时 billing 记 degraded 可统计；classifier.md 补反过拒例。TRAP 卷 live 94.6%→100%，探针新增英文用例 I35/I36（多语言仅 LLM 可靠）
   - 知识底线（找不到不瞎编）：gather/local_lookup 加相关性闸（词面分 ≥10 才算找到，阈值由检索金标校准），decide 链材料过闸后由 LLM 判「能否回答」（llm_reject → call search 兜底，防蹭词高分当答案）
   - explain 合成接 LLM（P0-1）：decide 决策点一次调用完成「相关性判断 + 答案合成」（answer_style + synthesize 契约，材料没提的不编造），explain_draft 落 short 由 reply/guided 呈现；模板拼贴降级为无 provider 兜底；删除从未有写入方的 extras.explain_draft 死路径与独立 relevance 调用
+  - 知识查找接 LLM 目录选卡：wiki frontmatter（title/summary）自动生成目录，LLM 语义选 ≤3 篇（不要求字面相同），经新工具 read_knowledge_doc 读整页正文喂给合成；词面召回降级为无 provider 兜底。换说法零命中（「收益和风险的比值」→夏普）实测闭环
+  - 薄入口两全改造：wiki 页 frontmatter 增机器可读 canonical_docs 指针（21 页，模块 SSOT 文档），gather 选卡读页后自动一跳解引用读真正文（删散文指针正则 _MODULE_DOC_RE）；module_docs 白名单受控放行 canonical 目标（worker 从此可读主题短卡）；材料排序（选卡正文 > 模块文档 > 词面片段）保证真正文先进合成窗口；金标自检指针存在性（模块挪文档未更新 wiki → CI 红）

@@ -50,3 +50,24 @@ def test_hits_carry_score():
     idx = NtqKnowledge.lookup_index("夏普怎么算")
     assert idx["count"] >= 1
     assert all(isinstance(h.get("score"), int) for h in idx["hits"])
+
+
+def test_wiki_catalog_entries():
+    """目录条目：每页 frontmatter title/summary → 选卡 SSOT。"""
+    catalog = NtqKnowledge.wiki_catalog()
+    assert len(catalog) >= 20
+    by_id = {e["id"] for e in catalog}
+    assert "wiki/strategy/run_backtest.md" in by_id
+    for entry in catalog:
+        assert entry["title"].strip()
+        assert "summary" in entry
+
+
+def test_read_page_guard_and_content():
+    """读页：正常路径返回正文；越界路径拒绝；薄入口带 canonical 指针。"""
+    out = NtqKnowledge.read_page("wiki/strategy/run_backtest.md")
+    assert out["ok"] is True
+    assert "回测" in out["content"]
+    assert out.get("canonical_docs") == ["strategy:docs/run_backtest.md"]
+    bad = NtqKnowledge.read_page("../../etc/passwd")
+    assert bad["ok"] is False

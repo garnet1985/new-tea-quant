@@ -5,6 +5,9 @@ aliases:
   - 数据契约
   - contract
 summary: 数据契约 SSOT 在模块 data_contract；本页只作助手入口。
+canonical_docs:
+  - data_contract:docs/USER_GUIDE.md
+
 ---
 
 # 数据契约（助手入口）

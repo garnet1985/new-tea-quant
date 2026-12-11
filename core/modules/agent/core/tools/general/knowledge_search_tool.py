@@ -68,6 +68,26 @@ def search_knowledge(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     return out
 
 
+def read_knowledge_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """读 wiki 页正文（LLM 目录选卡后喂正文）。"""
+    args = arguments if isinstance(arguments, dict) else {}
+    extra = set(args) - {"path"}
+    if extra:
+        return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
+    rel = args.get("path")
+    if not isinstance(rel, str) or not rel.strip():
+        return {"ok": False, "error": "path 不能为空（wiki 相对路径）"}
+    out = NtqKnowledge.read_page(rel)
+    if out.get("ok"):
+        out["note"] = "wiki 页正文（目录选卡后读取）。"
+    return out
+
+
+def wiki_catalog() -> List[Dict[str, Any]]:
+    """目录条目透传（harness 构建选卡 prompt 用，非模型工具）。"""
+    return NtqKnowledge.wiki_catalog()
+
+
 def _rerank(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     try:
         from core.modules.agent.core.tools.general.rerank import (

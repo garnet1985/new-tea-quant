@@ -59,6 +59,22 @@ class NtqKnowledge:
         return search_wiki_corpus(str(query).strip(), limit=limit)
 
     @classmethod
+    def wiki_catalog(cls) -> List[Dict[str, Any]]:
+        """目录条目（id/title/summary），供 LLM 选卡；frontmatter 为 SSOT。"""
+        from core.modules.ntq_knowledge.core.wiki_search import (
+            wiki_catalog_entries,
+        )
+
+        return wiki_catalog_entries()
+
+    @classmethod
+    def read_page(cls, rel_path: str) -> Dict[str, Any]:
+        """读 wiki 页正文（选卡后喂正文）。"""
+        from core.modules.ntq_knowledge.core.wiki_search import read_wiki_page
+
+        return read_wiki_page(rel_path)
+
+    @classmethod
     def lookup_index(
         cls,
         query: str,

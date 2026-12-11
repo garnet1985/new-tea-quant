@@ -5,6 +5,9 @@ aliases:
   - 生效设置
   - 指纹
 summary: 生效设置与指纹 SSOT 在模块 strategy；本页只作助手入口。
+canonical_docs:
+  - strategy:docs/USER_GUIDE.md
+
 ---
 
 # 生效设置与指纹系统（助手入口）

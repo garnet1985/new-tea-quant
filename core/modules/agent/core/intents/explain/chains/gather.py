@@ -1,8 +1,11 @@
-"""explain gather：本地材料（wiki / 报告 / 代码只读）。"""
+"""explain gather：本地材料（wiki / 报告 / 代码只读）。
+
+材料来源：LLM 目录选卡正文（含 canonical 薄入口自动解引用到模块 SSOT 文档）
++ 词面检索候选（无 provider 降级）；报告 / 代码支路另读本机产物。
+"""
 
 from __future__ import annotations
 
-import re
 from typing import Any, ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from core.modules.agent.core.infra.loop.invoke import invoke_allowed
@@ -17,6 +20,7 @@ from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 
 _WIKI_TOOLS: Tuple[str, ...] = (
     "search_knowledge",
+    "read_knowledge_doc",
     "list_dir",
     "read_file",
     "search_files",
@@ -28,16 +32,10 @@ _REPORT_TOOLS: Tuple[str, ...] = _WIKI_TOOLS + (
 )
 _CODE_TOOLS: Tuple[str, ...] = (
     "search_knowledge",
+    "read_knowledge_doc",
     "list_dir",
     "search_files",
     "read_file",
-)
-
-_MODULE_DOC_RE = re.compile(
-    r"模块\s*[`']?([a-zA-Z_][\w.]*)[`']?.*?USER_GUIDE|"
-    r"root\s*=\s*module_doc|"
-    r"modules\.([a-zA-Z_][\w]*)",
-    re.I | re.S,
 )
 
 
@@ -81,7 +79,7 @@ class _GatherBase(ChainStep):
             "intent": "explain",
             "path": path,
             "wiki_enough": enough,
-            "explain_hits": materials,
+            "explain_hits": _ranked(materials),
             "explain_mode": self.mode,
         }
         if short.get("visited"):
@@ -99,6 +97,30 @@ class _GatherBase(ChainStep):
                 if isinstance(v, dict)
             ],
         )
+
+    def _select_docs(
+        self, ctx: StepContext, short: Dict[str, Any]
+    ) -> List[str]:
+        """LLM 目录选卡；无 provider / 失败 / 空选 → []（词面召回兜底）。"""
+        pid = str(ctx.provider_id or "").strip()
+        if not pid:
+            return []
+        try:
+            from core.modules.agent.core.intents.explain.doc_select import (
+                select_documents,
+            )
+            from core.modules.agent.core.tools.general.knowledge_search_tool import (
+                wiki_catalog,
+            )
+
+            return select_documents(
+                str(ctx.user_text or ""),
+                wiki_catalog(),
+                provider_id=pid,
+                billing=ctx.billing if isinstance(ctx.billing, dict) else None,
+            )
+        except Exception:
+            return []
 
     def _probe(
         self,
@@ -118,34 +140,51 @@ class _GatherBase(ChainStep):
         )
         materials.extend(_knowledge_hits(sk.get("result")))
 
-        # 薄入口提到模块 USER_GUIDE → 再读 module_doc
-        for hit in list(materials)[:3]:
-            blob = f"{hit.get('text') or ''} {hit.get('path') or ''}"
-            mod = _module_from_blob(blob)
-            if not mod:
-                continue
+        # LLM 目录选卡（语义找文档）：选中即读整页正文；词面召回为降级兜底
+        picked = self._select_docs(ctx, short)
+        for rel in picked:
             doc = invoke_allowed(
                 self,
                 catalog,
-                "read_file",
-                {
-                    "root": "module_doc",
-                    "module": mod,
-                    "path": "USER_GUIDE.md",
-                },
+                "read_knowledge_doc",
+                {"path": rel},
                 short=short,
             )
             res = doc.get("result") or {}
-            body = res.get("content") or res.get("text") or ""
+            body = res.get("content") or ""
             if doc.get("ok") and body:
                 materials.append(
                     {
-                        "source": "module_doc",
-                        "module": mod,
-                        "path": f"{mod}/docs/USER_GUIDE.md",
-                        "text": str(body)[:1200],
+                        "source": "wiki_doc",
+                        "path": rel,
+                        "text": str(body)[:1600],
+                        "score": 100,
                     }
                 )
+                # 薄入口 → canonical 指针自动解引用（一跳，不递归）：
+                # 真正文（模块 SSOT）进材料，模型从不见指针
+                for pointer in list(res.get("canonical_docs") or [])[:2]:
+                    mod, _, doc_path = str(pointer).partition(":")
+                    if not mod or not doc_path:
+                        continue
+                    mdoc = invoke_allowed(
+                        self,
+                        catalog,
+                        "read_file",
+                        {"root": "module_doc", "module": mod, "path": doc_path},
+                        short=short,
+                    )
+                    mres = mdoc.get("result") or {}
+                    mbody = mres.get("content") or ""
+                    if mdoc.get("ok") and mbody:
+                        materials.append(
+                            {
+                                "source": "module_doc",
+                                "module": mod,
+                                "path": f"{mod}/{doc_path}",
+                                "text": str(mbody)[:2400],
+                            }
+                        )
 
         if self.mode == "report":
             materials.extend(self._probe_report(ctx, catalog, short))
@@ -226,11 +265,37 @@ class _GatherBase(ChainStep):
         return out
 
 
+def _ranked(materials: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """材料排序：选卡正文 > 模块/报告文档 > 词面片段（分高在前）。
+
+    合成窗口只看前几条，真正文必须先进窗口；词面片段（短标题块）垫底补充。
+    """
+
+    def key(material: Dict[str, Any]) -> tuple:
+        source = str(material.get("source") or "")
+        try:
+            score = int(material.get("score") or 0)
+        except (TypeError, ValueError):
+            score = 0
+        if source == "wiki_doc":
+            return (0, -score)
+        if source in {"module_doc", "report"}:
+            return (1, 0)
+        return (2, -score)
+
+    return sorted(materials, key=key)
+
+
 def _relevant(material: Dict[str, Any]) -> bool:
-    """材料相关性闸：得分制命中须过阈值；确定性来源（模块文档/报告/代码）直接算。"""
+    """材料相关性闸：得分制命中须过阈值；确定性来源（选卡正文/模块文档/报告/代码）直接算。"""
     from core.modules.agent.core.policy.conf import KNOWLEDGE_RELEVANCE_MIN_SCORE
 
-    if str(material.get("source") or "") in {"module_doc", "report", "code"}:
+    if str(material.get("source") or "") in {
+        "wiki_doc",
+        "module_doc",
+        "report",
+        "code",
+    }:
         return True
     score = material.get("score")
     if score is None:
@@ -269,13 +334,6 @@ def _knowledge_hits(result: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 }
             )
     return out
-
-
-def _module_from_blob(blob: str) -> str:
-    m = _MODULE_DOC_RE.search(blob or "")
-    if not m:
-        return ""
-    return str(m.group(1) or m.group(2) or "").strip().split(".")[-1]
 
 
 class ExplainGatherConceptChain(_GatherBase):

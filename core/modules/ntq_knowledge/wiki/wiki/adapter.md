@@ -11,6 +11,9 @@ aliases:
   - 机会数为0
   - 实时行情
 summary: 后处理与扫描 SSOT 在模块 post_process。
+canonical_docs:
+  - post_process:docs/USER_GUIDE.md
+
 ---
 
 # 扫描后续处理（PostProcess）（助手入口）

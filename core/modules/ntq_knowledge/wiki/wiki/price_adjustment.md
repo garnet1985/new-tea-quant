@@ -5,6 +5,9 @@ aliases:
   - price adjustment
   - 前复权
 summary: 价格复权说明以 strategy / 数据侧模块文档为准；本页只作助手入口。
+canonical_docs:
+  - strategy:docs/USER_GUIDE.md
+
 ---
 
 # 价格复权机制（助手入口）

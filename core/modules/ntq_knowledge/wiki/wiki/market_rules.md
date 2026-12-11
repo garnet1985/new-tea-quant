@@ -11,6 +11,9 @@ aliases:
   - fee_components
   - 手续费
 summary: 交易制度与费率 SSOT 在模块 market_rules；本页只作助手入口。
+canonical_docs:
+  - market_rules:docs/USER_GUIDE.md
+
 ---
 
 # 市场规则（助手入口）

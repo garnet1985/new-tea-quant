@@ -156,3 +156,21 @@ def test_colloquial_gold_matches_corpus() -> None:
                 f"expect_files 为空仅允许 negative: {cid}"
             )
         assert case["variant"] in {"colloquial", "exact", "negative"}
+
+
+def test_wiki_canonical_docs_point_to_real_module_docs() -> None:
+    """薄入口 canonical 指针自检：模块挪了文档没更新 wiki → CI 红灯。"""
+    from pathlib import Path
+
+    from core.modules.ntq_knowledge import NtqKnowledge
+    from core.modules.ntq_knowledge.core.paths import module_root
+
+    modules_dir = module_root().resolve().parent
+    for entry in NtqKnowledge.wiki_catalog():
+        for pointer in entry.get("canonical_docs") or []:
+            module, _, doc_path = str(pointer).partition(":")
+            assert module and doc_path, f"指针格式错: {pointer} ({entry['id']})"
+            target = modules_dir / module / doc_path
+            assert target.is_file(), (
+                f"canonical 指针目标不存在: {pointer}（{entry['id']} 指向 {target}）"
+            )

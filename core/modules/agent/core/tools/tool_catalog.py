@@ -238,6 +238,15 @@ _TOOLS: tuple[ToolSpec, ...] = (
         implemented=True,
     ),
     ToolSpec(
+        name="read_knowledge_doc",
+        description=(
+            "读取 wiki 说明书页正文（目录选卡后的正文喂给）。"
+            "path 为 wiki 相对路径（如 wiki/strategy/run_backtest.md）。"
+        ),
+        parameters=_object({"path": _string("wiki 相对路径")}, ["path"]),
+        implemented=True,
+    ),
+    ToolSpec(
         name="lookup_settings_field",
         description=(
             "核验策略 settings.py 某字段是否仍生效。"

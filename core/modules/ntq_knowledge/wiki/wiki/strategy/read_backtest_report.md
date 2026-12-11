@@ -7,6 +7,10 @@ aliases:
   - Calmar
   - 资金报告
 summary: 读回测报告 SSOT 在模块 strategy 短卡 read_backtest_report.md。
+canonical_docs:
+  - strategy:docs/read_backtest_report.md
+  - strategy:docs/how_sharpe_is_calculated.md
+
 ---
 
 # 怎么读回测报告（助手入口）

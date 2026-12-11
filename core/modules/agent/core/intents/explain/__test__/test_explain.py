@@ -504,3 +504,158 @@ def test_reply_prefers_short_draft():
         )
     )
     assert (out.output or "").strip() == "止盈止损在策略 settings 里配。"
+
+
+def test_gather_doc_selection_reads_page(monkeypatch):
+    """LLM 选卡选中 → 经 read_knowledge_doc 读整页 → 材料带 wiki_doc 且算相关。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain import doc_select as ds_mod
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+    from core.modules.agent.core.intents.explain.chains.gather import (
+        ExplainGatherConceptChain,
+    )
+
+    monkeypatch.setattr(
+        ds_mod,
+        "select_documents",
+        lambda question, catalog, **kw: ["wiki/goal_management.md"],
+    )
+
+    def fake_invoke(step, catalog, name, arguments=None, *, short=None):
+        if name == "search_knowledge":
+            return {
+                "ok": True,
+                "denied": False,
+                "name": name,
+                "result": {"ok": True, "hits": [], "count": 0},
+                "error": None,
+            }
+        if name == "read_knowledge_doc":
+            assert (arguments or {}).get("path") == "wiki/goal_management.md"
+            return {
+                "ok": True,
+                "denied": False,
+                "name": name,
+                "result": {"ok": True, "content": "# 目标管理\n止盈止损 stages 写法"},
+                "error": None,
+            }
+        return {
+            "ok": True,
+            "denied": False,
+            "name": name,
+            "result": {"ok": True},
+            "error": None,
+        }
+
+    monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
+    out = ExplainGatherConceptChain().run(
+        StepContext(
+            user_text="怎么设置止盈止损",
+            session_id="sel1",
+            provider_id="stub",
+            short={},
+        )
+    )
+    hits = out.short_patch.get("explain_hits") or []
+    assert any(h.get("source") == "wiki_doc" for h in hits)
+    assert out.short_patch.get("wiki_enough") is True
+    assert out.miss is not True
+
+
+def test_gather_doc_selection_failure_falls_back(monkeypatch):
+    """选卡失败 → 空选，退词面召回；不炸、不瞎编。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain import doc_select as ds_mod
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+    from core.modules.agent.core.intents.explain.chains.gather import (
+        ExplainGatherConceptChain,
+    )
+
+    def boom(*a, **k):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(ds_mod, "select_documents", boom)
+    monkeypatch.setattr(mod, "invoke_allowed", _empty_invoke)
+    out = ExplainGatherConceptChain().run(
+        StepContext(
+            user_text="怎么设置止盈止损",
+            session_id="sel2",
+            provider_id="stub",
+            short={},
+        )
+    )
+    assert out.short_patch.get("wiki_enough") is False
+    assert out.miss is True
+
+
+def test_gather_canonical_dereference_reads_module_doc(monkeypatch):
+    """薄入口 canonical 指针自动解引用：真正文（模块 SSOT）进材料，一跳不递归。"""
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.intents.explain import doc_select as ds_mod
+    from core.modules.agent.core.intents.explain.chains import gather as mod
+    from core.modules.agent.core.intents.explain.chains.gather import (
+        ExplainGatherConceptChain,
+    )
+
+    monkeypatch.setattr(
+        ds_mod,
+        "select_documents",
+        lambda question, catalog, **kw: ["wiki/goal_management.md"],
+    )
+    seen = {}
+
+    def fake_invoke(step, catalog, name, arguments=None, *, short=None):
+        if name == "search_knowledge":
+            return {
+                "ok": True,
+                "denied": False,
+                "name": name,
+                "result": {"ok": True, "hits": [], "count": 0},
+                "error": None,
+            }
+        if name == "read_knowledge_doc":
+            return {
+                "ok": True,
+                "denied": False,
+                "name": name,
+                "result": {
+                    "ok": True,
+                    "content": "# 目标管理（薄入口）",
+                    "canonical_docs": ["strategy:USER_GUIDE.md"],
+                },
+                "error": None,
+            }
+        if name == "read_file":
+            seen["read_file"] = dict(arguments or {})
+            return {
+                "ok": True,
+                "denied": False,
+                "name": name,
+                "result": {"ok": True, "content": "# strategy USER_GUIDE 正文……"},
+                "error": None,
+            }
+        return {
+            "ok": True,
+            "denied": False,
+            "name": name,
+            "result": {"ok": True},
+            "error": None,
+        }
+
+    monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
+    out = ExplainGatherConceptChain().run(
+        StepContext(
+            user_text="怎么设置止盈止损",
+            session_id="sel3",
+            provider_id="stub",
+            short={},
+        )
+    )
+    assert seen.get("read_file") == {
+        "root": "module_doc",
+        "module": "strategy",
+        "path": "USER_GUIDE.md",
+    }
+    hits = out.short_patch.get("explain_hits") or []
+    assert any(h.get("source") == "module_doc" for h in hits)
+    assert out.short_patch.get("wiki_enough") is True

@@ -107,7 +107,7 @@ def _read_module_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
     root = _module_root(module)
     if root is None:
         return {"ok": False, "error": f"模块不存在: {module}"}
-    resolved = _resolve_doc(root, raw_path.strip())
+    resolved = _resolve_doc(root, raw_path.strip(), module=module)
     if resolved is None:
         return {
             "ok": False,
@@ -255,10 +255,25 @@ def _doc_files(root: Path) -> List[Tuple[str, Path]]:
     return found
 
 
-def _resolve_doc(root: Path, raw: str) -> Optional[Tuple[str, Path]]:
+def _resolve_doc(root: Path, raw: str, module: str = "") -> Optional[Tuple[str, Path]]:
+    """解析模块文档路径；白名单 = 静态五个 + wiki 薄入口 canonical 指针目标。
+
+    canonical 目标是语料 SSOT 声明的受控集合（CI 自检存在性），
+    对模型放行无害且让 worker 也能读到主题短卡。
+    """
     name = raw.lstrip("/").replace("\\", "/")
     if ".." in name.split("/"):
         return None
+    canonical = _module_canonical_paths(module)
+    if name in canonical:
+        path = root / name
+        if path.is_file():
+            path = path.resolve()
+            try:
+                path.relative_to(root.resolve())
+            except ValueError:
+                return None
+            return name, path
     candidates = {
         "API.md": root / "API.md",
         "README.md": root / "README.md",
@@ -287,3 +302,21 @@ def _resolve_doc(root: Path, raw: str) -> Optional[Tuple[str, Path]]:
         return None
     rel = path.relative_to(root).as_posix()
     return rel, path
+
+
+def _module_canonical_paths(module: str) -> frozenset[str]:
+    """该模块被 wiki 薄入口声明为 canonical 的 docs 相对路径集合。"""
+    if not module:
+        return frozenset()
+    prefix = f"{module}:"
+    try:
+        from core.modules.ntq_knowledge import NtqKnowledge
+
+        return frozenset(
+            str(pointer).split(":", 1)[1]
+            for entry in NtqKnowledge.wiki_catalog()
+            for pointer in entry.get("canonical_docs") or []
+            if str(pointer).startswith(prefix)
+        )
+    except Exception:
+        return frozenset()

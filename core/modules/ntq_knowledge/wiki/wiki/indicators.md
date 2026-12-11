@@ -7,6 +7,9 @@ aliases:
   - SMA
   - MACD
 summary: 指标用法 SSOT 在模块 indicator。
+canonical_docs:
+  - indicator:docs/USER_GUIDE.md
+
 ---
 
 # 使用指标（助手入口）

@@ -5,6 +5,9 @@ aliases:
   - 价格因子
   - 第二步
 summary: 价格因子 SSOT 在模块 strategy；本页只作助手入口。
+canonical_docs:
+  - strategy:docs/USER_GUIDE.md
+
 ---
 
 # NTQ 价格因子（助手入口）

@@ -100,6 +100,9 @@ from core.modules.agent.core.tools.general.knowledge_search_tool import (
 from core.modules.agent.core.tools.general.settings_field_tool import (
     lookup_settings_field,
 )
+from core.modules.agent.core.tools.general.knowledge_search_tool import (
+    read_knowledge_doc,
+)
 from core.modules.agent.core.tools.general.version_tool import (
     lookup_product_version,
 )
@@ -110,6 +113,7 @@ _HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "web_search": web_search,
     "read_url": read_url,
     "search_knowledge": search_knowledge,
+    "read_knowledge_doc": read_knowledge_doc,
     "lookup_settings_field": lookup_settings_field,
     "lookup_product_version": lookup_product_version,
     "list_dir": list_dir,

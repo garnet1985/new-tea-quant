@@ -6,6 +6,9 @@ aliases:
   - run backtest
   - cli b
 summary: 跑回测 SSOT 在模块 strategy 短卡 run_backtest.md。
+canonical_docs:
+  - strategy:docs/run_backtest.md
+
 ---
 
 # 如何跑回测（助手入口）

@@ -114,6 +114,64 @@ def _meta_text(meta: Dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def wiki_catalog_entries() -> List[Dict[str, Any]]:
+    """目录条目（LLM 选卡用）：id/path/title/summary，来自各页 frontmatter SSOT。"""
+    root = wiki_root().resolve()
+    if not root.is_dir():
+        return []
+    out: List[Dict[str, Any]] = []
+    for path in sorted(root.rglob("*.md")):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        meta, _ = _split_frontmatter(text)
+        title = str(meta.get("title") or "").strip()
+        if not title:
+            continue
+        rel = path.relative_to(root).as_posix()
+        entry = {
+            "id": rel,
+            "path": rel,
+            "title": title,
+            "summary": str(meta.get("summary") or "").strip(),
+        }
+        canonical = [
+            str(x).strip() for x in (meta.get("canonical_docs") or []) if str(x).strip()
+        ]
+        if canonical:
+            entry["canonical_docs"] = canonical
+        out.append(entry)
+    return out
+
+
+def read_wiki_page(rel_path: str, *, max_chars: int = 8000) -> Dict[str, Any]:
+    """读 wiki 页正文（选卡后喂正文）。仅允许 wiki 根内的相对路径。"""
+    root = wiki_root().resolve()
+    rel = str(rel_path or "").strip().lstrip("/")
+    target = (root / rel).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return {"ok": False, "error": f"不允许的路径: {rel_path}"}
+    if not target.is_file():
+        return {"ok": False, "error": f"页面不存在: {rel}"}
+    try:
+        text = target.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return {"ok": False, "error": str(exc)}
+    truncated = False
+    if len(text) > max_chars:
+        text = text[:max_chars] + "\n…\n"
+        truncated = True
+    meta, _ = _split_frontmatter(text)
+    canonical = [str(x).strip() for x in (meta.get("canonical_docs") or []) if str(x).strip()]
+    out = {"ok": True, "path": rel, "content": text, "truncated": truncated}
+    if canonical:
+        out["canonical_docs"] = canonical
+    return out
+
+
 def _split_frontmatter(text: str) -> Tuple[Dict[str, Any], str]:
     """手拆 YAML 头（title / aliases / summary）；失败则当无 frontmatter。"""
     if not text.startswith("---"):
@@ -129,17 +187,17 @@ def _split_frontmatter(text: str) -> Tuple[Dict[str, Any], str]:
         stripped = line.strip()
         if not stripped:
             continue
-        m = re.match(r"^(title|summary|aliases)\s*:\s*(.*)$", stripped)
+        m = re.match(r"^(title|summary|aliases|canonical_docs)\s*:\s*(.*)$", stripped)
         if m:
             cur_key = m.group(1)
             value = m.group(2).strip()
-            if cur_key == "aliases":
+            if cur_key in {"aliases", "canonical_docs"}:
                 continue
             meta[cur_key] = value
             continue
         m = re.match(r"^-\s+(.+)$", stripped)
-        if m and cur_key == "aliases":
-            meta["aliases"].append(m.group(1).strip())
+        if m and cur_key in {"aliases", "canonical_docs"}:
+            meta.setdefault(cur_key, []).append(m.group(1).strip())
     return meta, body
 
 

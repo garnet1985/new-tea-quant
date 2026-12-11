@@ -7,6 +7,9 @@ aliases:
   - 止盈止损
   - goal 纪律
 summary: goal / 策略目标 SSOT 在模块 strategy。
+canonical_docs:
+  - strategy:docs/USER_GUIDE.md
+
 ---
 
 # goal management 回测目标管理（助手入口）

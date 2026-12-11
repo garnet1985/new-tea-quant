@@ -13,6 +13,9 @@ aliases:
   - sampling
   - to_sample_list
 summary: 策略 settings SSOT 在模块 strategy 短卡 config_strategy_settings.md。
+canonical_docs:
+  - strategy:docs/config_strategy_settings.md
+
 ---
 
 # 策略 settings 怎么配（助手入口）

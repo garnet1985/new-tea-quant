@@ -7,6 +7,10 @@ aliases:
   - strategy hooks
   - 买卖信号
 summary: 策略钩子 SSOT 在模块 strategy 短卡 use_strategy_hooks.md。
+canonical_docs:
+  - strategy:docs/use_strategy_hooks.md
+  - strategy:docs/use_indicators.md
+
 ---
 
 # 策略钩子怎么写（助手入口）

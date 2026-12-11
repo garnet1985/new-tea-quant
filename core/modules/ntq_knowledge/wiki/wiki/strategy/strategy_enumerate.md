@@ -5,6 +5,9 @@ aliases:
   - 机会盘点
   - 第一步
 summary: 机会盘点 SSOT 在模块 strategy；本页只作助手入口。
+canonical_docs:
+  - strategy:docs/USER_GUIDE.md
+
 ---
 
 # NTQ 机会盘点（助手入口）

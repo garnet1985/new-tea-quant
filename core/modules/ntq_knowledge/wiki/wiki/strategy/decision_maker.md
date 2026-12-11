@@ -6,6 +6,9 @@ aliases:
   - 决策者模式
   - 第四步模拟
 summary: 决策者模式 SSOT 在模块 strategy。
+canonical_docs:
+  - strategy:docs/use_decision_maker_mode.md
+
 ---
 
 # 决策者模式（助手入口）

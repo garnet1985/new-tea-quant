@@ -7,6 +7,9 @@ aliases:
   - 打标签
   - 创建标签
 summary: 标签 SSOT 在模块 tag；本页只作助手入口。
+canonical_docs:
+  - tag:docs/USER_GUIDE.md
+
 ---
 
 # 标签（助手入口）

@@ -27,6 +27,35 @@ CHAIN_GUIDED = "explain/guided_template"
 
 _SYNTH_MAX_HITS = 6
 _SYNTH_SNIPPET_CHARS = 500
+# 窗口配额：真正文最多占 4 位，保证词面候选至少能进 2 位
+# （3 篇选卡 × 2 canonical = 最多 6 篇真正文，不设配额会把词面全部挤出窗口，
+#   选卡选错时正确的词面候选就被屏蔽了）
+_MODULE_DOC_WINDOW_MAX = 4
+
+
+def _synth_window(materials: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """按排序取合成窗口；真正文超配额时让位，词面/薄壳保底进窗。"""
+    window: List[Dict[str, Any]] = []
+    md_count = 0
+    skipped: List[Dict[str, Any]] = []
+    for material in materials:
+        if len(window) >= _SYNTH_MAX_HITS:
+            break
+        if (
+            material.get("source") in {"module_doc", "report"}
+            and md_count >= _MODULE_DOC_WINDOW_MAX
+        ):
+            skipped.append(material)
+            continue
+        if material.get("source") in {"module_doc", "report"}:
+            md_count += 1
+        window.append(material)
+    # 窗口未满时回填被让位的真正文（词面不足时才补）
+    for material in skipped:
+        if len(window) >= _SYNTH_MAX_HITS:
+            break
+        window.append(material)
+    return window
 
 
 class _DecideBase(ChainStep):
@@ -130,7 +159,7 @@ def synthesize_answer(
     from core.modules.agent.core.infra.llm.decision import json_object
 
     lines: List[str] = []
-    for hit in materials[:_SYNTH_MAX_HITS]:
+    for hit in _synth_window(materials):
         text = (hit.get("text") or hit.get("title") or "").replace("\n", " ")
         label = hit.get("path") or hit.get("title") or hit.get("module") or hit.get("source") or ""
         # 窗口按来源分档：真正文 > 选卡页 > 检索片段

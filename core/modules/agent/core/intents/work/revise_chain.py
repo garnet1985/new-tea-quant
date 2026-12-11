@@ -11,6 +11,7 @@ from core.modules.agent.core.infra.llm.complete import ask
 from core.modules.agent.core.infra.llm.decision import json_object
 from core.modules.agent.core.infra.llm.prompt_loader import load_section
 from core.modules.agent.core.policy.conf import PRODUCT_PROVIDER_ID, WORKER_MAX_TOKENS
+from core.modules.agent.core.turn_jobs import note_tool
 
 _PROMPT = "intents/work/prompts/revise.md"
 _RULES_MAX = 12_000
@@ -221,8 +222,6 @@ def _apply(session_id: str, key: str, decision: Dict[str, Any]) -> Dict[str, Any
     from core.modules.agent.core.tools.strategy.ops import strategy_ops
 
     seen: List[Dict[str, Any]] = []
-    from core.modules.agent.core.turn_jobs import note_tool
-
     if decision.get("strategy_py"):
         note_tool("strategy_ops", {"action": "write", "key": key})
         result = strategy_ops(
@@ -249,8 +248,6 @@ def _apply(session_id: str, key: str, decision: Dict[str, Any]) -> Dict[str, Any
 def _validate(session_id: str, key: str) -> Dict[str, Any]:
     from core.modules.agent.core.tools.strategy.ops import strategy_ops
 
-    from core.modules.agent.core.turn_jobs import note_tool
-
     note_tool("strategy_ops", {"action": "validate", "key": key})
     result = strategy_ops({"action": "validate", "key": key})
     _remember(session_id, "strategy_ops", result)
@@ -263,8 +260,6 @@ def _validate(session_id: str, key: str) -> Dict[str, Any]:
 
 def _start(session_id: str, key: str, job: str) -> Dict[str, Any]:
     from core.modules.agent.core.tools.strategy.jobs import start_strategy_job
-
-    from core.modules.agent.core.turn_jobs import note_tool
 
     payload = {"key": key, "job": job or "price_factor", "ignore_cache": True}
     note_tool("start_strategy_job", payload)

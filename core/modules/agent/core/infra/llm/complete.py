@@ -75,13 +75,14 @@ def ask(
     billing: Optional[Dict[str, Any]] = None,
 ) -> str:
     """``trace_intent``：仅写入本地 llm_trace（如 compact 走 navigate 协议但仍要标名）。"""
-    from core.modules.agent.core.turn_jobs import note_step
+    try:
+        from core.modules.agent.core.turn_jobs import note_llm_progress
 
-    phase_hint = str(ntq_phase or "").strip().lower()
-    if phase_hint == "navigate":
-        note_step("正在判断要做哪一类事")
-    elif phase_hint == "act" or trace_intent:
-        note_step("正在思考下一步")
+        note_llm_progress(
+            str(ntq_intent or trace_intent or ""), str(ntq_phase or "")
+        )
+    except Exception:
+        pass
     body = dict(extra_body or {})
     if provider_id == PRODUCT_PROVIDER_ID:
         phase = str(ntq_phase or "").strip().lower()
@@ -142,7 +143,13 @@ def note_ask(
     model: str = "",
     provider_id: str = "",
 ) -> None:
-    """兼容旧名：记一步 LLM 轨迹。"""
+    """兼容旧名：记一步 LLM 轨迹（含 UI 进度——complete_result 路径也走这里）。"""
+    try:
+        from core.modules.agent.core.turn_jobs import note_llm_progress
+
+        note_llm_progress(str(intent or ""), str(phase or ""))
+    except Exception:
+        pass
     note_llm_step(
         billing,
         phase=phase,

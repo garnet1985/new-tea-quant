@@ -796,43 +796,70 @@ function AssistantChatDock() {
                 ) : (hint || t('ui.assistant.listening', '新茶在听。'))}
               </p>
             ) : null}
-            {messages.map((item) => (
-              <div
-                key={item.id}
-                className={[
-                  'ntq-assistant-dock__bubble',
-                  `is-${item.role}`,
-                  item.error ? 'is-error' : '',
-                  item.pending ? 'is-pending' : '',
-                ].filter(Boolean).join(' ')}
-              >
-                {item.pending ? (
-                  <PendingStream
-                    step={item.liveStep || ''}
-                    onTick={scrollToBottom}
-                  />
-                ) : item.role === 'assistant' && !item.error ? (
-                  <AssistantReplyStream
-                    body={item.content}
-                    spent={item.catfoodSpent}
-                    durationMs={item.durationMs}
-                    suggestions={item.suggestions}
-                    showDisclaimer={Boolean(item.showDisclaimer)}
-                    animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
-                    sending={sending}
-                    onProgress={scrollToBottom}
-                    onComplete={() => revealBilling(item.id)}
-                    onPickNext={sendNextStep}
-                  />
-                ) : (
-                  <BubbleBody
-                    item={item}
-                    onNavigate={close}
-                    t={t}
-                  />
-                )}
-              </div>
-            ))}
+            {messages.map((item) => {
+              const choices = (
+                !item.pending
+                && !item.error
+                && item.billingReady
+                && Array.isArray(item.suggestions)
+              ) ? item.suggestions.filter(Boolean).slice(0, 2) : [];
+              return (
+                <div key={item.id} className="ntq-assistant-dock__turn">
+                  <div
+                    className={[
+                      'ntq-assistant-dock__bubble',
+                      `is-${item.role}`,
+                      item.error ? 'is-error' : '',
+                      item.pending ? 'is-pending' : '',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    {item.pending ? (
+                      <PendingStream
+                        step={item.liveStep || ''}
+                        onTick={scrollToBottom}
+                      />
+                    ) : item.role === 'assistant' && !item.error ? (
+                      <AssistantReplyStream
+                        body={item.content}
+                        spent={item.catfoodSpent}
+                        durationMs={item.durationMs}
+                        suggestions={[]}
+                        showDisclaimer={Boolean(item.showDisclaimer)}
+                        animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
+                        onProgress={scrollToBottom}
+                        onComplete={() => revealBilling(item.id)}
+                      />
+                    ) : (
+                      <BubbleBody
+                        item={item}
+                        onNavigate={close}
+                        t={t}
+                      />
+                    )}
+                  </div>
+                  {choices.length ? (
+                    <div
+                      className="ntq-assistant-dock__choices"
+                      role="group"
+                      aria-label={t('ui.assistant.next_steps_aria', '建议的下一步')}
+                    >
+                      {choices.map((text) => (
+                        <button
+                          key={text}
+                          type="button"
+                          className="ntq-assistant-dock__next-step"
+                          disabled={sending}
+                          onClick={() => sendNextStep(text)}
+                        >
+                          <span className="ntq-assistant-dock__next-step-text">{text}</span>
+                          <span className="ntq-assistant-dock__next-step-arrow" aria-hidden="true">→</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
 
           {!memberConfigured ? (

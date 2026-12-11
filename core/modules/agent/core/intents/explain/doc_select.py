@@ -68,13 +68,22 @@ def select_documents(
             },
             {"role": "user", "content": user},
         ]
-        result = complete_result(
-            messages,
-            provider_id=pid,
-            max_tokens=EXPLAIN_SELECT_MAX_TOKENS,
-            temperature=0.0,
-            extra_body=extra,
-        )
+    except Exception as exc:
+        logger.warning("doc select setup failed: %s", exc)
+        return []
+
+    def _ask_once() -> Optional[str]:
+        try:
+            result = complete_result(
+                messages,
+                provider_id=pid,
+                max_tokens=EXPLAIN_SELECT_MAX_TOKENS,
+                temperature=0.0,
+                extra_body=extra,
+            )
+        except Exception as exc:
+            logger.warning("doc select call failed: %s", exc)
+            return None
         note_ask(
             billing,
             phase="navigate",
@@ -85,10 +94,19 @@ def select_documents(
             model=str(result.model or ""),
             provider_id=str(result.provider_id or pid),
         )
-        payload = json_object(result.reply)
+        return str(getattr(result, "reply", "") or "")
+
+    # 与 nav 同构：瞬时失败重试一次，仍失败才静默退词面
+    reply = _ask_once()
+    if reply is None:
+        reply = _ask_once()
+    if not reply:
+        return []
+    try:
+        payload = json_object(reply)
         if not isinstance(payload, dict):
             try:
-                payload = json.loads(str(result.reply or "").strip())
+                payload = json.loads(str(reply or "").strip())
             except (TypeError, ValueError, json.JSONDecodeError):
                 payload = None
         if not isinstance(payload, dict):
@@ -100,5 +118,5 @@ def select_documents(
                 picked.append(path)
         return picked[:_MAX_PICKS]
     except Exception as exc:
-        logger.warning("doc select failed: %s", exc)
+        logger.warning("doc select parse failed: %s", exc)
         return []

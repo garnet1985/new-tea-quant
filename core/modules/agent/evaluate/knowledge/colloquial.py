@@ -66,10 +66,10 @@ KNOWLEDGE_CASES: List[KnowledgeCase] = [
     {
         "id": "K04",
         "query": "账户回撤很大怎么办",
-        "expect_files": ["ntq_overview.md", "ntq_design_philosophy.md"],
+        "expect_files": ["strategy_portfolio.md", "read_backtest_report.md"],
         "expect_facts": ["回撤"],
         "variant": "colloquial",
-        "note": "语料缺口：回撤仅在 overview/设计哲学提及；报告与组合文档缺「回撤」词条，补语料后改期望",
+        "note": "产品口径：账户回撤看资金层/报告（canonical how_sharpe 短卡含 Calmar/最大回撤）；原期望 overview/philosophy 只是语料现状",
     },
     {
         "id": "K05",
@@ -106,10 +106,10 @@ KNOWLEDGE_CASES: List[KnowledgeCase] = [
     {
         "id": "K09",
         "query": "机会数为0怎么排查",
-        "expect_files": ["adapter.md"],
+        "expect_files": ["strategy_enumerate.md", "adapter.md"],
         "expect_facts": ["机会"],
         "variant": "colloquial",
-        "note": "adapter.md 的 aliases 恰有「机会数为 0」；与 retrieval.py 同口径（frontmatter 索引修好后应命中）",
+        "note": "产品口径：机会数为 0 → 机会盘点/钩子排查为主，adapter 为扫描后续语境（原期望仅 alias 绑定）",
     },
     {
         "id": "K10",
@@ -430,7 +430,11 @@ def run_select_suite(
     provider_id: str,
     ks: Sequence[int] = (1, 2, 3),
 ) -> int:
-    """LLM 目录选卡 vs 词面基线并排（A/B 证据；需真 Provider）。"""
+    """LLM 目录选卡 vs 词面基线并排（A/B 证据；需真 Provider）。
+
+    复刻生产 dispatch：词面精确子串（score ≥ 100）短路 → 记「词面直答」，
+    不调模型——否则 A/B 会系统性低估选卡（E05 型误记）。
+    """
     from core.modules.agent.core.intents.explain.doc_select import select_documents
     from core.modules.agent.core.tools.general.knowledge_search_tool import wiki_catalog
 
@@ -439,6 +443,8 @@ def run_select_suite(
     picked_hits_at = {k: 0 for k in ks}
     lexical_hits_at = {k: 0 for k in ks}
     relevant = 0
+    short_circuited = 0
+    short_circuited_hit = 0
     rows = []
     for case in cases:
         expect = case.get("expect_files")
@@ -446,18 +452,28 @@ def run_select_suite(
             continue
         relevant += 1
         expect_set = set(expect)
+        lexical_all = [str(h.get("path") or "") for h in _hits(case["query"])]
+        lexical_exact = any(
+            (h.get("score") or 0) >= 100 for h in _hits(case["query"])
+        )
+        # 词面 L@K 基线（全量统计）
+        for k in ks:
+            if any(str(p).rsplit("/", 1)[-1] in expect_set for p in lexical_all[:k]):
+                lexical_hits_at[k] += 1
+        if lexical_exact:
+            # 生产 dispatch：词面精确命中，短路不调模型
+            short_circuited += 1
+            if any(str(p).rsplit("/", 1)[-1] in expect_set for p in lexical_all):
+                short_circuited_hit += 1
+            continue
         picked = select_documents(
             case["query"], catalog, provider_id=provider_id
         )
-        # 选卡命中：picked 的 basename 任一在 expect_files（k = 前k选）
         for k in ks:
             if any(
                 str(p).rsplit("/", 1)[-1] in expect_set for p in picked[:k]
             ):
                 picked_hits_at[k] += 1
-            lexical = [str(h.get("path") or "") for h in _hits(case["query"])][:k]
-            if any(str(p).rsplit("/", 1)[-1] in expect_set for p in lexical):
-                lexical_hits_at[k] += 1
         if any(str(p).rsplit("/", 1)[-1] in expect_set for p in picked):
             picked_any_hit += 1
         else:
@@ -468,11 +484,19 @@ def run_select_suite(
     def rate(n: int, d: int) -> str:
         return f"{n / d:.0%}" if d else "—"
 
-    sel = " ".join(f"S@{k}={rate(picked_hits_at[k], relevant)}" for k in ks)
+    sel_n = relevant - short_circuited
+    sel = " ".join(f"S@{k}={rate(picked_hits_at[k], sel_n)}" for k in ks)
     lex = " ".join(f"L@{k}={rate(lexical_hits_at[k], relevant)}" for k in ks)
-    print(f"== LLM 目录选卡 vs 词面基线（provider={provider_id}, n={relevant}）==")
-    print(f"  选卡: {sel}  (any={rate(picked_any_hit, relevant)})")
-    print(f"  词面: {lex}")
+    covered = short_circuited_hit + picked_any_hit
+    print(
+        f"== LLM 目录选卡 vs 词面基线（provider={provider_id}, n={relevant}）=="
+    )
+    print(
+        f"  词面短路直答: {short_circuited} 条（命中期望 {short_circuited_hit}）"
+    )
+    print(f"  选卡（余 {sel_n} 条）: {sel}  (any={rate(picked_any_hit, sel_n)})")
+    print(f"  词面基线: {lex}")
+    print(f"  生产组合覆盖（短路命中 ∪ 选卡命中）: {rate(covered, relevant)}")
     if rows:
         print(f"\n-- 选卡未命中（{len(rows)} 条）--")
         for row in rows[:15]:

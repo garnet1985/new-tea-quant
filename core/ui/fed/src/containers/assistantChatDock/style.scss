@@ -382,6 +382,25 @@ body.ntq-assistant-dock--gesturing {
   margin-top: 6px;
 }
 
+.ntq-assistant-dock__turn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.ntq-assistant-dock__choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+}
+
 .ntq-assistant-dock__bubble {
   max-width: 88%;
   padding: 8px 12px;
@@ -550,11 +569,11 @@ body.ntq-assistant-dock--gesturing {
 }
 
 .ntq-assistant-dock__next-step {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--ntq-white-12, rgba(255, 255, 255, 0.12));
@@ -579,7 +598,7 @@ body.ntq-assistant-dock--gesturing {
 }
 
 .ntq-assistant-dock__next-step-text {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
 }
 

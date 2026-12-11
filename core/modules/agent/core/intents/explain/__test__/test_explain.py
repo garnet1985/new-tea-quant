@@ -685,6 +685,27 @@ def test_ranked_module_doc_first_and_dedupe_by_path():
     }
 
 
+def test_synth_window_quotas_keep_lexical_slots():
+    """窗口配额：真正文超 4 篇时让位，词面候选保底进窗（并集不失效）。"""
+    from core.modules.agent.core.intents.explain.chains.decide import _synth_window
+
+    six_module_docs = [
+        {"source": "module_doc", "path": f"m/docs/{i}.md", "text": "真正文"}
+        for i in range(6)
+    ]
+    lexical = [
+        {"source": "wiki", "path": f"wiki/lex{i}.md", "text": "片段", "score": 20 - i}
+        for i in range(3)
+    ]
+    window = _synth_window(six_module_docs + lexical)
+    sources = [m["source"] for m in window]
+    assert len(window) == 6
+    assert sources.count("module_doc") == 4
+    assert sources.count("wiki") == 2  # 词面保底 2 位
+    # 词面不足时回填真正文（不满窗）
+    assert _synth_window(six_module_docs) == six_module_docs[:6]
+
+
 def test_gather_lexical_exact_short_circuits_selection(monkeypatch):
     """词面精确子串命中（≥100）不再打选卡模型（省一次调用）。"""
     from core.modules.agent.core.infra.loop.types import StepContext

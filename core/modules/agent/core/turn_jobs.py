@@ -110,6 +110,29 @@ def note_step(label: str) -> None:
     _set_activity(get_progress_turn_id(), step=text, count_tool=False)
 
 
+# LLM 决策点进度文案 SSOT：infra 层只报 phase/intent 枚举，UI 话术统一在本层
+_LLM_STEP_LABELS = {
+    "navigate": "正在判断要做哪一类事",
+    "explain_doc_select": "正在挑选相关文档",
+    "explain_synth": "正在整理答案",
+    "present": "正在整理版式",
+}
+
+
+def note_llm_progress(intent: str, phase: str = "") -> None:
+    """LLM 决策点进度（含 complete_result 路径：分流 / 选卡 / 合成都有进度）。"""
+    key = str(intent or "").strip()
+    label = _LLM_STEP_LABELS.get(key)
+    if not label:
+        ph = str(phase or "").strip().lower()
+        if ph == "navigate":
+            label = _LLM_STEP_LABELS["navigate"]
+        elif ph == "act" or key:
+            label = "正在思考下一步"
+    if label:
+        note_step(label)
+
+
 def note_tool(name: str, arguments: Optional[Dict[str, Any]] = None) -> None:
     """记一次真实工具调用，并换成这一步的说明。"""
     from core.modules.agent.core.infra.llm.turn_context import get_progress_turn_id
@@ -287,6 +310,7 @@ __all__ = [
     "get_turn_progress",
     "progress_payload",
     "note_step",
+    "note_llm_progress",
     "note_tool",
     "start_turn",
     "touch_turn",

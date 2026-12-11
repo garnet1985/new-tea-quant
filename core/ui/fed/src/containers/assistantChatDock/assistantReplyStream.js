@@ -28,20 +28,16 @@ function formatSpentLabel(spent, durationMs, t) {
 }
 
 /**
- * 按序流式展示：正文 → 免责 → 猫粮 → 下一步 chips。
- * 后段不在前段打完前出现。
+ * 按序流式展示：正文 → 免责 → 猫粮。下一步选项由外层单独渲染。
  */
 function AssistantReplyStream({
   body = '',
   spent = null,
   durationMs = 0,
-  suggestions = [],
   showDisclaimer = true,
   animate = false,
-  sending = false,
   onProgress,
   onComplete,
-  onPickNext,
 }) {
   const { t } = useLocaleMessages(LOCALE_PREFIX);
   const spentLabel = formatSpentLabel(spent, durationMs, t);
@@ -49,11 +45,10 @@ function AssistantReplyStream({
     'ui.assistant.reply_disclaimer',
     '新茶提供的仅仅是参考建议，无法为您的结果负责哦。',
   );
-  const chips = Array.isArray(suggestions) ? suggestions.filter(Boolean).slice(0, 2) : [];
   const [phase, setPhase] = useState(() => (animate ? 'body' : 'done'));
   const phaseRef = useRef(phase);
   const completedRef = useRef(false);
-  const streamKey = `${body}\0${spentLabel || ''}\0${disclaimer}\0${showDisclaimer}\0${chips.join('\u0001')}`;
+  const streamKey = `${body}\0${spentLabel || ''}\0${disclaimer}\0${showDisclaimer}`;
 
   phaseRef.current = phase;
 
@@ -73,28 +68,19 @@ function AssistantReplyStream({
     if (phaseRef.current !== 'body') return;
     if (showDisclaimer) setPhase('disclaimer');
     else if (spentLabel) setPhase('spent');
-    else if (chips.length) {
-      setPhase('chips');
-      finish();
-    } else finish();
-  }, [showDisclaimer, spentLabel, chips.length, finish]);
+    else finish();
+  }, [showDisclaimer, spentLabel, finish]);
 
   const onDisclaimerDone = useCallback(() => {
     if (phaseRef.current !== 'disclaimer') return;
     if (spentLabel) setPhase('spent');
-    else if (chips.length) {
-      setPhase('chips');
-      finish();
-    } else finish();
-  }, [spentLabel, chips.length, finish]);
+    else finish();
+  }, [spentLabel, finish]);
 
   const onSpentDone = useCallback(() => {
     if (phaseRef.current !== 'spent') return;
-    if (chips.length) {
-      setPhase('chips');
-      finish();
-    } else finish();
-  }, [chips.length, finish]);
+    finish();
+  }, [finish]);
 
   // 非动画：直接完成回调一次（刷新猫粮等）
   useEffect(() => {
@@ -103,9 +89,8 @@ function AssistantReplyStream({
     return undefined;
   }, [animate, streamKey, finish]);
 
-  const showDisc = phase === 'disclaimer' || phase === 'spent' || phase === 'chips' || phase === 'done';
-  const showSpent = phase === 'spent' || phase === 'chips' || phase === 'done';
-  const showChips = phase === 'chips' || phase === 'done';
+  const showDisc = phase === 'disclaimer' || phase === 'spent' || phase === 'done';
+  const showSpent = phase === 'spent' || phase === 'done';
 
   return (
     <>
@@ -139,27 +124,6 @@ function AssistantReplyStream({
           </div>
         ) : null}
       </div>
-
-      {showChips && chips.length ? (
-        <div
-          className="ntq-assistant-dock__next-steps"
-          role="group"
-          aria-label={t('ui.assistant.next_steps_aria', '建议的下一步')}
-        >
-          {chips.map((text) => (
-            <button
-              key={text}
-              type="button"
-              className="ntq-assistant-dock__next-step"
-              disabled={sending}
-              onClick={() => onPickNext?.(text)}
-            >
-              <span className="ntq-assistant-dock__next-step-text">{text}</span>
-              <span className="ntq-assistant-dock__next-step-arrow" aria-hidden="true">→</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
     </>
   );
 }
@@ -168,13 +132,10 @@ AssistantReplyStream.propTypes = {
   body: PropTypes.string,
   spent: PropTypes.number,
   durationMs: PropTypes.number,
-  suggestions: PropTypes.arrayOf(PropTypes.string),
   showDisclaimer: PropTypes.bool,
   animate: PropTypes.bool,
-  sending: PropTypes.bool,
   onProgress: PropTypes.func,
   onComplete: PropTypes.func,
-  onPickNext: PropTypes.func,
 };
 
 export default AssistantReplyStream;

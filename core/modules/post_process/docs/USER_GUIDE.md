@@ -88,3 +88,162 @@
 - [架构](./ARCHITECTURE.md)
 - [术语表](../glossary.yaml)
 - [快速上手](../QUICKSTART.md)
+
+---
+
+## 编写扫描后处理 Adapter
+
+> 原 ntq_knowledge know_how / wiki 用法并入；助手请以本 USER_GUIDE 为准。
+
+## 1. 创建 adapter
+
+```text
+userspace/modules/<custom_id>/post_process/adapters/my_notify/
+├── adapter.py
+└── settings.py   # 可选
+```
+
+对照演示：`userspace/modules/ntq_demo/post_process/adapters/`。
+
+```python
+from typing import Any, Dict
+from core.modules.post_process.contracts import BaseAdapter, ScanSessionReport
+
+
+class MyNotifyAdapter(BaseAdapter):
+    def run(
+        self,
+        session: ScanSessionReport,
+        config: Dict[str, Any],
+        deps: Dict[str, Any],
+    ) -> None:
+        for report in session.strategies:
+            print(report.strategy_name, len(report.opportunities))
+```
+
+## 2. 声明并启用 PostProcessor
+
+```json
+{
+  "key": "my_notify",
+  "is_enabled": true,
+  "adapters": {
+    "my_notify": {
+      "config": {}
+    }
+  }
+}
+```
+
+可选 `depends_on: [other_adapter]`；执行时注入 `deps`。  
+扫描任意策略结束后会跑所有 ``is_enabled: true`` 的 PostProcessor——不在策略 settings 里挂。
+
+## 检查
+
+1. `PostProcess.validate_adapter("my_notify")`
+2. `PostProcess.validate_post_processor("my_notify")`
+3. `PostProcess.list_enabled_post_processors()` 应含 `my_notify`
+4. 跑一次 `Strategy.scan`
+
+---
+
+## 市场扫描与后处理流程
+
+> 原 ntq_knowledge know_how / wiki 用法并入；助手请以本 USER_GUIDE 为准。
+
+## 什么是扫描
+
+扫描（Scan）用当前市场数据运行策略的 `is_opportunity` 钩子，找出今天有哪些交易机会。和回测不同，扫描只跑机会盘点这一步，不做后续的价格因子和组合模拟。
+
+界面入口：导航 **策略选股**。扫描使用策略目录里当前的 `settings.py`，没有单独的发布步骤。要扫「真」市场，数据得够新（需自接数据源）。只想看演示：选「扫描演示」模式，应用会把「今天」当成本地数据最晚交易日的下一天。
+
+## 基本用法
+
+```bash
+# 扫描所有已启用策略
+python cli.py c
+
+# 指定策略
+python cli.py c --strategy random_v1
+
+# demo 模式（放宽严格交易日门闸）
+python cli.py c --demo
+```
+
+## 输出
+
+扫描完成后在终端输出每个策略的摘要：
+
+```
+  [random_v1] date=20260918 opportunities=5 universe=300 hit_stocks=5 at_limit_up=1
+         日期模式=latest_completed；来源=trade_calendar
+```
+
+| 输出字段            | 说明             |
+| --------------- | -------------- |
+| `date`          | 扫描日期           |
+| `opportunities` | 发现的机会总数        |
+| `universe`      | 股票池总数          |
+| `hit_stocks`    | 命中的股票数         |
+| `at_limit_up`   | 涨停时触发的数量（不可交易） |
+
+## 后续处理（PostProcess）
+
+扫描完成后自动执行 userspace 中所有 ``is_enabled: true`` 的 PostProcessor（与策略无关）。在对应 `post_processor.json` 里开关；勿同时启用会重复通知的多套装配。
+
+详见 [如何编写后续处理](write_adapter.md)。
+
+## 严格交易日门闸
+
+默认情况下，扫描使用**严格上一交易日**逻辑——确保扫描日期是一个真实的交易日。
+
+`--demo` 参数放宽这个门闸：
+
+- 关闭严格交易日检查
+
+- 跳过锚点 vs K 线对齐验证
+
+- 适合开发调试时使用
+
+## scanner 配置
+
+```python
+"scanner": {
+    "use_strict_previous_trading_day": True,  # 严格交易日
+    "max_cache_days": 10,                 # 缓存天数
+    "watch_list": "",                     # 观察列表
+}
+```
+
+## 与回测的区别
+
+| 维度 | 扫描（Scan）            | 回测（Simulate） |
+| -- | ------------------- | ------------ |
+| 时间 | 当天实时                | 历史时间窗口       |
+| 步骤 | 只跑机会盘点                | 价格因子+组合（决策者另跑） |
+| 输出 | 机会列表                | 完整回测报告       |
+| 缓存 | `max_cache_days` 控制 | 版本指纹缓存       |
+| 数据 | 最新行情                | 历史 K 线       |
+
+## 扫描缓存
+
+扫描结果会缓存 `max_cache_days` 天。重复扫描且日期没变时可能直接返回缓存。当前 CLI **没有**把 `-f` 传给扫描，不要用 `cli.py c -f` 指望强制刷新。
+
+## 多策略扫描
+
+不指定 `--strategy` 时扫描所有已启用策略（`is_enabled: True`）：
+
+```bash
+python cli.py c
+```
+
+每个策略独立输出摘要。即使策略未启用，显式指定 `--strategy` 时也会扫描。
+
+## 常见操作
+
+| 场景         | 命令                                       |
+| ---------- | ---------------------------------------- |
+| 每日扫描所有策略   | `python cli.py c`                        |
+| 只扫描某个策略    | `python cli.py c --strategy my_strategy` |
+| 强制刷新缓存     | 当前扫描 CLI 不支持 `-f`                 |
+| 调试模式（放宽门闸） | `python cli.py c --demo`                 |

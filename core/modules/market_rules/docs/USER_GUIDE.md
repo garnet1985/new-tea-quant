@@ -25,11 +25,11 @@
 
 费率/日历/手数等均可在 userspace 覆盖；也可新增自定义 `{id}.json`。
 
-## 费率（SSOT）
+## 费率（在哪配置、怎么生效）
 
-回测手续费**不在**策略 `settings.py` 的 `fees` 块（写了也会被忽略）。  
-唯一来源：当前挂载市场 JSON 的 `costs.fee_components`（经 `MarketRules.current().fee_components`）。  
-在应用「设置 → 数据范围」选默认市场后可查看；改 userspace `markets/{id}.json` 后需重新 `mount` 才生效。
+一句话：**回测的手续费由「市场规则」统一提供，不写在策略 settings 里**——策略 settings 里写了 `fees` 块也会被忽略。这样做是为了保证口径一致：所有策略在同一市场用同一套费率，不会各写各的。
+
+费率的唯一来源：当前挂载市场的 JSON 配置里的 `costs.fee_components`（佣金、印花税等按市场不同）。查看方式：在应用「设置 → 数据范围」选好默认市场后即可看到当前费率。想改费率：编辑 userspace 的 `markets/{id}.json`，改完需要重新 `mount`（或重启进程）才生效。
 
 **Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + 表/demo 时段）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。停牌读 `stock.halt_periods` 表。
 

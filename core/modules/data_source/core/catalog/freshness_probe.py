@@ -158,6 +158,8 @@ def _build_freshness_context(
         "data_manager": data_manager,
         "latest_completed_trading_date": latest,
         "dependencies": dependencies,
+        # freshness 探针常缺实体列表；date_range 勿 warning 刷屏
+        "purpose": "freshness",
     }
 
 

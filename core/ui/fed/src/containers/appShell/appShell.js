@@ -5,6 +5,7 @@ import AssistantChatDock from 'containers/assistantChatDock';
 import GlobalHelperHost from 'containers/globalHelper';
 import JobPipelineDock from 'containers/jobPipelineDock';
 import JobPipelineWatch from 'containers/jobPipelineWatch';
+import ShellBootstrap from 'containers/shellBootstrap';
 import { ToastHost } from 'ui';
 import PageBackground from 'ntq-ui/pageBackground';
 import './style.scss';
@@ -12,6 +13,7 @@ import './style.scss';
 function AppShell() {
   return (
     <div className="ntq-main-layout">
+      <ShellBootstrap />
       <AppNavigation />
       <main className="ntq-main-layout__main">
         <PageBackground />

@@ -1,7 +1,7 @@
 name: modules.strategy
 package: core
 group: core
-version: 0.6.1
+version: 0.6.2
 min_core_version: 0.6.1
 description: 策略执行模块：Strategy facade 提供 scan / simulate / discovery namespace API。
 display_title: 验证，调试和感受您的策略 - Strategy模块
@@ -24,6 +24,11 @@ dependencies:
 - infra.progress
 - infra.module_manager
 changelog:
+- version: 0.6.2
+  changes:
+  - 恢复写盘短卡 docs/use_strategy_hooks.md（及 write_strategy / use_indicators / config_strategy_settings）；USER_GUIDE 断链补齐；反模式补 len(records)
+  - 补齐 how-to 短卡（run/report/workbench/decision/sharpe）与 HOW_TO_INDEX.md 短目录
+  - validate_artifact 对齐 to_usable（goal.ratio 等开跑硬门槛不再假绿）
 - version: 0.6.1
   changes:
   - 涨停不买 / 跌停不卖改为仅一字板拦截（普通收盘涨跌停仍可成交）

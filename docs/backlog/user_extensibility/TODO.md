@@ -9,10 +9,10 @@
 
 ## Custom 模块内聚扩展（extensions → modules）
 
-契约：[CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)；Agent lanes：[../agent_0_6_2/WORK_LANES.md](../agent_0_6_2/WORK_LANES.md)。
+契约：[CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)；Agent lanes：[../agent_0_6_2/OPEN.md](../agent_0_6_2/OPEN.md) 速查。
 
 - [x] 设计页：三词表、包内目录、发现顺序、迁移动线、out-of-scope（series_relation / custom 内 agent tools）
-- [x] 回链 DESIGN / TODO / EXTENSION_POINTS / WORK_LANES
+- [x] 回链 DESIGN / TODO / EXTENSION_POINTS / agent lanes
 - [x] 发现聚合：`ModuleManager.list_content_roots`（仅启用 custom；无扁平兼容）
 - [x] post_process 列举/加载走聚合根（引擎仍 core）
 - [x] tables / data_contract / data_source 发现与脚手架目标模块

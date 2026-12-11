@@ -13,7 +13,8 @@ import {
 } from 'api/agentApi';
 import { listAiProviders } from 'api/aiApi';
 import { fetchMembershipSettings, notifyMembershipChanged } from 'api/settingsApi';
-import { fetchSiteUrls } from 'api/siteApi';
+import { FALLBACK_REGISTER_URL } from 'api/siteApi';
+import { getShellSnapshot, subscribeShellSnapshot } from 'service/shellBus';
 import { isHttpStatusError } from 'service/request';
 import { GLOBAL_HELPER_SESSION_EVENT } from 'containers/globalHelper';
 import {
@@ -186,15 +187,13 @@ function AssistantChatDock() {
   }, []);
 
   useEffect(() => {
-    let alive = true;
-    fetchSiteUrls()
-      .then((urls) => {
-        if (alive) setRegisterUrl(urls.registerUrl);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
+    const apply = (snap) => {
+      const url = String(snap?.siteUrls?.registerUrl || '').trim();
+      const fromProfile = String(snap?.memberProfile?.register_url || '').trim();
+      setRegisterUrl(url || fromProfile || FALLBACK_REGISTER_URL);
     };
+    apply(getShellSnapshot());
+    return subscribeShellSnapshot(apply);
   }, []);
 
   useEffect(() => {
@@ -541,13 +540,29 @@ function AssistantChatDock() {
       },
     ]);
     try {
+      const startedAt = Date.now();
       const result = await runAgent({
         content,
         providerId: selectedId === 'ntq' ? 'ntq' : selectedId,
+      }, {
+        onProgress: (progress) => {
+          setMessages((prev) => prev.map((item) => (
+            item.id === pendingId && item.pending
+              ? {
+                ...item,
+                liveStep: progress.step || item.liveStep || '',
+                toolCount: progress.toolCount,
+              }
+              : item
+          )));
+        },
       });
       const spent = selectedId === 'ntq' ? result.catfoodSpent : null;
+      const durationMs = Date.now() - startedAt;
       const rawReply = result.reply || t('ui.assistant.empty_reply', '（空回复）');
-      const { body, suggestions } = splitAssistantReply(rawReply);
+      const { body, suggestions, showDisclaimer } = splitAssistantReply(rawReply);
+      // 气泡黄条：仅后端在回测/扫描结果写入硬免责时为 true（页脚另有总免责）
+      const mode = result.mode || (selectedId === 'ntq' ? 'ask' : undefined);
       setMessages((prev) => prev.map((item) => (
         item.id === pendingId
           ? {
@@ -555,9 +570,10 @@ function AssistantChatDock() {
             pending: false,
             content: body || rawReply,
             suggestions: suggestions.length ? suggestions : undefined,
-            showDisclaimer: true,
-            mode: result.mode || (selectedId === 'ntq' ? 'ask' : undefined),
+            showDisclaimer: Boolean(showDisclaimer),
+            mode,
             catfoodSpent: spent,
+            durationMs,
             billingReady: false,
           }
           : item
@@ -780,43 +796,70 @@ function AssistantChatDock() {
                 ) : (hint || t('ui.assistant.listening', '新茶在听。'))}
               </p>
             ) : null}
-            {messages.map((item) => (
-              <div
-                key={item.id}
-                className={[
-                  'ntq-assistant-dock__bubble',
-                  `is-${item.role}`,
-                  item.error ? 'is-error' : '',
-                  item.pending ? 'is-pending' : '',
-                ].filter(Boolean).join(' ')}
-              >
-                {item.pending ? (
-                  <PendingStream
-                    kind={item.pendingKind === 'ask' ? 'ask' : 'work'}
-                    userText={item.pendingUserText || ''}
-                    onTick={scrollToBottom}
-                  />
-                ) : item.role === 'assistant' && !item.error ? (
-                  <AssistantReplyStream
-                    body={item.content}
-                    spent={item.catfoodSpent}
-                    suggestions={item.suggestions}
-                    showDisclaimer={item.showDisclaimer !== false}
-                    animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
-                    sending={sending}
-                    onProgress={scrollToBottom}
-                    onComplete={() => revealBilling(item.id)}
-                    onPickNext={sendNextStep}
-                  />
-                ) : (
-                  <BubbleBody
-                    item={item}
-                    onNavigate={close}
-                    t={t}
-                  />
-                )}
-              </div>
-            ))}
+            {messages.map((item) => {
+              const choices = (
+                !item.pending
+                && !item.error
+                && item.billingReady
+                && Array.isArray(item.suggestions)
+              ) ? item.suggestions.filter(Boolean).slice(0, 2) : [];
+              return (
+                <div key={item.id} className="ntq-assistant-dock__turn">
+                  <div
+                    className={[
+                      'ntq-assistant-dock__bubble',
+                      `is-${item.role}`,
+                      item.error ? 'is-error' : '',
+                      item.pending ? 'is-pending' : '',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    {item.pending ? (
+                      <PendingStream
+                        step={item.liveStep || ''}
+                        onTick={scrollToBottom}
+                      />
+                    ) : item.role === 'assistant' && !item.error ? (
+                      <AssistantReplyStream
+                        body={item.content}
+                        spent={item.catfoodSpent}
+                        durationMs={item.durationMs}
+                        suggestions={[]}
+                        showDisclaimer={Boolean(item.showDisclaimer)}
+                        animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
+                        onProgress={scrollToBottom}
+                        onComplete={() => revealBilling(item.id)}
+                      />
+                    ) : (
+                      <BubbleBody
+                        item={item}
+                        onNavigate={close}
+                        t={t}
+                      />
+                    )}
+                  </div>
+                  {choices.length ? (
+                    <div
+                      className="ntq-assistant-dock__choices"
+                      role="group"
+                      aria-label={t('ui.assistant.next_steps_aria', '建议的下一步')}
+                    >
+                      {choices.map((text) => (
+                        <button
+                          key={text}
+                          type="button"
+                          className="ntq-assistant-dock__next-step"
+                          disabled={sending}
+                          onClick={() => sendNextStep(text)}
+                        >
+                          <span className="ntq-assistant-dock__next-step-text">{text}</span>
+                          <span className="ntq-assistant-dock__next-step-arrow" aria-hidden="true">→</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
 
           {!memberConfigured ? (
@@ -838,6 +881,21 @@ function AssistantChatDock() {
             </span>
             <span className="ntq-assistant-dock__ai-rule-line" aria-hidden="true" />
           </div>
+
+          {sending ? (
+            <p className="ntq-assistant-dock__tool-count" role="status">
+              {t(
+                'ui.assistant.tool_count',
+                '已调用工具 {n} 次',
+                {
+                  n: messages.reduce(
+                    (max, item) => (item.pending ? Math.max(max, Number(item.toolCount) || 0) : max),
+                    0,
+                  ),
+                },
+              )}
+            </p>
+          ) : null}
 
           <form
             className="ntq-assistant-dock__composer"
@@ -870,11 +928,11 @@ function AssistantChatDock() {
             />
             <div className="ntq-assistant-dock__actions">
               <span className="ntq-assistant-dock__quota" aria-live="polite">
-                {selectedId === 'ntq' && (
-                  sending
-                  || messages.some((m) => m.role === 'assistant' && m.billingReady === false)
-                )
-                  ? t('ui.assistant.in_progress', '进行中…')
+                {selectedId === 'ntq' && sending
+                  ? (
+                    messages.find((m) => m.pending)?.liveStep
+                    || t('ui.assistant.pending.starting', '正在开始')
+                  )
                   : selectedId === 'ntq' && ntqQuota
                     ? `${Number(ntqQuota.balance).toFixed(2)} ${
                       !ntqQuota.currency

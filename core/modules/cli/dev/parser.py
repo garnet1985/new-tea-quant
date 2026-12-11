@@ -198,7 +198,7 @@ class DevParser:
         p_at.add_argument(
             "--regex",
             action="store_true",
-            help="分流强制用正则兜底（不叫分类模型；不打远端、不扣猫粮）",
+            help="分流用正则兜底，不另叫分类模型。执行仍走所选 Provider。",
         )
         p_at.add_argument(
             "--provider",

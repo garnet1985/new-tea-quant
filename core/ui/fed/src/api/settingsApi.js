@@ -150,6 +150,10 @@ export const MEMBERSHIP_CHANGED_EVENT = 'ntq-membership-changed';
  */
 export function notifyMembershipChanged(detail = {}) {
   if (typeof window === 'undefined') return;
+  // 清缓存定义在下方；运行时再调即可
+  if (typeof invalidateMemberProfileCache === 'function') {
+    invalidateMemberProfileCache();
+  }
   window.dispatchEvent(new CustomEvent(MEMBERSHIP_CHANGED_EVENT, { detail: detail || {} }));
 }
 
@@ -207,29 +211,55 @@ export async function saveMembershipToken(token) {
  *   reason: string
  * }>}
  */
+/** 顶栏等处并发拉 profile：合并 in-flight，短缓存压 StrictMode 双挂载。 */
+let _memberProfileInflight = null;
+let _memberProfileCached = null;
+let _memberProfileCachedAt = 0;
+const MEMBER_PROFILE_TTL_MS = 15_000;
+
 export async function fetchMemberProfile() {
-  const json = await request.getJson(`${API_VERSION_PREFIX}/membership/profile`, { silent: true });
-  const m = json?.message || {};
-  const points = m.points;
-  const catfood = m.catfood;
-  const catfoodFree = m.catfood_free;
-  const catfoodPaid = m.catfood_paid;
-  const tier = String(m.tier || '').trim().toLowerCase();
-  const expiresAt = String(m.catfood_free_expires_at || '').trim();
-  return {
-    signed_in: Boolean(m.signed_in),
-    register_url: String(m.register_url || '').trim(),
-    name: String(m.name || '').trim(),
-    avatar: String(m.avatar || '').trim(),
-    points: points == null || points === '' ? null : Number(points),
-    tier: tier === 'pro' || tier === 'standard' ? tier : null,
-    is_pro: Boolean(m.is_pro),
-    catfood: catfood == null || catfood === '' ? null : Number(catfood),
-    catfood_free: catfoodFree == null || catfoodFree === '' ? null : Number(catfoodFree),
-    catfood_paid: catfoodPaid == null || catfoodPaid === '' ? null : Number(catfoodPaid),
-    catfood_free_expires_at: expiresAt || null,
-    reason: String(m.reason || '').trim(),
-  };
+  const now = Date.now();
+  if (_memberProfileCached && now - _memberProfileCachedAt < MEMBER_PROFILE_TTL_MS) {
+    return _memberProfileCached;
+  }
+  if (_memberProfileInflight) return _memberProfileInflight;
+  _memberProfileInflight = (async () => {
+    const json = await request.getJson(`${API_VERSION_PREFIX}/membership/profile`, { silent: true });
+    const m = json?.message || {};
+    const points = m.points;
+    const catfood = m.catfood;
+    const catfoodFree = m.catfood_free;
+    const catfoodPaid = m.catfood_paid;
+    const tier = String(m.tier || '').trim().toLowerCase();
+    const expiresAt = String(m.catfood_free_expires_at || '').trim();
+    const profile = {
+      signed_in: Boolean(m.signed_in),
+      register_url: String(m.register_url || '').trim(),
+      name: String(m.name || '').trim(),
+      avatar: String(m.avatar || '').trim(),
+      points: points == null || points === '' ? null : Number(points),
+      tier: tier === 'pro' || tier === 'standard' ? tier : null,
+      is_pro: Boolean(m.is_pro),
+      catfood: catfood == null || catfood === '' ? null : Number(catfood),
+      catfood_free: catfoodFree == null || catfoodFree === '' ? null : Number(catfoodFree),
+      catfood_paid: catfoodPaid == null || catfoodPaid === '' ? null : Number(catfoodPaid),
+      catfood_free_expires_at: expiresAt || null,
+      reason: String(m.reason || '').trim(),
+    };
+    _memberProfileCached = profile;
+    _memberProfileCachedAt = Date.now();
+    return profile;
+  })().finally(() => {
+    _memberProfileInflight = null;
+  });
+  return _memberProfileInflight;
+}
+
+/** 写 token / 登出后清 profile 缓存，避免顶栏仍显示旧态。 */
+export function invalidateMemberProfileCache() {
+  _memberProfileCached = null;
+  _memberProfileCachedAt = 0;
+  _memberProfileInflight = null;
 }
 
 /**

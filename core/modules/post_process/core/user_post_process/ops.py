@@ -496,12 +496,20 @@ class UserPostProcessOps:
         adapter.write_text(text.replace("EmptyAdapter", class_name), encoding="utf-8")
         if settings.is_file():
             s = settings.read_text(encoding="utf-8")
+            name_inner = str(display_name).replace("\\", "\\\\").replace('"', '\\"')
             s, n = re.subn(
                 r'("display_name"\s*:\s*")[^"]*(")',
-                rf"\g<1>{display_name}\g<2>",
+                lambda m, inner=name_inner: m.group(1) + inner + m.group(2),
                 s,
                 count=1,
             )
+            if n != 1:
+                s, n = re.subn(
+                    r'("display_name"\s*:\s*)loc\([^)]*\)',
+                    lambda m, inner=name_inner: m.group(1) + '"' + inner + '"',
+                    s,
+                    count=1,
+                )
             if n == 1:
                 settings.write_text(s, encoding="utf-8")
 

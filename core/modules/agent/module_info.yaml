@@ -3,13 +3,14 @@ package: core
 group: core
 version: 0.6.2
 min_core_version: 0.6.1
-description: AI agent：Provider、Navigator、流向、知识拼装与本机工具。
+description: AI agent：nav→intent→chain；Memory short/long；Context 投影；chain 工具闸；BFF 产品入口。
 display_title: 您的AI助手 - Agent模块
 dependencies:
 - infra.project_context
 - infra.discovery
 - infra.ai
 - infra.utils
+- modules.ntq_knowledge
 - modules.strategy
 - modules.tag
 - modules.data_manager
@@ -21,28 +22,25 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
-  - work/strategy lane：kind 启发式 + 工具白名单闸（prompt 与执行）
-  - work lanes 扩至 tag / data_ops / data_ext / config_ops（config 仅 inspect）
-  - ideate→plan_confirm：确认短句升 author/run、清 pending；worker 强制出确认单
-  - strategy：start_* 支持 ignore_cache；set_strategy_enabled；decision 不进 agent
-  - strategy lane 写作探查：indicators / stock_pool / calendar / freshness
-  - 五场景交代；契约/标签探查；check_scan_readiness；ops.scan 可 renew
-  - 测试计划默认采样~300；scan 门禁失败带 next_action；CSV 无一键灌入（明示上限）
-  - 跨 lane handoff：handoff_work / complete_work_handoff（tag、data_ext、data_ops）
-  - handoff 同轮刷新 worker 工具白名单
-  - read_strategy_entity_report：按股票解读本次回测实体摘要
-  - tag 探查闸 + set_tag_enabled；data_ops 契约描述/待续传列表；data_ext 空 kind 收紧
-  - Action 管道 E7：正则用户出现序 + 同跨度闸门；删固定 pipeline rank
-  - cancel_job：仅取消 pending；running 诚实告知无法停下（不装协作停）
-  - list/set custom 模块；策略包 export/import（exports + dry_run）；preview_stock_filter
-  - 报告明细 list_strategy_entities / read_sim_series；patch_strategy_settings
-  - list/describe_market；delete_strategy_version / prune_strategy_scans；run_post_process
-- version: 0.6.1
-  changes:
-  - 对齐发行版本 0.6.1
-  - Prompt 级结算：Agent.run 生成 turn_id，成功 settle / 失败 abort，气泡用总结算猫粮
-- version: 0.6.0
-  changes:
-  - 去掉对 modules.ntq_external 的硬依赖（官网层可关，运行时软降级）
-  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
-  - Provider/环境变量等固定标识迁入 constants；补根 conf loader
+  - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
+  - CLI 与 BFF 都走本模块；归档包 agent_legacy 已删除
+  - wiki 语料迁入 modules.ntq_knowledge；新增 search_knowledge
+  - 写盘 pack 固定注入 strategy/docs/use_strategy_hooks.md；doc_heal 候选改短卡
+  - how-to 短目录 + LLM/启发式选卡注入（doc_catalog）；失败后按 id 喂正文
+  - task.stage 管线进度（created→…→reported，update_state_from_tool 唯一推进）；stall 记断点进 Task；pending LLM 失败兜底改保守（歧义追问，不再默认开干）
+  - P1 结构化协议：worker 输出 action（propose_plan/ask/deliver）+ plan 对象，落 task.plan（revise 整替）；「一句话」结构闸收敛到 plan_object；pending 规则先行（白名单确认/硬叫停不进模型，歧义才进 LLM）
+  - read_report 连击误杀根治：连击键按 kind+layers+version 拆分（多层连读不再误判游走）；运行中作业轮询有界（超 WORKER_RUNNING_POLL_LIMIT 优雅交还话筒挂 pending 续跑，不再烧猫粮后误报空转）
+  - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
+  - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
+  - 已执行策略改条件走封闭链：程序预加载规则，一次决策只出 patch 或追问，然后 validate 并 start；不再把这轮丢进开放 worker 让模型 read_file。zero_opportunity 不再要求自己去读文件
+  - 知识检索零命中显式化：gather 统一「有材料才算够」，miss 进链 trace；explain 收敛先透传 call search 答复、再落诚实 miss 文案，删除自信 stub（explain_stub）
+  - evaluate 金标整合：intent/（level1+harness+probe+二级）与 knowledge/（retrieval 并入 runner、colloquial）各就各位；修 4 个与产品口径冲突的金标（报价/大盘→search、待确认追问/叫停→work）；修「选这个」被票名探针抢走的 overlay 顺序 bug；新增金标自检测试（结构+语料对齐），删除死副本与悬空 advice_semantic 分支
+  - nav route_from_plan 队列去重：模型同 action 多问（explain×2）不再重复入队重复执行
+  - nav 重构为「LLM 全权语义 + 正则只做非语义硬闸」：删 go_now 长句 overlay 与 confirm 正则猜测（模型结果原样生效）、删缺口表死链（gaps.*）；状态契约（pending 白名单/纯续跑）前置短路零模型调用；红线安全网（收益保证）只加不减；LLM 失败重试一次、降级正则时 billing 记 degraded 可统计；classifier.md 补反过拒例。TRAP 卷 live 94.6%→100%，探针新增英文用例 I35/I36（多语言仅 LLM 可靠）
+  - 知识底线（找不到不瞎编）：gather/local_lookup 加相关性闸（词面分 ≥10 才算找到，阈值由检索金标校准），decide 链材料过闸后由 LLM 判「能否回答」（llm_reject → call search 兜底，防蹭词高分当答案）
+  - explain 合成接 LLM（P0-1）：decide 决策点一次调用完成「相关性判断 + 答案合成」（answer_style + synthesize 契约，材料没提的不编造），explain_draft 落 short 由 reply/guided 呈现；模板拼贴降级为无 provider 兜底；删除从未有写入方的 extras.explain_draft 死路径与独立 relevance 调用
+  - 知识查找接 LLM 目录选卡：wiki frontmatter（title/summary）自动生成目录，LLM 语义选 ≤3 篇（不要求字面相同），经新工具 read_knowledge_doc 读整页正文喂给合成；词面召回降级为无 provider 兜底。换说法零命中（「收益和风险的比值」→夏普）实测闭环
+  - 薄入口两全改造：wiki 页 frontmatter 增机器可读 canonical_docs 指针（21 页，模块 SSOT 文档），gather 选卡读页后自动一跳解引用读真正文（删散文指针正则 _MODULE_DOC_RE）；module_docs 白名单受控放行 canonical 目标（worker 从此可读主题短卡）；材料排序（选卡正文 > 模块文档 > 词面片段）保证真正文先进合成窗口；金标自检指针存在性（模块挪文档未更新 wiki → CI 红）
+  - 外部评审修正：目录对无 frontmatter 页回退一级标题并加覆盖 lint（userspace_isolation 曾被静默跳过）；目录条目带 aliases（口语对齐）；索引页不进目录；排序改真正文优先 + 同 path 去重 + 薄壳解引用后降权；词面精确命中（≥100）短路选卡；目录 mtime 缓存；行内数组解析；选卡 max_tokens 256；新增 --select A/B 评测（选卡 S@1=81% vs 词面 L@1=67%，top1 精度 +14pp）
+  - 二轮评审修正：合成窗口配额（真正文≤4、词面保底 2 位，并集不失效）；A/B 复刻生产短路口径（选卡真实水位 S@1=91%、组合覆盖 96%）；选卡失败重试一次；K04/K09 金标改产品口径（原为 alias 绑定误导优化目标）；UI 进度文案 SSOT 下沉 turn_jobs（infra 只报枚举，选卡/合成经 note_ask 也有进度）；revise_chain import 去重
+  - 文档归位：strategy 9 篇 how-to 短卡正文并入 ntq_knowledge 同名 wiki 页（薄入口升格全文，新增 strategy_workbench 页），模块 docs 收敛为 USER_GUIDE+标准件；doc_catalog/system_prompt 卡片改经 NtqKnowledge.read_page 读取（read facade 支持 max_chars）；HOW_TO_INDEX 退役（与 wiki 目录重复）；USER_GUIDE 26 处链接重定向 wiki；conventions 新增语料写作规范（白话先行/术语首现必释/解释与契约分写/症状必写/反例配对/禁自造缩写）

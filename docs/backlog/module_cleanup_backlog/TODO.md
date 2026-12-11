@@ -108,13 +108,13 @@
 - `compare_run_summaries` 绑死归因 summary → 上 contracts 或迁回 strategy。  
 - XGB SHAP 摘要重复。
 
-### modules.agent
+### modules.agent · P0/P1 后续（stage + 结构化协议线）
 
-- `_strategy_key` / `_tag_key` 近重复；`tool_runner` 巨型 import map；`read_reports` 过大。  
-- 单测深导入 strategy.core；`conf/__init__` 再导出可缩。  
-- `read_url` / `web_search` User-Agent 与 module 版本漂移。  
-- 步数 / 防死循环后续（trace、重复工具停、无进展预算、设置项、软停可续）：见 [`../agent_worker_limits/TODO.md`](../agent_worker_limits/TODO.md)（默认硬顶已抬至 64）。  
-- **工具合并省猫粮（推迟）：** module_docs / core_code 收成 `action=` 工具等 — 见 [`../catfood_turn_billing/TODO.md`](../catfood_turn_billing/TODO.md)「后续：省猫粮（工具面）」。
+- **reply_detect 检测器退役（有意推迟）：** `is_test_plan_confirm` / `is_portfolio_plan_confirm` / `is_tag_plan_confirm` / `asks_user_permission` / `is_deferred_plan_reply` / `is_next_step_offer` 已降级为「模型未给 plan/action 时的过渡兜底」；待 `lab/chains.jsonl` 加 `plan_unstructured` 采纳率计数跑 1–2 周后删正则、只留 schema 校验。  
+- **run.\* 管线收归程序驱动（P2）：** ~~harness 按 `task.stage` 自发下一步工具调用~~ **P2-lite 已落地**（读报告 / 断点 start / 缺目录 create 三类幂等步由 harness 直接执行）；剩余：write 槽也收成结构化输出（`{"action":"write_files","strategy_py":…,"settings_py":…}`）、mid-bubble 转移（validate→start）同样自动化，完成后删 `execute_now` / `read_report_now` / `probe_stall` / `no_permission` nudge。  
+- **worker `tried_fps` 并入 DEC-15 `visit_counts`**（键已兼容 `tool:<name>#<args_fp>`）；tried board 从散文注入改 short 结构化投影。  
+- **`work_lanes._KIND_RULES_*` / `nav/patterns` 口令正则退役：** kind 只信 `task.kind` + 显式决策点。  
+- create-exists 三处判定（worker 本地闸 / 工具层幂等 / `_strategy_exists` 变量）收敛到 `strategy_presence` 单源。
 
 ### machine_capacity · Windows `get_disk_type`
 
@@ -152,6 +152,12 @@
 
 - 自动升级主线（P0–P2）已落地；剩余推迟项见 [`../auto_upgrade/TODO.md`](../auto_upgrade/TODO.md)。
 - 择机：Slow renew 子进程化、orchestrator 文档再瘦、cleanup review 按文件夹扫一遍。
+
+### ntq_knowledge / 模块 USER_GUIDE 并入后精修
+
+- 已将原 `know_how` 整段并入 `strategy` / `tag` / `post_process` / `indicator` 的 `USER_GUIDE.md`，wiki 改薄入口；**择机**删重复小节、统一口吻、拆过长 strategy USER_GUIDE 为模块内多文（仍禁止 wiki 双写）。
+- agent `core/executor/`：**已删**（`shared`→`infra/llm`；`work_lanes`→`intents/work_lanes`；旧 worker/explain pipeline 已移除）。
+- agent LLM worker 环：**已迁** `intents/work/worker_loop.py`；`strategy_author` / `tag_create` 确认后走 worker（不再只做 create/validate 骨架）。
 
 ---
 

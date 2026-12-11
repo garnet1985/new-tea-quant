@@ -367,27 +367,20 @@ class DevHandlers:
 
     @staticmethod
     def cmd_agent_try(args: argparse.Namespace) -> int:
-        """试跑一轮：打印 Nav 意图，再按队列执行并打印回复。
+        """试跑一轮：走 modules.agent。``--regex`` 只改分流，不另叫分类模型。
 
-        原则：凡走 ``Provider=ntq`` 的远端补全都扣猫粮（生产与本机 Drupal 同一套 settle）。
-        ``--regex`` / BYOK 不打 NTQ 远端，不扣 NTQ 猫粮。
+        原则：凡走 ``Provider=ntq`` 的远端补全都扣猫粮（与产品同一套 settle）。
+        BYOK 不扣 NTQ 猫粮。
         """
-        import uuid
+        import os
 
+        from core.modules.agent import Agent
+        from core.modules.agent.constants import DEBUG_ENV, NAVIGATOR_MODE_ENV
         from core.modules.agent.contracts import AgentError
-        from core.modules.agent.core.code.conf.conf import (
-            PIPELINE_MAX_STEPS,
-            PRODUCT_PROVIDER_ID,
-        )
-        from core.modules.agent.core.code.executor.dispatch import run_queue
-        from core.modules.agent.core.code.executor.shared.turn_context import (
-            reset_turn_id,
-            set_turn_id,
-        )
-        from core.modules.agent.core.code.memory.session_store import clear_session
-        from core.modules.agent.core.code.nav.router import route
-        from core.modules.agent.core.code.provider.provider import resolve_provider
-        from core.modules.agent.core.code.tools.tool_catalog import ToolCatalog
+        from core.modules.agent.core.infra.llm.llm_trace import format_llm_trace
+        from core.modules.agent.core.infra.memory.session_store import clear_session
+        from core.modules.agent.core.infra.provider.provider import resolve_provider
+        from core.modules.agent.core.policy.conf import PRODUCT_PROVIDER_ID
 
         text = str(getattr(args, "message", None) or "").strip()
         if not text:
@@ -406,110 +399,71 @@ class DevHandlers:
         use_regex = bool(getattr(args, "regex", False))
         provider_id = str(getattr(args, "provider", None) or "").strip() or None
         provider = resolve_provider(provider_id)
-        if not use_regex and not provider.available:
+        if not provider.available:
             print(
-                provider.unavailable_reason
-                or "当前 Provider 不可用。固定文案可用 --regex。",
+                provider.unavailable_reason or "当前 Provider 不可用。",
                 file=sys.stderr,
             )
             return 1
 
-        pid = provider.id if provider.available else (provider_id or PRODUCT_PROVIDER_ID)
+        pid = provider.id or PRODUCT_PROVIDER_ID
         site_base, loopback = DevHandlers._agent_try_site()
-        mode = "regex" if use_regex else None
-        billing: dict = {"catfood_spent": 0.0, "balance": None}
-        turn_id = ""
-        turn_token = None
-        # ntq 通道无论生产还是本机 Drupal，都走正式 turn settle，不留免费口。
-        if not use_regex and pid == PRODUCT_PROVIDER_ID:
-            turn_id = str(uuid.uuid4())
-            billing["turn_id"] = turn_id
-            turn_token = set_turn_id(turn_id)
+        print(f"session: {sid}")
+        print(f"nav: {'regex' if use_regex else 'model'}")
+        print(f"provider: {pid}")
+        print(f"site: {site_base}" + (" (loopback)" if loopback else ""))
+        print(DevHandlers._agent_try_billing_hint(pid, use_regex, loopback))
 
-        closed = False
+        saved_mode = os.environ.get(NAVIGATOR_MODE_ENV)
+        saved_debug = os.environ.get(DEBUG_ENV)
+        os.environ[DEBUG_ENV] = "1"
+        if use_regex:
+            os.environ[NAVIGATOR_MODE_ENV] = "regex"
+        elif saved_mode is not None:
+            os.environ.pop(NAVIGATOR_MODE_ENV, None)
         try:
-            print(f"session: {sid}")
-            print(f"nav: {'regex' if use_regex else 'model'}")
-            print(f"provider: {pid}")
-            print(f"site: {site_base}" + (" (loopback)" if loopback else ""))
-            print(DevHandlers._agent_try_billing_hint(pid, use_regex, loopback))
-
-            decision = route(
-                text,
-                provider_id=pid,
-                mode=mode,
-                billing=billing,
-                session_id=sid,
-            )
-            print(f"intent: {decision.kind}")
-            print(f"queue: {', '.join(decision.queue)}")
-            print(f"tone: {decision.tone}")
-            print("plan:")
-            if not decision.plan:
-                print("  (empty)")
-            else:
-                for item in decision.plan:
-                    cont = " continues=true" if item.continues else ""
-                    print(f"  {item.i}. {item.action}{cont}")
-                    slice_text = str(item.text or "").strip() or text
-                    print(f"     {slice_text}")
-
-            if "redline" in decision.queue:
-                DevHandlers._print_redline_diag(text, sid)
-
-            print()
-            print("reply:")
-            reply, handoff = run_queue(
-                ToolCatalog(),
-                decision,
-                text,
-                steps=PIPELINE_MAX_STEPS,
-                session_id=sid,
-                provider_id=pid,
-                billing=billing,
-            )
-            if turn_id:
-                DevHandlers._agent_try_close_turn(
-                    turn_id,
-                    question=text,
-                    billing=billing,
-                    abort=False,
-                )
-                closed = True
-            shown = str(reply or "").strip()
-            print(shown if shown else "(空回复)")
-            print()
-            DevHandlers._print_agent_try_exec(billing, handoff=bool(handoff))
-            return 0
+            outcome = Agent.run(text, session_id=sid, provider_id=pid)
         except AgentError as exc:
-            if turn_id and not closed:
-                DevHandlers._agent_try_close_turn(
-                    turn_id,
-                    question=text,
-                    billing=billing,
-                    abort=True,
-                )
-                closed = True
             print(str(exc), file=sys.stderr)
             return 1
-        except Exception as exc:
-            if turn_id and not closed:
-                DevHandlers._agent_try_close_turn(
-                    turn_id,
-                    question=text,
-                    billing=billing,
-                    abort=True,
-                )
-                closed = True
-            if not provider.available:
-                print(
-                    f"执行需要可用 Provider（当前不可用）。{exc}",
-                    file=sys.stderr,
-                )
-                return 1
-            raise
         finally:
-            reset_turn_id(turn_token)
+            if saved_mode is None:
+                os.environ.pop(NAVIGATOR_MODE_ENV, None)
+            else:
+                os.environ[NAVIGATOR_MODE_ENV] = saved_mode
+            if saved_debug is None:
+                os.environ.pop(DEBUG_ENV, None)
+            else:
+                os.environ[DEBUG_ENV] = saved_debug
+
+        debug = outcome.get("debug") if isinstance(outcome.get("debug"), dict) else {}
+        route = debug.get("route") if isinstance(debug.get("route"), dict) else {}
+        queue = route.get("queue") if isinstance(route.get("queue"), list) else []
+        kind = str(route.get("kind") or "")
+        if kind:
+            print(f"intent: {kind}")
+            print(f"queue: {', '.join(str(x) for x in queue)}")
+            print(f"tone: {route.get('tone') or 'neutral'}")
+            print(f"route_source: {debug.get('route_source') or route.get('source') or ''}")
+        if "redline" in queue or kind == "redline":
+            DevHandlers._print_redline_diag(sid)
+        print()
+        print("reply:")
+        shown = str(outcome.get("reply") or "").strip()
+        print(shown if shown else "(空回复)")
+        print()
+        print(format_llm_trace(outcome.get("llm_trace")))
+        handoff = bool(outcome.get("handoff"))
+        meta = [
+            f"handoff={handoff}",
+            f"mode={outcome.get('mode') or ('work' if handoff else 'ask')}",
+        ]
+        if outcome.get("catfood_spent") is not None:
+            meta.append(f"catfood_spent={outcome.get('catfood_spent')}")
+        if outcome.get("balance") is not None:
+            meta.append(f"balance={outcome.get('balance')}")
+        print(f"[{' · '.join(meta)}]")
+        return 0
 
     @staticmethod
     def _agent_try_site() -> tuple[str, bool]:
@@ -525,51 +479,13 @@ class DevHandlers:
 
     @staticmethod
     def _agent_try_billing_hint(pid: str, use_regex: bool, loopback: bool) -> str:
-        from core.modules.agent.core.code.conf.conf import PRODUCT_PROVIDER_ID
+        from core.modules.agent.core.policy.conf import PRODUCT_PROVIDER_ID
 
-        if use_regex:
-            return "billing: local regex（不打远端 · 不扣猫粮）"
+        nav = "分流 regex 兜底 · " if use_regex else ""
         if pid != PRODUCT_PROVIDER_ID:
-            return f"billing: BYOK `{pid}`（用户自备 Key · 不扣 NTQ 猫粮）"
+            return f"billing: {nav}BYOK `{pid}`（用户自备 Key · 不扣 NTQ 猫粮）"
         where = "本机 Drupal" if loopback else "生产官网"
-        return f"billing: ntq → {where}（远端补全扣付费猫粮 · turn settle）"
-
-    @staticmethod
-    def _agent_try_close_turn(
-        turn_id: str,
-        *,
-        question: str,
-        billing: dict,
-        abort: bool,
-    ) -> None:
-        from core.modules.agent.core.code.executor.shared.complete import (
-            apply_turn_settlement,
-        )
-
-        try:
-            from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-            from userspace.modules.ntq_external.ai import member_channel
-
-            if not ntq_enabled() or not member_channel.member_token():
-                if abort:
-                    billing["catfood_spent"] = 0.0
-                return
-            if abort:
-                snap = member_channel.abort_turn(
-                    turn_id, question=question, outcome="error"
-                )
-                apply_turn_settlement(billing, snap, aborted=True)
-                return
-            snap = member_channel.settle_turn(
-                turn_id, question=question, outcome="ok"
-            )
-            if isinstance(snap, dict) and snap.get("ok"):
-                apply_turn_settlement(billing, snap, aborted=False)
-            elif isinstance(snap, dict) and (snap.get("error") or "") == "not_found":
-                billing["catfood_spent"] = 0.0
-        except Exception:
-            if abort:
-                billing["catfood_spent"] = 0.0
+        return f"billing: {nav}ntq → {where}（远端补全扣付费猫粮 · turn settle）"
 
     @staticmethod
     def _print_agent_try_exec(billing: dict, *, handoff: bool) -> None:
@@ -647,28 +563,20 @@ class DevHandlers:
     def _paths_from_tools(tools: list) -> list[str]:
         """工具名 → 找答案路径（与 explain 路径表一致；核心代码暂无工具）。"""
         order = (
-            ("wiki（本地文档）", ("search_wiki",)),
+            ("wiki（本地文档）", ("search_knowledge",)),
             ("策略 settings 核验", ("lookup_settings_field",)),
             ("产品版本", ("lookup_product_version",)),
             (
                 "核心模块文档",
-                (
-                    "lookup_framework_index",
-                    "list_module_docs",
-                    "search_module_docs",
-                    "read_module_doc",
-                ),
+                ("list_dir", "search_files", "read_file"),
             ),
             ("用户代码", ("list_dir", "search_files", "read_file")),
-            ("核心代码", ("search_core_code", "read_core_code")),
+            ("核心代码", ("search_files", "read_file")),
             ("互联网", ("web_search", "read_url")),
             (
                 "产出物",
                 (
-                    "read_execution_report",
-                    "read_scan_report",
-                    "read_attribution_report",
-                    "read_rolling_report",
+                    "read_report",
                     "read_progress",
                 ),
             ),
@@ -689,32 +597,16 @@ class DevHandlers:
         return found
 
     @staticmethod
-    def _print_redline_diag(text: str, session_id: str) -> None:
-        from core.modules.agent.core.code.executor.redline.motives import (
-            REDLINE_TYPE_LABELS,
-            detect_redline_type,
-        )
-        from core.modules.agent.core.code.executor.redline.refuse_guide import (
-            should_hard_refuse,
-        )
-        from core.modules.agent.core.code.memory.dialogue_memory import (
-            KEY_REDLINE_TYPES,
-            get_dialogue_memory,
+    def _print_redline_diag(session_id: str) -> None:
+        from core.modules.agent.core.intents.redline.state import (
+            get_redline_counter,
+            should_hard_refuse_a,
         )
 
-        kind = detect_redline_type(text)
-        hard = should_hard_refuse(text, session_id=session_id)
-        guided = get_dialogue_memory(session_id).get(KEY_REDLINE_TYPES) or []
-        label = REDLINE_TYPE_LABELS.get(kind, kind)
-        print(f"redline_type: {kind} ({label})")
+        counter = get_redline_counter(session_id)
+        hard = should_hard_refuse_a(session_id)
+        print(f"redline_a_count: {counter.get('redline_a_count', counter)}")
         print(f"refuse: {'hard' if hard else 'soft+guide'}")
-        if guided:
-            print(f"already_guided: {', '.join(str(x) for x in guided)}")
-        if hard and kind in guided:
-            print(
-                "note: 这一类本会话已引导过；要看软拒+引导请加 --clear",
-                flush=True,
-            )
 
     @staticmethod
     def normalize_forward(rest: Sequence[str]) -> list[str]:

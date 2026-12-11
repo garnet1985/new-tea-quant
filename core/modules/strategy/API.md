@@ -181,7 +181,7 @@
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** 覆盖/校验策略目录 `rolling.py`（`rolling = { windows: [...] }`）；读当前主 version 的滚动对照 `report.json`。Agent：`write_strategy_rolling` / `validate_strategy_rolling` / `read_rolling_report`。
+- **描述：** 覆盖/校验策略目录 `rolling.py`（`rolling = { windows: [...] }`）；读当前主 version 的滚动对照 `report.json`。Agent：`strategy_ops`（`action=write_rolling` / `action=validate_rolling`）/ `read_rolling_report`。
 
 ### fetch_workbench_latest / fetch_workbench_by_version / list_workbench_versions
 
@@ -266,7 +266,7 @@ Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUME
 
 | 符号 | 说明 |
 |------|------|
-| `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法专文（用户/AI）：[`ntq_wiki/know_how/use_strategy_hooks.md`](../agent/core/content/ntq_wiki/know_how/use_strategy_hooks.md)。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。`Series`/`Records`/`CalendarSlice`/`Opportunities` 快捷见该文 |
+| `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法专文（用户/AI）：[strategy USER_GUIDE](./USER_GUIDE.md)。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。`Series`/`Records`/`CalendarSlice`/`Opportunities` 快捷见该文 |
 | `Opportunity` / `Investment` / `Lifecycle` / `EnumResult` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
 | `GoalAchievementRow` / `PriceInvestmentRow` | 价格层产物行（BFF stock_detail 等） |
 | `AsOfSlice` / `JobBundleLoader` | 跨模块协作面（tag / BE 数据装载） |

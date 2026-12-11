@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchSiteUrls } from 'api/siteApi';
+import { getShellSnapshot, subscribeShellSnapshot } from 'service/shellBus';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 const LOCALE_PREFIX = 'ui.nav.';
@@ -75,27 +75,29 @@ function mapNavDef(def, t) {
   return item;
 }
 
+function urlsFromShell(snap) {
+  const urls = snap?.siteUrls;
+  return {
+    docsUrl: String(urls?.docsUrl || '').trim(),
+    contactUrl: String(urls?.contactUrl || '').trim(),
+  };
+}
+
 /**
- * 组装顶栏 AppNav items：静态路由（已译）+ 站点文档/反馈外链（fetchSiteUrls）。
+ * 组装顶栏 AppNav items：静态路由（已译）+ 站点文档/反馈外链（壳层 shellBus）。
  */
 export function useAppNavItems() {
   const { t } = useLocaleMessages(LOCALE_PREFIX);
-  const [docsUrl, setDocsUrl] = useState('');
-  const [contactUrl, setContactUrl] = useState('');
+  const [docsUrl, setDocsUrl] = useState(() => urlsFromShell(getShellSnapshot()).docsUrl);
+  const [contactUrl, setContactUrl] = useState(
+    () => urlsFromShell(getShellSnapshot()).contactUrl,
+  );
 
-  useEffect(() => {
-    let alive = true;
-    fetchSiteUrls()
-      .then((urls) => {
-        if (!alive) return;
-        setDocsUrl(urls.docsUrl || '');
-        setContactUrl(urls.contactUrl || '');
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
+  useEffect(() => subscribeShellSnapshot((snap) => {
+    const next = urlsFromShell(snap);
+    setDocsUrl(next.docsUrl);
+    setContactUrl(next.contactUrl);
+  }), []);
 
   const items = useMemo(() => {
     const next = STATIC_NAV_DEFS.map((def) => mapNavDef(def, t));

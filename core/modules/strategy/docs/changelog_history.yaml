@@ -36,7 +36,7 @@ entries:
     钩子 position 带入 entry_date
   - CalendarSlice / Opportunities 增加轻量导航快捷（count/as_of/has/iter_records；remaining_slots/held_ids/head/exclude_held
     等）
-  - 钩子与载荷工具专文：agent ntq_wiki know_how/use_strategy_hooks.md（guider allowlist 已收录）
+  - 钩子与载荷工具专文：docs/use_strategy_hooks.md（写盘短卡；agent pack 固定注入）
 - version: 0.11.0
   changes:
   - 用户钩子改为显式载荷：is_opportunity(ctx, records)、on_calendar_slice(ctx, calendar_slice)、select_portfolio_entries(ctx,

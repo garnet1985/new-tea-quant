@@ -291,18 +291,27 @@ class UserSeriesRelationOps:
         if not settings_file.is_file():
             raise ValueError(f"模板复制后缺少 {SETTINGS_FILE_NAME}")
         text = settings_file.read_text(encoding="utf-8")
+        key_inner = _py_str(meta_key)
+        name_inner = _py_str(display_name)
         text, n_key = re.subn(
             r'("key"\s*:\s*")[^"]*(")',
-            rf"\g<1>{meta_key}\g<2>",
+            lambda m, inner=key_inner: m.group(1) + inner + m.group(2),
             text,
             count=1,
         )
         text, n_name = re.subn(
             r'("display_name"\s*:\s*")[^"]*(")',
-            rf"\g<1>{display_name}\g<2>",
+            lambda m, inner=name_inner: m.group(1) + inner + m.group(2),
             text,
             count=1,
         )
+        if n_name != 1:
+            text, n_name = re.subn(
+                r'("display_name"\s*:\s*)loc\([^)]*\)',
+                lambda m, inner=name_inner: m.group(1) + '"' + inner + '"',
+                text,
+                count=1,
+            )
         if n_key != 1:
             raise ValueError("无法写入 meta.key")
         if n_name != 1:
@@ -352,6 +361,10 @@ class UserSeriesRelationOps:
                 seen.add(item)
                 out.append(item)
         return out
+
+
+def _py_str(value: str) -> str:
+    return str(value).replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _resolved_display_name(raw: Any, fallback: str) -> str:

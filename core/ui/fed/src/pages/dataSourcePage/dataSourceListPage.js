@@ -27,6 +27,7 @@ import {
 import DataEndTruncationAlert from 'containers/dataEndTruncation';
 import UpdateStatusChip from 'ntq-ui/updateStatusChip';
 import { progressRatio } from 'service/progress/ratio';
+import { subscribePipelineSnapshot } from 'service/jobPipelineBus';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './dataSourceListPage.scss';
 
@@ -306,32 +307,46 @@ function DataSourceListPage() {
       .catch((e) => {
         setRows([]);
         setDataEnd({});
-        setLoadError(e?.message || t('ui.data_source.list.load_failed', '加载数据源列表失败'));
+        setLoadError(
+          e?.message
+          || tRef.current('ui.data_source.list.load_failed', '加载数据源列表失败'),
+        );
         setLoading(false);
         setPageReady(true);
       });
-  }, [loadFreshness, t]);
+  }, [loadFreshness]);
 
+  // 只进页拉一次；勿跟 locale `t` 身份变化重跑（否则 list/freshness 连打）
   useEffect(() => {
     load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only catalog load
+  }, []);
 
   useEffect(() => {
     setPaginationModel((m) => ({ ...m, page: 0 }));
   }, [nameQuery]);
 
   useEffect(() => {
+    // renew 是主动任务：只在「本页刚点了更新 / 管道里已有 data_renew / 正在跑」时轮询进度。
     let cancelled = false;
     let timer = 0;
     let sawRunning = false;
     let inFlight = false;
+    let watching = false;
+    const BUSY_POLL_MS = 1000;
     const schedule = (ms) => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(watch, ms);
+      timer = window.setTimeout(tick, ms);
+    };
+    const stopWatch = () => {
+      watching = false;
+      window.clearTimeout(timer);
+      timer = 0;
     };
     const finish = (status) => {
       sawRunning = false;
       expectJobRef.current = '';
+      stopWatch();
       setRenewing(false);
       setRenewSource('');
       if (status.error) {
@@ -347,48 +362,76 @@ function DataSourceListPage() {
       });
       loadFreshness();
     };
-    const watch = () => {
+    const tick = () => {
       if (cancelled || inFlight) return;
       inFlight = true;
       fetchDataSourceRenewStatus()
         .then((status) => {
           if (cancelled) return;
-          // 空闲轮询若仍 setState 新对象，会重建 columns/slots，掐断「计算中」Loading 动画
           const nextTasks = settleTasks(status);
           const nextProgress = status.progress || EMPTY_JOB_PROGRESS;
           setRenewTasks((prev) => (sameRenewTasks(prev, nextTasks) ? prev : nextTasks));
           setJobProgress((prev) => (sameJobProgress(prev, nextProgress) ? prev : nextProgress));
           if (status.running) {
             sawRunning = true;
+            watching = true;
             setRenewing(true);
             const current = (status.tasks || []).find((task) => task.status === 'running');
             setRenewSource(status.source || current?.source || '');
-            schedule(1000);
+            schedule(BUSY_POLL_MS);
             return;
           }
           const expected = expectJobRef.current;
           const finishedThisClick = Boolean(expected) && status.job_id === expected;
           if (sawRunning || finishedThisClick) {
             finish(status);
+            return;
           }
-          schedule(1500);
+          // 点了开始但管道尚未标 running：短暂再探；否则停轮询
+          if (expected) {
+            watching = true;
+            schedule(BUSY_POLL_MS);
+            return;
+          }
+          stopWatch();
+          setRenewing(false);
         })
         .catch((err) => {
           if (cancelled || err?.status === 404) return;
-          schedule(4000);
+          if (watching || expectJobRef.current) schedule(4000);
         })
         .finally(() => {
           inFlight = false;
         });
     };
-    watchRef.current = () => {
+    const startWatch = () => {
+      if (cancelled) return;
+      watching = true;
       window.clearTimeout(timer);
-      watch();
+      tick();
     };
-    watch();
+    watchRef.current = startWatch;
+
+    // 进页一次性对表：若别处已开跑则接上进度；空闲不续轮询
+    tick();
+
+    // 壳层管道发现 data_renew → 再开进度轮询（CLI / Agent 触发）
+    const unsub = subscribePipelineSnapshot((snap) => {
+      if (cancelled) return;
+      const job = snap?.busy ? snap.job : null;
+      const kind = String(job?.kind || '');
+      if (kind !== 'data_renew') return;
+      if (watching || renewingRef.current) return;
+      expectJobRef.current = String(job?.job_id || expectJobRef.current || '');
+      setRenewing(true);
+      setRenewSource(String(job?.resource_key || '').replace(/^\*$/, '') || '');
+      startWatch();
+    });
+
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      stopWatch();
+      unsub();
       watchRef.current = () => {};
     };
   }, [loadFreshness]);

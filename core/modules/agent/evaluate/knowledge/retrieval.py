@@ -11,7 +11,10 @@
 
 from __future__ import annotations
 
-from typing import List, NotRequired, Optional, TypedDict
+import argparse
+import sys
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, NotRequired, Optional, Sequence, TypedDict
 
 
 class RetrievalCase(TypedDict):
@@ -361,6 +364,171 @@ def cases_by_variant() -> dict:
     for c in RETRIEVAL_CASES:
         out.setdefault(c["variant"], []).append(c)
     return out
+
+
+# ---------------------------------------------------------------------------
+# 评测 runner（原 evaluate/retrieval_harness.py 并入；用法：
+#   python -m core.modules.agent.evaluate.knowledge.retrieval [--rerank]
+# ）
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RetrievalMetrics:
+    total: int = 0
+    wiki_recall_at_k: Dict[int, int] = field(default_factory=dict)
+    wiki_relevant: int = 0
+    index_recall_at_k: Dict[int, int] = field(default_factory=dict)
+    index_relevant: int = 0
+    false_positive: int = 0
+    misses: List[Dict[str, str]] = field(default_factory=list)
+
+
+def run_wiki(query: str) -> List[Dict[str, Any]]:
+    from core.modules.agent.core.tools.general.knowledge_search_tool import (
+        search_knowledge,
+    )
+
+    out = search_knowledge({"query": query, "scope": "wiki"})
+    if not isinstance(out, dict) or not out.get("ok"):
+        return []
+    return list(out.get("hits") or [])
+
+
+def run_index(query: str, limit: int = 10) -> List[Dict[str, Any]]:
+    from core.modules.ntq_knowledge import NtqKnowledge
+
+    out = NtqKnowledge.lookup_index(query, limit=limit)
+    if not out.get("ok"):
+        return []
+    return list(out.get("hits") or [])
+
+
+def evaluate(
+    cases: Sequence[RetrievalCase],
+    *,
+    ks: Sequence[int] = (1, 3, 5),
+    rerank: bool = False,
+) -> Dict[str, RetrievalMetrics]:
+    buckets: Dict[str, RetrievalMetrics] = {"overall": RetrievalMetrics()}
+    for case in cases:
+        variant = str(case.get("variant") or "unknown")
+        m = buckets.setdefault(variant, RetrievalMetrics())
+        for target in (buckets["overall"], m):
+            target.total += 1
+
+        wiki_hits = run_wiki(case["query"])
+        if rerank:
+            wiki_hits = _rerank_wiki(case["query"], wiki_hits)
+        index_hits = run_index(case["query"])
+
+        exp_wiki = case.get("expected_wiki")
+        if exp_wiki:
+            for target in (buckets["overall"], m):
+                target.wiki_relevant += 1
+            paths = [str(h.get("path") or "") for h in wiki_hits if isinstance(h, dict)]
+            for k in ks:
+                if exp_wiki in paths[:k]:
+                    for target in (buckets["overall"], m):
+                        target.wiki_recall_at_k[k] = (
+                            target.wiki_recall_at_k.get(k, 0) + 1
+                        )
+                else:
+                    if k == max(ks):
+                        for target in (buckets["overall"], m):
+                            target.misses.append(
+                                {
+                                    "query": case["query"],
+                                    "variant": variant,
+                                    "type": "wiki",
+                                    "expected": exp_wiki,
+                                    "got": ",".join(paths[:5]) or "(空)",
+                                }
+                            )
+
+        exp_index = case.get("expected_index")
+        if exp_index:
+            for target in (buckets["overall"], m):
+                target.index_relevant += 1
+            titles = [
+                str(h.get("title") or "") for h in index_hits if isinstance(h, dict)
+            ]
+            for k in ks:
+                if exp_index in titles[:k]:
+                    for target in (buckets["overall"], m):
+                        target.index_recall_at_k[k] = (
+                            target.index_recall_at_k.get(k, 0) + 1
+                        )
+
+        if variant == "negative" and wiki_hits:
+            for target in (buckets["overall"], m):
+                target.false_positive += 1
+    return buckets
+
+
+def _rerank_wiki(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    from core.modules.agent.core.tools.general import rerank as _rerank
+
+    if not hasattr(_rerank, "rerank_wiki_hits"):
+        return hits
+    try:
+        return _rerank.rerank_wiki_hits(query, hits)
+    except Exception:
+        return hits
+
+
+def _fmt(name: str, m: RetrievalMetrics, ks: Sequence[int]) -> str:
+    def rate(hit: int, rel: int) -> str:
+        return f"{(hit / rel):.0%}" if rel else "—"
+
+    parts = [f"[{name}] n={m.total}"]
+    if m.wiki_relevant:
+        wr = " ".join(
+            f"R@{k}={rate(m.wiki_recall_at_k.get(k, 0), m.wiki_relevant)}" for k in ks
+        )
+        parts.append(f"wiki({m.wiki_relevant}): {wr}")
+    if m.index_relevant:
+        ir = " ".join(
+            f"R@{k}={rate(m.index_recall_at_k.get(k, 0), m.index_relevant)}" for k in ks
+        )
+        parts.append(f"index({m.index_relevant}): {ir}")
+    parts.append(f"neg_fp={m.false_positive}")
+    return " | ".join(parts)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m core.modules.agent.evaluate.knowledge.retrieval",
+        description="检索召回评测：wiki R@K + framework_index R@K + 负样本误报",
+    )
+    parser.add_argument("--rerank", action="store_true")
+    parser.add_argument("--variant", default="")
+    args = parser.parse_args(argv)
+
+    cases = list(RETRIEVAL_CASES)
+    if args.variant:
+        cases = [c for c in cases if c.get("variant") == args.variant]
+    ks = (1, 3, 5)
+    buckets = evaluate(cases, ks=ks, rerank=args.rerank)
+
+    print("== 检索召回评测 ==" + (" (rerank=on)" if args.rerank else " (baseline)"))
+    for name in ("overall", "exact", "paraphrase", "negative"):
+        if name in buckets:
+            print(_fmt(name, buckets[name], ks))
+
+    para = buckets.get("paraphrase")
+    if para and para.misses:
+        print("\n-- paraphrase 漏召 Top --")
+        for row in para.misses[:15]:
+            print(f"  {row['query']!r} 期望={row['expected']}  实际={row['got']}")
+    overall = buckets.get("overall")
+    if overall and overall.misses:
+        print(f"\n总漏召数: {len(overall.misses)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 
 
 __all__ = ["RETRIEVAL_CASES", "RetrievalCase", "cases_by_variant"]

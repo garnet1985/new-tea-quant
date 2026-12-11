@@ -95,7 +95,7 @@ def _normalize_items(raw: object) -> List[PlanItem]:
         text = str(item.get("text") or "").strip()
         if len(text) > PLAN_TEXT_MAX:
             text = text[:PLAN_TEXT_MAX]
-        action = coerce_plan_action(str(item.get("action") or "").strip(), text)
+        action = coerce_plan_action(str(item.get("action") or "").strip())
         if action not in PLAN_ACTIONS:
             action = "unknown"
         order = _item_index(item.get("i"), fallback=index + 1)

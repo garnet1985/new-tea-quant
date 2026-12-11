@@ -1,4 +1,16 @@
-"""Navigator traps：仅正则规则；固定回复在 ``intents/<intent>/prompts/replies.md``。"""
+"""Navigator traps：正则规则集。
+
+**角色边界（LLM 全权语义后）**：本模块的正则是「降级/评测语料」，不是语义引擎——
+- 主路径仅允许消费**非语义**入口：``is_resume_utterance``（封闭集 fullmatch）、
+  ``is_name_correction`` / ``is_bare_symbol_probe``（探针形状守卫）、
+  ``is_profit_guarantee``（红线安全网，只加不减）
+- 语义匹配（``FORCE_WORK_RE`` / ``ADVICE_TRAP_RE`` / 闲聊 / 报价 / 资讯…）
+  只在降级路径 ``regex_route``（mode=regex / 无 provider / LLM 失败）与评测基线里生效
+- **禁止**新增任何「用正则改写模型语义结果」的调用方
+- 正则按中文口语句式手写，英文/混合语料天然失配——这是降级基线的已知局限
+
+固定回复在 ``intents/<intent>/prompts/replies.md``。
+"""
 
 from __future__ import annotations
 

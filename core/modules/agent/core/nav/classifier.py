@@ -24,7 +24,7 @@ from core.modules.agent.core.nav.plan import TurnPlan, parse_turn_plan
 
 logger = logging.getLogger(__name__)
 
-# 终态路由种类（confirm 非 root，误标在 parse/coerce 改写）
+# 终态路由种类（confirm 非 root；误标在 coerce 改写为 unknown）
 ROUTE_KINDS = frozenset(
     {
         "identity",
@@ -36,7 +36,6 @@ ROUTE_KINDS = frozenset(
         "resume",
         "feedback",
         "chat",
-        "gap",
         "unknown",
     }
 )

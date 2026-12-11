@@ -5,7 +5,7 @@ from __future__ import annotations
 from core.modules.agent.core.nav.plan import parse_turn_plan
 from core.modules.agent.core.nav.router import regex_route, route, route_from_plan
 from core.modules.agent.evaluate.intent.level1 import GOLD_CASES
-from core.modules.agent.evaluate.harness import evaluate, format_report, work_recall
+from core.modules.agent.evaluate.intent.harness import evaluate, format_report, work_recall
 
 
 def test_regex_pipeline_explain_then_work_for_strategy_ideas():
@@ -68,20 +68,22 @@ def test_continue_is_not_bare_symbol():
     assert is_bare_symbol_probe("深科技")
 
 
-def test_overlay_keeps_continue_as_resume_even_if_model_says_work():
-    from core.modules.agent.core.nav.router import PlanItem, Route, _overlay_go_now
+def test_overlay_keeps_continue_as_resume_even_if_model_says_work(monkeypatch):
+    """纯「继续」契约短路在模型之前：即便模型会答 work 也不调用它。"""
+    from core.modules.agent.core.nav import router as router_mod
 
-    wrong = Route(
-        kind="work",
-        queue=("work",),
-        tone="neutral",
-        plan=(PlanItem(i=1, action="work", text="继续", continues=False),),
-        flags=("model",),
-    )
-    fixed = _overlay_go_now(wrong, "继续", session_id="sess-resume")
-    assert fixed.kind == "resume"
-    assert fixed.queue == ("resume",)
-    assert "resume_overlay" in fixed.flags
+    calls = {"n": 0}
+
+    def fake_classify(raw, *, provider_id="x", billing=None, memory_block=""):
+        calls["n"] += 1
+        raise AssertionError("纯续跑口令不应进模型")
+
+    monkeypatch.setattr(router_mod, "classify_route", fake_classify)
+    r = route("继续", provider_id="test-provider", session_id=None)
+    assert r.kind == "resume"
+    assert r.queue == ("resume",)
+    assert "resume_contract" in r.flags
+    assert calls["n"] == 0
 
 
 def test_regex_arch():
@@ -281,15 +283,14 @@ def test_model_plan_not_overridden_by_chat_regex():
 
 
 def test_confirm_action_coerced_at_parse():
-    """误标 confirm 在 parse 阶段改写为真实粗 action；不作 root。"""
+    """误标 confirm 不再用正则猜意图：一律落 unknown（待确认语义由状态契约前置接管）。"""
     plan = parse_turn_plan(
         '{"tone":"neutral","items":[{"i":1,"action":"confirm","text":"回测报告怎么看"}]}'
     )
     assert plan is not None
-    assert plan.items[0].action == "explain"
+    assert plan.items[0].action == "unknown"
     routed = route_from_plan(plan, plan.items[0].text)
-    assert routed.kind == "explain"
-    assert "confirm_remapped" not in (routed.flags or ())
+    assert routed.kind == "unknown"
 
 
 def test_regex_bare_execute_is_work_continues():
@@ -301,8 +302,8 @@ def test_regex_bare_execute_is_work_continues():
     assert "go_now_regex" in r.flags
 
 
-def test_model_unknown_execute_overlaid_to_work(monkeypatch):
-    """模型把「执行」标成 unknown 时硬补 work+continues。"""
+def test_model_unknown_not_overlaid(monkeypatch):
+    """LLM 全权语义后：模型把「执行」标 unknown 就诚实 unknown，正则不再硬补 work。"""
     from core.modules.agent.core.nav import classifier as clf
     from core.infra.ai.contracts import CompleteResult
 
@@ -315,9 +316,8 @@ def test_model_unknown_execute_overlaid_to_work(monkeypatch):
 
     monkeypatch.setattr(clf, "complete_result", fake_complete)
     r = route("执行", provider_id="ntq", mode="ask")
-    assert r.kind == "work"
-    assert r.plan and r.plan[0].continues is True
-    assert "go_now_overlay" in r.flags
+    assert r.kind == "unknown"
+    assert not any(f.startswith("go_now") for f in (r.flags or ()))
 
 
 def test_nav_memory_includes_task_projection(tmp_path, monkeypatch):

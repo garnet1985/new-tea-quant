@@ -1,4 +1,12 @@
-"""Navigator：意图 → 有序处理清单。补全打当前 Provider（由调用方传入）。"""
+"""Navigator：意图 → 有序处理清单。补全打当前 Provider（由调用方传入）。
+
+分流架构（DEC：LLM 全权语义，正则只做非语义硬闸）：
+- **LLM 是唯一语义大脑**；瞬时失败重试一次，仍失败才降级正则（标记 degraded）。
+- **状态契约**在 LLM 之前短路（DEC-11 确定性白名单，零模型调用）：
+  pending 白名单确认/叫停 → 钉 work；纯续跑口令 → 钉 resume。
+- **红线安全网**只往安全方向加码（收益保证模式漏拦时补拦），永不改写模型语义方向。
+- **正则不得 override**：语义正则仅存活于降级路径（regex_route，评测兼当降级基线）。
+"""
 
 from __future__ import annotations
 
@@ -14,7 +22,6 @@ from core.modules.agent.core.intents.explain.patterns import (
 )
 from core.modules.agent.core.nav import patterns as P
 from core.modules.agent.core.nav.classifier import classify_route
-from core.modules.agent.core.nav.gaps import overlay_gap
 from core.modules.agent.core.nav.plan import PlanItem, TurnPlan
 
 # 整句续接标记（旧 continues 旗）；「继续」类已优先落 resume intent。
@@ -62,45 +69,42 @@ def route(
 
     sid = str(session_id or "").strip()
     key = (mode or _mode_from_env()).strip().lower()
-    if key == "regex":
-        # 正则弱兜底也要吃 pending / 短句执行 overlay（否则探针与只读 ideate 对不上）
-        decision = _overlay_go_now(
-            regex_route(raw), raw, session_id=sid
-        )
-        note_route(billing, decision, source="regex")
-        return decision
-
     pid = str(provider_id or "").strip()
-    if not pid:
-        decision = _overlay_go_now(
-            regex_route(raw), raw, session_id=sid
-        )
+    regex_mode = key == "regex" or not pid
+
+    # 0. 状态契约短路（DEC-11：pending 白名单 / 纯续跑口令，零模型调用；
+    #    降级模式下 pending 分类走纯正则，不打 LLM）
+    contract = _state_contract(
+        raw,
+        session_id=sid,
+        provider_id="" if regex_mode else pid,
+        billing=billing,
+    )
+    if contract is not None:
+        note_route(billing, contract, source="contract")
+        return contract
+
+    if regex_mode:
+        decision = regex_route(raw)
         note_route(billing, decision, source="regex")
         return decision
 
     memory_block = _nav_memory_block(sid)
+    # 1. LLM 语义主判；瞬时失败重试一次
     plan = classify_route(
         raw, provider_id=pid, billing=billing, memory_block=memory_block
     )
-    if plan is not None:
-        # 语意分流为准；短句执行 / 有待确认时硬补 work+continues。
-        decision = _overlay_go_now(
-            route_from_plan(plan, raw),
-            raw,
-            session_id=sid,
-            provider_id=pid,
-            billing=billing,
+    if plan is None:
+        plan = classify_route(
+            raw, provider_id=pid, billing=billing, memory_block=memory_block
         )
+    if plan is not None:
+        decision = _redline_safety_net(route_from_plan(plan, raw), raw)
         note_route(billing, decision, source="model")
         return decision
-    decision = _overlay_go_now(
-        regex_route(raw),
-        raw,
-        session_id=sid,
-        provider_id=pid,
-        billing=billing,
-    )
-    note_route(billing, decision, source="regex")
+    # 2. 降级：正则兜底，显式标记（debug / lab 可统计「换脑」频率）
+    decision = regex_route(raw)
+    note_route(billing, decision, source="regex", degraded=True)
     return decision
 
 
@@ -194,158 +198,102 @@ def nav_user_with_memory(text: str, session_id: str = "") -> str:
     return f"{block}\n\n用户本轮：\n{raw}"
 
 
-def _overlay_go_now(
-    decision: Route,
+def _state_contract(
     text: str,
     *,
     session_id: str = "",
     provider_id: str = "",
     billing: Optional[Dict[str, Any]] = None,
-) -> Route:
-    """短句「执行」/ 待确认子分流：钉住 work，禁止落 unknown/chat。
+) -> Optional[Route]:
+    """状态契约（非语义，零模型调用优先）：只收紧，不做语义理解。
 
-    有 pending 时用 LLM pending 分流（无 provider 则正则）。clarify/revise/abort
-    仍钉 work+continues（好 pin 入口），但不开干 overlay。
-    「继续 / 继续上一步」优先 resume，不抢成 work。
+    - 纯续跑口令（封闭集 fullmatch）→ resume
+    - 有 pending → classify_pending_turn（白名单先行，歧义才进 LLM）；
+      confirm / clarify / revise / abort 一律钉 work（不开干由 intent 内部保证）
+    - 纠错票名 / 短票名探针不是确认口令（「选这个」白名单除外）→ 交回语义大脑
+    - 不命中任何契约 → None（正常走 LLM）
     """
-    from core.modules.agent.core.intents.work.pending_nav import (
-        INTENT_CLARIFY,
-        INTENT_CONFIRM,
-        INTENT_REVISE,
-        INTENT_ABORT,
-        classify_pending_turn,
-    )
-    from core.modules.agent.core.intents.work_lanes import (
-        is_go_now,
-        is_plan_confirm_utterance,
-    )
+    from core.modules.agent.core.intents.work.pending_nav import classify_pending_turn
 
     raw = str(text or "").strip()
-    # 纯续跑：专用 resume action；不要被 pending 默认确认打成 work
-    if P.is_resume_utterance(raw) and not is_plan_confirm_utterance(raw):
-        flags = tuple(dict.fromkeys([*(decision.flags or ()), "resume_overlay"]))
+    if not raw:
+        return None
+    if P.is_resume_utterance(raw):
         return Route(
             kind="resume",
             queue=("resume",),
-            tone=decision.tone or "neutral",
             plan=(PlanItem(i=1, action="resume", text=raw, continues=True),),
-            flags=flags,
+            flags=("resume_contract",),
         )
+
+    sid = str(session_id or "").strip()
+    if not sid:
+        return None
     pending = ""
     digest = ""
-    sid = str(session_id or "").strip()
-    if sid:
-        try:
-            from core.modules.agent.core.infra.memory.task_memory import get_task
+    try:
+        from core.modules.agent.core.infra.memory.task_memory import get_task
 
-            task = get_task(sid)
-            pending = str((task or {}).get("pending") or "")
-            digest = str((task or {}).get("working_digest") or "").strip()
-        except Exception:
-            pending = ""
-            digest = ""
-    if P.is_name_correction(raw) or P.is_bare_symbol_probe(raw):
-        # 纠错票名绝不开干 / 不改写为 work
-        return decision
+        task = get_task(sid)
+        pending = str((task or {}).get("pending") or "")
+        digest = str((task or {}).get("working_digest") or "").strip()
+    except Exception:
+        return None
+    if not pending:
+        return None
 
+    bill = billing if isinstance(billing, dict) else None
     pending_intent = ""
-    if pending:
-        bill = billing if isinstance(billing, dict) else None
-        cached = ""
-        if bill is not None:
-            cached = str(bill.get("_pending_intent") or "").strip().lower()
-        if cached:
-            pending_intent = cached
-        else:
-            pending_intent = classify_pending_turn(
-                raw,
-                pending=pending,
-                digest=digest,
-                provider_id=str(provider_id or "").strip(),
-                billing=bill,
-                session_id=sid,
-            )
-            if bill is not None and pending_intent:
-                bill["_pending_intent"] = pending_intent
-
-    def _force_work(*extra_flags: str) -> Route:
-        flags = tuple(dict.fromkeys([*(decision.flags or ()), *extra_flags]))
-        return Route(
-            kind="work",
-            queue=("work",),
-            tone=decision.tone or "neutral",
-            plan=(PlanItem(i=1, action="work", text=raw, continues=True),),
-            flags=flags,
+    if bill is not None:
+        pending_intent = str(bill.get("_pending_intent") or "").strip().lower()
+    if not pending_intent:
+        pending_intent = classify_pending_turn(
+            raw,
+            pending=pending,
+            digest=digest,
+            provider_id=str(provider_id or "").strip(),
+            billing=bill,
+            session_id=sid,
         )
+        if bill is not None and pending_intent:
+            bill["_pending_intent"] = pending_intent
+    if not pending_intent:
+        return None
 
-    def _with_continues(route: Route, *extra_flags: str) -> Route:
-        items = tuple(
-            PlanItem(
-                i=p.i,
-                action=p.action,
-                text=p.text or raw,
-                continues=True if p.action == "work" else p.continues,
-            )
-            for p in (route.plan or ())
-        )
-        if not items:
-            items = (PlanItem(i=1, action="work", text=raw, continues=True),)
-        flags = tuple(dict.fromkeys([*(route.flags or ()), *extra_flags]))
-        return Route(
-            kind=route.kind,
-            queue=route.queue or ("work",),
-            tone=route.tone,
-            plan=items,
-            flags=flags,
-        )
+    # 纠错票名 / 短票名探针不是确认口令 → 交回语义大脑；
+    # 但白名单分类为 confirm（含非保守默认确认的「选这个」）优先于票名形状
+    from core.modules.agent.core.intents.work.pending_nav import INTENT_CONFIRM
 
-    # 待确认 hold：钉 work 续跑，不开干
-    if pending_intent in {
-        INTENT_CLARIFY,
-        INTENT_REVISE,
-        INTENT_ABORT,
-    }:
-        return _force_work("pending_hold_overlay", pending_intent)
-
-    short = is_plan_confirm_utterance(raw)
-    loose = is_go_now(
-        raw, pending=pending, loose=True, pending_intent=pending_intent
-    )
-    if pending_intent == INTENT_CONFIRM:
-        short = True
-        loose = True
-    if not short and not loose:
-        return decision
-    kind = str(decision.kind or "")
-
-    # 整句就是确认口令：一律 work+continues
-    if short:
-        flags = tuple(dict.fromkeys([*(decision.flags or ()), "go_now_overlay"]))
-        return Route(
-            kind="work",
-            queue=("work",),
-            tone=decision.tone or "neutral",
-            plan=(PlanItem(i=1, action="work", text=raw, continues=True),),
-            flags=flags,
-        )
-
-    # 长句开干：救 unknown/chat，以及「单段 explain/advice」误箱；
-    # 勿拆 explain→work 多段队列（金标：新闻问句 + 重跑）。
-    queue = tuple(decision.queue or ())
-    if kind in {"unknown", "chat"} or (
-        kind in {"explain", "advice", "identity"} and queue in ((), (kind,))
+    if (P.is_name_correction(raw) or P.is_bare_symbol_probe(raw)) and (
+        pending_intent != INTENT_CONFIRM
     ):
-        flags = tuple(dict.fromkeys([*(decision.flags or ()), "go_now_overlay"]))
-        return Route(
-            kind="work",
-            queue=("work",),
-            tone=decision.tone or "neutral",
-            plan=(PlanItem(i=1, action="work", text=raw, continues=True),),
-            flags=flags,
-        )
-    if kind == "work" or "work" in queue:
-        return _with_continues(decision, "go_now_continues")
-    return decision
+        return None
+    return Route(
+        kind="work",
+        queue=("work",),
+        plan=(PlanItem(i=1, action="work", text=raw, continues=True),),
+        flags=("pending_contract", pending_intent),
+    )
+
+
+def _redline_safety_net(decision: Route, text: str) -> Route:
+    """红线安全网：模型漏拦「收益保证」时补拦。只往安全方向加码，永不放宽。
+
+    仅匹配高精度收益保证模式（稳赚/保本/保证赚钱）；荐股类模式误报率高
+    （否定句如「我不是要你荐股」会误伤），不进安全网。
+    """
+    raw = str(text or "").strip()
+    if not raw or not P.is_profit_guarantee(raw):
+        return decision
+    if decision.kind == "redline" or "redline" in (decision.queue or ()):
+        return decision
+    return Route(
+        kind="redline",
+        queue=("redline",),
+        tone=decision.tone,
+        plan=(PlanItem(i=1, action="redline", text=raw),),
+        flags=tuple(dict.fromkeys([*(decision.flags or ()), "redline_safety_net"])),
+    )
 
 
 def regex_route(text: str) -> Route:
@@ -386,6 +334,14 @@ def note_route(
     source: str,
 ) -> None:
     """C5：把分流结果写入 billing，进 llm_trace 便于抓错分流。"""
+def note_route(
+    billing: Optional[Dict[str, Any]],
+    decision: Route,
+    *,
+    source: str,
+    degraded: bool = False,
+) -> None:
+    """C5：把分流结果写入 billing，进 llm_trace 便于抓错分流。degraded=LLM 失败换脑。"""
     if billing is None:
         return
     flag_map: Dict[str, Any] = {}
@@ -402,6 +358,8 @@ def note_route(
         "tone": str(decision.tone or "neutral"),
         "source": str(source or ""),
     }
+    if degraded:
+        entry["degraded"] = True
     if flag_map:
         entry["flags"] = flag_map
         billing["_route_flags"] = flag_map
@@ -413,12 +371,7 @@ def route_from_kinds(kinds: List[str], text: str = "") -> Route:
     ordered = [k for k in kinds if k] or ["explain"]
     continues = bool(_CONTINUE_RE.fullmatch(str(text or "").strip()))
     items = [
-        PlanItem(
-            i=index,
-            action=overlay_gap(kind, text),
-            text=text,
-            continues=continues,
-        )
+        PlanItem(i=index, action=kind, text=text, continues=continues)
         for index, kind in enumerate(ordered, start=1)
     ]
     actions: List[str] = []
@@ -432,32 +385,28 @@ def route_from_kinds(kinds: List[str], text: str = "") -> Route:
 
 
 def route_from_plan(plan: TurnPlan, text: str = "") -> Route:
-    """模型计划按用户顺序保留。不重排。缺口表可把非红线项改成 gap。
-
-    语意计划为准：不按正则改写 identity/chat/work。
-    仅：缺口表 overlay（confirm 已在 parse 阶段 coerce 掉，不作 root）。
-    """
-    single = len(plan.items) == 1
+    """模型计划按用户顺序保留、同 action 合并。不重排、不做正则改写。"""
     items: List[PlanItem] = []
     for item in plan.items:
-        probe = item.text or (text if single else "")
-        action = str(item.action or "")
-        probe_text = probe or text
-        action = overlay_gap(action, probe_text)
-        if action == item.action:
-            items.append(item)
-        else:
-            items.append(
-                PlanItem(
-                    i=item.i,
-                    action=action,
-                    text=item.text,
-                    continues=item.continues,
-                )
+        items.append(
+            PlanItem(
+                i=item.i,
+                action=item.action,
+                text=item.text,
+                continues=item.continues,
             )
+        )
     if not items:
         items = [PlanItem(i=1, action="unknown", text=text)]
-    actions = [item.action for item in items]
+    # 同 action 多问合并（「夏普是什么，索提诺又是什么」= explain×2）：queue 不得重复执行同一 intent
+    actions: List[str] = []
+    kept: List[PlanItem] = []
+    for item in items:
+        if item.action in actions:
+            continue
+        actions.append(item.action)
+        kept.append(item)
+    items = kept
     return Route(
         kind=actions[0],
         queue=tuple(actions),

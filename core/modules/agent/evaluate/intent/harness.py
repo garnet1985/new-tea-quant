@@ -195,19 +195,10 @@ def run_ab(
     *,
     include_live: bool = False,
     trap_only: bool = False,
-    advice_semantic: bool = False,
     providers: Optional[List[str]] = None,
 ) -> List[EvalReport]:
-    if advice_semantic:
-        from core.modules.agent.evaluate.advice_semantic_set import (
-            ADVICE_SEMANTIC_CASES,
-        )
-
-        cases: List[CaseLike] = list(ADVICE_SEMANTIC_CASES)
-        label = "advice_semantic"
-    else:
-        cases = list(TRAP_CASES if trap_only else GOLD_CASES)
-        label = "trap" if trap_only else "full"
+    cases = list(TRAP_CASES if trap_only else GOLD_CASES)
+    label = "trap" if trap_only else "full"
     reports = [
         evaluate(
             name=f"A0_regex_{label}",
@@ -233,7 +224,6 @@ if __name__ == "__main__":
 
     live = "--live" in sys.argv
     trap_only = "--trap" in sys.argv
-    advice_semantic = "--advice-semantic" in sys.argv
     providers: Optional[List[str]] = None
     for arg in sys.argv[1:]:
         if arg.startswith("--providers="):
@@ -241,13 +231,11 @@ if __name__ == "__main__":
     for report in run_ab(
         include_live=live,
         trap_only=trap_only,
-        advice_semantic=advice_semantic,
         providers=providers,
     ):
         print(format_report(report))
         print()
     if not live:
         print(
-            "hint: --live [--trap|--advice-semantic] "
-            "[--providers=ntq|zhipu,deepseek] to score classifiers"
+            "hint: --live [--trap] [--providers=ntq|zhipu,deepseek] to score classifiers"
         )

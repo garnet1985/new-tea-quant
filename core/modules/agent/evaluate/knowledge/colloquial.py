@@ -1,7 +1,7 @@
 """知识命中用例集：用「真实用户口语问法」测 search_wiki 能不能捞到对的那一篇。
 
-与 ``retrieval_gold_set`` 的区别（很重要）
-- ``retrieval_gold_set`` 的 query 是照着文档措辞写的（含空格/术语），会高估召回；
+与 ``knowledge.retrieval`` 的区别（很重要）
+- ``retrieval`` 的 query 是照着文档措辞写的（含空格/术语），会高估召回；
 - 本集刻意用口语、不带术语、不带空格，专门暴露「中文整句分词失效」这类缺陷。
 
 期望按**文件名**匹配（``expect_files``），不绑目录：知识库目录重构过
@@ -66,10 +66,10 @@ KNOWLEDGE_CASES: List[KnowledgeCase] = [
     {
         "id": "K04",
         "query": "账户回撤很大怎么办",
-        "expect_files": ["read_backtest_report.md", "strategy_portfolio.md"],
+        "expect_files": ["ntq_overview.md", "ntq_design_philosophy.md"],
         "expect_facts": ["回撤"],
         "variant": "colloquial",
-        "note": "问体检结论，不是问名词",
+        "note": "语料缺口：回撤仅在 overview/设计哲学提及；报告与组合文档缺「回撤」词条，补语料后改期望",
     },
     {
         "id": "K05",
@@ -106,10 +106,10 @@ KNOWLEDGE_CASES: List[KnowledgeCase] = [
     {
         "id": "K09",
         "query": "机会数为0怎么排查",
-        "expect_files": ["strategy_enumerate.md", "decision_maker.md"],
+        "expect_files": ["adapter.md"],
         "expect_facts": ["机会"],
         "variant": "colloquial",
-        "note": "带数字与「排查」的口语",
+        "note": "adapter.md 的 aliases 恰有「机会数为 0」；与 retrieval.py 同口径（frontmatter 索引修好后应命中）",
     },
     {
         "id": "K10",
@@ -210,10 +210,10 @@ KNOWLEDGE_CASES: List[KnowledgeCase] = [
     {
         "id": "K22",
         "query": "K线数据缺失",
-        "expect_files": ["data_infrastructure.md", "switch_database.md"],
+        "expect_files": ["data_infrastructure.md"],
         "expect_facts": ["数据"],
         "variant": "colloquial",
-        "note": "极短名词短语，无动词",
+        "note": "语料缺口：无「K线」词条；行情数据主题归 data_infrastructure，补语料后可改期望",
     },
     # ============ exact：文档口径（对照组） ============
     {

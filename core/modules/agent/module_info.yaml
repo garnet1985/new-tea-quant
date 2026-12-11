@@ -34,3 +34,6 @@ changelog:
   - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
   - 已执行策略改条件走封闭链：程序预加载规则，一次决策只出 patch 或追问，然后 validate 并 start；不再把这轮丢进开放 worker 让模型 read_file。zero_opportunity 不再要求自己去读文件
   - 知识检索零命中显式化：gather 统一「有材料才算够」，miss 进链 trace；explain 收敛先透传 call search 答复、再落诚实 miss 文案，删除自信 stub（explain_stub）
+  - evaluate 金标整合：intent/（level1+harness+probe+二级）与 knowledge/（retrieval 并入 runner、colloquial）各就各位；修 4 个与产品口径冲突的金标（报价/大盘→search、待确认追问/叫停→work）；修「选这个」被票名探针抢走的 overlay 顺序 bug；新增金标自检测试（结构+语料对齐），删除死副本与悬空 advice_semantic 分支
+  - nav route_from_plan 队列去重：模型同 action 多问（explain×2）不再重复入队重复执行
+  - nav 重构为「LLM 全权语义 + 正则只做非语义硬闸」：删 go_now 长句 overlay 与 confirm 正则猜测（模型结果原样生效）、删缺口表死链（gaps.*）；状态契约（pending 白名单/纯续跑）前置短路零模型调用；红线安全网（收益保证）只加不减；LLM 失败重试一次、降级正则时 billing 记 degraded 可统计；classifier.md 补反过拒例。TRAP 卷 live 94.6%→100%，探针新增英文用例 I35/I36（多语言仅 LLM 可靠）

@@ -13,7 +13,7 @@ summary: 删除策略回测版本。
 
 ## 基本概念
 
-每次完整回测产生一个版本（version），版本绑定指纹用于缓存判断。概念说明见 [生效设置与指纹系统](../wiki/effective_settings_fingerprint.md)。
+每跑一次完整回测就产生一个版本（version）。框架给每次回测算一个「指纹」（配置快照）：**配置和代码都没变时，再跑就直接复用上次结果**；变了才开新版本重算。概念细节见 [生效设置与指纹系统](../wiki/effective_settings_fingerprint.md)。
 
 ## CLI 命令
 
@@ -54,18 +54,18 @@ python cli.py sdv --strategy my_strategy:v3     # 带 v 前缀
 
 - 开新号不会因为份数触顶而拒绝
 
-## 什么时候会换版本
+## 什么时候会换版本（开新版本重算）
 
 | 条件                    | 行为                |
 | --------------------- | ----------------- |
-| settings 白名单字段变了      | 新版本               |
+| 影响回测结果的 settings 字段变了 | 新版本（字段清单由框架维护，改了 meta 这类纯描述字段不算） |
 | 股票池变了                 | 新版本               |
-| NTQ 升级 / hooks 源码改了   | 旧版本变 env\_invalid |
-| 只改 meta / is\_enabled | 不换版本              |
+| NTQ 升级 / hooks 源码改了   | 旧版本标记为「环境过期」（env_invalid），不能续跑 |
+| 只改 meta / is_enabled  | 不换版本              |
 
-## env\_invalid 状态
+## env_invalid 状态（环境过期）
 
-环境变了（NTQ 升级、hooks 改了）后，旧版本进入 `env_invalid`：
+NTQ 升级或钩子代码改过之后，旧版本进入 `env_invalid`——意思是「这份结果是旧环境算的，和新环境不可比」：
 
 - 报告仍可打开、对比
 

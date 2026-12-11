@@ -1,22 +1,26 @@
 # 怎么读回测报告
 
-**对象：** 分层诊断「改钩子还是改资金」。Agent 用 `read_report`；数字只来自工具摘要。
+**对象：** 回测跑完后生成的执行报告。分三层看，每层回答一个不同的问题；数字一律来自 `read_report` 工具摘要，不要凭记忆报数。
 
-## 三层各问什么
+## 三层各看什么
 
-| 层 | 问题 | 差时先改 |
+一次回测从上到下过三关：先看「有没有信号」，再看「每笔交易赚不赚」，最后看「把钱分配进去整体赚不赚」。
+
+| 层 | 回答的问题 | 结果不好时先改什么 |
 | --- | --- | --- |
-| 机会盘点 `enum` | 有没有信号？太稀/太集中？ | `is_opportunity`、股票池、`min_required_records`、指标字段 |
-| 价格 `price` | 单笔（无资金上限）赚不赚？跳过多不多？ | `goal`、成交假设 |
-| 资金 `portfolio` | 有限资金下账户与回撤 | `portfolio.allocation`、本金；信号层先别动 |
+| 机会盘点 `enum` | 策略到底找没找到买入机会？机会是太少还是扎堆？ | 判定机会的钩子 `is_opportunity`、股票池范围、`min_required_records`（最少历史数据条数）、指标字段名 |
+| 价格 `price` | 假设每笔交易不设资金上限，单笔买入卖出到底赚不赚钱？有多少次信号出现后因为涨停/跌停/数据不足而没能按计划买卖（跳过）？ | 止盈止损配置 `goal`、成交价假设 |
+| 资金 `portfolio` | 把真实资金按规则分配到多笔机会上，账户整体表现如何？回撤有多大？ | 资金分配 `portfolio.allocation`、本金大小；**信号层的问题不要在这一层修** |
 
-## Agent 读法
+「跳过」= 信号出现了但当天没法成交（比如涨停买不进、跌停卖不出、数据缺失）。跳过多说明成交假设和实际行情脱节，先看成交假设。
 
-- 默认一次：`read_report(kind=execution, layers=["enum","price"])`
-- 资金另读：`layer=portfolio`（或 layers 含 portfolio）
-- 机会为 0：先核 hooks/indicators 字段名（禁止臆造 `ma_ma20`），见 [use_strategy_hooks.md](./use_strategy_hooks.md) / [use_indicators.md](./use_indicators.md)
-- 明细榜/单股曲线：仅用户点名时再读 entity / sim_series
+## Agent 读法（操作契约）
+
+- 默认一次读两层：`read_report(kind=execution, layers=["enum","price"])`
+- 要看资金层再单独读：`layer=portfolio`（或 layers 里加 portfolio）
+- 机会数为 0：先核对钩子和指标的字段名拼写（字段名必须以声明为准，禁止凭空编造如 `ma_ma20`），见 [use_strategy_hooks.md](./use_strategy_hooks.md) / [use_indicators.md](./use_indicators.md)
+- 单股明细榜、单股资金曲线（`entity` / `sim_series` 两层）：用户点名要看时才读，默认不读
 
 ## 夏普
 
-资金层账户夏普口径见 [how_sharpe_is_calculated.md](./how_sharpe_is_calculated.md)；不要用价格层 ROI「拼」夏普。
+资金层账户的夏普比率怎么算、口径是什么，见 [how_sharpe_is_calculated.md](./how_sharpe_is_calculated.md)。注意：不要拿价格层的单笔收益率去凑账户夏普——两者口径不同，混着算是错的。

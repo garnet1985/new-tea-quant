@@ -1,23 +1,23 @@
 # 如何跑回测
 
-**对象：** 开跑 / 重跑 / 缓存。Agent 用 `start_strategy_job`；CLI 等价见下。
+**对象：** 开跑 / 重跑 / 缓存的规则。Agent 用 `start_strategy_job` 工具；CLI 等价命令见下。
 
-## Agent
+## Agent 操作步骤
 
-1. `strategy_ops`（`action=validate`）通过后立刻 `start_strategy_job`
-2. 常用 `job`：`enumerate`（机会）→ `price_factor`（价格）→ `portfolio`（资金）；一次三层也可用产品约定的组合 job
-3. **改代码/settings/修错后必须** `ignore_cache: true`
-4. 跑完 `read_report`（`kind=execution`，需要的 `layers`）
+1. 先 `strategy_ops`（`action=validate`）校验通过，然后立刻 `start_strategy_job`
+2. 回测分三层，按需选 `job`：`enumerate`（机会盘点：有没有信号）→ `price_factor`（单笔价格：每笔赚不赚）→ `portfolio`（资金模拟：账户整体表现）；首次验证先跑前两层
+3. **改过代码或 settings、修过错之后重跑，必须加 `ignore_cache: true`**——否则框架直接给你上次的缓存结果，你以为跑了新的，其实没有
+4. 跑完必须 `read_report`（`kind=execution`，按需带 `layers`），禁止跑完不看报告
 
-硬门槛未过（`is_enabled` / `meta.key` / `data.base.data_key` / `simulation.execution.mode`）→ 先见 [config_strategy_settings.md](./config_strategy_settings.md)，不要空转 start。
+硬门槛没过（`is_enabled` / `meta.key` / `data.base.data_key` / `simulation.execution.mode`）时不要反复尝试 start——先去修 settings，见 [config_strategy_settings.md](./config_strategy_settings.md)。
 
-## CLI（对照）
+## CLI（人工对照用）
 
 | 命令 | 说明 |
 | --- | --- |
-| `python cli.py sim --strategy KEY` | 机会 → 价格 → 资金 |
-| `python cli.py se / sp / so --strategy KEY` | 分步 |
-| `-f` | 忽略缓存，同 version 重写 |
+| `python cli.py sim --strategy KEY` | 机会 → 价格 → 资金，一次跑完 |
+| `python cli.py se / sp / so --strategy KEY` | 分步跑（枚举 / 价格 / 资金） |
+| `-f` | 忽略缓存强制重跑（同版本号下重写结果） |
 
-产物：`userspace/strategies/<策略>/results/simulations/<version>/{enum,price,portfolio}/`  
-读数见 [read_backtest_report.md](./read_backtest_report.md)。
+产物位置：`userspace/strategies/<策略>/results/simulations/<version>/{enum,price,portfolio}/`
+怎么读数见 [read_backtest_report.md](./read_backtest_report.md)。

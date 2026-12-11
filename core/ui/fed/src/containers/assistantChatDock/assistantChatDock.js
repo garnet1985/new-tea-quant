@@ -540,11 +540,25 @@ function AssistantChatDock() {
       },
     ]);
     try {
+      const startedAt = Date.now();
       const result = await runAgent({
         content,
         providerId: selectedId === 'ntq' ? 'ntq' : selectedId,
+      }, {
+        onProgress: (progress) => {
+          setMessages((prev) => prev.map((item) => (
+            item.id === pendingId && item.pending
+              ? {
+                ...item,
+                liveStep: progress.step || item.liveStep || '',
+                toolCount: progress.toolCount,
+              }
+              : item
+          )));
+        },
       });
       const spent = selectedId === 'ntq' ? result.catfoodSpent : null;
+      const durationMs = Date.now() - startedAt;
       const rawReply = result.reply || t('ui.assistant.empty_reply', '（空回复）');
       const { body, suggestions, showDisclaimer } = splitAssistantReply(rawReply);
       // 气泡黄条：仅后端在回测/扫描结果写入硬免责时为 true（页脚另有总免责）
@@ -559,6 +573,7 @@ function AssistantChatDock() {
             showDisclaimer: Boolean(showDisclaimer),
             mode,
             catfoodSpent: spent,
+            durationMs,
             billingReady: false,
           }
           : item
@@ -793,14 +808,14 @@ function AssistantChatDock() {
               >
                 {item.pending ? (
                   <PendingStream
-                    kind={item.pendingKind === 'ask' ? 'ask' : 'work'}
-                    userText={item.pendingUserText || ''}
+                    step={item.liveStep || ''}
                     onTick={scrollToBottom}
                   />
                 ) : item.role === 'assistant' && !item.error ? (
                   <AssistantReplyStream
                     body={item.content}
                     spent={item.catfoodSpent}
+                    durationMs={item.durationMs}
                     suggestions={item.suggestions}
                     showDisclaimer={Boolean(item.showDisclaimer)}
                     animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
@@ -840,6 +855,21 @@ function AssistantChatDock() {
             <span className="ntq-assistant-dock__ai-rule-line" aria-hidden="true" />
           </div>
 
+          {sending ? (
+            <p className="ntq-assistant-dock__tool-count" role="status">
+              {t(
+                'ui.assistant.tool_count',
+                '已调用工具 {n} 次',
+                {
+                  n: messages.reduce(
+                    (max, item) => (item.pending ? Math.max(max, Number(item.toolCount) || 0) : max),
+                    0,
+                  ),
+                },
+              )}
+            </p>
+          ) : null}
+
           <form
             className="ntq-assistant-dock__composer"
             onSubmit={(event) => {
@@ -871,11 +901,11 @@ function AssistantChatDock() {
             />
             <div className="ntq-assistant-dock__actions">
               <span className="ntq-assistant-dock__quota" aria-live="polite">
-                {selectedId === 'ntq' && (
-                  sending
-                  || messages.some((m) => m.role === 'assistant' && m.billingReady === false)
-                )
-                  ? t('ui.assistant.in_progress', '进行中…')
+                {selectedId === 'ntq' && sending
+                  ? (
+                    messages.find((m) => m.pending)?.liveStep
+                    || t('ui.assistant.pending.starting', '正在开始')
+                  )
                   : selectedId === 'ntq' && ntqQuota
                     ? `${Number(ntqQuota.balance).toFixed(2)} ${
                       !ntqQuota.currency

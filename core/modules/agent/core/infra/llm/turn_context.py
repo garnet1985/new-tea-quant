@@ -13,6 +13,8 @@ _billing: ContextVar[Optional[Dict[str, Any]]] = ContextVar(
     "ntq_agent_billing", default=None
 )
 _provider_id: ContextVar[str] = ContextVar("ntq_agent_provider_id", default="")
+# UI 轮询用的进度回合。和官网结算 turn_id 不是同一个。
+_progress_turn_id: ContextVar[str] = ContextVar("ntq_agent_progress_turn_id", default="")
 
 
 def get_turn_id() -> str:
@@ -75,3 +77,18 @@ def reset_provider_id(token: Optional[Token] = None) -> None:
         _provider_id.reset(token)
     else:
         _provider_id.set("")
+
+
+def get_progress_turn_id() -> str:
+    return str(_progress_turn_id.get() or "").strip()
+
+
+def set_progress_turn_id(turn_id: str) -> Token:
+    return _progress_turn_id.set(str(turn_id or "").strip())
+
+
+def reset_progress_turn_id(token: Optional[Token] = None) -> None:
+    if token is not None:
+        _progress_turn_id.reset(token)
+    else:
+        _progress_turn_id.set("")

@@ -11,6 +11,11 @@ import time
 import uuid
 from typing import Any, Callable, Dict, Optional
 
+from core.modules.agent.core.infra.llm.turn_context import (
+    reset_progress_turn_id,
+    set_progress_turn_id,
+)
+
 from core.modules.agent.core.policy.conf import (
     TURN_HEARTBEAT_SEC,
     TURN_JOB_TTL_SEC,
@@ -52,6 +57,8 @@ def start_turn(
             "session_id": sid,
             "status": "running",
             "phase": "accepted",
+            "step": "正在开始",
+            "tool_count": 0,
             "updated_at": now,
             "started_at": now,
             "error": "",
@@ -64,13 +71,13 @@ def start_turn(
 
         def _beat() -> None:
             while not stop.wait(float(TURN_HEARTBEAT_SEC)):
-                touch_turn(turn_id, phase="working")
+                touch_turn(turn_id)
 
         beater = threading.Thread(
             target=_beat, name=f"agent-turn-beat-{turn_id[:8]}", daemon=True
         )
         beater.start()
-        touch_turn(turn_id, phase="running")
+        progress_token = set_progress_turn_id(turn_id)
         try:
             outcome = run_fn(
                 text, session_id=sid, provider_id=provider_id
@@ -79,6 +86,7 @@ def start_turn(
         except Exception as exc:  # noqa: BLE001 — 收口到 progress
             fail_turn(turn_id, error=str(exc) or "Agent 执行失败")
         finally:
+            reset_progress_turn_id(progress_token)
             stop.set()
 
     threading.Thread(
@@ -90,6 +98,79 @@ def start_turn(
         "status": "running",
         "phase": "accepted",
     }
+
+
+def note_step(label: str) -> None:
+    """记下当前正在做的事。没有进度回合时什么都不做。"""
+    from core.modules.agent.core.infra.llm.turn_context import get_progress_turn_id
+
+    text = str(label or "").strip()
+    if not text:
+        return
+    _set_activity(get_progress_turn_id(), step=text, count_tool=False)
+
+
+def note_tool(name: str, arguments: Optional[Dict[str, Any]] = None) -> None:
+    """记一次真实工具调用，并换成这一步的说明。"""
+    from core.modules.agent.core.infra.llm.turn_context import get_progress_turn_id
+
+    _set_activity(
+        get_progress_turn_id(),
+        step=_tool_step_label(name, arguments),
+        count_tool=True,
+    )
+
+
+def _set_activity(turn_id: str, *, step: str, count_tool: bool) -> None:
+    tid = str(turn_id or "").strip()
+    if not tid:
+        return
+    with _LOCK:
+        row = _TURNS.get(tid)
+        if not row or row.get("status") != "running":
+            return
+        row["step"] = str(step or "").strip() or str(row.get("step") or "")
+        if count_tool:
+            row["tool_count"] = int(row.get("tool_count") or 0) + 1
+        row["phase"] = "running"
+        row["updated_at"] = time.time()
+
+
+def _tool_step_label(name: str, arguments: Optional[Dict[str, Any]]) -> str:
+    tool = str(name or "").strip()
+    args = arguments if isinstance(arguments, dict) else {}
+    action = str(args.get("action") or args.get("job") or "").strip().lower()
+    specific = {
+        ("strategy_ops", "create"): "正在创建策略目录",
+        ("strategy_ops", "write"): "正在写策略文件",
+        ("strategy_ops", "patch"): "正在修改策略条件",
+        ("strategy_ops", "validate"): "正在校验策略",
+        ("strategy_ops", "enable"): "正在启用策略",
+        ("start_strategy_job", "enumerate"): "正在跑机会盘点",
+        ("start_strategy_job", "price_factor"): "正在跑价格回测",
+        ("start_strategy_job", "portfolio"): "正在跑资金模拟",
+        ("start_strategy_job", "scan"): "正在扫描机会",
+        ("tag_ops", "create"): "正在创建标签",
+        ("tag_ops", "write"): "正在写标签",
+        ("tag_ops", "validate"): "正在校验标签",
+        ("tag_ops", "start"): "正在计算标签",
+    }
+    hit = specific.get((tool, action))
+    if hit:
+        return hit
+    generic = {
+        "strategy_ops": "正在处理策略文件",
+        "start_strategy_job": "正在启动回测",
+        "read_report": "正在读取报告",
+        "read_file": "正在读文件",
+        "list_dir": "正在查看目录",
+        "search_files": "正在搜索文件",
+        "search_knowledge": "正在查产品说明",
+        "web_search": "正在搜索",
+        "read_url": "正在打开网页",
+        "get_spot_quote": "正在查报价",
+    }
+    return generic.get(tool) or (f"正在调用{tool}" if tool else "正在执行")
 
 
 def touch_turn(turn_id: str, *, phase: Optional[str] = None) -> None:
@@ -146,13 +227,17 @@ def progress_payload(turn_id: str) -> Optional[Dict[str, Any]]:
         if not row:
             return None
         status = str(row.get("status") or "")
+        started = float(row.get("started_at") or 0)
         out: Dict[str, Any] = {
             "turnId": tid,
             "sessionId": str(row.get("session_id") or "default"),
             "status": status,
             "phase": str(row.get("phase") or ""),
+            "step": str(row.get("step") or ""),
+            "toolCount": int(row.get("tool_count") or 0),
+            "elapsedMs": int(max(0.0, time.time() - started) * 1000) if started else 0,
             "updatedAt": float(row.get("updated_at") or 0),
-            "startedAt": float(row.get("started_at") or 0),
+            "startedAt": started,
             "alive": status == "running",
         }
         if status == "completed":
@@ -201,6 +286,8 @@ __all__ = [
     "finish_turn",
     "get_turn_progress",
     "progress_payload",
+    "note_step",
+    "note_tool",
     "start_turn",
     "touch_turn",
 ]

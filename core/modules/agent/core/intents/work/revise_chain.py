@@ -221,7 +221,10 @@ def _apply(session_id: str, key: str, decision: Dict[str, Any]) -> Dict[str, Any
     from core.modules.agent.core.tools.strategy.ops import strategy_ops
 
     seen: List[Dict[str, Any]] = []
+    from core.modules.agent.core.turn_jobs import note_tool
+
     if decision.get("strategy_py"):
+        note_tool("strategy_ops", {"action": "write", "key": key})
         result = strategy_ops(
             {
                 "action": "write",
@@ -234,6 +237,7 @@ def _apply(session_id: str, key: str, decision: Dict[str, Any]) -> Dict[str, Any
         if not result.get("ok"):
             return {"ok": False, "error": _error_text(result), "tools_seen": seen}
     if decision.get("patch"):
+        note_tool("strategy_ops", {"action": "patch", "key": key})
         result = strategy_ops({"action": "patch", "key": key, "patch": decision["patch"]})
         seen.append(_seen("strategy_ops", result, action="patch"))
         _remember(session_id, "strategy_ops", result)
@@ -245,6 +249,9 @@ def _apply(session_id: str, key: str, decision: Dict[str, Any]) -> Dict[str, Any
 def _validate(session_id: str, key: str) -> Dict[str, Any]:
     from core.modules.agent.core.tools.strategy.ops import strategy_ops
 
+    from core.modules.agent.core.turn_jobs import note_tool
+
+    note_tool("strategy_ops", {"action": "validate", "key": key})
     result = strategy_ops({"action": "validate", "key": key})
     _remember(session_id, "strategy_ops", result)
     return {
@@ -257,9 +264,11 @@ def _validate(session_id: str, key: str) -> Dict[str, Any]:
 def _start(session_id: str, key: str, job: str) -> Dict[str, Any]:
     from core.modules.agent.core.tools.strategy.jobs import start_strategy_job
 
-    result = start_strategy_job(
-        {"key": key, "job": job or "price_factor", "ignore_cache": True}
-    )
+    from core.modules.agent.core.turn_jobs import note_tool
+
+    payload = {"key": key, "job": job or "price_factor", "ignore_cache": True}
+    note_tool("start_strategy_job", payload)
+    result = start_strategy_job(payload)
     _remember(session_id, "start_strategy_job", result)
     status = str(result.get("status") or "").strip().lower()
     return {

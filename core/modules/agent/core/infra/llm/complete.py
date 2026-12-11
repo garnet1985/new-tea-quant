@@ -75,6 +75,13 @@ def ask(
     billing: Optional[Dict[str, Any]] = None,
 ) -> str:
     """``trace_intent``：仅写入本地 llm_trace（如 compact 走 navigate 协议但仍要标名）。"""
+    from core.modules.agent.core.turn_jobs import note_step
+
+    phase_hint = str(ntq_phase or "").strip().lower()
+    if phase_hint == "navigate":
+        note_step("正在判断要做哪一类事")
+    elif phase_hint == "act" or trace_intent:
+        note_step("正在思考下一步")
     body = dict(extra_body or {})
     if provider_id == PRODUCT_PROVIDER_ID:
         phase = str(ntq_phase or "").strip().lower()

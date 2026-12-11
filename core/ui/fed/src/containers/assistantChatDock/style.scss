@@ -401,6 +401,13 @@ body.ntq-assistant-dock--gesturing {
     border-color: var(--ntq-white-12);
   }
 
+  // 回复卡片和下一步选项拆开：气泡只包正文
+  &.is-assistant:not(.is-pending):not(.is-error) {
+    background: transparent;
+    border-color: transparent;
+    padding: 0;
+  }
+
   &.is-error {
     border-color: rgba(239, 68, 68, 0.45);
     background: rgba(239, 68, 68, 0.12);
@@ -484,6 +491,13 @@ body.ntq-assistant-dock--gesturing {
   min-width: 0;
 }
 
+.ntq-assistant-dock__bubble.is-assistant:not(.is-pending):not(.is-error) .ntq-assistant-dock__reply-stream {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ntq-white-12);
+  background: rgba(255, 255, 255, 0.05);
+}
+
 .ntq-assistant-dock__reply-disclaimer {
   margin: 0;
   padding: 8px 10px;
@@ -531,8 +545,8 @@ body.ntq-assistant-dock--gesturing {
 .ntq-assistant-dock__next-steps {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 2px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .ntq-assistant-dock__next-step {
@@ -992,6 +1006,19 @@ body.ntq-assistant-dock--gesturing {
   text-overflow: ellipsis;
 }
 
+.ntq-assistant-dock__tool-count {
+  align-self: flex-start;
+  margin: 0 16px 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ntq-white-12, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ntq-text-muted, rgba(255, 255, 255, 0.62));
+  font-size: 0.72rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
 .ntq-assistant-dock__composer {
   display: flex;
   flex-direction: column;
@@ -1069,7 +1096,11 @@ body.ntq-assistant-dock--gesturing {
 }
 
 .ntq-assistant-dock__quota {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ntq-text-muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;

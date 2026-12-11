@@ -99,32 +99,53 @@ export async function fetchAgentRunProgress(turnId) {
   return json?.message || null;
 }
 
+function mapProgress(progress) {
+  const toolCount = Number(progress?.toolCount);
+  const elapsedMs = Number(progress?.elapsedMs);
+  return {
+    status: String(progress?.status || '').toLowerCase(),
+    step: String(progress?.step || '').trim(),
+    toolCount: Number.isFinite(toolCount) ? toolCount : 0,
+    elapsedMs: Number.isFinite(elapsedMs) ? elapsedMs : 0,
+    error: String(progress?.error || ''),
+  };
+}
+
 /**
  * UI 主路径：start + 短轮询 progress（靠服务端心跳刷新 updatedAt）。
  * @param {{ content: string, sessionId?: string, providerId?: string }} body
+ * @param {{ onProgress?: (progress: { status: string, step: string, toolCount: number, elapsedMs: number }) => void }} [opts]
  * @returns {Promise<{
  *   reply: string,
  *   sessionId: string,
  *   mode: 'ask'|'work'|string,
  *   catfoodSpent: number|null,
  *   balance: number|null,
+ *   toolCount: number,
+ *   elapsedMs: number,
  * }>}
  */
-export async function runAgent(body) {
+export async function runAgent(body, opts = {}) {
   const started = await startAgentRun(body);
   const turnId = String(started.turnId || '').trim();
   if (!turnId) {
     throw new Error('助理未返回 turnId');
   }
+  const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
   const deadline = Date.now() + AGENT_PROGRESS_MAX_WAIT_MS;
   while (Date.now() < deadline) {
-    const progress = await fetchAgentRunProgress(turnId);
-    const status = String(progress?.status || '').toLowerCase();
-    if (status === 'completed') {
-      return mapAgentResult(progress);
+    const raw = await fetchAgentRunProgress(turnId);
+    const progress = mapProgress(raw);
+    onProgress?.(progress);
+    if (progress.status === 'completed') {
+      return {
+        ...mapAgentResult(raw),
+        toolCount: progress.toolCount,
+        elapsedMs: progress.elapsedMs,
+      };
     }
-    if (status === 'failed') {
-      throw new Error(String(progress?.error || '助理执行失败'));
+    if (progress.status === 'failed') {
+      throw new Error(progress.error || '助理执行失败');
     }
     await sleep(AGENT_PROGRESS_POLL_MS);
   }

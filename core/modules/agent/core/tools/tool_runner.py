@@ -190,4 +190,7 @@ def run_tool(
         arguments = {}
     if not isinstance(arguments, dict):
         raise AgentError("工具参数必须是对象")
+    from core.modules.agent.core.turn_jobs import note_tool
+
+    note_tool(spec.name, arguments)
     return handler(arguments)

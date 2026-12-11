@@ -67,6 +67,7 @@ export function persistDockChat(providerId, messages) {
       error: Boolean(item.error),
       mode: item.mode || undefined,
       catfoodSpent: item.catfoodSpent == null ? undefined : item.catfoodSpent,
+      durationMs: item.durationMs == null ? undefined : Number(item.durationMs),
       showDisclaimer: item.showDisclaimer ? true : false,
       suggestions: Array.isArray(item.suggestions) && item.suggestions.length
         ? item.suggestions.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 2)
@@ -128,6 +129,7 @@ export function hydrateMessages(rows, { idRef }) {
       error: Boolean(row.error),
       mode: row.mode,
       catfoodSpent: row.catfoodSpent,
+      durationMs: row.durationMs == null ? undefined : Number(row.durationMs),
       billingReady: true,
       showDisclaimer: role === 'assistant' ? showDisclaimer : undefined,
       suggestions: role === 'assistant' && suggestions.length ? suggestions : undefined,

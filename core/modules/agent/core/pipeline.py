@@ -147,6 +147,9 @@ class RunLoop:
         pid: str,
         billing: Dict[str, Any],
     ) -> Dict[str, Any]:
+        from core.modules.agent.core.turn_jobs import note_step
+
+        note_step("正在理解这句")
         gate_info = prepare_turn_memory(sid, provider_id=pid, billing=billing)
         billing["_memory"] = gate_info if isinstance(gate_info, dict) else {}
 
@@ -160,6 +163,7 @@ class RunLoop:
         short = dict(step.short_patch or {})
         tools_seen = _tools_seen(step, short)
         raw = str(step.output or "").strip()
+        note_step("正在整理回复")
         reply = present_outcome(
             text,
             {"reply": raw, "tools_seen": tools_seen},

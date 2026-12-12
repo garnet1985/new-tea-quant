@@ -1,8 +1,9 @@
-"""本地步骤：策略目录是否已存在、是否已有回测结果（不调 LLM）。"""
+"""策略目录是否存在，以及扫描该用哪一条。选种类交给模型。"""
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Mapping, Optional, Tuple
 
 from core.modules.agent.core.tools.strategy._strategy_key import (
@@ -81,6 +82,132 @@ def resolve_strategy_presence(
     if not raw:
         return "", False
     return raw, strategy_dir_exists(raw)
+
+
+def resolve_scan_strategy_keys(
+    *,
+    explicit: str = "",
+    session_id: str = "",
+    user_text: str = "",
+) -> list[str]:
+    """这次要扫的策略。只认上下文、记忆，或用户点名的已有 key。不知道就返回空，交给用户从全表里选。"""
+    named = named_strategy_keys(user_text)
+    if named:
+        return named
+    raw = str(explicit or "").strip().strip("/")
+    if raw:
+        parts = [part.strip().strip("/") for part in re.split(r"[,，、\s]+", raw) if part.strip()]
+        return parts or [raw]
+    bound = bound_strategy_key(session_id) if str(session_id or "").strip() else ""
+    parts = [part.strip().strip("/") for part in re.split(r"[,，、\s]+", bound) if part.strip()]
+    existing = [part for part in parts if strategy_dir_exists(part)]
+    return existing
+
+
+def named_strategy_keys(text: str) -> list[str]:
+    """这句话里出现的已有策略 key（可多个）。只认标识，不解释想扫哪一类。"""
+    raw = str(text or "").strip().strip("`").strip()
+    catalog = _strategy_catalog()
+    keys = [key for key, _name in catalog]
+    if not raw or not keys:
+        return []
+    lowered = raw.lower()
+    for key in keys:
+        if lowered == key.lower():
+            return [key]
+    found: list[str] = []
+    remaining = raw
+    for key in sorted(keys, key=len, reverse=True):
+        pattern = re.compile(rf"(?<![\w/]){re.escape(key)}(?![\w/])", re.I)
+        if pattern.search(remaining):
+            found.append(key)
+            remaining = pattern.sub(" ", remaining)
+    return found
+
+
+def scan_is_demo() -> bool:
+    """会员演示档走扫描演示；其余走严格模式。拿不到档位时按严格。"""
+    try:
+        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from userspace.modules.ntq_external.member_profile import member_profile
+
+        if not ntq_enabled():
+            return False
+        profile = member_profile() or {}
+    except Exception:
+        return False
+    return str(profile.get("sync_access") or "").strip() == "demo"
+
+
+def strict_scan_block() -> str:
+    """严格模式数据未就绪时的原因；已就绪或查不到则空串。"""
+    try:
+        from core.modules.strategy import Strategy
+
+        return str(Strategy.scan_block_reason(demo=False) or "").strip()
+    except Exception:
+        return ""
+
+
+def scan_anchor_date(*, demo: bool) -> str:
+    """演示模式用非严格锚点日；严格模式用数据截止日。失败则空串。"""
+    try:
+        from core.modules.strategy import Strategy
+
+        ctx = Strategy.scan_page_context()
+    except Exception:
+        return ""
+    if not isinstance(ctx, dict):
+        return ""
+    if demo:
+        return str(ctx.get("demo_scan_cutoff_date") or "").strip()
+    data_end = ctx.get("data_end") if isinstance(ctx.get("data_end"), dict) else {}
+    return str(
+        data_end.get("effective_end_date")
+        or data_end.get("assumed_latest_completed_trading_date")
+        or ""
+    ).strip()
+
+
+def all_strategy_choice_labels() -> list[str]:
+    """本机全部策略，供用户选择。"""
+    return strategy_choice_labels([key for key, _name in _strategy_catalog()])
+
+
+def strategy_choice_labels(keys: list[str]) -> list[str]:
+    """``key（显示名）``。"""
+    labels = {key.lower(): name for key, name in _strategy_catalog()}
+    out: list[str] = []
+    for key in keys:
+        raw = str(key or "").strip().strip("/")
+        if not raw:
+            continue
+        name = labels.get(raw.lower(), "")
+        out.append(f"{raw}（{name}）" if name and name != raw else raw)
+    return out
+
+
+def _strategy_catalog() -> list[tuple[str, str]]:
+    rows: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for info in _strategy_infos():
+        key = str(info.get("key") or info.get("unique_relative_path") or "").strip().strip("/")
+        if not key or key.lower() in seen:
+            continue
+        seen.add(key.lower())
+        name = str(info.get("display_name") or "").strip()
+        rows.append((key, name))
+    return rows
+
+
+def _strategy_infos() -> list[dict]:
+    try:
+        from core.modules.strategy import Strategy
+
+        rows = Strategy.list_strategy_infos()
+    except Exception:
+        return []
+    return [row for row in rows if isinstance(row, dict)]
 
 
 def latest_simulation_version(key: str) -> str:

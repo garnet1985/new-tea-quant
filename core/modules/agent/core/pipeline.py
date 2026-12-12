@@ -171,6 +171,9 @@ class RunLoop:
             billing=billing,
         )
         used_work = _used_work(short, step)
+        billing["route_intent"] = str(
+            short.get("root_kind") or short.get("intent") or ""
+        ).strip().lower()
         append_turn(
             user=text,
             reply=reply,
@@ -231,13 +234,16 @@ def _close_turn(
             if abort:
                 billing["catfood_spent"] = 0.0
             return
+        intent = str(billing.get("route_intent") or "").strip().lower()
         if abort:
             snap = member_channel.abort_turn(
-                turn_id, question=question, outcome="error"
+                turn_id, question=question, outcome="error", intent=intent
             )
             apply_turn_settlement(billing, snap, aborted=True)
             return
-        snap = member_channel.settle_turn(turn_id, question=question, outcome="ok")
+        snap = member_channel.settle_turn(
+            turn_id, question=question, outcome="ok", intent=intent
+        )
         if isinstance(snap, dict) and snap.get("ok"):
             apply_turn_settlement(billing, snap, aborted=False)
         elif isinstance(snap, dict) and (snap.get("error") or "") == "not_found":

@@ -133,11 +133,12 @@ def start_rolling(arguments: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
-    """扫描当前交易日的机会。不接受 demo 或 force。"""
+    """扫描机会。``demo=True`` 为演示模式（不要求数据对齐真实交易日）。"""
     gated = _gate(arguments, "扫描")
     if isinstance(gated, dict):
         return gated
-    block = str(Strategy.scan_block_reason(demo=False) or "").strip()
+    demo = bool((arguments or {}).get("demo"))
+    block = str(Strategy.scan_block_reason(demo=demo) or "").strip()
     if block:
         return {
             "ok": False,
@@ -156,7 +157,7 @@ def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
     if not _claim(gated, task_id):
         return {"ok": False, "key": gated, "error": "该策略已有任务在运行"}
     try:
-        Strategy.seed_scan_progress(gated, task_id, demo=False, force=False)
+        Strategy.seed_scan_progress(gated, task_id, demo=demo, force=False)
         write_task({"task_id": task_id, "key": gated, "kind": "scan"})
     except Exception as exc:
         _release(gated, task_id)
@@ -165,7 +166,7 @@ def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
 
     thread = threading.Thread(
         target=_scan_worker,
-        args=(gated, task_id),
+        args=(gated, task_id, demo),
         daemon=True,
         name=f"ntq-scan-{task_id[-6:]}",
     )
@@ -185,7 +186,7 @@ def _gate(arguments: Dict[str, Any], label: str) -> str | Dict[str, Any]:
     parsed = parse_strategy_key(key_args, only={"key"})
     if isinstance(parsed, dict):
         return parsed
-    extra = set(arguments or ()) - {"key", "ignore_cache"}
+    extra = set(arguments or ()) - {"key", "ignore_cache", "demo"}
     if extra:
         return {
             "ok": False,
@@ -222,7 +223,7 @@ def _gate(arguments: Dict[str, Any], label: str) -> str | Dict[str, Any]:
     return parsed
 
 
-def _scan_worker(key: str, task_id: str) -> None:
+def _scan_worker(key: str, task_id: str, demo: bool = False) -> None:
     lease = JobPipeline.running_lease(
         kind="strategy_scan",
         job_id=task_id,
@@ -241,7 +242,7 @@ def _scan_worker(key: str, task_id: str) -> None:
         if JobPipeline.is_cancel_requested(task_id):
             Strategy.fail_scan_progress(key, task_id, "用户取消")
             return
-        Strategy.scan_run(key, progress_id=task_id, demo=False, force=False)
+        Strategy.scan_run(key, progress_id=task_id, demo=bool(demo), force=False)
     except Exception:
         logger.exception("扫描 failed key=%s task=%s", key, task_id)
     finally:

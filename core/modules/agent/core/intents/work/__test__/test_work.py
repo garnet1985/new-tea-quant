@@ -22,19 +22,23 @@ def test_classify_and_route(case: dict):
     assert route(text) == entry
 
 
-def test_scan_borrows_data_then_exec():
+def test_scan_without_strategy_lists_all(monkeypatch):
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
+        lambda: [
+            {"key": "dual_ma", "display_name": "双均线金叉", "is_enabled": True},
+            {"key": "low_price", "display_name": "低价股", "is_enabled": True},
+        ],
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.bound_strategy_key",
+        lambda _sid: "",
+    )
     out = run("扫描当前机会", session_id="w1", extras={"deps_ready": False})
     assert out.status == "done"
-    assert out.short_patch.get("work_entry") in {"work/scan_exec", "work/data_renew"}
-    path = out.short_patch.get("path") or []
-    assert "scan" in path
-    assert "data_renew" in path or "scan_exec" in path
-
-
-def test_scan_ready_goes_exec():
-    out = run("扫描当前机会", session_id="w2", extras={"deps_ready": True})
-    assert out.status == "done"
-    assert "scan_exec" in (out.short_patch.get("path") or [])
+    text = out.output or ""
+    assert "dual_ma" in text and "low_price" in text
+    assert "scan_exec" not in (out.short_patch.get("path") or [])
 
 
 def test_strategy_author_suspend_confirm(tmp_path, monkeypatch):
@@ -353,6 +357,160 @@ def test_data_lookup_lists_tables(monkeypatch):
     )
     assert out.status == "done"
     assert "kline_daily" in (out.output or "")
+
+
+def test_scan_exec_without_key_asks_instead_of_starting(monkeypatch):
+    from core.modules.agent.core.intents.work.chains import entry as mod
+    from core.modules.agent.core.intents.work.chains.entry import WorkScanExecChain
+    from core.modules.agent.core.infra.loop.types import StepContext
+
+    def fail_invoke(*_a, **_k):
+        raise AssertionError("empty key must not start a scan")
+
+    monkeypatch.setattr(mod, "invoke_allowed", fail_invoke)
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.bound_strategy_key",
+        lambda _sid: "",
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
+        lambda: [
+            {"key": "ma_cross", "unique_relative_path": "demo/ma_cross", "display_name": "均线", "is_enabled": True},
+            {"key": "rsi_v1", "unique_relative_path": "demo/rsi_v1", "display_name": "RSI", "is_enabled": True},
+        ],
+    )
+    out = WorkScanExecChain().run(
+        StepContext(user_text="扫描当前机会", session_id="ws0")
+    )
+    assert out.status == "done"
+    assert "策略" in (out.output or "")
+    assert "key 不能为空" not in (out.output or "")
+
+
+def test_scan_strict_stale_updates_before_scan(monkeypatch):
+    from core.modules.agent.core.intents.work.chains.entry import WorkScanChain
+    from core.modules.agent.core.infra.loop.types import StepContext
+
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_is_demo",
+        lambda: False,
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.strict_scan_block",
+        lambda: "数据不是最新",
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.chains.entry._bind_strategy_for_rerun",
+        lambda *a, **k: None,
+    )
+    out = WorkScanChain().run(
+        StepContext(
+            user_text="扫描",
+            session_id="ws-strict",
+            extras={"strategy_key": "dual_ma"},
+        )
+    )
+    assert out.status == "continue"
+    assert out.next == "work/data_renew"
+
+
+def test_scan_wording_without_key_lists_catalog(monkeypatch):
+    from core.modules.agent.core.intents.work.chains import entry as mod
+    from core.modules.agent.core.intents.work.chains.entry import WorkScanExecChain
+    from core.modules.agent.core.infra.loop.types import StepContext
+
+    def fail_invoke(*_a, **_k):
+        raise AssertionError("unknown strategy must not start a scan")
+
+    monkeypatch.setattr(mod, "invoke_allowed", fail_invoke)
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.bound_strategy_key",
+        lambda _sid: "",
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
+        lambda: [
+            {"key": "dual_ma", "display_name": "双均线金叉", "is_enabled": True},
+            {"key": "ma_cross_10_30", "display_name": "双均线金叉策略", "is_enabled": True},
+        ],
+    )
+    out = WorkScanExecChain().run(
+        StepContext(
+            user_text="帮我扫描一下当前市场里符合均线金叉的机会",
+            session_id="ws-gold",
+        )
+    )
+    text = out.output or ""
+    assert out.status == "done"
+    assert "dual_ma" in text and "ma_cross_10_30" in text
+    assert "请从本机策略里选" in text
+
+
+def test_scan_exec_reply_names_the_key(monkeypatch):
+    from core.modules.agent.core.intents.work.chains import entry as mod
+    from core.modules.agent.core.intents.work.chains.entry import WorkScanExecChain
+    from core.modules.agent.core.infra.loop.types import StepContext
+
+    calls = []
+
+    def fake_invoke(step, catalog, name, arguments=None, *, short=None):
+        calls.append((name, arguments))
+        return {
+            "ok": True,
+            "denied": False,
+            "name": name,
+            "result": {"ok": True, "message": "扫描已排队"},
+            "error": None,
+        }
+
+    monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
+        lambda: [
+            {"key": "dual_ma", "display_name": "双均线金叉", "is_enabled": True},
+            {"key": "ma_cross_10_30", "display_name": "双均线金叉策略", "is_enabled": True},
+            {"key": "low_price", "display_name": "低价股", "is_enabled": True},
+        ],
+    )
+    out = WorkScanExecChain().run(
+        StepContext(user_text="dual_ma", session_id="ws-pick")
+    )
+    assert out.status == "done"
+    assert calls and calls[0][1].get("key") == "dual_ma"
+    assert calls[0][1].get("job") == "scan"
+    assert "需要指定策略" not in (out.output or "")
+
+
+def test_scan_exec_key_token_is_identifier_gate(monkeypatch):
+    from core.modules.agent.core.intents.work.chains import entry as mod
+    from core.modules.agent.core.intents.work.chains.entry import WorkScanExecChain
+    from core.modules.agent.core.infra.loop.types import StepContext
+
+    calls = []
+
+    def fake_invoke(step, catalog, name, arguments=None, *, short=None):
+        calls.append(arguments)
+        return {
+            "ok": True,
+            "denied": False,
+            "name": name,
+            "result": {"ok": True, "message": "扫描已排队"},
+            "error": None,
+        }
+
+    monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
+        lambda: [
+            {"key": "dual_ma", "display_name": "双均线金叉", "is_enabled": True},
+            {"key": "ma_cross_10_30", "display_name": "双均线金叉策略", "is_enabled": True},
+        ],
+    )
+    out = WorkScanExecChain().run(
+        StepContext(user_text="用 dual_ma 扫", session_id="ws-token")
+    )
+    assert out.status == "done"
+    assert calls and calls[0].get("key") == "dual_ma"
 
 
 def test_scan_exec_starts_job(monkeypatch):

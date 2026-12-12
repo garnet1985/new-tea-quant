@@ -28,19 +28,13 @@
 
 ### v0.6.2 (TBD)
 
-- Agent：记忆轨（M0/M1/M-cost）——门卫压缩、投影预算、任务摘要，节约上下文
-- Agent：Navigator 大类队列 + Action 管道全队列执行；正则兜底按用户出现序（同跨度闸门）
-- Agent：work 二次分流（strategy/tag/data_ops/data_ext/config_ops）工具白名单；ideate→计划确认；跨 lane handoff 同轮换闸
-- Agent：五场景交代（数据缺口/自有数据/采样回测/扫描门禁/先 renew）；decision 模式不进 agent
-- Agent：实时报价首版（`get_spot_quote` 等）；报告 present 模板与用途色
-- Agent：present 双轴 D1/D2——作业+报告工具可套模版；补扫描/止盈止损对照模版；实体贡献并进价格呈现
-- Agent：present D3/D4——`PRESENT_METRICS` 与报告摘要字段对齐；present 金标（scenario 命中 + 版式静态检查）
-- Agent：猫粮 C0——`llm_trace` 逐步记录 phase/intent/上下文字符/token/猫粮预览
-- Agent：猫粮 C1——worker system 按 kind 挂 pack；strategy run 白名单去掉搜网/探查
-- Agent：猫粮 C2——工具观察硬顶 3.5k + JSON 瘦身；读文件/URL 默认 1.2 万；保留最近 2 对工具
-- Agent：猫粮 C3——present 结论已排版则跳过 LLM；入模裁模版骨架/结论；输出顶 2k
-- Agent：猫粮 C4——`read_execution_report` 支持 `layers` 一次读 enum+price
-- Agent：猫粮 C5——`llm_trace.route`；说明书口吻勿进 work；confirm 误标改写 / 确认单空转可观测
+- Agent：重写记忆力模块，现在记忆由全局，短期和任务级三种构成
+- Agent：重构分流器（Navigator），精细化分流，并且加入二级分流
+- Agent：增加交接能力（Handoff），可以让任务流在不同分流之间互相调用
+- Agent：淘汰正则决策，使用大模型语言做分流决策，大大提高准确性和消除了语言限制
+- Agent：开放更多场景，现在agent可以去网上自行查找资料然后汇报，也可以闲聊
+- Agent：将复杂任务的结果模版化，让输出更加自然
+- Agent：优化了文档排布，内容和语气
 - 补上了命令行激活/禁止一个模块的能力
 - 补上了命令行能够装载会员执行凭证的能力
 - 聚合设计文档、架构文档和决策文档；重要文档中英文对照

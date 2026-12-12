@@ -55,6 +55,8 @@ def start_strategy_job(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
     # scan 不接受 ignore_cache；handler 内会拒多余参数——先不传
     if canonical == "scan":
         payload = {"key": args.get("key")}
+        if args.get("demo") is True:
+            payload["demo"] = True
 
     handler = getattr(bg, _HANDLER_NAMES[canonical])
     out = handler(payload)

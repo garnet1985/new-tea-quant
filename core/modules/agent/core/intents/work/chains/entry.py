@@ -20,6 +20,13 @@ def _path(ctx: StepContext, tag: str) -> list:
     return list(ctx.short.get("path") or []) + [tag]
 
 
+def _scan_choose_strategy(choices: list[str]) -> str:
+    """不知道扫哪条时，把本机全部策略交给用户选。"""
+    if not choices:
+        return "还没有可扫描的策略。先制定一条并跑通，再扫描。"
+    return "请从本机策略里选一个或多个：" + "、".join(choices) + "。"
+
+
 def _catalog(ctx: StepContext) -> ToolCatalog:
     cat = ctx.extras.get("catalog")
     return cat if isinstance(cat, ToolCatalog) else ToolCatalog()
@@ -246,7 +253,7 @@ class _WorkEntry(ChainStep):
 
 
 class WorkScanChain(_WorkEntry):
-    """依赖齐全? → 否借 data_renew；是则 scan_exec。"""
+    """有确切策略则按演示/严格模式往下走；没有则列出全部策略让用户选。"""
 
     id: ClassVar[str] = "work/scan"
     stub_line: ClassVar[str] = "（work/scan）扫描入口。"
@@ -257,38 +264,66 @@ class WorkScanChain(_WorkEntry):
                 "check_scan_readiness",
                 "check_data_freshness",
                 "list_data_sources",
+                "list_strategy_summaries",
             ]
         }
 
     def run(self, ctx: StepContext) -> StepResult:
-        ready = ctx.extras.get("deps_ready")
+        from core.modules.agent.core.intents.work.strategy_presence import (
+            all_strategy_choice_labels,
+            resolve_scan_strategy_keys,
+            scan_is_demo,
+            strict_scan_block,
+        )
+
         short = dict(ctx.short or {})
-        if ready is None and not ctx.extras.get("force_data_borrow"):
-            catalog = _catalog(ctx)
-            out = invoke_allowed(
-                self, catalog, "check_scan_readiness", {}, short=short
-            )
-            res = out.get("result") or {}
-            if out.get("ok"):
-                ready = bool(res.get("can_scan_data", False))
-            else:
-                ready = False
-        if ready is False or (
-            ready is None and ctx.extras.get("force_data_borrow")
-        ):
+        keys = resolve_scan_strategy_keys(
+            explicit=str(ctx.extras.get("strategy_key") or ctx.short.get("strategy_key") or ""),
+            session_id=str(ctx.session_id or ""),
+            user_text=str(ctx.user_text or ""),
+        )
+        if not keys:
             return StepResult(
-                status="continue",
-                next="work/data_renew",
-                summary="work/scan → borrow data_renew",
+                status="done",
+                output=_scan_choose_strategy(all_strategy_choice_labels()),
+                summary="work/scan → choose strategy",
                 short_patch={
                     "intent": "work",
+                    "status": "done",
                     "path": _path(ctx, "scan"),
                     "work_entry": self.id,
-                    "return_to": "work/scan_exec",
-                    "borrow": "data_renew",
                     "visited": short.get("visited"),
                 },
             )
+        demo = scan_is_demo()
+        if not demo:
+            if ctx.extras.get("deps_ready") is False or ctx.extras.get("force_data_borrow"):
+                blocked = True
+            elif ctx.extras.get("deps_ready") is True:
+                blocked = False
+            else:
+                blocked = bool(strict_scan_block())
+            if blocked:
+                _bind_strategy_for_rerun(
+                    str(ctx.session_id or ""),
+                    ",".join(keys),
+                    goal=str(ctx.user_text or "扫描"),
+                )
+                return StepResult(
+                    status="continue",
+                    next="work/data_renew",
+                    summary="work/scan → update data before strict scan",
+                    short_patch={
+                        "intent": "work",
+                        "path": _path(ctx, "scan"),
+                        "work_entry": self.id,
+                        "strategy_key": ",".join(keys),
+                        "scan_demo": False,
+                        "return_to": "work/scan_exec",
+                        "borrow": "data_renew",
+                        "visited": short.get("visited"),
+                    },
+                )
         return StepResult(
             status="continue",
             next="work/scan_exec",
@@ -297,6 +332,8 @@ class WorkScanChain(_WorkEntry):
                 "intent": "work",
                 "path": _path(ctx, "scan"),
                 "work_entry": self.id,
+                "strategy_key": ",".join(keys),
+                "scan_demo": demo,
                 "visited": short.get("visited"),
             },
         )
@@ -317,29 +354,66 @@ class WorkScanExecChain(_WorkEntry):
         }
 
     def run(self, ctx: StepContext) -> StepResult:
-        short = dict(ctx.short or {})
-        catalog = _catalog(ctx)
-        key = str(ctx.extras.get("strategy_key") or ctx.short.get("strategy_key") or "").strip()
-        args: Dict[str, object] = {"job": "scan"}
-        if key:
-            args["key"] = key
-        out = invoke_allowed(
-            self, catalog, "start_strategy_job", args, short=short
+        from core.modules.agent.core.intents.work.strategy_presence import (
+            all_strategy_choice_labels,
+            resolve_scan_strategy_keys,
+            scan_anchor_date,
+            scan_is_demo,
         )
-        res = out.get("result") or {}
-        if out.get("ok"):
-            msg = str(
-                res.get("message")
-                or res.get("job_id")
-                or "已启动机会扫描；深读报告请再问 explain。"
+
+        short = dict(ctx.short or {})
+        keys = resolve_scan_strategy_keys(
+            explicit=str(ctx.extras.get("strategy_key") or ctx.short.get("strategy_key") or ""),
+            session_id=str(ctx.session_id or ""),
+            user_text=str(ctx.user_text or ""),
+        )
+        if not keys:
+            return StepResult(
+                status="done",
+                output=_scan_choose_strategy(all_strategy_choice_labels()),
+                summary="work/scan_exec missing key",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "scan_exec"),
+                    "work_entry": self.id,
+                    "visited": short.get("visited"),
+                },
             )
-        else:
-            msg = (
-                f"扫描未能启动：{out.get('error') or res.get('error') or '请确认策略 key'}。"
+        demo = bool(short.get("scan_demo")) if "scan_demo" in short else scan_is_demo()
+        catalog = _catalog(ctx)
+        lines: list[str] = []
+        if demo:
+            day = scan_anchor_date(demo=True)
+            lines.append(
+                f"当前是演示模式，扫描使用的数据日是 {day}。"
+                if day
+                else "当前是演示模式，扫描使用本地已有数据的截止日。"
             )
+        for key in keys:
+            args: Dict[str, object] = {"job": "scan", "key": key}
+            if demo:
+                args["demo"] = True
+            out = invoke_allowed(
+                self, catalog, "start_strategy_job", args, short=short
+            )
+            res = out.get("result") or {}
+            if out.get("ok"):
+                lines.append(
+                    str(
+                        res.get("message")
+                        or res.get("task_id")
+                        or res.get("job_id")
+                        or f"已启动 {key} 的扫描。"
+                    )
+                )
+            else:
+                lines.append(
+                    f"{key} 扫描未能启动：{out.get('error') or res.get('error') or '请确认策略'}。"
+                )
         return StepResult(
             status="done",
-            output=msg,
+            output="\n".join(lines),
             summary="work/scan_exec",
             short_patch={
                 "intent": "work",
@@ -743,20 +817,6 @@ class WorkDataRenewChain(_WorkEntry):
         }
 
     def run(self, ctx: StepContext) -> StepResult:
-        return_to = str(ctx.short.get("return_to") or "").strip()
-        if return_to:
-            return StepResult(
-                status="continue",
-                next=return_to,
-                summary=f"work/data_renew → return {return_to}",
-                short_patch={
-                    "intent": "work",
-                    "path": _path(ctx, "data_renew"),
-                    "work_entry": self.id,
-                    "return_to": None,
-                    "borrow_done": "data_renew",
-                },
-            )
         if ctx.extras.get("need_update") is False:
             return StepResult(
                 status="done",
@@ -792,6 +852,21 @@ class WorkDataRenewChain(_WorkEntry):
         if ctx.extras.get("need_update") is True:
             needs = True
         if not needs and fresh.get("ok"):
+            return_to = str(ctx.short.get("return_to") or "").strip()
+            if return_to:
+                return StepResult(
+                    status="continue",
+                    next=return_to,
+                    summary=f"work/data_renew → return {return_to}",
+                    short_patch={
+                        "intent": "work",
+                        "path": _path(ctx, "data_renew"),
+                        "work_entry": self.id,
+                        "return_to": None,
+                        "borrow_done": "data_renew",
+                        "visited": short.get("visited"),
+                    },
+                )
             return StepResult(
                 status="done",
                 output="数据新鲜度检查通过，暂不需要续期。",
@@ -815,6 +890,12 @@ class WorkDataRenewChain(_WorkEntry):
                 or res.get("job_id")
                 or "已启动数据续期。"
             )
+            pending = str(short.get("strategy_key") or "").strip()
+            if pending and str(short.get("return_to") or "") == "work/scan_exec":
+                msg = (
+                    f"严格模式需要最新数据，当前还不是。{msg}"
+                    f" 更新完成后回复继续，将扫描 {pending}。"
+                )
         else:
             msg = (
                 f"尝试续期未成功：{started.get('error') or res.get('error') or '未知错误'}。"

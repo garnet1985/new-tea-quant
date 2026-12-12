@@ -17,6 +17,8 @@ function splitFences(text) {
     const body = match[2].replace(/\n$/, '');
     if (lang === 'metrics' || lang === 'kpi') {
       chunks.push({ type: 'metrics', text: body });
+    } else if (lang === 'bars') {
+      chunks.push({ type: 'bars', text: body });
     } else {
       chunks.push({ type: 'code', lang: match[1] || '', text: body });
     }
@@ -41,7 +43,7 @@ function toneForUnsignedPercent(before) {
 /**
  * Highlight signed metrics (+4.31% / -13%) and context-aware bare percents.
  */
-const HIGHLIGHT_SLOT = /\{扫描日期\}|\{M\}|\{N\}|\{策略名\}|\{key\}/g;
+const HIGHLIGHT_SLOT = /\{扫描日期\}|\{M\}|\{N\}|\{策略名\}|\{key\}|\{股票数\}|\{开始日期\}|\{结束日期\}|\{机会总数\}|\{分布结论\}|\{中位数\}|\{每股机会\}|\{间隔天数\}|\{交易笔数\}|\{年化收益\}|\{胜率\}|\{平均每笔\}|\{平均持仓\}|\{盈亏中位数\}|\{初始资金\}|\{期末权益\}|\{总收益\}|\{最大回撤\}|\{资金利用率\}/g;
 
 function paintSlots(text, keyPrefix) {
   const source = String(text || '');
@@ -222,14 +224,14 @@ function peelTrailingSummary(items) {
 
 function headingLayerClass(title) {
   const text = String(title || '').replace(/\*+/g, '');
-  if (/枚举|机会盘点/.test(text)) return 'ntq-assistant-md__h--layer-enum';
+  if (/计划/.test(text)) return 'ntq-assistant-md__h--layer-plan';
+  if (/机会盘点报告|枚举|机会盘点/.test(text)) return 'ntq-assistant-md__h--layer-enum';
   if (/价格/.test(text)) return 'ntq-assistant-md__h--layer-price';
-  if (/资金/.test(text)) return 'ntq-assistant-md__h--layer-capital';
+  if (/资金|投资模拟/.test(text)) return 'ntq-assistant-md__h--layer-capital';
   if (/归因|止盈止损对照|止盈止损/.test(text)) return 'ntq-assistant-md__h--layer-attr';
   if (/滚动|多时段/.test(text)) return 'ntq-assistant-md__h--layer-roll';
   if (/特征标签|标签计算/.test(text)) return 'ntq-assistant-md__h--layer-tag';
   if (/扫描报告/.test(text)) return 'ntq-assistant-md__h--layer-scan';
-  if (/策略计划|测试计划|资金模拟计划|特征标签计划/.test(text)) return 'ntq-assistant-md__h--layer-plan';
   if (/建议|下一步/.test(text)) return 'ntq-assistant-md__h--layer-advice';
   return '';
 }
@@ -276,6 +278,34 @@ function tryMetricCards(items) {
   const cards = items.map(parseMetricItem);
   if (cards.some((card) => !card)) return null;
   return cards;
+}
+
+function parseBars(text) {
+  return String(text || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const parts = line.split('|').map((part) => part.trim());
+      const width = Math.max(4, Math.min(100, Number(parts[1]) || 0));
+      return { label: parts[0] || '', width };
+    })
+    .filter((row) => row.label);
+}
+
+function renderBars(key, rows) {
+  return (
+    <div key={key} className="ntq-assistant-md__bars" aria-hidden="false">
+      {rows.map((row, idx) => (
+        <div key={`${key}-bar${idx}`} className="ntq-assistant-md__bar">
+          <div className="ntq-assistant-md__bar-label">{row.label}</div>
+          <div className="ntq-assistant-md__bar-track">
+            <div className="ntq-assistant-md__bar-fill" style={{ width: `${row.width}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function renderMetricGrid(key, cards) {
@@ -410,6 +440,19 @@ function renderBlocks(text, keyPrefix) {
     const key = `${keyPrefix}-b${block}`;
     block += 1;
     const inSection = Boolean(sectionNodes);
+
+    if (/^\s*::bar\s+/.test(line)) {
+      const rows = [];
+      while (i < lines.length && /^\s*::bar\s+/.test(lines[i])) {
+        rows.push(lines[i].replace(/^\s*::bar\s+/, ''));
+        i += 1;
+      }
+      const parsed = parseBars(rows.join('\n'));
+      if (parsed.length) {
+        pushNode(renderBars(key, parsed), inSection);
+      }
+      continue;
+    }
 
     if (isTableRow(line)) {
       const rows = [];
@@ -553,6 +596,7 @@ function renderBlocks(text, keyPrefix) {
       i < lines.length
       && lines[i].trim()
       && !lines[i].startsWith('#')
+      && !/^\s*::bar\s+/.test(lines[i])
       && !/^\s*>\s?/.test(lines[i])
       && !/^\s*[-*]\s+/.test(lines[i])
       && !/^\s*\d+\.\s+/.test(lines[i])
@@ -578,6 +622,11 @@ function AssistantMarkdown({ text = '' }) {
   return (
     <div className="ntq-assistant-md">
       {chunks.map((chunk, index) => {
+        if (chunk.type === 'bars') {
+          const rows = parseBars(chunk.text);
+          if (!rows.length) return null;
+          return renderBars(`bars-${index}`, rows);
+        }
         if (chunk.type === 'metrics') {
           const cards = parseMetricsFence(chunk.text);
           if (!cards.length) return null;

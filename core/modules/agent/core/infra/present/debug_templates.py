@@ -19,14 +19,24 @@ _PHRASES: Tuple[Tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^扫描报告模版$"), "backtest_scan"),
     (re.compile(r"^回测计划模版$"), "plan"),
     (re.compile(r"^策略计划模版$"), "plan"),
+    (re.compile(r"^机会盘点计划模版$"), "plan_enum"),
+    (re.compile(r"^价格回测计划模版$"), "plan_price"),
+    (re.compile(r"^投资模拟计划模版$"), "plan_portfolio"),
+    (re.compile(r"^资金模拟计划模版$"), "plan_portfolio"),
+    (re.compile(r"^资金回测计划模版$"), "plan_portfolio"),
     (re.compile(r"^机会盘点报告模版$"), "backtest_enum"),
+    (re.compile(r"^机会盘点个股模版$"), "enum_slice"),
+    (re.compile(r"^机会盘点单股模版$"), "enum_slice"),
     (re.compile(r"^价格回测报告模版$"), "backtest_price"),
+    (re.compile(r"^价格回测个股模版$"), "price_slice"),
+    (re.compile(r"^价格回测单股模版$"), "price_slice"),
     (re.compile(r"^投资模拟报告模版$"), "backtest_portfolio"),
+    (re.compile(r"^投资模拟个股模版$"), "portfolio_slice"),
+    (re.compile(r"^投资模拟单股模版$"), "portfolio_slice"),
+    (re.compile(r"^资金模拟个股模版$"), "portfolio_slice"),
+    (re.compile(r"^资金模拟单股模版$"), "portfolio_slice"),
     (re.compile(r"^策略回测报告模版$"), "strategy_report"),
 )
-
-_STRATEGY_LAYERS = ("backtest_enum", "backtest_price", "backtest_portfolio")
-
 
 def debug_template_reply(text: str) -> Optional[str]:
     """命中则返回可被对话渲染的空模版；未开 debug 或对不上口令则 ``None``。"""
@@ -44,10 +54,28 @@ def debug_template_reply(text: str) -> Optional[str]:
         return None
     if kind == "plan":
         return _plan_preview()
+    if kind == "plan_enum":
+        return _enum_plan_preview()
+    if kind == "plan_price":
+        return _price_plan_preview()
+    if kind == "plan_portfolio":
+        return _portfolio_plan_preview()
     if kind == "strategy_report":
         return _strategy_report_preview()
     if kind == "backtest_scan":
         return _scan_preview()
+    if kind == "backtest_enum":
+        return _enum_preview()
+    if kind == "enum_slice":
+        return _enum_slice_preview()
+    if kind == "backtest_price":
+        return _price_preview()
+    if kind == "price_slice":
+        return _price_slice_preview()
+    if kind == "backtest_portfolio":
+        return _portfolio_preview()
+    if kind == "portfolio_slice":
+        return _portfolio_slice_preview()
     return _report_preview(kind)
 
 
@@ -86,6 +114,224 @@ def _scan_report(*, found: bool) -> str:
     return "\n".join(lines)
 
 
+def _enum_preview(*, title: str = "## 机会盘点报告", brief: bool = False) -> str:
+    lead = (
+        "一共发现了{机会总数}个机会。"
+        if brief
+        else "当前策略{策略名}在{股票数}只股票、{开始日期}至{结束日期}中一共发现了{机会总数}个机会。"
+    )
+    lines = [
+        title,
+        "",
+        "#### 发现机会的能力",
+        "",
+        lead,
+        "",
+        "#### 出现机会的股票分布",
+        "",
+        "{分布结论}",
+        "",
+        "::bar 出现次数不超过中位数的股票 | 72",
+        "::bar 出现次数超过中位数的股票 | 28",
+        "",
+        "#### 统计结果",
+        "",
+        "- 约{中位数}的股票出现过机会",
+        "- 平均每股约有{每股机会}个机会",
+        "- 平均每个机会间隔有{间隔天数}天",
+        "",
+        "#### 关键发现",
+        "",
+        "- {大部分｜少数｜没有}股票都能通过当前策略发现机会",
+        "- 发现的机会{较为平均地分布在大部分股票中｜集中在极少数的股票里}",
+        "- 从时间维度来看，机会分布在{较集中的几个时间段｜较为均匀地分布在时间线上}",
+        "",
+        "#### 建议",
+        "",
+        "机会多还是少、集中还是分散，是在说明这套策略适合用在什么场景，并不能证明信号无效或者不好。",
+        "",
+        "[查看机会盘点详细报告](/strategy-design/{key}/enum)",
+    ]
+    return "\n".join(lines)
+
+
+def _price_preview(*, title: str = "## 价格回测报告", brief: bool = False) -> str:
+    lead = (
+        "一共做了{交易笔数}笔交易，年化{年化收益}，胜率{胜率}。"
+        if brief
+        else "当前策略{策略名}在{股票数}只参与回测的股票、{开始日期}至{结束日期}中，一共做了{交易笔数}笔交易，年化{年化收益}，胜率{胜率}。"
+    )
+    lines = [
+        title,
+        "",
+        "#### 信号质量",
+        "",
+        lead,
+        "",
+        "#### 盈亏长什么样",
+        "",
+        "{盈亏结论}",
+        "",
+        "::bar 赚的交易 | 55",
+        "::bar 亏的交易 | 45",
+        "",
+        "#### 统计结果",
+        "",
+        "- 平均每笔大约{平均每笔}",
+        "- 平均持有{平均持仓}天",
+        "- 盈亏中位数{盈亏中位数}，较差的一端{较差端}，较好的一端{较好端}",
+        "",
+        "#### 关键发现",
+        "",
+        "- 这段回测整体{偏强｜一般｜偏弱｜这段没赚到}",
+        "- 赚钱的交易{占多数｜和亏的差不多｜占少数}",
+        "- 持仓偏{超短｜短｜中｜长}",
+        "",
+        "#### 说明",
+        "",
+        "这一步是全市场所有参与回测的股票各自测出来的结果，只能说明信号的基本质量。",
+        "",
+        "[查看价格回测详细报告](/strategy-design/{key}/price)",
+    ]
+    return "\n".join(lines)
+
+
+def _portfolio_preview(*, title: str = "## 投资模拟报告", brief: bool = False) -> str:
+    lead = (
+        "用{初始资金}做本金，按当前的选股方式模拟，期末权益{期末权益}，总收益{总收益}，最大回撤{最大回撤}。"
+        if brief
+        else "用{初始资金}做本金，在{开始日期}至{结束日期}里按当前的选股方式模拟，期末权益{期末权益}，总收益{总收益}，最大回撤{最大回撤}。"
+    )
+    lines = [
+        title,
+        "",
+        "#### 这笔钱的结果",
+        "",
+        lead,
+        "",
+        "#### 钱是怎么用的",
+        "",
+        "- 资金利用率{资金利用率}",
+        "- 平均同时持有{平均持仓数}只",
+        "- 成交{成交笔数}笔，胜率{胜率}",
+        "",
+        "#### 关键发现",
+        "",
+        "- 对照价格回测里全部股票的平均结果，这笔资金模拟{赚了｜大致持平｜亏了}",
+        "- 资金{经常闲着｜大部分时间都在场里}",
+        "- 回撤{还能接受｜比较刺眼}",
+        "",
+        "#### 说明",
+        "",
+        "资金模拟是在钱有限、不能每个机会都买的情况下，看这种选择方式能不能抓住策略里收益较高的那一部分。换一种选机会的方式，结果会差很多。",
+        "",
+        "机会多还是少、赚还是亏，说的是这套资金管理适不适合这些信号，并不能证明信号本身无效或者不好。",
+        "",
+        "如果想改选择规则，可以调试资金管理逻辑。如果想亲自决定每一笔买不买、买多少，可以进入决策模拟：它给你同样的资金，机会来了由你自己拍板。这一步助手不会代做。",
+        "",
+        "[查看投资模拟详细报告](/strategy-design/{key}/portfolio)",
+        "",
+        "[调试资金管理](/strategy-design/{key}/portfolio)",
+        "",
+        "[进入决策模拟](/strategy-design/{key}/decision)",
+    ]
+    return "\n".join(lines)
+
+
+def _slice_head(title: str, lead: str) -> List[str]:
+    return [
+        f"## {title}",
+        "",
+        "策略名：{策略名}，唯一标识：{key}",
+        "",
+        lead,
+        "",
+    ]
+
+
+def _enum_slice_preview() -> str:
+    """点名的一只或几只，不是全样本。表里一行一只，没有机会也留一行。"""
+    lines = _slice_head(
+        "机会盘点个股",
+        "以下是您点名的 {股票数} 只股票在 {开始日期} 至 {结束日期} 里的机会，不是全部样本。",
+    )
+    lines.extend([
+        "| 代码 | 名称 | 机会数 | 完成率 | 平均间隔 |",
+        "| --- | --- | --- | --- | --- |",
+        "| {代码} | {名称} | {机会数} | {完成率} | {间隔天数} |",
+        "| {代码} | {名称} | {机会数} | {完成率} | {间隔天数} |",
+        "",
+        "#### 这几只合在一起",
+        "",
+        "- 一共 {机会总数} 个机会",
+        "- {有机会只数} 只出现过机会，{没有机会只数} 只这段没有",
+        "",
+        "#### 说明",
+        "",
+        "只看您点名的这些股票。机会数为 0，表示这段里策略没有在它身上发现机会。",
+        "",
+        "[查看机会盘点详细报告](/strategy-design/{key}/enum)",
+    ])
+    return "\n".join(lines)
+
+
+def _price_slice_preview() -> str:
+    """点名股票各自的单笔价格结果。"""
+    lines = _slice_head(
+        "价格回测个股",
+        "以下是您点名的 {股票数} 只股票在 {开始日期} 至 {结束日期} 里各自的价格结果，不是全部样本。",
+    )
+    lines.extend([
+        "| 代码 | 名称 | 交易笔数 | 平均每笔 | 胜率 | 平均持有 | 到期占比 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| {代码} | {名称} | {交易笔数} | {平均每笔} | {胜率} | {平均持仓} | {到期占比} |",
+        "| {代码} | {名称} | {交易笔数} | {平均每笔} | {胜率} | {平均持仓} | {到期占比} |",
+        "",
+        "#### 这几只合在一起",
+        "",
+        "- 一共 {交易笔数} 笔",
+        "- 这几只放在一起 {偏强｜一般｜偏弱｜这段没赚到}",
+        "",
+        "#### 说明",
+        "",
+        "这是这几只股票各自算出来的单笔结果，只能说明信号在它们身上的基本质量。交易笔数为 0，表示这段没有形成可算盈亏的交易。",
+        "",
+        "[查看价格回测详细报告](/strategy-design/{key}/price)",
+    ])
+    return "\n".join(lines)
+
+
+def _portfolio_slice_preview() -> str:
+    """点名股票在资金模拟里实际分到的钱，不是全账户。"""
+    lines = _slice_head(
+        "投资模拟个股",
+        "以下是您点名的 {股票数} 只股票在 {开始日期} 至 {结束日期} 的资金模拟里实际分到的结果，不是全部账户。",
+    )
+    lines.extend([
+        "| 代码 | 名称 | 成交笔数 | 盈亏 | 胜率 |",
+        "| --- | --- | --- | --- | --- |",
+        "| {代码} | {名称} | {成交笔数} | {盈亏} | {胜率} |",
+        "| {代码} | {名称} | {成交笔数} | {盈亏} | {胜率} |",
+        "",
+        "#### 这几只合在一起",
+        "",
+        "- 合计盈亏 {合计盈亏}",
+        "- 对照这几只在价格回测里的平均结果，资金实际分到它们身上后 {赚了｜大致持平｜亏了}",
+        "- {分到钱的只数} 只成交过，{没分到的只数} 只没有分到钱",
+        "",
+        "#### 说明",
+        "",
+        "成交为 0，表示钱有限时这只没有被买到，不是它没有信号。",
+        "",
+        "如果想亲自决定每一笔买不买、买多少，可以进入决策模拟：它用的是同一套资金和全部机会，由您自己拍板。这一步助手不会代做。",
+        "",
+        "[查看投资模拟详细报告](/strategy-design/{key}/portfolio)",
+        "",
+        "[进入决策模拟](/strategy-design/{key}/decision)",
+    ])
+    return "\n".join(lines)
+
+
 def _report_preview(scenario: str) -> str:
     spec = PRESENT_METRICS.get(scenario)
     if not spec:
@@ -94,18 +340,22 @@ def _report_preview(scenario: str) -> str:
 
 
 def _strategy_report_preview() -> str:
-    parts = [
+    """一次 simulate 的三层结果。共用策略信息，层与层之间不再互相引导。"""
+    meta = "\n".join([
         "## 策略回测报告",
         "",
-        "**{策略名}** 在 **{开始日期}** 至 **{结束日期}** 期间，共做了 **{交易笔数}** 笔交易。",
+        "策略名：{策略名}，唯一标识：{key}",
         "",
+        "回测时间段：{开始日期} 至 {结束日期}",
+        "",
+        "参与股票：{股票数}",
+    ])
+    layers = [
+        _enum_preview(title="## 机会盘点结果", brief=True),
+        _price_preview(title="## 价格回测结果", brief=True),
+        _portfolio_preview(title="## 资金模拟", brief=True),
     ]
-    for scenario in _STRATEGY_LAYERS:
-        spec = PRESENT_METRICS.get(scenario)
-        if not spec:
-            continue
-        parts.append(_section(str(spec["h2"]), spec["highlight"]))
-    return "\n".join(parts).strip()
+    return "\n\n".join([meta, *layers])
 
 
 def _section(title: str, metrics: Sequence[dict]) -> str:
@@ -143,6 +393,139 @@ def _section(title: str, metrics: Sequence[dict]) -> str:
     return "\n".join(lines)
 
 
+def _plan_head(title: str, lead: str) -> List[str]:
+    return [
+        f"## {title}",
+        "",
+        lead,
+        "",
+        "策略名：{策略名}，唯一标识：{key}",
+        "",
+        "#### 回测时间段",
+        "",
+        "{开始日期} 至 {结束日期}",
+        "",
+    ]
+
+
+def _plan_close(action: str) -> List[str]:
+    return [
+        "如果您觉得可以请告诉我执行，如果您还需要改什么地方，请告诉我位置和您想改的值。",
+        "",
+        "[下一步]",
+        action,
+    ]
+
+
+def _enum_plan_preview() -> str:
+    """机会盘点这一步改的是信号本身和出场目标。"""
+    lines = _plan_head(
+        "机会盘点计划",
+        "以下是为您草拟的{策略名}机会盘点计划",
+    )
+    lines.extend([
+        "#### 入场条件",
+        "",
+        "- {入场条件}",
+        "- {入场条件}",
+        "",
+        "#### 核心参数",
+        "",
+        "- {参数名} {参数值}",
+        "- {参数名} {参数值}",
+        "",
+        "#### 策略目标",
+        "",
+        "止盈",
+        "- {止盈}",
+        "- {止盈}",
+        "",
+        "止损",
+        "- {止损}",
+        "- {止损}",
+        "",
+        "最长持有 {持有天数} 个交易日｜自然日",
+        "",
+        "#### 目标股票",
+        "",
+        "- {全市场} ｜ {采样} ｜ {板块}",
+        "",
+        "#### 使用数据",
+        "",
+        "- {数据}（含指标）",
+        "- {数据}",
+        "",
+        "#### 使用标签",
+        "",
+        "- {标签}",
+        "",
+        "#### 进场限制",
+        "",
+        "- {不投资ST}",
+        "",
+    ])
+    lines.extend(_plan_close("执行机会盘点"))
+    return "\n".join(lines)
+
+
+def _price_plan_preview() -> str:
+    """价格回测没有单独的筛选表。多出来的是把挨着的信号并成一笔，以及按什么价成交。"""
+    lines = _plan_head(
+        "价格回测计划",
+        "以下是为您草拟的{策略名}价格回测计划",
+    )
+    lines.extend([
+        "#### 信号合并",
+        "",
+        "相邻 {合并间隔} 根 K 线内的信号并成一笔",
+        "",
+        "#### 出场目标",
+        "",
+        "止盈",
+        "- {止盈}",
+        "- {止盈}",
+        "",
+        "止损",
+        "- {止损}",
+        "- {止损}",
+        "",
+        "最长持有 {持有天数} 个交易日｜自然日",
+        "",
+        "#### 成交假设",
+        "",
+        "- 假设模板 {成交假设}",
+        "- 进场价 {进场价}",
+        "- 出场价 {出场价}",
+        "- 进场滑点 {进场滑点}，出场滑点 {出场滑点}",
+        "",
+    ])
+    lines.extend(_plan_close("执行价格回测"))
+    return "\n".join(lines)
+
+
+def _portfolio_plan_preview() -> str:
+    """投资模拟这一步只定本金，以及钱不够时怎么挑机会。"""
+    lines = _plan_head(
+        "投资模拟计划",
+        "以下是为您草拟的{策略名}投资模拟计划",
+    )
+    lines.extend([
+        "#### 资金",
+        "",
+        "- 初始资金 {初始资金}",
+        "",
+        "#### 怎么把钱分给机会",
+        "",
+        "- 分配方式 {等额资金｜等额股数｜凯利公式｜自定义}",
+        "- 最多同时持有 {最大持股数} 只",
+        "- 单只不超过账户的 {单票权重}",
+        "- 买不起整手时 {跳过｜尽量买}",
+        "",
+    ])
+    lines.extend(_plan_close("执行投资模拟"))
+    return "\n".join(lines)
+
+
 def _plan_preview() -> str:
     lines: List[str] = [
         "## 策略计划",
@@ -159,6 +542,10 @@ def _plan_preview() -> str:
         "#### 目标股票",
         "",
         "- {全市场} ｜ {采样} ｜ {板块}",
+        "",
+        "#### 回测时间段",
+        "",
+        "{开始日期} 至 {结束日期}",
         "",
         "#### 策略目标",
         "",

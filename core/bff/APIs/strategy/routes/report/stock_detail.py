@@ -1172,6 +1172,7 @@ class WorkbenchStockDetail:
         if high is not None and low is not None and high < low:
             high, low = low, high
         volume = cls._float_or_none(row.get("volume"))
+        pre_close = cls._round_price(cls._float_or_none(row.get("pre_close")))
         out: Dict[str, Any] = {
             "date": date_key,
             "open": open_,
@@ -1181,6 +1182,8 @@ class WorkbenchStockDetail:
         }
         if volume is not None:
             out["volume"] = volume
+        if pre_close is not None:
+            out["pre_close"] = pre_close
         return out
 
     @staticmethod

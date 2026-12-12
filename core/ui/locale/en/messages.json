@@ -118,7 +118,7 @@
   "ui.chart.marker.simulate_end": "End of backtest",
   "ui.chart.marker.stop_loss": "Stop loss",
   "ui.chart.marker.take_profit": "Take profit",
-  "ui.chart.ohlc.line": "O {open}　C {close}　L {low}　H {high}",
+  "ui.chart.ohlc.line": "O {open}　C {close}　L {low}　H {high}　Chg {change}",
   "ui.chart.pane.bb_bandwidth": "BB bandwidth",
   "ui.chart.pane.sub": "Pane",
   "ui.chart.pane.volume": "Volume",

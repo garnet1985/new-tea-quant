@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { highlightFence } from './assistantHighlight';
 
@@ -40,6 +41,35 @@ function toneForUnsignedPercent(before) {
 /**
  * Highlight signed metrics (+4.31% / -13%) and context-aware bare percents.
  */
+const HIGHLIGHT_SLOT = /\{扫描日期\}|\{M\}|\{N\}|\{策略名\}|\{key\}/g;
+
+function paintSlots(text, keyPrefix) {
+  const source = String(text || '');
+  if (!source) return [];
+  const nodes = [];
+  let last = 0;
+  let index = 0;
+  HIGHLIGHT_SLOT.lastIndex = 0;
+  let match = HIGHLIGHT_SLOT.exec(source);
+  while (match) {
+    if (match.index > last) {
+      nodes.push(...colorizeMetrics(source.slice(last, match.index), `${keyPrefix}-c${index}`));
+    }
+    nodes.push(
+      <span key={`${keyPrefix}-slot${index}`} className="ntq-assistant-md__slot">
+        {match[0]}
+      </span>,
+    );
+    index += 1;
+    last = match.index + match[0].length;
+    match = HIGHLIGHT_SLOT.exec(source);
+  }
+  if (last < source.length) {
+    nodes.push(...colorizeMetrics(source.slice(last), `${keyPrefix}-c${index}`));
+  }
+  return nodes;
+}
+
 function colorizeMetrics(text, keyPrefix) {
   const source = String(text || '');
   if (!source) return [];
@@ -81,18 +111,32 @@ function colorizeMetrics(text, keyPrefix) {
 
 function parseInline(text, keyPrefix) {
   const nodes = [];
-  const pattern = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
   let index = 0;
   let match = pattern.exec(text);
   while (match) {
     if (match.index > last) {
-      nodes.push(...colorizeMetrics(text.slice(last, match.index), `${keyPrefix}-t${index}`));
+      nodes.push(...paintSlots(text.slice(last, match.index), `${keyPrefix}-t${index}`));
     }
     const token = match[1];
     const key = `${keyPrefix}-${index}`;
     if (token.startsWith('`')) {
       nodes.push(<code key={key} className="ntq-assistant-md__code">{token.slice(1, -1)}</code>);
+    } else if (token.startsWith('[')) {
+      const link = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const label = link ? link[1] : token;
+      const href = link ? link[2] : '';
+      const internal = href.startsWith('/') && !href.startsWith('//');
+      nodes.push(internal ? (
+        <RouterLink key={key} to={href} className="ntq-assistant-md__link">
+          {label}
+        </RouterLink>
+      ) : (
+        <a key={key} href={href} className="ntq-assistant-md__link" target="_blank" rel="noreferrer">
+          {label}
+        </a>
+      ));
     } else {
       nodes.push(
         <strong key={key}>
@@ -105,7 +149,7 @@ function parseInline(text, keyPrefix) {
     match = pattern.exec(text);
   }
   if (last < text.length) {
-    nodes.push(...colorizeMetrics(text.slice(last), `${keyPrefix}-t${index}`));
+    nodes.push(...paintSlots(text.slice(last), `${keyPrefix}-t${index}`));
   }
   return nodes;
 }
@@ -184,7 +228,8 @@ function headingLayerClass(title) {
   if (/归因|止盈止损对照|止盈止损/.test(text)) return 'ntq-assistant-md__h--layer-attr';
   if (/滚动|多时段/.test(text)) return 'ntq-assistant-md__h--layer-roll';
   if (/特征标签|标签计算/.test(text)) return 'ntq-assistant-md__h--layer-tag';
-  if (/测试计划|资金模拟计划|特征标签计划/.test(text)) return 'ntq-assistant-md__h--layer-plan';
+  if (/扫描报告/.test(text)) return 'ntq-assistant-md__h--layer-scan';
+  if (/策略计划|测试计划|资金模拟计划|特征标签计划/.test(text)) return 'ntq-assistant-md__h--layer-plan';
   if (/建议|下一步/.test(text)) return 'ntq-assistant-md__h--layer-advice';
   return '';
 }
@@ -239,8 +284,13 @@ function renderMetricGrid(key, cards) {
       {cards.map((card, idx) => (
         <div key={`${key}-m${idx}`} className="ntq-assistant-md__metric">
           <div className="ntq-assistant-md__metric-title">{card.title}</div>
-          <div className="ntq-assistant-md__metric-value">
-            {parseInline(card.value, `${key}-m${idx}-v`)}
+          <div
+            className={[
+              'ntq-assistant-md__metric-value',
+              card.value ? '' : 'is-empty',
+            ].filter(Boolean).join(' ')}
+          >
+            {card.value ? parseInline(card.value, `${key}-m${idx}-v`) : '\u00a0'}
           </div>
           {card.hint ? (
             <div className="ntq-assistant-md__metric-hint">{card.hint}</div>
@@ -259,11 +309,11 @@ function parseMetricsFence(text) {
     .filter(Boolean)
     .forEach((line) => {
       if (line.includes('|')) {
-        const parts = line.split('|').map((part) => part.trim()).filter(Boolean);
-        if (parts.length >= 2) {
+        const parts = line.split('|').map((part) => part.trim());
+        if (parts[0] && parts.length >= 2) {
           cards.push({
             title: parts[0],
-            value: parts[1],
+            value: parts[1] || '',
             hint: parts[2] || '',
           });
           return;

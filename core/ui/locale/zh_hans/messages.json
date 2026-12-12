@@ -118,7 +118,7 @@
   "ui.chart.marker.simulate_end": "回测结束",
   "ui.chart.marker.stop_loss": "止损",
   "ui.chart.marker.take_profit": "止盈",
-  "ui.chart.ohlc.line": "开盘 {open}　收盘 {close}　最低 {low}　最高 {high}",
+  "ui.chart.ohlc.line": "开盘 {open}　收盘 {close}　最低 {low}　最高 {high}　涨跌 {change}",
   "ui.chart.pane.bb_bandwidth": "BB 带宽",
   "ui.chart.pane.sub": "副图",
   "ui.chart.pane.volume": "成交量",

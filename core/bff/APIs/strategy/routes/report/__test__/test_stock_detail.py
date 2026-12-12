@@ -12,6 +12,33 @@ from core.modules.strategy.contracts import (
 )
 
 
+def test_api_candle_row_keeps_pre_close():
+    row = WorkbenchStockDetail._api_candle_row({
+        "date": "20200102",
+        "open": 10.126,
+        "high": 11,
+        "low": 9,
+        "close": 10.5,
+        "pre_close": 10,
+        "volume": 1000,
+    })
+    assert row["pre_close"] == 10.0
+    assert row["close"] == 10.5
+    assert row["open"] == 10.13
+
+
+def test_api_candle_row_omits_missing_pre_close():
+    row = WorkbenchStockDetail._api_candle_row({
+        "date": "20200102",
+        "open": 10,
+        "high": 11,
+        "low": 9,
+        "close": 10.5,
+    })
+    assert row is not None
+    assert "pre_close" not in row
+
+
 def test_enum_markers_use_trigger_date():
     inv = EnumResult(
         investment_id="opp1",

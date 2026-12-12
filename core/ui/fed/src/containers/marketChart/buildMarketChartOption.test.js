@@ -362,6 +362,26 @@ describe('stockKlinePayload adapter', () => {
     expect(html).toContain('买入');
     expect(html).toContain('入场价');
     expect(html).toContain('开盘');
+    expect(html).toContain('涨跌');
+  });
+
+  it('shows close-to-close change from pre_close, else the previous bar', () => {
+    const option = buildMarketChartOptionFromStockPayload(
+      payload({
+        candles: [
+          { date: '20240103', open: 10, close: 11, low: 9.5, high: 11.2, volume: 1000, pre_close: 10 },
+          { date: '20240104', open: 11, close: 10.5, low: 10.2, high: 11.4, volume: 1100 },
+        ],
+      }),
+    );
+    const first = option.tooltip.formatter([
+      { seriesType: 'candlestick', axisValue: '20240103', dataIndex: 0 },
+    ]);
+    const second = option.tooltip.formatter([
+      { seriesType: 'candlestick', axisValue: '20240104', dataIndex: 1 },
+    ]);
+    expect(first).toContain('+10.00%');
+    expect(second).toContain('-4.55%');
   });
 
   it('keeps a scatter point for each staged exit', () => {

@@ -274,11 +274,21 @@ function normalizeCandleRow(item) {
   const volume = volumeRaw == null || volumeRaw === ''
     ? null
     : Number(volumeRaw);
+  const preClose = Number(item.pre_close);
   return {
     date: item.date,
     ohlc: [open, close, low, high],
     volume: Number.isFinite(volume) ? volume : null,
+    preClose: Number.isFinite(preClose) ? preClose : null,
   };
+}
+
+/** 相对昨收（没有则相对上一根收盘）的涨跌幅，小数，如 0.012 表示 +1.2%。 */
+function barChangeRatio(close, preClose) {
+  const base = Number(preClose);
+  const px = Number(close);
+  if (!Number.isFinite(base) || base === 0 || !Number.isFinite(px)) return null;
+  return (px - base) / base;
 }
 
 /** 日期轴、K 线、指标必须同索引。 */
@@ -286,7 +296,9 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
   const dates = [];
   const candleData = [];
   const volumes = [];
+  const changePct = [];
   const validIndexes = [];
+  let prevClose = null;
   (candles || []).forEach((item, index) => {
     const row = normalizeCandleRow(item);
     if (!row) return;
@@ -294,6 +306,9 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
     dates.push(row.date);
     candleData.push(row.ohlc);
     volumes.push(row.volume);
+    const close = row.ohlc[1];
+    changePct.push(barChangeRatio(close, row.preClose != null ? row.preClose : prevClose));
+    prevClose = close;
   });
   const alignedIndicators = (indicatorSeries || []).map((row) => ({
     ...row,
@@ -302,7 +317,7 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
       return i < values.length ? values[i] : null;
     }),
   }));
-  return { dates, candleData, volumes, indicatorSeries: alignedIndicators };
+  return { dates, candleData, volumes, changePct, indicatorSeries: alignedIndicators };
 }
 
 function paneIdForIndicator(row) {
@@ -619,7 +634,7 @@ function chartCopyFromT(t) {
     ohlcLine: chartT(
       t,
       'ui.chart.ohlc.line',
-      '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}',
+      '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}　涨跌 {change}',
     ),
   };
 }
@@ -639,6 +654,7 @@ export function stockKlinePayloadToMarketChartModel(payload, options = {}) {
     dates,
     candleData,
     volumes,
+    changePct,
     indicatorSeries,
   } = prepareAlignedChartRows(payload.candles, payload.indicator_series);
   if (!candleData.length) return null;
@@ -675,6 +691,7 @@ export function stockKlinePayloadToMarketChartModel(payload, options = {}) {
       key: 'kline',
       label: copy.seriesKline,
       data: candleData,
+      changePct,
     },
   ];
 

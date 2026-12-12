@@ -56,6 +56,20 @@ class RunLoop:
         text = str(content or "").strip()
         if not text:
             raise AgentError("消息不能为空")
+        from core.modules.agent.core.infra.present.debug_templates import (
+            debug_template_reply,
+        )
+
+        preview = debug_template_reply(text)
+        if preview is not None:
+            return {
+                "reply": preview,
+                "handoff": False,
+                "mode": "ask",
+                "catfood_spent": 0.0,
+                "balance": None,
+                "llm_trace": {},
+            }
         sid = str(session_id or "").strip() or default_session_id()
         provider = resolve_provider(provider_id)
         if not provider.available:

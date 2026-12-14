@@ -17,6 +17,7 @@ from core.modules.agent.core.infra.memory.task_memory import (
 )
 from core.modules.agent.core.intents.work.pending_nav import (
     INTENT_ABORT,
+    INTENT_ASIDE,
     INTENT_CLARIFY,
     INTENT_CONFIRM,
     INTENT_REVISE,
@@ -71,6 +72,7 @@ def inject_confirm_extras(
         INTENT_CLARIFY,
         INTENT_REVISE,
         INTENT_ABORT,
+        INTENT_ASIDE,
     }:
         intent = cached  # type: ignore[assignment]
     else:
@@ -104,6 +106,9 @@ def inject_confirm_extras(
         out["pending_revise"] = True
     elif intent == INTENT_CLARIFY:
         out["pending_clarify"] = True
+    elif intent == INTENT_ASIDE:
+        out["pending_aside"] = True
+        out["await_confirm"] = False
     return out
 
 
@@ -148,6 +153,19 @@ def begin_plan_confirm(
     except ValueError:
         # session_id 非法时仍允许出计划文案；不落盘
         return
+
+
+def release_pending_plan(session_id: str) -> None:
+    """换话题：丢掉还没跑的草稿，计划不再挂着。"""
+    from core.modules.agent.core.intents.work.strategy_plan import discard_draft
+    from core.modules.agent.core.intents.work.strategy_presence import bound_strategy_key
+
+    try:
+        discard_draft(bound_strategy_key(session_id))
+        patch_task(session_id, facts_updates={"plan_patch": None})
+    except ValueError:
+        pass
+    finish_plan_confirm(session_id)
 
 
 def finish_plan_confirm(session_id: str) -> None:

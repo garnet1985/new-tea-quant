@@ -260,6 +260,16 @@ def _state_contract(
     if not pending_intent:
         return None
 
+    from core.modules.agent.core.intents.work.pending_nav import INTENT_ASIDE
+
+    if pending_intent == INTENT_ASIDE:
+        from core.modules.agent.core.intents.work.confirm import release_pending_plan
+
+        if bill is not None:
+            bill["_aside"] = raw
+        release_pending_plan(sid)
+        return None
+
     # 纠错票名 / 短票名探针不是确认口令 → 交回语义大脑；
     # 但白名单分类为 confirm（含非保守默认确认的「选这个」）优先于票名形状
     from core.modules.agent.core.intents.work.pending_nav import INTENT_CONFIRM

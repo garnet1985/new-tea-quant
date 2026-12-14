@@ -16,6 +16,13 @@ from core.modules.agent.core.infra.loop.types import (
 from core.modules.agent.core.tools.tool_catalog import ToolCatalog
 
 
+def _aside_turn(ctx: StepContext, text: str) -> bool:
+    bill = ctx.billing if isinstance(ctx.billing, dict) else None
+    if not bill:
+        return False
+    return str(bill.get("_aside") or "").strip() == str(text or "").strip()
+
+
 def _path(ctx: StepContext, tag: str) -> list:
     return list(ctx.short.get("path") or []) + [tag]
 
@@ -77,6 +84,7 @@ def _emit_strategy_plan(
         provider_id=str(ctx.provider_id or ""),
         prior=prior,
     )
+    plan_key = str(filled.get("key") or plan_key)
     if not filled.get("ok"):
         return StepResult(
             status="done",
@@ -104,7 +112,10 @@ def _emit_strategy_plan(
     else:
         _remember_plan_patch(ctx.session_id, filled.get("patch") or None)
     overlay = filled.get("settings") if isinstance(filled.get("settings"), dict) else None
-    card = plan_card(plan_key, settings=overlay)
+    if is_draft_key(plan_key):
+        card = plan_card(plan_key)
+    else:
+        card = plan_card(plan_key, settings=overlay)
     return StepResult(
         status="suspend",
         summary="work/strategy_author → plan card",
@@ -532,6 +543,21 @@ class WorkStrategyAuthorChain(_WorkEntry):
         )
 
         text = str(ctx.user_text or "").strip()
+        if _aside_turn(ctx, text):
+            from core.modules.agent.core.intents.work.confirm import release_pending_plan
+
+            release_pending_plan(ctx.session_id)
+            return StepResult(
+                status="handoff",
+                handoff_intent="explain",
+                summary="work/strategy_author → aside",
+                short_patch={
+                    "intent": "work",
+                    "path": _path(ctx, "strategy_author"),
+                    "work_entry": self.id,
+                },
+                output="",
+            )
         # 「继续」是 resume，不是票名；勿交 search（resume→work 后 user_text 仍是续跑口令）
         # 纠错票名误进 work：交回 search，禁止用「抱歉，深科技」当测试计划
         if (
@@ -580,10 +606,39 @@ class WorkStrategyAuthorChain(_WorkEntry):
                     "pending_abort": True,
                 },
             )
+        # 换话题：计划不再挂着，这句话交给原来的问答
+        if intent == "aside" or ctx.extras.get("pending_aside"):
+            from core.modules.agent.core.intents.work.confirm import release_pending_plan
+
+            release_pending_plan(ctx.session_id)
+            return StepResult(
+                status="handoff",
+                handoff_intent="explain",
+                summary="work/strategy_author → aside",
+                short_patch={
+                    "intent": "work",
+                    "path": _path(ctx, "strategy_author"),
+                    "work_entry": self.id,
+                },
+                output="",
+            )
+        # 追问计划本身：回答问题，不要再出一遍计划卡
+        if intent == "clarify" or ctx.extras.get("pending_clarify"):
+            return StepResult(
+                status="handoff",
+                handoff_intent="explain",
+                summary="work/strategy_author → clarify",
+                short_patch={
+                    "intent": "work",
+                    "path": _path(ctx, "strategy_author"),
+                    "work_entry": self.id,
+                    "blocked_confirm": True,
+                    "status": "suspend",
+                },
+                output="",
+            )
         # 待确认下改条件：写进当前这份设置，再出一次计划卡
-        if intent in {"clarify", "revise"} or ctx.extras.get("pending_clarify") or ctx.extras.get(
-            "pending_revise"
-        ):
+        if intent == "revise" or ctx.extras.get("pending_revise"):
             from core.modules.agent.core.intents.work.strategy_plan import strategy_folder
             from core.modules.agent.core.intents.work.strategy_presence import (
                 bound_strategy_key,
@@ -675,6 +730,11 @@ class WorkStrategyAuthorChain(_WorkEntry):
             ctx.session_id
         )
         if is_draft_key(plan_key):
+            from core.modules.agent.core.intents.work.strategy_plan import ensure_named_draft
+
+            plan_key = ensure_named_draft(
+                plan_key, provider_id=str(ctx.provider_id or "")
+            )
             promoted = promote_draft(plan_key)
             if not promoted.get("ok"):
                 return StepResult(

@@ -68,6 +68,100 @@ def test_existing_settings_fill_the_plan_card(strategies_root: Path) -> None:
     assert "等额资金" in card
 
 
+def test_plan_card_fills_dates_data_tags_and_risk() -> None:
+    card = plan_card(
+        "draft_ma",
+        settings={
+            "meta": {
+                "key": "draft_ma",
+                "display_name": "空白策略模板",
+                "details": {"entry": ["回到三年低点附近就买入"]},
+            },
+            "data": {
+                "base": {
+                    "data_key": "stock.kline.daily",
+                    "indicators": ["均线"],
+                }
+            },
+            "simulation": {
+                "execution": {"start_date": "", "end_date": ""},
+                "risk_control": {
+                    "skip_enter_when": ["st"],
+                    "force_exit_when": ["st"],
+                },
+            },
+            "portfolio": {
+                "initial_capital": 50000,
+                "allocation": {"mode": "equal_capital"},
+            },
+        },
+    )
+    assert "空白策略模板" not in card
+    assert "回到三年低点附近就买入" in card
+    assert "有数据的全部时间" in card
+    assert "stock.kline.daily（含均线）" in card
+    assert "{数据}" not in card
+    assert "{开始日期}" not in card
+    assert "使用标签" not in card
+    tagged = plan_card(
+        "draft_ma",
+        settings={"meta": {"key": "draft_ma", "display_name": "双均线"}, "tags": ["低价"]},
+    )
+    assert "使用标签" in tagged
+    assert "低价" in tagged
+    assert "不投资 ST" in card
+    assert "立刻清仓" in card
+    assert "50000" in card
+
+
+def test_timestamp_draft_promotes_to_a_legal_name(strategies_root: Path) -> None:
+    folder = strategies_root / "draft_20261214_0954"
+    folder.mkdir()
+    (folder / "settings.py").write_text(
+        "settings = {\n"
+        '    "is_enabled": False,\n'
+        '    "meta": {"key": "draft_20261214_0954", "display_name": "三年低点"},\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    promoted = promote_draft("draft_20261214_0954")
+    assert promoted["ok"] is True
+    assert promoted["key"] == "s_20261214_0954"
+    assert (strategies_root / "s_20261214_0954" / "settings.py").is_file()
+
+
+def test_model_names_the_draft(
+    strategies_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = strategies_root / "draft_20261214_0954"
+    folder.mkdir()
+    (folder / "settings.py").write_text(
+        "settings = {\n"
+        '    "is_enabled": False,\n'
+        '    "meta": {"key": "draft_20261214_0954", "display_name": "空白策略模板",\n'
+        '            "details": {"entry": ["回到三年低点附近就买入"]}},\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_plan.plan_patch_from_text",
+        lambda *_a, **_k: {
+            "display_name": "三年低点",
+            "key": "three_year_low",
+            "entry": ["回到三年低点附近就买入"],
+        },
+    )
+    filled = absorb_plan_words("draft_20261214_0954", "回到三年低点附近就买入", provider_id="local")
+    assert filled["key"] == "draft_three_year_low"
+    card = plan_card(filled["key"])
+    assert "三年低点" in card
+    assert "draft_three_year_low" in card
+    assert "在 is_opportunity" not in card
+    promoted = promote_draft(filled["key"])
+    assert promoted["ok"] is True
+    assert promoted["key"] == "three_year_low"
+
+
 def test_spoken_conditions_are_written_into_the_draft(
     strategies_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

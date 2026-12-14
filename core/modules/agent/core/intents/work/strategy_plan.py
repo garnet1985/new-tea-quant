@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -23,10 +24,18 @@ _ALLOC = {
 }
 _HOLD_MODES = frozenset({"open_day", "trading_day", "natural_day"})
 _UNIVERSE = frozenset({"全市场", "采样"})
+_BLANK_NAMES = frozenset({"空白策略模板", "空白策略", "空白", "Empty strategy template", "未命名策略"})
+_PLACEHOLDER_ENTRIES = frozenset({
+    "在 is_opportunity 中实现入场条件",
+    "Implement entry conditions in is_opportunity",
+})
 _PATCH_PROMPT = (
-    "把用户这句话里已经说清的策略条件收成 JSON 对象。没说的键不要出现，不要照抄当前设置。\n"
+    "把用户这句话里已经说清的策略条件收成 JSON 对象。没说的条件不要写，不要照抄当前设置。\n"
+    "display_name 每次都要给：不超过 12 个字的中文策略名，概括想法，不要用用户的整句，不要用空白模板。\n"
+    "若当前目录名去掉 draft_ 后不是字母开头，再给 key：小写英文，字母开头，只含字母、数字、下划线。\n"
     "只允许这些键：\n"
-    "display_name：用户给的名字。\n"
+    "display_name：短中文名。\n"
+    "key：目录名。\n"
     "entry：字符串数组，入场条件用用户的原话。\n"
     "stop_loss：止损比例，8% 写成 -0.08。\n"
     "take_profit：数组，每项含 ratio；清仓写 close_invest true，卖出一部分写 exit_ratio。\n"
@@ -79,7 +88,7 @@ def plan_card(key: str, settings: Optional[Mapping[str, Any]] = None) -> str:
     if not template:
         return ""
     meta = settings.get("meta") if isinstance(settings.get("meta"), dict) else {}
-    name = _text(meta.get("display_name") or meta.get("name")) or key
+    name = _shown_name(meta, key)
     text = template.replace("{策略名}", name)
     text = text.replace("{key}", str(meta.get("key") or key))
     text = _replace_block(text, "- {入场条件}", _entry_lines(meta))
@@ -88,8 +97,13 @@ def plan_card(key: str, settings: Optional[Mapping[str, Any]] = None) -> str:
     text = _replace_block(text, "- {止盈}", _goal_lines(settings, "take_profit"))
     text = _replace_block(text, "- {止损}", _goal_lines(settings, "stop_loss"))
     text = _replace_line(text, "最长持有时间：{持有天数}个交易日｜自然日", _hold_line(settings))
-    text = _replace_block(text, "- {数据}", _data_lines(settings))
-    text = _replace_block(text, "- {标签}", _tag_lines(settings))
+    text = _replace_marked(text, "{数据}", _data_lines(settings))
+    tags = _tag_lines(settings)
+    if tags:
+        text = _replace_block(text, "- {标签}", tags)
+    else:
+        text = _drop_section(text, "#### 使用标签")
+    text = _replace_risk(text, settings)
     capital, mode = _capital(settings)
     text = text.replace("初始资金 {初始资金}", f"初始资金 {capital}" if capital else "初始资金 {初始资金}")
     text = text.replace("选股方式 {选股方式}", f"选股方式 {mode}" if mode else "选股方式 {选股方式}")
@@ -101,9 +115,12 @@ def normalize_plan_patch(raw: Any) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
     out: Dict[str, Any] = {}
-    name = _text(raw.get("display_name"))[:40]
-    if name:
+    name = _text(raw.get("display_name"))[:12]
+    if name and name not in _BLANK_NAMES and name not in _PLACEHOLDER_ENTRIES:
         out["display_name"] = name
+    machine_key = _plan_key(raw.get("key"))
+    if machine_key:
+        out["key"] = machine_key
     entry = raw.get("entry")
     if isinstance(entry, str):
         entry = [entry]
@@ -258,6 +275,9 @@ def absorb_plan_words(
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
         wrote = True
+        renamed = rename_draft(key, str(patch.get("key") or ""))
+        if renamed.get("ok") and renamed.get("key"):
+            key = str(renamed["key"])
     return {"ok": True, "key": key, "patch": patch, "settings": overlay, "wrote": wrote}
 
 
@@ -308,16 +328,74 @@ def open_draft(name: str = "") -> Dict[str, Any]:
     return {"ok": True, "key": leaf, "path": created.get("path") or f"strategies/{leaf}"}
 
 
+def rename_draft(key: str, bare: str) -> Dict[str, Any]:
+    """把草稿目录改成 draft_加合法名字。名字不合法或已被占用则保持原样。"""
+    text = str(key or "").strip().strip("/")
+    leaf = _plan_key(bare)
+    if not is_draft_key(text) or not leaf:
+        return {"ok": True, "key": text}
+    new_key = _DRAFT_PREFIX + leaf
+    if new_key == text:
+        return {"ok": True, "key": text}
+    src = strategy_folder(text)
+    if src is None:
+        return {"ok": False, "key": text, "error": f"草稿不存在: {text}"}
+    if strategy_folder(new_key) is not None or strategy_folder(leaf) is not None:
+        return {"ok": True, "key": text}
+    dest = src.parent / new_key
+    shutil.move(src, dest)
+    try:
+        _rewrite_meta_key(dest / "settings.py", new_key)
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "key": new_key, "error": str(exc)}
+    return {"ok": True, "key": new_key}
+
+
+def ensure_named_draft(key: str, *, provider_id: str = "") -> str:
+    """确认前补上短名和合法目录名。日期草稿不会原样拿去当正式名。"""
+    text = str(key or "").strip().strip("/")
+    if not is_draft_key(text) or strategy_folder(text) is None:
+        return text
+    settings = load_settings(text)
+    meta = settings.get("meta") if isinstance(settings.get("meta"), dict) else {}
+    bare = text.split("/")[-1][len(_DRAFT_PREFIX) :]
+    needs_name = not _usable_name(meta)
+    needs_key = not _machine(bare)
+    if not needs_name and not needs_key:
+        return text
+    entry = _entry_texts(meta)
+    patch = plan_patch_from_text(
+        entry[0] if entry else "给这个策略起个短名",
+        provider_id=provider_id,
+        settings=settings,
+    )
+    if patch:
+        merged = merge_plan_patch(settings, patch)
+        merged["is_enabled"] = bool(settings.get("is_enabled"))
+        try:
+            _write_settings(text, merged)
+        except OSError:
+            patch = {}
+    current = text
+    wanted = str(patch.get("key") or "")
+    if not wanted and needs_key:
+        wanted = _legal_bare(bare)
+    if wanted:
+        renamed = rename_draft(current, wanted)
+        if renamed.get("key"):
+            current = str(renamed["key"])
+    return current
+
+
 def promote_draft(key: str) -> Dict[str, Any]:
     """去掉 draft_ 前缀。正式名字已存在则不动。"""
     text = str(key or "").strip().strip("/")
     if not is_draft_key(text):
         return {"ok": True, "key": text}
-    bare = text.split("/")[-1][len(_DRAFT_PREFIX) :]
+    bare = _legal_bare(text.split("/")[-1][len(_DRAFT_PREFIX) :])
     parent = text.rsplit("/", 1)[0] if "/" in text else ""
     dest_key = f"{parent}/{bare}" if parent else bare
     from core.modules.strategy import Strategy
-    from core.modules.strategy.core.services.artifact_ops.ops import StrategyArtifactOps
 
     if not Strategy.is_valid_path(dest_key):
         return {"ok": False, "error": f"正式名字不合法: {dest_key}"}
@@ -329,8 +407,8 @@ def promote_draft(key: str) -> Dict[str, Any]:
     dest = src.parent / bare
     shutil.move(src, dest)
     try:
-        StrategyArtifactOps._set_meta_key(dest / "settings.py", bare)
-        StrategyArtifactOps.set_is_enabled(dest_key, True)
+        _rewrite_meta_key(dest / "settings.py", bare)
+        _set_enabled_flag(dest / "settings.py", True)
     except (OSError, ValueError) as exc:
         return {"ok": False, "error": str(exc), "key": dest_key}
     return {"ok": True, "key": dest_key}
@@ -374,11 +452,56 @@ def sweep_other_drafts(keep: str = "") -> List[str]:
 def _draft_leaf(name: str) -> str:
     raw = str(name or "").strip().strip("/")
     leaf = raw.split("/")[-1]
-    if is_draft_key(leaf):
+    if is_draft_key(leaf) and _machine(leaf[len(_DRAFT_PREFIX) :]):
         return leaf
-    if leaf and _machine(leaf):
+    if leaf and _machine(leaf) and not is_draft_key(leaf):
         return _DRAFT_PREFIX + leaf
-    return _DRAFT_PREFIX + uuid.uuid4().hex[:8]
+    return _DRAFT_PREFIX + "s_" + uuid.uuid4().hex[:8]
+
+
+def _set_enabled_flag(path: Path, enabled: bool) -> None:
+    text = path.read_text(encoding="utf-8")
+    target = "True" if enabled else "False"
+    new_text, count = re.subn(
+        r"(['\"]is_enabled['\"]\s*:\s*)(True|False)",
+        rf"\g<1>{target}",
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise ValueError(f"无法写入 is_enabled：{target}")
+    path.write_text(new_text, encoding="utf-8")
+
+
+def _rewrite_meta_key(path: Path, key: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    new_text, count = re.subn(
+        r"(['\"]key['\"]\s*:\s*['\"])[^'\"]*(['\"])",
+        lambda match: match.group(1) + key + match.group(2),
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise ValueError(f"无法写入 meta.key：{key}")
+    path.write_text(new_text, encoding="utf-8")
+
+
+def _plan_key(value: Any) -> str:
+    text = str(value or "").strip().strip("/")
+    leaf = text.split("/")[-1]
+    if leaf.startswith(_DRAFT_PREFIX):
+        leaf = leaf[len(_DRAFT_PREFIX) :]
+    return leaf if _machine(leaf) else ""
+
+
+def _legal_bare(bare: str) -> str:
+    text = str(bare or "").strip()
+    if _machine(text):
+        return text
+    prefixed = "s_" + text
+    if _machine(prefixed):
+        return prefixed
+    return "s_" + uuid.uuid4().hex[:8]
 
 
 def _machine(text: str) -> bool:
@@ -521,28 +644,59 @@ def _text(value: Any) -> str:
 
 
 def _entry_lines(meta: Mapping[str, Any]) -> List[str]:
+    return [f"- {item}" for item in _entry_texts(meta)]
+
+
+def _usable_name(meta: Mapping[str, Any]) -> str:
+    name = _text(meta.get("display_name") or meta.get("name"))
+    if not name or name in _BLANK_NAMES or name in _PLACEHOLDER_ENTRIES:
+        return ""
+    entry = _entry_texts(meta)
+    if entry and name == entry[0]:
+        return ""
+    return name
+
+
+def _shown_name(meta: Mapping[str, Any], key: str) -> str:
+    return _usable_name(meta) or "未命名"
+
+
+def _entry_texts(meta: Mapping[str, Any]) -> List[str]:
     details = meta.get("details") if isinstance(meta.get("details"), dict) else {}
     raw = details.get("entry")
     if isinstance(raw, str):
         raw = [raw]
     if not isinstance(raw, list):
         return []
-    return [f"- {_text(item)}" for item in raw if _text(item)]
+    return [_text(item) for item in raw if _text(item)]
 
 
 def _universe_line(settings: Mapping[str, Any]) -> str:
+    data = settings.get("data") if isinstance(settings.get("data"), dict) else {}
+    filt = data.get("stock_list_filter") if isinstance(data.get("stock_list_filter"), dict) else {}
+    parts: List[str] = []
+    for label, field in (("板块", "board"), ("行业", "industry"), ("地域", "area"), ("市场", "market")):
+        values = filt.get(field)
+        if isinstance(values, list):
+            names = [str(item).strip() for item in values if str(item).strip()]
+            if names:
+                parts.append(f"{label} {'、'.join(names)}")
     sampling = settings.get("sampling") if isinstance(settings.get("sampling"), dict) else {}
     if sampling.get("use_sampling"):
-        return "- 采样"
-    return "- 全市场"
+        parts.append("采样")
+    if not parts:
+        return "- 全市场"
+    return "- " + " ｜ ".join(parts)
 
 
 def _dates(settings: Mapping[str, Any]) -> str:
     simulation = settings.get("simulation") if isinstance(settings.get("simulation"), dict) else {}
     execution = simulation.get("execution") if isinstance(simulation.get("execution"), dict) else {}
-    start = str(execution.get("start_date") or "").strip() or "{开始日期}"
-    end = str(execution.get("end_date") or "").strip() or "{结束日期}"
-    return f"{start} 至 {end}"
+    start = str(execution.get("start_date") or "").strip()
+    end = str(execution.get("end_date") or "").strip()
+    if not start and not end:
+        return "有数据的全部时间"
+    return f"{start or '有数据起'} 至 {end or '至今'}"
 
 
 def _goal_lines(settings: Mapping[str, Any], name: str) -> List[str]:
@@ -587,11 +741,31 @@ def _data_lines(settings: Mapping[str, Any]) -> List[str]:
     data = settings.get("data") if isinstance(settings.get("data"), dict) else {}
     base = data.get("base") if isinstance(data.get("base"), dict) else {}
     key = str(base.get("data_key") or "").strip()
-    lines = [f"- {key}"] if key else []
+    lines: List[str] = []
+    if key:
+        names = _indicator_names(base.get("indicators"))
+        suffix = f"（含{'、'.join(names)}）" if names else ""
+        lines.append(f"- {key}{suffix}")
     required = data.get("required")
     if isinstance(required, list):
         lines.extend(f"- {str(item).strip()}" for item in required if str(item).strip())
     return lines
+
+
+def _indicator_names(raw: Any) -> List[str]:
+    if isinstance(raw, str) and raw.strip():
+        return [raw.strip()]
+    if not isinstance(raw, list):
+        return []
+    names: List[str] = []
+    for item in raw:
+        if isinstance(item, str) and item.strip():
+            names.append(item.strip())
+        elif isinstance(item, dict):
+            name = _text(item.get("name") or item.get("key") or item.get("id"))
+            if name:
+                names.append(name)
+    return names
 
 
 def _tag_lines(settings: Mapping[str, Any]) -> List[str]:
@@ -601,6 +775,71 @@ def _tag_lines(settings: Mapping[str, Any]) -> List[str]:
     if not isinstance(raw, list):
         return []
     return [f"- {str(item).strip()}" for item in raw if str(item).strip()]
+
+
+def _drop_section(text: str, heading: str) -> str:
+    rows = text.splitlines()
+    start = next((i for i, line in enumerate(rows) if line.strip() == heading), None)
+    if start is None:
+        return text
+    end = start + 1
+    while end < len(rows) and not rows[end].startswith("#"):
+        end += 1
+    return "\n".join([*rows[:start], *rows[end:]])
+
+
+def _risk_lines(settings: Mapping[str, Any]) -> List[str]:
+    simulation = settings.get("simulation") if isinstance(settings.get("simulation"), dict) else {}
+    risk = simulation.get("risk_control") if isinstance(simulation.get("risk_control"), dict) else {}
+    skip = _status_tags(risk.get("skip_enter_when"))
+    force = _status_tags(risk.get("force_exit_when"))
+    if "st" in skip or "star_st" in skip:
+        enter = "- 不投资 ST"
+    elif risk:
+        enter = "- 不限制 ST"
+    else:
+        enter = "- 未限制 ST"
+    if "st" in force or "star_st" in force:
+        held = "- 股票变成 ST 立刻清仓"
+    else:
+        held = "- 持仓变 ST 不自动清仓"
+    return [enter, held]
+
+
+def _status_tags(raw: Any) -> List[str]:
+    if not isinstance(raw, list):
+        return []
+    tags: List[str] = []
+    for item in raw:
+        if isinstance(item, dict):
+            tag = str(item.get("status") or item.get("name") or "").strip().lower()
+        else:
+            tag = str(item or "").strip().lower()
+        if tag:
+            tags.append(tag)
+    return tags
+
+
+def _replace_marked(text: str, mark: str, lines: List[str]) -> str:
+    if not lines:
+        return text
+    rows = text.splitlines()
+    indexes = [i for i, line in enumerate(rows) if mark in line]
+    if not indexes:
+        return text
+    start, end = indexes[0], indexes[-1] + 1
+    return "\n".join([*rows[:start], *lines, *rows[end:]])
+
+
+def _replace_risk(text: str, settings: Mapping[str, Any]) -> str:
+    rows = text.splitlines()
+    start = next((i for i, line in enumerate(rows) if "{不投资ST}" in line), None)
+    if start is None:
+        return text
+    end = start + 1
+    if end < len(rows) and "ST" in rows[end]:
+        end += 1
+    return "\n".join([*rows[:start], *_risk_lines(settings), *rows[end:]])
 
 
 def _capital(settings: Mapping[str, Any]) -> tuple[str, str]:

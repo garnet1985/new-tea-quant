@@ -1,4 +1,4 @@
-"""待确认回合分流：confirm | clarify | revise | abort。
+"""待确认回合分流：confirm | clarify | revise | abort | aside。
 
 产品路径用模型；正则仅无 provider / 失败时弱兜底。
 """
@@ -10,15 +10,16 @@ import logging
 import re
 from typing import Any, Dict, Literal, Optional
 
-PendingIntent = Literal["confirm", "clarify", "revise", "abort"]
+PendingIntent = Literal["confirm", "clarify", "revise", "abort", "aside"]
 
 INTENT_CONFIRM = "confirm"
 INTENT_CLARIFY = "clarify"
 INTENT_REVISE = "revise"
 INTENT_ABORT = "abort"
+INTENT_ASIDE = "aside"
 
 _VALID = frozenset(
-    {INTENT_CONFIRM, INTENT_CLARIFY, INTENT_REVISE, INTENT_ABORT}
+    {INTENT_CONFIRM, INTENT_CLARIFY, INTENT_REVISE, INTENT_ABORT, INTENT_ASIDE}
 )
 
 logger = logging.getLogger(__name__)
@@ -224,6 +225,7 @@ def _classify_pending_llm(
 
 __all__ = [
     "INTENT_ABORT",
+    "INTENT_ASIDE",
     "INTENT_CLARIFY",
     "INTENT_CONFIRM",
     "INTENT_REVISE",

@@ -46,6 +46,24 @@ _PHRASES: Tuple[Tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^特征标签计划模版$"), "tag_plan"),
     (re.compile(r"^标签报告模版$"), "tag_report"),
     (re.compile(r"^特征标签报告模版$"), "tag_report"),
+    (re.compile(r"^市场规则模版$"), "market_read"),
+    (re.compile(r"^读取市场规则模版$"), "market_read"),
+    (re.compile(r"^市场规则报告模版$"), "market_read"),
+    (re.compile(r"^市场规则计划模版$"), "market_draft"),
+    (re.compile(r"^起草市场规则模版$"), "market_draft"),
+    (re.compile(r"^新建市场规则模版$"), "market_draft"),
+    (re.compile(r"^数据表模版$"), "table_read"),
+    (re.compile(r"^读取数据表模版$"), "table_read"),
+    (re.compile(r"^数据表报告模版$"), "table_read"),
+    (re.compile(r"^数据表计划模版$"), "table_draft"),
+    (re.compile(r"^起草数据表模版$"), "table_draft"),
+    (re.compile(r"^新建数据表模版$"), "table_draft"),
+    (re.compile(r"^数据契约模版$"), "contract_read"),
+    (re.compile(r"^读取数据契约模版$"), "contract_read"),
+    (re.compile(r"^数据契约报告模版$"), "contract_read"),
+    (re.compile(r"^数据契约计划模版$"), "contract_draft"),
+    (re.compile(r"^起草数据契约模版$"), "contract_draft"),
+    (re.compile(r"^新建数据契约模版$"), "contract_draft"),
 )
 
 def debug_template_reply(text: str) -> Optional[str]:
@@ -94,6 +112,18 @@ def debug_template_reply(text: str) -> Optional[str]:
         return _tag_plan_preview()
     if kind == "tag_report":
         return _tag_report_preview()
+    if kind == "market_read":
+        return _market_read_preview()
+    if kind == "market_draft":
+        return _market_draft_preview()
+    if kind == "table_read":
+        return _table_read_preview()
+    if kind == "table_draft":
+        return _table_draft_preview()
+    if kind == "contract_read":
+        return _contract_read_preview()
+    if kind == "contract_draft":
+        return _contract_draft_preview()
     return _report_preview(kind)
 
 
@@ -551,6 +581,196 @@ def _tag_report_preview() -> str:
         "| {字段} | {值} |",
     ])
     return "\n\n".join([meta, gantt, per_entity, snapshot])
+
+
+def _market_rule_body() -> List[str]:
+    """读取和起草共用同一套字段。费率只在市场规则里。"""
+    return [
+        "#### 市场",
+        "",
+        "地区 {地区}，货币 {货币}，日历 {日历}，时区 {时区}",
+        "",
+        "涨跌颜色 {红涨｜绿涨}，一年约 {交易日数} 个交易日",
+        "",
+        "#### 交易",
+        "",
+        "- 卖出 T+{卖出限制}，交收 T+{交收}",
+        "- 做空 {允许｜不允许}",
+        "- 最低成交额 {最低成交额}",
+        "",
+        "#### 交易时段",
+        "",
+        "| 开始 | 结束 |",
+        "| --- | --- |",
+        "| {开盘} | {收盘} |",
+        "| {开盘} | {收盘} |",
+        "",
+        "#### 涨跌停",
+        "",
+        "默认幅度 {涨跌幅}。涨停 {不能买｜可以买}，跌停 {不能卖｜可以卖}。",
+        "",
+        "| 板块 | 怎么认 | 幅度 |",
+        "| --- | --- | --- |",
+        "| {板块} | {代码规则} | {幅度} |",
+        "| {板块} | {代码规则} | {幅度} |",
+        "",
+        "#### 手数",
+        "",
+        "默认最少 {最小手数}，之后按 {步进} 递增。",
+        "",
+        "| 板块 | 怎么认 | 最少 | 步进 |",
+        "| --- | --- | --- | --- |",
+        "| {板块} | {代码规则} | {最少} | {步进} |",
+        "",
+        "#### 费用",
+        "",
+        "费率在这套规则里，不写在策略设置里。",
+        "",
+        "| 费用 | 方向 | 费率 | 最低 |",
+        "| --- | --- | --- | --- |",
+        "| {费用} | {买卖｜仅买入｜仅卖出} | {费率} | {最低} |",
+        "| {费用} | {买卖｜仅买入｜仅卖出} | {费率} | {最低} |",
+        "",
+        "#### 采样分层",
+        "",
+        "| 分层 | 怎么认 |",
+        "| --- | --- |",
+        "| {分层} | {代码规则} |",
+        "| {分层} | {代码规则} |",
+    ]
+
+
+def _market_read_preview() -> str:
+    lines = [
+        "## 市场规则",
+        "",
+        "以下是 {名称} 的现行规则",
+        "",
+        "名称：{名称}，唯一标识：{market_id}",
+        "",
+        "{说明}",
+        "",
+    ]
+    lines.extend(_market_rule_body())
+    lines.extend([
+        "",
+        "[到数据范围查看](/settings/data)",
+    ])
+    return "\n".join(lines)
+
+
+def _market_draft_preview() -> str:
+    lines = [
+        "## 市场规则计划",
+        "",
+        "以下是为您草拟的{名称}市场规则",
+        "",
+        "名称：{名称}，唯一标识：{market_id}",
+        "",
+        "{说明}",
+        "",
+    ]
+    lines.extend(_market_rule_body())
+    lines.append("")
+    lines.extend(_plan_close("按计划新建"))
+    return "\n".join(lines)
+
+
+def _table_fields() -> List[str]:
+    return [
+        "#### 字段",
+        "",
+        "| 字段 | 类型 | 可空 | 说明 |",
+        "| --- | --- | --- | --- |",
+        "| {字段} | {类型} | {是｜否} | {说明} |",
+        "| {字段} | {类型} | {是｜否} | {说明} |",
+    ]
+
+
+def _table_read_preview() -> str:
+    lines = [
+        "## 数据表",
+        "",
+        "以下是 {表名} 的现行结构",
+        "",
+        "表名：{表名}，属主 {系统｜用户}",
+        "",
+        "种类 {数据｜对照｜缓存｜临时｜元数据}，主键 {主键}",
+        "",
+    ]
+    lines.extend(_table_fields())
+    lines.extend([
+        "",
+        "系统表的结构不要直接改。用户表名是 cust_ 开头，定义在自定义模块里。",
+    ])
+    return "\n".join(lines)
+
+
+def _table_draft_preview() -> str:
+    lines = [
+        "## 数据表计划",
+        "",
+        "以下是为您草拟的{表名}",
+        "",
+        "表名须是 cust_{种类}_主题。种类 {数据｜对照｜缓存｜临时｜元数据}，主键 {主键}",
+        "",
+    ]
+    lines.extend(_table_fields())
+    lines.append("")
+    lines.extend(_plan_close("按计划新建"))
+    return "\n".join(lines)
+
+
+def _contract_body() -> List[str]:
+    return [
+        "时序 {是｜否}，按实体 {是｜否}",
+        "",
+        "{说明}",
+        "",
+        "#### 怎么取",
+        "",
+        "- 时间字段 {时间字段}。不是时序就没有这一项",
+        "- 按实体时，名单来自 {实体清单}，行里的身份字段是 {身份字段}",
+        "- 同一实体里不重复的键 {唯一键}",
+        "",
+        "契约只查已经落地的数据。底下的表是空的，要先更新数据源。",
+    ]
+
+
+def _contract_read_preview() -> str:
+    lines = [
+        "## 数据契约",
+        "",
+        "以下是 {名称} 的现行契约",
+        "",
+        "名称：{名称}，唯一标识：{key}",
+        "",
+        "来源 {系统｜自定义}",
+        "",
+    ]
+    lines.extend(_contract_body())
+    lines.extend([
+        "",
+        "[到数据契约页面查看](/advanced/data-contracts)",
+    ])
+    return "\n".join(lines)
+
+
+def _contract_draft_preview() -> str:
+    lines = [
+        "## 数据契约计划",
+        "",
+        "以下是为您草拟的{名称}数据契约",
+        "",
+        "名称：{名称}，唯一标识：{key}",
+        "",
+        "范围 {全局｜按实体}",
+        "",
+    ]
+    lines.extend(_contract_body())
+    lines.append("")
+    lines.extend(_plan_close("按计划新建"))
+    return "\n".join(lines)
 
 
 def _report_preview(scenario: str) -> str:

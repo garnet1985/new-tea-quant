@@ -842,6 +842,21 @@ body.ntq-assistant-dock--gesturing {
   background: rgba(125, 211, 252, 0.05);
 }
 
+.ntq-assistant-md__section--market {
+  border-color: rgba(96, 165, 250, 0.28);
+  background: rgba(96, 165, 250, 0.06);
+}
+
+.ntq-assistant-md__section--table {
+  border-color: rgba(251, 146, 60, 0.28);
+  background: rgba(251, 146, 60, 0.06);
+}
+
+.ntq-assistant-md__section--contract {
+  border-color: rgba(45, 212, 191, 0.28);
+  background: rgba(45, 212, 191, 0.06);
+}
+
 .ntq-assistant-md__section--plan {
   border-color: rgba(167, 139, 250, 0.5);
   background:
@@ -915,6 +930,21 @@ body.ntq-assistant-dock--gesturing {
 .ntq-assistant-md__h--layer-tag {
   color: #7dd3fc;
   border-left-color: rgba(125, 211, 252, 0.75);
+}
+
+.ntq-assistant-md__h--layer-market {
+  color: #93c5fd;
+  border-left-color: rgba(147, 197, 253, 0.75);
+}
+
+.ntq-assistant-md__h--layer-table {
+  color: #fdba74;
+  border-left-color: rgba(251, 146, 60, 0.75);
+}
+
+.ntq-assistant-md__h--layer-contract {
+  color: #5eead4;
+  border-left-color: rgba(45, 212, 191, 0.75);
 }
 
 .ntq-assistant-md__h--layer-advice {
@@ -1124,6 +1154,21 @@ body.ntq-assistant-dock--gesturing {
 .ntq-assistant-md__section--capital .ntq-assistant-md__slot {
   color: #fffbeb;
   text-shadow: 0 0 14px rgba(252, 211, 77, 0.9);
+}
+
+.ntq-assistant-md__section--table .ntq-assistant-md__slot {
+  color: #fff7ed;
+  text-shadow: 0 0 14px rgba(251, 146, 60, 0.9);
+}
+
+.ntq-assistant-md__section--contract .ntq-assistant-md__slot {
+  color: #f0fdfa;
+  text-shadow: 0 0 14px rgba(45, 212, 191, 0.9);
+}
+
+.ntq-assistant-md__section--market .ntq-assistant-md__slot {
+  color: #eff6ff;
+  text-shadow: 0 0 14px rgba(96, 165, 250, 0.9);
 }
 
 .ntq-assistant-md__section--plan .ntq-assistant-md__slot {

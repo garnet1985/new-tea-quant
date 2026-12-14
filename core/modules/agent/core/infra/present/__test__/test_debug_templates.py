@@ -149,6 +149,46 @@ def test_scan_phrase_returns_template_skeleton() -> None:
     assert "::bar {取值}" in tag_report
     assert "| 字段 | 值 |" in tag_report
     assert "/advanced/tags" in tag_report
+    market = debug_template_reply("读取市场规则模版")
+    assert market and "## 市场规则" in market
+    assert debug_template_reply("市场规则模版") == market
+    assert debug_template_reply("市场规则报告模版") == market
+    assert "{market_id}" in market and "费率在这套规则里" in market
+    assert "| 费用 | 方向 | 费率 | 最低 |" in market
+    assert market.strip().endswith("](/settings/data)")
+    assert "按计划新建" not in market
+    draft = debug_template_reply("起草市场规则模版")
+    assert draft and "## 市场规则计划" in draft
+    assert debug_template_reply("市场规则计划模版") == draft
+    assert debug_template_reply("新建市场规则模版") == draft
+    assert "涨跌停" in draft and "采样分层" in draft
+    assert draft.strip().endswith("按计划新建")
+    table = debug_template_reply("读取数据表模版")
+    assert table and "## 数据表" in table
+    assert debug_template_reply("数据表模版") == table
+    assert debug_template_reply("数据表报告模版") == table
+    assert "{表名}" in table and "| 字段 | 类型 | 可空 | 说明 |" in table
+    assert "系统表的结构不要直接改" in table
+    assert "按计划新建" not in table
+    table_draft = debug_template_reply("起草数据表模版")
+    assert table_draft and "## 数据表计划" in table_draft
+    assert debug_template_reply("数据表计划模版") == table_draft
+    assert debug_template_reply("新建数据表模版") == table_draft
+    assert "cust_{种类}_主题" in table_draft
+    assert table_draft.strip().endswith("按计划新建")
+    contract = debug_template_reply("读取数据契约模版")
+    assert contract and "## 数据契约" in contract
+    assert debug_template_reply("数据契约模版") == contract
+    assert debug_template_reply("数据契约报告模版") == contract
+    assert "{key}" in contract and "契约只查已经落地的数据" in contract
+    assert contract.strip().endswith("](/advanced/data-contracts)")
+    assert "按计划新建" not in contract
+    contract_draft = debug_template_reply("起草数据契约模版")
+    assert contract_draft and "## 数据契约计划" in contract_draft
+    assert debug_template_reply("数据契约计划模版") == contract_draft
+    assert debug_template_reply("新建数据契约模版") == contract_draft
+    assert "时间字段" in contract_draft and "身份字段" in contract_draft
+    assert contract_draft.strip().endswith("按计划新建")
 
 
 def test_debug_phrase_skips_pipeline(monkeypatch) -> None:

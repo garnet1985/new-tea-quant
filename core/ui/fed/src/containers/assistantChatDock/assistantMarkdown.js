@@ -43,7 +43,7 @@ function toneForUnsignedPercent(before) {
 /**
  * Highlight signed metrics (+4.31% / -13%) and context-aware bare percents.
  */
-const HIGHLIGHT_SLOT = /\{扫描日期\}|\{M\}|\{N\}|\{策略名\}|\{key\}|\{股票数\}|\{开始日期\}|\{结束日期\}|\{机会总数\}|\{分布结论\}|\{中位数\}|\{每股机会\}|\{间隔天数\}|\{交易笔数\}|\{年化收益\}|\{胜率\}|\{平均每笔\}|\{平均持仓\}|\{盈亏中位数\}|\{初始资金\}|\{期末权益\}|\{总收益\}|\{最大回撤\}|\{资金利用率\}/g;
+const HIGHLIGHT_SLOT = /\{扫描日期\}|\{M\}|\{N\}|\{策略名\}|\{名称\}|\{表名\}|\{key\}|\{market_id\}|\{股票数\}|\{开始日期\}|\{结束日期\}|\{机会总数\}|\{分布结论\}|\{中位数\}|\{每股机会\}|\{间隔天数\}|\{交易笔数\}|\{年化收益\}|\{胜率\}|\{平均每笔\}|\{平均持仓\}|\{盈亏中位数\}|\{初始资金\}|\{期末权益\}|\{总收益\}|\{最大回撤\}|\{资金利用率\}/g;
 
 function paintSlots(text, keyPrefix) {
   const source = String(text || '');
@@ -231,6 +231,9 @@ function headingLayerClass(title) {
   if (/归因|止盈止损对照|止盈止损/.test(text)) return 'ntq-assistant-md__h--layer-attr';
   if (/滚动|多时段/.test(text)) return 'ntq-assistant-md__h--layer-roll';
   if (/特征标签|标签计算/.test(text)) return 'ntq-assistant-md__h--layer-tag';
+  if (/市场规则/.test(text)) return 'ntq-assistant-md__h--layer-market';
+  if (/数据表/.test(text)) return 'ntq-assistant-md__h--layer-table';
+  if (/数据契约/.test(text)) return 'ntq-assistant-md__h--layer-contract';
   if (/扫描报告/.test(text)) return 'ntq-assistant-md__h--layer-scan';
   if (/建议|下一步/.test(text)) return 'ntq-assistant-md__h--layer-advice';
   return '';

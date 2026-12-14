@@ -68,10 +68,9 @@ def test_scanner_pipeline_scan_calls_run() -> None:
             "core.modules.strategy.core.engines.scanner.pipeline.DataManager",
             return_value=object(),
         ):
-            with patch.object(
-                ScanDateResolver,
-                "load_kline_latest_date",
-                return_value="20240110",
+            with patch(
+                "core.infra.project_context.ProjectContext.has_base_data",
+                return_value=True,
             ):
                 with patch.object(
                     ScanDateResolver,
@@ -100,7 +99,10 @@ def test_scanner_pipeline_scan_demo_without_kline_raises() -> None:
             "core.modules.strategy.core.engines.scanner.pipeline.DataManager",
             return_value=object(),
         ):
-            with patch.object(ScanDateResolver, "load_kline_latest_date", return_value=""):
+            with patch(
+                "core.infra.project_context.ProjectContext.has_base_data",
+                return_value=False,
+            ):
                 with patch.object(ScannerPipeline, "run") as run:
                     with pytest.raises(ValueError, match="没有日 K"):
                         ScannerPipeline.scan("demo", demo=True)
@@ -124,7 +126,10 @@ def test_scanner_pipeline_scan_strict_gate_raises() -> None:
             "core.modules.strategy.core.engines.scanner.pipeline.DataManager",
             return_value=object(),
         ):
-            with patch.object(ScanDateResolver, "load_kline_latest_date", return_value="20240110"):
+            with patch(
+                "core.infra.project_context.ProjectContext.has_base_data",
+                return_value=True,
+            ):
                 with patch.object(
                     ScanDateResolver,
                     "strict_data_block_reason",

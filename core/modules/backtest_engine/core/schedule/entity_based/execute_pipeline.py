@@ -62,6 +62,7 @@ class EntityExecutePipeline:
         *,
         execute_fn: EntityExecutor.ExecuteFn,
         task_name: str = "",
+        step_label: str = "",
         on_before_all_tasks_start: Optional[Callable[[Any, List[Any]], None]] = None,
         on_task_start: Optional[TaskStartFn] = None,
         on_task_complete: Optional[TaskCompleteFn] = None,
@@ -76,6 +77,7 @@ class EntityExecutePipeline:
             task_name=label,
             run_mode=BacktestMode.ENTITY_BASED.value,
             enable_progress_display=enable_progress_display,
+            step_label=step_label,
         )
         progress.mark_phase(RunPhase.PREP)
 

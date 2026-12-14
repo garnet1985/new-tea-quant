@@ -236,13 +236,17 @@ class TestStrategyApi(unittest.TestCase):
         self.assertTrue(out["ok"])
 
     def test_simulate_full_raises(self) -> None:
-        with patch.object(
-            strategy_mod.DiscoveryService,
-            "find_strategy",
-            return_value=MagicMock(),
+        with patch(
+            "core.infra.project_context.ProjectContext.has_base_data",
+            return_value=True,
         ):
-            with self.assertRaises(ValueError):
-                Strategy.simulate("any", kind=SimulateKind.FULL)
+            with patch.object(
+                strategy_mod.DiscoveryService,
+                "find_strategy",
+                return_value=MagicMock(),
+            ):
+                with self.assertRaises(ValueError):
+                    Strategy.simulate("any", kind=SimulateKind.FULL)
 
 
 if __name__ == "__main__":

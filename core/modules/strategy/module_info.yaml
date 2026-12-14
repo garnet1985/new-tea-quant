@@ -26,6 +26,8 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - 投资模拟逐笔表可点进单股 K 线；成交记录按股票认产物目录
+  - 机会盘点、价格回测、扫描的终端进度带上步骤名
   - 恢复写盘短卡 docs/use_strategy_hooks.md（及 write_strategy / use_indicators / config_strategy_settings）；USER_GUIDE 断链补齐；反模式补 len(records)
   - 补齐 how-to 短卡（run/report/workbench/decision/sharpe）与 HOW_TO_INDEX.md 短目录
   - validate_artifact 对齐 to_usable（goal.ratio 等开跑硬门槛不再假绿）

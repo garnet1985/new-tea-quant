@@ -30,6 +30,8 @@ function CapitalAllocationReport({
   showStockGrid = true,
   showTradeChart = true,
   hideTitle = false,
+  onStockSelect,
+  stockLinkEnabled = false,
 }) {
   const { t } = useLocaleMessages('ui.strategy.');
   const resolvedTitle = title != null && title !== ''
@@ -42,7 +44,7 @@ function CapitalAllocationReport({
   const { stockSearch, setStockSearch, derivedStockRows, filteredRows } = useReportStockSearch(stockRows);
 
   const stockColumns = useMemo(() => [
-    stockCodeColumn({ t }),
+    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
     stockNameColumn(t),
     {
       field: 'tradeCount',
@@ -62,7 +64,7 @@ function CapitalAllocationReport({
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
-  ], [t]);
+  ], [onStockSelect, stockLinkEnabled, t]);
 
   if (!metrics || typeof metrics !== 'object') {
     return <ReportUnavailableHint />;
@@ -81,6 +83,8 @@ function CapitalAllocationReport({
       <PortfolioTradeLifecycleTable
         metrics={metrics}
         showChartAction={showTradeChart}
+        onStockSelect={onStockSelect}
+        stockLinkEnabled={stockLinkEnabled}
       />
 
       {showStockSampleGrid ? (

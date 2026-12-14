@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 # 当天有行情的股票数至少要达到上一开市日的这个比例，才算对齐。
 _STRICT_COVERAGE = 0.8
-NO_DAILY_KLINE = "无法扫描：本地没有日 K 线。"
 
 
 def display_calendar_date(value: str) -> str:

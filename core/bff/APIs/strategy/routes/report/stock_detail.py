@@ -82,26 +82,24 @@ class WorkbenchStockDetail:
             "stock_id": sid,
         }
 
-        if normalized_step not in (
-            WorkbenchStep.ENUM.value,
-            WorkbenchStep.PRICE.value,
-        ):
-            return {
-                **common,
-                "step_ready": False,
-                "detail_available": False,
-                "message": "该步骤单股详情尚未开放（仅枚举与价格回测）",
-                "stock_name": cls._stock_display_name(sid),
-                "backtest_period": cls._backtest_period(row, step=normalized_step),
-                "candles": [],
-                "markers": [],
-                "indicator_series": [],
-                "report": {"placeholder": True, "message": "即将支持"},
-            }
-
+        if normalized_step == WorkbenchStep.PORTFOLIO.value:
+            return cls._build_portfolio(name, row, sid, common, int(version))
         if normalized_step == WorkbenchStep.PRICE.value:
             return cls._build_price(name, row, sid, common, int(version))
-        return cls._build_enum(name, row, sid, common, int(version))
+        if normalized_step == WorkbenchStep.ENUM.value:
+            return cls._build_enum(name, row, sid, common, int(version))
+        return {
+            **common,
+            "step_ready": False,
+            "detail_available": False,
+            "message": "该步骤单股详情尚未开放",
+            "stock_name": cls._stock_display_name(sid),
+            "backtest_period": cls._backtest_period(row, step=normalized_step),
+            "candles": [],
+            "markers": [],
+            "indicator_series": [],
+            "report": {"placeholder": True, "message": "即将支持"},
+        }
 
     # ── enum ──────────────────────────────────────────────────────────
 
@@ -242,6 +240,211 @@ class WorkbenchStockDetail:
             "chart_layers": chart_layers,
             "report": {"available": False, "message": "价格回测单股指标报告即将支持"},
         }
+
+    # ── portfolio ─────────────────────────────────────────────────────
+
+    @classmethod
+    def _build_portfolio(
+        cls,
+        strategy_name: str,
+        row: Dict[str, Any],
+        sid: str,
+        common: Dict[str, Any],
+        version: int,
+    ) -> Dict[str, Any]:
+        slot = cls._slot(row, "portfolio")
+        backtest_period = cls._backtest_period(row, step="portfolio", slot=slot)
+        output_dir = cls._resolve_output_dir(
+            strategy_name, "portfolio", slot, version, entity_id=sid
+        )
+        stock_name = cls._stock_display_name(sid, output_dir=output_dir, step="portfolio")
+        if output_dir is None:
+            return cls._unavailable(
+                common,
+                stock_name,
+                backtest_period,
+                message="投资模拟产物目录不可用，请重新执行投资模拟",
+            )
+        trades = cls._load_portfolio_trades(output_dir, sid)
+        if not trades:
+            return cls._unavailable(
+                common,
+                stock_name,
+                backtest_period,
+                message="未找到该股的成交记录，请重新执行投资模拟",
+            )
+        settings = cls._settings_from_row(row)
+        candles, indicator_series, kline_params = cls._load_chart(
+            sid, settings, backtest_period
+        )
+        chart_layers = cls._load_chart_layers(
+            sid, settings, backtest_period, strategy_name=strategy_name
+        )
+        enum_rows = cls._enum_rows_for_portfolio(strategy_name, row, sid, version)
+        markers = cls._portfolio_markers(trades, candles, enum_rows)
+        market_id = cls._market_id_from_settings(settings)
+        pnl_color_rule = cls._pnl_color_rule(market_id)
+        return {
+            **common,
+            "step_ready": True,
+            "detail_available": bool(candles),
+            "message": "" if candles else "K 线数据为空，请检查数据导入与回测区间",
+            "stock_name": stock_name,
+            "market_id": market_id,
+            "pnl_color_rule": pnl_color_rule,
+            "backtest_period": backtest_period,
+            "kline_params": kline_params,
+            "candles": candles,
+            "markers": markers,
+            "indicator_series": indicator_series,
+            "chart_layers": chart_layers,
+            "report": {"available": False},
+        }
+
+    @classmethod
+    def _enum_rows_for_portfolio(
+        cls,
+        strategy_name: str,
+        row: Dict[str, Any],
+        sid: str,
+        version: int,
+    ) -> List[EnumResult]:
+        enum_slot = cls._slot(row, "enum")
+        enum_dir = cls._resolve_output_dir(
+            strategy_name, "enum", enum_slot, version, entity_id=sid
+        )
+        if enum_dir is None:
+            return []
+        return cls._load_enum_investments(enum_dir, sid)
+
+    @staticmethod
+    def _load_portfolio_trades(output_dir: Path, entity_id: str) -> List[Dict[str, Any]]:
+        from core.modules.strategy.core.services.artifacts import ArtifactStore
+
+        store = ArtifactStore.at(output_dir, kind="portfolio")
+        try:
+            raw = store.read_json("trades")
+        except Exception:
+            logger.debug("读取 trades 失败 dir=%s", output_dir, exc_info=True)
+            return []
+        rows = raw if isinstance(raw, list) else []
+        if isinstance(raw, dict):
+            inner = raw.get("trades") or raw.get("items") or []
+            rows = inner if isinstance(inner, list) else []
+        want = str(entity_id or "").strip()
+        out: List[Dict[str, Any]] = []
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("entity_id") or "").strip() != want:
+                continue
+            side = str(item.get("side") or "").strip().lower()
+            if side not in {"buy", "sell"}:
+                continue
+            out.append(item)
+        return out
+
+    @classmethod
+    def _portfolio_markers(
+        cls,
+        trades: Sequence[Dict[str, Any]],
+        candles: List[Dict[str, Any]],
+        enum_rows: Sequence[EnumResult],
+    ) -> List[Dict[str, Any]]:
+        by_date = cls._candle_index_by_date(candles)
+        by_inv: Dict[str, EnumResult] = {}
+        for row in enum_rows or []:
+            inv_id = str(row.investment_id or "").strip()
+            if inv_id:
+                by_inv[inv_id] = row
+        buy_cost_by_inv: Dict[str, float] = {}
+        for trade in trades:
+            if str(trade.get("side") or "").strip().lower() != "buy":
+                continue
+            inv_id = str(trade.get("investment_id") or "").strip()
+            cost = cls._portfolio_booked_cost(trade, side="buy")
+            if inv_id and cost is not None:
+                buy_cost_by_inv[inv_id] = cost
+        markers: List[Dict[str, Any]] = []
+        for trade in trades:
+            day = Utils.date.normalize_str(str(trade.get("date") or "")) or ""
+            if not day or day not in by_date:
+                continue
+            side = str(trade.get("side") or "").strip().lower()
+            bar = by_date[day]
+            fill = cls._round_price(cls._float_or_none(trade.get("price")))
+            inv_id = str(trade.get("investment_id") or "").strip()
+            detail: Dict[str, Any] = {
+                "fill_price": fill,
+            }
+            shares = cls._float_or_none(trade.get("shares"))
+            if shares is not None:
+                detail["shares"] = int(shares)
+            cost = cls._portfolio_booked_cost(trade, side=side)
+            if cost is None and inv_id:
+                cost = buy_cost_by_inv.get(inv_id)
+            if cost is not None:
+                detail["cost"] = cost
+            if inv_id:
+                detail["investment_id"] = inv_id
+            signal = cls._portfolio_signal_price(by_inv.get(inv_id), side, day)
+            if signal is not None:
+                detail["signal_price"] = signal
+            y_key = "low" if side == "buy" else "high"
+            markers.append(
+                {
+                    "date": day,
+                    "price": cls._round_price(cls._float_or_none(bar.get(y_key))),
+                    "type": "buy" if side == "buy" else "sell",
+                    "label": _t(
+                        "bff.chart.marker.buy" if side == "buy" else "bff.chart.marker.sell"
+                    ),
+                    "detail": detail,
+                }
+            )
+        return markers
+
+    @classmethod
+    def _portfolio_booked_cost(cls, trade: Dict[str, Any], *, side: str) -> Optional[float]:
+        """买入成本含费用。卖出腿不把卖出额当成成本。"""
+        booked = cls._round_price(cls._float_or_none(trade.get("total_cost")))
+        if booked is not None and booked > 0:
+            return booked
+        if side != "buy":
+            return None
+        amount = cls._round_price(cls._float_or_none(trade.get("amount")))
+        if amount is not None and amount > 0:
+            return amount
+        return None
+
+    @classmethod
+    def _portfolio_signal_price(
+        cls,
+        row: Optional[EnumResult],
+        side: str,
+        day: str,
+    ) -> Optional[float]:
+        """机会盘点上的不复权信号价。对不上则不编一个。"""
+        if row is None:
+            return None
+        if side == "buy":
+            raw = float(row.trigger_price_raw or 0.0)
+            if raw <= 0:
+                raw = float(row.trigger_price or 0.0)
+            return cls._round_price(raw) if raw > 0 else None
+        for goal in row.completed_goals or []:
+            goal_day = Utils.date.normalize_str(str(goal.date or "")) or ""
+            if goal_day != day:
+                continue
+            raw = float(goal.price_raw or 0.0)
+            if raw > 0:
+                return cls._round_price(raw)
+        exit_day = Utils.date.normalize_str(str(row.exit_date or "")) or ""
+        if exit_day == day:
+            raw = float(row.exit_price_raw or 0.0)
+            if raw > 0:
+                return cls._round_price(raw)
+        return None
 
     # ── shared helpers ────────────────────────────────────────────────
 

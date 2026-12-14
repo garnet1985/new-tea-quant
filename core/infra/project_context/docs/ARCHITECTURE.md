@@ -1,6 +1,6 @@
 # Project Context 架构文档
 
-**模块：** `infra.project_context` · **版本：** `0.6.1`
+**模块：** `infra.project_context` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -9,6 +9,7 @@
 `infra.project_context` 提供 NTQ 的「我在哪、有哪些配置、配置怎么读与合并」的统一答案：项目根与语义目录、约定式配置发现、默认与用户配置合并。
 **核心设计：** Facade 模式。包根只导出 `ProjectContext`；类型与常量走 `contracts` 或 `ProjectContext.types`；`PathManager` / `ConfigManager` / `DiscoveryManager` 为内部实现。
 - 单一入口：`ProjectContext` + namespace（`path` / `config` / `meta` / `cache` / `discovery` / `types`）
+- `has_base_data`：是否已有日 K。这是框架能否开工的门禁，不是策略规则。实现懒读 K 线表，失败视为没有。
 - 稳定路径构造，避免业务硬编码相对路径
 - 统一 `core/default_config` 与 `userspace/config` 的发现与合并语义
 

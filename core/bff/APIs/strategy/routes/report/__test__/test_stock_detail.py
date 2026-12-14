@@ -60,6 +60,68 @@ def test_enum_markers_use_trigger_date():
     assert markers[0]["detail"]["result"] == "win"
 
 
+def test_portfolio_markers_separate_signal_and_fill():
+    enum = EnumResult(
+        investment_id="lot-1",
+        trigger_price_raw=10.0,
+        entry_price_raw=10.2,
+        exit_date="20200106",
+        exit_price_raw=11.5,
+    )
+    trades = [
+        {
+            "date": "20200102",
+            "side": "buy",
+            "entity_id": "000001.SZ",
+            "investment_id": "lot-1",
+            "price": 10.2,
+            "shares": 100,
+            "total_cost": 1025.4,
+        },
+        {
+            "date": "20200106",
+            "side": "sell",
+            "entity_id": "000001.SZ",
+            "investment_id": "lot-1",
+            "price": 11.1,
+            "shares": 100,
+        },
+    ]
+    candles = [
+        {"date": "20200102", "open": 10, "high": 11, "low": 9, "close": 10},
+        {"date": "20200106", "open": 11, "high": 12, "low": 10, "close": 11},
+    ]
+    markers = WorkbenchStockDetail._portfolio_markers(trades, candles, [enum])
+    assert [m["type"] for m in markers] == ["buy", "sell"]
+    assert markers[0]["detail"]["signal_price"] == 10.0
+    assert markers[0]["detail"]["fill_price"] == 10.2
+    assert markers[0]["detail"]["shares"] == 100
+    assert markers[0]["detail"]["cost"] == 1025.4
+    assert markers[1]["detail"]["cost"] == 1025.4
+    assert markers[1]["detail"]["signal_price"] == 11.5
+    assert markers[1]["detail"]["fill_price"] == 11.1
+    assert markers[0]["price"] == 9.0
+    assert markers[1]["price"] == 12.0
+
+
+def test_portfolio_markers_omit_signal_when_enum_missing():
+    trades = [
+        {
+            "date": "20200102",
+            "side": "buy",
+            "investment_id": "lot-9",
+            "price": 8.5,
+            "shares": 200,
+        },
+    ]
+    candles = [
+        {"date": "20200102", "open": 8, "high": 9, "low": 7, "close": 8.5},
+    ]
+    markers = WorkbenchStockDetail._portfolio_markers(trades, candles, [])
+    assert "signal_price" not in markers[0]["detail"]
+    assert markers[0]["detail"]["fill_price"] == 8.5
+
+
 def test_price_markers_enter_and_exit():
     inv = PriceInvestmentRow(
         opportunity_id="p1",

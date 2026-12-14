@@ -12,6 +12,7 @@
   "bff.chart.layer.tag": "标签",
   "bff.chart.layer.weekly_close": "周收",
   "bff.chart.marker.buy": "买入",
+  "bff.chart.marker.sell": "卖出",
   "bff.chart.marker.dynamic_loss": "动态止损",
   "bff.chart.marker.exit": "出场",
   "bff.chart.marker.exit_loss": "交易完成·亏损",

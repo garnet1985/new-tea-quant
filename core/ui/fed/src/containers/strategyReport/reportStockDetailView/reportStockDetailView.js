@@ -458,19 +458,25 @@ function ReportStockDetailView({
                 )}
               </p>
             ) : null}
+            {hasChart && activeLayer === 'portfolio' ? (
+              <p className="ntq-caption ntq-muted">
+                {t(
+                  'ui.strategy.report.detail.portfolio_marks',
+                  'K 线是前复权。青 pin 买入，卖出在 K 线上方。悬停标注成交价、成交股数和成本：成交价是投资模拟入账价，不是图上的复权价；成本是这笔买入花的钱（含费用），卖出点沿用同一笔。信号价来自机会盘点。',
+                )}
+              </p>
+            ) : null}
           </>
         )}
 
         {activeLayer === 'enum' ? (
           <StockEnumDetailReport metrics={enumMetrics} />
-        ) : (
+        ) : payload?.report?.message ? (
           <div className="ntq-report-stock-detail__report-placeholder">
             <h3 className="ntq-report-stock-detail__report-title">{t('ui.strategy.report.detail.stock_report', '单股报告')}</h3>
-            <p className="ntq-muted">
-              {payload?.report?.message || t('ui.strategy.report.detail.report_na', '该步骤单股报告尚未开放')}
-            </p>
+            <p className="ntq-muted">{payload.report.message}</p>
           </div>
-        )}
+        ) : null}
     </Dialog>
   );
 }

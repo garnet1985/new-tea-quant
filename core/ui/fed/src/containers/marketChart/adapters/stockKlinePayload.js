@@ -136,6 +136,10 @@ const MARKER_DETAIL_KEY_MAP = {
   engine_trigger_price: ['ui.chart.detail.engine_trigger_price', '引擎记录价'],
   entry_date: ['ui.chart.detail.entry_date', '入场日'],
   entry_price: ['ui.chart.detail.entry_price', '入场价'],
+  signal_price: ['ui.chart.detail.signal_price', '信号价'],
+  fill_price: ['ui.chart.detail.fill_price', '成交价'],
+  shares: ['ui.chart.detail.shares', '成交股数'],
+  cost: ['ui.chart.detail.cost', '成本'],
   exit_date: ['ui.chart.detail.exit_date', '出场日'],
   exit_price: ['ui.chart.detail.exit_price', '出场价'],
   lifecycle: ['ui.chart.detail.lifecycle', '生命周期'],
@@ -155,6 +159,16 @@ function shouldSkipChartIndicatorSeries(row) {
   if (/psaraf|(^|[^a-z])psarr([^a-z]|$)/.test(blob)) return true;
   return false;
 }
+
+const MARKER_DETAIL_ORDER = [
+  'fill_price',
+  'shares',
+  'cost',
+  'signal_price',
+  'entry_price',
+  'exit_price',
+  'roi',
+];
 
 const MARKER_DETAIL_DATE_KEYS = new Set([
   'trigger_date',
@@ -209,7 +223,10 @@ function collapseOverlappingMarkers(markers) {
     const type = String(item?.type || '').trim();
     const date = String(item?.date || '').trim();
     if (!type || !date) return;
-    const key = `${type}|${date}`;
+    const lot = String(
+      item?.detail?.investment_id || item?.detail?.opportunity_id || '',
+    ).trim();
+    const key = lot ? `${type}|${date}|${lot}` : `${type}|${date}`;
     if (!kept.has(key)) {
       const copy = {
         ...item,
@@ -229,6 +246,11 @@ function formatMarkerDetailValue(key, value) {
   if (MARKER_DETAIL_DATE_KEYS.has(key)) {
     return formatMarketChartDateLabel(String(value));
   }
+  if (key === 'shares') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return String(value);
+    return String(Math.round(n));
+  }
   if (key === 'exit_ratio') {
     const n = Number(value);
     if (!Number.isFinite(n)) return String(value);
@@ -245,7 +267,15 @@ function formatMarkerTooltipHtml(marker, t) {
     || chartT(t, 'ui.chart.marker.fallback', '标记'),
   ];
   const detail = marker.detail && typeof marker.detail === 'object' ? marker.detail : {};
-  Object.entries(detail).forEach(([k, v]) => {
+  const keys = Object.keys(detail).sort((a, b) => {
+    const ia = MARKER_DETAIL_ORDER.indexOf(a);
+    const ib = MARKER_DETAIL_ORDER.indexOf(b);
+    const ra = ia === -1 ? MARKER_DETAIL_ORDER.length : ia;
+    const rb = ib === -1 ? MARKER_DETAIL_ORDER.length : ib;
+    return ra - rb;
+  });
+  keys.forEach((k) => {
+    const v = detail[k];
     if (v == null || v === '') return;
     if (k === 'planned_levels') return;
     if (k === 'is_final' || k === 'is_profit') return;

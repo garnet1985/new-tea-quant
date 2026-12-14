@@ -300,13 +300,12 @@ class ScannerPipeline:
     @classmethod
     def block_reason(cls, *, demo: bool, data_manager: Any = None) -> str:
         """没有日 K 时两种模式都拒绝。严格再看数据是否对齐。身份不参与。"""
-        from core.modules.strategy.core.engines.scanner.helpers.date_resolver import (
-            NO_DAILY_KLINE,
-        )
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
 
         dm = data_manager if data_manager is not None else DataManager(is_verbose=False)
-        if not ScanDateResolver.load_kline_latest_date(dm):
-            return NO_DAILY_KLINE
+        if not ProjectContext.has_base_data():
+            return NO_BASE_DATA
         if demo:
             if ScanDateResolver.resolve_anchor_date(dm, use_strict=False):
                 return ""
@@ -333,21 +332,18 @@ class ScannerPipeline:
             )
         except Exception:
             logger.debug("scanner page_context failed", exc_info=True)
-        from core.modules.strategy.core.engines.scanner.helpers.date_resolver import (
-            NO_DAILY_KLINE,
-        )
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
 
-        has_data = False
-        strict_block = NO_DAILY_KLINE
-        if data_mgr is not None:
+        has_data = ProjectContext.has_base_data()
+        strict_block = NO_BASE_DATA
+        if data_mgr is not None and has_data:
             try:
-                has_data = bool(ScanDateResolver.load_kline_latest_date(data_mgr))
-                if has_data:
-                    strict_block = ScanDateResolver.strict_data_block_reason(data_mgr)
+                strict_block = ScanDateResolver.strict_data_block_reason(data_mgr)
             except Exception:
                 logger.debug("scanner strict gate failed", exc_info=True)
                 has_data = False
-                strict_block = NO_DAILY_KLINE
+                strict_block = NO_BASE_DATA
         return {
             "data_end": data_end,
             "demo_scan_cutoff_date": demo_scan_cutoff_date or None,
@@ -680,6 +676,7 @@ class ScannerPipeline:
                 performance=performance,
                 callbacks=ScannerJobExecutor.build_run_callbacks(),
                 task_name=f"scanner_{strategy_info.key or 'run'}",
+                step_label="扫描",
             )
         finally:
             ScannerJobExecutor.clear_progress()

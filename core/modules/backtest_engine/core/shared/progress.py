@@ -105,9 +105,11 @@ class RunProgressReporter:
         run_mode: str,
         execute_total: int = 0,
         enable_progress_display: bool = True,
+        step_label: str = "",
     ) -> None:
         self._task_name = task_name or "backtest"
         self._run_mode = run_mode
+        self._step_label = str(step_label or "").strip()
         self._execute_total = max(0, execute_total)
         self._enable_display = enable_progress_display
         self._phase_floor = 0.0
@@ -163,17 +165,28 @@ class RunProgressReporter:
         if callable(hook):
             hook(completed)
 
+    def _count_label(self) -> str:
+        if self._run_mode == "slice_based":
+            return "切片"
+        return "批次"
+
     def _maybe_display(self, snapshot: RunProgressSnapshot, *, detail: bool) -> None:
         if not self._enable_display:
             return
-        head = f"任务：{self._task_name} {self._run_mode} "
+        head = f"任务：{self._task_name}"
+        if self._step_label:
+            head += f" 步骤：{self._step_label}"
+        elif self._run_mode:
+            head += f" {self._run_mode}"
         attached = self._attached
         if attached is not None and attached.total > 1:
-            head += f"第 {attached.index}/{attached.total} 轮，"
+            head += f" 第 {attached.index}/{attached.total} 轮，"
+        else:
+            head += " "
         if detail and snapshot.execute_total > 0:
             line = (
                 f"{head}"
-                f"回测进度：{snapshot.execute_completed}/{snapshot.execute_total}，"
+                f"{self._count_label()}：{snapshot.execute_completed}/{snapshot.execute_total}，"
                 f"执行总进度：{snapshot.percent:.0f}%"
             )
         else:

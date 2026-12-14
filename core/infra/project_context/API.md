@@ -1,6 +1,6 @@
 # Project Context API 文档
 
-**模块：** `infra.project_context` · **版本：** `0.6.1`
+**模块：** `infra.project_context` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -18,6 +18,14 @@
 ## ProjectContext
 
 **描述：** 项目上下文门面（Facade）— `path` / `config` / `meta` / `cache` / `discovery` / `types` 命名空间
+
+### has_base_data
+
+`ProjectContext.has_base_data() -> bool`
+
+- **类型：** `classmethod`
+- **状态：** `beta`
+- **描述：** 本地是否已有至少一根日 K。没有日 K 时扫描、回测和助手里的策略作业都无法进行。读不到 K 线表时返回 `False`。
 
 ### path
 

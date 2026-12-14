@@ -24,6 +24,13 @@ class ProjectContext:
     _debug = False
 
     @classmethod
+    def has_base_data(cls) -> bool:
+        """本地是否已有日 K。没有日 K 时，扫描和回测都无法进行。"""
+        from core.infra.project_context.core.base_data import has_base_data
+
+        return has_base_data()
+
+    @classmethod
     def is_debug(cls) -> bool:
         return cls._debug
 

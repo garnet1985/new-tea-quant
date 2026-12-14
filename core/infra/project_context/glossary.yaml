@@ -1,5 +1,5 @@
 # Project Context 术语表
-# Version: 0.6.1
+# Version: 0.6.2
 # Compatible-Core: 0.6.1
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
@@ -11,6 +11,7 @@ terms:
     definition: |
       项目路径与配置 Facade：userspace 在哪、策略/Tag 目录、默认配置与覆盖合并、core meta、
       缓存清理等。挂载 path / config / meta / cache / discovery / types。
+      `has_base_data` 回答本地有没有日 K。
       不要 deep-import PathManager / ConfigManager，也不要再用旧名 ProjectContextManager。
     in_code: "from core.infra.project_context import ProjectContext"
     aliases: []

@@ -257,6 +257,7 @@ class EnumeratorPipeline:
                 performance=performance,
                 callbacks=callbacks,
                 task_name=task_name,
+                step_label="机会盘点",
             )
         else:
             run_result = BacktestEngine.entity_based.run(
@@ -267,6 +268,7 @@ class EnumeratorPipeline:
                 performance=performance,
                 callbacks=callbacks,
                 task_name=task_name,
+                step_label="机会盘点",
             )
 
         return cls._pack_backtest_results(run_result, report_manager=report_manager)

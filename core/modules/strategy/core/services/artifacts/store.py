@@ -914,6 +914,26 @@ class PortfolioStore(ArtifactStore):
 
     KIND = SimulateKind.PORTFOLIO
 
+    def has_investments(self, entity_id: str) -> bool:
+        """成交记录里是否有这只股票。组合层没有逐股文件，只看 trades。"""
+        eid = str(entity_id or "").strip()
+        if not eid or not self.file("trades").is_file():
+            return False
+        try:
+            raw = self.read_json("trades")
+        except Exception:
+            return False
+        rows = raw if isinstance(raw, list) else []
+        if isinstance(raw, dict):
+            inner = raw.get("trades") or raw.get("items") or []
+            rows = inner if isinstance(inner, list) else []
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("entity_id") or "").strip() == eid:
+                return True
+        return False
+
     @classmethod
     def simulation_root(
         cls,

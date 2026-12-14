@@ -295,6 +295,12 @@ class Strategy:
             3. 未命中：price/portfolio 先按指纹找 enum vid；无则先 enum 再本 step
             4. 每步完成后 ``SimulationVersionStore.record_step_complete``
         """
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
+
+        if not ProjectContext.has_base_data():
+            raise ValueError(NO_BASE_DATA)
+
         strategy_info = DiscoveryService.find_strategy(key_or_id)
         if strategy_info is None:
             raise ValueError(f"当前策略不存在或未启用: {key_or_id}")
@@ -878,7 +884,12 @@ class Strategy:
         ignore_cache: bool = False,
     ) -> Dict[str, Any]:
         """读 rolling.py，把窗口挂到当前主 version 上并写出对照报告。"""
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
         from .engines.rolling.pipeline import RollingPipeline
+
+        if not ProjectContext.has_base_data():
+            raise ValueError(NO_BASE_DATA)
 
         return RollingPipeline.run(key_or_id, ignore_cache=ignore_cache)
 

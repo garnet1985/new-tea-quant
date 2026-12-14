@@ -117,6 +117,24 @@ def test_scan_phrase_returns_template_skeleton() -> None:
     assert "决策模拟" in capital_slice
     assert "助手不会代做" in capital_slice
     assert "/strategy-design/{key}/decision" in capital_slice
+    attr = debug_template_reply("归因模版")
+    assert attr and "## 归因报告" in attr
+    assert debug_template_reply("归因报告模版") == attr
+    assert debug_template_reply("止盈止损对照模版") == attr
+    assert "| 取值 | {对照指标} | 相对当前配置 |" in attr
+    assert "当前配置" in attr and "#### 结论" in attr
+    assert "影响最大参数" in attr
+    assert "不是该怎么改仓" in attr
+    assert "/strategy-design/{key}/{层路径}" in attr
+    rolling = debug_template_reply("滚动模版")
+    assert rolling and "## 滚动报告" in rolling
+    assert debug_template_reply("滚动报告模版") == rolling
+    assert debug_template_reply("滚动对照模版") == rolling
+    assert "窗口之间不排名" in rolling
+    assert "| 窗口 | 机会数 | 触发股票数 | 时间分散 |" in rolling
+    assert "| 窗口 | 最大回撤 | 夏普 | 索提诺 | 卡玛 | 账户收益 |" in rolling
+    assert "不能把某一段当成整个策略的结果" in rolling
+    assert "/strategy-design/{key}/portfolio" in rolling
 
 
 def test_debug_phrase_skips_pipeline(monkeypatch) -> None:

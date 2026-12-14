@@ -215,6 +215,7 @@ def run(
     _strategy_exists = False
     _result_version = ""
     need_read_report = False
+    empty_report_reads = 0
     _stage_live = ""
     _entry_stage = ""
     _job_hint = ""
@@ -709,6 +710,19 @@ def run(
                     }
                 )
                 continue
+        if (
+            tool_name == "read_report"
+            and empty_report_reads >= 1
+            and not _result_version
+            and _stage_live != "running"
+        ):
+            return _stall_stop(
+                session_id,
+                "还没有回测结果，我不再反复读报告。"
+                "请再回复「执行」，我会直接写策略并开跑。",
+                tools_seen,
+                last_tool="read_report",
+            )
         result = use_tool(catalog, tool_name, arguments)
         # create「已存在」：幂等 already_done（工具层应已处理；此处兜底，避免当失败去注入 how-to）
         if (
@@ -892,6 +906,7 @@ def run(
             )
         # start 已受理（running/completed）→ 必须读报告，禁止直接收束
         if tool_name == "start_strategy_job" and result.get("ok"):
+            empty_report_reads = 0
             need_read_report = True
             messages.append(
                 {
@@ -899,6 +914,21 @@ def run(
                     "content": load_nudge("worker", "read_report_now"),
                 }
             )
+        if tool_name == "read_report" and not result.get("ok"):
+            err = str(result.get("error") or "")
+            if _stage_live != "running" and (
+                "没有可读" in err or "不存在" in err or "找不到" in err
+            ):
+                empty_report_reads += 1
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "没有报告。禁止再调用 read_report。"
+                            "下一步写好入场逻辑后 start_strategy_job。"
+                        ),
+                    }
+                )
         if tool_name == "read_report" and result.get("ok"):
             status = str(result.get("status") or "").strip().lower()
             # 仍在跑：有界轮询；超限则优雅收束交还话筒（挂 pending，断点续读）

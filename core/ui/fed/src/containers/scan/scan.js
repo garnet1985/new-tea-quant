@@ -50,7 +50,8 @@ const LOCALE_PREFIX = 'ui.scan.';
 function Scan() {
   const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [mode, setMode] = useState('demo');
+  const [mode, setMode] = useState('');
+  const modeTouched = useRef(false);
   const [dataEnd, setDataEnd] = useState({});
   const [demoScanCutoffDate, setDemoScanCutoffDate] = useState('');
   const [rows, setRows] = useState([]);
@@ -196,10 +197,14 @@ function Scan() {
         setDataEnd(ctxRes?.dataEnd && typeof ctxRes.dataEnd === 'object' ? ctxRes.dataEnd : {});
         setDemoScanCutoffDate(String(ctxRes?.demoScanCutoffDate || '').trim());
         setRunPostProcess(ctxRes?.enablePostProcess !== false);
+        if (!modeTouched.current) {
+          setMode(ctxRes?.defaultDemo === true ? 'demo' : 'strict');
+        }
       })
       .catch(() => {
         setDataEnd({});
         setDemoScanCutoffDate('');
+        if (!modeTouched.current) setMode('demo');
       })
       .finally(() => setContextLoading(false));
 
@@ -228,6 +233,7 @@ function Scan() {
 
   const refreshScanPrimaryActions = useCallback((options = {}) => {
     const silent = Boolean(options.silent);
+    if (mode !== 'demo' && mode !== 'strict') return;
     const demo = mode === 'demo';
     const list = Array.isArray(rows) ? rows.filter((r) => r?.name) : [];
     const reqId = readinessReqRef.current + 1;
@@ -281,7 +287,7 @@ function Scan() {
             currentVersion,
             scannedVersion,
           };
-          if (!demo && !sharedBlock && blockReason) sharedBlock = blockReason;
+          if (!sharedBlock && blockReason) sharedBlock = blockReason;
         });
         setScanPrimaryById(next);
         setScanGateById(gates);
@@ -472,7 +478,7 @@ function Scan() {
         const versionStale = Boolean(gate.versionStale);
         const isStale = settingsStale || versionStale;
         const isRerun = scanPrimaryById[id] === 'rerun' || hasResult || isStale;
-        const blocked = mode === 'strict' && gate.canScan === false;
+        const blocked = gate.canScan === false;
         const disableRun = pending || !enabled || running || blocked;
         const scannedLabel = formatStrategyVersionLabel(gate.scannedVersion);
         const currentLabel = formatStrategyVersionLabel(gate.currentVersion);
@@ -639,17 +645,26 @@ function Scan() {
         ? { label: t('ui.scan.status.checking', '校验就绪…'), status: 'neutral', variant: 'outline' }
         : { label: t('ui.scan.status.ready', '就绪'), status: 'success', variant: 'solid' };
 
+  const assumedPin = String(dataEnd?.assumed_latest_completed_trading_date || '').trim();
   const demoDesc = contextLoading
-    ? t('ui.scan.demo.cutoff_checking', '检测假定最新完成交易日中...')
-    : t('ui.scan.demo.cutoff_label', '假定最新完成交易日： {date}', { date: demoCutoffLabel });
+    ? t('ui.scan.demo.cutoff_checking', '正在确认演示扫描日…')
+    : assumedPin
+      ? t('ui.scan.demo.cutoff_label', '演示扫描日： {date}', { date: demoCutoffLabel })
+      : t('ui.scan.demo.last_data_day', '最后有行情的交易日： {date}', { date: demoCutoffLabel });
 
   const demoModeHint = contextLoading
     ? ''
-    : t(
-      'ui.scan.demo.mode_hint',
-      '您当前使用的是演示模式，最新完成的交易日是假设的（{date}）。如果您的数据源已经接入，请使用严格模式在最新市场数据中扫描机会。',
-      { date: demoCutoffLabel },
-    );
+    : assumedPin
+      ? t(
+        'ui.scan.demo.mode_hint',
+        '不超过设置里的假定截止日。行情没到那一天时，用最后完整的数据日（{date}）。',
+        { date: demoCutoffLabel },
+      )
+      : t(
+        'ui.scan.demo.mode_hint_open',
+        '没有假定截止日，演示扫描用最后有行情的交易日（{date}）。',
+        { date: demoCutoffLabel },
+      );
 
   const reportCount = readOpportunityCount(reportPayload);
 
@@ -681,6 +696,7 @@ function Scan() {
           runPostProcess={runPostProcess}
           enabledPostProcessors={enabledPostProcessors}
           onModeChange={(e) => {
+            modeTouched.current = true;
             setMode(e.target.value);
             setRunError('');
             setStrictBlockReason('');

@@ -40,6 +40,38 @@ def test_mark_phase_uses_shared_steps() -> None:
     assert finish.percent == 100.0
 
 
+def test_execute_line_names_step_and_batch() -> None:
+    reporter = RunProgressReporter(
+        task_name="strategy_dual_ma",
+        run_mode=BacktestMode.ENTITY_BASED.value,
+        step_label="机会盘点",
+        enable_progress_display=True,
+    )
+    reporter.set_execute_total(297)
+    with patch("builtins.print") as print_mock:
+        reporter.mark_execute_unit(180)
+    line = print_mock.call_args.args[0]
+    assert "步骤：机会盘点" in line
+    assert "批次：180/297" in line
+    assert "回测进度" not in line
+    assert "entity_based" not in line
+
+
+def test_slice_execute_line_names_slices() -> None:
+    reporter = RunProgressReporter(
+        task_name="strategy_dual_ma",
+        run_mode=BacktestMode.SLICE_BASED.value,
+        step_label="机会盘点",
+        enable_progress_display=True,
+    )
+    reporter.set_execute_total(40)
+    with patch("builtins.print") as print_mock:
+        reporter.mark_execute_unit(10)
+    line = print_mock.call_args.args[0]
+    assert "步骤：机会盘点" in line
+    assert "切片：10/40" in line
+
+
 def test_enable_progress_display_false_skips_output() -> None:
     reporter = RunProgressReporter(
         task_name="demo",

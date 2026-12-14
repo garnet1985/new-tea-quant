@@ -28,7 +28,7 @@
 
 ### run
 
-`BacktestEngine.run(mode, jobs, *, start="", end="", timeline=None, performance=None, task_name="", callbacks=None, enable_progress_display=True) -> RunResult`
+`BacktestEngine.run(mode, jobs, *, start="", end="", timeline=None, performance=None, task_name="", step_label="", callbacks=None, enable_progress_display=True) -> RunResult`
 
 - **状态：** `beta`
 - **描述：** 统一入口；`mode` 为 `"entity_based"` / `"slice_based"` 或 `BacktestEngine.Mode`
@@ -46,6 +46,7 @@
 | `timeline` | `list[str] \| None` | 可选开市日 points 覆盖 |
 | `performance` | `Optional[dict]` | 应用方 dispatch 配置（merge engine base） |
 | `task_name` | `str` | 展示/追踪名 |
+| `step_label` | `str` | 终端进度上的业务步骤，如「机会盘点」；空则沿用调度模式名 |
 | `callbacks` | `Optional[RunCallbacks]` | 生命周期钩子（含可选 `on_tick`） |
 | `enable_progress_display` | `bool` | 是否打 CMD 进度日志 |
 

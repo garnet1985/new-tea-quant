@@ -61,9 +61,9 @@ TURN_MAX_IN_FLIGHT = 4
 # --- 会话 / context 打包 ---
 SESSION_RECENT_TURNS = 6  # session_history 默认条数；打包另见 VERBATIM / DIGEST
 SESSION_VERBATIM_TURNS = 3
-# Navigator 分流：带最近几轮原文（纠错/指代），不是全文 transcript
-NAV_RECENT_TURNS = 2
-NAV_RECENT_REPLY_CHARS = 280
+# Navigator 分流：带最近几轮原文（指代/纠错）。正确优先，计划卡不要截成开头。
+NAV_RECENT_TURNS = 6
+NAV_RECENT_REPLY_CHARS = 4000
 SESSION_DIGEST_TURNS = 12
 SESSION_DIGEST_USER_CHARS = 80
 SESSION_DIGEST_REPLY_CHARS = 120
@@ -131,7 +131,7 @@ DIALOGUE_MOTIVES: FrozenSet[str] = frozenset(
 # --- 任务记忆（M1）---
 RECENT_TASK_CARD_LIMIT = 5
 TASK_GOAL_MAX_CHARS = 200
-TASK_ONE_LINER_MAX_CHARS = 160
+TASK_ONE_LINER_MAX_CHARS = 400
 TASK_STATUSES: FrozenSet[str] = frozenset(
     {
         "active",

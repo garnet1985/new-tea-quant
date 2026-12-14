@@ -117,9 +117,14 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gate, "is_enabled", lambda: True)
     monkeypatch.setattr(mc, "member_token", lambda: "tok")
 
-    def fake_settle(turn_id: str, *, question: str = "", outcome: str = "ok"):
+    def fake_settle(turn_id: str, *, question: str = "", outcome: str = "ok", intent: str = ""):
         settle_calls.append(
-            {"turn_id": turn_id, "question": question, "outcome": outcome}
+            {
+                "turn_id": turn_id,
+                "question": question,
+                "outcome": outcome,
+                "intent": intent,
+            }
         )
         return {
             "ok": True,
@@ -138,6 +143,7 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["catfood_spent"] == 0.37
     assert len(settle_calls) == 1
     assert settle_calls[0]["question"] == "你是谁"
+    assert settle_calls[0]["intent"] == "identity"
     assert settle_calls[0]["turn_id"]
 
 
@@ -167,9 +173,14 @@ def test_run_aborts_on_agent_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gate, "is_enabled", lambda: True)
     monkeypatch.setattr(mc, "member_token", lambda: "tok")
 
-    def fake_abort(turn_id: str, *, question: str = "", outcome: str = "error"):
+    def fake_abort(turn_id: str, *, question: str = "", outcome: str = "error", intent: str = ""):
         abort_calls.append(
-            {"turn_id": turn_id, "question": question, "outcome": outcome}
+            {
+                "turn_id": turn_id,
+                "question": question,
+                "outcome": outcome,
+                "intent": intent,
+            }
         )
         return {"ok": True, "catfood_spent": 0.0, "balance": 10.0}
 

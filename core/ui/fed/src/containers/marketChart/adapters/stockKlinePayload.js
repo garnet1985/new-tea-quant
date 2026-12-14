@@ -136,6 +136,10 @@ const MARKER_DETAIL_KEY_MAP = {
   engine_trigger_price: ['ui.chart.detail.engine_trigger_price', '引擎记录价'],
   entry_date: ['ui.chart.detail.entry_date', '入场日'],
   entry_price: ['ui.chart.detail.entry_price', '入场价'],
+  signal_price: ['ui.chart.detail.signal_price', '信号价'],
+  fill_price: ['ui.chart.detail.fill_price', '成交价'],
+  shares: ['ui.chart.detail.shares', '成交股数'],
+  cost: ['ui.chart.detail.cost', '成本'],
   exit_date: ['ui.chart.detail.exit_date', '出场日'],
   exit_price: ['ui.chart.detail.exit_price', '出场价'],
   lifecycle: ['ui.chart.detail.lifecycle', '生命周期'],
@@ -155,6 +159,16 @@ function shouldSkipChartIndicatorSeries(row) {
   if (/psaraf|(^|[^a-z])psarr([^a-z]|$)/.test(blob)) return true;
   return false;
 }
+
+const MARKER_DETAIL_ORDER = [
+  'fill_price',
+  'shares',
+  'cost',
+  'signal_price',
+  'entry_price',
+  'exit_price',
+  'roi',
+];
 
 const MARKER_DETAIL_DATE_KEYS = new Set([
   'trigger_date',
@@ -209,7 +223,10 @@ function collapseOverlappingMarkers(markers) {
     const type = String(item?.type || '').trim();
     const date = String(item?.date || '').trim();
     if (!type || !date) return;
-    const key = `${type}|${date}`;
+    const lot = String(
+      item?.detail?.investment_id || item?.detail?.opportunity_id || '',
+    ).trim();
+    const key = lot ? `${type}|${date}|${lot}` : `${type}|${date}`;
     if (!kept.has(key)) {
       const copy = {
         ...item,
@@ -229,6 +246,11 @@ function formatMarkerDetailValue(key, value) {
   if (MARKER_DETAIL_DATE_KEYS.has(key)) {
     return formatMarketChartDateLabel(String(value));
   }
+  if (key === 'shares') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return String(value);
+    return String(Math.round(n));
+  }
   if (key === 'exit_ratio') {
     const n = Number(value);
     if (!Number.isFinite(n)) return String(value);
@@ -245,7 +267,15 @@ function formatMarkerTooltipHtml(marker, t) {
     || chartT(t, 'ui.chart.marker.fallback', '标记'),
   ];
   const detail = marker.detail && typeof marker.detail === 'object' ? marker.detail : {};
-  Object.entries(detail).forEach(([k, v]) => {
+  const keys = Object.keys(detail).sort((a, b) => {
+    const ia = MARKER_DETAIL_ORDER.indexOf(a);
+    const ib = MARKER_DETAIL_ORDER.indexOf(b);
+    const ra = ia === -1 ? MARKER_DETAIL_ORDER.length : ia;
+    const rb = ib === -1 ? MARKER_DETAIL_ORDER.length : ib;
+    return ra - rb;
+  });
+  keys.forEach((k) => {
+    const v = detail[k];
     if (v == null || v === '') return;
     if (k === 'planned_levels') return;
     if (k === 'is_final' || k === 'is_profit') return;
@@ -274,11 +304,21 @@ function normalizeCandleRow(item) {
   const volume = volumeRaw == null || volumeRaw === ''
     ? null
     : Number(volumeRaw);
+  const preClose = Number(item.pre_close);
   return {
     date: item.date,
     ohlc: [open, close, low, high],
     volume: Number.isFinite(volume) ? volume : null,
+    preClose: Number.isFinite(preClose) ? preClose : null,
   };
+}
+
+/** 相对昨收（没有则相对上一根收盘）的涨跌幅，小数，如 0.012 表示 +1.2%。 */
+function barChangeRatio(close, preClose) {
+  const base = Number(preClose);
+  const px = Number(close);
+  if (!Number.isFinite(base) || base === 0 || !Number.isFinite(px)) return null;
+  return (px - base) / base;
 }
 
 /** 日期轴、K 线、指标必须同索引。 */
@@ -286,7 +326,9 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
   const dates = [];
   const candleData = [];
   const volumes = [];
+  const changePct = [];
   const validIndexes = [];
+  let prevClose = null;
   (candles || []).forEach((item, index) => {
     const row = normalizeCandleRow(item);
     if (!row) return;
@@ -294,6 +336,9 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
     dates.push(row.date);
     candleData.push(row.ohlc);
     volumes.push(row.volume);
+    const close = row.ohlc[1];
+    changePct.push(barChangeRatio(close, row.preClose != null ? row.preClose : prevClose));
+    prevClose = close;
   });
   const alignedIndicators = (indicatorSeries || []).map((row) => ({
     ...row,
@@ -302,7 +347,7 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
       return i < values.length ? values[i] : null;
     }),
   }));
-  return { dates, candleData, volumes, indicatorSeries: alignedIndicators };
+  return { dates, candleData, volumes, changePct, indicatorSeries: alignedIndicators };
 }
 
 function paneIdForIndicator(row) {
@@ -619,7 +664,7 @@ function chartCopyFromT(t) {
     ohlcLine: chartT(
       t,
       'ui.chart.ohlc.line',
-      '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}',
+      '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}　涨跌 {change}',
     ),
   };
 }
@@ -639,6 +684,7 @@ export function stockKlinePayloadToMarketChartModel(payload, options = {}) {
     dates,
     candleData,
     volumes,
+    changePct,
     indicatorSeries,
   } = prepareAlignedChartRows(payload.candles, payload.indicator_series);
   if (!candleData.length) return null;
@@ -675,6 +721,7 @@ export function stockKlinePayloadToMarketChartModel(payload, options = {}) {
       key: 'kline',
       label: copy.seriesKline,
       data: candleData,
+      changePct,
     },
   ];
 

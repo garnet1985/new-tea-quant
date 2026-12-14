@@ -99,7 +99,7 @@ class StrategySettingsOptions:
             except Exception:
                 continue
             meta_name = (rules.name or "").strip()
-            # locale key → const 覆盖（未实现等）→ meta.name → pid
+            # locale key → 中文兜底 → meta.name → pid
             key = f"market_rules.label.{pid}"
             label = Locale.t(key)
             if label == key:

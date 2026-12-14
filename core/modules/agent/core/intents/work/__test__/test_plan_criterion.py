@@ -139,6 +139,80 @@ def test_pending_rule_first_short_circuits_llm(monkeypatch):
     assert calls["n"] == 1
 
 
+def test_aside_drops_the_plan_and_answers_the_new_question(tmp_path, monkeypatch):
+    """换话题不再钉回计划卡。"""
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    from core.modules.agent.core.intents.work.confirm import begin_plan_confirm
+    from core.modules.agent.core.nav.plan import PlanItem, TurnPlan
+    from core.modules.agent.core.nav.router import route
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    begin_plan_confirm(
+        "aside1",
+        goal="均线",
+        work_entry="work/strategy_author",
+        strategy_key="draft_ma",
+    )
+    import core.modules.agent.core.intents.work.pending_nav as pending_nav
+    import core.modules.agent.core.nav.router as router_mod
+
+    monkeypatch.setattr(pending_nav, "_classify_pending_llm", lambda *_a, **_k: "aside")
+
+    def fake_classify(raw, **_k):
+        return TurnPlan(
+            tone="neutral",
+            items=(PlanItem(i=1, action="explain", text=raw),),
+        )
+
+    monkeypatch.setattr(router_mod, "classify_route", fake_classify)
+    out = route(
+        "当前默认的交易规则是什么？",
+        provider_id="p1",
+        session_id="aside1",
+    )
+    assert out.kind == "explain"
+    task = tm.get_task("aside1")
+    assert not str((task or {}).get("pending") or "").strip()
+
+
+def test_aside_routed_back_into_work_does_not_open_a_plan(tmp_path, monkeypatch):
+    from core.modules.agent.core.infra.loop.types import StepContext
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.intents.work.chains.entry import WorkStrategyAuthorChain
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    question = "当前默认的交易规则是什么？"
+    ctx = StepContext(
+        user_text=question,
+        session_id="aside2",
+        billing={"_aside": question},
+    )
+    out = WorkStrategyAuthorChain().run(ctx)
+    assert out.handoff_intent == "explain"
+    assert "策略计划" not in (out.output or "")
+
+
+def test_clarify_does_not_repeat_the_plan(tmp_path, monkeypatch):
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.intents.work.confirm import begin_plan_confirm
+    from core.modules.agent.core.intents.work.run import run
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    begin_plan_confirm(
+        "clarify1",
+        goal="均线",
+        work_entry="work/strategy_author",
+        strategy_key="draft_ma",
+    )
+    import core.modules.agent.core.intents.work.pending_nav as pending_nav
+
+    monkeypatch.setattr(pending_nav, "_classify_pending_llm", lambda *_a, **_k: "clarify")
+    out = run("止损是什么意思", session_id="clarify1", provider_id="p1")
+    assert out.handoff_intent == "explain"
+    assert "策略计划" not in (out.output or "")
+
+
 def test_pending_hard_abort_yields_to_revise(monkeypatch):
     """「先别跑 + 改准则」是 revise 意图，硬叫停白名单不误杀（交 LLM/兜底）。"""
     from core.modules.agent.core.intents.work import pending_nav

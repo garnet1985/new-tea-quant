@@ -18,6 +18,7 @@ from .APIs.platform import (
     locale_api_bp,
 )
 from .APIs.data import data_contract_api_bp, data_source_api_bp
+from .APIs.market_rules import market_rules_api_bp
 from .APIs.strategy import strategy_api_bp
 from .APIs.tag import tag_api_bp
 from .APIs.post_process import post_process_api_bp
@@ -65,6 +66,7 @@ def create_app():
     app.register_blueprint(modules_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(locale_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(data_contract_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(market_rules_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(data_source_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(tag_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(post_process_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)

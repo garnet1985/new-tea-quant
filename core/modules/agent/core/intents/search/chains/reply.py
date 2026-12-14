@@ -90,7 +90,7 @@ def _format_cite(hit: Dict[str, Any]) -> str:
     title = str(hit.get("title") or "").strip()
     url = str(hit.get("url") or "").strip()
     if title and url:
-        return f"{title}（{url}）"
+        return f"[{title}]({url})"
     return title or url
 
 
@@ -109,9 +109,14 @@ def _format_hit(hit: Dict[str, Any]) -> str:
         title = hit.get("title") or ""
         snippet = hit.get("snippet") or ""
         url = hit.get("url") or ""
+        if title and url:
+            bit = f"[{title}]({url})"
+            if snippet:
+                bit = f"{bit} — {snippet}"
+            return bit
         bit = f"{title} — {snippet}".strip(" —")
         if url:
-            bit = f"{bit}（{url}）" if bit else str(url)
+            bit = f"{bit} {url}".strip() if bit else str(url)
         return bit
     if source in {"wiki", "index"}:
         path = hit.get("path") or hit.get("title") or ""

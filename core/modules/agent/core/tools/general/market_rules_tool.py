@@ -65,9 +65,12 @@ def describe_market(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
             if isinstance(fee, dict):
                 fees.append(
                     {
-                        "id": fee.get("id") or fee.get("name"),
-                        "name": fee.get("name") or fee.get("display_name"),
+                        "id": fee.get("id") or fee.get("key") or fee.get("name"),
+                        "name": fee.get("name") or fee.get("display_name") or fee.get("description"),
+                        "description": fee.get("description") or "",
+                        "side": fee.get("side") or "",
                         "rate": fee.get("rate") or fee.get("ratio"),
+                        "min_amount": fee.get("min_amount"),
                     }
                 )
     except Exception:
@@ -88,5 +91,72 @@ def describe_market(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
         "allow_enter_at_limit_up": _call("allow_enter_at_limit_up"),
         "allow_exit_at_limit_down": _call("allow_exit_at_limit_down"),
         "fee_components": fees[:12],
+        "detail": _market_detail(rules),
         "note": "只读摘要，未改进程挂载。策略仍以 settings.market_id 为准。",
     }
+
+
+def _market_detail(rules: Any) -> Dict[str, Any]:
+    """卡片要用的时段、涨跌停、手数和分层。取不到就空。"""
+    raw: Dict[str, Any] = {}
+    try:
+        loaded = rules.raw_settings
+        if isinstance(loaded, dict):
+            raw = loaded
+    except Exception:
+        raw = {}
+    meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
+    session = raw.get("session") if isinstance(raw.get("session"), dict) else {}
+    amplitude = raw.get("amplitude_limit") if isinstance(raw.get("amplitude_limit"), dict) else {}
+    lot = raw.get("lot_size") if isinstance(raw.get("lot_size"), dict) else {}
+    sampling = raw.get("sampling") if isinstance(raw.get("sampling"), dict) else {}
+    return {
+        "location": str(meta.get("location") or "").strip(),
+        "pnl_color_rule": str(meta.get("pnl_color_rule") or "").strip(),
+        "segments": [
+            {"start": str(row.get("start") or ""), "end": str(row.get("end") or "")}
+            for row in (session.get("segments") or [])
+            if isinstance(row, dict)
+        ][:6],
+        "default_ratio": amplitude.get("default_ratio"),
+        "amplitude_rules": _match_rules(amplitude.get("rules"), ("ratio",))[:8],
+        "default_min_lot": lot.get("default_min_lot"),
+        "default_lot_step": lot.get("default_lot_step"),
+        "lot_rules": _match_rules(lot.get("rules"), ("min_lot", "lot_step"))[:8],
+        "strata": _strata(sampling.get("strata"))[:8],
+    }
+
+
+def _match_rules(raw: Any, extra: tuple[str, ...]) -> List[Dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        matching = item.get("matching") if isinstance(item.get("matching"), dict) else {}
+        row = {
+            "name": str(item.get("description") or item.get("key") or "").strip(),
+            "pattern": str(matching.get("id_pattern") or "").strip(),
+        }
+        for key in extra:
+            row[key] = item.get(key)
+        out.append(row)
+    return out
+
+
+def _strata(raw: Any) -> List[Dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        matching = item.get("matching") if isinstance(item.get("matching"), dict) else {}
+        out.append(
+            {
+                "name": str(item.get("description") or item.get("id") or "").strip(),
+                "pattern": str(matching.get("id_pattern") or "").strip(),
+            }
+        )
+    return out

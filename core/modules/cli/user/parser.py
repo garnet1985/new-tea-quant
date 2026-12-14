@@ -90,7 +90,9 @@ class UserParser:
     def _p_scan(sub: argparse._SubParsersAction) -> None:
         p = UserParser._cmd(sub, "scan", aliases=UserCommands.aliases_for("scan"), help="扫描当前投资机会")
         UserParser._add_strategy_target(p)
-        p.add_argument("--demo", action="store_true", help="demo 模式")
+        mode = p.add_mutually_exclusive_group()
+        mode.add_argument("--demo", action="store_true", help="这次用演示模式")
+        mode.add_argument("--strict", action="store_true", help="这次用严格模式")
 
     @staticmethod
     def _p_strategy_enumerate(sub: argparse._SubParsersAction) -> None:

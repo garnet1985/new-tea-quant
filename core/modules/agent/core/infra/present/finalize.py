@@ -100,6 +100,24 @@ def present_outcome(
     # 空转停住原文勿套回测模版（否则会编成「报告未完成」假卡片再烧猫粮）
     if _is_stall_conclusion(conclusion):
         return strip_product_disclaimer(conclusion)
+    from core.modules.agent.core.infra.present.fill_cards import fill_display_card
+
+    filled = fill_display_card(tools_seen)
+    if filled:
+        card, card_kind = filled
+        if card_kind in {
+            "scan",
+            "enum",
+            "price",
+            "portfolio",
+            "strategy",
+            "execution",
+            "attribution",
+            "rolling",
+            "slice",
+        }:
+            return ensure_product_disclaimer(card)
+        return strip_product_disclaimer(card)
     scenario = resolve_present_scenario(user_text, tools_seen)
     rendered = run_present(
         conclusion=conclusion,

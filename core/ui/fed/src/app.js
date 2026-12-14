@@ -16,6 +16,7 @@ import StrategyDesignPage from './pages/strategyDesignPage';
 import ScanPage from './pages/scanPage';
 import TagListPage from './pages/tagPage';
 import DataContractListPage from './pages/dataContractPage';
+import MarketRulesPage from './pages/marketRulesPage/marketRulesPage';
 import DataSourceListPage from './pages/dataSourcePage';
 import SeriesRelationListPage, {
   SeriesRelationDetailPage,
@@ -89,6 +90,10 @@ function App() {
             <Route
               path="/advanced/data-contracts"
               element={<DataContractListPage />}
+            />
+            <Route
+              path="/advanced/market-rules"
+              element={<MarketRulesPage />}
             />
             <Route
               path="/advanced/tags"

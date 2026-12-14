@@ -283,6 +283,23 @@ class CalendarService(BaseDataService):
                 out.append(d)
         return out
 
+    def previous_open_date(self, before_date: str, *, market: str = "") -> str:
+        """``before_date`` 之前最近一个开市日。日历里没有更早的开市日时返回空串。"""
+        anchor = str(before_date or "").strip()
+        if not anchor or not self._trade_calendar:
+            return ""
+        try:
+            return str(
+                self._trade_calendar.load_previous_open_date_before(
+                    anchor,
+                    market=_resolve_calendar_market(market),
+                )
+                or ""
+            ).strip()
+        except Exception as exc:
+            logger.debug("读取前一开市日失败: %s", exc)
+            return ""
+
     def get_next_trading_date(self, date: str, *, market: str = "") -> str:
         """``date`` 之后的下一个开市日（``sys_data_trade_calendar``，``is_open=1``）。
 

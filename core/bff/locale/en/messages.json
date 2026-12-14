@@ -12,6 +12,7 @@
   "bff.chart.layer.tag": "Tags",
   "bff.chart.layer.weekly_close": "Weekly close",
   "bff.chart.marker.buy": "Buy",
+  "bff.chart.marker.sell": "Sell",
   "bff.chart.marker.dynamic_loss": "Trailing stop",
   "bff.chart.marker.exit": "Exit",
   "bff.chart.marker.exit_loss": "Closed · loss",

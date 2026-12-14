@@ -190,6 +190,20 @@ def test_allocate_reuses_version_id_for_step(tmp_path: Path, monkeypatch) -> Non
     assert meta["next_version_id"] == 2
 
 
+def test_portfolio_has_investments_reads_trades(tmp_path: Path) -> None:
+    store = PortfolioStore.at(tmp_path)
+    assert store.has_investments("000032.SZ") is False
+    store.write_json(
+        "trades",
+        [
+            {"entity_id": "000032.SZ", "side": "buy"},
+            {"entity_id": "000001.SZ", "side": "sell"},
+        ],
+    )
+    assert store.has_investments("000032.SZ") is True
+    assert store.has_investments("600000.SH") is False
+
+
 def test_allocate_does_not_cap_live_versions(tmp_path: Path, monkeypatch) -> None:
     root = tmp_path / "simulations"
     monkeypatch.setattr(

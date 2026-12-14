@@ -232,6 +232,8 @@ function StrategyReportPanel({
           showStockGrid={options.showStockGrid !== false}
           showTradeChart={options.showTradeChart !== false}
           hideTitle={Boolean(options.hideTitle)}
+          onStockSelect={options.onStockSelect}
+          stockLinkEnabled={Boolean(options.stockLinkEnabled)}
         />
       );
     }
@@ -361,7 +363,13 @@ function StrategyReportPanel({
       'portfolio',
       buildMetricsPayloadForTab('portfolio'),
       reportTabSectionTitle(t, 'portfolio'),
-      { hideTitle: true },
+      {
+        hideTitle: true,
+        stockLinkEnabled: executionState?.stepStatus?.portfolio === 'done',
+        onStockSelect: (row) => {
+          setSelectedStock(row);
+        },
+      },
     );
   };
 
@@ -408,7 +416,11 @@ function StrategyReportPanel({
         strategyName={strategyName}
         versionId={activeWorkbenchVersionId}
         stock={selectedStock}
-        initialStep={resolvedActiveTab === 'price' ? 'price' : 'enum'}
+        initialStep={
+          resolvedActiveTab === 'price' || resolvedActiveTab === 'portfolio'
+            ? resolvedActiveTab
+            : 'enum'
+        }
         stepStatus={executionState?.stepStatus || {}}
         onClose={closeStockDetail}
       />

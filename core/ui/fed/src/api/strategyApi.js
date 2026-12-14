@@ -79,6 +79,9 @@ export async function fetchStrategyScanContext() {
   return {
     dataEnd: mapDataEnd(dataEnd),
     demoScanCutoffDate: cutoff,
+    defaultDemo: m.default_demo === true,
+    hasData: m.has_data === true,
+    strictOk: m.strict_ok === true,
     enablePostProcess: m.enable_post_process !== false,
   };
 }

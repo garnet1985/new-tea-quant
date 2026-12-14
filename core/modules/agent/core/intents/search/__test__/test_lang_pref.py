@@ -69,6 +69,6 @@ def test_reply_prefers_brief_and_skips_arabic_cite() -> None:
     out = _compose_reply(short, user_text="今天A股大盘表现")
     assert "今日 A 股" in out
     assert "参考来源" in out
-    assert "上证指数收评" in out
+    assert "[上证指数收评](https://finance.sina.com.cn/x)" in out
     assert "tradingview" not in out.lower()
     assert "انخفض" not in out

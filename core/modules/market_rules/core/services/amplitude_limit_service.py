@@ -13,6 +13,8 @@ class AmplitudeLimitEntry:
     matching: Dict[str, Any]  # 匹配配置
     ratio: float  # 涨跌幅比例
     risk_ratios: Dict[str, float] = field(default_factory=dict)  # 风险标签涨跌幅
+    effective_from: str = ""
+    effective_until: str = ""
 
 
 class AmplitudeLimitService:
@@ -48,12 +50,16 @@ class AmplitudeLimitService:
             except (TypeError, ValueError):
                 ratio = default_ratio
 
+            from core.modules.market_rules.core.services.effective_period import norm_ymd
+
             entries.append(
                 AmplitudeLimitEntry(
                     entry_key=str(item.get("key") or "").strip(),
                     matching=matching,
                     ratio=ratio,
                     risk_ratios=AmplitudeLimitService.parse_risk_ratios(item.get("risk")),
+                    effective_from=norm_ymd(item.get("effective_from")),
+                    effective_until=norm_ymd(item.get("effective_until")),
                 )
             )
 
@@ -84,6 +90,8 @@ class AmplitudeLimitService:
         entries: List[AmplitudeLimitEntry],
         default_ratio: float,
         default_risk_ratios: Dict[str, float],
+        *,
+        as_of_date: str = "",
     ) -> float:
         """解析特定股票的涨跌幅比例。
 
@@ -98,10 +106,19 @@ class AmplitudeLimitService:
             涨跌幅比例
         """
         from .matching_service import MatchingService
+        from core.modules.market_rules.core.services.effective_period import effective_on
 
-        # 查找匹配的规则条目
+        # 查找匹配的规则条目（先按生效日，再按代码）
         matched_entry = None
         for entry in entries:
+            if not effective_on(
+                {
+                    "effective_from": entry.effective_from,
+                    "effective_until": entry.effective_until,
+                },
+                as_of_date,
+            ):
+                continue
             if MatchingService.match_stock_id(stock_id, entry.matching):
                 matched_entry = entry
                 break

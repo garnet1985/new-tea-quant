@@ -45,6 +45,31 @@ class TestMarketRulesFacade:
         assert lot.min_lot == 200
         assert lot.lot_step == 1
 
+    def test_a_share_limit_follows_effective_period(self):
+        rules = MarketRules.mount("china_a_stock")
+        # 创业板改革日 2020-08-24：此前 ±10% / ST ±5%，此后含 ST 均为 ±20%
+        assert rules.get_limit_ratio_for_stock("300750.SZ", as_of_date="20200821") == 0.1
+        assert (
+            rules.get_limit_ratio_for_stock(
+                "300750.SZ", status_tags=["st"], as_of_date="20200821"
+            )
+            == 0.05
+        )
+        assert rules.get_limit_ratio_for_stock("300750.SZ", as_of_date="20200824") == 0.2
+        assert (
+            rules.get_limit_ratio_for_stock(
+                "300750.SZ", status_tags=["st"], as_of_date="20200824"
+            )
+            == 0.2
+        )
+        # 未传日期时用当前仍生效的规则
+        assert rules.get_limit_ratio_for_stock("300750.SZ") == 0.2
+        # 科创板开板日起 ±20%；北交所开市日起 ±30%，此前回到主板默认
+        assert rules.get_limit_ratio_for_stock("688001.SH", as_of_date="20190722") == 0.2
+        assert rules.get_limit_ratio_for_stock("830001.BJ", as_of_date="20211114") == 0.1
+        assert rules.get_limit_ratio_for_stock("830001.BJ", as_of_date="20211115") == 0.3
+        assert rules.get_limit_ratio_for_stock("600000.SH", as_of_date="20100104") == 0.1
+
     def test_us_and_hk(self):
         us = MarketRules.mount("us_stock")
         assert us.is_allowed_to_sell(0)
@@ -134,6 +159,8 @@ class TestMarketRulesFacade:
         kr = MarketRules.mount("korea_stock")
         assert kr.calendar_market_id() == "KRX"
         assert kr.get_limit_ratio() == 0.3
+        assert kr.get_limit_ratio_for_stock("005930.KS", as_of_date="20150612") == 0.15
+        assert kr.get_limit_ratio_for_stock("005930.KS", as_of_date="20150615") == 0.3
         assert any(c["key"] == "securities_transaction_tax" for c in kr.fee_components())
         assert kr.tick_size(3000) == 5
 

@@ -686,24 +686,38 @@ def test_ranked_module_doc_first_and_dedupe_by_path():
 
 
 def test_synth_window_quotas_keep_lexical_slots():
-    """窗口配额：真正文超 4 篇时让位，词面候选保底进窗（并集不失效）。"""
+    """窗口配额：module≤3、wiki_doc≤2、词面保底≥2（评审二的最坏场景必须兜住）。"""
     from core.modules.agent.core.intents.explain.chains.decide import _synth_window
 
-    six_module_docs = [
+    # 最坏情况：6 真正文 + 3 选卡页 + 10 词面 → 词面必须还有 2 位
+    six_module = [
         {"source": "module_doc", "path": f"m/docs/{i}.md", "text": "真正文"}
         for i in range(6)
     ]
-    lexical = [
-        {"source": "wiki", "path": f"wiki/lex{i}.md", "text": "片段", "score": 20 - i}
+    three_wiki = [
+        {"source": "wiki_doc", "path": f"wiki/w{i}.md", "text": "选卡页"}
         for i in range(3)
     ]
-    window = _synth_window(six_module_docs + lexical)
+    ten_lexical = [
+        {"source": "wiki", "path": f"wiki/lex{i}.md", "text": "片段", "score": 20 - i}
+        for i in range(10)
+    ]
+    window = _synth_window(six_module + three_wiki + ten_lexical)
     sources = [m["source"] for m in window]
     assert len(window) == 6
-    assert sources.count("module_doc") == 4
-    assert sources.count("wiki") == 2  # 词面保底 2 位
-    # 词面不足时回填真正文（不满窗）
-    assert _synth_window(six_module_docs) == six_module_docs[:6]
+    assert sources.count("module_doc") == 3
+    assert sources.count("wiki_doc") == 1  # 6 位装不下 3+2+2，选卡页让出 1 位
+    assert sources.count("wiki") == 2  # 词面保底 2 位（评审二的最坏场景兜住）
+
+    # 词面只有 1 条：保底位给 1，名额回填真正文（5 真 + 1 词）
+    window2 = _synth_window(six_module + ten_lexical[:1])
+    s2 = [m["source"] for m in window2]
+    assert s2.count("module_doc") == 5 and s2.count("wiki") == 1
+
+    # 无词面：6 位全给真正文/选卡页（真 4 + 选卡页 2）
+    window3 = _synth_window(six_module + three_wiki)
+    s3 = [m["source"] for m in window3]
+    assert s3.count("module_doc") == 4 and s3.count("wiki_doc") == 2
 
 
 def test_gather_lexical_exact_short_circuits_selection(monkeypatch):

@@ -47,6 +47,11 @@ def start_strategy_job(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
                 f"可选: {', '.join(sorted(STRATEGY_JOBS))}"
             ),
         }
+    from core.infra.project_context import ProjectContext
+    from core.infra.project_context.core.base_data import NO_BASE_DATA
+
+    if not ProjectContext.has_base_data():
+        return {"ok": False, "error": NO_BASE_DATA, "can_scan_data": False}
     canonical = job_key
 
     payload: Dict[str, Any] = {"key": args.get("key")}
@@ -55,6 +60,8 @@ def start_strategy_job(arguments: Dict[str, Any] | None = None) -> Dict[str, Any
     # scan 不接受 ignore_cache；handler 内会拒多余参数——先不传
     if canonical == "scan":
         payload = {"key": args.get("key")}
+        if args.get("demo") is True:
+            payload["demo"] = True
 
     handler = getattr(bg, _HANDLER_NAMES[canonical])
     out = handler(payload)

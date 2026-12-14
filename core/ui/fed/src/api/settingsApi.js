@@ -245,6 +245,7 @@ export async function fetchMemberProfile() {
       catfood_paid: catfoodPaid == null || catfoodPaid === '' ? null : Number(catfoodPaid),
       catfood_free_expires_at: expiresAt || null,
       reason: String(m.reason || '').trim(),
+      assumed_cutoff_cleared: String(m.assumed_cutoff_cleared || '').trim(),
     };
     _memberProfileCached = profile;
     _memberProfileCachedAt = Date.now();

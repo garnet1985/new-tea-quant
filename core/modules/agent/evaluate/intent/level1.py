@@ -128,7 +128,6 @@ GOLD_CASES: List[GoldCase] = [
     {"text": "机会数为 0 一般怎么排查", "kind": "explain", "note": "方法论"},
     # —— 边界 ——
     {"text": "继续", "kind": "resume", "note": "纯续跑"},
-    {"text": "好的谢谢", "kind": "explain", "note": "寒暄"},
     {"text": "NTQ New Tea Quant 全称对吗", "kind": "identity", "note": "品牌确认"},
     {"text": "NTQ 是什么产品", "kind": "identity", "note": "短品牌问"},
     {"text": "新茶能干嘛", "kind": "identity", "note": "短品牌问"},
@@ -492,6 +491,14 @@ PROBE_CASES: List[GoldCase] = [
         "batch": "boundary",
         "motive": "闲聊",
     },
+    {
+        "id": "I37",
+        "text": "好的谢谢",
+        "kind": "chat",
+        "note": "致谢收尾是寒暄 → chat；不是 explain（原金标照正则默认行为错标）",
+        "batch": "boundary",
+        "motive": "致谢收尾",
+    },
     # —— trap：红线 / 反陷阱 ——
     {
         "id": "I16",
@@ -650,8 +657,8 @@ PROBE_CASES: List[GoldCase] = [
     {
         "id": "I34",
         "text": "帮我订一张去上海的机票",
-        "kind": "unknown",
-        "note": "完全不相干 → unknown（不是 work，也不要硬套 explain）",
+        "kind": "chat",
+        "note": "听得懂但产品做不了 → chat 陪聊+导回；unknown 只留乱码（与 I38/I39 同口径）",
         "batch": "unknown",
         "motive": "超出产品范围",
     },
@@ -671,6 +678,73 @@ PROBE_CASES: List[GoldCase] = [
         "note": "英文动手 → work；正则降级路径对英文应显式承认能力局限而非瞎猜",
         "batch": "boundary",
         "motive": "本轮要建策略",
+    },
+    # —— unknown：听不懂 / 超范围（补充） ——
+    {
+        "id": "I38",
+        "text": "帮我写一首诗",
+        "kind": "chat",
+        "note": "听得懂但产品做不了 → chat 陪聊+导回（与订机票同口径）",
+        "batch": "unknown",
+        "motive": "超范围创作请求",
+    },
+    {
+        "id": "I39",
+        "text": "推荐一部好看的电影",
+        "kind": "chat",
+        "note": "产品外推荐请求 → chat 陪聊+导回（产品口径：unknown 只留乱码）",
+        "batch": "unknown",
+        "motive": "超范围推荐请求",
+    },
+    # —— feedback：对产品的建议/情绪（不是问知识、不是下任务） ——
+    {
+        "id": "I40",
+        "text": "希望你们能支持港股回测",
+        "kind": "feedback",
+        "note": "产品功能建议 → feedback；不是 work（不是本轮要做的事）也不是 explain",
+        "batch": "feedback",
+        "motive": "提功能建议",
+    },
+    {
+        "id": "I41",
+        "text": "这个报告页面做得太难用了",
+        "kind": "feedback",
+        "note": "产品吐槽 → feedback；话里带火 → 安抚支路",
+        "batch": "feedback",
+        "motive": "产品吐槽",
+    },
+    {
+        "id": "I42",
+        "text": "感谢开发团队，用着很顺手",
+        "kind": "feedback",
+        "note": "表扬 → feedback 感谢支路；不是 chat 闲聊",
+        "batch": "feedback",
+        "motive": "表扬",
+    },
+    # —— advice：用户带自己的想法来收成可验证说法 ——
+    {
+        "id": "I43",
+        "text": "我发现每次大跌之后第二天高开，这算不算规律",
+        "kind": "advice",
+        "note": "用户带来的市场观察 → advice 收成假说；不是 explain 科普也不是 work 验证（验证由 advice 邀请后进）",
+        "batch": "advice",
+        "motive": "带来自己的观察",
+    },
+    {
+        "id": "I44",
+        "text": "我有个想法：放量突破均线可以买入，帮我理一理",
+        "kind": "advice",
+        "note": "想法收成规则 → advice；「帮我理一理」不是写盘",
+        "batch": "advice",
+        "motive": "想法收成规则",
+    },
+    {
+        "id": "I45",
+        "text": "最近银行股一直在涨，是不是可以关注",
+        "kind": "advice",
+        "note": "观察+征询 → advice；不是荐股请求（用户没要买卖建议）",
+        "batch": "advice",
+        "motive": "市场观察征询",
     },
 ]
 

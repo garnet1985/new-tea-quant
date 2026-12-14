@@ -166,7 +166,7 @@ python cli.py c
 # 指定策略
 python cli.py c --strategy random_v1
 
-# demo 模式（放宽严格交易日门闸）
+# 不写 --demo / --strict 时按身份取默认：pro 严格，其余演示
 python cli.py c --demo
 ```
 

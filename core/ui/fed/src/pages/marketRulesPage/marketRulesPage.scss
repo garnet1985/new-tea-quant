@@ -1,0 +1,68 @@
+.market-rules-page__default {
+  min-width: 16rem;
+}
+
+.market-rules-page__aside,
+.market-rules-page__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-md);
+  min-width: 0;
+}
+
+.market-rules-page__desc,
+.market-rules-page__empty {
+  margin: 0;
+  color: var(--ui-text-muted, var(--ntq-text-muted));
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.market-rules-page__card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mr-accent, var(--ntq-cyan)) 42%, transparent);
+  border-radius: var(--ui-radius-lg, 0.75rem);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, var(--mr-accent, var(--ntq-cyan)) 18%, transparent), transparent 46%),
+    var(--ui-surface-glass);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0.1875rem;
+    background: var(--mr-accent, var(--ntq-cyan));
+  }
+}
+
+.market-rules-page__card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-sm);
+}
+
+.market-rules-page__card-mark {
+  color: var(--mr-accent, var(--ntq-cyan));
+  font-size: var(--ui-font-xs, 0.75rem);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.market-rules-page__save {
+  align-self: flex-start;
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px !important;
+  font-size: 0.8125rem;
+}
+
+.market-rules-page__main .MuiDataGrid-cell {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}

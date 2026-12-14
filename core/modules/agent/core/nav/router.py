@@ -109,10 +109,9 @@ def route(
 
 
 def _nav_memory_block(session_id: str) -> str:
-    """分流器上下文：对话态 + 任务投影 + **最近几轮原文**。
+    """分流器上下文：对话态 + 任务投影 + 正在做的策略事实 + 最近几轮原文。
 
-    缺最近原文时，「抱歉，深科技」这类指代/纠错模型看不见上一轮，
-    会瞎标 work。此处只投薄切片，不是全文 transcript。
+    「正在做」来自设置里的策略名、key、入场，不靠截断后的聊天记录。
     """
     sid = str(session_id or "").strip()
     if not sid:
@@ -128,7 +127,9 @@ def _nav_memory_block(session_id: str) -> str:
             NAV_RECENT_TURNS,
         )
 
-        for block in (dialogue_projection(sid), task_projection(sid)):
+        from core.modules.agent.core.intents.work.strategy_plan import working_fact_block
+
+        for block in (dialogue_projection(sid), task_projection(sid), working_fact_block(sid)):
             text = str(block or "").strip()
             if text:
                 parts.append(text)
@@ -258,6 +259,16 @@ def _state_contract(
         if bill is not None and pending_intent:
             bill["_pending_intent"] = pending_intent
     if not pending_intent:
+        return None
+
+    from core.modules.agent.core.intents.work.pending_nav import INTENT_ASIDE
+
+    if pending_intent == INTENT_ASIDE:
+        from core.modules.agent.core.intents.work.confirm import release_pending_plan
+
+        if bill is not None:
+            bill["_aside"] = raw
+        release_pending_plan(sid)
         return None
 
     # 纠错票名 / 短票名探针不是确认口令 → 交回语义大脑；
@@ -463,7 +474,19 @@ def _detect_regex_kinds(raw: str) -> List[str]:
         if m:
             hits.append((m.start(), m.end(), "work"))
 
-    return _order_hits(hits) or ["explain"]
+    return _order_hits(hits) or [_fallback_kind(raw)]
+
+
+def _fallback_kind(raw: str) -> str:
+    """正则兜底无命中时的默认。
+
+    非中文（含乱码、英文无产品词）→ unknown：降级路径对这类输入没有可靠
+    判断力，默认 explain 会「拿说明书问答硬套一切」（probe I33/I34 的教训）。
+    中文 → explain（中文口语下正则失配仍有价值）。
+    """
+    if not re.search(r"[\u4e00-\u9fff]", raw):
+        return "unknown"
+    return "explain"
 
 
 def _add_match(hits: List[Hit], raw: str, pattern: re.Pattern[str], action: str) -> None:
@@ -502,8 +525,8 @@ def _order_hits(hits: Sequence[Hit]) -> List[str]:
 
 
 def _empty_route() -> Route:
-    item = PlanItem(i=1, action="explain", text="")
-    return Route(kind="explain", queue=("explain",), plan=(item,))
+    item = PlanItem(i=1, action="unknown", text="")
+    return Route(kind="unknown", queue=("unknown",), plan=(item,))
 
 
 def _mode_from_env() -> str:

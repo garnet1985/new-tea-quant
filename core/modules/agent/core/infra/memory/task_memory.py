@@ -452,10 +452,13 @@ def sync_after_worker_reply(
         patch_task(session_id, status="blocked_confirm")
         return
     metrics = dict(task.get("facts") or {})
+    from core.modules.agent.core.intents.work.strategy_plan import working_fact_oneliner
+
+    one = working_fact_oneliner(session_id) or str(reply or "").strip()
     close_task(
         session_id,
         status="done",
-        one_liner=_clip(str(reply or "").strip(), TASK_ONE_LINER_MAX_CHARS),
+        one_liner=one,
         metrics=metrics or None,
     )
 
@@ -517,7 +520,7 @@ def recent_projection(
         ]
         one = str(card.get("one_liner") or "").strip()
         if one:
-            bits.append(one[:80])
+            bits.append(one)
         binding = card.get("binding") if isinstance(card.get("binding"), dict) else {}
         key = binding.get("strategy_key") or binding.get("tag_key") or ""
         if key:

@@ -16,17 +16,20 @@ def check_scan_readiness(arguments: Dict[str, Any] | None = None) -> Dict[str, A
     if extra:
         return {"ok": False, "error": f"不支持的参数: {', '.join(sorted(extra))}"}
 
-    block = str(Strategy.scan_block_reason(demo=False) or "").strip()
+    demo = bool(Strategy.scan_default_demo())
+    block = str(Strategy.scan_block_reason(demo=demo) or "").strip()
+    strict_block = str(Strategy.scan_block_reason(demo=False) or "").strip()
     out: Dict[str, Any] = {
         "ok": True,
+        "default_demo": demo,
         "can_scan_data": not bool(block),
         "block_reason": block,
+        "strict_ok": not bool(strict_block),
+        "strict_block": strict_block,
         "note": (
-            "若 block_reason 非空：用白话告诉用户为何扫不了，并问是否先更新数据；"
-            "用户同意后再 start_data_renew，完成后再 start_strategy_job job=scan。"
-            "不要擅自全量 renew，也不要静默开扫。"
+            "用白话说明为什么这次不能扫。点名要严格但数据没对齐时，可以改演示或先更新；不要擅自更新，也不要改用另一种模式开扫。"
             if block
-            else "数据门禁已通过。开扫前仍须策略已启用且通过校验。"
+            else "默认档可以扫描。非 pro 默认演示；数据已对齐时，用户可以改用严格模式。"
         ),
     }
     if key_raw is None or key_raw == "":
@@ -36,7 +39,7 @@ def check_scan_readiness(arguments: Dict[str, Any] | None = None) -> Dict[str, A
     if isinstance(parsed, dict):
         return parsed
     try:
-        ready = Strategy.scan_readiness(parsed, demo=False)
+        ready = Strategy.scan_readiness(parsed, demo=demo)
     except Exception as exc:
         return {
             **out,

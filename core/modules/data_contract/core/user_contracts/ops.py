@@ -18,6 +18,19 @@ _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md
 _PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 _DATA_KEY_RE = re.compile(r"^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9_]*)+$")
 _CONST_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def _loc_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, dict):
+        return str(value.get("zh_hans") or value.get("default") or value.get("en") or "").strip()
+    zh = getattr(value, "zh_hans", None)
+    if isinstance(zh, str) and zh.strip():
+        return zh.strip()
+    return str(value).strip()
 _TEMPLATE_DIRS = frozenset({"contract_example"})
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用模板名 contract_example"
 VALID_TYPES = frozenset({"time_series", "non_time_series"})
@@ -504,8 +517,12 @@ class UserContractOps:
             "data_key": name,
             "type": meta.get("type"),
             "scope": meta.get("scope"),
-            "display_name": meta.get("display_name"),
-            "list_data_key": meta.get("list_data_key"),
+            "display_name": _loc_text(meta.get("display_name")),
+            "description": _loc_text(meta.get("description")),
+            "list_data_key": str(meta.get("list_data_key") or "").strip(),
+            "base_time_field": str(meta.get("base_time_field") or "").strip(),
+            "entity_keys": [str(item).strip() for item in (meta.get("entity_keys") or []) if str(item).strip()],
+            "unique_keys": [str(item).strip() for item in (meta.get("unique_keys") or []) if str(item).strip()],
             "is_customized": bool(decl.get("_is_customized", False)),
             "note": "只读摘要。userspace 契约改文件后须 validate/reload。",
         }

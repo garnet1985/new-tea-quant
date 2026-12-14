@@ -112,6 +112,7 @@ class PriceFactorPipeline:
             timeline=timeline,
             callbacks=PriceFactorJobExecutor.build_run_callbacks(),
             task_name=f"price_factor_{strategy_key}",
+            step_label="价格回测",
         )
 
 

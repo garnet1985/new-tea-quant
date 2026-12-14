@@ -40,6 +40,11 @@ const STATIC_NAV_DEFS = [
         to: '/advanced/data-contracts',
       },
       {
+        labelKey: 'ui.nav.market_rules',
+        labelFallback: '市场规则',
+        to: '/advanced/market-rules',
+      },
+      {
         labelKey: 'ui.nav.series_relation',
         labelFallback: '走势关联',
         to: '/advanced/series-relation',

@@ -25,8 +25,8 @@ def build_default_period_provider() -> Any:
         tid = str(tag_id or "").strip()
         if not sid or len(day) != 8 or not day.isdigit():
             return None
-        if key in IPO_DATA_KEYS or tid == "ipo_no_limit":
-            return _in_ipo_no_limit_window(sid, day)
+        if key in IPO_DATA_KEYS or tid == "ipo_no_limit" or tid.startswith("ipo_no_limit_"):
+            return _in_ipo_no_limit_window(sid, day, tid)
         if key in HALT_DATA_KEYS or tid == "trading_halt":
             return _in_halt_period(sid, day)
         return None
@@ -34,18 +34,21 @@ def build_default_period_provider() -> Any:
     return _provider
 
 
-def _ipo_window_config() -> Tuple[str, int]:
-    """从当前挂载规则读 IPO ``id_pattern`` + 窗口天数。"""
-    pattern = "^(688|300|301)"
+def _ipo_window_config(tag_id: str) -> Tuple[str, int, str]:
+    """从当前挂载规则读该 IPO 标签的 ``id_pattern``、窗口天数、上市日起点。"""
+    pattern = ""
     days = DEFAULT_IPO_OPEN_DAYS
+    list_from = ""
+    want = str(tag_id or "").strip() or "ipo_no_limit"
     try:
+        from core.modules.market_rules.core.services.effective_period import norm_ymd
         from core.modules.market_rules.market_rules import MarketRules
 
         rules = MarketRules.current()
         for tag in rules.raw_settings.get("risk_tags") or []:
             if not isinstance(tag, dict):
                 continue
-            if str(tag.get("id") or "").strip() != "ipo_no_limit":
+            if str(tag.get("id") or "").strip() != want:
                 continue
             matching = tag.get("matching") if isinstance(tag.get("matching"), dict) else {}
             pat = str(matching.get("id_pattern") or "").strip()
@@ -55,17 +58,18 @@ def _ipo_window_config() -> Tuple[str, int]:
                 days = max(int(tag.get("window_open_days") or days), 1)
             except (TypeError, ValueError):
                 pass
+            list_from = norm_ymd(tag.get("list_date_from"))
             break
     except Exception:
         pass
-    return pattern, days
+    return pattern, days, list_from
 
 
-def _in_ipo_no_limit_window(stock_id: str, day: str) -> bool:
+def _in_ipo_no_limit_window(stock_id: str, day: str, tag_id: str = "") -> bool:
     from core.modules.market_rules.core.services.matching_service import MatchingService
 
-    pattern, window_days = _ipo_window_config()
-    if not MatchingService.match_stock_id(
+    pattern, window_days, list_from = _ipo_window_config(tag_id)
+    if not pattern or not MatchingService.match_stock_id(
         stock_id, {"id_pattern": pattern}
     ):
         return False
@@ -76,6 +80,8 @@ def _in_ipo_no_limit_window(stock_id: str, day: str) -> bool:
         row = DataManager(is_verbose=False).stock.list.load_single(stock_id) or {}
         list_date = str(row.get("list_date") or "").strip().replace("-", "")
         if len(list_date) != 8 or not list_date.isdigit():
+            return False
+        if list_from and list_date < list_from:
             return False
         if day < list_date:
             return False

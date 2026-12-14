@@ -24,6 +24,7 @@ from core.modules.agent.core.policy.conf import (
 from core.modules.agent.core.infra.llm.complete import ask
 from core.modules.agent.core.infra.llm.prompt_loader import load_prompt
 from core.modules.agent.core.infra.userspace.prompts import append_userspace_prompt
+from core.modules.agent.core.infra.present.fill_cards import card_facts, layer_facts
 from core.modules.agent.core.infra.userspace.templates import (
     load_merged_template,
     match_userspace_scenario,
@@ -199,14 +200,23 @@ def record_tool_seen(
                 layer_ok = bool(body.get("ok"))
             if not layer_ok:
                 continue
-            tools_seen.append(
-                {
-                    "tool": name,
-                    "ok": True,
-                    "kind": "execution",
-                    "layer": str(layer_name or "").strip(),
-                }
+            row: Dict[str, Any] = {
+                "tool": name,
+                "ok": True,
+                "kind": "execution",
+                "layer": str(layer_name or "").strip(),
+            }
+            facts = layer_facts(
+                str(layer_name or "").strip(),
+                body if isinstance(body, Mapping) else {},
+                key=str(payload.get("key") or "").strip(),
+                meta=payload.get("strategy_meta")
+                if isinstance(payload.get("strategy_meta"), Mapping)
+                else {},
             )
+            if facts:
+                row["facts"] = facts
+            tools_seen.append(row)
         return
     entry: Dict[str, Any] = {
         "tool": name,
@@ -217,6 +227,9 @@ def record_tool_seen(
     layer = str(payload.get("layer") or "").strip()
     if layer:
         entry["layer"] = layer
+    facts = card_facts(name, payload)
+    if facts:
+        entry["facts"] = facts
     tools_seen.append(entry)
 
 

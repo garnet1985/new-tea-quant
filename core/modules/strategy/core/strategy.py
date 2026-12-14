@@ -87,8 +87,15 @@ class Strategy:
         return ScannerPipeline.readiness(key_or_id, demo=demo)
 
     @staticmethod
+    def scan_default_demo() -> bool:
+        """默认档：pro 为严格，其余为演示。"""
+        from .engines.scanner.pipeline import ScannerPipeline
+
+        return ScannerPipeline.default_demo()
+
+    @staticmethod
     def scan_block_reason(*, demo: bool = False) -> str:
-        """严格模式下的数据门禁文案；demo 或已就绪返回空串。"""
+        """没有日 K 时两种模式都拒绝；严格再看数据是否对齐。"""
         from .engines.scanner.pipeline import ScannerPipeline
 
         return ScannerPipeline.block_reason(demo=demo)
@@ -105,7 +112,6 @@ class Strategy:
         """工作台一次扫描：写 ``ScanProgress``，再跑 ``ScannerPipeline.run``。"""
         from core.modules.data_manager import DataManager
 
-        from .engines.scanner.helpers import ScanDateResolver
         from .engines.scanner.pipeline import ScannerPipeline
         from .engines.scanner.report_manager import ReportManager
         from .engines.shared.services.strategy_settings.strategy_settings import (
@@ -133,10 +139,6 @@ class Strategy:
             block = ScannerPipeline.block_reason(demo=bool(demo), data_manager=data_mgr)
             if block:
                 raise ValueError(block)
-
-            kline_latest = ScanDateResolver.load_kline_latest_date(data_mgr)
-            if not kline_latest:
-                raise ValueError("无法解析 K 线最新日期（sys_data_stock_klines 可能为空）")
 
             def _on_progress(payload: Dict[str, Any]) -> None:
                 prog.tick(payload)
@@ -293,6 +295,12 @@ class Strategy:
             3. 未命中：price/portfolio 先按指纹找 enum vid；无则先 enum 再本 step
             4. 每步完成后 ``SimulationVersionStore.record_step_complete``
         """
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
+
+        if not ProjectContext.has_base_data():
+            raise ValueError(NO_BASE_DATA)
+
         strategy_info = DiscoveryService.find_strategy(key_or_id)
         if strategy_info is None:
             raise ValueError(f"当前策略不存在或未启用: {key_or_id}")
@@ -876,7 +884,12 @@ class Strategy:
         ignore_cache: bool = False,
     ) -> Dict[str, Any]:
         """读 rolling.py，把窗口挂到当前主 version 上并写出对照报告。"""
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
         from .engines.rolling.pipeline import RollingPipeline
+
+        if not ProjectContext.has_base_data():
+            raise ValueError(NO_BASE_DATA)
 
         return RollingPipeline.run(key_or_id, ignore_cache=ignore_cache)
 

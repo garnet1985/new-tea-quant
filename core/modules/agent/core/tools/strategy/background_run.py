@@ -145,11 +145,10 @@ def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
             "key": gated,
             "error": block,
             "can_scan_data": False,
-            "next_action": "renew_then_scan",
+            "next_action": "explain",
             "note": (
-                "扫描数据门禁未过。请用白话向用户解释上述原因，"
-                "询问是否先更新数据；同意后再 start_data_renew，"
-                "完成后再重新 start_scan。不要擅自全量 renew。"
+                "用白话说明原因。点名要严格但数据没对齐时，可以改演示或先更新；"
+                "不要擅自更新，也不要改用另一种模式开扫。"
             ),
         }
 

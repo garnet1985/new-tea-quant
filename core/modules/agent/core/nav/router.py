@@ -109,10 +109,9 @@ def route(
 
 
 def _nav_memory_block(session_id: str) -> str:
-    """分流器上下文：对话态 + 任务投影 + **最近几轮原文**。
+    """分流器上下文：对话态 + 任务投影 + 正在做的策略事实 + 最近几轮原文。
 
-    缺最近原文时，「抱歉，深科技」这类指代/纠错模型看不见上一轮，
-    会瞎标 work。此处只投薄切片，不是全文 transcript。
+    「正在做」来自设置里的策略名、key、入场，不靠截断后的聊天记录。
     """
     sid = str(session_id or "").strip()
     if not sid:
@@ -128,7 +127,9 @@ def _nav_memory_block(session_id: str) -> str:
             NAV_RECENT_TURNS,
         )
 
-        for block in (dialogue_projection(sid), task_projection(sid)):
+        from core.modules.agent.core.intents.work.strategy_plan import working_fact_block
+
+        for block in (dialogue_projection(sid), task_projection(sid), working_fact_block(sid)):
             text = str(block or "").strip()
             if text:
                 parts.append(text)

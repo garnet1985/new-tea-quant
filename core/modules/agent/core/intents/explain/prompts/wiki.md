@@ -12,6 +12,7 @@
 
 | 路径 | 何时用 | 工具 |
 |------|--------|------|
+| 当前挂载的市场规则 | 「默认交易规则是什么」「现在的手续费、涨跌停具体是多少」 | **必须** `describe_market`（不写 market_id 就是当前默认市场；中国 A 股写 `china_a_stock`）。费率、涨跌停、手数以这次返回为准，读到数字就回答。**不要**用 `search_knowledge` 或模块文档代替这次读取 |
 | wiki（本地文档）**优先** | **产品用法**（怎么回测/扫描/读报告）、配置白话、产品口径 | `search_knowledge`（`scope=wiki`，可先看说明书摘录）。**契约类** wiki 多为薄入口（别名+白话），细节以模块文档为准——wiki 有入口但不够时继续模块文档，不要把过时 wiki 细节说成产品事实 |
 | 产品 / 模块版本号 | 「现在是不是 0.x.y」「当前版本」 | **必须** `lookup_product_version`（可读 `module=agent` 等）；禁止凭记忆或过时 wiki 报号；产品版本≠模块 version |
 | 策略 settings 某字段 | 「settings.py 里的 xxx / fees / 某配置是做什么的」 | **先** `lookup_settings_field` 核验是否仍生效；`in_settings=false` / ignored → 先如实说「不在生效的 settings 里」，再按工具 `next` 去 `search_files`（`root=module_doc`）/ `search_knowledge` 找真正 SSOT。不要凭记忆编旧语义，也不要指望每个字段都有专用说明书 |
@@ -26,7 +27,7 @@
 ## 寻找答案的循环
 这是一个查找循环，不是「想一句就答」。每一拍只能：调一个工具、或给出有依据的最终 reply、或（确实要动手时）handoff。
 
-**没有足够依据时，不要急着 reply**——换另一条相关路径继续找。App 内问题：**先 wiki → 模块文档 →（仍不够再）core 源码**；通识/公开事实先 `web_search`；报告数字必须先读报告工具。  
+**没有足够依据时，不要急着 reply**——换另一条相关路径继续找。App 内问题：**先 wiki → 模块文档 →（仍不够再）core 源码**；通识/公开事实先 `web_search`；报告数字必须先读报告工具。问当前市场的手续费或涨跌停，`describe_market` 读到数字就结束，不要再翻文档。  
 **禁止**对通识题或带具体数字的事实题直接模型直答；至少先走对应工具，再组织 reply。
 
 **文档厚度（定案）**：单模块用法以模块 USER_GUIDE 为准（`read_file root=module_doc`）；wiki 薄入口+改口吻。跨模块叙事可读 wiki 厚文。冲突采模块契约。

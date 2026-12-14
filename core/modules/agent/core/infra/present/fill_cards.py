@@ -1068,10 +1068,9 @@ def _fee_rate(value: Any) -> str:
     number = _num(value)
     if number is None:
         return ""
-    pct = number * 100
-    if abs(pct) < 1:
-        return f"{pct:.2f}%"
-    return f"{pct:.1f}%"
+    pct = abs(number) * 100
+    text = f"{pct:.4f}".rstrip("0").rstrip(".")
+    return f"{text}%"
 
 
 def _money(value: Any) -> str:

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.modules.strategy.core.helpers.kline_contract import (
@@ -17,6 +18,10 @@ from core.modules.strategy.core.helpers.kline_contract import (
 )
 
 logger = logging.getLogger(__name__)
+
+# 当天有行情的股票数至少要达到上一开市日的这个比例，才算对齐。
+_STRICT_COVERAGE = 0.8
+NO_DAILY_KLINE = "无法扫描：本地没有日 K 线。"
 
 
 def display_calendar_date(value: str) -> str:
@@ -188,10 +193,10 @@ class ScanDateResolver:
         *,
         meta: Optional[Dict[str, Any]] = None,
     ) -> str:
-        """严格模式数据门禁：不满足则返回中文原因，满足返回空串。
+        """严格模式数据门禁。满足返回空串。不看身份。
 
-        条件：能解析真实世界最新已完成交易日，且本地 K 线最新日与之对齐、
-        该日有股票行情。不满足时应拒绝扫描并提示 renew。
+        三件事都要成立：真实世界上一完整交易日能解析；本地交易日历覆盖这一天；
+        这一天有行情的股票数接近上一开市日。只更新少数股票不算对齐。
         """
         resolved = meta if isinstance(meta, dict) else None
         if resolved is None:
@@ -209,25 +214,50 @@ class ScanDateResolver:
             suffix = f"（{detail}）" if detail else ""
             return (
                 "严格模式：无法解析真实世界最新已完成交易日"
-                f"{suffix}。请检查日历/网络后重试，或改用「扫描演示」。"
+                f"{suffix}。请检查日历或网络后重试，或改用「扫描演示」。"
             )
-        if not kline_latest:
+        cal = getattr(getattr(data_manager, "service", None), "calendar", None)
+        if cal is None:
+            return "严格模式：本地交易日历不可用。请检查日历后重试，或改用「扫描演示」。"
+        try:
+            covered = str(cal.get_db_latest_trading_date() or "").strip()
+            opens = list(cal.load_open_dates(raw, raw) or [])
+            prev = str(cal.previous_open_date(raw) or "").strip()
+        except Exception as exc:
+            logger.debug("strict calendar check failed: %s", exc)
+            return "严格模式：读取本地交易日历失败。请检查日历后重试，或改用「扫描演示」。"
+        day = display_calendar_date(raw)
+        if not covered or covered < raw:
             return (
-                "严格模式：本地无 K 线数据。"
-                "请先 renew 全部行情数据后再扫描。"
+                f"严格模式：本地交易日历没有覆盖 {day}。"
+                "请先更新交易日历，或改用「扫描演示」。"
             )
-        if raw != kline_latest:
+        if raw not in {str(item).strip() for item in opens}:
             return (
-                f"严格模式：真实交易日 {display_calendar_date(raw)} 的本地行情尚未就绪"
-                f"（库内 K 线最新仅至 {display_calendar_date(kline_latest)}）。"
-                "请先更新全部数据后再进行扫描，或改用「扫描演示」模式。"
+                f"严格模式：本地交易日历里 {day} 不是开市日。"
+                "请先更新交易日历，或改用「扫描演示」。"
             )
-        ids = ScanDateResolver(data_manager).stocks_with_kline(raw)
-        if not ids:
+        today_ids = ScanDateResolver(data_manager).stocks_with_kline(raw)
+        if not today_ids:
+            latest_bit = (
+                f"（库内日 K 最新到 {display_calendar_date(kline_latest)}）"
+                if kline_latest
+                else ""
+            )
             return (
-                f"严格模式：交易日 {display_calendar_date(raw)} 无可用股票 K 线。"
-                "请先更新行情数据后再进行扫描。"
+                f"严格模式：交易日 {day} 没有股票行情{latest_bit}。"
+                "请先更新全部行情，或改用「扫描演示」。"
             )
+        if prev:
+            prev_ids = ScanDateResolver(data_manager).stocks_with_kline(prev)
+            if prev_ids:
+                need = max(1, math.ceil(len(prev_ids) * _STRICT_COVERAGE))
+                if len(today_ids) < need:
+                    return (
+                        f"严格模式：交易日 {day} 只有 {len(today_ids)} 只股票有行情，"
+                        f"上一交易日 {display_calendar_date(prev)} 有 {len(prev_ids)} 只。"
+                        "更新少数股票不算对齐。请更新全部行情，或改用「扫描演示」。"
+                    )
         return ""
 
 

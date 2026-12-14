@@ -614,7 +614,8 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="describe_market",
         description=(
-            "只读某市场规则摘要（费用/交收/T+N/涨跌停门闸等）。"
+            "读取当前挂载的市场规则，返回手续费费率、涨跌停幅度、手数。"
+            "用户问默认交易规则或这些数字具体是多少时用这个，不要改去搜文档。"
             "不切换进程挂载；省略 market_id 则用默认市场。"
         ),
         parameters=_object(

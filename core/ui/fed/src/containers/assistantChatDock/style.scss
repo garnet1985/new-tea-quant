@@ -964,6 +964,30 @@ body.ntq-assistant-dock--gesturing {
   }
 }
 
+.ntq-assistant-md__link--text {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: #67e8f9;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+
+  &:hover {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: #ecfeff;
+  }
+}
+
 .ntq-assistant-md__code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
   font-size: 0.78em;

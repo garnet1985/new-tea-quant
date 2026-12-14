@@ -114,6 +114,24 @@ def test_plan_card_fills_dates_data_tags_and_risk() -> None:
     assert "50000" in card
 
 
+def test_blank_entry_cannot_run(strategies_root: Path) -> None:
+    from core.modules.agent.core.intents.work.strategy_plan import trade_logic_gap
+
+    created = open_draft("ma")
+    assert "买入卖出" in trade_logic_gap(created["key"])
+    folder = strategies_root / "dual_ma"
+    folder.mkdir()
+    (folder / "settings.py").write_text(
+        "settings = {\n"
+        '    "is_enabled": True,\n'
+        '    "meta": {"key": "dual_ma", "display_name": "双均线",\n'
+        '            "details": {"entry": ["短均线上穿长均线"]}},\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    assert trade_logic_gap("dual_ma") == ""
+
+
 def test_timestamp_draft_promotes_to_a_legal_name(strategies_root: Path) -> None:
     folder = strategies_root / "draft_20261214_0954"
     folder.mkdir()

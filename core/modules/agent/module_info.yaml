@@ -22,6 +22,7 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - 扫描不再按会员档锁模式，也不再在严格未对齐时自动去更新数据
   - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
   - CLI 与 BFF 都走本模块；归档包 agent_legacy 已删除
   - wiki 语料迁入 modules.ntq_knowledge；新增 search_knowledge

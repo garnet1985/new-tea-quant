@@ -64,15 +64,42 @@ def test_scanner_pipeline_scan_calls_run() -> None:
         },
     )()
     with patch.object(ScannerPipeline, "resolve_targets", return_value=[info]):
-        with patch.object(
-            ScanDateResolver,
-            "load_kline_latest_date",
-            return_value="20240110",
+        with patch(
+            "core.modules.strategy.core.engines.scanner.pipeline.DataManager",
+            return_value=object(),
         ):
-            with patch.object(ScannerPipeline, "run", return_value=fake_report) as run:
-                out = ScannerPipeline.scan("demo", demo=True)
+            with patch.object(
+                ScanDateResolver,
+                "load_kline_latest_date",
+                return_value="20240110",
+            ):
+                with patch.object(ScannerPipeline, "run", return_value=fake_report) as run:
+                    out = ScannerPipeline.scan("demo", demo=True)
     assert out == {"demo": fake_report}
     run.assert_called_once()
+
+
+def test_scanner_pipeline_scan_demo_without_kline_raises() -> None:
+    info = type(
+        "Info",
+        (),
+        {
+            "key": "demo",
+            "unique_relative_path": "demo",
+            "settings": {},
+            "is_enabled": True,
+        },
+    )()
+    with patch.object(ScannerPipeline, "resolve_targets", return_value=[info]):
+        with patch(
+            "core.modules.strategy.core.engines.scanner.pipeline.DataManager",
+            return_value=object(),
+        ):
+            with patch.object(ScanDateResolver, "load_kline_latest_date", return_value=""):
+                with patch.object(ScannerPipeline, "run") as run:
+                    with pytest.raises(ValueError, match="没有日 K"):
+                        ScannerPipeline.scan("demo", demo=True)
+    run.assert_not_called()
 
 
 def test_scanner_pipeline_scan_strict_gate_raises() -> None:
@@ -88,12 +115,17 @@ def test_scanner_pipeline_scan_strict_gate_raises() -> None:
         },
     )()
     with patch.object(ScannerPipeline, "resolve_targets", return_value=[info]):
-        with patch.object(
-            ScanDateResolver,
-            "strict_data_block_reason",
-            return_value="calendar not aligned",
+        with patch(
+            "core.modules.strategy.core.engines.scanner.pipeline.DataManager",
+            return_value=object(),
         ):
-            with patch.object(ScannerPipeline, "run") as run:
-                with pytest.raises(ValueError, match="calendar not aligned"):
-                    ScannerPipeline.scan("demo", demo=False)
+            with patch.object(ScanDateResolver, "load_kline_latest_date", return_value="20240110"):
+                with patch.object(
+                    ScanDateResolver,
+                    "strict_data_block_reason",
+                    return_value="calendar not aligned",
+                ):
+                    with patch.object(ScannerPipeline, "run") as run:
+                        with pytest.raises(ValueError, match="calendar not aligned"):
+                            ScannerPipeline.scan("demo", demo=False)
     run.assert_not_called()

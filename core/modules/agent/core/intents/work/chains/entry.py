@@ -371,8 +371,7 @@ class WorkScanChain(_WorkEntry):
         from core.modules.agent.core.intents.work.strategy_presence import (
             all_strategy_choice_labels,
             resolve_scan_strategy_keys,
-            scan_is_demo,
-            strict_scan_block,
+            scan_choice,
         )
 
         short = dict(ctx.short or {})
@@ -394,35 +393,22 @@ class WorkScanChain(_WorkEntry):
                     "visited": short.get("visited"),
                 },
             )
-        demo = scan_is_demo()
-        if not demo:
-            if ctx.extras.get("deps_ready") is False or ctx.extras.get("force_data_borrow"):
-                blocked = True
-            elif ctx.extras.get("deps_ready") is True:
-                blocked = False
-            else:
-                blocked = bool(strict_scan_block())
-            if blocked:
-                _bind_strategy_for_rerun(
-                    str(ctx.session_id or ""),
-                    ",".join(keys),
-                    goal=str(ctx.user_text or "扫描"),
-                )
-                return StepResult(
-                    status="continue",
-                    next="work/data_renew",
-                    summary="work/scan → update data before strict scan",
-                    short_patch={
-                        "intent": "work",
-                        "path": _path(ctx, "scan"),
-                        "work_entry": self.id,
-                        "strategy_key": ",".join(keys),
-                        "scan_demo": False,
-                        "return_to": "work/scan_exec",
-                        "borrow": "data_renew",
-                        "visited": short.get("visited"),
-                    },
-                )
+        demo, reason = scan_choice()
+        if reason:
+            return StepResult(
+                status="done",
+                output=reason,
+                summary="work/scan refused",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "scan"),
+                    "work_entry": self.id,
+                    "strategy_key": ",".join(keys),
+                    "scan_demo": demo,
+                    "visited": short.get("visited"),
+                },
+            )
         return StepResult(
             status="continue",
             next="work/scan_exec",
@@ -457,7 +443,8 @@ class WorkScanExecChain(_WorkEntry):
             all_strategy_choice_labels,
             resolve_scan_strategy_keys,
             scan_anchor_date,
-            scan_is_demo,
+            scan_choice,
+            scan_refusal,
         )
 
         short = dict(ctx.short or {})
@@ -479,7 +466,26 @@ class WorkScanExecChain(_WorkEntry):
                     "visited": short.get("visited"),
                 },
             )
-        demo = bool(short.get("scan_demo")) if "scan_demo" in short else scan_is_demo()
+        if "scan_demo" in short:
+            demo = bool(short.get("scan_demo"))
+        else:
+            demo, _ = scan_choice()
+        reason = scan_refusal(demo)
+        if reason:
+            return StepResult(
+                status="done",
+                output=reason,
+                summary="work/scan_exec refused",
+                short_patch={
+                    "intent": "work",
+                    "status": "done",
+                    "path": _path(ctx, "scan_exec"),
+                    "work_entry": self.id,
+                    "strategy_key": ",".join(keys),
+                    "scan_demo": demo,
+                    "visited": short.get("visited"),
+                },
+            )
         catalog = _catalog(ctx)
         lines: list[str] = []
         if demo:
@@ -677,6 +683,35 @@ class WorkStrategyAuthorChain(_WorkEntry):
                         self, ctx, key=executed, path_leaf="strategy_author"
                     )
 
+            from core.modules.agent.core.intents.work.strategy_plan import (
+                plan_card,
+                strategy_folder,
+            )
+            from core.modules.agent.core.intents.work.strategy_presence import (
+                bound_strategy_key,
+            )
+
+            # 接着问刚才那份：出已有计划卡，不另开空白草稿，也不把这句话写进入场
+            if ctx.short.get("continues"):
+                previous = bound_strategy_key(ctx.session_id)
+                if previous and strategy_folder(previous) is not None:
+                    card = plan_card(previous)
+                    if card:
+                        ctx.extras["strategy_key"] = previous
+                        return StepResult(
+                            status="suspend",
+                            summary="work/strategy_author → recall plan",
+                            short_patch={
+                                "intent": "work",
+                                "path": _path(ctx, "strategy_author"),
+                                "work_entry": self.id,
+                                "blocked_confirm": True,
+                                "status": "suspend",
+                                "strategy_key": previous,
+                            },
+                            output=card,
+                        )
+
             key = str(ctx.extras.get("strategy_key") or "").strip()
             if not key:
                 key = guess_strategy_key(text)
@@ -729,6 +764,23 @@ class WorkStrategyAuthorChain(_WorkEntry):
         plan_key = str(ctx.extras.get("strategy_key") or "").strip() or bound_strategy_key(
             ctx.session_id
         )
+        from core.modules.agent.core.intents.work.strategy_plan import trade_logic_gap
+
+        gap = trade_logic_gap(plan_key)
+        if gap:
+            return StepResult(
+                status="suspend",
+                output=gap,
+                summary="work/strategy_author → no trade logic",
+                short_patch={
+                    "intent": "work",
+                    "path": _path(ctx, "strategy_author"),
+                    "work_entry": self.id,
+                    "blocked_confirm": True,
+                    "status": "suspend",
+                    "strategy_key": plan_key,
+                },
+            )
         if is_draft_key(plan_key):
             from core.modules.agent.core.intents.work.strategy_plan import ensure_named_draft
 

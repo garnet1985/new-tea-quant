@@ -415,21 +415,13 @@ def test_scan_exec_without_key_asks_instead_of_starting(monkeypatch):
     assert "key 不能为空" not in (out.output or "")
 
 
-def test_scan_strict_stale_updates_before_scan(monkeypatch):
+def test_scan_strict_stale_refuses_without_updating(monkeypatch):
     from core.modules.agent.core.intents.work.chains.entry import WorkScanChain
     from core.modules.agent.core.infra.loop.types import StepContext
 
     monkeypatch.setattr(
-        "core.modules.agent.core.intents.work.strategy_presence.scan_is_demo",
-        lambda: False,
-    )
-    monkeypatch.setattr(
-        "core.modules.agent.core.intents.work.strategy_presence.strict_scan_block",
-        lambda: "数据不是最新",
-    )
-    monkeypatch.setattr(
-        "core.modules.agent.core.intents.work.chains.entry._bind_strategy_for_rerun",
-        lambda *a, **k: None,
+        "core.modules.agent.core.intents.work.strategy_presence.scan_choice",
+        lambda: (False, "数据不是最新"),
     )
     out = WorkScanChain().run(
         StepContext(
@@ -438,8 +430,9 @@ def test_scan_strict_stale_updates_before_scan(monkeypatch):
             extras={"strategy_key": "dual_ma"},
         )
     )
-    assert out.status == "continue"
-    assert out.next == "work/data_renew"
+    assert out.status == "done"
+    assert out.next is None
+    assert "数据不是最新" in (out.output or "")
 
 
 def test_scan_wording_without_key_lists_catalog(monkeypatch):
@@ -493,6 +486,14 @@ def test_scan_exec_reply_names_the_key(monkeypatch):
 
     monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
     monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_choice",
+        lambda: (True, ""),
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_refusal",
+        lambda _demo: "",
+    )
+    monkeypatch.setattr(
         "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
         lambda: [
             {"key": "dual_ma", "display_name": "双均线金叉", "is_enabled": True},
@@ -528,6 +529,14 @@ def test_scan_exec_key_token_is_identifier_gate(monkeypatch):
 
     monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
     monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_choice",
+        lambda: (True, ""),
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_refusal",
+        lambda _demo: "",
+    )
+    monkeypatch.setattr(
         "core.modules.agent.core.intents.work.strategy_presence._strategy_infos",
         lambda: [
             {"key": "dual_ma", "display_name": "双均线金叉", "is_enabled": True},
@@ -559,6 +568,14 @@ def test_scan_exec_starts_job(monkeypatch):
         }
 
     monkeypatch.setattr(mod, "invoke_allowed", fake_invoke)
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_refusal",
+        lambda _demo: "",
+    )
+    monkeypatch.setattr(
+        "core.modules.agent.core.intents.work.strategy_presence.scan_choice",
+        lambda: (True, ""),
+    )
     out = WorkScanExecChain().run(
         StepContext(
             user_text="扫描当前机会",

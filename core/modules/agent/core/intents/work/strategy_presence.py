@@ -125,28 +125,29 @@ def named_strategy_keys(text: str) -> list[str]:
     return found
 
 
-def scan_is_demo() -> bool:
-    """会员演示档走扫描演示；其余走严格模式。拿不到档位时按严格。"""
-    try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.member_profile import member_profile
+def scan_choice() -> tuple[bool, str]:
+    """这次默认用的档，以及该档为什么不能开扫。
 
-        if not ntq_enabled():
-            return False
-        profile = member_profile() or {}
-    except Exception:
-        return False
-    return str(profile.get("sync_access") or "").strip() == "demo"
-
-
-def strict_scan_block() -> str:
-    """严格模式数据未就绪时的原因；已就绪或查不到则空串。"""
+    返回 ``(demo, reason)``。reason 非空时不要开扫，也不要改去更新数据。
+    身份只影响默认档；拿不到档位时按演示。
+    """
     try:
         from core.modules.strategy import Strategy
 
-        return str(Strategy.scan_block_reason(demo=False) or "").strip()
+        demo = bool(Strategy.scan_default_demo())
     except Exception:
-        return ""
+        return True, "无法判断扫描数据是否可用。"
+    return demo, scan_refusal(demo)
+
+
+def scan_refusal(demo: bool) -> str:
+    """选定档位后的拒绝原因。空串表示可以开扫。"""
+    try:
+        from core.modules.strategy import Strategy
+
+        return str(Strategy.scan_block_reason(demo=bool(demo)) or "").strip()
+    except Exception:
+        return "无法判断扫描数据是否可用。"
 
 
 def scan_anchor_date(*, demo: bool) -> str:

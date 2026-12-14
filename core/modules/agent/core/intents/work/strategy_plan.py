@@ -351,6 +351,55 @@ def rename_draft(key: str, bare: str) -> Dict[str, Any]:
     return {"ok": True, "key": new_key}
 
 
+def working_fact_block(session_id: str) -> str:
+    """分流用的一行事实：策略名、key、入场。来自设置，不截聊天记录。"""
+    from core.modules.agent.core.intents.work.strategy_presence import bound_strategy_key
+
+    key = bound_strategy_key(session_id)
+    if not key:
+        return ""
+    settings = load_settings(key)
+    meta = settings.get("meta") if isinstance(settings.get("meta"), dict) else {}
+    name = _usable_name(meta) or "未命名"
+    entries = [item for item in _entry_texts(meta) if item not in _PLACEHOLDER_ENTRIES]
+    entry = "；".join(entries) if entries else "还没有写成规则（空白模板）"
+    return f"正在做：\n- 策略名：{name}\n- key：{key}\n- 入场：{entry}"
+
+
+def working_fact_oneliner(session_id: str) -> str:
+    """完成卡片上的一句：策略名（key）：入场。"""
+    block = working_fact_block(session_id)
+    if not block:
+        return ""
+    name = key = entry = ""
+    for line in block.splitlines():
+        if line.startswith("- 策略名："):
+            name = line.split("：", 1)[-1].strip()
+        elif line.startswith("- key："):
+            key = line.split("：", 1)[-1].strip()
+        elif line.startswith("- 入场："):
+            entry = line.split("：", 1)[-1].strip()
+    if not key:
+        return ""
+    head = f"{name}（{key}）" if name else key
+    return f"{head}：{entry}" if entry else head
+
+
+def trade_logic_gap(key: str) -> str:
+    """入场仍是空白模板时，不能开跑。返回给用户看的那句话；能跑则空字符串。"""
+    settings = load_settings(key)
+    if not settings:
+        return ""
+    meta = settings.get("meta") if isinstance(settings.get("meta"), dict) else {}
+    entries = [item for item in _entry_texts(meta) if item not in _PLACEHOLDER_ENTRIES]
+    if entries:
+        return ""
+    return (
+        "这份计划还没有买入卖出条件，入场仍是空白模板，现在执行不会产生任何交易。"
+        "请先告诉我入场规则，例如回到三年低点附近就买入。说好之后再执行。"
+    )
+
+
 def ensure_named_draft(key: str, *, provider_id: str = "") -> str:
     """确认前补上短名和合法目录名。日期草稿不会原样拿去当正式名。"""
     text = str(key or "").strip().strip("/")

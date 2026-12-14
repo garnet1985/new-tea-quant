@@ -583,15 +583,22 @@ class UserHandlers:
         from core.modules.strategy import Strategy
 
         name = UserHandlers._strategy_name(getattr(args, "strategy", None))
-        demo = bool(getattr(args, "demo", False))
+        if bool(getattr(args, "strict", False)):
+            demo = False
+            mode_line = "  这次使用严格模式"
+        elif bool(getattr(args, "demo", False)):
+            demo = True
+            mode_line = "  这次使用演示模式"
+        else:
+            demo = bool(Strategy.scan_default_demo())
+            mode_line = "  默认演示模式" if demo else "  默认严格模式"
 
         print(f"{i('search')} 扫描投资机会…", flush=True)
         if name:
             print(f"  策略: {name}", flush=True)
         else:
             print("  策略: （全部已启用）", flush=True)
-        if demo:
-            print("  --demo: 放宽严格交易日门闸", flush=True)
+        print(mode_line, flush=True)
 
         results = Strategy.scan(name, demo=demo)
         if not results:

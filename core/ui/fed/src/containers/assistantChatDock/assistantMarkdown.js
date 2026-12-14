@@ -116,6 +116,49 @@ function colorizeMetrics(text, keyPrefix) {
   return nodes;
 }
 
+const BARE_URL = /https?:\/\/[^\s<>\])）]+/g;
+
+function trimUrl(raw) {
+  return String(raw || '').replace(/[.,;:!?。，、]+$/g, '');
+}
+
+function linkifyPlain(text, keyPrefix) {
+  const source = String(text || '');
+  if (!source || !source.includes('http')) {
+    return paintSlots(source, keyPrefix);
+  }
+  const nodes = [];
+  let last = 0;
+  let index = 0;
+  BARE_URL.lastIndex = 0;
+  let match = BARE_URL.exec(source);
+  while (match) {
+    const href = trimUrl(match[0]);
+    const end = match.index + href.length;
+    if (match.index > last) {
+      nodes.push(...paintSlots(source.slice(last, match.index), `${keyPrefix}-u${index}`));
+    }
+    nodes.push(
+      <a
+        key={`${keyPrefix}-url${index}`}
+        href={href}
+        className="ntq-assistant-md__link ntq-assistant-md__link--text"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {href}
+      </a>,
+    );
+    index += 1;
+    last = end;
+    match = BARE_URL.exec(source);
+  }
+  if (last < source.length) {
+    nodes.push(...paintSlots(source.slice(last), `${keyPrefix}-u${index}`));
+  }
+  return nodes;
+}
+
 function parseInline(text, keyPrefix) {
   const nodes = [];
   const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
@@ -124,7 +167,7 @@ function parseInline(text, keyPrefix) {
   let match = pattern.exec(text);
   while (match) {
     if (match.index > last) {
-      nodes.push(...paintSlots(text.slice(last, match.index), `${keyPrefix}-t${index}`));
+      nodes.push(...linkifyPlain(text.slice(last, match.index), `${keyPrefix}-t${index}`));
     }
     const token = match[1];
     const key = `${keyPrefix}-${index}`;
@@ -140,7 +183,7 @@ function parseInline(text, keyPrefix) {
           {label}
         </RouterLink>
       ) : (
-        <a key={key} href={href} className="ntq-assistant-md__link" target="_blank" rel="noreferrer">
+        <a key={key} href={href} className="ntq-assistant-md__link ntq-assistant-md__link--text" target="_blank" rel="noopener noreferrer">
           {label}
         </a>
       ));
@@ -156,7 +199,7 @@ function parseInline(text, keyPrefix) {
     match = pattern.exec(text);
   }
   if (last < text.length) {
-    nodes.push(...paintSlots(text.slice(last), `${keyPrefix}-t${index}`));
+    nodes.push(...linkifyPlain(text.slice(last), `${keyPrefix}-t${index}`));
   }
   return nodes;
 }

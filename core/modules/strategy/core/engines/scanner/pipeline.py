@@ -205,11 +205,6 @@ class ScannerPipeline:
         if block:
             raise ValueError(block)
 
-        kline_latest = ScanDateResolver.load_kline_latest_date(dm)
-        if not kline_latest:
-            logger.error("无法解析 K 线最新日期（sys_data_stock_klines 可能为空）")
-            return {}
-
         results: Dict[str, Any] = {}
         for info in targets:
             name = str(info.key or info.unique_relative_path or "").strip()
@@ -285,11 +280,35 @@ class ScannerPipeline:
         return True
 
     @classmethod
+    def default_demo(cls) -> bool:
+        """身份只决定默认档。pro 默认严格；没有账号、未注册、注册普通、档位取不到，默认演示。"""
+        try:
+            from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+            from userspace.modules.ntq_external.member_profile import member_profile
+        except Exception:
+            return True
+        try:
+            if not ntq_enabled():
+                return True
+            profile = member_profile() or {}
+        except Exception:
+            return True
+        if not profile.get("signed_in"):
+            return True
+        return not bool(profile.get("is_pro"))
+
+    @classmethod
     def block_reason(cls, *, demo: bool, data_manager: Any = None) -> str:
-        """非 demo 时返回数据门禁文案；demo 或已就绪返回空串。"""
+        """没有日 K 时两种模式都拒绝。严格再看数据是否对齐。身份不参与。"""
+        from core.modules.strategy.core.engines.scanner.helpers.date_resolver import (
+            NO_DAILY_KLINE,
+        )
+
+        dm = data_manager if data_manager is not None else DataManager(is_verbose=False)
+        if not ScanDateResolver.load_kline_latest_date(dm):
+            return NO_DAILY_KLINE
         if demo:
             return ""
-        dm = data_manager if data_manager is not None else DataManager(is_verbose=False)
         return ScanDateResolver.strict_data_block_reason(dm)
 
     @classmethod
@@ -298,6 +317,7 @@ class ScannerPipeline:
 
         data_end: Dict[str, Any] = {}
         demo_scan_cutoff_date = ""
+        data_mgr = None
         try:
             data_mgr = DataManager(is_verbose=False)
             data_mgr.initialize()
@@ -308,9 +328,28 @@ class ScannerPipeline:
             )
         except Exception:
             logger.debug("scanner page_context failed", exc_info=True)
+        from core.modules.strategy.core.engines.scanner.helpers.date_resolver import (
+            NO_DAILY_KLINE,
+        )
+
+        has_data = False
+        strict_block = NO_DAILY_KLINE
+        if data_mgr is not None:
+            try:
+                has_data = bool(ScanDateResolver.load_kline_latest_date(data_mgr))
+                if has_data:
+                    strict_block = ScanDateResolver.strict_data_block_reason(data_mgr)
+            except Exception:
+                logger.debug("scanner strict gate failed", exc_info=True)
+                has_data = False
+                strict_block = NO_DAILY_KLINE
         return {
             "data_end": data_end,
             "demo_scan_cutoff_date": demo_scan_cutoff_date or None,
+            "default_demo": cls.default_demo(),
+            "has_data": has_data,
+            "strict_ok": has_data and not strict_block,
+            "strict_block": strict_block,
             # 工作区后处理开关由 PostProcess prefs 持有（run 时检查）；此处只读给扫描页
             "enable_post_process": PostProcess.is_run_enabled(),
         }

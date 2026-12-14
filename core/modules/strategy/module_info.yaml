@@ -29,6 +29,7 @@ changelog:
   - 恢复写盘短卡 docs/use_strategy_hooks.md（及 write_strategy / use_indicators / config_strategy_settings）；USER_GUIDE 断链补齐；反模式补 len(records)
   - 补齐 how-to 短卡（run/report/workbench/decision/sharpe）与 HOW_TO_INDEX.md 短目录
   - validate_artifact 对齐 to_usable（goal.ratio 等开跑硬门槛不再假绿）
+  - 扫描门闸：没有日 K 不能扫；严格只看日历覆盖和当天股票数是否接近上一开市日；身份只决定默认档
 - version: 0.6.1
   changes:
   - 涨停不买 / 跌停不卖改为仅一字板拦截（普通收盘涨跌停仍可成交）

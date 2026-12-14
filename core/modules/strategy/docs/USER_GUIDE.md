@@ -40,7 +40,7 @@
 | `portfolio.initial_capital` | settings.py `portfolio` | `1_000_000` | 初始资金（100 万） |
 | `portfolio.allocation.max_portfolio_size` | settings.py `portfolio.allocation` | `10` | 同时最多持几只 |
 | `portfolio.allocation.max_weight_per_stock` | settings.py `portfolio.allocation` | `0.3` | 单票最大仓位权重 |
-| `scanner.use_strict_previous_trading_day` | settings.py `scanner` | `True` | 数据没更到上一交易日时是否拒绝扫描 |
+| `scanner.use_strict_previous_trading_day` | 扫描入口按本次模式写入 | `True` | 这次是否按严格交易日扫。页面、命令行和助手决定，改存盘值不会换档 |
 
 ## 常见使用方式
 
@@ -104,7 +104,7 @@ from core.infra.locale import loc
 
 - **改了策略代码，跑回测还是旧结果：** 回测走指纹缓存——只要配置和代码没变化，框架直接复用上次结果。想强制重跑就加 `-f`（例如 `python cli.py sim -f --strategy xxx`）；UI 里对应"忽略缓存"开关。
 - **settings 写错字段名没报错也没生效：** 配置是宽容解析，写错的键会被静默忽略。改完对照 `userspace/strategies/settings_example.py` 检查拼写和嵌套层级，特别是 `simulation.execution` 和 `portfolio.allocation` 这种多层结构。
-- **扫描结果不全或干脆拒绝扫：** 严格模式（`scanner.use_strict_previous_trading_day=True`，默认开）要求本地数据已更到上一交易日。先跑 `python cli.py r` 拉数据；确实想接受旧数据，再把这个开关关掉。
+- **扫描被拒绝：** 没有日 K 时演示和严格都不能扫。严格模式只看数据：真实交易日能解析、本地交易日历覆盖这一天、当天有行情的股票数接近上一开市日。对不齐就改 `--demo`，或先把行情和日历更新齐。身份只决定不写参数时的默认档（pro 严格，其余演示）。
 - **列表里看不到刚写的策略：** 依次检查——`is_enabled: True`、`settings.py` 和 `strategy.py` 都在、目录不在 `_` 开头路径下（`_template/` 不参与发现）、目录名是字母开头的 ASCII。
 - **跑出来的机会为 0：** 先看 `data.min_required_records` 是不是设太大（默认 100，新股或短时间窗容易全军覆没）；再把 `core` 里的阈值调松验证链路通不通。
 
@@ -586,7 +586,7 @@ rsi14 = today.get("rsi14") if today else None  # 单列：{name}{length}；或�
 
 ```python
 "scanner": {
-    "use_strict_previous_trading_day": True,  # bool, 严格交易日检查
+    "use_strict_previous_trading_day": True,  # bool, 本次是否严格；由扫描入口写入
     "max_cache_days": 10,                  # int, 扫描结果保留天数
     "watch_list": "",                      # str, 关注列表
 }

@@ -48,6 +48,7 @@ class TestStrategyApi(unittest.TestCase):
             "scan_page_context",
             "scan_readiness",
             "scan_block_reason",
+            "scan_default_demo",
             "scan_run",
             "enumerate",
             "price_factor",

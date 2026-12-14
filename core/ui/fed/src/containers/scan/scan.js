@@ -50,7 +50,8 @@ const LOCALE_PREFIX = 'ui.scan.';
 function Scan() {
   const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [mode, setMode] = useState('demo');
+  const [mode, setMode] = useState('');
+  const modeTouched = useRef(false);
   const [dataEnd, setDataEnd] = useState({});
   const [demoScanCutoffDate, setDemoScanCutoffDate] = useState('');
   const [rows, setRows] = useState([]);
@@ -196,10 +197,14 @@ function Scan() {
         setDataEnd(ctxRes?.dataEnd && typeof ctxRes.dataEnd === 'object' ? ctxRes.dataEnd : {});
         setDemoScanCutoffDate(String(ctxRes?.demoScanCutoffDate || '').trim());
         setRunPostProcess(ctxRes?.enablePostProcess !== false);
+        if (!modeTouched.current) {
+          setMode(ctxRes?.defaultDemo === true ? 'demo' : 'strict');
+        }
       })
       .catch(() => {
         setDataEnd({});
         setDemoScanCutoffDate('');
+        if (!modeTouched.current) setMode('demo');
       })
       .finally(() => setContextLoading(false));
 
@@ -228,6 +233,7 @@ function Scan() {
 
   const refreshScanPrimaryActions = useCallback((options = {}) => {
     const silent = Boolean(options.silent);
+    if (mode !== 'demo' && mode !== 'strict') return;
     const demo = mode === 'demo';
     const list = Array.isArray(rows) ? rows.filter((r) => r?.name) : [];
     const reqId = readinessReqRef.current + 1;
@@ -281,7 +287,7 @@ function Scan() {
             currentVersion,
             scannedVersion,
           };
-          if (!demo && !sharedBlock && blockReason) sharedBlock = blockReason;
+          if (!sharedBlock && blockReason) sharedBlock = blockReason;
         });
         setScanPrimaryById(next);
         setScanGateById(gates);
@@ -472,7 +478,7 @@ function Scan() {
         const versionStale = Boolean(gate.versionStale);
         const isStale = settingsStale || versionStale;
         const isRerun = scanPrimaryById[id] === 'rerun' || hasResult || isStale;
-        const blocked = mode === 'strict' && gate.canScan === false;
+        const blocked = gate.canScan === false;
         const disableRun = pending || !enabled || running || blocked;
         const scannedLabel = formatStrategyVersionLabel(gate.scannedVersion);
         const currentLabel = formatStrategyVersionLabel(gate.currentVersion);
@@ -681,6 +687,7 @@ function Scan() {
           runPostProcess={runPostProcess}
           enabledPostProcessors={enabledPostProcessors}
           onModeChange={(e) => {
+            modeTouched.current = true;
             setMode(e.target.value);
             setRunError('');
             setStrictBlockReason('');

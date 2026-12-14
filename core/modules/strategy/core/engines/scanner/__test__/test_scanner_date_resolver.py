@@ -92,6 +92,79 @@ def test_resolve_raises_when_no_stocks(monkeypatch: pytest.MonkeyPatch) -> None:
         resolver.resolve_scan_date(use_strict=True)
 
 
+class _CoverageCalendar(_FakeCalendar):
+    def __init__(self, *, covered: str, opens: List[str], prev: str) -> None:
+        super().__init__(strict="20240110")
+        self._covered = covered
+        self._opens = opens
+        self._prev = prev
+
+    def get_db_latest_trading_date(self) -> str:
+        return self._covered
+
+    def load_open_dates(self, start: str, end: str) -> List[str]:
+        return [day for day in self._opens if start <= day <= end]
+
+    def previous_open_date(self, before: str) -> str:
+        return self._prev if self._prev < before else ""
+
+
+def _patch_counts(monkeypatch: pytest.MonkeyPatch, counts: Dict[str, List[str]]) -> None:
+    monkeypatch.setattr(
+        "core.modules.strategy.core.engines.scanner.helpers.date_resolver._contract_kline_latest_date",
+        lambda term="daily": "20240110",
+    )
+    monkeypatch.setattr(
+        "core.modules.strategy.core.engines.scanner.helpers.date_resolver.stock_ids_with_kline_on",
+        lambda date, term="daily": list(counts.get(date, [])),
+    )
+
+
+def test_strict_blocks_when_only_a_few_symbols_updated(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_counts(
+        monkeypatch,
+        {
+            "20240110": ["600000.SH"],
+            "20240109": [f"{i:06d}.SZ" for i in range(10)],
+        },
+    )
+    dm = SimpleNamespace(
+        service=SimpleNamespace(
+            calendar=_CoverageCalendar(covered="20240110", opens=["20240110"], prev="20240109"),
+        ),
+    )
+    reason = ScanDateResolver.strict_data_block_reason(dm)
+    assert "只有 1 只" in reason
+    assert "10 只" in reason
+
+
+def test_strict_passes_when_universe_stays_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    symbols = [f"{i:06d}.SZ" for i in range(10)]
+    _patch_counts(
+        monkeypatch,
+        {"20240110": symbols[:9], "20240109": symbols},
+    )
+    dm = SimpleNamespace(
+        service=SimpleNamespace(
+            calendar=_CoverageCalendar(covered="20240110", opens=["20240110"], prev="20240109"),
+        ),
+    )
+    assert ScanDateResolver.strict_data_block_reason(dm) == ""
+
+
+def test_strict_blocks_when_local_calendar_does_not_cover_the_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_counts(monkeypatch, {"20240110": ["600000.SH"]})
+    dm = SimpleNamespace(
+        service=SimpleNamespace(
+            calendar=_CoverageCalendar(covered="20240109", opens=[], prev=""),
+        ),
+    )
+    reason = ScanDateResolver.strict_data_block_reason(dm)
+    assert "没有覆盖" in reason
+
+
 def test_non_strict_meta_mentions_data_json(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_kline(
         monkeypatch, latest="20240110", rows=[{"id": "600000.SH"}]

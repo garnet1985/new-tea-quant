@@ -326,6 +326,38 @@ def test_nav_memory_includes_task_projection(tmp_path, monkeypatch):
     assert "待确认" in block
 
 
+def test_nav_memory_includes_the_strategy_being_worked(tmp_path, monkeypatch):
+    """正在做的策略名、key、入场整句进入分流，不靠截断后的聊天。"""
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    from core.modules.agent.core.infra.memory import session_store as ss
+    from core.modules.agent.core.nav.router import _nav_memory_block
+
+    root = tmp_path / "strategies"
+    folder = root / "three_year_low"
+    folder.mkdir(parents=True)
+    (folder / "settings.py").write_text(
+        "settings = {\n"
+        '    "is_enabled": False,\n'
+        '    "meta": {"key": "three_year_low", "display_name": "三年低点",\n'
+        '            "details": {"entry": ["回到三年低点附近就买入"]}},\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(ss, "sessions_root", lambda: tmp_path / "sessions")
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategies_root",
+        lambda: root,
+    )
+    sid = "nav_fact"
+    tm.open_task(sid, kind="strategy.ideate", goal="草拟策略")
+    tm.patch_task(sid, binding_updates={"strategy_key": "three_year_low"})
+    block = _nav_memory_block(sid)
+    assert "正在做" in block
+    assert "三年低点" in block
+    assert "three_year_low" in block
+    assert "回到三年低点附近就买入" in block
+
+
 def test_classifier_user_content_includes_recent_when_block_set():
     """分流 user 消息须提示结合最近对话（指代/纠错）。"""
     from core.modules.agent.core.nav import classifier as clf

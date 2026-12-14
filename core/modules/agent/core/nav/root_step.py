@@ -35,6 +35,7 @@ class RootNavStep(NavStep):
         )
         queue = list(decision.queue or (decision.kind,))
         first = str(queue[0]) if queue else "explain"
+        keeps_task = bool(decision.plan and decision.plan[0].continues)
         route_meta = {}
         if isinstance(ctx.billing, dict) and isinstance(ctx.billing.get("_route"), dict):
             route_meta = dict(ctx.billing["_route"])
@@ -45,6 +46,7 @@ class RootNavStep(NavStep):
             short_patch={
                 "root_queue": queue,
                 "root_kind": decision.kind,
+                "continues": keeps_task,
                 "tone": decision.tone,
                 "flags": list(decision.flags or ()),
                 "route_source": str(route_meta.get("source") or ""),

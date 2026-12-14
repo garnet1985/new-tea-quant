@@ -344,6 +344,7 @@ class MarketRuleset:
             self._amplitude_entries,
             self._default_ratio,
             self._default_risk_goals,
+            as_of_date=as_of_date,
         )
 
     def compute_limit_prices(self, prev_close: float) -> Tuple[float, float]:

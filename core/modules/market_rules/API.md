@@ -1,6 +1,6 @@
 # Market Rules API 文档
 
-**模块：** `modules.market_rules` · **版本：** `0.6.1`
+**模块：** `modules.market_rules` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -54,7 +54,7 @@
 | `fee_components` / `known_risk_tags` / `allow_short` / `sell_restriction_t_plus` / `settlement_t_plus` | 费用与交易/交收说明 |
 | `min_notional` / `is_notional_sufficient` | 最低名义（澳等） |
 | `allow_enter_at_limit_up` / `allow_exit_at_limit_down` | 市场默认贴板门闸 |
-| `get_limit_ratio*` / `compute_limit_prices*` / `is_within_price_limit*` / `is_at_limit_*` / `is_one_word_limit_*` | 涨跌停与一字板（OHLC 贴涨/跌停价；ratio 或 `absolute_bands`；可带 `as_of_date` 吃 IPO 窗口） |
+| `get_limit_ratio*` / `compute_limit_prices*` / `is_within_price_limit*` / `is_at_limit_*` / `is_one_word_limit_*` | 涨跌停与一字板（OHLC 贴涨/跌停价；ratio 或 `absolute_bands`；``as_of_date`` 同时用于 IPO 窗口和规则生效区间） |
 | `resolve_lot_size` / `floor_*` / `is_valid_*` | 手数（`instrument_maps.lot` → 板块 rules → default） |
 | `tick_size` / `resolve_tick` / `round_price_to_tick` | 最小报价单位 |
 | `is_tradable` / `tradable_gate` / `active_risk_tag_ids` | 停牌等可交易性 |

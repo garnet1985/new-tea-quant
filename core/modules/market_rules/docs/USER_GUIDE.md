@@ -1,6 +1,6 @@
 # Market Rules 用户指南
 
-**模块：** `modules.market_rules` · **版本：** `0.6.1`
+**模块：** `modules.market_rules` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -34,6 +34,8 @@
 **Layer-2 已写入规则侧：** `tick` 价位带、`is_tradable`（`risk_tags` + 表/demo 时段）、IPO 窗口关幅度（`as_of_date`）、`min_notional`（澳）、日股 `absolute_bands`。停牌读 `stock.halt_periods` 表。
 
 **身份匹配：** 统一 ``matching.id_pattern``（完整 `stock_id`，IGNORECASE）；``description`` 写人话；可选 ``priority``。时段仍用 ``match_on: data_period``。
+
+**生效区间：** 涨跌幅规则和费用组件可写 ``effective_from`` / ``effective_until``（含当日）。回测按成交日选用；不写日期表示一直有效。已写入的切换：A 股创业板幅度与印花税、港股印花税（2021-08-01 起每边 0.13%）、韩国涨跌幅（2015-06-15 起 ±30%，此前 ±15%）。
 
 约定：前缀 `^688` / `^(300|301)`；后缀 `\\.HK$`。
 

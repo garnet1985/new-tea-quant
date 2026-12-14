@@ -203,9 +203,11 @@ def read_scan_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": False, "key": key, "error": "扫描报告无法解析"}
     summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
     rows = _scan_rows(root / day / "opportunities.csv")
+    meta = _strategy_meta(folder)
     return {
         "ok": True,
         "key": key,
+        "display_name": meta.get("display_name") or key,
         "date": day,
         "total_opportunities": payload.get("total_opportunities"),
         "universe": payload.get("total_stocks"),
@@ -559,9 +561,11 @@ def read_attribution_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
     payload = _read_json(report_path)
     if payload is None:
         return {"ok": False, "key": key, "error": "归因报告无法解析"}
+    meta = _strategy_meta(folder)
     return {
         "ok": True,
         "key": key,
+        "display_name": meta.get("display_name") or key,
         "layer": layer,
         "group_id": group_id,
         "baseline_version_id": str(payload.get("baseline_version_id") or ""),
@@ -570,6 +574,7 @@ def read_attribution_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "headline": str(payload.get("headline") or ""),
         "sections": _sections(payload.get("sections")),
         "sensitivity_rank": _ranks(payload.get("sensitivity_rank")),
+        "sweeps": _compact_sweeps(payload),
         "path": f"strategies/{key}/results/attribution/{group_id}/{layer}/report.json",
         "note": (
             "改进策略时先看结论和敏感度前几名，不要一次改多个参数。"
@@ -583,7 +588,17 @@ def read_rolling_report(arguments: Dict[str, Any]) -> Dict[str, Any]:
     parsed = parse_strategy_key(arguments, only={"key"})
     if isinstance(parsed, dict):
         return parsed
-    return Strategy.read_rolling_report(key=parsed)
+    out = Strategy.read_rolling_report(key=parsed)
+    if not isinstance(out, dict) or not out.get("ok"):
+        return out
+    located = strategy_folder(parsed)
+    if isinstance(located, dict):
+        return out
+    folder, _relative = located
+    meta = _strategy_meta(folder)
+    stamped = dict(out)
+    stamped["display_name"] = meta.get("display_name") or parsed
+    return stamped
 
 
 def _locate_key(arguments: Dict[str, Any], *, optional: set[str]):
@@ -776,6 +791,135 @@ def _sections(raw: Any) -> List[Dict[str, Any]]:
         if len(out) >= 8:
             break
     return out
+
+
+def _compact_sweeps(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """取敏感度最高的两档参数，带上取值对照。没有扫描表则空。"""
+    sweeps = _payload_list(payload, "sweeps")
+    ranks = _payload_list(payload, "sensitivity_rank")
+    by_knob = {
+        str(item.get("knob") or ""): item
+        for item in sweeps
+        if isinstance(item, dict) and item.get("knob")
+    }
+    ordered: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in ranks:
+        if not isinstance(item, dict):
+            continue
+        knob = str(item.get("knob") or "")
+        sweep = by_knob.get(knob)
+        if sweep is None or knob in seen:
+            continue
+        seen.add(knob)
+        ordered.append(_one_sweep_card(sweep, item))
+        if len(ordered) >= 2:
+            break
+    if not ordered:
+        for sweep in sweeps:
+            if not isinstance(sweep, dict):
+                continue
+            ordered.append(_one_sweep_card(sweep, {}))
+            if len(ordered) >= 2:
+                break
+    return [card for card in ordered if card.get("rows")]
+
+
+def _one_sweep_card(sweep: Dict[str, Any], rank: Dict[str, Any]) -> Dict[str, Any]:
+    from core.modules.strategy.core.engines.analyzer.steps.campaign.labels import (
+        CampaignLabels,
+    )
+
+    outcome = str(sweep.get("primary_outcome") or "")
+    levels = [row for row in (sweep.get("levels") or []) if isinstance(row, dict)]
+    baseline_metric = None
+    for level in levels:
+        if not level.get("is_baseline"):
+            continue
+        metrics = level.get("metrics") if isinstance(level.get("metrics"), dict) else {}
+        baseline_metric = _maybe_float(metrics.get(outcome))
+        break
+    rows: List[Dict[str, Any]] = []
+    for level in levels[:8]:
+        metrics = level.get("metrics") if isinstance(level.get("metrics"), dict) else {}
+        metric = _maybe_float(metrics.get(outcome))
+        is_baseline = bool(level.get("is_baseline"))
+        if is_baseline:
+            delta = "当前配置"
+        elif metric is None or baseline_metric is None:
+            delta = ""
+        else:
+            delta = CampaignLabels.format_delta(outcome, metric - baseline_metric)
+        value = str(level.get("value_label") or "").strip()
+        if not value:
+            value = CampaignLabels.format_knob(sweep.get("knob"), level.get("value"))
+        rows.append(
+            {
+                "value": value,
+                "metric": "" if metric is None else CampaignLabels.format_number(outcome, metric),
+                "delta": delta,
+                "is_baseline": is_baseline,
+            }
+        )
+    best = sweep.get("best") if isinstance(sweep.get("best"), dict) else {}
+    worst = sweep.get("worst") if isinstance(sweep.get("worst"), dict) else {}
+    best_metrics = best.get("metrics") if isinstance(best.get("metrics"), dict) else {}
+    impact = str(rank.get("impact") or "").strip()
+    return {
+        "knob": str(sweep.get("knob_label") or rank.get("knob_label") or sweep.get("knob") or ""),
+        "outcome": str(sweep.get("primary_outcome_label") or CampaignLabels.outcome_label(outcome)),
+        "best": str(best.get("value_label") or rank.get("best_value_label") or ""),
+        "worst": str(worst.get("value_label") or ""),
+        "best_metric": CampaignLabels.format_number(outcome, best_metrics.get(outcome))
+        if best_metrics.get(outcome) is not None
+        else "",
+        "span": str(sweep.get("span_label") or rank.get("span_label") or ""),
+        "impact": impact if impact in {"大", "中", "小"} else "",
+        "trend": _sweep_trend(levels, outcome),
+        "rows": rows,
+    }
+
+
+def _sweep_trend(levels: List[Dict[str, Any]], outcome: str) -> str:
+    numbers: List[float] = []
+    for level in levels:
+        metrics = level.get("metrics") if isinstance(level.get("metrics"), dict) else {}
+        number = _maybe_float(metrics.get(outcome))
+        if number is None:
+            return ""
+        numbers.append(number)
+    if len(numbers) < 2:
+        return ""
+    span = max(numbers) - min(numbers)
+    eps = max(abs(span) * 0.02, 1e-9)
+    if span <= eps:
+        return "几乎不变"
+    rising = all(numbers[i] <= numbers[i + 1] + eps for i in range(len(numbers) - 1))
+    falling = all(numbers[i] + eps >= numbers[i + 1] for i in range(len(numbers) - 1))
+    if rising and not falling:
+        return "大致升高"
+    if falling and not rising:
+        return "大致降低"
+    return "看不出单调关系"
+
+
+def _payload_list(payload: Dict[str, Any], key: str) -> List[Any]:
+    raw = payload.get(key)
+    if isinstance(raw, list):
+        return raw
+    nested = payload.get("report")
+    if isinstance(nested, dict) and isinstance(nested.get(key), list):
+        return nested[key]
+    return []
+
+
+def _maybe_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _ranks(raw: Any) -> List[Dict[str, Any]]:

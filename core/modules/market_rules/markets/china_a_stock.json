@@ -82,30 +82,47 @@
     "rules": [
       {
         "key": "ke_chuang_ban",
-        "description": "科创板：代码以 688 开头",
+        "description": "科创板：2019-07-22 开板起 ±20%（含风险警示）",
         "matching": {
           "description": "科创板 688xxx",
           "id_pattern": "^688"
         },
-        "ratio": 0.2
+        "ratio": 0.2,
+        "effective_from": "20190722"
       },
       {
-        "key": "chuang_ye_ban",
-        "description": "创业板：代码以 300/301 开头",
+        "key": "chuang_ye_ban_before",
+        "description": "创业板改革前：普通 ±10%，风险警示 ±5%（至 2020-08-23）",
         "matching": {
           "description": "创业板 300/301",
           "id_pattern": "^(300|301)"
         },
-        "ratio": 0.2
+        "ratio": 0.1,
+        "effective_until": "20200823",
+        "risk": {
+          "st": { "ratio": 0.05 },
+          "star_st": { "ratio": 0.05 }
+        }
+      },
+      {
+        "key": "chuang_ye_ban",
+        "description": "创业板：2020-08-24 起普通与风险警示均为 ±20%",
+        "matching": {
+          "description": "创业板 300/301",
+          "id_pattern": "^(300|301)"
+        },
+        "ratio": 0.2,
+        "effective_from": "20200824"
       },
       {
         "key": "bei_jiao_suo",
-        "description": "北交所常见代码段",
+        "description": "北交所：2021-11-15 开市起 ±30%（含风险警示）",
         "matching": {
           "description": "北交所 43/83/87/88/92 开头",
           "id_pattern": "^(43|83|87|88|92)"
         },
-        "ratio": 0.3
+        "ratio": 0.3,
+        "effective_from": "20211115"
       }
     ]
   },
@@ -156,12 +173,24 @@
         "is_tax": false
       },
       {
+        "key": "stamp_duty_before",
+        "component": "stamp_duty",
+        "description": "印花税，仅卖出；2023-08-27 及以前为成交额 0.1%",
+        "side": "sell",
+        "charge": "dynamic",
+        "rate": 0.001,
+        "is_tax": true,
+        "effective_until": "20230827"
+      },
+      {
         "key": "stamp_duty",
-        "description": "印花税，仅卖出",
+        "component": "stamp_duty",
+        "description": "印花税，仅卖出；2023-08-28 起为成交额 0.05%",
         "side": "sell",
         "charge": "dynamic",
         "rate": 0.0005,
-        "is_tax": true
+        "is_tax": true,
+        "effective_from": "20230828"
       }
     ]
   },
@@ -175,15 +204,61 @@
       "description": "*ST 等严重警示"
     },
     {
-      "id": "ipo_no_limit",
-      "description": "科创/创业上市初期无涨跌停（list_date 起前 N 个开市日）",
+      "id": "ipo_no_limit_star",
+      "description": "科创板上市前 5 个开市日无涨跌幅（2019-07-22 起上市）",
       "matching": {
-        "description": "时段：IPO 无涨跌停窗口",
+        "description": "时段：科创板 IPO 无涨跌停",
         "match_on": "data_period",
         "data_key": "stock.ipo_no_limit_periods",
-        "id_pattern": "^(688|300|301)"
+        "id_pattern": "^688"
       },
+      "list_date_from": "20190722",
       "window_open_days": 5,
+      "rules": [
+        { "type": "amplitude", "ratio": 0 }
+      ]
+    },
+    {
+      "id": "ipo_no_limit_chinext",
+      "description": "创业板注册制上市前 5 个开市日无涨跌幅（2020-08-24 起上市）",
+      "matching": {
+        "description": "时段：创业板 IPO 无涨跌停",
+        "match_on": "data_period",
+        "data_key": "stock.ipo_no_limit_periods",
+        "id_pattern": "^(300|301)"
+      },
+      "list_date_from": "20200824",
+      "window_open_days": 5,
+      "rules": [
+        { "type": "amplitude", "ratio": 0 }
+      ]
+    },
+    {
+      "id": "ipo_no_limit_main",
+      "description": "主板注册制上市前 5 个开市日无涨跌幅（2023-04-10 起上市）",
+      "matching": {
+        "description": "时段：主板 IPO 无涨跌停",
+        "match_on": "data_period",
+        "data_key": "stock.ipo_no_limit_periods",
+        "id_pattern": "^(60|000|001|002|003)"
+      },
+      "list_date_from": "20230410",
+      "window_open_days": 5,
+      "rules": [
+        { "type": "amplitude", "ratio": 0 }
+      ]
+    },
+    {
+      "id": "ipo_no_limit_bse",
+      "description": "北交所上市首日无涨跌幅（2021-11-15 起上市）",
+      "matching": {
+        "description": "时段：北交所上市首日",
+        "match_on": "data_period",
+        "data_key": "stock.ipo_no_limit_periods",
+        "id_pattern": "^(43|83|87|88|92)"
+      },
+      "list_date_from": "20211115",
+      "window_open_days": 1,
       "rules": [
         { "type": "amplitude", "ratio": 0 }
       ]

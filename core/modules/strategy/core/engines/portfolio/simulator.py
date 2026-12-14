@@ -203,7 +203,9 @@ class PortfolioSimulator:
             result.skipped_buys += 1
             return
 
-        fees = self.fee_calculator.calculate_fees(shares * price, "buy")
+        fees = self.fee_calculator.calculate_fees(
+            shares * price, "buy", as_of_date=str(event.date or "")
+        )
         trade = Trade.make_buy(
             date=event.date,
             entity_id=entity_id,
@@ -279,7 +281,9 @@ class PortfolioSimulator:
 
         roi = HfqRoi.to_finite(event.roi)
         proceeds = HfqRoi.mark_value(shares, buy_price, roi)
-        fees = self.fee_calculator.calculate_fees(proceeds, "sell")
+        fees = self.fee_calculator.calculate_fees(
+            proceeds, "sell", as_of_date=str(event.date or "")
+        )
         trade = Trade.make_sell(
             date=event.date,
             entity_id=entity_id,

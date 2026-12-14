@@ -12,17 +12,23 @@ from typing import Optional
 _DIR = Path(__file__).resolve().parent / "display_templates"
 
 
+def load_display_template(name: str) -> str:
+    """按文件名读取显示模版。对不上则空字符串。"""
+    raw = str(name or "").strip()
+    if not raw.startswith("测试") or any(ch in raw for ch in "/\\"):
+        return ""
+    path = (_DIR / f"{raw}.md").resolve()
+    if path.parent != _DIR.resolve() or not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
+
 def debug_template_reply(text: str) -> Optional[str]:
     """整句命中则返回该模版正文；未开 debug 或对不上文件则 ``None``。"""
     if not _debug_on():
         return None
-    raw = str(text or "").strip()
-    if not raw.startswith("测试") or any(ch in raw for ch in "/\\"):
-        return None
-    path = (_DIR / f"{raw}.md").resolve()
-    if path.parent != _DIR.resolve() or not path.is_file():
-        return None
-    return path.read_text(encoding="utf-8").strip()
+    body = load_display_template(str(text or "").strip())
+    return body or None
 
 
 def _debug_on() -> bool:

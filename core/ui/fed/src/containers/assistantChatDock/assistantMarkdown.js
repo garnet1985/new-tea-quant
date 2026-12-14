@@ -2,6 +2,11 @@ import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { highlightFence } from './assistantHighlight';
+import AssistantBars from './markdown/AssistantBars';
+import AssistantMetricGrid from './markdown/AssistantMetricGrid';
+import AssistantSection from './markdown/AssistantSection';
+import AssistantTable from './markdown/AssistantTable';
+import { sectionTone } from './markdown/sectionTones';
 
 function splitFences(text) {
   const source = String(text || '');
@@ -222,23 +227,6 @@ function peelTrailingSummary(items) {
   return { items, summary: null };
 }
 
-function headingLayerClass(title) {
-  const text = String(title || '').replace(/\*+/g, '');
-  if (/计划/.test(text)) return 'ntq-assistant-md__h--layer-plan';
-  if (/机会盘点报告|枚举|机会盘点/.test(text)) return 'ntq-assistant-md__h--layer-enum';
-  if (/价格/.test(text)) return 'ntq-assistant-md__h--layer-price';
-  if (/资金|投资模拟/.test(text)) return 'ntq-assistant-md__h--layer-capital';
-  if (/归因|止盈止损对照|止盈止损/.test(text)) return 'ntq-assistant-md__h--layer-attr';
-  if (/滚动|多时段/.test(text)) return 'ntq-assistant-md__h--layer-roll';
-  if (/特征标签|标签计算/.test(text)) return 'ntq-assistant-md__h--layer-tag';
-  if (/市场规则/.test(text)) return 'ntq-assistant-md__h--layer-market';
-  if (/数据表/.test(text)) return 'ntq-assistant-md__h--layer-table';
-  if (/数据契约/.test(text)) return 'ntq-assistant-md__h--layer-contract';
-  if (/扫描报告/.test(text)) return 'ntq-assistant-md__h--layer-scan';
-  if (/建议|下一步/.test(text)) return 'ntq-assistant-md__h--layer-advice';
-  return '';
-}
-
 /** h3/h4：按用途区分样式（结论 / 结果 / 推论 / 风险） */
 function headingPurposeClass(title) {
   const text = String(title || '').replace(/\*+/g, '');
@@ -250,12 +238,6 @@ function headingPurposeClass(title) {
   if (/风险|注意/.test(text)) return 'ntq-assistant-md__h--purpose-risk';
   if (/下一步|建议/.test(text)) return 'ntq-assistant-md__h--purpose-next';
   return '';
-}
-
-function sectionToneClass(title) {
-  const layer = headingLayerClass(title);
-  if (!layer) return '';
-  return layer.replace('__h--layer-', '__section--');
 }
 
 /** `**胜率**：55%` / `胜率：55%（偏高）` → metric card fields */
@@ -297,40 +279,17 @@ function parseBars(text) {
 }
 
 function renderBars(key, rows) {
-  return (
-    <div key={key} className="ntq-assistant-md__bars" aria-hidden="false">
-      {rows.map((row, idx) => (
-        <div key={`${key}-bar${idx}`} className="ntq-assistant-md__bar">
-          <div className="ntq-assistant-md__bar-label">{row.label}</div>
-          <div className="ntq-assistant-md__bar-track">
-            <div className="ntq-assistant-md__bar-fill" style={{ width: `${row.width}%` }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  return <AssistantBars key={key} rowKey={key} rows={rows} />;
 }
 
 function renderMetricGrid(key, cards) {
   return (
-    <div key={key} className="ntq-assistant-md__metrics">
-      {cards.map((card, idx) => (
-        <div key={`${key}-m${idx}`} className="ntq-assistant-md__metric">
-          <div className="ntq-assistant-md__metric-title">{card.title}</div>
-          <div
-            className={[
-              'ntq-assistant-md__metric-value',
-              card.value ? '' : 'is-empty',
-            ].filter(Boolean).join(' ')}
-          >
-            {card.value ? parseInline(card.value, `${key}-m${idx}-v`) : '\u00a0'}
-          </div>
-          {card.hint ? (
-            <div className="ntq-assistant-md__metric-hint">{card.hint}</div>
-          ) : null}
-        </div>
-      ))}
-    </div>
+    <AssistantMetricGrid
+      key={key}
+      rowKey={key}
+      cards={cards}
+      renderValue={parseInline}
+    />
   );
 }
 
@@ -409,14 +368,10 @@ function renderBlocks(text, keyPrefix) {
 
   const flushSection = () => {
     if (!sectionNodes) return;
-    const tone = sectionToneClass(sectionTitle);
     nodes.push(
-      <section
-        key={sectionKey}
-        className={['ntq-assistant-md__section', tone].filter(Boolean).join(' ')}
-      >
+      <AssistantSection key={sectionKey} title={sectionTitle}>
         {sectionNodes}
-      </section>,
+      </AssistantSection>,
     );
     sectionNodes = null;
     sectionKey = '';
@@ -467,28 +422,13 @@ function renderBlocks(text, keyPrefix) {
         const header = rows[0];
         const body = rows.slice(1);
         pushNode(
-          <div key={key} className="ntq-assistant-md__table-wrap">
-            <table className="ntq-assistant-md__table">
-              <thead>
-                <tr>
-                  {header.map((cell, idx) => (
-                    <th key={`${key}-h${idx}`}>{parseInline(cell, `${key}-h${idx}`)}</th>
-                  ))}
-                </tr>
-              </thead>
-              {body.length ? (
-                <tbody>
-                  {body.map((row, rIdx) => (
-                    <tr key={`${key}-r${rIdx}`}>
-                      {row.map((cell, cIdx) => (
-                        <td key={`${key}-r${rIdx}c${cIdx}`}>{parseInline(cell, `${key}-r${rIdx}c${cIdx}`)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              ) : null}
-            </table>
-          </div>,
+          <AssistantTable
+            key={key}
+            rowKey={key}
+            header={header}
+            body={body}
+            renderCell={parseInline}
+          />,
           inSection,
         );
       }
@@ -515,11 +455,14 @@ function renderBlocks(text, keyPrefix) {
         flushSection();
         sectionKey = key;
         sectionTitle = title;
-        const layer = headingLayerClass(title);
         sectionNodes = [
           <Tag
             key={`${key}-title`}
-            className={['ntq-assistant-md__h', 'ntq-assistant-md__h2', layer].filter(Boolean).join(' ')}
+            className={[
+              'ntq-assistant-md__h',
+              'ntq-assistant-md__h2',
+              sectionTone(title) ? 'is-toned' : '',
+            ].filter(Boolean).join(' ')}
           >
             {parseInline(title, key)}
           </Tag>,

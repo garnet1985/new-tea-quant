@@ -135,6 +135,20 @@ def test_scan_phrase_returns_template_skeleton() -> None:
     assert "| 窗口 | 最大回撤 | 夏普 | 索提诺 | 卡玛 | 账户收益 |" in rolling
     assert "不能把某一段当成整个策略的结果" in rolling
     assert "/strategy-design/{key}/portfolio" in rolling
+    tag_plan = debug_template_reply("标签计划模版")
+    assert tag_plan and "## 标签计划" in tag_plan
+    assert debug_template_reply("特征标签计划模版") == tag_plan
+    assert "会打上的标签" in tag_plan and "时序总览｜按股票｜非时序" in tag_plan
+    assert tag_plan.strip().endswith("按计划计算")
+    tag_report = debug_template_reply("标签报告模版")
+    assert tag_report and "## 特征标签报告" in tag_report
+    assert debug_template_reply("特征标签报告模版") == tag_report
+    assert "## 特征标签 · 时序总览" in tag_report
+    assert "## 特征标签 · 按股票" in tag_report
+    assert "## 特征标签 · 非时序" in tag_report
+    assert "::bar {取值}" in tag_report
+    assert "| 字段 | 值 |" in tag_report
+    assert "/advanced/tags" in tag_report
 
 
 def test_debug_phrase_skips_pipeline(monkeypatch) -> None:

@@ -41,10 +41,37 @@ def test_scan_without_strategy_lists_all(monkeypatch):
     assert "scan_exec" not in (out.short_patch.get("path") or [])
 
 
+def _isolate_strategies(tmp_path, monkeypatch):
+    root = tmp_path / "strategies"
+    root.mkdir()
+    template = tmp_path / "empty_strategy"
+    template.mkdir()
+    (template / "settings.py").write_text(
+        "settings = {\n"
+        '    "is_enabled": False,\n'
+        '    "meta": {"key": "empty_strategy", "display_name": "空白",\n'
+        '            "details": {"entry": ["待填写"]}},\n'
+        '    "goal": {"stop_loss": {"stages": [{"ratio": -0.1, "close_invest": True}]}},\n'
+        '    "portfolio": {"initial_capital": 1000000, "allocation": {"mode": "equal_capital"}},\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    (template / "strategy.py").write_text("# template\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategies_root",
+        lambda: root,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategy_scaffold_template",
+        lambda: template,
+    )
+
+
 def test_strategy_author_suspend_confirm(tmp_path, monkeypatch):
     from core.modules.agent.core.infra.memory import session_store as store
 
     monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    _isolate_strategies(tmp_path, monkeypatch)
     out = run(
         "帮我写一个均线策略并回测",
         session_id="w3",
@@ -52,7 +79,7 @@ def test_strategy_author_suspend_confirm(tmp_path, monkeypatch):
     )
     assert out.status == "suspend"
     assert out.short_patch.get("blocked_confirm") is True
-    assert "测试计划" in (out.output or "")
+    assert "策略计划" in (out.output or "")
 
 
 def test_strategy_author_defaults_to_plan(tmp_path, monkeypatch):
@@ -60,10 +87,11 @@ def test_strategy_author_defaults_to_plan(tmp_path, monkeypatch):
     from core.modules.agent.core.infra.memory import session_store as store
 
     monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    _isolate_strategies(tmp_path, monkeypatch)
     out = run("帮我写一个均线策略并回测", session_id="w3plan")
     assert out.status == "suspend"
-    assert "测试计划" in (out.output or "")
-    assert "draft/ma" in (out.output or "") or "ma" in (out.output or "")
+    assert "策略计划" in (out.output or "")
+    assert "draft_ma" in (out.output or "")
     task = tm.get_task("w3plan")
     assert task and task.get("pending") == "awaiting_plan_confirm"
     binding = task.get("binding") or {}

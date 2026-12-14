@@ -32,6 +32,94 @@ def _catalog(ctx: StepContext) -> ToolCatalog:
     return cat if isinstance(cat, ToolCatalog) else ToolCatalog()
 
 
+def _stored_plan_patch(session_id: str) -> Dict[str, Any]:
+    from core.modules.agent.core.infra.memory.task_memory import get_task
+
+    task = get_task(session_id) or {}
+    facts = task.get("facts") if isinstance(task.get("facts"), dict) else {}
+    raw = facts.get("plan_patch")
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
+def _remember_plan_patch(session_id: str, patch: Optional[Mapping[str, Any]]) -> None:
+    from core.modules.agent.core.infra.memory.task_memory import patch_task
+
+    if patch:
+        patch_task(session_id, facts_updates={"plan_patch": dict(patch)})
+    else:
+        patch_task(session_id, facts_updates={"plan_patch": None})
+
+
+def _emit_strategy_plan(
+    chain: _WorkEntry,
+    ctx: StepContext,
+    plan_key: str,
+    text: str,
+    job: str,
+    goal: str,
+) -> StepResult:
+    """把这句话收进设置，再出计划卡。草稿落盘；已有策略先记在任务上。"""
+    from core.modules.agent.core.intents.work.confirm import (
+        PENDING_PLAN_CONFIRM,
+        begin_plan_confirm,
+        strategy_plan_text,
+    )
+    from core.modules.agent.core.intents.work.strategy_plan import (
+        absorb_plan_words,
+        is_draft_key,
+        plan_card,
+    )
+
+    prior = {} if is_draft_key(plan_key) else _stored_plan_patch(ctx.session_id)
+    filled = absorb_plan_words(
+        plan_key,
+        text,
+        provider_id=str(ctx.provider_id or ""),
+        prior=prior,
+    )
+    if not filled.get("ok"):
+        return StepResult(
+            status="done",
+            output=f"计划没能写成设置：{filled.get('error') or '请再试一次'}",
+            summary="work/strategy_author → plan patch failed",
+            short_patch={
+                "intent": "work",
+                "status": "done",
+                "path": _path(ctx, "strategy_author"),
+                "work_entry": chain.id,
+            },
+        )
+    begin_plan_confirm(
+        ctx.session_id,
+        goal=goal,
+        work_entry=chain.id,
+        pending=PENDING_PLAN_CONFIRM,
+        kind="strategy.ideate",
+        strategy_key=plan_key,
+        job=job,
+    )
+    ctx.extras["strategy_key"] = plan_key
+    if is_draft_key(plan_key):
+        _remember_plan_patch(ctx.session_id, None)
+    else:
+        _remember_plan_patch(ctx.session_id, filled.get("patch") or None)
+    overlay = filled.get("settings") if isinstance(filled.get("settings"), dict) else None
+    card = plan_card(plan_key, settings=overlay)
+    return StepResult(
+        status="suspend",
+        summary="work/strategy_author → plan card",
+        short_patch={
+            "intent": "work",
+            "path": _path(ctx, "strategy_author"),
+            "work_entry": chain.id,
+            "blocked_confirm": True,
+            "status": "suspend",
+            "strategy_key": plan_key,
+        },
+        output=card or strategy_plan_text(goal, strategy_key=plan_key),
+    )
+
+
 def _bind_strategy_for_rerun(session_id: str, key: str, *, goal: str) -> None:
     """把已有策略 key 钉回当前任务，供 worker 的 presence / guided 步读取。"""
     from core.modules.agent.core.infra.memory.task_memory import (
@@ -435,14 +523,7 @@ class WorkStrategyAuthorChain(_WorkEntry):
         return {"include": sorted(resolve_allowlist("strategy", "investigate"))}
 
     def run(self, ctx: StepContext) -> StepResult:
-        from core.modules.agent.core.infra.memory.session_store import (
-            PENDING_PLAN_CONFIRM,
-        )
-        from core.modules.agent.core.intents.work.confirm import (
-            begin_plan_confirm,
-            finish_plan_confirm,
-            strategy_plan_text,
-        )
+        from core.modules.agent.core.intents.work.confirm import finish_plan_confirm
         from core.modules.agent.core.nav.patterns import (
             correction_symbol_hint,
             is_bare_symbol_probe,
@@ -476,6 +557,16 @@ class WorkStrategyAuthorChain(_WorkEntry):
         skip = bool(ctx.extras.get("skip_confirm"))
         intent = str(ctx.extras.get("pending_intent") or "").strip().lower()
         if intent == "abort" or ctx.extras.get("pending_abort"):
+            from core.modules.agent.core.intents.work.strategy_plan import discard_draft
+            from core.modules.agent.core.intents.work.strategy_presence import (
+                bound_strategy_key,
+            )
+
+            discard_draft(
+                str(ctx.extras.get("strategy_key") or "").strip()
+                or bound_strategy_key(ctx.session_id)
+            )
+            _remember_plan_patch(ctx.session_id, None)
             finish_plan_confirm(ctx.session_id)
             return StepResult(
                 status="done",
@@ -489,34 +580,23 @@ class WorkStrategyAuthorChain(_WorkEntry):
                     "pending_abort": True,
                 },
             )
-        # 待确认下追问/改方案：进 ideate worker，禁止再吐 stub 空卡
+        # 待确认下改条件：写进当前这份设置，再出一次计划卡
         if intent in {"clarify", "revise"} or ctx.extras.get("pending_clarify") or ctx.extras.get(
             "pending_revise"
         ):
-            # revise：换新 draft key，避免钉死旧目录写了却开不了跑
-            if intent == "revise" or ctx.extras.get("pending_revise"):
-                from core.modules.agent.core.intents.work.keys import guess_strategy_key
-
-                key = guess_strategy_key(text)
-                job = str(ctx.extras.get("job") or "price_factor").strip()
-                begin_plan_confirm(
-                    ctx.session_id,
-                    goal=text if _looks_like_strategy_goal(text) else "制定并回测策略",
-                    work_entry=self.id,
-                    pending=PENDING_PLAN_CONFIRM,
-                    kind="strategy.ideate",
-                    strategy_key=key,
-                    job=job,
-                )
-                if key and not ctx.extras.get("strategy_key"):
-                    ctx.extras["strategy_key"] = key
-            return _run_worker_lane(
-                self,
-                ctx,
-                lane="strategy",
-                kind="ideate",
-                path_leaf="strategy_author",
+            from core.modules.agent.core.intents.work.strategy_plan import strategy_folder
+            from core.modules.agent.core.intents.work.strategy_presence import (
+                bound_strategy_key,
             )
+
+            bound = (
+                str(ctx.extras.get("strategy_key") or "").strip()
+                or bound_strategy_key(ctx.session_id)
+            )
+            if bound and strategy_folder(bound) is not None:
+                job = str(ctx.extras.get("job") or "price_factor").strip()
+                goal = text if _looks_like_strategy_goal(text) else "制定并回测策略"
+                return _emit_strategy_plan(self, ctx, bound, text, job, goal)
         # 显式 await、或尚未确认且未跳过 → 出计划卡
         need_plan = (not confirmed and not skip) or bool(
             ctx.extras.get("await_confirm")
@@ -547,38 +627,89 @@ class WorkStrategyAuthorChain(_WorkEntry):
                 key = guess_strategy_key(text)
             job = str(ctx.extras.get("job") or "price_factor").strip()
             goal = text if _looks_like_strategy_goal(text) else "制定并回测策略"
-            begin_plan_confirm(
-                ctx.session_id,
-                goal=goal,
-                work_entry=self.id,
-                pending=PENDING_PLAN_CONFIRM,
-                kind="strategy.ideate",
-                strategy_key=key,
-                job=job,
+            from core.modules.agent.core.intents.work.strategy_plan import (
+                discard_draft,
+                is_draft_key,
+                open_draft,
+                strategy_folder,
             )
-            # 有 provider → LLM invent 计划；无 provider → stub
-            if str(ctx.provider_id or "").strip():
-                return _run_worker_lane(
-                    self,
-                    ctx,
-                    lane="strategy",
-                    kind="ideate",
-                    path_leaf="strategy_author",
-                    fresh_ideate=True,
-                )
-            return StepResult(
-                status="suspend",
-                summary="work/strategy_author → blocked_confirm",
-                short_patch={
-                    "intent": "work",
-                    "path": _path(ctx, "strategy_author"),
-                    "work_entry": self.id,
-                    "blocked_confirm": True,
-                    "status": "suspend",
-                },
-                output=strategy_plan_text(goal, strategy_key=key),
+            from core.modules.agent.core.intents.work.strategy_presence import (
+                bound_strategy_key,
             )
 
+            plan_key = key
+            if not (plan_key and strategy_folder(plan_key) is not None and not is_draft_key(plan_key)):
+                if is_draft_key(key) and strategy_folder(key) is not None:
+                    plan_key = key
+                else:
+                    previous = bound_strategy_key(ctx.session_id)
+                    if is_draft_key(previous):
+                        discard_draft(previous)
+                    created = open_draft(key)
+                    if not created.get("ok"):
+                        return StepResult(
+                            status="done",
+                            output=f"计划没能写成设置：{created.get('error') or '请再试一次'}",
+                            summary="work/strategy_author → draft failed",
+                            short_patch={
+                                "intent": "work",
+                                "status": "done",
+                                "path": _path(ctx, "strategy_author"),
+                                "work_entry": self.id,
+                            },
+                        )
+                    plan_key = str(created.get("key") or "")
+            return _emit_strategy_plan(self, ctx, plan_key, text, job, goal)
+
+        from core.modules.agent.core.intents.work.strategy_plan import (
+            apply_plan_patch,
+            is_draft_key,
+            promote_draft,
+            sweep_other_drafts,
+        )
+        from core.modules.agent.core.intents.work.strategy_presence import (
+            bound_strategy_key,
+        )
+
+        plan_key = str(ctx.extras.get("strategy_key") or "").strip() or bound_strategy_key(
+            ctx.session_id
+        )
+        if is_draft_key(plan_key):
+            promoted = promote_draft(plan_key)
+            if not promoted.get("ok"):
+                return StepResult(
+                    status="suspend",
+                    output=str(promoted.get("error") or "草稿还不能开跑"),
+                    summary="work/strategy_author → promote failed",
+                    short_patch={
+                        "intent": "work",
+                        "path": _path(ctx, "strategy_author"),
+                        "work_entry": self.id,
+                        "blocked_confirm": True,
+                        "status": "suspend",
+                    },
+                )
+            plan_key = str(promoted.get("key") or plan_key)
+            sweep_other_drafts()
+            ctx.extras["strategy_key"] = plan_key
+        else:
+            proposal = _stored_plan_patch(ctx.session_id)
+            if proposal:
+                applied = apply_plan_patch(plan_key, proposal)
+                if not applied.get("ok"):
+                    return StepResult(
+                        status="suspend",
+                        output=str(applied.get("error") or "改动还没写进设置"),
+                        summary="work/strategy_author → patch failed",
+                        short_patch={
+                            "intent": "work",
+                            "path": _path(ctx, "strategy_author"),
+                            "work_entry": self.id,
+                            "blocked_confirm": True,
+                            "status": "suspend",
+                        },
+                    )
+        _remember_plan_patch(ctx.session_id, None)
         finish_plan_confirm(ctx.session_id)
         return _run_worker_lane(
             self,

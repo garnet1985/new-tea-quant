@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Heading,
   Loading,
@@ -125,6 +125,13 @@ export function SettingsDataPanel({
             '策略未单独指定 market_id 时使用；费率 / 涨跌停 / T+N 等均由此规则包提供。',
           )}
         />
+        <Button
+          variant="ghost"
+          component={Link}
+          to="/advanced/market-rules"
+        >
+          {t('ui.settings.data.market_rules_link', '查看各市场规则')}
+        </Button>
         <UiTextArea
           label={t('ui.settings.data.fees_label', '当前规则费用（只读）')}
           value={selectedFeesText}

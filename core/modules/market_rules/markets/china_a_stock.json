@@ -132,7 +132,7 @@
     "rules": [
       {
         "key": "ke_chuang_ban",
-        "description": "科创板最小 200 股、1 股步进",
+        "description": "科创板（688 开头）：至少买 200 股，之后每次可以加 1 股",
         "matching": {
           "description": "科创板 688xxx",
           "id_pattern": "^688"
@@ -142,7 +142,7 @@
       },
       {
         "key": "bei_jiao_suo",
-        "description": "北交所整手（含 8 开头等）",
+        "description": "北交所（8、43、92 开头）：至少买 100 股，之后每次可以加 1 股",
         "matching": {
           "description": "北交所 8/43/92 开头",
           "id_pattern": "^(8|43|92)"

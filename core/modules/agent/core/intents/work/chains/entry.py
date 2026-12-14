@@ -443,8 +443,8 @@ class WorkScanExecChain(_WorkEntry):
             all_strategy_choice_labels,
             resolve_scan_strategy_keys,
             scan_anchor_date,
+            explain_scan_block,
             scan_choice,
-            scan_refusal,
         )
 
         short = dict(ctx.short or {})
@@ -470,7 +470,7 @@ class WorkScanExecChain(_WorkEntry):
             demo = bool(short.get("scan_demo"))
         else:
             demo, _ = scan_choice()
-        reason = scan_refusal(demo)
+        reason = explain_scan_block(demo)
         if reason:
             return StepResult(
                 status="done",

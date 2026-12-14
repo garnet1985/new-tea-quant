@@ -137,7 +137,34 @@ def scan_choice() -> tuple[bool, str]:
         demo = bool(Strategy.scan_default_demo())
     except Exception:
         return True, "无法判断扫描数据是否可用。"
-    return demo, scan_refusal(demo)
+    return demo, explain_scan_block(demo)
+
+
+def _strict_refusal_next(*, demo: bool) -> str:
+    """严格被拒时的下一步。demo 档不追加。"""
+    if demo:
+        return ""
+    try:
+        from core.modules.strategy import Strategy
+
+        not_pro = bool(Strategy.scan_default_demo())
+    except Exception:
+        not_pro = True
+    if not_pro:
+        return (
+            "官方更新不会接受这次请求。可以改用演示模式，"
+            "或用自己的数据源把行情补到真实交易日。"
+        )
+    return "要现在更新数据吗？同意后再更新，不要擅自开始。"
+
+
+def explain_scan_block(demo: bool) -> str:
+    """拒绝原因。严格被拒时附上下一步，演示被拒时只说原因。"""
+    reason = scan_refusal(demo)
+    if not reason or demo:
+        return reason
+    nxt = _strict_refusal_next(demo=False)
+    return f"{reason}\n{nxt}" if nxt else reason
 
 
 def scan_refusal(demo: bool) -> str:

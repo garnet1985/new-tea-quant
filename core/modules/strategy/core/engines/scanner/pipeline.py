@@ -308,7 +308,12 @@ class ScannerPipeline:
         if not ScanDateResolver.load_kline_latest_date(dm):
             return NO_DAILY_KLINE
         if demo:
-            return ""
+            if ScanDateResolver.resolve_anchor_date(dm, use_strict=False):
+                return ""
+            return (
+                "演示模式：假定截止日之前没有日 K。"
+                "请把截止日调到有行情的日期，或清空后使用最后有行情的交易日。"
+            )
         return ScanDateResolver.strict_data_block_reason(dm)
 
     @classmethod

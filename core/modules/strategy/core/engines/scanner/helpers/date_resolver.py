@@ -104,23 +104,21 @@ class ScanDateResolver:
                     f"（→ {display_calendar_date(raw_anchor) if raw_anchor else '空'}）"
                 )
             else:
-                from core.modules.data_source import DataSourceManager
-
-                raw_anchor = str(
-                    DataSourceManager.resolve_freshness_end_date(data_manager) or ""
-                ).strip()
                 if assumed_latest:
+                    raw_anchor = _contract_kline_latest_date("daily", as_of=assumed_latest)
                     source = "data_json_assumed_latest"
                     source_detail = (
-                        "非严格模式：假定最新完结交易日="
-                        f"{display_calendar_date(assumed_latest)}，经交易日历对齐为 "
+                        "演示模式：不超过假定截止日 "
+                        f"{display_calendar_date(assumed_latest)}，"
+                        "用最后完整数据日 "
                         f"{display_calendar_date(raw_anchor) if raw_anchor else '空'}"
                     )
                 else:
-                    source = "freshness_latest_completed"
+                    raw_anchor = kline_latest
+                    source = "kline_latest"
                     source_detail = (
-                        "非严格模式：未配置假定最新完结交易日，按 freshness/"
-                        f"最新完整交易日解析 → {display_calendar_date(raw_anchor) if raw_anchor else '空'}"
+                        "演示模式：没有假定截止日，用最后有行情的交易日 "
+                        f"{display_calendar_date(raw_anchor) if raw_anchor else '空'}"
                     )
         except Exception as exc:
             logger.debug("resolve_anchor_meta failed use_strict=%s: %s", use_strict, exc)
@@ -157,9 +155,15 @@ class ScanDateResolver:
     ) -> Dict[str, Any]:
         day = str(scan_date or "").strip()
         clamped = False
-        # 非严格：锚点晚于库内 K 线时可截断到最新有数据日（演示便利）。
+        # 演示：锚点仍晚于库内 K 线时截到最后有行情的一天，且不超过假定截止日。
         # 严格：禁止截断——真实交易日无本地数据时由上层硬失败。
-        if (not use_strict) and day and kline_latest and day > kline_latest:
+        if (
+            (not use_strict)
+            and day
+            and kline_latest
+            and day > kline_latest
+            and not assumed_latest
+        ):
             logger.warning(
                 "扫描锚点 %s 晚于库内 K 线最新日 %s，按 %s 执行扫描",
                 day,

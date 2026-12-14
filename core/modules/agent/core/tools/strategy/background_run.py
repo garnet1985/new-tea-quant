@@ -147,7 +147,8 @@ def start_scan(arguments: Dict[str, Any]) -> Dict[str, Any]:
             "can_scan_data": False,
             "next_action": "explain",
             "note": (
-                "用白话说明原因。点名要严格但数据没对齐时，可以改演示或先更新；"
+                "用白话说明原因。这次是严格模式且用户是 pro 时，问要不要现在更新，同意后再更新。"
+                "不是 pro 时说明官方更新不会接受，可以改演示或用自己的数据源。"
                 "不要擅自更新，也不要改用另一种模式开扫。"
             ),
         }

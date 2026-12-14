@@ -10,7 +10,15 @@ from core.infra.setup.core.steps.import_data.export.config import (
 )
 
 
-def test_creates_data_json_for_demo(tmp_path: Path) -> None:
+def _not_pro(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "core.infra.setup.core.steps.import_data.align_data_window._caller_is_pro",
+        lambda: False,
+    )
+
+
+def test_creates_data_json_for_demo(tmp_path: Path, monkeypatch) -> None:
+    _not_pro(monkeypatch)
     path = tmp_path / "system" / "config" / "data.json"
     out = align_data_json_to_pack_window(pack_kind="demo", userspace_data_json=path)
     assert out["changed"] is True
@@ -20,7 +28,8 @@ def test_creates_data_json_for_demo(tmp_path: Path) -> None:
     assert data["assumed_latest_completed_trading_date"] == DEFAULT_END_DATE
 
 
-def test_overwrites_core_default_start_only(tmp_path: Path) -> None:
+def test_overwrites_core_default_start_only(tmp_path: Path, monkeypatch) -> None:
+    _not_pro(monkeypatch)
     path = tmp_path / "data.json"
     path.write_text(
         json.dumps(
@@ -41,7 +50,8 @@ def test_overwrites_core_default_start_only(tmp_path: Path) -> None:
     assert data["keep_me"] is True
 
 
-def test_preserves_user_custom_dates(tmp_path: Path) -> None:
+def test_preserves_user_custom_dates(tmp_path: Path, monkeypatch) -> None:
+    _not_pro(monkeypatch)
     path = tmp_path / "data.json"
     path.write_text(
         json.dumps(
@@ -60,7 +70,22 @@ def test_preserves_user_custom_dates(tmp_path: Path) -> None:
     assert data["assumed_latest_completed_trading_date"] == "20201231"
 
 
-def test_skips_full_pack(tmp_path: Path) -> None:
+def test_pro_import_does_not_write_assumed_end(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "core.infra.setup.core.steps.import_data.align_data_window._caller_is_pro",
+        lambda: True,
+    )
+    path = tmp_path / "data.json"
+    path.write_text("{}\n", encoding="utf-8")
+    out = align_data_json_to_pack_window(pack_kind="demo", userspace_data_json=path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert "assumed_latest_completed_trading_date" not in data
+    assert data["default_start_date"] == DEFAULT_START_DATE
+    assert out["changed"] is True
+
+
+def test_skips_full_pack(tmp_path: Path, monkeypatch) -> None:
+    _not_pro(monkeypatch)
     path = tmp_path / "data.json"
     out = align_data_json_to_pack_window(pack_kind="full", userspace_data_json=path)
     assert out["skipped"] is True

@@ -34,9 +34,15 @@ def _patch_kline(
     latest: str,
     rows: List[Dict[str, Any]],
 ) -> None:
+    def _latest(term: str = "daily", as_of: str = "") -> str:
+        cap = str(as_of or "").strip()
+        if cap and latest > cap:
+            return ""
+        return latest
+
     monkeypatch.setattr(
         "core.modules.strategy.core.engines.scanner.helpers.date_resolver._contract_kline_latest_date",
-        lambda term="daily": latest,
+        _latest,
     )
     monkeypatch.setattr(
         "core.modules.strategy.core.engines.scanner.helpers.date_resolver.stock_ids_with_kline_on",
@@ -77,11 +83,15 @@ def test_anchor_clamps_to_kline_latest(monkeypatch: pytest.MonkeyPatch) -> None:
         "core.modules.data_source.DataSourceManager.resolve_freshness_end_date",
         _fake_freshness,
     )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.config.get_assumed_latest_completed_trading_date",
+        lambda: None,
+    )
     meta = ScanDateResolver.resolve_anchor_meta(
         _dm(strict="20240110"), use_strict=False
     )
     assert meta["scan_date"] == "20240105"
-    assert meta["clamped_to_kline"] is True
+    assert meta["source"] == "kline_latest"
     assert meta["mode"] == "non_strict"
 
 
@@ -165,6 +175,17 @@ def test_strict_blocks_when_local_calendar_does_not_cover_the_day(
     assert "没有覆盖" in reason
 
 
+def test_demo_does_not_pass_the_assumed_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_kline(monkeypatch, latest="20240110", rows=[{"id": "600000.SH"}])
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.config.get_assumed_latest_completed_trading_date",
+        lambda: "20240105",
+    )
+    meta = ScanDateResolver.resolve_anchor_meta(_dm(), use_strict=False)
+    assert meta["scan_date"] == ""
+    assert meta["source"] == "data_json_assumed_latest"
+
+
 def test_non_strict_meta_mentions_data_json(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_kline(
         monkeypatch, latest="20240110", rows=[{"id": "600000.SH"}]
@@ -185,7 +206,8 @@ def test_non_strict_meta_mentions_data_json(monkeypatch: pytest.MonkeyPatch) -> 
         _dm(strict="20240110"), use_strict=False
     )
     assert meta["mode"] == "non_strict"
+    assert meta["scan_date"] == "20240110"
     assert meta["source"] == "data_json_assumed_latest"
-    assert "假定最新完结交易日" in meta["source_detail"]
+    assert "不超过假定截止日" in meta["source_detail"]
     assert "2024-01-15" in meta["source_detail"]
     assert meta["assumed_latest_completed_trading_date"] == "20240115"

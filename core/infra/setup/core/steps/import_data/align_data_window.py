@@ -19,6 +19,24 @@ _CORE_DEFAULT_START = "20080101"
 _PACK_KINDS = frozenset({"demo", "member"})
 
 
+def _caller_is_pro() -> bool:
+    """已经是 pro 时，导入不要把数据包终点写回假定截止日。"""
+    try:
+        from userspace.modules.ntq_external.member_profile import member_profile
+
+        profile = member_profile() or {}
+        if profile.get("signed_in"):
+            return bool(profile.get("is_pro"))
+    except Exception:
+        logger.debug("导入时读取会员档失败", exc_info=True)
+    try:
+        from core.infra.project_context.core.pro_transition import last_known_pro
+
+        return last_known_pro() is True
+    except Exception:
+        return False
+
+
 def align_data_json_to_pack_window(
     *,
     pack_kind: str,
@@ -28,8 +46,8 @@ def align_data_json_to_pack_window(
 
     - 仅处理 ``demo`` / ``member``（与导出默认窗 20230101–20251231 一致）。
     - ``default_start_date``：缺省或仍为 core 默认 ``20080101`` 时改为包起点。
-    - ``assumed_latest_completed_trading_date``：缺省 / null / 空时改为包终点。
-    - 用户已手改过的值不覆盖。
+    - ``assumed_latest_completed_trading_date``：不是 pro，且缺省 / null / 空时改为包终点。
+    - 已经是 pro 时不写回该字段。用户已手改过的值不覆盖。
     """
     kind = str(pack_kind or "").strip().lower()
     if kind not in _PACK_KINDS:
@@ -64,7 +82,7 @@ def align_data_json_to_pack_window(
         if assumed_raw is not None
         else ""
     )
-    if assumed_raw is None or assumed in ("", "null", "None"):
+    if (not _caller_is_pro()) and (assumed_raw is None or assumed in ("", "null", "None")):
         if assumed != DEFAULT_END_DATE:
             existing["assumed_latest_completed_trading_date"] = DEFAULT_END_DATE
             changed["assumed_latest_completed_trading_date"] = DEFAULT_END_DATE

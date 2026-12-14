@@ -73,8 +73,13 @@ def test_scanner_pipeline_scan_calls_run() -> None:
                 "load_kline_latest_date",
                 return_value="20240110",
             ):
-                with patch.object(ScannerPipeline, "run", return_value=fake_report) as run:
-                    out = ScannerPipeline.scan("demo", demo=True)
+                with patch.object(
+                    ScanDateResolver,
+                    "resolve_anchor_date",
+                    return_value="20240110",
+                ):
+                    with patch.object(ScannerPipeline, "run", return_value=fake_report) as run:
+                        out = ScannerPipeline.scan("demo", demo=True)
     assert out == {"demo": fake_report}
     run.assert_called_once()
 

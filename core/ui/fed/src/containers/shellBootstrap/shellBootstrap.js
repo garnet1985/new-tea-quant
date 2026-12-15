@@ -186,7 +186,7 @@ function ShellBootstrap() {
       window.removeEventListener(MEMBERSHIP_CHANGED_EVENT, onChanged);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [t]);
 
   return null;
 }

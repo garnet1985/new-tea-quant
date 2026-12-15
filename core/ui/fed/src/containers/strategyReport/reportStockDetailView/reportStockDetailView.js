@@ -132,7 +132,7 @@ function ReportStockDetailView({
     } finally {
       setLoading(false);
     }
-  }, [layerEnabled, stockCode, strategyName, versionId]);
+  }, [layerEnabled, stockCode, strategyName, versionId, t]);
 
   useEffect(() => {
     if (!open) return;

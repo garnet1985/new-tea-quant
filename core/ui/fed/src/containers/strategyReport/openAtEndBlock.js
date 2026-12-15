@@ -1,7 +1,7 @@
 import React from 'react';
 import { MetricCard, MetricGrid } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
-import { formatReportMoney } from '../lib/formatReportMoney';
+import { formatReportMoney } from './lib/formatReportMoney';
 
 function OpenAtEndBlock({ book, kind, t }) {
   if (!book || typeof book !== 'object') return null;

@@ -12,10 +12,6 @@ const NEXT_STEP_RE = /(?:^|\n)(?:#{1,3}\s*)?\[?\s*下一步\s*\]?\s*[:：]?\s*(?
 /** 文末免责：硬法（气泡黄条）+ 软法（只剥掉，不展示黄条） */
 const HARD_DISC_LINE_RE = /^新茶提供的仅仅是参考建议[\s\S]*?负责[哦喔]?[。.]?\s*$/m;
 const SOFT_DISC_LINE_RE = /^以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?\s*$/m;
-const DISCLAIMER_LINE_RE = new RegExp(
-  `(?:${HARD_DISC_LINE_RE.source}|${SOFT_DISC_LINE_RE.source})`,
-  'm',
-);
 const HARD_DISC_INLINE_RE = /(?:^|\n+)\s*新茶提供的仅仅是参考建议[\s\S]*?负责[哦喔]?[。.]?\s*$/;
 const SOFT_DISC_INLINE_RE = /(?:^|\n+)\s*以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?\s*$/;
 const DISCLAIMER_INLINE_RE = new RegExp(

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Button } from 'ui';
 import RainbowButton from 'ntq-ui/rainbowButton';
 import AssistantReplyStream from './assistantReplyStream';
 import PendingStream from './pendingStream';

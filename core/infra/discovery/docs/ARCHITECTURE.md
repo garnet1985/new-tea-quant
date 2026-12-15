@@ -50,7 +50,7 @@ core/infra/discovery/
 
 ```mermaid
 flowchart TB
-  Caller["调用方<br/>modules / bff / infra.ai"] --> Facade[Discovery]
+  Caller[调用方] --> Facade[Discovery]
   Facade --> FileNS[file]
   Facade --> DiscoverNS[discover]
   Facade --> ClassNS[class_discovery]
@@ -94,7 +94,7 @@ flowchart LR
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

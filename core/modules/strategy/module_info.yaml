@@ -26,6 +26,11 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - 回撤持续算到收回前高；回测可选用区间内曾上市的股票池
+  - Kelly 样本按股票加机会号；持有交易日用开市日，年化分母不再用自然日
+  - 期末持仓默认盯市不平仓；部分卖出后继续按市价估值
+  - 组合回放与选仓同一天先卖后买；部分卖出不释放名额
+  - 全局时序按回测区间装入，每个时点只看见当天及以前
   - 投资模拟逐笔表可点进单股 K 线；成交记录按股票认产物目录
   - 机会盘点、价格回测、扫描的终端进度带上步骤名
   - 恢复写盘短卡 docs/use_strategy_hooks.md（及 write_strategy / use_indicators / config_strategy_settings）；USER_GUIDE 断链补齐；反模式补 len(records)

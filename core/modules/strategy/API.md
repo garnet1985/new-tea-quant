@@ -130,7 +130,7 @@
 `Strategy.present_campaign(report: dict | str | Path, *, stream=None) -> None`
 
 - **状态：** `beta`
-- **描述：** 读 `attribution.py` 按层对照旋钮并归因。须已有当前 settings 对应的主 version（先 `se` / `sp` / `so`），否则拒绝。对照格写入副本 `{vid}-attr{n}`，不 bump `next_version_id`。报告写 `results/attribution/{n}/enum|price|portfolio/`。默认每次只改一个路径；`joint_sweep` 为指定轴的小矩阵。CLI：`sea` / `spa` / `soa`（`-f` 即 `ignore_cache`）。勿 deep-import analyzer pipeline。运作见 `docs/CONCEPTS.md`。
+- **描述：** 读 `attribution.py` 按层对照旋钮并归因。须已有当前 settings 对应的主 version（先 `se` / `sp` / `so`），否则拒绝。对照格写入副本 `{vid}-attr{n}`，不 bump `next_version_id`。报告写 `results/attribution/{n}/enum|price|portfolio/`。默认每次只改一个路径；`joint_sweep` 为指定轴的小矩阵。CLI：`sea` / `spa` / `soa`（`-f` 即 `ignore_cache`）。勿 deep-import analyzer pipeline。主路径见 `docs/ARCHITECTURE.md`，细则见 `docs/CONCEPTS.md`。
 
 ### rolling / present_rolling
 

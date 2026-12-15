@@ -20,7 +20,10 @@ from core.modules.strategy.core.engines.portfolio.fee_calculator import FeeCalcu
 from core.modules.strategy.core.engines.portfolio.report_manager import (
     ReportManager,
 )
-from core.modules.strategy.core.engines.portfolio.simulator import PortfolioSimulator
+from core.modules.strategy.core.engines.portfolio.simulator import (
+    PortfolioSimulator,
+    index_closed_rois,
+)
 from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
     StrategySettings,
 )
@@ -262,6 +265,33 @@ def test_size_sell_shares_floors_to_lot_then_flattens_odd_lot():
     )
 
 
+def test_simulator_same_day_sell_then_buy_with_one_slot():
+    """回放顺序是先卖后买：名额为 1 时，卖掉 A 的同一天可以买入 B。"""
+    alloc = _allocation(allocation={"max_portfolio_size": 1})
+    fees = FeeCalculator(
+        commission_rate=0.0,
+        min_commission=0.0,
+        stamp_duty_rate=0.0,
+        transfer_fee_rate=0.0,
+    )
+    sim = PortfolioSimulator.create(allocation=alloc, fee_calculator=fees)
+    events = [
+        PortfolioEvent(
+            kind="buy", date="20240103", entity_id="600000.SH", investment_id="a", price=10.0
+        ),
+        PortfolioEvent(
+            kind="sell", date="20240110", entity_id="600000.SH", investment_id="a", price=10.0, roi=0.0
+        ),
+        PortfolioEvent(
+            kind="buy", date="20240110", entity_id="600001.SH", investment_id="b", price=10.0
+        ),
+    ]
+    result = sim.run(events, initial_capital=1_000_000)
+    buys = [trade.entity_id for trade in result.trades if trade.is_buy()]
+    assert buys == ["600000.SH", "600001.SH"]
+    assert result.skipped_buys == 0
+
+
 def test_simulator_same_investment_id_does_not_cross_entity_sell():
     """裸 investment_id 跨股碰撞时，不得用 B 的卖价平 A 的仓。"""
     alloc = _allocation(allocation={"max_portfolio_size": 10})
@@ -481,6 +511,32 @@ def test_report_manager_finalize_writes_files(tmp_path: Path):
     assert report["summary"]["sharpe_ratio"] is None
     assert report["summary"]["sortino_ratio"] is None
     assert report["capitalMetrics"]["sharpeRatio"] is None
+
+
+def test_index_closed_rois_keeps_same_id_on_different_stocks():
+    events = [
+        PortfolioEvent(
+            kind="sell",
+            date="20240103",
+            entity_id="600000.SH",
+            investment_id="1",
+            price=11.0,
+            roi=0.1,
+            exit_ratio=1.0,
+        ),
+        PortfolioEvent(
+            kind="sell",
+            date="20240104",
+            entity_id="000001.SZ",
+            investment_id="1",
+            price=8.0,
+            roi=-0.2,
+            exit_ratio=1.0,
+        ),
+    ]
+    closed = index_closed_rois(events)
+    assert len(closed) == 2
+    assert {round(roi, 6) for _day, roi in closed} == {0.1, -0.2}
 
 
 def test_kelly_uses_default_cash_until_a_sample_exists():

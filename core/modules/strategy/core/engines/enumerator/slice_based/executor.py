@@ -106,6 +106,11 @@ class SliceTaskState:
 
         w_need = int(DataSettings.derive_history_need(self.settings.raw_settings) or 0)
         self._min_required = max(1, w_need or int(resolver.min_required_records or 1))
+        from core.modules.strategy.core.services.entity_loader.global_pit import (
+            GlobalPitCursor,
+        )
+
+        self._global_pit = GlobalPitCursor(self.global_data)
 
     @classmethod
     def from_job_context(cls, job_context: JobContext) -> "SliceTaskState":
@@ -169,8 +174,17 @@ class SliceTaskState:
             return
         self.entity_contracts = entity_contracts if isinstance(entity_contracts, dict) else {}
         self._contracts_token = token
-        if global_data is not None and isinstance(global_data, dict):
+        if (
+            global_data is not None
+            and isinstance(global_data, dict)
+            and global_data is not self.global_data
+        ):
+            from core.modules.strategy.core.services.entity_loader.global_pit import (
+                GlobalPitCursor,
+            )
+
             self.global_data = global_data
+            self._global_pit = GlobalPitCursor(global_data)
         if self.entity_contracts:
             self._refresh_ready_dates()
         else:
@@ -332,16 +346,11 @@ class SliceTaskState:
             )
 
     def finalize(self, timeline: Timeline) -> Dict[str, Any]:
-        points = timeline.points
-        if points:
-            last_day = points[-1]
-            for entity_id, tracker in self.trackers.items():
-                if not tracker.has_live:
-                    continue
-                last_bar = self._last_bar_by_entity.get(entity_id)
-                if last_bar is None:
-                    continue
-                tracker.settle_incomplete(last_day, last_bar)
+        _ = timeline
+        for tracker in self.trackers.values():
+            if not tracker.has_live:
+                continue
+            tracker.finish_sample(self._last_bar_by_entity.get(tracker.entity_id))
 
         from core.modules.strategy.core.engines.enumerator.common.report_manager import (
             ReportManager,
@@ -389,9 +398,7 @@ class SliceTaskState:
         if bar is None:
             return
 
-        complete_data = dict(per_entity)
-        if self.global_data:
-            complete_data = {**self.global_data, **per_entity}
+        complete_data = self._global_pit.merge(per_entity, as_of)
 
         stock_info = self._stock_info.get(entity_id, {"id": entity_id})
         records = Records(
@@ -463,10 +470,7 @@ class SliceTaskState:
                 is None
             ):
                 continue
-            if self.global_data:
-                packed = {**self.global_data, **per_entity}
-            else:
-                packed = dict(per_entity)
+            packed = self._global_pit.merge(per_entity, as_of)
             base_rows = packed.get(self._base_data_key)
             if isinstance(base_rows, list) and "klines" not in packed:
                 packed["klines"] = base_rows

@@ -53,6 +53,12 @@ settings = {
 
 **写错的键会被静默忽略**（不报错、不生效）——这是最常见的坑。改配置时对照模板的嵌套结构，不要自己发明顶层块名。
 
+`data.base.data_key` 写的是「用哪一份已经在库里的数据」。库是空的时，这里不会自己去网上抓，先把对应数据更新下来。日 K 这类按股票分的数据要带上股票；交易日历、货币供应这种全市场共用的，不要再传股票代码。
+
+钩子里看到的 `open` / `close` 是前复权价。要当时的原始价看行里的 `raw`，要后复权看 `hfq`。
+
+自己加的数据契约改完后，当前进程还记着旧的。重新打开一次，或让契约重新扫描，新的才会生效。
+
 ## 两种执行模式（`simulation.execution.mode`）
 
 - **`entity_based`（默认推荐）**：每只股票独立走完整流程——信号出现就记一笔机会，一笔一笔算盈亏。适合绝大多数策略。
@@ -86,9 +92,9 @@ thr = float(ctx.core.get("ma_length", 20))
 "data": {
     "base": {
         "data_key": "stock.kline.daily",
-        "indicators": [
-            {"name": "ma", "length": 20, "alias": "ma20"},  # 推荐用 list + alias
-        ],
+        "indicators": {
+            "ma": [{"length": 20, "alias": "ma20"}],
+        },
         "min_required_records": 30,
     },
     "stock_list_filter": {
@@ -101,8 +107,7 @@ thr = float(ctx.core.get("ma_length", 20))
 ```
 
 - **为什么要采样**：全市场几千只股，首次验证一个想法时全量跑很慢；先随机抽 300 只（固定 `seed` 保证可复现）快速看信号质量，思路可行再放量。这是首轮验证（POC）的推荐做法。
-- **指标怎么用**：在 `indicators` 里声明后，指标值就像 K 线自带字段一样直接读；**禁止**在钩子里手写循环算 RSI/EMA。
-- **字段命名**：单列指标默认叫 `{name}{length}`（如 `rsi14`）；声明了 `alias` 就用 alias 名。
+- **指标怎么用**：在 `indicators` 里按指标名声明，算好后像 K 线字段一样读。字段名、MACD 三列和空值见 [策略里怎么用指标](./indicators.md)。
 - **股票范围流水线**：`stock_list_filter`（先按行业等条件筛）→ `sampling`（再抽样）→ 可选钩子 `to_sample_list`（最后自定义过滤）。
 
 ## `goal`（止盈止损）

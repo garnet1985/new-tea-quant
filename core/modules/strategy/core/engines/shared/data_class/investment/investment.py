@@ -55,6 +55,18 @@ if TYPE_CHECKING:
         StrategySettings,
     )
 
+def _bar_clock(bar: Any) -> str:
+    if not isinstance(bar, dict):
+        return ""
+    return str(bar.get("bar_time") or bar.get("date") or "").strip()
+
+
+def _same_trade_day(left: Any, right: Any) -> bool:
+    a = trade_date_of(left)
+    b = trade_date_of(right)
+    return bool(a and b and a == b)
+
+
 @dataclass
 class Investment(Opportunity):
     """Extends ``Opportunity`` with simulation state.
@@ -1243,6 +1255,13 @@ class Investment(Opportunity):
             if not self._apply_no_next_tick_enter(as_of, bar):
                 self.lifecycle = Lifecycle.COMPLETE
                 return False
+        exit_as_of = _bar_clock(bar) or as_of
+        if (
+            exit_reason == ExitReason.SIMULATE_END.value
+            and self.lifecycle == Lifecycle.OPEN
+            and _same_trade_day(getattr(self.entry, "date", ""), exit_as_of)
+        ):
+            return False
         self._set_pending_exit(
             reason=exit_reason,
             exit_ratio=1.0,
@@ -1251,7 +1270,7 @@ class Investment(Opportunity):
         if self.lifecycle in (Lifecycle.OPEN, Lifecycle.PENDING_TO_EXIT):
             # 强平不受贴板政策拦截；样本边界一次出完，不再按流动性拆段
             self._apply_exit(
-                as_of,
+                exit_as_of,
                 bar,
                 price_model="close",
                 check_tradability=False,
@@ -1259,6 +1278,14 @@ class Investment(Opportunity):
             )
         self.lifecycle = Lifecycle.COMPLETE
         return False
+
+    def resolve_pending_entry(self, bar: Dict[str, Any]) -> None:
+        """样本结束时处理还没进场的单子，不平掉已有持仓。"""
+        if self.lifecycle != Lifecycle.PENDING_TO_ENTER:
+            return
+        as_of = _bar_clock(bar)
+        if not as_of or not self._apply_no_next_tick_enter(as_of, bar):
+            self.lifecycle = Lifecycle.COMPLETE
 
     def _apply_no_next_tick_enter(self, as_of: str, bar: Dict[str, Any]) -> bool:
         """样本末尾处理挂起的 ``next_open`` 进场。成功则进入 ``OPEN``。"""

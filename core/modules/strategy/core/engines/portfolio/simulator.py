@@ -343,8 +343,8 @@ def index_closed_rois(events: Sequence[PortfolioEvent]) -> List[Tuple[str, float
     for event in events:
         if not event.is_sell():
             continue
-        key = str(event.investment_id or "").strip()
-        if not key:
+        key = _lot_key(event.entity_id, event.investment_id)
+        if not key.strip("\t"):
             continue
         grouped.setdefault(key, []).append(event)
     closed: List[Tuple[str, float]] = []

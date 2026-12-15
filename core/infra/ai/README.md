@@ -26,8 +26,8 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [架构](./docs/ARCHITECTURE.md)
-- [设计与决策](./docs/DECISIONS.md)
+- [设计](./docs/DESIGN.md)
+- [决策](./docs/DECISIONS.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)

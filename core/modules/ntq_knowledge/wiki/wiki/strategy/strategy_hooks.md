@@ -116,13 +116,13 @@ from core.modules.strategy.contracts import (
 
 ## 指标声明与字段名（钩子会读什么字段）
 
-在 settings 的 `data.base.indicators` 里声明；声明之后指标值像 K 线自带字段一样直接读。**在钩子里手写循环算 RSI/EMA 是被禁止的**（口径易与框架不一致且慢）。
+在 settings 的 `data.base.indicators` 里按指标名声明，钩子只读算好的字段。自己在钩子里循环算均线，会和框架的口径不一致。字段名和 MACD 三列见 [策略里怎么用指标](./indicators.md)。
 
 | 规则 | 例子 |
 | --- | --- |
-| 单列指标默认 `{指标名}{参数}` | `rsi` + 14 → `rsi14` |
-| 想自己定名字就用 `alias` | `alias: "ma20"` → 字段就叫 `ma20` |
-| 多列指标（如 MACD 三列） | 用 `alias` 作前缀；具体列名用工具 `list_indicators` 查 |
+| 单列、没写别名 | `rsi` + 14 → `rsi14` |
+| 写了 `alias` | 字段就叫这个别名 |
+| 多列（MACD） | 别名作前缀，三列名字见上面那一页 |
 
 ```python
 rsi = records.field("rsi14")

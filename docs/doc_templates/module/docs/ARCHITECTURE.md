@@ -37,6 +37,7 @@
 │   └── <pkg>/
 └── docs/
     ├── ARCHITECTURE.md
+    ├── DESIGN.md              # 可选
     ├── DECISIONS.md           # 可选
     ├── USER_GUIDE.md
     ├── CONCEPTS.md            # 可选
@@ -52,6 +53,20 @@ flowchart LR
   Caller --> Facade
   Facade --> CompA
   Facade --> CompB
+```
+
+---
+
+## 主路径（有分支时）
+
+每条主要路径一张时序图或状态图。只画现在的走向。
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Facade
+  Caller->>Facade: <call>
+  Facade-->>Caller: <result>
 ```
 
 ---
@@ -82,7 +97,8 @@ flowchart LR
 - [README](../README.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
-- [设计与决策](./DECISIONS.md)<!-- 若无则删 -->
+- [设计](./DESIGN.md)<!-- 若无则删 -->
+- [决策](./DECISIONS.md)<!-- 若无则删 -->
 - [用户指南](./USER_GUIDE.md)
 - [概念](./CONCEPTS.md)<!-- 若无则删 -->
 - [快速开始](../QUICKSTART.md)<!-- 若无则删 -->

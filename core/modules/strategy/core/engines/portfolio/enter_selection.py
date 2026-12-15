@@ -247,7 +247,7 @@ class EnterSelection:
     ) -> List[PortfolioEvent]:
         """按日挑选 portfolio members，过滤未选中的 investment 事件。
 
-        跨日维护持仓 entity：卖出释放槽位，买入占用槽位（近似 legacy 容量约束）。
+        跨日维护持仓：当天先按卖出减少剩余仓位，只在该股票已无剩余时释放名额，再挑买入。
         ``on_progress(done, total, description)`` 按交易日推进（可选）。
         """
         # 先按日建索引，避免「每个交易日扫全量事件」的 O(日×事件)
@@ -259,6 +259,8 @@ class EnterSelection:
         dates = sorted(by_date.keys())
         selected: Set[str] = set()
         held_entities: Set[str] = set()
+        # 选中机会尚未卖掉的原始仓位比例。1 = 满仓，0 = 已清空。
+        open_remaining: Dict[str, float] = {}
         inv_entity: Dict[str, str] = {
             key: EntrySelector.entity_id(opp)
             for key, opp in opportunities_by_id.items()
@@ -282,8 +284,9 @@ class EnterSelection:
                 if key not in selected:
                     continue
                 eid = inv_entity.get(key) or str(event.entity_id or "").strip()
-                if eid:
-                    held_entities.discard(eid)
+                if _apply_sell_remaining(open_remaining, key, event.exit_ratio):
+                    if eid and not _entity_still_open(open_remaining, inv_entity, eid):
+                        held_entities.discard(eid)
 
             day_buys = [e for e in day_events if e.is_buy()]
             available: List[Opportunity] = []
@@ -315,11 +318,46 @@ class EnterSelection:
                 if eid:
                     held_entities.add(eid)
                     inv_entity[key] = eid
+                    open_remaining[key] = 1.0
 
             if on_progress is not None and n_dates > 0:
                 on_progress(index + 1, n_dates, f"选仓 {date}")
 
         return self.filter_events(events, selected)
+
+
+def _apply_sell_remaining(
+    open_remaining: Dict[str, float],
+    key: str,
+    exit_ratio: float,
+) -> bool:
+    """扣掉这次卖出的原始仓位比例。返回是否已经清空。``exit_ratio >= 1`` 表示卖掉剩余全部。"""
+    try:
+        ratio = float(exit_ratio)
+    except (TypeError, ValueError):
+        ratio = 1.0
+    if ratio <= 0:
+        ratio = 1.0
+    if ratio >= 1.0 - 1e-12:
+        open_remaining.pop(key, None)
+        return True
+    left = max(0.0, float(open_remaining.get(key, 1.0)) - ratio)
+    if left <= 1e-9:
+        open_remaining.pop(key, None)
+        return True
+    open_remaining[key] = left
+    return False
+
+
+def _entity_still_open(
+    open_remaining: Dict[str, float],
+    inv_entity: Dict[str, str],
+    entity_id: str,
+) -> bool:
+    for key in open_remaining:
+        if inv_entity.get(key) == entity_id:
+            return True
+    return False
 
 
 __all__ = [

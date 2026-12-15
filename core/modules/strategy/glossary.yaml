@@ -4,7 +4,7 @@
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # aliases / avoid 只做命名纪律，不能代替解释。
-# 归因链路见 docs/CONCEPTS.md；指纹与 version 细则见 docs/VERSIONING.md。
+# 归因主路径见 docs/ARCHITECTURE.md；细则见 docs/CONCEPTS.md；指纹与 version 见 docs/VERSIONING.md。
 
 terms:
   Strategy:

@@ -102,6 +102,25 @@ def _sample_std(values: Sequence[float]) -> Optional[float]:
     return math.sqrt(var)
 
 
+def _underwater_days(values: Sequence[float], start_peak: float) -> int:
+    """从跌破前高到重新回到前高之间的天数。未收回的一段也算。"""
+    peak = float(start_peak or 0.0)
+    longest = 0
+    run = 0
+    for value in values:
+        equity = float(value)
+        if equity > peak + 1e-9:
+            peak = equity
+            run = 0
+            continue
+        if equity < peak - 1e-9:
+            run += 1
+            longest = max(longest, run)
+        else:
+            run = 0
+    return int(longest)
+
+
 def _downside_deviation(vs_mar: Sequence[float]) -> Optional[float]:
     n = len(vs_mar)
     if n < 1:
@@ -259,14 +278,7 @@ class EquityCurves:
         avg_util = sum(util_full) / len(util_full) if util_full else 0.0
         peak_util = max(util_full) if util_full else 0.0
 
-        max_dd_duration = 0
-        run_len = 0
-        for dd in drawdown_full:
-            if dd > 0.5:
-                run_len += 1
-                max_dd_duration = max(max_dd_duration, run_len)
-            else:
-                run_len = 0
+        max_dd_duration = _underwater_days(vals_full, ic)
 
         return cls(
             equity_curve_labels=[labels_full[i] for i in idxs],

@@ -195,6 +195,11 @@ class ScannerJobExecutor:
         st_provider = entity_contracts.get(DATA_KEY.STOCK_ST_PERIODS)
 
         # —— 切数据 ——
+        from core.modules.strategy.core.services.entity_loader.global_pit import (
+            GlobalPitCursor,
+        )
+
+        global_pit = GlobalPitCursor(global_data)
         sliced_by_entity = AsOfSlice.slice_contracts(entity_contracts, as_of)
         out: List[Opportunity] = runtime.setdefault("opportunities", [])
 
@@ -206,7 +211,7 @@ class ScannerJobExecutor:
         # —— 执行业务 ——
         for eid in (runtime.get("stock_info") or {}):
             per_entity = sliced_by_entity.get(eid) or {}
-            complete = {**global_data, **per_entity} if global_data else dict(per_entity)
+            complete = global_pit.merge(per_entity, as_of)
             info = (runtime.get("stock_info") or {}).get(eid, {"id": eid})
             records = Records(
                 entity_id=eid,

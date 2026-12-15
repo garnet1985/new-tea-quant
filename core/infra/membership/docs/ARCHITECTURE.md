@@ -29,7 +29,7 @@ infra/membership/
 ├── membership_constants.py  # 路径与格式正则
 ├── __init__.py              # 导出 Membership
 ├── API.md / glossary.yaml / README.md
-├── docs/                    # ARCHITECTURE · DECISIONS · USER_GUIDE
+├── docs/                    # ARCHITECTURE · DESIGN · DECISIONS
 └── __test__/                # test_api.py · TEST_CASES.md
 ```
 
@@ -66,8 +66,8 @@ flowchart TD
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README.md](../README.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

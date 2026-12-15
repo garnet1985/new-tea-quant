@@ -184,6 +184,25 @@ class RoiDistribution:
         return reason in cls.FORCED_EXIT_REASONS
 
     @classmethod
+    def counts_as_closed_trade(cls, row: Any) -> bool:
+        """真实平仓才进胜率和收益。期末盯市、样本边界强平不算成交。"""
+        reason = str(getattr(row, "exit_reason", "") or "").strip().lower()
+        if reason in {"simulate_end", "enumeration_end", "backtest_end"}:
+            return False
+        if not str(getattr(row, "exit_date", "") or "").strip():
+            return False
+        lifecycle = str(getattr(row, "lifecycle", "") or "").strip().lower()
+        if lifecycle in {
+            "open",
+            "holding",
+            "active",
+            "pending_to_enter",
+            "pending_to_exit",
+        }:
+            return False
+        return True
+
+    @classmethod
     def is_expired(cls, row: PriceInvestmentRow) -> bool:
         reason = str(row.exit_reason or "").strip().lower()
         return "expir" in reason or reason == "expired"

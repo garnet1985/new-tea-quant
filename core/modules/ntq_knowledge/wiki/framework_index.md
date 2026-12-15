@@ -5,15 +5,15 @@ aliases:
   - 框架索引
   - 去哪找
   - 怎么实现
-summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；单模块细节以模块 USER_GUIDE 为准。
+summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；用户怎么用以 wiki 正文为准。
 ---
 
 # 框架问题快速索引
 
-给助手与人用的**导航表**：先匹配关键词，再打开 wiki 薄入口或直接 `read_file root=module_doc`。  
+给助手与人用的导航表：先匹配关键词，再打开 wiki 正文。实现细节再读对应代码。  
 远端会员通道另有可运营的同名索引（官网可改），本文件是开源框架默认副本。
 
-**规则：** 单模块怎么用 → 模块 `USER_GUIDE.md`；跨模块「为什么」→ `wiki/` 厚叙事；本表只指路，不双写正文。
+**规则：** 用户怎么用 → wiki 正文（白话）。模块 `USER_GUIDE.md` 若还在，是没搬完的旧稿，不要和 wiki 各写一套。本表只指路。
 
 ## 资金层夏普怎么算
 
@@ -60,7 +60,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 - keywords: fees, settings.fees, 手续费, 印花税, 佣金, fee_components, 费率, settings字段
 - wiki: wiki/market_rules.md
 - module: modules.market_rules · costs.fee_components（fees 已迁出）
-- code: core/modules/strategy/.../execute_fp_whitelist.py; core/modules/market_rules/docs/USER_GUIDE.md
+- code: core/modules/strategy/.../execute_fp_whitelist.py; core/modules/market_rules/markets/china_a_stock.json
 - note: 先 lookup_settings_field 核验；ignored/unknown 再 search_files root=module_doc，勿堆专用 FAQ
 
 ## 当前 NTQ / 模块版本号

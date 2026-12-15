@@ -1,25 +1,10 @@
-# Data Manager — 设计与决策
+# Data Manager — 决策
 
 **模块：** `modules.data_manager` · **版本：** `0.6.1`
 
 **最低支持核心版本：** `0.6.1`
 
-本文记录本模块的设计目标、方案思路与拍板决策。API 以根目录 [API.md](../API.md) 为准。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-提供统一的数据访问门面，支持对不同数据源的访问和查询。表定义分布在 `core/tables` 与 `userspace/extensions/tables` 两处，需要自动发现与注册，并以 `sys_` 前缀区分 core 系统表。
-
-## 方案与思路
-
-- **表发现与注册**：初始化 `DatabaseManager` 后 `create_all_base_tables` 创建基线结构（可写库时）；`_discover_tables` 对 `core/tables` 与 `userspace/extensions/tables` 递归查找 `schema.py`，`register_table` 加载 `model.py` 中第一个 `DbBaseModel` 子类入 `_table_cache`；跨模块重扫用公开 `rediscover_tables()`（勿调 `_discover_tables`）；`get_table(table_name)` 返回已绑定默认 db 的 Model 实例（见 DEC-02）。
-- **物理表名**：`get_physical_table_name(logical_name)` 在 PostgreSQL 下可为 `schema.table`；MySQL 等当前返回逻辑名。
-- **服务访问形态**：显式嵌套——`data_mgr.stock.list.load(...)`、`data_mgr.macro.load_gdp(...)`；`DataService`（`data_mgr.service`）是子服务容器，不承担跨域聚合 API（见 DEC-01、DEC-03）。
-- **与 data_contract 的边界**：Loader 经 `DataManager` 取 raw 行；契约 / `DataKey` / `until` 在 data_contract，本模块不感知 `issue` 语义。
-- **样本股票宇宙**归属本模块，data_source 只消费（见 DEC-04）。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。API 以根目录 [API.md](../API.md) 为准。
 
 ---
 

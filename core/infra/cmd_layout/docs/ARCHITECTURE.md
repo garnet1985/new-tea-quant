@@ -75,6 +75,26 @@ flowchart TB
 
 ---
 
+## 主路径
+
+一次排版只出字符串。图标按终端能力选字形，其余片段不分支。
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Facade as CmdLayout
+  participant NS as title / table / bar / text / icon
+  participant Out as str
+  Caller->>Facade: h1–h4 / render / i(name)
+  alt 图标且终端支持 emoji
+    Facade->>NS: emoji 字形
+  else 图标
+    Facade->>NS: ASCII 字形
+  end
+  NS-->>Out: 可打印片段
+  Out-->>Caller: 可选 print 到 stream
+```
+
 ## 数据流（若有）
 
 ```text
@@ -95,9 +115,9 @@ flowchart TB
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README](../README.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
 - [快速开始](../QUICKSTART.md)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

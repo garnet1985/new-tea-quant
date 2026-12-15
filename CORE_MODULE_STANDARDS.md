@@ -645,7 +645,7 @@ def check_core_module(module_path: Path) -> List[str]:
         "glossary.yaml",
         "module_info.yaml",
         "docs/ARCHITECTURE.md",
-        # DECISIONS / CONCEPTS / QUICKSTART 可选；DESIGN 已取消（并入 DECISIONS）
+        # DESIGN / DECISIONS / CONCEPTS / QUICKSTART 可选。见模块文档规范
     ]
 
     for file in required_files:

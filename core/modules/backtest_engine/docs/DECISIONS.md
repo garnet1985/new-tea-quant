@@ -1,50 +1,10 @@
-# Backtest Engine — 设计与决策
+# Backtest Engine — 决策
 
 **模块：** `modules.backtest_engine` · **版本：** `0.6.1`
 
 **最低支持核心版本：** `0.6.1`
 
-本文记录回测调度引擎的设计目标、方案思路与拍板决策。API 与行为以根目录 [API.md](../API.md) 为准。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-对上层应用（tag / strategy）提供的任务进行规划、重组和按时间推进。回测调度是业务语义（entity / slice / 日历），不是通用计算原语：infra 提供机器容量、DuckDB scope 等原语，engine 组合为回测专用流水线。
-
-要解决的核心问题包括「全窗 10GB、内存 8GB」类场景：全截面数据可能大于可用内存，需按片装载与释放，峰值由在飞片决定；同时用探针先做小批量测试再规划，充分利用资源的同时防止内存占用过高。
-
-## 方案与思路
-
-### 两种执行模式
-
-公开 API 仅 `entity_based` 与 `slice_based`：
-
-| 模式 | 并行模型 | 何时选用 |
-|------|----------|----------|
-| entity_based | ProcessPoolExecutor；内置 `TimelineWorkerExecute` + `RunCallbacks` | entity 间无 slice 内 cross-entity 编排 |
-| slice_based | 按日历片从 DB 分次装载 + reader/compute 预读管道 | 全截面数据可能大于可用内存 |
-
-slice_based 的权威算法独立成 [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_ALGORITHM.md)（硬约束，见下文 DEC-03）。要点（细节以该文为准）：
-
-- 按片装载与释放，峰值由在飞片决定
-- 探针先测 `mb/open_day` 与读/算单价，再规划片宽与预读深度
-- N 个正式片 ⇒ **至少 N 次**按片 DB 读；禁止 task 开头一次拉满全窗
-- 预读队列用 `t_read/t_compute` 对齐吞吐；进度按片汇报
-
-实现或 Strategy 集成若与该文冲突，**改代码对齐文档**。
-
-### 其余选型主线
-
-- **Facade + contracts 边界**：根目录 `BacktestEngine` 为唯一调度入口；跨模块类型从 `contracts.py` 导入；不 export planner/executor（见 DEC-01、DEC-02）。
-- **引擎内置 worker + RunCallbacks，共用 probe**：业务挂在 `RunCallbacks`；引擎组装 `TimelineWorkerExecute` / `SliceWorkerExecute`；probe 与正式跑同一套回调（见 DEC-04）。
-- **Job 契约：id + payload**：所有 job 为 `{"id": str, "payload": dict}`；`BacktestJob.validate_many(..., mode=...)` 在 run 前 fail-fast（见 DEC-05）。
-- **performance 配置边界**：engine 提供 base defaults，应用模块维护 `settings/dispatch.yaml`；engine 不读 global `worker.json` dispatch 段；用户 settings 禁止 `performance` 字段（见 DEC-06）。
-- **RunCallbacks 聚合钩子**：`run(..., callbacks=RunCallbacks(...))`；不在 `run` 签名上平铺 `on_*`（见 DEC-07）。
-- **进度始终计算，display 可关**：`enable_progress_display` 只控制 CMD 日志；四阶段权重始终生效（见 DEC-08）。
-- **MachineInfo 归属 infra**：内存/CPU 解析使用 `core.infra.machine_capacity`（见 DEC-09）。
-- **与 data_source 调度分离**：不合并 data_source 的依赖拓扑调度与 backtest engine（见 DEC-10）。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。API 与行为以根目录 [API.md](../API.md) 为准。
 
 ---
 

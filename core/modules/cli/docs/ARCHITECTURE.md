@@ -76,14 +76,23 @@ flowchart LR
 
 ---
 
-## 数据流（若有）
+## 主路径
 
-```text
-argv
-  → Cli.shared.expand_argv（短别名 / 默认 version）
-  → user 或 dev 的 argparse / runner
-  → handler（业务侧）
-  → 退出码 int
+用户入口和开发入口各走各的命令表。短名字展开之后，才交给对应的参数解析。业务动作不写在这里。
+
+```mermaid
+sequenceDiagram
+  participant Entry as cli.py 或 devcli.py
+  participant Shared as Cli.shared
+  participant Runner as user 或 dev
+  participant Biz as 业务模块
+  Entry->>Shared: 展开短名字
+  alt 用户入口且环境还没准备好
+    Entry->>Entry: 切到虚拟环境，必要时先安装
+  end
+  Shared->>Runner: 长命令
+  Runner->>Biz: 调用对应动作
+  Biz-->>Entry: 退出码
 ```
 
 ---
@@ -100,9 +109,9 @@ argv
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README](../README.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
 - [快速开始](../QUICKSTART.md)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

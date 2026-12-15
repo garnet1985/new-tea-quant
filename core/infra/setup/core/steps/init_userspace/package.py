@@ -138,6 +138,10 @@ _USER_CONFIG_JSON_NAMES = frozenset(
     }
 )
 
+# 安装包官网根地址。与 ntq_external.constants.DEFAULT_BASE_URL 相同。
+# setup 不 import custom 模块，所以这里写死这一处。
+_PACKAGED_SITE_BASE_URL = "https://www.new-tea.cn"
+
 
 def _rm_tree(path: Path) -> None:
     if not path.exists():
@@ -189,6 +193,15 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             if _is_user_config_json(p):
                 p.unlink()
                 notes.append(f"删除用户配置 {p.relative_to(tree)}")
+
+    # 开发机 membership.json 常指向本机 Drupal；安装包固定官网，避免测试者连 127.0.0.1。
+    membership = tree / "system" / "config" / "membership.json"
+    membership.parent.mkdir(parents=True, exist_ok=True)
+    membership.write_text(
+        json.dumps({"base_url": _PACKAGED_SITE_BASE_URL}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    notes.append(f"官网地址 {membership.relative_to(tree)} → {_PACKAGED_SITE_BASE_URL}")
 
     for p in sorted(tree.rglob("auth_token.txt")):
         if p.name == "auth_token.txt":

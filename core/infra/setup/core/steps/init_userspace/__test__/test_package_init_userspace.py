@@ -56,6 +56,7 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     _write(root / "system/prefs/feedback_prefs.json", '{"prompts_disabled":true}')
     _write(root / "system/prefs/trace_consent.json", '{"accepted":true}')
     _write(root / "system/config/module_enabled.yaml", "modules.ntq_external: false\n")
+    _write(root / "system/config/membership.json", '{"base_url": "http://127.0.0.1:2026"}')
 
     notes = _sanitize_init_userspace(root)
 
@@ -64,6 +65,9 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     assert not (root / "system/prefs/feedback_prefs.json").exists()
     assert not (root / "system/prefs/trace_consent.json").exists()
     assert not (root / "system/config/module_enabled.yaml").exists()
+    packed = json.loads((root / "system/config/membership.json").read_text(encoding="utf-8"))
+    assert packed["base_url"] == "https://www.new-tea.cn"
+    assert any("membership.json" in n for n in notes)
     assert any("module_enabled" in n for n in notes)
     assert any("ui_helper" in n for n in notes)
     assert not (root / ".ntq").exists()

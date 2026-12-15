@@ -199,31 +199,6 @@ class DecisionTimeline:
     def sells_on(self, date: str) -> List[PortfolioEvent]:
         return list(self.sells_by_date.get(str(date or "").strip()) or ())
 
-    def is_last_sell(self, event: PortfolioEvent, *, after_date: str = "") -> bool:
-        """该 lot 在时间线上是否还有更晚的卖出事件。"""
-        _ = after_date
-        key = lot_key(event.entity_id, event.investment_id)
-        found = False
-        for item in self.events:
-            if not item.is_sell():
-                continue
-            if lot_key(item.entity_id, item.investment_id) != key:
-                continue
-            if not found:
-                if item is event:
-                    found = True
-                continue
-            return False
-        if found:
-            return True
-        date = str(event.date or "").strip()
-        return not any(
-            item.is_sell()
-            and lot_key(item.entity_id, item.investment_id) == key
-            and str(item.date or "") > date
-            for item in self.events
-        )
-
     def first_buy_date(self) -> str:
         for date in self.dates:
             if self.buys_on(date):

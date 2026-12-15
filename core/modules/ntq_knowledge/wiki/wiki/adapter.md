@@ -1,5 +1,5 @@
 ---
-title: 扫描后续处理（PostProcess）
+title: 扫描和扫完之后怎么处理
 aliases:
   - adapter
   - post process
@@ -9,17 +9,34 @@ aliases:
   - scan
   - 机会数为 0
   - 机会数为0
-  - 实时行情
-summary: 后处理与扫描 SSOT 在模块 post_process。
-canonical_docs:
-  - post_process:docs/USER_GUIDE.md
-
+summary: 扫描只找今天的机会。扫完后，所有已经打开的处理方案都会跑。默认只是试跑，不会真的发消息或下单。
 ---
 
-# 扫描后续处理（PostProcess）（助手入口）
+# 扫描和扫完之后怎么处理
 
-**正文 SSOT 在模块，不在本 wiki 复制。**
+扫描用现在的行情跑策略，看今天有哪些机会。它只做这一步，不算后面的盈亏和资金。回测才是拿历史区间把完整结果算出来。
 
-- 写 adapter / 扫描流程：模块 `post_process` 的 `USER_GUIDE.md`
+在项目根：
 
-细节用工具 `read_file`（root=module_doc）读模块 `post_process` 的 `USER_GUIDE.md`（及 API/DECISIONS）；勿双写。
+```bash
+python cli.py c
+```
+
+只扫一个策略，加上 `--strategy 策略名`。演示模式用 `--demo`，严格按最近交易日用 `--strict`。两条不要一起写。
+
+扫描结果会缓存几天。日期没变时，再扫一次可能直接用上次的结果。`python cli.py c -f` 不会强制重算。
+
+## 扫完之后
+
+导航里的「扫描后机会处理」用来开关方案。凡是打开的方案，每个策略扫完都会跑，不用写进策略设置。不要同时打开两套都会发通知的方案，否则会发两次。
+
+通知和下单默认是试跑：只打印，不真发、不下单。要真的发出去，在对应处理里把试跑关掉，并填好地址或收件人。密钥不要写进会提交的文件，放在环境变量或同目录、已被忽略的 `token.txt` 里。
+
+自己加的处理放在已启用的自定义模块里：
+
+```text
+userspace/modules/<模块>/post_process/adapters/<名字>/adapter.py
+userspace/modules/<模块>/post_process/post_processors/<方案>/post_processor.json
+```
+
+方案之间默认没有先后。只有写了 `depends_on`，后一个才会拿到前一个的返回值。没反应时，先看方案是不是关着的。

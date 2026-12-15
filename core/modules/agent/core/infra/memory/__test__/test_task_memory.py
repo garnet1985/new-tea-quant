@@ -17,6 +17,47 @@ def session_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
+def test_fourth_live_pending_folds_the_oldest(session_dir: Path) -> None:
+    sid = "shelf"
+    for goal, key in (
+        ("任务甲", "k_a"),
+        ("任务乙", "k_b"),
+        ("任务丙", "k_c"),
+        ("任务丁", "k_d"),
+    ):
+        tm.open_task(sid, kind="worker", goal=goal)
+        tm.patch_task(
+            sid,
+            binding_updates={"strategy_key": key},
+            stage="written",
+            working_digest="写到入场",
+        )
+    focus = tm.get_task(sid)
+    assert focus is not None
+    assert focus["goal"] == "任务丁"
+    assert [item["goal"] for item in tm.get_shelf(sid)] == ["任务丙", "任务乙"]
+    cards = tm.get_recent_cards(sid)
+    assert len(cards) == 1
+    assert cards[0]["goal"] == "任务甲"
+    assert cards[0]["binding"]["strategy_key"] == "k_a"
+    assert "写到入场" in cards[0]["one_liner"]
+    assert "k_a" in cards[0]["one_liner"]
+    view = tm.pending_frame_view(sid)
+    assert view["top"]["goal"] == "任务丁"
+    assert len(view["shelf"]) == 2
+
+
+def test_recent_drops_the_oldest_past_five(session_dir: Path) -> None:
+    sid = "recent6"
+    for index in range(6):
+        tm.open_task(sid, kind="worker", goal=f"任务{index}")
+        tm.close_task(sid, one_liner=f"完成{index}")
+    cards = tm.get_recent_cards(sid)
+    assert len(cards) == 5
+    assert cards[0]["goal"] == "任务1"
+    assert cards[-1]["goal"] == "任务5"
+
+
 def test_open_close_recent_and_projection(session_dir: Path) -> None:
     sid = "t1"
     task = tm.ensure_worker_task(sid, goal="回测 ma20")
@@ -38,16 +79,16 @@ def test_open_close_recent_and_projection(session_dir: Path) -> None:
     assert "最近任务卡" in tm.recent_projection(sid)
 
 
-def test_switch_topic_closes_old(session_dir: Path) -> None:
+def test_switch_topic_parks_old(session_dir: Path) -> None:
     sid = "t2"
     tm.ensure_worker_task(sid, goal="任务甲")
     tm.ensure_worker_task(sid, goal="任务乙")
     cur = tm.get_task(sid)
     assert cur is not None
     assert cur["goal"] == "任务乙"
-    cards = tm.get_recent_cards(sid)
-    assert len(cards) == 1
-    assert cards[0]["goal"] == "任务甲"
+    shelf = tm.get_shelf(sid)
+    assert [item["goal"] for item in shelf] == ["任务甲"]
+    assert tm.get_recent_cards(sid) == []
 
 
 def test_continues_keeps_current_task(session_dir: Path) -> None:

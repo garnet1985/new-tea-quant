@@ -162,7 +162,7 @@ export function buildPriceMetricTips(t) {
   avgDurationDays: applyReportT(
     t,
     'ui.strategy.report.tip.price.m.avgDurationDays',
-    '单笔投资从买入到卖出的平均持仓天数（自然日）。天数越长，周转越慢；越短则周转越快。是否合理取决于策略周期，无统一优劣。',
+    '单笔投资从买入到卖出的自然日相减，同一天买卖是 0 天。交易日持有另计，含入场和出场两个开市日，同一天是 1。天数越长，周转越慢。是否合理取决于策略周期。',
   ),
 
   annualReturn: applyReportT(
@@ -515,6 +515,11 @@ export function buildCapitalMetricTips(t) {
     t,
     'ui.strategy.report.tip.price.m.clippedSellParticipation',
     '卖出时因参与率上限被缩量、仍完成成交的笔数。',
+  ),
+  skippedSellBelowMinLot: applyReportT(
+    t,
+    'ui.strategy.report.tip.capital.m.skippedSellBelowMinLot',
+    '计划减仓的股数不足一手，按申报规则不能成交，仓位保持不动。不是卖出失败，也不是全卖。',
   ),
 };
 }

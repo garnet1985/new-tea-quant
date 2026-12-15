@@ -862,7 +862,7 @@ def test_broker_rejects_non_lot():
 
 
 def test_broker_sell_floors_to_lot_until_last():
-    """中间卖出向下取整到 100 股；最后一笔把剩余零股清掉。"""
+    """卖出按比例向下取整。比例盖不住剩余股数时，不把最后一笔卖光。"""
     alloc = _allocation()
     broker = DecisionBroker(allocation=alloc, fee_calculator=alloc.fee_calculator)
     account = Account(initial_cash=1_000_000, cash=480_000)
@@ -891,7 +891,7 @@ def test_broker_sell_floors_to_lot_until_last():
         roi=-0.05,
         exit_ratio=8194 / 52_000,
     )
-    trade, skip = broker.apply_sell(mid, account, lots, is_last=False)
+    trade, skip = broker.apply_sell(mid, account, lots)
     assert skip is None
     assert trade is not None
     assert trade.shares == 8100
@@ -906,11 +906,11 @@ def test_broker_sell_floors_to_lot_until_last():
         roi=-0.06,
         exit_ratio=0.15,
     )
-    trade2, skip2 = broker.apply_sell(last, account, lots, is_last=True)
+    trade2, skip2 = broker.apply_sell(last, account, lots)
     assert skip2 is None
     assert trade2 is not None
-    assert trade2.shares == 43_900
-    assert "000488.SZ" not in account.positions
+    assert trade2.shares == 7800
+    assert account.positions["000488.SZ"].shares == 36_100
 
 
 def test_pauses_twice_same_calendar_day_on_8h_stamps(tmp_path: Path):

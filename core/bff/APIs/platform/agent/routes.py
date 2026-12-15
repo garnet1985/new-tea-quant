@@ -85,6 +85,22 @@ def get_agent_run_progress():
     return ok(result)
 
 
+@agent_api_bp.route("/v1/agent/session/focus", methods=["POST"])
+def post_agent_session_focus():
+    """POST /v1/agent/session/focus — 点架子上的一件，放回栈顶。不调用模型。"""
+    payload = json_payload()
+    if not isinstance(payload, dict):
+        return error("请求体须为 JSON 对象", 400, code="AGENT_BAD_REQUEST")
+    session_id = str(payload.get("sessionId") or payload.get("session_id") or "").strip() or None
+    task_id = str(payload.get("taskId") or payload.get("task_id") or "").strip()
+    api = agent_impl.lazy_load()
+    result, err, status = api.focus_pending(task_id, session_id=session_id)
+    if err:
+        code = "AGENT_UNAVAILABLE" if status >= 500 else "AGENT_BAD_REQUEST"
+        return error(err, status, code=code)
+    return ok(result)
+
+
 @agent_api_bp.route("/v1/agent/session/clear", methods=["POST"])
 def post_agent_session_clear():
     """POST /v1/agent/session/clear — 清空本机会话对话与局部状态。"""

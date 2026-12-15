@@ -33,6 +33,24 @@ class RootNavStep(NavStep):
             billing=ctx.billing,
             session_id=ctx.session_id,
         )
+        if "user_parked" in (decision.flags or ()):
+            from core.modules.agent.core.infra.llm.prompt_loader import load_reply
+
+            reply = load_reply("parked").strip()
+            return StepResult(
+                status="done",
+                output=reply,
+                summary="nav/root → parked",
+                short_patch={
+                    "root_queue": [],
+                    "root_kind": "chat",
+                    "continues": False,
+                    "tone": decision.tone,
+                    "flags": list(decision.flags or ()),
+                    "intent": "chat",
+                    "route_source": "contract",
+                },
+            )
         queue = list(decision.queue or (decision.kind,))
         first = str(queue[0]) if queue else "explain"
         keeps_task = bool(decision.plan and decision.plan[0].continues)

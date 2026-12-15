@@ -45,17 +45,26 @@ flowchart TB
   Analyze --> Out[results summary / findings]
 ```
 
-## 数据流
+## 主路径
+
+场景写在 userspace。一次最多 6 条。图上用各条日期的并集，看得出哪天没有数；两两统计只用重叠的日子。默认不把缺口填成前值。
 
 ```mermaid
-flowchart LR
-  S[settings] --> D[discovery]
-  D --> L[load_series / load_strategy_sim]
-  L --> A[日历并集对齐]
-  A --> N[normalize / transform]
-  N --> P[analyze pairwise]
-  P --> R[summary / series / meta / report]
+sequenceDiagram
+  participant User as 命令或界面
+  participant Rel as SeriesRelation
+  participant Disk as 场景设置
+  participant Data as 数据或回测结果
+  User->>Rel: 跑某个场景
+  Rel->>Disk: 读 settings
+  Rel->>Data: 装入每条序列
+  Rel->>Rel: 按日期并集对齐并归一
+  Rel->>Rel: 两两算相关、滞后和缩放
+  Rel-->>User: 短报告
+  Rel->>Disk: 写入 results
 ```
+
+滞后是在归一之后的水平值上找的，只能当参考。重叠太少时标成不可靠。这里不判断因果，也不给买卖建议。
 
 ## 依赖（结论）
 
@@ -84,7 +93,7 @@ flowchart LR
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

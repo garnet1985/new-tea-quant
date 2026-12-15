@@ -62,6 +62,12 @@ class Agent:
         )
 
     @staticmethod
+    def focus_pending(
+        task_id: str, *, session_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        return Agent._runtime.focus_pending(task_id, session_id=session_id)
+
+    @staticmethod
     def session_history(
         session_id: Optional[str] = None, *, limit: int = 20
     ) -> Dict[str, Any]:

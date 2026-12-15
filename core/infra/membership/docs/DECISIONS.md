@@ -1,19 +1,10 @@
-# Membership — 设计与决策
+# Membership — 决策
 
 **模块：** `infra.membership` · **版本：** `0.6.1`
 
 **最低支持核心版本：** `0.6.1`
 
-本文记录本模块的设计目标、方案思路与拍板决策。  
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-- 官网通用凭证只落在本机 userspace，设置页写入，其它会员能力只读。
-- HTTP / UI 只拿 `status`（configured / invalid / path），**绝不回传明文**。
-- 格式校验本地完成；在线验真、配额、资料属于 `ntq_external`。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

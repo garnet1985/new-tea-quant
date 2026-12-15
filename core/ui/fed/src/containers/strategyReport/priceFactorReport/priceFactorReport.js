@@ -12,6 +12,7 @@ import { formatReportMoney } from '../lib/formatReportMoney';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import ReportStockGridSection from '../reportStockGridSection';
 import ExecutionSkipCards from '../executionSkipCards';
+import OpenAtEndBlock from '../openAtEndBlock';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
 import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
@@ -306,14 +307,11 @@ function PriceFactorReport({
               titleTip={metricTips.avgInvestmentsPerStock}
               value={metrics.avgInvestmentsPerStock.toFixed(2)}
             />
-            <MetricCard
-              title={t('ui.strategy.report.price.open_inv', '未完成持仓数')}
-              titleTip={metricTips.totalOpenInvestments}
-              value={metrics.totalOpenInvestments.toLocaleString()}
-            />
           </MetricGrid>
         ) : <ReportUnavailableHint />}
       </ReportBlock>
+
+      <OpenAtEndBlock book={metrics.openAtEnd} kind="price" t={t} />
 
       <ReportBlock
         title={t('ui.strategy.report.sec_skips', '成交跳过统计')}

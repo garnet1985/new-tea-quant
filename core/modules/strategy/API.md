@@ -130,7 +130,7 @@
 `Strategy.present_campaign(report: dict | str | Path, *, stream=None) -> None`
 
 - **状态：** `beta`
-- **描述：** 读 `attribution.py` 按层对照旋钮并归因。须已有当前 settings 对应的主 version（先 `se` / `sp` / `so`），否则拒绝。对照格写入副本 `{vid}-attr{n}`，不 bump `next_version_id`。报告写 `results/attribution/{n}/enum|price|portfolio/`。默认每次只改一个路径；`joint_sweep` 为指定轴的小矩阵。CLI：`sea` / `spa` / `soa`（`-f` 即 `ignore_cache`）。勿 deep-import analyzer pipeline。运作见 `docs/CONCEPTS.md`。
+- **描述：** 读 `attribution.py` 按层对照旋钮并归因。须已有当前 settings 对应的主 version（先 `se` / `sp` / `so`），否则拒绝。对照格写入副本 `{vid}-attr{n}`，不 bump `next_version_id`。报告写 `results/attribution/{n}/enum|price|portfolio/`。默认每次只改一个路径；`joint_sweep` 为指定轴的小矩阵。CLI：`sea` / `spa` / `soa`（`-f` 即 `ignore_cache`）。勿 deep-import analyzer pipeline。主路径见 `docs/ARCHITECTURE.md`，细则见 `docs/CONCEPTS.md`。
 
 ### rolling / present_rolling
 
@@ -267,7 +267,7 @@ Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUME
 
 | 符号 | 说明 |
 |------|------|
-| `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法专文（用户/AI）：[strategy USER_GUIDE](./USER_GUIDE.md)。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。`Series`/`Records`/`CalendarSlice`/`Opportunities` 快捷见该文 |
+| `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法在知识库「策略钩子怎么写」。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。 |
 | `Opportunity` / `Investment` / `Lifecycle` / `EnumResult` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
 | `GoalAchievementRow` / `PriceInvestmentRow` | 价格层产物行（BFF stock_detail 等） |
 | `AsOfSlice` / `JobBundleLoader` | 跨模块协作面（tag / BE 数据装载） |

@@ -78,26 +78,30 @@ class EntityListReport:
             if total <= 0:
                 continue
             win = 0
+            closed = 0
             roi_sum = 0.0
             hold_sum = 0.0
             hold_n = 0
             expired = 0
             for row in active:
+                if RoiDistribution.is_expired(row):
+                    expired += 1
+                if not RoiDistribution.counts_as_closed_trade(row):
+                    continue
+                closed += 1
                 result = (row.result or "").strip().lower()
-                if result in {"win", "profit"} or (row.roi > 0 and row.exit_date):
+                if result in {"win", "profit"} or float(row.roi or 0.0) > 0:
                     win += 1
                 roi_sum += float(row.roi or 0.0)
                 if row.holding_days:
                     hold_sum += float(row.holding_days)
                     hold_n += 1
-                if RoiDistribution.is_expired(row):
-                    expired += 1
             rows.append(
                 EntityListRow(
                     entity_id=entity_id,
                     stock_name=entity_id,
-                    win_rate=round((float(win) / float(total)) * 100.0, 1),
-                    avg_roi=round(roi_sum / float(total), 4),
+                    win_rate=round((float(win) / float(closed)) * 100.0, 1) if closed else 0.0,
+                    avg_roi=round(roi_sum / float(closed), 4) if closed else 0.0,
                     avg_duration_in_days=round(hold_sum / float(hold_n), 1)
                     if hold_n
                     else 0.0,

@@ -967,7 +967,6 @@ class DecisionEngine:
                 event,
                 self.account,
                 self.open_lots,
-                is_last=self.timeline.is_last_sell(event, after_date=date),
             )
             if skip or trade is None:
                 continue

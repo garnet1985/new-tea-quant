@@ -8,6 +8,7 @@ import {
   runAgent,
   clearAgentSession,
   fetchAgentSessionHistory,
+  focusAgentPending,
   fetchAgentQuota,
   fetchAgentSettings,
 } from 'api/agentApi';
@@ -116,6 +117,7 @@ function AssistantChatDock() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState([]);
+  const [pendingFrames, setPendingFrames] = useState({ top: null, shelf: [] });
   const [sending, setSending] = useState(false);
   const [hint, setHint] = useState('');
   const [needsKey, setNeedsKey] = useState(false);
@@ -421,6 +423,7 @@ function AssistantChatDock() {
     fetchAgentSessionHistory({ limit: 20 })
       .then((result) => {
         if (cancelled || prevSelectedRef.current !== 'ntq') return;
+        if (result.pendingFrames) setPendingFrames(result.pendingFrames);
         if (!result.messages.length) return;
         messagesOwnerRef.current = 'ntq';
         const hydrated = applyMessages(result.messages);
@@ -504,6 +507,7 @@ function AssistantChatDock() {
       clearDockChat(selectedId);
       messagesOwnerRef.current = selectedId;
       setMessages([]);
+      setPendingFrames({ top: null, shelf: [] });
       typedIdsRef.current = new Set();
       setHint('');
       setContextTipDismissed(false);
@@ -559,6 +563,7 @@ function AssistantChatDock() {
       });
       const spent = selectedId === 'ntq' ? result.catfoodSpent : null;
       const durationMs = Date.now() - startedAt;
+      if (result.pendingFrames) setPendingFrames(result.pendingFrames);
       const rawReply = result.reply || t('ui.assistant.empty_reply', '（空回复）');
       const { body, suggestions, showDisclaimer } = splitAssistantReply(rawReply);
       // 气泡黄条：仅后端在回测/扫描结果写入硬免责时为 true（页脚另有总免责）
@@ -895,6 +900,37 @@ function AssistantChatDock() {
                 },
               )}
             </p>
+          ) : null}
+
+          {selectedId === 'ntq' && (pendingFrames.top || pendingFrames.shelf.length) ? (
+            <div className="ntq-assistant-dock__frames">
+              {pendingFrames.top ? (
+                <button
+                  type="button"
+                  className="ntq-assistant-dock__frame ntq-assistant-dock__frame--top"
+                  disabled={sending}
+                  onClick={() => send('先放下')}
+                >
+                  {pendingFrames.top.goal || '当前这件事'}
+                  <span>先放下</span>
+                </button>
+              ) : null}
+              {pendingFrames.shelf.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="ntq-assistant-dock__frame"
+                  disabled={sending}
+                  onClick={() => {
+                    focusAgentPending({ taskId: item.id })
+                      .then((result) => setPendingFrames(result.pendingFrames))
+                      .catch((err) => setHint(errorMessage(err, '没能放回这件')));
+                  }}
+                >
+                  {item.goal || '刚才的事'}
+                </button>
+              ))}
+            </div>
           ) : null}
 
           <form

@@ -1,4 +1,4 @@
-# Indicator 架构文档
+# Indicator — 架构
 
 **模块：** `modules.indicator` · **版本：** `0.6.1`
 
@@ -53,10 +53,36 @@ flowchart LR
 
 ---
 
+## 主路径
+
+策略声明指标名和参数。这里把 K 线收成计算库要的表，算出之后再写回普通的列表，挂到每根 K 线上。不拉行情，也不把结果存进库。
+
+```mermaid
+sequenceDiagram
+  participant Caller as 策略或标签
+  participant Ind as Indicator
+  participant TA as pandas-ta-classic
+  Caller->>Ind: K 线与指标配置
+  Ind->>Ind: 校验字段名，去掉别名
+  alt 只要收盘价的指标
+    Ind->>TA: 收盘价序列
+  else 要高低价或成交量
+    Ind->>TA: 开高低收量
+  end
+  alt 算成了
+    TA-->>Ind: 序列
+    Ind-->>Caller: 写回每根 K 线
+  else 名字不对或长度不够
+    Ind-->>Caller: 空，并记下日志
+  end
+```
+
+前面若干根没有值，和计算库一致，调用方自己跳过。同一条配置里的字段名不能重复，也不能占用 `close` 这类行情字段。
+
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [可用指标表](./AVAILABLE_INDICATORS.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

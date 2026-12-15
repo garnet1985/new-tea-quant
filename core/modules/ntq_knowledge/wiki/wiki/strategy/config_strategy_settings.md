@@ -12,15 +12,13 @@ aliases:
   - stock_list_filter
   - sampling
   - to_sample_list
-summary: 策略 settings 全字段：顶层块、硬门槛、market_id、core/data/goal/simulation/portfolio 与写盘纪律。
-canonical_docs:
-  - strategy:docs/USER_GUIDE.md
+summary: 策略 settings 怎么配：硬门槛、市场、指标、止盈止损、抽样和成交假设。
 ---
 
 # 策略 settings 怎么配
 
 **对象：** `userspace/strategies/<目录>/settings.py`（文件里是一个 `settings = { ... }` 字典）。
-写盘 / validate / 开跑前以本篇为准；完整字段对照模板 `empty_strategy/settings.py`；钩子怎么读参数见 [策略钩子怎么写](./strategy_hooks.md)。更深的字段级细节见模块 strategy 的 `USER_GUIDE.md`。
+写盘前以这一页为准。对照模板 `empty_strategy/settings.py`。钩子怎么读见 [策略钩子怎么写](./strategy_hooks.md)。成交假设见 [成交假设](./execution_assumptions.md)。
 
 ## 顶层块各管什么
 
@@ -53,6 +51,12 @@ settings = {
 
 **写错的键会被静默忽略**（不报错、不生效）——这是最常见的坑。改配置时对照模板的嵌套结构，不要自己发明顶层块名。
 
+`data.base.data_key` 写的是「用哪一份已经在库里的数据」。库是空的时，这里不会自己去网上抓，先把对应数据更新下来。日 K 这类按股票分的数据要带上股票；交易日历、货币供应这种全市场共用的，不要再传股票代码。
+
+钩子里看到的 `open` / `close` 是前复权价。要当时的原始价看行里的 `raw`，要后复权看 `hfq`。
+
+自己加的数据契约改完后，当前进程还记着旧的。重新打开一次，或让契约重新扫描，新的才会生效。
+
 ## 两种执行模式（`simulation.execution.mode`）
 
 - **`entity_based`（默认推荐）**：每只股票独立走完整流程——信号出现就记一笔机会，一笔一笔算盈亏。适合绝大多数策略。
@@ -80,29 +84,31 @@ thr = float(ctx.core.get("ma_length", 20))
 
 禁止在钩子里读 `ctx.settings`。要改信号阈值：改 `core` 里的值 + 同步改 `strategy.py` 里的逻辑，两处要一致；指标字段名必须与声明一致（见 [策略钩子怎么写](./strategy_hooks.md)）。
 
-## `data`（数据、指标、股票范围、采样）
+## `data`（数据、指标、股票范围）
 
 ```python
 "data": {
     "base": {
         "data_key": "stock.kline.daily",
-        "indicators": [
-            {"name": "ma", "length": 20, "alias": "ma20"},  # 推荐用 list + alias
-        ],
-        "min_required_records": 30,
+        "indicators": {
+            "ma": [{"length": 20, "alias": "ma20"}],
+        },
     },
     "stock_list_filter": {
         "include": {"industry": ["半导体", "电子"]},
-        # 可用维度：area（地区）/ industry（行业）/ board（板块）/ market / list_status
     },
-    "sampling": {"mode": "random", "size": 300, "seed": 20261210},
     "min_required_records": 60,
+}
+"sampling": {
+    "use_sampling": True,
+    "strategy": "random",
+    "sampling_amount": 300,
+    "random": {"seed": 20261210},
 }
 ```
 
-- **为什么要采样**：全市场几千只股，首次验证一个想法时全量跑很慢；先随机抽 300 只（固定 `seed` 保证可复现）快速看信号质量，思路可行再放量。这是首轮验证（POC）的推荐做法。
-- **指标怎么用**：在 `indicators` 里声明后，指标值就像 K 线自带字段一样直接读；**禁止**在钩子里手写循环算 RSI/EMA。
-- **字段命名**：单列指标默认叫 `{name}{length}`（如 `rsi14`）；声明了 `alias` 就用 alias 名。
+- **抽样不写在 `data` 里。** 要抽样时，顶层 `sampling` 设 `use_sampling: True`，`strategy` 用 `random`、`uniform`、`stratified`、`pool` 等，数量是 `sampling_amount`。不写或 `use_sampling` 为假，就是全量。随机和分层可以把种子写在对应的小字典里，同一份种子每次抽到的股票一样。指定几只股票用 `strategy: "pool"`，名单放在 `pool.stock_ids`。
+- **指标怎么用**：在 `indicators` 里按指标名声明，算好后像 K 线字段一样读。字段名、MACD 三列和空值见 [策略里怎么用指标](./indicators.md)。
 - **股票范围流水线**：`stock_list_filter`（先按行业等条件筛）→ `sampling`（再抽样）→ 可选钩子 `to_sample_list`（最后自定义过滤）。
 
 ## `goal`（止盈止损）
@@ -123,10 +129,10 @@ thr = float(ctx.core.get("ma_length", 20))
 | 字段 | 含义 |
 | --- | --- |
 | `ratio` | 触发线：相对成本价涨/跌到多少（必填） |
-| `exit_ratio` | 触发后卖出**持仓的比例**（0~1）；它决定卖多少，不能替代 ratio 的「何时触发」 |
-| `close_invest` | 旧写法：整笔全退；新写法优先用 `exit_ratio` |
+| `exit_ratio` | 卖掉开仓时那一笔的多少（0 到 1）。0.5 是当初那一笔的一半，不是现在还剩的一半 |
+| `close_invest` | 整笔退出，和 `exit_ratio` 为 1 一样 |
 
-两个常见错误：只写 `exit_ratio` 不写 `ratio`（不知道何时触发）；自造 `trigger` / `action` 这类不存在的顶层键。
+两个常见错误：只写 `exit_ratio` 不写 `ratio`（不知道何时触发）；自造 `trigger` / `action` 这类不存在的顶层键。分档、保护止损和到期见 [止盈、止损和到期](../goal_management.md)。
 
 ## `simulation` / `portfolio`
 

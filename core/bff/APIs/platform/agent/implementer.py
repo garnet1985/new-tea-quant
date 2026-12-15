@@ -150,6 +150,9 @@ class AgentImplementer:
             payload["debug"] = outcome["debug"]
         if isinstance(outcome, dict) and outcome.get("llm_trace") is not None:
             payload["llmTrace"] = outcome.get("llm_trace")
+        frames = outcome.get("pending_frames") if isinstance(outcome, dict) else None
+        if isinstance(frames, dict):
+            payload["pendingFrames"] = frames
         return payload
 
     def clear_session(
@@ -164,6 +167,27 @@ class AgentImplementer:
         except self._AgentError as exc:
             return None, str(exc), _status_for_agent_error(exc)
         return {"cleared": True, "sessionId": sid or "default"}, None, 200
+
+    def focus_pending(
+        self,
+        task_id: str,
+        session_id: Optional[str] = None,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], int]:
+        assert self._Agent is not None
+        assert self._AgentError is not None
+        sid = str(session_id or "").strip() or None
+        try:
+            outcome = self._Agent.focus_pending(task_id, session_id=sid)
+        except self._AgentError as exc:
+            return None, str(exc), _status_for_agent_error(exc)
+        except Exception as exc:
+            return None, str(exc) or "放回任务失败", 502
+        frames = outcome.get("pending_frames") if isinstance(outcome, dict) else None
+        return {
+            "sessionId": str((outcome or {}).get("session_id") or sid or "default"),
+            "focused": str((outcome or {}).get("focused") or ""),
+            "pendingFrames": frames if isinstance(frames, dict) else {"top": None, "shelf": []},
+        }, None, 200
 
     def session_history(
         self,
@@ -183,8 +207,10 @@ class AgentImplementer:
         messages = outcome.get("messages") if isinstance(outcome, dict) else []
         if not isinstance(messages, list):
             messages = []
+        frames = (outcome or {}).get("pending_frames") if isinstance(outcome, dict) else None
         return {
             "sessionId": str((outcome or {}).get("session_id") or sid or "default"),
+            "pendingFrames": frames if isinstance(frames, dict) else {"top": None, "shelf": []},
             "messages": [
                 {
                     "role": str(item.get("role") or ""),

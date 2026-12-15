@@ -150,5 +150,22 @@ class AsOfSlice:
                 raise ValueError(f"K 线缺少字段 {field!r}: as_of={as_of}")
         return last
 
+    @staticmethod
+    def with_global(
+        global_data: Optional[Dict[str, Any]],
+        per_entity: Optional[Dict[str, Any]],
+        as_of: str,
+    ) -> Dict[str, Any]:
+        """合并全局数据与本股切片。时间序列只保留当天及以前。"""
+        from core.modules.strategy.core.services.entity_loader.global_pit import (
+            GlobalPitCursor,
+        )
+
+        visible = GlobalPitCursor(global_data).visible(as_of)
+        merged = dict(per_entity or {})
+        if not visible:
+            return merged
+        return {**visible, **merged}
+
 
 __all__ = ["AsOfSlice"]

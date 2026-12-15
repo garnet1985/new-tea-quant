@@ -120,6 +120,11 @@ class DataSettings(SettingsBase):
         block = self.data.get("stock_list_filter")
         return dict(block) if isinstance(block, dict) else {}
 
+    def listed_during_backtest(self) -> bool:
+        """``stock_list_filter.period = pit``：只要回测区间里曾经上市，而不是今天的在市状态。"""
+        block = self.stock_list_filter
+        return str(block.get("period") or "").strip().lower() == "pit"
+
     def normalized_stock_list_filter(self) -> Optional[Dict[str, Dict[str, List[Any]]]]:
         """规范化后的 include/exclude；无约束时返回 ``None``。"""
         try:
@@ -212,11 +217,16 @@ class DataSettings(SettingsBase):
             raise ValueError("data.stock_list_filter 须为 dict")
         if not raw:
             return None
-        unknown = set(raw) - {"include", "exclude"}
+        unknown = set(raw) - {"include", "exclude", "period"}
         if unknown:
             raise ValueError(
-                "data.stock_list_filter 仅允许 include/exclude，多余键: "
+                "data.stock_list_filter 仅允许 include/exclude/period，多余键: "
                 + ", ".join(sorted(str(k) for k in unknown))
+            )
+        period = str(raw.get("period") or "").strip().lower()
+        if period and period != "pit":
+            raise ValueError(
+                "data.stock_list_filter.period 只允许 pit（回测区间内曾上市）"
             )
         include = cls._normalize_filter_side(raw.get("include"), side="include")
         exclude = cls._normalize_filter_side(raw.get("exclude"), side="exclude")

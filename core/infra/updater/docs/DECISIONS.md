@@ -1,27 +1,10 @@
-# infra.updater — 设计与决策
+# Updater — 决策
 
 **模块：** `infra.updater` · **版本：** `0.6.1`
 
 **最低支持核心版本：** `0.6.1`
 
-本文记录 infra.updater 模块的设计目标、方案思路与拍板决策。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-负责**升级域**的编排（升级源码 + 扩展点 + 产品 UX），与安装域（`infra.setup`）零逻辑交叉。升级运行时须能在 core 被覆盖替换的过程中存活并继续执行；core `0.x` 阶段公开面稳定性不超过 `beta`。
-
-## 方案与思路
-
-- **模块边界：** 只做升级编排，安装归 `infra.setup`，两模块零逻辑交叉。
-- **运行时位置：** 运行时从 `userspace/system/updater` 的拷贝执行——core 在 managed_scope 内会被覆盖。
-- **入口：** `Updater` Facade 暴露 data_scripts / post_upgrade / runtime / ux；不提供 `Updater.upgrade.run()`（不能从当前 core import 跑镜像中的流水线）。
-- **CLI：** 镜像后子进程入口为 `-m core.infra.updater.core.post_upgrade`；升级触发走 `upgrade_entry` / `cli u`。
-- **空注册表：** post-upgrade 跳过不报错（测试可 clear；生产有内置 sync）。
-
-具体拍板见下文 DEC-01 起。自动升级长文见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)；主线完成后的推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../../docs/backlog/auto_upgrade/TODO.md)。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。自动升级长文见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../../docs/backlog/auto_upgrade/TODO.md)。
 
 ---
 

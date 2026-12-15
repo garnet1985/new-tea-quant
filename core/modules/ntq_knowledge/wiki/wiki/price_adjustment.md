@@ -1,20 +1,14 @@
 ---
-title: 价格复权机制
+title: 价格复权
 aliases:
   - 复权
-  - price adjustment
   - 前复权
-summary: 价格复权说明以 strategy / 数据侧模块文档为准；本页只作助手入口。
-canonical_docs:
-  - strategy:docs/USER_GUIDE.md
-
+  - 后复权
+summary: 钩子里的开盘价和收盘价是前复权。单笔盈亏用后复权。原始价在 raw。
 ---
 
-# 价格复权机制（助手入口）
+# 价格复权
 
-**正文 SSOT 在模块，不在本 wiki 复制。**
+策略钩子里看到的开盘价、收盘价是前复权，方便和均线比。要当时的原始价，看这一行里的 `raw`。要后复权，看 `hfq`。
 
-- 策略与数据侧约定：模块 `strategy` 的 `USER_GUIDE.md` / `CONCEPTS.md`
-- 冲突时以模块契约为准
-
-细节用工具 `read_file`（root=module_doc）读模块 `strategy` 文档；勿在 wiki 维护第二份字段表或步骤。
+价格回测里，单笔赚多少按后复权算，避免分红送股把盈亏算歪。实盘成交价是当时的原始价，所以长周期回测和实盘对不上时，先想到复权。

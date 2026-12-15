@@ -1,20 +1,16 @@
 ---
-title: NTQ 回测四步流程
+title: 回测四步
 aliases:
-  - 四步
-  - pipeline
   - 回测流程
-summary: 回测四步 SSOT 在模块 strategy；本页只作助手入口。
-canonical_docs:
-  - strategy:docs/USER_GUIDE.md
-
+  - 四步
+summary: 机会盘点、价格回测、投资模拟，然后才是自己选仓。前三步可以一次跑完。
 ---
 
-# NTQ 回测四步流程（助手入口）
+# 回测四步
 
-**正文 SSOT 在模块，不在本 wiki 复制。**
+1. 机会盘点：有没有信号。
+2. 价格回测：单笔赚不赚。
+3. 投资模拟：有限的钱之下账户怎么样。
+4. 决策模拟：自己选买谁。要先有机会盘点，界面上还要先做完投资模拟。
 
-- 四步用法与报告：模块 `strategy` 的 `USER_GUIDE.md`
-- 跨模块「为什么四步」叙事见 `wiki/ntq_design_philosophy.md`
-
-细节用工具 `read_file`（root=module_doc）读模块 `strategy` 文档；勿在 wiki 维护第二份字段表或步骤。
+前三步可以 `python cli.py sim` 一次跑完，不含第四步。读数见 [怎么读回测报告](./read_backtest_report.md)。

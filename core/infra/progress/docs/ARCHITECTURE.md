@@ -105,24 +105,27 @@ flowchart TB
 
 ---
 
-## 数据流
+## 主路径
 
-**树形进度**
+树形进度：连续刷新先改内存，过一小段再合并写成一个文件。同一进程里读，立刻看到最新的树。
 
-```text
-start → 建索引 → _publish（内存 + 可选延迟写盘）
-tick / finish / fail / … → _mutate → _recompute ratio → _publish
-read / latest → 内存深拷贝（_refresh_index 对齐磁盘 mtime）
+```mermaid
+sequenceDiagram
+  participant Task as 长任务
+  participant Prog as Progress
+  participant Disk as 进度文件
+  Task->>Prog: start
+  Prog->>Prog: 在内存里建这棵树
+  loop 每一步
+    Task->>Prog: tick
+    Prog->>Prog: 改内存并重算百分比
+  end
+  Prog->>Disk: 合并后写盘
+  Task->>Prog: finish
+  Prog->>Disk: 写出最终一版
 ```
 
-**频道快照**
-
-```text
-channel.write → 即时 replace 单文件（自动补 updated_at ISO）
-channel.read / clear → 不经过内存索引
-```
-
-同一次根上的连续 tick 先改内存，再经 `NTQ_PROGRESS_FLUSH_DELAY` 合并写盘；`read` 立刻看到内存最新树。测试与 CI 可设 `NTQ_PROGRESS_DIR`（树与 channel 共用根）。
+频道快照不走这棵树。写入时立刻替换那一个文件，读的时候也不经过内存。策略、标签各自起频道名，本模块不规定这些名字。
 
 ---
 
@@ -134,9 +137,9 @@ channel.read / clear → 不经过内存索引
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README](../README.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
 - [快速开始](../QUICKSTART.md)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

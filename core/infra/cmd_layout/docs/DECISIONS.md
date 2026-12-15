@@ -1,26 +1,10 @@
-# 命令行布局 — 设计与决策
+# 命令行布局 — 决策
 
 **模块：** `infra.cmd_layout` · **版本：** `0.6.1`
 
 **最低支持核心版本：** `0.6.1`
 
-本文记录本模块的设计目标、方案思路与拍板决策。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-- **跨平台可读**：Windows / Linux / macOS 稳定可读，避免乱码
-- **单一门面**：对外以 `CmdLayout` 为主；包根 `i` 为图标短入口例外
-- **标题层级清晰**：固定 h1–h4，不再混用旧 banner / separator / section
-- **预留完整能力保留**：如 `from_values`、未调用但字形完整的图标；不完整或与现行能力重复的入口删除
-
-## 方案与思路
-
-条形与分割曾在 Unicode 美观字符与纯 ASCII 间权衡，最终默认 ASCII（DEC-01）。  
-门面曾导出 `IconService` 等多入口，收口为 `CmdLayout` + 短入口 `i`（DEC-02）。  
-标题由混排改为四级 h1–h4（DEC-05）；0.3.0 起删除已被替代的兼容入口（DEC-06）。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

@@ -51,6 +51,7 @@ class SampleListResolver:
             stock_list, market_id=market_id_from_settings(settings)
         )
         stock_list = cls._apply_stock_list_filter(settings, stock_list)
+        stock_list = cls._apply_listed_during_backtest(settings, stock_list)
 
         if settings.sampling.use_sampling:
             stock_list = cls._normalize_ids(
@@ -86,6 +87,36 @@ class SampleListResolver:
             )
             return stock_list
         return cls._normalize_ids(filtered)
+
+    @classmethod
+    def _apply_listed_during_backtest(
+        cls,
+        settings: StrategySettings,
+        stock_list: List[str],
+    ) -> List[str]:
+        """可选：只留回测区间内曾上市的股票。默认不启用。扫描不走这里。"""
+        if not settings.data.listed_during_backtest():
+            return stock_list
+        try:
+            period = settings.resolve_period()
+            start = str(period.start_date or "").strip()
+            end = str(period.end_date or "").strip()
+        except Exception:
+            logger.warning("区间在市过滤未能解析回测区间，保持原股票池", exc_info=True)
+            return stock_list
+        if not start or not end:
+            return stock_list
+        try:
+            rows = DataManager().stock.list.load(period_start=start, period_end=end)
+        except Exception:
+            logger.error("区间在市过滤失败，保持原股票池", exc_info=True)
+            return stock_list
+        allowed = {
+            str(row.get("id") or "").strip()
+            for row in rows or []
+            if str(row.get("id") or "").strip()
+        }
+        return [sid for sid in stock_list if sid in allowed]
 
     @classmethod
     def _apply_hook(

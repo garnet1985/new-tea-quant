@@ -27,5 +27,5 @@
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)
-- [用户指南](./docs/USER_GUIDE.md)

@@ -1,4 +1,4 @@
-# Architecture — infra.trace
+# Trace — 架构
 
 **模块：** `infra.trace` · **版本：** `0.6.1`
 
@@ -87,33 +87,37 @@ flowchart TB
 
 ---
 
-## 数据流
+## 主路径
 
-**同意优先级（关 → 不发普通事件）**
+普通事件先看是否同意。没同意就不发。同意之后立刻发送；发不出去就留在本机队列，之后再按预算补发。
 
-```text
-NTQ_TRACE_SKIP=1 / GITHUB_ACTIONS=true > NTQ_TRACE_ENABLED > trace_consent.json > false
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Trace
+  participant Site as 已登记地址
+  participant Queue as 本地队列
+  Caller->>Trace: track
+  alt 未同意或被环境变量关掉
+    Trace-->>Caller: 不发送
+  else 已同意
+    Trace->>Trace: 去掉路径和凭据
+    Trace->>Site: POST
+    alt 发送成功
+      Site-->>Trace: 完成
+    else 发送失败
+      Trace->>Queue: 留下，稍后补发
+    end
+  end
 ```
 
-**配置优先级（target_url / timeout 等）**
-
-```text
-NTQ_TRACE_ENDPOINT / NTQ_TRACE_TIMEOUT > userspace/system/config/trace.json > 已登记 URL / TraceDefaults
-```
-
-**运行时**
-
-0. 未同意 → `track` / `queue` / `send` 直接返回（`track.decision` 等例外见代码）
-1. `consent.set` 落盘 → 可选 `track.decision`
-2. `track`：sanitize → POST；失败 → 本地 queue
-3. `queue`：sanitize → 仅入队
-4. `send` / drain：按预算 POST queue → 成功删 / 失败回队
+上报地址不写在本模块里。官网模块启动时登记；没登记就没有默认地址，事件不会发出去。环境变量和 `userspace/system/config/trace.json` 可以盖过已登记的地址。
 
 ---
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

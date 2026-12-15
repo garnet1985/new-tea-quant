@@ -9,9 +9,7 @@ aliases:
   - 不触发
   - 交易信号
   - 触发
-summary: 钩子怎么写：is_opportunity 契约、ctx/records/Series 用法、最小骨架、指标声明与字段名、常见错误对照。
-canonical_docs:
-  - strategy:docs/USER_GUIDE.md
+summary: 钩子怎么写：is_opportunity、当天数据在 records 里、以及按日选股和选仓时能用的方法。
 ---
 
 # 策略钩子怎么写
@@ -116,13 +114,13 @@ from core.modules.strategy.contracts import (
 
 ## 指标声明与字段名（钩子会读什么字段）
 
-在 settings 的 `data.base.indicators` 里声明；声明之后指标值像 K 线自带字段一样直接读。**在钩子里手写循环算 RSI/EMA 是被禁止的**（口径易与框架不一致且慢）。
+在 settings 的 `data.base.indicators` 里按指标名声明，钩子只读算好的字段。自己在钩子里循环算均线，会和框架的口径不一致。字段名和 MACD 三列见 [策略里怎么用指标](./indicators.md)。
 
 | 规则 | 例子 |
 | --- | --- |
-| 单列指标默认 `{指标名}{参数}` | `rsi` + 14 → `rsi14` |
-| 想自己定名字就用 `alias` | `alias: "ma20"` → 字段就叫 `ma20` |
-| 多列指标（如 MACD 三列） | 用 `alias` 作前缀；具体列名用工具 `list_indicators` 查 |
+| 单列、没写别名 | `rsi` + 14 → `rsi14` |
+| 写了 `alias` | 字段就叫这个别名 |
+| 多列（MACD） | 别名作前缀，三列名字见上面那一页 |
 
 ```python
 rsi = records.field("rsi14")
@@ -140,4 +138,12 @@ rsi = None if today is None else today.get("rsi14")
 3. `market_id` 合法（`china_a_stock`，不是 `CN`）
 4. `goal.*.stages[].ratio` 已设；`exit_ratio` 只表示卖出比例
 
-改完：`strategy_ops` write → validate → `start_strategy_job`（`ignore_cache: true`）→ **`read_report`**。
+改完：校验通过再开跑。改过代码或设置后重跑要忽略缓存，跑完要看报告。
+
+## 按日选股和选仓
+
+多数策略只写 `is_opportunity`。下面两种只在你实现了对应钩子时才用到。
+
+按日历推进（`slice_based`）时，`on_calendar_slice` 拿到当天这一片。`ids()` 是当天有哪些股票，`records_of(股票代码)` 取出那一只的数据，`is_first_open_of_month` 表示是不是这个月第一个开市日。这里只决定今天让哪些股票进判断，不要在这里做全市场排序。返回的是股票代码列表。
+
+资金层自己选仓时，`select_portfolio_entries` 拿到当天的机会。`exclude_held()` 去掉已经持有的，`remaining_slots` 是还剩几个名额，`head(n)` 是按到达顺序的前几个，不是按收益排序。必须返回机会对象本身，不要返回股票代码字符串。没写这个钩子时，排序以设置里的 `opportunity_selection` 为准。

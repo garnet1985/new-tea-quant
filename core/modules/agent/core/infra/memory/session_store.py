@@ -169,6 +169,7 @@ def load_state(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     from core.modules.agent.core.infra.memory.task_memory import (
         migrate_flat_into_task,
         normalize_recent,
+        normalize_shelf,
         normalize_task,
     )
 
@@ -178,6 +179,7 @@ def load_state(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     if task is None:
         task = migrate_flat_into_task(raw)
     state["task"] = task
+    state["shelf"] = normalize_shelf(raw.get("shelf"))
     state["recent"] = normalize_recent(raw.get("recent"))
     return state
 
@@ -186,12 +188,14 @@ def save_state(state: Dict[str, Any], session_id: str = DEFAULT_SESSION_ID) -> N
     from core.modules.agent.core.infra.memory.dialogue_memory import normalize_dialogue
     from core.modules.agent.core.infra.memory.task_memory import (
         normalize_recent,
+        normalize_shelf,
         normalize_task,
     )
 
     path = session_directory(session_id) / "state.json"
     payload = {
         "task": normalize_task(state.get("task")),
+        "shelf": normalize_shelf(state.get("shelf")),
         "recent": normalize_recent(state.get("recent")),
         "dialogue": normalize_dialogue(state.get("dialogue")),
     }
@@ -433,6 +437,7 @@ def clear_task_memory(
     """清空当前 Task（可选一并清空 Recent 卡）。保留 Global / 对话态 / transcript。"""
     state = load_state(session_id)
     state["task"] = None
+    state["shelf"] = []
     if clear_recent:
         state["recent"] = []
     save_state(state, session_id)
@@ -461,6 +466,7 @@ def _empty_state() -> Dict[str, Any]:
 
     return {
         "task": None,
+        "shelf": [],
         "recent": [],
         "dialogue": empty_dialogue(),
     }

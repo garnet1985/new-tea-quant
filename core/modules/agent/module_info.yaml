@@ -47,3 +47,5 @@ changelog:
   - 文档归位：strategy 9 篇 how-to 短卡正文并入 ntq_knowledge 同名 wiki 页（薄入口升格全文，新增 strategy_workbench 页），模块 docs 收敛为 USER_GUIDE+标准件；doc_catalog/system_prompt 卡片改经 NtqKnowledge.read_page 读取（read facade 支持 max_chars）；HOW_TO_INDEX 退役（与 wiki 目录重复）；USER_GUIDE 26 处链接重定向 wiki；conventions 新增语料写作规范（白话先行/术语首现必释/解释与契约分写/症状必写/反例配对/禁自造缩写）
   - 三轮评审修正：合成窗口配额按来源分组（真≤3/选卡页≤2/词面保底≥2——修掉 wiki_doc 未限额挤掉词面的静默 bug）；A/B 评测单次检索+短路命中按窗口口径；组合模拟页口径对齐 SSOT（删无依据的「每个开市日盯市/现金利息」句，canonical 增指 DAILY_MTM_RISK_RATIOS）；读报告页新增「回测与实盘差异」一节（补真内容而非凑关键词，K05 闭环）；A/B 终值：短路 6/6 + 选卡 21/21 = 组合覆盖 100%
   - 四轮评审修正（锁住收益）：知识召回门禁进 CI（口语卷 R@1≥0.80/R@3≥0.95、正样本零命中≤1、负样本误报=0——纯离线）；nav 探针补 11 例（unknown 产品外请求/feedback 三态/advice 观察征询/英文/致谢收尾），「好的谢谢」错标 explain→chat；产品口径统一「听得懂但做不了→chat 陪聊导回，unknown 只留乱码」；降级路径守卫（非中文且词面零命中→unknown，不再硬套 explain）；classifier.md 补 feedback/chat/unknown/advice 四处边界。ask 探针 45/45；遗留项入 backlog（证据保留/worker 幂等 e2e/选卡回放 CI）
+  - 挂起栈：活的 pending 最多 3 件，更早的收成最近任务一行；跳出搁到架子上不再丢草稿；有栈顶时先判断继续还是跳出，栈空时「继续」放回最近一件
+  - 先放下不调用模型；点架子放回栈顶；每轮回复和会话历史带上 pending 帧。探针增加带帧回放

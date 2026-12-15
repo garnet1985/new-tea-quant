@@ -39,10 +39,10 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [快速开始](./QUICKSTART.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)
 - [测试用例](./__test__/TEST_CASES.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)

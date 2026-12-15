@@ -102,6 +102,25 @@ def _sample_std(values: Sequence[float]) -> Optional[float]:
     return math.sqrt(var)
 
 
+def _underwater_days(values: Sequence[float], start_peak: float) -> int:
+    """从跌破前高到重新回到前高之间的天数。未收回的一段也算。"""
+    peak = float(start_peak or 0.0)
+    longest = 0
+    run = 0
+    for value in values:
+        equity = float(value)
+        if equity > peak + 1e-9:
+            peak = equity
+            run = 0
+            continue
+        if equity < peak - 1e-9:
+            run += 1
+            longest = max(longest, run)
+        else:
+            run = 0
+    return int(longest)
+
+
 def _downside_deviation(vs_mar: Sequence[float]) -> Optional[float]:
     n = len(vs_mar)
     if n < 1:
@@ -259,14 +278,7 @@ class EquityCurves:
         avg_util = sum(util_full) / len(util_full) if util_full else 0.0
         peak_util = max(util_full) if util_full else 0.0
 
-        max_dd_duration = 0
-        run_len = 0
-        for dd in drawdown_full:
-            if dd > 0.5:
-                run_len += 1
-                max_dd_duration = max(max_dd_duration, run_len)
-            else:
-                run_len = 0
+        max_dd_duration = _underwater_days(vals_full, ic)
 
         return cls(
             equity_curve_labels=[labels_full[i] for i in idxs],
@@ -418,6 +430,7 @@ class SkipMetrics:
     skipped_sell_participation: int = 0
     clipped_buy_participation: int = 0
     clipped_sell_participation: int = 0
+    skipped_sell_below_min_lot: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -428,6 +441,7 @@ class SkipMetrics:
             "skipped_sell_participation": self.skipped_sell_participation,
             "clipped_buy_participation": self.clipped_buy_participation,
             "clipped_sell_participation": self.clipped_sell_participation,
+            "skipped_sell_below_min_lot": self.skipped_sell_below_min_lot,
         }
 
     @classmethod
@@ -441,6 +455,9 @@ class SkipMetrics:
             skipped_sell_participation=int(data.get("skipped_sell_participation") or 0),
             clipped_buy_participation=int(data.get("clipped_buy_participation") or 0),
             clipped_sell_participation=int(data.get("clipped_sell_participation") or 0),
+            skipped_sell_below_min_lot=int(
+                data.get("skipped_sell_below_min_lot") or 0
+            ),
         )
 
     @classmethod
@@ -459,6 +476,9 @@ class SkipMetrics:
             ),
             clipped_sell_participation=int(
                 getattr(sim, "sell_participation_clipped", 0) or 0
+            ),
+            skipped_sell_below_min_lot=int(
+                getattr(sim, "skipped_sell_below_min_lot", 0) or 0
             ),
         )
 

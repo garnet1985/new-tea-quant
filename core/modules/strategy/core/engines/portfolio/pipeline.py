@@ -153,7 +153,7 @@ class PortfolioPipeline:
         events.sort(
             key=lambda e: (
                 str(e.date or ""),
-                0 if e.is_buy() else 1,
+                0 if e.is_sell() else 1,
                 str(e.entity_id or ""),
                 str(e.investment_id or ""),
             )

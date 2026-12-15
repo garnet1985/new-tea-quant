@@ -66,26 +66,50 @@ core/infra/db/
 
 ```mermaid
 flowchart LR
-  Caller["调用方<br/>modules / bff / userspace"] --> Db["Db 门面"]
-  Caller --> Contracts["contracts<br/>DbBaseModel / Field / …"]
+  Caller[调用方] --> Db[Db]
+  Caller --> Contracts[contracts]
   Db --> DatabaseManager
   Contracts --> DatabaseManager
-  DatabaseManager --> Engine["Engine<br/>mysql | pgsql | duckdb"]
+  DatabaseManager --> Engine[Engine]
   DatabaseManager --> SchemaManager
   Engine --> Connector
-  Engine --> TableOp["table_operator"]
-  Engine --> DuckExtras["duckdb: WritePipeline<br/>worker_pool / wal"]
+  Engine --> TableOp[table_operator]
+  Engine --> DuckExtras[duckdb WritePipeline]
 ```
 
 ---
 
-## 数据流（若有）
+## 主路径
 
-```text
-配置（ProjectContext）
-  → DatabaseManager.initialize
-  → Db.engine.build_meta / create（或 EngineFactory）→ engine.initialize
-  → 查询 / 写入 / 迁移
+**挂上一个后端。** 配置里指定 duckdb、postgresql 或 mysql。业务不自己连库。
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Facade as Db
+  participant Mgr as DatabaseManager
+  participant Eng as Engine
+  Caller->>Facade: initialize
+  Facade->>Mgr: 读 ProjectContext 里的库配置
+  Mgr->>Eng: build_meta / create
+  Eng-->>Caller: 已挂上的后端
+```
+
+**写入。** 高频写入不逐条落库。MySQL 和 PostgreSQL 进批量队列；DuckDB 按存储域进各自的写管道。要马上看见落盘结果时，调用方再 flush。
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Eng as Engine
+  alt mysql 或 postgresql
+    Caller->>Eng: 写入
+    Eng->>Eng: BatchWriteQueue
+  else duckdb
+    Caller->>Eng: 写入
+    Eng->>Eng: 按 storage_domain 的 WritePipeline
+  end
+  Caller->>Eng: flush_writes
+  Eng-->>Caller: 已落盘
 ```
 
 ---
@@ -98,10 +122,10 @@ flowchart LR
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README](../README.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
 - [存储域](./storage-domains.md)
 - [快速开始](../QUICKSTART.md)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

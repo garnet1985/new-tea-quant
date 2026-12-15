@@ -42,6 +42,7 @@ class GlobalEntityCache:
         self._settings = settings
         self._global_data: Dict[str, Any] = {}
         self._global_meta: Dict[str, Any] = {}
+        self._global_time_fields: Dict[str, str] = {}
         self._shm_name: Optional[str] = None
         self._shm_size: int = 0
         self._shm = None
@@ -163,6 +164,26 @@ class GlobalEntityCache:
             try:
                 contract = ContractIssuer.issue(data_key, runtime=params, fill_in_data=True)
                 data = contract.get_data()
+                if contract.is_time_series() and isinstance(data, list):
+                    from core.modules.strategy.core.services.entity_loader.global_pit import (
+                        filter_rows,
+                    )
+
+                    time_field = str(contract.get_base_time_field() or "date").strip() or "date"
+                    start, end = "", ""
+                    try:
+                        start, end = self._resolve_simulation_date_range()
+                    except Exception:
+                        logger.warning(
+                            "全局时序未套回测区间: %s", data_key, exc_info=True
+                        )
+                    data = filter_rows(
+                        data,
+                        time_field=time_field,
+                        start=start,
+                        end=end,
+                    )
+                    self._global_time_fields[str(data_key)] = time_field
                 self._global_data[data_key] = data
                 self._global_meta[data_key] = {
                     "params": params,
@@ -199,7 +220,11 @@ class GlobalEntityCache:
             return
 
         try:
-            serialized_data = pickle.dumps(self._global_data)
+            from core.modules.strategy.core.services.entity_loader.global_pit import pack_shm
+
+            serialized_data = pickle.dumps(
+                pack_shm(self._global_data, self._global_time_fields)
+            )
             shm = shm_mod.create_owned_shared_memory(serialized_data)
             self._shm = shm
             self._shm_name = shm.name
@@ -229,7 +254,11 @@ class GlobalEntityCache:
             shm = shm_mod.attach_shared_memory(shm_name)
             try:
                 serialized_data = bytes(shm.buf[:shm_size])
-                global_data = pickle.loads(serialized_data)
+                from core.modules.strategy.core.services.entity_loader.global_pit import (
+                    unpack_shm,
+                )
+
+                global_data = unpack_shm(pickle.loads(serialized_data))
             finally:
                 shm.close()
             logger.info(

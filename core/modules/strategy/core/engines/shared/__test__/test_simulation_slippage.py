@@ -148,6 +148,14 @@ class TestNoNextTick(unittest.TestCase):
         self.assertAlmostEqual(inv.exit_info.price, 12.0)
         self.assertEqual(inv.exit_info.reason, "simulate_end")
 
+    def test_same_day_use_last_close_does_not_round_trip(self) -> None:
+        settings = _settings(edges={"no_next_tick": "use_last_close"})
+        inv = _inv(settings, close=10.0)
+        self.assertFalse(inv.settle(*_tick("20240102", o=10, h=11, low=9, c=10)))
+        self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
+        self.assertEqual(inv.entry.date, "20240102")
+        self.assertFalse(inv.exit_info.date)
+
 
 if __name__ == "__main__":
     unittest.main()

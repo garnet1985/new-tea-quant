@@ -17,6 +17,7 @@ import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { buildPortfolioEventChartOption } from '../lib/portfolioEventChart';
 import PortfolioTradeLifecycleTable from '../portfolioTradeLifecycleTable';
+import OpenAtEndBlock from '../openAtEndBlock';
 
 function formatRiskRatio(value) {
   if (!Number.isFinite(value)) return '—';
@@ -118,6 +119,7 @@ function CapitalAllocationReport({
             title={t('ui.strategy.report.capital.total_return', '总收益率')}
             titleTip={metricTips.totalReturnPct}
             value={`${metrics.totalReturnPct}%`}
+            hint={t('ui.strategy.report.capital.return_includes_open', '含未实现')}
           />
           <MetricCard
             title={t('ui.strategy.report.capital.calmar', '卡玛比率')}
@@ -143,6 +145,8 @@ function CapitalAllocationReport({
           height={380}
         />
       </ReportBlock>
+
+      <OpenAtEndBlock book={metrics.openAtEnd} kind="portfolio" t={t} />
 
       <ReportBlock
         title={t('ui.strategy.report.capital.sec_quality', '交易质量')}

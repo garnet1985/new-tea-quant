@@ -1,4 +1,4 @@
-# Updater 架构文档
+# Updater — 架构
 
 **模块：** `infra.updater` · **版本：** `0.6.1`
 
@@ -94,24 +94,35 @@ flowchart TB
   PU --> PRun
 ```
 
-**主路径（文本）**
+## 主路径
 
-```text
-探测（官网）──► 下载/解压 + marker ──► 停服 ──► 备份/覆盖 updater ──► re-exec
-  ──► managed_scope 镜像 ──► 依赖 ──► DB migrate ──► upgrade_plans ──► post_upgrade ──► 清理
+升级程序先被拷到 `userspace/system/updater`，再由那个拷贝接着跑。当前这份程序正在被换掉，不能在自己进程里把流水线跑完。
 
-devcli pu / Setup ──► Updater.runtime.sync_orchestrator ──► userspace/system/updater
-BFF update API ──► Updater.ux ──► upgrade_entry 子进程
-infra.db plan_executor ──► Updater.data_scripts.run
+```mermaid
+sequenceDiagram
+  participant User as 界面或命令行
+  participant UX as Updater.ux
+  participant Copy as userspace 里的升级程序
+  participant Disk
+  User->>UX: 确认升级
+  UX->>Copy: 启动独立进程
+  Copy->>Disk: 从官网下载并解压
+  Copy->>Copy: 停掉当前服务
+  Copy->>Disk: 先备份，再换上新的升级程序
+  Copy->>Copy: 用新程序继续
+  Copy->>Disk: 换框架、装依赖、跑数据脚本
+  Copy-->>User: 完成后回到原来的页面
 ```
+
+下载前会看官网给出的最低可升级版本，太旧就拒绝，避免白下一个用不上的包。换升级程序之前先备份，换完起不来可以回到备份。数据脚本里，有副作用的步骤按版本排队；只有可以重算到同一终态的步骤才会合并成一次。
 
 ---
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)
 - [自动升级设计说明](./notes/auto_upgrade_design.md)
 - [orchestrator 约定](../core/orchestrator/README.md)

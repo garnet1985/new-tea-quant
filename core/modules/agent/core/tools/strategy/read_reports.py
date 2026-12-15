@@ -73,6 +73,7 @@ PORTFOLIO_SUMMARY_FIELDS = (
     "average_open_positions",
     "capital_utilization_ratio_pct",
     "top5_profit_concentration_pct",
+    "skipped_sell_below_min_lot",
 )
 SCAN_SUMMARY_FIELDS = (
     "date",

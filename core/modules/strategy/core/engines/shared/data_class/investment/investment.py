@@ -45,6 +45,7 @@ from core.modules.strategy.core.engines.shared.data_class.investment import (
 from core.modules.strategy.core.engines.shared.services.fill_matcher import (
     DEFAULT_FILL_MATCHER,
     DefaultFillMatcher,
+    quote_level_exit,
 )
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
@@ -54,6 +55,18 @@ if TYPE_CHECKING:
     from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
         StrategySettings,
     )
+
+def _bar_clock(bar: Any) -> str:
+    if not isinstance(bar, dict):
+        return ""
+    return str(bar.get("bar_time") or bar.get("date") or "").strip()
+
+
+def _same_trade_day(left: Any, right: Any) -> bool:
+    a = trade_date_of(left)
+    b = trade_date_of(right)
+    return bool(a and b and a == b)
+
 
 @dataclass
 class Investment(Opportunity):
@@ -408,6 +421,8 @@ class Investment(Opportunity):
         exit_ratio: float,
         goal_name: str,
         fill_bar: Optional[Dict[str, Any]] = None,
+        level_hfq: Optional[float] = None,
+        level_down: bool = False,
     ) -> None:
         remaining = float(self.runtime_state.remaining_ratio or 0.0)
         wanted = min(max(float(exit_ratio), 0.0), 1.0, remaining)
@@ -417,6 +432,8 @@ class Investment(Opportunity):
             goal_name=goal_name,
             fill_bar=fill_bar,
             unfilled_ratio=wanted,
+            level_hfq=level_hfq,
+            level_down=bool(level_down),
         )
 
     def _entry_liquidity_share_basis(self, bar: Dict[str, Any]) -> Optional[float]:
@@ -555,11 +572,15 @@ class Investment(Opportunity):
         reason: str,
         exit_ratio: float,
         goal_name: str,
+        level_hfq: Optional[float] = None,
+        level_down: bool = False,
     ) -> bool:
         self._set_pending_exit(
             reason=reason,
             exit_ratio=float(exit_ratio),
             goal_name=goal_name,
+            level_hfq=level_hfq,
+            level_down=level_down,
         )
         return True
 
@@ -572,11 +593,14 @@ class Investment(Opportunity):
         bar: Dict[str, Any],
         reason: str,
         apply_actions: bool,
+        as_of: str = "",
+        level_hfq: Optional[float] = None,
+        level_down: bool = False,
     ) -> bool:
         """标记 stage 已触发；``exit_ratio=0`` 时只跑 actions、不武装 pending exit。"""
         triggered.append(stage_id)
         if apply_actions:
-            self._apply_take_profit_actions(stage, bar)
+            self._apply_take_profit_actions(stage, bar, as_of)
         exit_ratio = 1.0 if stage.close_invest else float(stage.exit_ratio)
         if exit_ratio <= 0.0:
             return True
@@ -584,6 +608,8 @@ class Investment(Opportunity):
             reason=reason,
             exit_ratio=exit_ratio,
             goal_name=stage.name,
+            level_hfq=level_hfq,
+            level_down=level_down,
         )
 
     def _check_protect_loss(self, as_of: str, bar: Dict[str, Any]) -> bool:
@@ -593,21 +619,25 @@ class Investment(Opportunity):
             or not self.runtime_state.protect_loss_active
         ):
             return False
+        if str(self.runtime_state.protect_armed_as_of or "") == str(as_of or ""):
+            return False
         cfg = self.settings.goal.protect_loss
         if cfg is None:
             return False
         basis = self._hfq_basis()
-        monitor = self._monitor_px(bar, use_hfq=True)
+        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
         # 相对收益需 /basis；basis<=0 时本 tick 无法定义，不代表价格非法
-        if basis <= 0:
+        if basis <= 0 or low is None:
             return False
-        if not HfqRoi.is_target_hit(basis, monitor, cfg.ratio):
+        if not HfqRoi.is_target_hit(basis, low, cfg.ratio):
             return False
         exit_ratio = 1.0 if cfg.close_invest else float(cfg.exit_ratio)
         return self._arm_goal_exit(
             reason=ExitReason.PROTECT_LOSS.value,
             exit_ratio=exit_ratio,
             goal_name=cfg.name,
+            level_hfq=HfqRoi.target_price(basis, cfg.ratio),
+            level_down=float(cfg.ratio) <= 0,
         )
 
     def _check_dynamic_loss(self, as_of: str, bar: Dict[str, Any]) -> bool:
@@ -617,10 +647,13 @@ class Investment(Opportunity):
             or not self.runtime_state.dynamic_loss_active
         ):
             return False
+        if str(self.runtime_state.dynamic_armed_as_of or "") == str(as_of or ""):
+            return False
         cfg = self.settings.goal.dynamic_loss
         if cfg is None:
             return False
-        monitor = self._monitor_px(bar, use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
+        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
         basis = self._hfq_basis()
         peak = self.runtime_state.dynamic_loss_peak
         if peak is None:
@@ -628,18 +661,21 @@ class Investment(Opportunity):
         extreme_hi = self.extreme.highest
         if extreme_hi is not None:
             peak = max(float(peak), float(extreme_hi))
-        peak = max(float(peak), monitor)
+        if high is not None:
+            peak = max(float(peak), float(high))
         self.runtime_state.dynamic_loss_peak = peak
         # 回撤需 /peak；peak<=0 时本 tick 无法定义
-        if peak <= 0:
+        if peak <= 0 or low is None:
             return False
-        if not HfqRoi.is_target_hit(peak, monitor, cfg.ratio):
+        if not HfqRoi.is_target_hit(peak, low, cfg.ratio):
             return False
         exit_ratio = 1.0 if cfg.close_invest else float(cfg.exit_ratio)
         return self._arm_goal_exit(
             reason=ExitReason.DYNAMIC_LOSS.value,
             exit_ratio=exit_ratio,
             goal_name=cfg.name,
+            level_hfq=HfqRoi.target_price(peak, cfg.ratio),
+            level_down=True,
         )
 
     def _check_stop_loss(self, as_of: str, bar: Dict[str, Any]) -> bool:
@@ -674,6 +710,11 @@ class Investment(Opportunity):
             else:
                 if not HfqRoi.is_target_hit(basis, low, stage.ratio):
                     continue
+            level_hfq = None
+            level_down = False
+            if not stage.custom and stage.ratio is not None:
+                level_hfq = HfqRoi.target_price(basis, stage.ratio)
+                level_down = True
             return self._trigger_goal_stage(
                 stage=stage,
                 stage_id=stage_id,
@@ -681,6 +722,8 @@ class Investment(Opportunity):
                 bar=bar,
                 reason=ExitReason.STOP_LOSS.value,
                 apply_actions=False,
+                level_hfq=level_hfq,
+                level_down=level_down,
             )
         return False
 
@@ -716,6 +759,9 @@ class Investment(Opportunity):
             else:
                 if not HfqRoi.is_target_hit(basis, high, stage.ratio):
                     continue
+            level_hfq = None
+            if not stage.custom and stage.ratio is not None:
+                level_hfq = HfqRoi.target_price(basis, stage.ratio)
             return self._trigger_goal_stage(
                 stage=stage,
                 stage_id=stage_id,
@@ -723,6 +769,9 @@ class Investment(Opportunity):
                 bar=bar,
                 reason=ExitReason.TAKE_PROFIT.value,
                 apply_actions=True,
+                as_of=as_of,
+                level_hfq=level_hfq,
+                level_down=False,
             )
         return False
 
@@ -788,11 +837,14 @@ class Investment(Opportunity):
             },
         )
         return ctx, records
-    def _apply_take_profit_actions(self, stage: Any, bar: Dict[str, Any]) -> None:
+    def _apply_take_profit_actions(
+        self, stage: Any, bar: Dict[str, Any], as_of: str
+    ) -> None:
         actions = tuple(getattr(stage, "actions", ()) or ())
         for action in actions:
             if action == "set_protect_loss":
                 self.runtime_state.protect_loss_active = True
+                self.runtime_state.protect_armed_as_of = str(as_of or "")
             elif action == "set_dynamic_loss":
                 self.runtime_state.dynamic_loss_active = True
                 monitor = self._monitor_px(bar, use_hfq=True)
@@ -804,6 +856,7 @@ class Investment(Opportunity):
                 if prev is not None and prev > 0:
                     peak = max(peak, float(prev))
                 self.runtime_state.dynamic_loss_peak = peak
+                self.runtime_state.dynamic_armed_as_of = str(as_of or "")
 
     def _check_expiration(self, as_of: str, bar: Dict[str, Any]) -> bool:
         _ = bar
@@ -831,6 +884,8 @@ class Investment(Opportunity):
         """True when ``exit_price`` requires a later tick to fill (MVP: ``next_open`` only)."""
         _ = (as_of, bar)
         pending = self.pending_exit
+        if pending is not None and pending.level_hfq:
+            return False
         kind = str(pending.kind or "") if pending is not None else None
         model = str(self.settings.simulation.exit_price or "close").strip().lower()
         return self._matcher().defer_exit(exit_price_model=model, pending_kind=kind)
@@ -1197,14 +1252,24 @@ class Investment(Opportunity):
         if str(pending.kind or "").strip().lower() == PendingExitKind.NEXT_OPEN_DEFER.value:
             defer_armed = str(pending.armed_as_of or "").strip() or None
 
-        exit_price = self._matcher().quote_exit(
-            model=model,
-            as_of=str(as_of or "").strip(),
-            bar=bar,
-            defer_armed_as_of=defer_armed,
-            use_raw=use_raw,
-            use_hfq=use_hfq,
-        )
+        exit_price = None
+        if pending.level_hfq:
+            exit_price = quote_level_exit(
+                bar,
+                float(pending.level_hfq),
+                downward=bool(pending.level_down),
+                use_raw=use_raw,
+                use_hfq=use_hfq,
+            )
+        if exit_price is None:
+            exit_price = self._matcher().quote_exit(
+                model=model,
+                as_of=str(as_of or "").strip(),
+                bar=bar,
+                defer_armed_as_of=defer_armed,
+                use_raw=use_raw,
+                use_hfq=use_hfq,
+            )
         if exit_price is None:
             return None
         if check_tradability and not use_raw and not use_hfq:
@@ -1243,6 +1308,13 @@ class Investment(Opportunity):
             if not self._apply_no_next_tick_enter(as_of, bar):
                 self.lifecycle = Lifecycle.COMPLETE
                 return False
+        exit_as_of = _bar_clock(bar) or as_of
+        if (
+            exit_reason == ExitReason.SIMULATE_END.value
+            and self.lifecycle == Lifecycle.OPEN
+            and _same_trade_day(getattr(self.entry, "date", ""), exit_as_of)
+        ):
+            return False
         self._set_pending_exit(
             reason=exit_reason,
             exit_ratio=1.0,
@@ -1251,7 +1323,7 @@ class Investment(Opportunity):
         if self.lifecycle in (Lifecycle.OPEN, Lifecycle.PENDING_TO_EXIT):
             # 强平不受贴板政策拦截；样本边界一次出完，不再按流动性拆段
             self._apply_exit(
-                as_of,
+                exit_as_of,
                 bar,
                 price_model="close",
                 check_tradability=False,
@@ -1259,6 +1331,14 @@ class Investment(Opportunity):
             )
         self.lifecycle = Lifecycle.COMPLETE
         return False
+
+    def resolve_pending_entry(self, bar: Dict[str, Any]) -> None:
+        """样本结束时处理还没进场的单子，不平掉已有持仓。"""
+        if self.lifecycle != Lifecycle.PENDING_TO_ENTER:
+            return
+        as_of = _bar_clock(bar)
+        if not as_of or not self._apply_no_next_tick_enter(as_of, bar):
+            self.lifecycle = Lifecycle.COMPLETE
 
     def _apply_no_next_tick_enter(self, as_of: str, bar: Dict[str, Any]) -> bool:
         """样本末尾处理挂起的 ``next_open`` 进场。成功则进入 ``OPEN``。"""

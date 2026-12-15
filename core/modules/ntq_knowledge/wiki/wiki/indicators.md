@@ -6,16 +6,11 @@ aliases:
   - indicators
   - SMA
   - MACD
-summary: 指标用法 SSOT 在模块 indicator。
-canonical_docs:
-  - indicator:docs/USER_GUIDE.md
-
+summary: 在策略设置里声明指标，钩子里读字段。字段名和空值见策略里怎么用指标。
 ---
 
-# 使用指标（助手入口）
+# 使用指标
 
-**正文 SSOT 在模块或本跨切面文，不在多处复制。**
+在策略 `settings` 的 `data.base.indicators` 里声明，回测时写到每根 K 线上。钩子只读这些字段。
 
-- 在策略/标签中使用：模块 `indicator` 的 `USER_GUIDE.md`
-
-细节用工具 `read_file`（root=module_doc）读模块 `indicator` 文档；勿双写。
+怎么声明、字段叫什么、前面几天为什么是空的，见 [策略里怎么用指标](./strategy/indicators.md)。

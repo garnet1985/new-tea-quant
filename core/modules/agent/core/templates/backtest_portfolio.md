@@ -18,7 +18,7 @@
 默认只亮下列（SSOT：`present_metrics`）；每个指标带半句白话。
 
 ```metrics
-总收益 | {total_return}% | {体感}
+总收益 | {total_return}% | {体感}。含未实现。期末未平仓另说一句，不写进胜率
 最大回撤 | {max_drawdown}% | 中间最差时亏了多少
 胜率 | {win_rate}% | 赚钱交易占比
 夏普 | {sharpe_ratio} | 收益相对波动是否划算

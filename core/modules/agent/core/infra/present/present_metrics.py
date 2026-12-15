@@ -40,7 +40,11 @@ PRESENT_METRICS: Dict[str, ScenarioMetrics] = {
             _m("total_investments", "交易笔数", ""),
         ],
         "more": [
-            _m("annual_return_in_trading_days", "交易日年化", ""),
+            _m(
+                "annual_return_in_trading_days",
+                "交易日年化",
+                "分母是含两端的开市日；自然日持有是日期相减，同一天买卖前者为 1、后者为 0",
+            ),
             _m("avg_profit_per_investment", "平均每笔盈亏额", ""),
             _m("total_win_investments", "盈利笔数", ""),
             _m("total_loss_investments", "亏损笔数", ""),
@@ -65,7 +69,7 @@ PRESENT_METRICS: Dict[str, ScenarioMetrics] = {
             _m("dispersion_conclusion", "集中度结论", "白话一句"),
             _m("mean_gap", "机会间隔", ""),
             _m("mean_duration", "机会持续", ""),
-            _m("unfinished_count", "未完成数", ""),
+            _m("unfinished_count", "未完成数", "期末仍持仓，不计入胜率"),
         ],
         "require_metrics": True,
         "require_conclusion_quote": True,

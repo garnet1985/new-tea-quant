@@ -13,6 +13,13 @@ from core.modules.strategy.core.services.artifacts import (
     ArtifactStore,
 )
 from core.modules.strategy.core.engines.shared.data_class.investment import Lifecycle
+from core.modules.strategy.core.engines.shared.open_book import (
+    OpenBook,
+    OpenHead,
+    is_closed_trade,
+    present_line,
+    summarize,
+)
 from core.modules.strategy.core.helpers.statistics import StatisticsHelper
 from core.modules.strategy.core.engines.enumerator.common.report_manager.opportunity_metrics import (
     OpportunityCountBuckets,
@@ -43,6 +50,7 @@ class OverallSummary:
     tradability: TradabilityMetrics = field(default_factory=TradabilityMetrics)
     percentile_labels: List[str] = field(default_factory=list)
     percentile_values: List[float] = field(default_factory=list)
+    open_book: OpenBook = field(default_factory=OpenBook)
 
     def to_dict(self) -> Dict[str, Any]:
         payload = {
@@ -56,6 +64,7 @@ class OverallSummary:
             "completed_ratio": self.completed_ratio,
             "percentile_labels": list(self.percentile_labels),
             "percentile_values": list(self.percentile_values),
+            "open_book": self.open_book.to_dict(),
         }
         payload.update(self.opportunity_buckets.to_dict())
         payload.update(self.timing.to_dict())
@@ -81,6 +90,7 @@ class OverallSummary:
             percentile_values=[
                 float(v or 0.0) for v in (data.get("percentile_values") or [])
             ],
+            open_book=OpenBook.from_dict(data.get("open_book")),
         )
 
 
@@ -118,6 +128,21 @@ class OverallReport:
         percentile_labels, percentile_values = OpportunityCountBuckets.percentiles(
             hit_counts
         )
+        entered = [row for row in investments if str(row.entry_date or "").strip()]
+        open_rows = [row for row in entered if not is_closed_trade(row)]
+        open_heads = [
+            OpenHead(
+                entity_id=str(row.entity_id or ""),
+                days=int(row.holding_days or 0),
+            )
+            for row in open_rows
+        ]
+        open_heads.sort(key=lambda item: (-item.days, item.entity_id))
+        open_book = summarize(
+            entry_count=len(entered),
+            days=[int(row.holding_days or 0) for row in open_rows],
+            heads=open_heads,
+        )
 
         summary = OverallSummary(
             total_opportunities=total_opportunities,
@@ -146,6 +171,7 @@ class OverallReport:
             tradability=TradabilityMetrics.compute(investments),
             percentile_labels=percentile_labels,
             percentile_values=percentile_values,
+            open_book=open_book,
         )
         return cls(
             strategy_key=scan.strategy_key,
@@ -209,7 +235,6 @@ class OverallReport:
         total = max(0, int(summary.total_stocks))
         triggered = max(0, int(summary.trigger_stocks))
         opportunities = max(0, int(summary.total_opportunities))
-        completed = max(0, int(summary.completed_count))
         buckets = summary.opportunity_buckets
         timing = summary.timing
         tradability = summary.tradability
@@ -219,12 +244,7 @@ class OverallReport:
             file=out,
             flush=True,
         )
-        print(
-            f"{icon('success')} 机会完整度: {completed}/{opportunities} "
-            f"({summary.completed_ratio * 100:.1f}%)",
-            file=out,
-            flush=True,
-        )
+        print(present_line(summary.open_book), file=out, flush=True)
         print(
             f"{icon('green_dot')} 触发机会的股票占比: {triggered}/{total} "
             f"({summary.trigger_ratio * 100:.1f}%)",
@@ -339,6 +359,7 @@ class OverallReport:
                 "sellAtLimitDownCount": tr.sell_at_limit_down_count,
                 "sellTradabilitySampleCount": tr.sell_tradability_sample_count,
                 "limitDownSellRatio": tr.limit_down_sell_ratio,
+                "openAtEnd": s.open_book.to_ui_dict(),
             }
         }
         if self.backtest_period.get("start_date") and self.backtest_period.get(

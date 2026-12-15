@@ -1,6 +1,6 @@
 # Strategy — 架构
 
-**模块：** `modules.strategy` · **版本：** `0.6.1`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
 **最低支持核心版本：** `0.6.1`
 
@@ -75,29 +75,51 @@ flowchart TB
 
 ---
 
-## 数据流（若有）
+## 主路径
 
-`sea` / `spa` / `soa` 共用一条管道。差别是补到哪一层、总结哪一层指标。运作见 [CONCEPTS.md](./CONCEPTS.md)。
+一次回测是一个版本号。机会盘点、价格、资金三步共用这个号。机会盘点和价格走回测引擎的时间推进；资金层不走那套调度。平时回测不顺便做归因。
 
-```text
-attribution.py + 当前 settings
-  → plan（顶层 inputs 展成一套副本；soa 另展 allocation）
-  → execute（只补本层；上游缺则先补；命中走双指纹）
-  → gather → summarize → report → persist
+```mermaid
+sequenceDiagram
+  participant User as 界面或命令
+  participant St as Strategy
+  participant Eng as 回测引擎
+  User->>St: 扫描或模拟
+  St->>St: 用生效设置算指纹
+  alt 同一指纹已有结果
+    St-->>User: 用已有版本
+  else 要新跑
+    St->>Eng: 机会盘点，需要时再跑价格
+    St->>St: 资金层单独算
+    St-->>User: 写入这个版本
+  end
 ```
 
-磁盘：
+三步问的不是同一件事。机会盘点看有没有信号。价格看去掉挤在一起的信号之后，一笔能不能赚钱。资金看有限的钱有没有买到该买的。
+
+归因是另一次对照：其余保持当前设置，只改一个数，看这一层的曲线。`sea`、`spa`、`soa` 共用一套副本，命令只决定补到哪一层。副本号是「主号-attr序号」，不占用正式版本号。资金分配不进这套副本，单独再扫一轮，并复用已有的机会盘点。
+
+```mermaid
+sequenceDiagram
+  participant User as 界面或命令
+  participant St as Strategy
+  User->>St: 归因到某一层
+  St->>St: 把声明的轴展成副本
+  St->>St: 只补这一层，缺的上游先补
+  St-->>User: 敏感度排名和这条曲线
+```
+
+要扫的阈值写在设置里，一次回测内是常数。机会成立当时的读数来自当天快照；钩子自己算出、设置里没有的量，用 capture 记下。换了策略版本之后，上一版的对照报告还在，但不再当作当前这份。
+
+## 归因落盘
 
 ```text
 {strategy}/results/attribution/
-  meta.json                         # env_fp + parent_version_id → 组号
+  meta.json
   {n}/
     group_meta.json
     enum/ | price/ | portfolio/
-      report.json  table.json  attribute.json  task_meta.json
 ```
-
-副本号是 `{主号}-attr{n}`，不推进主号序列。组跟着策略 version 走：同一环境、不同主 version 各用一组。
 
 ---
 
@@ -112,10 +134,9 @@ portfolio 不用 BE；price_factor 业务在 after_task 事件回放。
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [glossary.yaml](../glossary.yaml)
-- [CONCEPTS.md](./CONCEPTS.md)
+- [设计](./DESIGN.md)
 - [VERSIONING.md](./VERSIONING.md)
 - [BOUNDARY_NOTES.md](./notes/BOUNDARY_NOTES.md)
 - [价格三层：qfq 信号 / hfq ROI / raw 成交](./notes/PRICE_LAYERS.md)

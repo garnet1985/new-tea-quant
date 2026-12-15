@@ -54,6 +54,7 @@ class PortfolioSimResult:
     equity_curve: List[Dict[str, float | int | str]] = field(default_factory=list)
     skipped_buys: int = 0
     skipped_sells: int = 0
+    skipped_sell_below_min_lot: int = 0
     completed_count: int = 0
     win_count: int = 0
     buy_participation_skip: int = 0
@@ -134,13 +135,7 @@ class PortfolioSimulator:
             if event.is_buy():
                 self._handle_buy(event, account, open_lots, result, closed)
             elif event.is_sell():
-                self._handle_sell(
-                    event,
-                    account,
-                    open_lots,
-                    result,
-                    is_last=_is_last_sell(events, index, event),
-                )
+                self._handle_sell(event, account, open_lots, result)
 
         if self.save_equity_curve and current_date:
             self._append_equity(result, current_date)
@@ -246,8 +241,6 @@ class PortfolioSimulator:
         account: Account,
         open_lots: Dict[str, OpenLot],
         result: PortfolioSimResult,
-        *,
-        is_last: bool = True,
     ) -> None:
         inv_id = str(event.investment_id or "").strip()
         entity_id = str(event.entity_id or "").strip()
@@ -268,15 +261,17 @@ class PortfolioSimulator:
             result.skipped_sells += 1
             return
         remaining = int(position.shares)
-        shares = self.allocation.size_sell_shares(
+        shares, reason = self.allocation.plan_sell_shares(
             remaining=remaining,
             initial_shares=int(lot.initial_shares or remaining),
             exit_ratio=getattr(event, "exit_ratio", 1.0),
             entity_id=entity_id,
-            is_last=is_last,
         )
         if shares <= 0:
-            result.skipped_sells += 1
+            if reason == "below_min_lot":
+                result.skipped_sell_below_min_lot += 1
+            else:
+                result.skipped_sells += 1
             return
 
         roi = HfqRoi.to_finite(event.roi)
@@ -343,8 +338,8 @@ def index_closed_rois(events: Sequence[PortfolioEvent]) -> List[Tuple[str, float
     for event in events:
         if not event.is_sell():
             continue
-        key = str(event.investment_id or "").strip()
-        if not key:
+        key = _lot_key(event.entity_id, event.investment_id)
+        if not key.strip("\t"):
             continue
         grouped.setdefault(key, []).append(event)
     closed: List[Tuple[str, float]] = []
@@ -366,18 +361,6 @@ def index_closed_rois(events: Sequence[PortfolioEvent]) -> List[Tuple[str, float
         closed.append((exit_day, weighted))
     closed.sort()
     return closed
-
-
-def _is_last_sell(
-    events: Sequence[PortfolioEvent],
-    index: int,
-    event: PortfolioEvent,
-) -> bool:
-    key = _lot_key(event.entity_id, event.investment_id)
-    for later in events[index + 1 :]:
-        if later.is_sell() and _lot_key(later.entity_id, later.investment_id) == key:
-            return False
-    return True
 
 
 __all__ = ["OpenLot", "PortfolioSimResult", "PortfolioSimulator"]

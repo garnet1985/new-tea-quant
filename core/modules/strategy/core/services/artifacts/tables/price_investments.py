@@ -13,6 +13,8 @@ class PriceInvestmentRow:
 
     ``enter_price`` / ``exit_price`` 为 qfq（K 线标注）；``*_hfq`` 为后复权对账价。
     ``roi`` 为 hfq 收益：无顺延时等于枚举 ``weighted_roi``，跌停顺延后按 hfq 重算。
+    ``holding_days`` 是自然日相减，同一天买卖为 0。
+    ``holding_trading_days`` 含入场和出场两个开市日，同一天为 1。
     ``completed_goals`` 仅内存：已成交目标（对应 ``goal_achievements.csv``），不写入 investments CSV。
     """
 
@@ -30,6 +32,12 @@ class PriceInvestmentRow:
     skip_reason: str = ""
     lifecycle: str = ""
     result: str = ""
+    mark_date: str = ""
+    mark_price: float = 0.0
+    mark_price_hfq: float = 0.0
+    mark_roi: float = 0.0
+    remaining_ratio: float = 0.0
+    mark_pnl: float = 0.0
     completed_goals: List[Dict[str, Any]] = field(default_factory=list)
 
     COLUMN_ORDER: ClassVar[Sequence[str]] = (
@@ -47,6 +55,12 @@ class PriceInvestmentRow:
         "skip_reason",
         "lifecycle",
         "result",
+        "mark_date",
+        "mark_price",
+        "mark_price_hfq",
+        "mark_roi",
+        "remaining_ratio",
+        "mark_pnl",
     )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -72,6 +86,12 @@ class PriceInvestmentRow:
             skip_reason=str(data.get("skip_reason") or "").strip(),
             lifecycle=str(data.get("lifecycle") or "").strip(),
             result=str(data.get("result") or "").strip(),
+            mark_date=str(data.get("mark_date") or "").strip(),
+            mark_price=cls.as_float(data.get("mark_price")),
+            mark_price_hfq=cls.as_float(data.get("mark_price_hfq")),
+            mark_roi=cls.as_float(data.get("mark_roi")),
+            remaining_ratio=cls.as_float(data.get("remaining_ratio")),
+            mark_pnl=cls.as_float(data.get("mark_pnl")),
         )
 
     as_float = staticmethod(ValueCoerce.as_float)

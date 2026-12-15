@@ -62,6 +62,7 @@ function PortfolioTradeLifecycleTable({
   const openLabel = t('ui.strategy.report.trade.open', '未平仓');
   const [search, setSearch] = useState('');
   const [chartOpen, setChartOpen] = useState(false);
+  const [openOnly, setOpenOnly] = useState(false);
 
   const palette = useMemo(
     () => resolveMarketPnlPalette(metrics?.pnlColorRule || metrics?.pnl_color_rule),
@@ -78,13 +79,14 @@ function PortfolioTradeLifecycleTable({
 
   const filteredRows = useMemo(() => {
     const q = String(search || '').trim().toLowerCase();
-    if (!q) return rows;
     return rows.filter((row) => {
+      if (openOnly && !row.open) return false;
+      if (!q) return true;
       const name = String(row.stockName || '').toLowerCase();
       const code = String(row.entityId || '').toLowerCase();
       return name.includes(q) || code.includes(q);
     });
-  }, [rows, search]);
+  }, [openOnly, rows, search]);
 
   const overviewOption = useMemo(() => {
     if (!chartOpen || !metrics) return null;
@@ -212,15 +214,26 @@ function PortfolioTradeLifecycleTable({
     },
   ], [onStockSelect, openLabel, palette, stockLinkEnabled, t]);
 
-  const chartAction = showChartAction
-    ? (
-      <TradeChartOpenButton
-        t={t}
-        disabled={!rows.length}
-        onClick={() => setChartOpen(true)}
-      />
-    )
-    : null;
+  const openOnlyButton = (
+    <Button
+      variant={openOnly ? 'primary' : 'glass'}
+      onClick={() => setOpenOnly((on) => !on)}
+    >
+      {t('ui.strategy.report.trade.only_open', '只看未平仓')}
+    </Button>
+  );
+  const chartAction = (
+    <span className="ntq-report-trade-actions">
+      {openOnlyButton}
+      {showChartAction ? (
+        <TradeChartOpenButton
+          t={t}
+          disabled={!rows.length}
+          onClick={() => setChartOpen(true)}
+        />
+      ) : null}
+    </span>
+  );
 
   const chartDialog = showChartAction ? (
     <Dialog

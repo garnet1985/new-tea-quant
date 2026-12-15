@@ -36,4 +36,5 @@ summary: 从模板五步新建一条可跑策略：复制模板→改身份→�
 
 - 模板：`userspace/system/templates/strategies/empty_strategy/`
 - 可跑示例：`userspace/strategies/ma_cross_5_20/`
-- 字段总览：模块 strategy 的 `USER_GUIDE.md`「配置说明」一节（`read_file root=module_doc` 可读）
+- 字段见 [策略 settings 怎么配](./config_strategy_settings.md)
+- 显示名要中英两套时，在 `settings.py` 里用 `loc(zh_hans="...", en="...", default="zh_hans")`。在制定策略页按当前语言保存，可能把这两套压成一句当前语言的文字。要保留双语，就直接改文件。

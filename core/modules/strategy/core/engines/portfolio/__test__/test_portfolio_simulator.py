@@ -20,7 +20,10 @@ from core.modules.strategy.core.engines.portfolio.fee_calculator import FeeCalcu
 from core.modules.strategy.core.engines.portfolio.report_manager import (
     ReportManager,
 )
-from core.modules.strategy.core.engines.portfolio.simulator import PortfolioSimulator
+from core.modules.strategy.core.engines.portfolio.simulator import (
+    PortfolioSimulator,
+    index_closed_rois,
+)
 from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
     StrategySettings,
 )
@@ -179,6 +182,93 @@ def test_simulator_buy_sell_realizes_hfq_roi_profit():
     assert len(result.equity_curve) >= 1
 
 
+def test_partial_take_profit_keeps_the_rest_open():
+    """只止盈一次、后面没有退出时，账户留下初始股数乘以剩余比例。"""
+    alloc = _allocation(allocation={"max_portfolio_size": 10})
+    fees = FeeCalculator(
+        commission_rate=0.0,
+        min_commission=0.0,
+        stamp_duty_rate=0.0,
+        transfer_fee_rate=0.0,
+    )
+    sim = PortfolioSimulator.create(
+        allocation=alloc, fee_calculator=fees, save_equity_curve=False
+    )
+    events = [
+        PortfolioEvent(
+            kind="buy",
+            date="20240103",
+            entity_id="600000.SH",
+            investment_id="a",
+            price=10.0,
+            bar_volume=10_000_000,
+        ),
+        PortfolioEvent(
+            kind="sell",
+            date="20240110",
+            entity_id="600000.SH",
+            investment_id="a",
+            price=11.0,
+            roi=0.1,
+            exit_ratio=0.5,
+            bar_volume=10_000_000,
+        ),
+    ]
+    result = sim.run(events, initial_capital=1_000_000)
+    buy = next(trade for trade in result.trades if trade.is_buy())
+    sell = next(trade for trade in result.trades if trade.is_sell())
+    assert buy.shares == 10_000
+    assert sell.shares == 5_000
+    position = result.account.get_position("600000.SH")
+    assert position is not None
+    assert position.shares == 5_000
+    assert result.completed_count == 0
+
+
+def test_half_lot_take_profit_is_skipped_as_below_min_lot():
+    """100 股的 50% 止盈不足一手：不成交，仓位不动，原因单独计数。"""
+    alloc = _allocation(allocation={"max_portfolio_size": 10})
+    fees = FeeCalculator(
+        commission_rate=0.0,
+        min_commission=0.0,
+        stamp_duty_rate=0.0,
+        transfer_fee_rate=0.0,
+    )
+    sim = PortfolioSimulator.create(
+        allocation=alloc, fee_calculator=fees, save_equity_curve=False
+    )
+    events = [
+        PortfolioEvent(
+            kind="buy",
+            date="20240103",
+            entity_id="600000.SH",
+            investment_id="a",
+            price=1000.0,
+            bar_volume=10_000_000,
+        ),
+        PortfolioEvent(
+            kind="sell",
+            date="20240110",
+            entity_id="600000.SH",
+            investment_id="a",
+            price=1100.0,
+            roi=0.1,
+            exit_ratio=0.5,
+            bar_volume=10_000_000,
+        ),
+    ]
+    result = sim.run(events, initial_capital=1_000_000)
+    buys = [trade for trade in result.trades if trade.is_buy()]
+    sells = [trade for trade in result.trades if trade.is_sell()]
+    assert buys[0].shares == 100
+    assert sells == []
+    position = result.account.get_position("600000.SH")
+    assert position is not None
+    assert position.shares == 100
+    assert result.skipped_sell_below_min_lot == 1
+    assert result.skipped_sells == 0
+
+
 def test_simulator_goal_slices_flatten_without_leftover():
     alloc = _allocation(allocation={"max_portfolio_size": 2})
     fees = FeeCalculator(
@@ -236,7 +326,6 @@ def test_size_sell_shares_floors_to_lot_then_flattens_odd_lot():
             initial_shares=52_000,
             exit_ratio=8194 / 52_000,
             entity_id="000488.SZ",
-            is_last=False,
         )
         == 8100
     )
@@ -246,7 +335,6 @@ def test_size_sell_shares_floors_to_lot_then_flattens_odd_lot():
             initial_shares=52_000,
             exit_ratio=0.01,
             entity_id="000488.SZ",
-            is_last=False,
         )
         == 94
     )
@@ -256,10 +344,36 @@ def test_size_sell_shares_floors_to_lot_then_flattens_odd_lot():
             initial_shares=52_000,
             exit_ratio=0.15,
             entity_id="000488.SZ",
-            is_last=True,
         )
-        == 43_900
+        == 7800
     )
+
+
+def test_simulator_same_day_sell_then_buy_with_one_slot():
+    """回放顺序是先卖后买：名额为 1 时，卖掉 A 的同一天可以买入 B。"""
+    alloc = _allocation(allocation={"max_portfolio_size": 1})
+    fees = FeeCalculator(
+        commission_rate=0.0,
+        min_commission=0.0,
+        stamp_duty_rate=0.0,
+        transfer_fee_rate=0.0,
+    )
+    sim = PortfolioSimulator.create(allocation=alloc, fee_calculator=fees)
+    events = [
+        PortfolioEvent(
+            kind="buy", date="20240103", entity_id="600000.SH", investment_id="a", price=10.0
+        ),
+        PortfolioEvent(
+            kind="sell", date="20240110", entity_id="600000.SH", investment_id="a", price=10.0, roi=0.0
+        ),
+        PortfolioEvent(
+            kind="buy", date="20240110", entity_id="600001.SH", investment_id="b", price=10.0
+        ),
+    ]
+    result = sim.run(events, initial_capital=1_000_000)
+    buys = [trade.entity_id for trade in result.trades if trade.is_buy()]
+    assert buys == ["600000.SH", "600001.SH"]
+    assert result.skipped_buys == 0
 
 
 def test_simulator_same_investment_id_does_not_cross_entity_sell():
@@ -481,6 +595,32 @@ def test_report_manager_finalize_writes_files(tmp_path: Path):
     assert report["summary"]["sharpe_ratio"] is None
     assert report["summary"]["sortino_ratio"] is None
     assert report["capitalMetrics"]["sharpeRatio"] is None
+
+
+def test_index_closed_rois_keeps_same_id_on_different_stocks():
+    events = [
+        PortfolioEvent(
+            kind="sell",
+            date="20240103",
+            entity_id="600000.SH",
+            investment_id="1",
+            price=11.0,
+            roi=0.1,
+            exit_ratio=1.0,
+        ),
+        PortfolioEvent(
+            kind="sell",
+            date="20240104",
+            entity_id="000001.SZ",
+            investment_id="1",
+            price=8.0,
+            roi=-0.2,
+            exit_ratio=1.0,
+        ),
+    ]
+    closed = index_closed_rois(events)
+    assert len(closed) == 2
+    assert {round(roi, 6) for _day, roi in closed} == {0.1, -0.2}
 
 
 def test_kelly_uses_default_cash_until_a_sample_exists():

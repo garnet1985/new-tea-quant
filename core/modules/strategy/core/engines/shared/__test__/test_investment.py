@@ -368,11 +368,11 @@ class TestInvestmentRawPrices(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(inv.exit_info.price, 8.0)
-        self.assertEqual(inv.exit_info.price_raw, 16.0)
-        self.assertEqual(inv.exit_info.price_hfq, 8.0)
-        self.assertEqual(inv.completed_goals[0]["price_raw"], 16.0)
-        self.assertEqual(inv.completed_goals[0]["price_hfq"], 8.0)
+        self.assertAlmostEqual(inv.exit_info.price, 8.4)
+        self.assertAlmostEqual(inv.exit_info.price_raw, 8.4)
+        self.assertAlmostEqual(inv.exit_info.price_hfq, 8.4)
+        self.assertAlmostEqual(inv.completed_goals[0]["price_raw"], 8.4)
+        self.assertAlmostEqual(inv.completed_goals[0]["price_hfq"], 8.4)
 
         from core.modules.strategy.core.engines.shared.enum_result_contract import (
             EnumResult,
@@ -381,9 +381,9 @@ class TestInvestmentRawPrices(unittest.TestCase):
         row = EnumResult.from_investment(inv)
         self.assertEqual(row.trigger_price_raw, 20.0)
         self.assertEqual(row.entry_price_raw, 21.0)
-        self.assertEqual(row.exit_price_raw, 16.0)
+        self.assertAlmostEqual(row.exit_price_raw, 8.4)
         self.assertEqual(row.entry_price_hfq, 10.5)
-        self.assertEqual(row.exit_price_hfq, 8.0)
+        self.assertAlmostEqual(row.exit_price_hfq, 8.4)
 
 
 class TestInvestmentHfqRoiAndStops(unittest.TestCase):
@@ -560,10 +560,10 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         )
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
         self.assertEqual(inv.exit_info.reason, "stop_loss")
-        self.assertEqual(inv.exit_info.price, 9.3)
+        self.assertAlmostEqual(inv.exit_info.price, 9.2)
 
     def test_sell_allowed_on_regular_limit_down_close(self) -> None:
-        """普通收盘跌停（盘中有高于跌停价）仍可按收盘价卖出。"""
+        """普通收盘跌停（盘中有高于跌停价）仍可卖出，成交在止损档位。"""
         settings = _settings(
             goal={"stop_loss": {"stages": [{"ratio": -0.05, "close_invest": True}]}}
         )
@@ -583,7 +583,7 @@ class TestInvestmentLimitTradability(unittest.TestCase):
         )
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
         self.assertEqual(inv.exit_info.reason, "stop_loss")
-        self.assertEqual(inv.exit_info.price, 9.0)
+        self.assertAlmostEqual(inv.exit_info.price, 9.5)
         self.assertFalse(bool(inv.exit_info.at_limit))
 
     def test_missing_pre_close_does_not_block(self) -> None:
@@ -794,19 +794,13 @@ class TestPendingExitKind(unittest.TestCase):
         _react(inv, _tick("20240102", o=10, h=11, low=9, c=10))
         self.assertEqual(inv.lifecycle, Lifecycle.OPEN)
         _react(inv, _tick("20240103", o=10, h=10.5, low=9.8, c=10))
-        self.assertTrue(
+        self.assertFalse(
             _react(inv, _tick("20240104", o=9.8, h=9.9, low=9.0, c=9.2, pre_close=10.0))
         )
-        self.assertEqual(inv.lifecycle, Lifecycle.PENDING_TO_EXIT)
-        assert inv.pending_exit is not None
-        self.assertEqual(inv.pending_exit.kind, "next_open_defer")
-        self.assertEqual(inv.pending_exit.armed_as_of, "20240104")
-        self.assertFalse(bool(inv.exit_info.date))
-        self.assertFalse(
-            _react(inv, _tick("20240105", o=9.4, h=9.6, low=9.3, c=9.55, pre_close=9.2))
-        )
         self.assertEqual(inv.lifecycle, Lifecycle.COMPLETE)
-        self.assertEqual(inv.exit_info.price, 9.4)
+        self.assertEqual(inv.exit_info.reason, "stop_loss")
+        self.assertAlmostEqual(inv.exit_info.price, 9.5)
+        self.assertEqual(inv.exit_info.date, "20240104")
 
     def test_next_open_defer_blocked_at_open_retries_open(self) -> None:
         settings = _settings(
@@ -815,11 +809,11 @@ class TestPendingExitKind(unittest.TestCase):
                 "exit_price": "next_open",
             },
             goal={
-                "stop_loss": {"stages": [{"ratio": -0.05, "close_invest": True}]},
-                "expiration": {"fixed_window_in_days": 30, "mode": "open_day"},
+                "expiration": {"fixed_window_in_days": 3, "mode": "open_day"},
             },
         )
         settings.raw_settings["goal"].pop("take_profit", None)
+        settings.raw_settings["goal"].pop("stop_loss", None)
         settings.apply_defaults()
 
         opp = Opportunity(
@@ -1478,6 +1472,80 @@ class TestInvestmentCustomGoalHooks(unittest.TestCase):
         self.assertTrue(inv.runtime_state.protect_loss_active)
         self.assertEqual(len(inv.completed_goals), 1)
         self.assertAlmostEqual(inv.completed_goals[0]["exit_ratio"], 1.0)
+
+
+class TestLevelExit(unittest.TestCase):
+    def _entered(self, settings: StrategySettings) -> Investment:
+        opp = Opportunity(
+            stock=StockInfo(id="600000.SH"),
+            record_of_today=_bar("20240102", o=10, h=11, low=9, c=10),
+            trigger_date="20240102",
+            trigger_price=10.0,
+        )
+        inv = _inv(opp, settings)
+        _react(inv, _tick("20240102", o=10, h=11, low=9, c=10))
+        self.assertEqual(inv.entry.price_hfq, 10.0)
+        return inv
+
+    def test_stop_fills_at_level_when_close_recovers(self) -> None:
+        settings = _settings(
+            simulation={"enter_price": "close", "exit_price": "close"},
+            goal={"stop_loss": {"stages": [{"ratio": -0.1, "close_invest": True}]}},
+        )
+        settings.raw_settings["goal"].pop("take_profit", None)
+        settings.apply_defaults()
+        inv = self._entered(settings)
+        self.assertFalse(
+            _react(inv, _tick("20240103", o=9.5, h=10.2, low=8.5, c=9.8))
+        )
+        self.assertEqual(inv.exit_info.reason, "stop_loss")
+        self.assertAlmostEqual(inv.exit_info.price_hfq, 9.0)
+        self.assertAlmostEqual(inv.outcome.weighted_roi, -0.1)
+
+    def test_stop_fills_at_open_when_gapped_through(self) -> None:
+        settings = _settings(
+            simulation={"enter_price": "close", "exit_price": "close"},
+            goal={"stop_loss": {"stages": [{"ratio": -0.1, "close_invest": True}]}},
+        )
+        settings.raw_settings["goal"].pop("take_profit", None)
+        settings.apply_defaults()
+        inv = self._entered(settings)
+        self.assertFalse(
+            _react(inv, _tick("20240103", o=8.5, h=9.2, low=8.2, c=9.0))
+        )
+        self.assertAlmostEqual(inv.exit_info.price_hfq, 8.5)
+        self.assertAlmostEqual(inv.exit_info.price, 8.5)
+
+    def test_take_profit_fills_at_level_when_close_gives_back(self) -> None:
+        settings = _settings(
+            simulation={"enter_price": "close", "exit_price": "close"},
+            goal={"take_profit": {"stages": [{"ratio": 0.1, "close_invest": True}]}},
+        )
+        settings.raw_settings["goal"].pop("stop_loss", None)
+        settings.apply_defaults()
+        inv = self._entered(settings)
+        self.assertFalse(
+            _react(inv, _tick("20240103", o=10.2, h=11.8, low=10.0, c=10.4))
+        )
+        self.assertEqual(inv.exit_info.reason, "take_profit")
+        self.assertAlmostEqual(inv.exit_info.price_hfq, 11.0)
+        self.assertAlmostEqual(inv.outcome.weighted_roi, 0.1)
+
+    def test_same_bar_both_sides_stops_first(self) -> None:
+        settings = _settings(
+            simulation={"enter_price": "close", "exit_price": "close"},
+            goal={
+                "stop_loss": {"stages": [{"ratio": -0.1, "close_invest": True}]},
+                "take_profit": {"stages": [{"ratio": 0.1, "close_invest": True}]},
+            },
+        )
+        settings.apply_defaults()
+        inv = self._entered(settings)
+        self.assertFalse(
+            _react(inv, _tick("20240103", o=10.0, h=12.0, low=8.0, c=10.5))
+        )
+        self.assertEqual(inv.exit_info.reason, "stop_loss")
+        self.assertAlmostEqual(inv.exit_info.price_hfq, 9.0)
 
 
 if __name__ == "__main__":

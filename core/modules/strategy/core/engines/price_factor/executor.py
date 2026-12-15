@@ -301,6 +301,7 @@ class PriceFactorJobExecutor:
             ),
         )
         end = str(backtest_end or "").strip()
+        open_dates = _load_open_dates_for_rows(ordered, end)
         stamps = [trigger_stamp(row) for row in ordered if trigger_stamp(row)]
         axis: List[str] = []
         if len(stamps) >= 2 and sid:
@@ -351,6 +352,7 @@ class PriceFactorJobExecutor:
                 market_rules=market_rules,
                 kline_loader=kline_loader,
                 allow_exit_at_limit_down=allow_exit_at_limit_down,
+                open_dates=open_dates,
             )
             skipped_sell += extra_skips
             out.append(price_row)
@@ -415,6 +417,7 @@ def _fill_price_investment(
     market_rules: Any,
     kline_loader: Any,
     allow_exit_at_limit_down: bool,
+    open_dates: Sequence[str] = (),
 ) -> Tuple[PriceInvestmentRow, int]:
     enter_price = float(row.entry_price or 0.0)
     enter_price_hfq = float(row.entry_price_hfq or 0.0)
@@ -456,6 +459,7 @@ def _fill_price_investment(
         processed=processed,
         pending=pending,
         used_deferred=used_deferred,
+        open_dates=open_dates,
     )
     price_row.completed_goals = _processed_goals_to_rows(
         investment_id=inv_id,
@@ -515,6 +519,40 @@ def _build_completed_goals(row: EnumResult) -> List[Dict[str, Any]]:
 
 def _goal_date(goal: Dict[str, Any]) -> str:
     return str(goal.get("date") or goal.get("exit_date") or "").strip()
+
+
+def _load_open_dates_for_rows(rows: Sequence[EnumResult], end: str) -> List[str]:
+    from core.modules.strategy.core.helpers.trade_date import (
+        load_trade_open_dates,
+        trade_date_of,
+    )
+
+    days = [trade_date_of(end)]
+    for row in rows or ():
+        days.append(trade_date_of(getattr(row, "entry_date", "")))
+        days.append(trade_date_of(getattr(row, "exit_date", "")))
+    days = [day for day in days if day]
+    if not days:
+        return []
+    return load_trade_open_dates(min(days), max(days))
+
+
+def _trading_holding_days(
+    enter_date: str,
+    exit_date: str,
+    open_dates: Sequence[str],
+) -> Optional[int]:
+    """入场日到出场日之间的开市日数（含两端）。没有日历则不算。"""
+    if not open_dates:
+        return None
+    from core.modules.strategy.core.engines.shared.data_class.investment.investment import (
+        Investment,
+    )
+
+    counted = Investment._open_days_inclusive(enter_date, exit_date, open_dates)
+    if counted <= 0:
+        return None
+    return counted
 
 
 def _calendar_holding_days(enter_date: str, exit_date: str) -> Optional[int]:
@@ -635,6 +673,7 @@ def _to_price_row(
     processed: List[Dict[str, Any]],
     pending: Any,
     used_deferred: bool,
+    open_dates: Sequence[str] = (),
 ) -> PriceInvestmentRow:
     closed = position_fully_closed(processed)
     if closed:
@@ -659,18 +698,44 @@ def _to_price_row(
         exit_price = 0.0
         exit_price_hfq = 0.0
         roi = 0.0
-        if pending is not None:
-            exit_reason = str(getattr(pending, "reason", "") or row.exit_reason or "").strip()
-        else:
-            exit_reason = str(row.exit_reason or "").strip()
+        exit_reason = ""
         lifecycle = "open"
         result = ""
 
     holding_days = int(row.holding_days or 0)
+    holding_trading_days = 0
+    mark_date = ""
+    mark_price = 0.0
+    mark_price_hfq = 0.0
+    mark_roi = 0.0
+    remaining_ratio = 0.0
+    mark_pnl = 0.0
     if closed and exit_date and enter_date:
         computed = _calendar_holding_days(enter_date, exit_date)
         if computed is not None:
             holding_days = computed
+        traded = _trading_holding_days(enter_date, exit_date, open_dates)
+        if traded is not None:
+            holding_trading_days = traded
+    elif enter_date:
+        mark_date = str(getattr(row, "mark_date", "") or "").strip()
+        mark_price = float(getattr(row, "mark_price", 0.0) or 0.0)
+        mark_price_hfq = float(getattr(row, "mark_price_hfq", 0.0) or 0.0)
+        mark_roi = float(getattr(row, "mark_roi", 0.0) or 0.0)
+        sold = 0.0
+        for goal in processed:
+            try:
+                sold += float(goal.get("exit_ratio") or 0.0)
+            except (TypeError, ValueError):
+                continue
+        remaining_ratio = max(0.0, 1.0 - sold)
+        if mark_price_hfq > 0 and enter_price_hfq > 0:
+            mark_roi = HfqRoi.ratio(enter_price_hfq, mark_price_hfq)
+        mark_pnl = HfqRoi.cash_profit(remaining_ratio, enter_price_hfq, mark_roi)
+        if mark_date:
+            spanned = _calendar_holding_days(enter_date, mark_date)
+            if spanned is not None:
+                holding_days = spanned
 
     return PriceInvestmentRow(
         opportunity_id=str(row.investment_id or "").strip(),
@@ -682,11 +747,17 @@ def _to_price_row(
         exit_price_hfq=exit_price_hfq,
         roi=roi,
         holding_days=holding_days,
-        holding_trading_days=holding_days,
+        holding_trading_days=holding_trading_days,
         exit_reason=exit_reason,
         skip_reason="",
         lifecycle=lifecycle,
         result=result,
+        mark_date=mark_date,
+        mark_price=mark_price,
+        mark_price_hfq=mark_price_hfq,
+        mark_roi=mark_roi,
+        remaining_ratio=remaining_ratio,
+        mark_pnl=mark_pnl,
     )
 
 

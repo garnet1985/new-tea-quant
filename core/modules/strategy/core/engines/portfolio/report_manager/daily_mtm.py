@@ -250,24 +250,25 @@ def _hold_windows(
     trades: Sequence[Any],
     end_date: str,
 ) -> Dict[str, Tuple[str, str]]:
-    """每只曾持有股票：首次买入日 → 最后卖出日或 end_date。"""
+    """每只曾持有股票：首次买入日 → 仓位清空日，或仍有股数时到 end_date。"""
     first_buy: Dict[str, str] = {}
     last_sell: Dict[str, str] = {}
-    still_open: Dict[str, int] = {}
+    remaining_shares: Dict[str, int] = {}
     for trade in trades:
         eid = str(getattr(trade, "entity_id", "") or "").strip()
         day = _norm_date(getattr(trade, "date", ""))
-        if not eid or not day:
+        shares = int(getattr(trade, "shares", 0) or 0)
+        if not eid or not day or shares <= 0:
             continue
         if getattr(trade, "is_buy", lambda: False)():
             first_buy.setdefault(eid, day)
-            still_open[eid] = still_open.get(eid, 0) + 1
+            remaining_shares[eid] = remaining_shares.get(eid, 0) + shares
         elif getattr(trade, "is_sell", lambda: False)():
             last_sell[eid] = day
-            still_open[eid] = still_open.get(eid, 0) - 1
+            remaining_shares[eid] = remaining_shares.get(eid, 0) - shares
     windows: Dict[str, Tuple[str, str]] = {}
     for eid, start in first_buy.items():
-        if still_open.get(eid, 0) > 0:
+        if remaining_shares.get(eid, 0) > 0:
             stop = end_date
         else:
             stop = last_sell.get(eid) or end_date
@@ -305,9 +306,9 @@ def _load_closes_batched(
 
 def _sorted_trades(trades: Sequence[Any]) -> List[Any]:
     def _side_rank(trade: Any) -> int:
-        if getattr(trade, "is_buy", lambda: False)():
-            return 0
         if getattr(trade, "is_sell", lambda: False)():
+            return 0
+        if getattr(trade, "is_buy", lambda: False)():
             return 1
         return 2
 

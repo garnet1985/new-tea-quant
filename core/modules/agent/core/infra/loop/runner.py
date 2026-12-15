@@ -113,6 +113,8 @@ def run_until_output(
         )
         root_out = _ROOT.run(root_ctx)
         short.update(root_out.short_patch or {})
+        if root_out.status == "done" and str(root_out.output or "").strip():
+            return root_out
         queue: List[str] = list(short.get("root_queue") or [])
         if not queue:
             queue = [str(short.get("root_kind") or "unknown")]

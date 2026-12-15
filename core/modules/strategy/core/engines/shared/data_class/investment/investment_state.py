@@ -80,6 +80,9 @@ class PendingExit:
     armed_as_of: str = ""
     # 本指令还剩多少「相对初始仓位」未成交；流动性砍量后跨 bar 继续扣
     unfilled_ratio: float = 0.0
+    # 比例止损止盈的后复权档位。空则仍按 exit_price。
+    level_hfq: Optional[float] = None
+    level_down: bool = False
 
 
 @dataclass
@@ -104,7 +107,9 @@ class InvestmentState:
     # 入场当日可参与上限股数；出场按 cap/basis 把比例拆到后续 bar，直到 remaining=0
     liquidity_share_basis: Optional[float] = None
     protect_loss_active: bool = False
+    protect_armed_as_of: str = ""
     dynamic_loss_active: bool = False
+    dynamic_armed_as_of: str = ""
     dynamic_loss_peak: Optional[float] = None
 
 

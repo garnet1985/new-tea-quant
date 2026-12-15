@@ -29,6 +29,8 @@ core/default_config/...  →  userspace/system/config/...  →  环境变量
 
 `data.json`、`worker.json`、`database/*.json` 深度合并。策略 `settings.py` 不合并。
 
+改配置时只写要改的字段，文件名和目录要和默认配置对上。对不上就不会生效。不要改 `core` 里的默认文件，升级时会被盖掉。
+
 ## 扩展约定
 
 | 类型 | 路径 |

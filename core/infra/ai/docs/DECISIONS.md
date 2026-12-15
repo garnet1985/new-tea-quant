@@ -1,32 +1,10 @@
-# AI 通道 — 设计与决策
+# AI 通道 — 决策
 
 **模块：** `infra.ai` · **版本：** `0.6.1`
 
 **最低支持核心版本：** `0.6.1`
 
-记录本模块非平凡选型。现状结构见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
-
----
-
-## 设计目标
-
-- 本机供应商发现与 HTTP 补全可独立使用，不绑定官网
-- 删除 `modules.ntq_external` 后，本机 AI 仍可用；仅失去官网 service
-- 业务层可注入任意 OpenAI 兼容端点，而不把官网知识渗进 infra
-
----
-
-## 方案与思路
-
-早期 `AiChannelManager` 懒加载 `ntq_external.member_channel`，在 `provider_id` 缺省或为 `ntq` 时走会员。这违反「infra 不引用 modules」与「官网业务只在 ntq_external」两条边界。
-
-候选：
-
-1. **路由上移 + `complete_http`**：infra 只做本机目录与通用 HTTP；会员补全在 `ntq_external`，经 `complete_http` 注入凭证
-2. 会员能力下沉到 infra：违背「删 ntq_external 即去官网化」
-3. 仅文档约束、代码保留 try/import：分层仍脏
-
-选定 1。Agent 经 `complete_result` 按 Provider 分流。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

@@ -39,6 +39,15 @@ def _clear_session(session_id: str) -> None:
         pass
 
 
+def _seed_shelf(session_id: str) -> bool:
+    """待确认搁到架子上，栈顶空着。"""
+    if not _seed_pending(session_id):
+        return False
+    from core.modules.agent.core.infra.memory.task_memory import park_focus
+
+    return park_focus(session_id) is not None
+
+
 def probe_one(
     text: str,
     *,
@@ -46,12 +55,14 @@ def probe_one(
     provider_id: str,
     session_id: str = "",
     need_pending: bool = False,
+    need_shelf: bool = False,
 ) -> Dict[str, Any]:
     sid = str(session_id or "").strip()
-    if need_pending:
+    if need_pending or need_shelf:
         if not sid:
             sid = f"intent_probe_{uuid.uuid4().hex[:10]}"
-        if not _seed_pending(sid):
+        seeded = _seed_shelf(sid) if need_shelf else _seed_pending(sid)
+        if not seeded:
             return {"skipped": True, "reason": "任务记忆 API 不可用"}
     billing: Dict[str, Any] = {}
     decision = route(
@@ -62,12 +73,24 @@ def probe_one(
         session_id=sid or None,
     )
     meta = billing.get("_route") if isinstance(billing.get("_route"), dict) else {}
+    frames: Dict[str, Any] = {"top": None, "shelf": []}
+    if sid:
+        try:
+            from core.modules.agent.core.infra.memory.task_memory import (
+                pending_frame_view,
+            )
+
+            frames = pending_frame_view(sid)
+        except Exception:
+            frames = {"top": None, "shelf": []}
     return {
         "kind": str(decision.kind or ""),
         "queue": list(decision.queue or (decision.kind,)),
         "flags": list(decision.flags or ()),
         "source": str(meta.get("source") or mode),
         "session_id": sid,
+        "frames": frames,
+        "ask_count": int(billing.get("ask_count") or 0),
     }
 
 
@@ -102,6 +125,11 @@ def run_suite(
     ok_kind = ok_queue = skipped = 0
     lines: List[str] = []
     for case in rows:
+        modes = case.get("modes")
+        if isinstance(modes, list) and modes and mode not in modes:
+            skipped += 1
+            lines.append(f"SKIP {case['id']} [{case['batch']}] {case['text']}（本模式不跑）")
+            continue
         need = bool(case.get("need_pending"))
         sid = ""
         got: Dict[str, Any] = {}
@@ -111,6 +139,7 @@ def run_suite(
                 mode=mode,
                 provider_id=provider_id,
                 need_pending=need,
+                need_shelf=bool(case.get("need_shelf")),
             )
             sid = str(got.get("session_id") or "")
         finally:
@@ -125,6 +154,15 @@ def run_suite(
         exp_q = expected_kinds(case)
         kind_hit = str(got.get("kind") or "") == case["kind"]
         queue_hit = list(got.get("queue") or []) == exp_q
+        want_flags = [str(flag) for flag in (case.get("flags") or [])]
+        if want_flags and any(flag not in (got.get("flags") or []) for flag in want_flags):
+            kind_hit = False
+        frame_spec = case.get("frame") if isinstance(case.get("frame"), dict) else {}
+        frames = got.get("frames") if isinstance(got.get("frames"), dict) else {}
+        if "top" in frame_spec and bool(frames.get("top")) != bool(frame_spec["top"]):
+            kind_hit = False
+        if "shelf" in frame_spec and bool(frames.get("shelf")) != bool(frame_spec["shelf"]):
+            kind_hit = False
         if kind_hit:
             ok_kind += 1
         if queue_hit:

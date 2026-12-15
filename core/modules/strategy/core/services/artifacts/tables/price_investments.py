@@ -13,6 +13,8 @@ class PriceInvestmentRow:
 
     ``enter_price`` / ``exit_price`` 为 qfq（K 线标注）；``*_hfq`` 为后复权对账价。
     ``roi`` 为 hfq 收益：无顺延时等于枚举 ``weighted_roi``，跌停顺延后按 hfq 重算。
+    ``holding_days`` 是自然日相减，同一天买卖为 0。
+    ``holding_trading_days`` 含入场和出场两个开市日，同一天为 1。
     ``completed_goals`` 仅内存：已成交目标（对应 ``goal_achievements.csv``），不写入 investments CSV。
     """
 

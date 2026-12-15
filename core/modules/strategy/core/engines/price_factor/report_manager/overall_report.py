@@ -124,8 +124,10 @@ class OverallSummary:
         roi_n = 0
         hold_sum = 0.0
         hold_n = 0
+        hold_roi_sum = 0.0
         hold_td_sum = 0.0
         hold_td_n = 0
+        hold_td_roi_sum = 0.0
         profit_sum = 0.0
         with_inv = 0
         closed_n = 0
@@ -169,9 +171,12 @@ class OverallSummary:
                     if row.holding_days:
                         hold_sum += float(row.holding_days)
                         hold_n += 1
-                    if getattr(row, "holding_trading_days", 0):
-                        hold_td_sum += float(row.holding_trading_days)
+                        hold_roi_sum += float(row.roi)
+                    trading_days = int(getattr(row, "holding_trading_days", 0) or 0)
+                    if trading_days:
+                        hold_td_sum += float(trading_days)
                         hold_td_n += 1
+                        hold_td_roi_sum += float(row.roi)
                     enter_px_hfq = float(getattr(row, "enter_price_hfq", 0.0) or 0.0)
                     if enter_px_hfq > 0:
                         profit_sum += float(row.roi) * enter_px_hfq
@@ -192,11 +197,13 @@ class OverallSummary:
         avg_roi = (roi_sum / float(roi_n)) if roi_n else 0.0
         avg_duration = (hold_sum / float(hold_n)) if hold_n else 0.0
         avg_duration_td = (hold_td_sum / float(hold_td_n)) if hold_td_n else 0.0
+        avg_roi_days = (hold_roi_sum / float(hold_n)) if hold_n else 0.0
+        avg_roi_td = (hold_td_roi_sum / float(hold_td_n)) if hold_td_n else 0.0
         annual = (
-            avg_roi * (365.0 / avg_duration) if avg_duration > 0 else 0.0
+            avg_roi_days * (365.0 / avg_duration) if avg_duration > 0 else 0.0
         )
         annual_td = (
-            avg_roi * (250.0 / avg_duration_td) if avg_duration_td > 0 else 0.0
+            avg_roi_td * (250.0 / avg_duration_td) if avg_duration_td > 0 else 0.0
         )
         return cls(
             win_rate=round((float(win) / float(win + loss) * 100.0), 1) if (win + loss) else 0.0,

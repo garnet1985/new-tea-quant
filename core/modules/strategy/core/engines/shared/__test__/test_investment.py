@@ -369,9 +369,9 @@ class TestInvestmentRawPrices(unittest.TestCase):
             )
         )
         self.assertAlmostEqual(inv.exit_info.price, 8.4)
-        self.assertAlmostEqual(inv.exit_info.price_raw, 16.8)
+        self.assertAlmostEqual(inv.exit_info.price_raw, 8.4)
         self.assertAlmostEqual(inv.exit_info.price_hfq, 8.4)
-        self.assertAlmostEqual(inv.completed_goals[0]["price_raw"], 16.8)
+        self.assertAlmostEqual(inv.completed_goals[0]["price_raw"], 8.4)
         self.assertAlmostEqual(inv.completed_goals[0]["price_hfq"], 8.4)
 
         from core.modules.strategy.core.engines.shared.enum_result_contract import (
@@ -381,7 +381,7 @@ class TestInvestmentRawPrices(unittest.TestCase):
         row = EnumResult.from_investment(inv)
         self.assertEqual(row.trigger_price_raw, 20.0)
         self.assertEqual(row.entry_price_raw, 21.0)
-        self.assertAlmostEqual(row.exit_price_raw, 16.8)
+        self.assertAlmostEqual(row.exit_price_raw, 8.4)
         self.assertEqual(row.entry_price_hfq, 10.5)
         self.assertAlmostEqual(row.exit_price_hfq, 8.4)
 

@@ -20,6 +20,17 @@ def _stamp(value: Any) -> str:
     return Utils.date.normalize_str(text) or text
 
 
+def _sorted_rows(rows: list, field: str) -> list:
+    """游标遇到第一条晚于当天的记录就停，所以先按时间升序。"""
+
+    def key(row: Any) -> str:
+        if not isinstance(row, dict):
+            return ""
+        return _stamp(row.get(field))
+
+    return sorted(rows, key=key)
+
+
 def filter_rows(
     rows: Any,
     *,
@@ -108,7 +119,7 @@ class GlobalPitCursor:
             field = str(fields.get(key) or "").strip()
             if field and isinstance(value, list):
                 self._series[key] = {
-                    "rows": value,
+                    "rows": _sorted_rows(value, field),
                     "field": field,
                     "next": 0,
                     "acc": [],

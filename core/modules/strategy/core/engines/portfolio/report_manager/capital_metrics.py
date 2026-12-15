@@ -430,6 +430,7 @@ class SkipMetrics:
     skipped_sell_participation: int = 0
     clipped_buy_participation: int = 0
     clipped_sell_participation: int = 0
+    skipped_sell_below_min_lot: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -440,6 +441,7 @@ class SkipMetrics:
             "skipped_sell_participation": self.skipped_sell_participation,
             "clipped_buy_participation": self.clipped_buy_participation,
             "clipped_sell_participation": self.clipped_sell_participation,
+            "skipped_sell_below_min_lot": self.skipped_sell_below_min_lot,
         }
 
     @classmethod
@@ -453,6 +455,9 @@ class SkipMetrics:
             skipped_sell_participation=int(data.get("skipped_sell_participation") or 0),
             clipped_buy_participation=int(data.get("clipped_buy_participation") or 0),
             clipped_sell_participation=int(data.get("clipped_sell_participation") or 0),
+            skipped_sell_below_min_lot=int(
+                data.get("skipped_sell_below_min_lot") or 0
+            ),
         )
 
     @classmethod
@@ -471,6 +476,9 @@ class SkipMetrics:
             ),
             clipped_sell_participation=int(
                 getattr(sim, "sell_participation_clipped", 0) or 0
+            ),
+            skipped_sell_below_min_lot=int(
+                getattr(sim, "skipped_sell_below_min_lot", 0) or 0
             ),
         )
 

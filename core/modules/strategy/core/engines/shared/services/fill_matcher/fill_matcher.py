@@ -180,20 +180,6 @@ def _map_hfq_to_layer(
     *,
     use_raw: bool,
 ) -> Optional[float]:
-    pairs: list[tuple[float, float]] = []
-    for key in ("open", "high", "low", "close"):
-        hfq_px = SafeBarValue.optional_float(bar, key, use_hfq=True)
-        other = SafeBarValue.optional_float(bar, key, use_raw=use_raw)
-        if hfq_px is None or other is None or hfq_px <= 0:
-            continue
-        pairs.append((float(hfq_px), float(other)))
-    if len(pairs) >= 2 and abs(pairs[0][0] - pairs[1][0]) > 1e-9:
-        h0, o0 = pairs[0]
-        h1, o1 = pairs[1]
-        scale = (o1 - o0) / (h1 - h0)
-        return o0 + (float(target_hfq) - h0) * scale
-    if pairs and pairs[0][0] > 0:
-        return float(target_hfq) * (pairs[0][1] / pairs[0][0])
     if use_raw:
         try:
             adj = float(bar.get("adj_factor") or 0.0)
@@ -201,7 +187,38 @@ def _map_hfq_to_layer(
             adj = 0.0
         if adj > 0:
             return float(target_hfq) / adj
-    return float(target_hfq)
+    pairs: list[tuple[float, float]] = []
+    for key in ("open", "high", "low", "close"):
+        hfq_px = SafeBarValue.optional_float(bar, key, use_hfq=True)
+        other = SafeBarValue.optional_float(bar, key, use_raw=use_raw)
+        if hfq_px is None or other is None or hfq_px <= 0:
+            continue
+        pairs.append((float(hfq_px), float(other)))
+    if not pairs:
+        return float(target_hfq)
+    span = _widest_pair(pairs)
+    if span is not None:
+        (h0, o0), (h1, o1) = span
+        if abs(o1 / h1 - o0 / h0) > 1e-6:
+            scale = (o1 - o0) / (h1 - h0)
+            return o0 + (float(target_hfq) - h0) * scale
+    h0, o0 = pairs[0]
+    return float(target_hfq) * (o0 / h0)
+
+
+def _widest_pair(
+    pairs: list[tuple[float, float]],
+) -> Optional[tuple[tuple[float, float], tuple[float, float]]]:
+    """两档后复权至少差 0.01 才用来插值，避免开盘和最高几乎重合时放大误差。"""
+    best = None
+    best_gap = 0.0
+    for index, left in enumerate(pairs):
+        for right in pairs[index + 1 :]:
+            gap = abs(left[0] - right[0])
+            if gap >= 0.01 and gap > best_gap:
+                best = (left, right)
+                best_gap = gap
+    return best
 
 
 DEFAULT_FILL_MATCHER = DefaultFillMatcher()

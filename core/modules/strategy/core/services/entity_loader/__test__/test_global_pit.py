@@ -23,6 +23,18 @@ LPR = [
 ]
 
 
+def test_unsorted_series_keeps_the_earlier_row() -> None:
+    loaded = {
+        "macro.lpr": [
+            {"date": "20251222", "lpr_1_y": 3.0},
+            {"date": "20200120", "lpr_1_y": 4.15},
+        ],
+        PIT_KEY: {"macro.lpr": "date"},
+    }
+    visible = visible_global(loaded, "20200601")
+    assert [row["date"] for row in visible["macro.lpr"]] == ["20200120"]
+
+
 def test_future_sentinel_is_invisible_on_a_past_day() -> None:
     loaded = {
         "macro.lpr": LPR,

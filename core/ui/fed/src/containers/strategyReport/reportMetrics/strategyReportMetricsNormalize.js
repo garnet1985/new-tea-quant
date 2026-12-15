@@ -386,6 +386,7 @@ export function normalizeCapitalMetricsFromSummary(slot) {
   const skippedSellParticipation = num('skippedSellParticipation');
   const clippedBuyParticipation = num('clippedBuyParticipation');
   const clippedSellParticipation = num('clippedSellParticipation');
+  const skippedSellBelowMinLot = num('skippedSellBelowMinLot');
   const executionSkipsOk = [
     skippedBuyAtLimitUp,
     skippedSellAtLimitDown,
@@ -447,6 +448,9 @@ export function normalizeCapitalMetricsFromSummary(slot) {
       : 0,
     clippedSellParticipation: Number.isFinite(clippedSellParticipation)
       ? Math.round(clippedSellParticipation)
+      : 0,
+    skippedSellBelowMinLot: Number.isFinite(skippedSellBelowMinLot)
+      ? Math.round(skippedSellBelowMinLot)
       : 0,
     _availability: {
       executionSkips: executionSkipsOk,

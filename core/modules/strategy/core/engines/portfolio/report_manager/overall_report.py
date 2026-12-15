@@ -342,6 +342,7 @@ class OverallReport:
                     f"状态 {sk.skipped_stock_status}",
                     f"参与率跳过买/卖 {sk.skipped_buy_participation}/{sk.skipped_sell_participation}",
                     f"砍量 {sk.clipped_buy_participation}/{sk.clipped_sell_participation}",
+                    f"不足一手未卖 {sk.skipped_sell_below_min_lot}",
                 ]
             ),
             stream=out,
@@ -405,6 +406,7 @@ class OverallReport:
                 "skippedSellParticipation": sk.skipped_sell_participation,
                 "clippedBuyParticipation": sk.clipped_buy_participation,
                 "clippedSellParticipation": sk.clipped_sell_participation,
+                "skippedSellBelowMinLot": sk.skipped_sell_below_min_lot,
             },
             "strategy_key": self.strategy_key,
             "strategy_path": self.strategy_path,

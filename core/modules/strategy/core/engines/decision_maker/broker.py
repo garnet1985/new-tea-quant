@@ -143,12 +143,10 @@ class DecisionBroker:
         event: PortfolioEvent,
         account: Account,
         open_lots: Dict[str, OpenLot],
-        *,
-        is_last: bool = True,
     ) -> Tuple[Optional[Trade], Optional[str]]:
         """纪律卖出。未持有该 lot 则跳过（用户没买）。返回 (trade, skip_reason)。
 
-        卖出数量跟枚举切片 ``exit_ratio``，中间笔向下取整到手；最后一笔清空（含零股）。
+        卖出数量跟枚举切片 ``exit_ratio``，向下取整到手。比例不少于 1 才卖光。
         不再按当日量二次 clip。
         """
         inv_id = str(event.investment_id or "").strip()
@@ -166,15 +164,14 @@ class DecisionBroker:
         if buy_price <= 0:
             return None, "bad_price"
         remaining = int(position.shares)
-        shares = self.allocation.size_sell_shares(
+        shares, reason = self.allocation.plan_sell_shares(
             remaining=remaining,
             initial_shares=int(lot.initial_shares or remaining),
             exit_ratio=getattr(event, "exit_ratio", 1.0),
             entity_id=entity_id,
-            is_last=is_last,
         )
         if shares <= 0:
-            return None, "empty"
+            return None, reason or "empty"
         _note_fired_goal(lot, event)
         roi = HfqRoi.to_finite(event.roi)
         proceeds = HfqRoi.mark_value(shares, buy_price, roi)

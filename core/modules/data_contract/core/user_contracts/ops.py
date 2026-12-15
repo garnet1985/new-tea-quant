@@ -13,9 +13,9 @@ from typing import Any, Dict, List, Optional
 from core.infra.module_manager import CONTENT_KIND_DATA_CONTRACT, ModuleManager
 from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 _DATA_KEY_RE = re.compile(r"^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9_]*)+$")
 _CONST_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
@@ -199,7 +199,7 @@ class UserContractOps:
         written: List[str] = []
         try:
             if decl_body.strip():
-                syntax = cls._syntax_error(decl_body, "declaration.py")
+                syntax = Utils.source.syntax_error(decl_body, "declaration.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "_DECLARATION" not in decl_body:
@@ -214,7 +214,7 @@ class UserContractOps:
                 )
                 written.append("declaration.py")
             if contract_body.strip():
-                syntax = cls._syntax_error(contract_body, "contract.py")
+                syntax = Utils.source.syntax_error(contract_body, "contract.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "BaseContract" not in contract_body:
@@ -235,7 +235,7 @@ class UserContractOps:
                 )
                 written.append("contract.py")
             if issued_body.strip():
-                syntax = cls._syntax_error(issued_body, "issued.py")
+                syntax = Utils.source.syntax_error(issued_body, "issued.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 (dest / "issued.py").write_text(
@@ -246,7 +246,7 @@ class UserContractOps:
                 )
                 written.append("issued.py")
             if schema_body.strip():
-                syntax = cls._syntax_error(schema_body, "schema.py")
+                syntax = Utils.source.syntax_error(schema_body, "schema.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "schema" not in schema_body:
@@ -379,7 +379,7 @@ class UserContractOps:
             except OSError:
                 errors.append(f"无法读取 {label}")
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         try:
             keys_path = cls._data_keys_path_for_contract(parsed)
@@ -437,7 +437,7 @@ class UserContractOps:
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + [f"导入 contract.py 失败: {exc}"]),
+                "errors": Utils.source.unique(errors + [f"导入 contract.py 失败: {exc}"]),
             }
 
         from core.modules.data_contract.contracts import BaseContract
@@ -454,7 +454,7 @@ class UserContractOps:
             errors.append("contract.py 中没有找到继承 BaseContract 的类")
 
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         primary_key = declarations[0][0]
         discovered = False
@@ -478,7 +478,7 @@ class UserContractOps:
                 errors.append(f"reload/discover 失败: {exc}")
 
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         return {
             "ok": True,
@@ -544,15 +544,7 @@ class UserContractOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        if any(seg in _TEMPLATE_DIRS for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path, forbidden=_TEMPLATE_DIRS)
 
     @classmethod
     def _normalize_folder_key(cls, key: str) -> str | Dict[str, Any]:
@@ -805,21 +797,3 @@ class UserContractOps:
         sys.modules[module_name] = module
         spec.loader.exec_module(module)
         return module
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

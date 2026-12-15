@@ -128,6 +128,16 @@ def _sample_jobs() -> List[_FakeJobReport]:
 
 
 def test_profiler_summary_default_omits_jobs(tmp_path: Path) -> None:
+    from core.infra.project_context import ProjectContext
+
+    ProjectContext.debug_on()
+    try:
+        _assert_entity_narrative(tmp_path)
+    finally:
+        ProjectContext.debug_off()
+
+
+def _assert_entity_narrative(tmp_path: Path) -> None:
     manager = ReportManager.open(tmp_path, strategy_key="demo", version_id=1)
     manager.profiler.begin_collect(entity_count=4)
     for report in _sample_jobs():
@@ -397,6 +407,7 @@ def test_profiler_slice_quick_summary(tmp_path: Path) -> None:
         ),
         entity_count=100,
         opportunities_count=0,
+        performance_config={"performance_detail": "full"},
     )
     manager.profiler.save()
     payload = manager.profiler.load()
@@ -495,6 +506,7 @@ def test_slice_memory_estimates_from_plan_budgets_without_probe(tmp_path: Path) 
         ),
         entity_count=500,
         opportunities_count=0,
+        performance_config={"performance_detail": "full"},
     )
     manager.profiler.save()
     payload = manager.profiler.load()
@@ -508,3 +520,22 @@ def test_slice_memory_estimates_from_plan_budgets_without_probe(tmp_path: Path) 
     assert abs(float(mem["concurrent"]["payload"]["estimated"]) - 40.0) < 0.01
     assert mem["concurrent"]["total"]["estimated"] is not None
     assert payload["quick_summary"]["probe_status"] == "defaults"
+
+
+def test_profiler_default_omits_narrative(tmp_path: Path) -> None:
+    manager = ReportManager.open(tmp_path, strategy_key="demo", version_id=1)
+    manager.profiler.begin_collect(entity_count=4)
+    manager.profiler.collect(_sample_jobs()[0])
+    manager.profiler.build_from_run(
+        _FakeRunResult(plan=_FakeEntityPlan()),
+        entity_count=4,
+        opportunities_count=2,
+    )
+    manager.profiler.save()
+    payload = manager.profiler.load()
+    assert payload["summary"]["opportunities_count"] == 2
+    assert payload["summary"]["entity_count"] == 4
+    assert "quick_summary" not in payload
+    assert "planner" not in payload
+    assert "child_process" not in payload
+    assert "jobs" not in payload

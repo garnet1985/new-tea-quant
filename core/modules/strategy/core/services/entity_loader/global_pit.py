@@ -96,11 +96,6 @@ def unpack_shm(loaded: Any) -> Dict[str, Any]:
     return {}
 
 
-def visible_global(global_data: Optional[Mapping[str, Any]], as_of: str) -> Dict[str, Any]:
-    """当前时点可见的全局数据。时间序列不含 ``as_of`` 之后的行。"""
-    return GlobalPitCursor(global_data).visible(as_of)
-
-
 class GlobalPitCursor:
     """一个 worker 里的全局时序游标。
 

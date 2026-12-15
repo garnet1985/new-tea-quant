@@ -26,6 +26,16 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - 目标档位第一次读取时解析并缓存，热路径不再每个 tick 重造 dataclass
+  - 资金回测和决策模拟共用同一套买卖入账；决策卖出费用按成交日
+  - 自然日持有天数收成 calendar_span；开仓键只留 lot_key
+  - 八份报告稿的 JSON 读写收成 JsonArtifact；三套指标字段仍各自保留
+  - 成交和目标判定按 PriceLayer 取价；后复权换层只留在 SafeBarValue
+  - 剩余股数按机会累计一份，持仓窗和未平仓都读这份账
+  - 枚举性能长叙述只在调试或 performance_detail=full 时落盘
+  - 归因三层旋钮和结局收成一张规格表
+  - 门面身份参数收成 strategy_key；删掉空的 engines/reporter
+  - 策略制品的语法检查和模板路径改走 Utils.source
   - 期末未平仓单独成报告块，不进胜率和平均收益；max_holding 仍算已平仓
   - 比例止损止盈按档位价成交，开盘跳过档位则按开盘价
   - 部分卖出的最后一笔不再卖光；年化只用有持有天数的已平仓

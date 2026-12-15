@@ -16,6 +16,7 @@ from core.modules.strategy.core.engines.shared.enum_result_contract import (
     EnumResult,
     EnumResultsManager,
 )
+from core.modules.strategy.core.engines.shared.open_book import try_calendar_span
 from core.modules.strategy.core.services.artifacts import (
     PriceFactorStore,
     PriceInvestmentRow,
@@ -555,24 +556,6 @@ def _trading_holding_days(
     return counted
 
 
-def _calendar_holding_days(enter_date: str, exit_date: str) -> Optional[int]:
-    """自然日持有跨度；亚日戳先 ``trade_date_of`` 再算。解析失败 → None。"""
-    from datetime import datetime
-
-    from core.modules.strategy.core.helpers.trade_date import trade_date_of
-
-    a = trade_date_of(enter_date)
-    b = trade_date_of(exit_date)
-    if not a or not b:
-        return None
-    try:
-        d0 = datetime.strptime(a, "%Y%m%d")
-        d1 = datetime.strptime(b, "%Y%m%d")
-    except ValueError:
-        return None
-    return max(0, (d1 - d0).days)
-
-
 def _processed_goals_to_rows(
     *,
     investment_id: str,
@@ -711,7 +694,7 @@ def _to_price_row(
     remaining_ratio = 0.0
     mark_pnl = 0.0
     if closed and exit_date and enter_date:
-        computed = _calendar_holding_days(enter_date, exit_date)
+        computed = try_calendar_span(enter_date, exit_date)
         if computed is not None:
             holding_days = computed
         traded = _trading_holding_days(enter_date, exit_date, open_dates)
@@ -733,7 +716,7 @@ def _to_price_row(
             mark_roi = HfqRoi.ratio(enter_price_hfq, mark_price_hfq)
         mark_pnl = HfqRoi.cash_profit(remaining_ratio, enter_price_hfq, mark_roi)
         if mark_date:
-            spanned = _calendar_holding_days(enter_date, mark_date)
+            spanned = try_calendar_span(enter_date, mark_date)
             if spanned is not None:
                 holding_days = spanned
 

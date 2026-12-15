@@ -16,7 +16,9 @@ import math
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from core.modules.strategy.core.engines.portfolio.data_class import lot_key
 from core.modules.strategy.core.engines.portfolio.simulator import PortfolioSimResult
+from core.modules.strategy.core.engines.shared.open_book import accumulate_lot_shares
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
 
 logger = logging.getLogger(__name__)
@@ -186,7 +188,7 @@ def _apply_trade(
     lots: Dict[str, _OpenLot],
     trade: Any,
 ) -> Tuple[float, Dict[str, _OpenLot]]:
-    key = _lot_key(
+    key = lot_key(
         str(getattr(trade, "entity_id", "") or ""),
         str(getattr(trade, "investment_id", "") or ""),
     )
@@ -250,25 +252,27 @@ def _hold_windows(
     trades: Sequence[Any],
     end_date: str,
 ) -> Dict[str, Tuple[str, str]]:
-    """每只曾持有股票：首次买入日 → 仓位清空日，或仍有股数时到 end_date。"""
+    """每只曾持有股票：首次买入日 → 仓位清空日，或仍有股数时到 end_date。
+
+    剩余股数来自 ``accumulate_lot_shares``，再按股票相加。
+    """
     first_buy: Dict[str, str] = {}
     last_sell: Dict[str, str] = {}
-    remaining_shares: Dict[str, int] = {}
-    for trade in trades:
-        eid = str(getattr(trade, "entity_id", "") or "").strip()
-        day = _norm_date(getattr(trade, "date", ""))
-        shares = int(getattr(trade, "shares", 0) or 0)
-        if not eid or not day or shares <= 0:
-            continue
-        if getattr(trade, "is_buy", lambda: False)():
-            first_buy.setdefault(eid, day)
-            remaining_shares[eid] = remaining_shares.get(eid, 0) + shares
-        elif getattr(trade, "is_sell", lambda: False)():
-            last_sell[eid] = day
-            remaining_shares[eid] = remaining_shares.get(eid, 0) - shares
+    remaining: Dict[str, int] = {}
+    for lot in accumulate_lot_shares(trades):
+        eid = lot.entity_id
+        start = _norm_date(lot.first_buy)
+        if start:
+            prev = first_buy.get(eid)
+            if prev is None or start < prev:
+                first_buy[eid] = start
+        stop = _norm_date(lot.last_sell)
+        if stop and stop >= last_sell.get(eid, ""):
+            last_sell[eid] = stop
+        remaining[eid] = remaining.get(eid, 0) + int(lot.shares)
     windows: Dict[str, Tuple[str, str]] = {}
     for eid, start in first_buy.items():
-        if remaining_shares.get(eid, 0) > 0:
+        if remaining.get(eid, 0) > 0:
             stop = end_date
         else:
             stop = last_sell.get(eid) or end_date
@@ -337,10 +341,6 @@ def _period_bounds(
     if not end and trade_days:
         end = max(trade_days)
     return start, end
-
-
-def _lot_key(entity_id: str, investment_id: str) -> str:
-    return f"{str(entity_id or '').strip()}\t{str(investment_id or '').strip()}"
 
 
 def _norm_date(value: Any) -> str:

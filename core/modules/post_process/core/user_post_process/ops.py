@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List
 
+from core.infra.utils import Utils
 from core.infra.module_manager import (
     CONTENT_KIND_POST_PROCESS_ADAPTERS,
     CONTENT_KIND_POST_PROCESS_PROCESSORS,
@@ -20,7 +21,6 @@ from core.modules.post_process.core.adapter_loader import AdapterLoader
 from core.modules.post_process.core.post_processor_loader import PostProcessorLoader
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
 _MODULE_REQUIRED = (
     "必须指定 module（启用的 custom 模块名）。"
@@ -127,7 +127,7 @@ class UserPostProcessOps:
         written: List[str] = []
         try:
             if adapter_body.strip():
-                syntax = cls._syntax_error(adapter_body, "adapter.py")
+                syntax = Utils.source.syntax_error(adapter_body, "adapter.py")
                 if syntax:
                     return {"ok": False, "name": parsed, "error": syntax}
                 lint = cls._adapter_source_lint(adapter_body)
@@ -139,7 +139,7 @@ class UserPostProcessOps:
                 )
                 written.append("adapter.py")
             if settings_body.strip():
-                syntax = cls._syntax_error(settings_body, "settings.py")
+                syntax = Utils.source.syntax_error(settings_body, "settings.py")
                 if syntax:
                     return {"ok": False, "name": parsed, "error": syntax}
                 if "settings" not in settings_body and "config" not in settings_body:
@@ -200,7 +200,7 @@ class UserPostProcessOps:
             errors.append(f"无法读取 adapter.py: {exc}")
 
         if errors:
-            return {"ok": False, "name": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "name": parsed, "errors": Utils.source.unique(errors)}
 
         from core.modules.post_process.core.adapter_validator import AdapterValidator
 
@@ -461,10 +461,7 @@ class UserPostProcessOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_") or "/" in text or "\\" in text:
-            return False
-        return bool(_PATH_SEGMENT_RE.match(text))
+        return Utils.source.valid_folder_key(relative_path, single_segment=True)
 
     @classmethod
     def _normalize_key(cls, key: str) -> str | Dict[str, Any]:
@@ -522,21 +519,3 @@ class UserPostProcessOps:
         if re.search(r"\bdef\s+run\s*\(", body) is None:
             return "adapter.py 须实现 run(...)。文件没有被改。"
         return ""
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

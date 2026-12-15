@@ -7,7 +7,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, TextIO
+from typing import Any, ClassVar, Optional, TextIO
 
 
 @dataclass
@@ -80,4 +80,26 @@ class BaseReportManager(ABC):
             return
 
 
-__all__ = ["BaseReportManager"]
+class JsonArtifact:
+    """磁盘 JSON 信封：``load`` / ``save`` 走 ``ArtifactStore`` 的具名文件。
+
+    子类提供 ``artifact_name``、``to_dict``、``from_dict``。指标字段留在子类。
+    """
+
+    artifact_name: ClassVar[str]
+
+    @classmethod
+    def load(cls, output_dir: Path):
+        from core.modules.strategy.core.services.artifacts.store import ArtifactStore
+
+        return cls.from_dict(ArtifactStore.read_json_at(output_dir, cls.artifact_name))
+
+    def save(self, output_dir: Path) -> Path:
+        from core.modules.strategy.core.services.artifacts.store import ArtifactStore
+
+        return ArtifactStore.write_json_at(
+            output_dir, self.artifact_name, self.to_dict()
+        )
+
+
+__all__ = ["BaseReportManager", "JsonArtifact"]

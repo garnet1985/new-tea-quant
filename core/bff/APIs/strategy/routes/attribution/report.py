@@ -19,7 +19,7 @@ class AttributeReportReader:
         group_id: str,
     ) -> Dict[str, Any]:
         return Strategy.load_attribution_report(
-            strategy_name=strategy_name,
+            strategy_key=strategy_name,
             normalized_step=normalized_step,
             group_id=group_id,
         )

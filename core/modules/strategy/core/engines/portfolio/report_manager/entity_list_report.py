@@ -5,13 +5,13 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TextIO, TYPE_CHECKING
+from typing import ClassVar, Any, Dict, List, Optional, TextIO, TYPE_CHECKING
 
 from core.infra.cmd_layout import CmdLayout
 from core.modules.strategy.core.services.artifacts import (
     ENTITY_LIST_FILE,
-    ArtifactStore,
 )
+from core.modules.strategy.core.engines.shared.services.report_manager import JsonArtifact
 
 
 @dataclass
@@ -53,8 +53,10 @@ class EntityListRow:
 
 
 @dataclass
-class EntityListReport:
+class EntityListReport(JsonArtifact):
     """逐股资金摘要报告稿。"""
+
+    artifact_name: ClassVar[str] = "entity_list"
 
     ENTITY_LIST_FILE = ENTITY_LIST_FILE
 
@@ -115,12 +117,6 @@ class EntityListReport:
             created_at=datetime.now().isoformat(),
         )
 
-    @classmethod
-    def load(cls, output_dir: Path) -> "EntityListReport":
-        return cls.from_dict(ArtifactStore.read_json_at(output_dir, "entity_list"))
-
-    def save(self, output_dir: Path) -> Path:
-        return ArtifactStore.write_json_at(output_dir, "entity_list", self.to_dict())
 
     def present(self, stream: Optional[TextIO] = None) -> None:
         out = stream or sys.stdout

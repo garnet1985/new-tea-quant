@@ -10,6 +10,9 @@ from core.modules.strategy.core.engines.shared.services.fill_matcher import (
     DefaultFillMatcher,
     quote_level_exit,
 )
+from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
+)
 
 
 def test_quote_enter_next_open_and_touch() -> None:
@@ -112,5 +115,5 @@ def test_level_map_uses_factor_for_raw_and_ignores_tiny_hfq_gap() -> None:
         "hfq": {"open": 20.0, "high": 20.0000001, "low": 18.0, "close": 20.0},
         "adj_factor": 2.0,
     }
-    assert quote_level_exit(bar, 19.0, downward=True, use_raw=True) == pytest.approx(9.5)
+    assert quote_level_exit(bar, 19.0, downward=True, layer=PriceLayer.RAW) == pytest.approx(9.5)
     assert quote_level_exit(bar, 19.0, downward=True) == pytest.approx(9.5)

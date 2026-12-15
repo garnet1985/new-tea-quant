@@ -21,6 +21,7 @@ from core.modules.strategy.core.engines.portfolio.data_class import (
     PortfolioEvent,
     Position,
     Trade,
+    lot_key,
 )
 from core.modules.strategy.core.engines.portfolio.fee_calculator import FeeCalculator
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
@@ -40,9 +41,135 @@ class OpenLot:
     fired_goal_names: Tuple[str, ...] = ()
 
 
-def _lot_key(entity_id: str, investment_id: str) -> str:
-    """开仓索引键：必须带 entity，否则跨股 investment_id 会串单。"""
-    return f"{str(entity_id or '').strip()}\t{str(investment_id or '').strip()}"
+@dataclass
+class LotFill:
+    """一笔入账结果。``skip`` 非空表示没成交。"""
+
+    trade: Optional[Trade] = None
+    skip: str = ""
+    closed: bool = False
+
+
+def commit_buy(
+    *,
+    event: PortfolioEvent,
+    account: Account,
+    open_lots: Dict[str, OpenLot],
+    shares: int,
+    price: float,
+    fees: float,
+) -> Optional[Trade]:
+    """把已经算好的买单记入账户。现金不够则不动账户。"""
+    entity_id = str(event.entity_id or "").strip()
+    inv_id = str(event.investment_id or "").strip()
+    trade = Trade.make_buy(
+        date=event.date,
+        entity_id=entity_id,
+        investment_id=inv_id,
+        shares=shares,
+        price=price,
+        fees=fees,
+        entry_price_hfq=float(getattr(event, "entry_price_hfq", 0.0) or 0.0),
+    )
+    total_cost = float(trade.total_cost or (trade.amount + trade.fees))
+    if total_cost > account.cash:
+        return None
+    account.cash -= total_cost
+    account.positions[entity_id] = Position(
+        entity_id=entity_id,
+        shares=shares,
+        average_cost=total_cost / shares if shares > 0 else price,
+        current_investment_id=inv_id,
+    )
+    open_lots[lot_key(entity_id, inv_id)] = OpenLot(
+        investment_id=inv_id,
+        entity_id=entity_id,
+        shares=shares,
+        buy_price=price,
+        buy_date=str(event.date or ""),
+        entry_price_hfq=float(getattr(event, "entry_price_hfq", 0.0) or 0.0),
+        initial_shares=shares,
+    )
+    trade.cash_after = account.cash
+    trade.equity_after = account.equity({entity_id: price})
+    return trade
+
+
+def note_fired_goal(lot: OpenLot, event: PortfolioEvent) -> None:
+    name = str(getattr(event, "goal_name", "") or "").strip()
+    if not name:
+        return
+    fired = [item for item in (lot.fired_goal_names or ()) if item]
+    if name not in fired:
+        fired.append(name)
+    lot.fired_goal_names = tuple(fired)
+
+
+def commit_sell(
+    *,
+    event: PortfolioEvent,
+    account: Account,
+    open_lots: Dict[str, OpenLot],
+    allocation: AllocationStrategy,
+    fee_calculator: FeeCalculator,
+    record_goals: bool,
+) -> LotFill:
+    """按 ``exit_ratio`` 卖出。费用按事件日。仓位清空后从账户删掉。"""
+    inv_id = str(event.investment_id or "").strip()
+    entity_id = str(event.entity_id or "").strip()
+    key = lot_key(entity_id, inv_id)
+    lot = open_lots.get(key)
+    if lot is None:
+        return LotFill(skip="not_held")
+    entity_id = lot.entity_id
+    position = account.get_position(entity_id)
+    if position is None or position.shares <= 0:
+        open_lots.pop(key, None)
+        return LotFill(skip="empty")
+    buy_price = float(lot.buy_price or 0.0)
+    if buy_price <= 0:
+        return LotFill(skip="bad_price")
+    remaining = int(position.shares)
+    shares, reason = allocation.plan_sell_shares(
+        remaining=remaining,
+        initial_shares=int(lot.initial_shares or remaining),
+        exit_ratio=getattr(event, "exit_ratio", 1.0),
+        entity_id=entity_id,
+    )
+    if shares <= 0:
+        return LotFill(skip=reason or "empty")
+    if record_goals:
+        note_fired_goal(lot, event)
+    roi = HfqRoi.to_finite(event.roi)
+    proceeds = HfqRoi.mark_value(shares, buy_price, roi)
+    fees = fee_calculator.calculate_fees(
+        proceeds, "sell", as_of_date=str(event.date or "")
+    )
+    trade = Trade.make_sell(
+        date=event.date,
+        entity_id=entity_id,
+        investment_id=inv_id,
+        shares=shares,
+        buy_price=buy_price,
+        roi=roi,
+        fees=fees,
+    )
+    net = float(
+        trade.net_proceeds if trade.net_proceeds is not None else trade.amount - fees
+    )
+    account.cash += net
+    position.realized_profit += float(trade.profit or 0.0)
+    position.shares = max(0, remaining - shares)
+    closed = position.shares <= 0
+    if closed:
+        position.current_investment_id = None
+        open_lots.pop(key, None)
+        account.positions.pop(entity_id, None)
+    else:
+        lot.shares = int(position.shares)
+    trade.cash_after = account.cash
+    trade.equity_after = account.equity({entity_id: float(trade.price or 0.0)})
+    return LotFill(trade=trade, closed=closed)
 
 
 @dataclass
@@ -163,8 +290,8 @@ class PortfolioSimulator:
         if account.open_position_count() >= self.allocation.max_portfolio_size:
             result.skipped_buys += 1
             return
-        lot_key = _lot_key(entity_id, inv_id)
-        if lot_key in open_lots:
+        key = lot_key(entity_id, inv_id)
+        if key in open_lots:
             result.skipped_buys += 1
             return
 
@@ -201,38 +328,17 @@ class PortfolioSimulator:
         fees = self.fee_calculator.calculate_fees(
             shares * price, "buy", as_of_date=str(event.date or "")
         )
-        trade = Trade.make_buy(
-            date=event.date,
-            entity_id=entity_id,
-            investment_id=inv_id,
+        trade = commit_buy(
+            event=event,
+            account=account,
+            open_lots=open_lots,
             shares=shares,
             price=price,
             fees=fees,
-            entry_price_hfq=float(getattr(event, "entry_price_hfq", 0.0) or 0.0),
         )
-        total_cost = float(trade.total_cost or (trade.amount + trade.fees))
-        if total_cost > account.cash:
+        if trade is None:
             result.skipped_buys += 1
             return
-
-        account.cash -= total_cost
-        account.positions[entity_id] = Position(
-            entity_id=entity_id,
-            shares=shares,
-            average_cost=total_cost / shares if shares > 0 else price,
-            current_investment_id=inv_id,
-        )
-        open_lots[lot_key] = OpenLot(
-            investment_id=inv_id,
-            entity_id=entity_id,
-            shares=shares,
-            buy_price=price,
-            buy_date=str(event.date or ""),
-            entry_price_hfq=float(getattr(event, "entry_price_hfq", 0.0) or 0.0),
-            initial_shares=shares,
-        )
-        trade.cash_after = account.cash
-        trade.equity_after = account.equity({entity_id: price})
         result.trades.append(trade)
 
     def _handle_sell(
@@ -242,68 +348,25 @@ class PortfolioSimulator:
         open_lots: Dict[str, OpenLot],
         result: PortfolioSimResult,
     ) -> None:
-        inv_id = str(event.investment_id or "").strip()
-        entity_id = str(event.entity_id or "").strip()
-        lot_key = _lot_key(entity_id, inv_id)
-        lot = open_lots.get(lot_key)
-        if lot is None:
-            result.skipped_sells += 1
-            return
-        entity_id = lot.entity_id
-        position = account.get_position(entity_id)
-        if position is None or position.shares <= 0:
-            result.skipped_sells += 1
-            open_lots.pop(lot_key, None)
-            return
-
-        buy_price = float(lot.buy_price or 0.0)
-        if buy_price <= 0:
-            result.skipped_sells += 1
-            return
-        remaining = int(position.shares)
-        shares, reason = self.allocation.plan_sell_shares(
-            remaining=remaining,
-            initial_shares=int(lot.initial_shares or remaining),
-            exit_ratio=getattr(event, "exit_ratio", 1.0),
-            entity_id=entity_id,
+        filled = commit_sell(
+            event=event,
+            account=account,
+            open_lots=open_lots,
+            allocation=self.allocation,
+            fee_calculator=self.fee_calculator,
+            record_goals=False,
         )
-        if shares <= 0:
-            if reason == "below_min_lot":
+        if filled.trade is None:
+            if filled.skip == "below_min_lot":
                 result.skipped_sell_below_min_lot += 1
             else:
                 result.skipped_sells += 1
             return
-
-        roi = HfqRoi.to_finite(event.roi)
-        proceeds = HfqRoi.mark_value(shares, buy_price, roi)
-        fees = self.fee_calculator.calculate_fees(
-            proceeds, "sell", as_of_date=str(event.date or "")
-        )
-        trade = Trade.make_sell(
-            date=event.date,
-            entity_id=entity_id,
-            investment_id=inv_id,
-            shares=shares,
-            buy_price=buy_price,
-            roi=roi,
-            fees=fees,
-        )
-        net = float(trade.net_proceeds if trade.net_proceeds is not None else trade.amount - fees)
-        account.cash += net
-        position.realized_profit += float(trade.profit or 0.0)
-        position.shares = max(0, remaining - shares)
-        if position.shares <= 0:
-            position.current_investment_id = None
-            open_lots.pop(lot_key, None)
+        if filled.closed:
             result.completed_count += 1
-            if float(trade.profit or 0.0) > 0:
+            if float(filled.trade.profit or 0.0) > 0:
                 result.win_count += 1
-        else:
-            lot.shares = int(position.shares)
-
-        trade.cash_after = account.cash
-        trade.equity_after = account.equity({entity_id: float(trade.price or 0.0)})
-        result.trades.append(trade)
+        result.trades.append(filled.trade)
 
     def _kelly_sample(
         self,
@@ -338,7 +401,7 @@ def index_closed_rois(events: Sequence[PortfolioEvent]) -> List[Tuple[str, float
     for event in events:
         if not event.is_sell():
             continue
-        key = _lot_key(event.entity_id, event.investment_id)
+        key = lot_key(event.entity_id, event.investment_id)
         if not key.strip("\t"):
             continue
         grouped.setdefault(key, []).append(event)
@@ -363,4 +426,11 @@ def index_closed_rois(events: Sequence[PortfolioEvent]) -> List[Tuple[str, float
     return closed
 
 
-__all__ = ["OpenLot", "PortfolioSimResult", "PortfolioSimulator"]
+__all__ = [
+    "LotFill",
+    "OpenLot",
+    "PortfolioSimResult",
+    "PortfolioSimulator",
+    "commit_buy",
+    "commit_sell",
+]

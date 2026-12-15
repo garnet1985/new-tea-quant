@@ -217,7 +217,7 @@ UI：失效 version 标「环境已更新 / 仅供查阅」——指 **这份产
 ## DEC-33：双轴时钟（trade_date vs point）
 
 **采用：** `helpers.trade_date.trade_date_of`；Investment 的 T+N / holding / pending 只认交易日；executor `open_dates` 来自 Calendar，**不是** `timeline.points`。  
-**理由：** 亚日 tick 不能把分钟点数当成持有天数。AsOfSlice 时间戳与 session 生成轴另波。见 general_market_support TODO §3.0。
+**理由：** 亚日 tick 不能把分钟点数当成持有天数。AsOfSlice 时间戳与 session 生成轴另算。
 
 ## DEC-34：FillMatcher；暂缓 TickContext
 

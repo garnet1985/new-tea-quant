@@ -287,6 +287,33 @@ class TestGoalSettings(unittest.TestCase):
         report = settings.validate()
         self.assertTrue(report.is_valid)
 
+    def test_stage_parse_is_cached_until_raw_changes(self) -> None:
+        settings = StrategySettings(
+            raw_settings={
+                "goal": {
+                    "stop_loss": {
+                        "stages": [{"ratio": -0.2, "close_invest": True}],
+                    },
+                    "take_profit": {
+                        "stages": [{"ratio": 0.2, "close_invest": True}],
+                    },
+                },
+            }
+        )
+        goal = settings.goal
+        first = goal.stop_loss_stages
+        self.assertIs(goal.stop_loss_stages, first)
+        self.assertIs(goal.stop_loss, first[0])
+
+        goal.raw_settings["goal"]["stop_loss"]["stages"][0]["ratio"] = -0.1
+        again = goal.stop_loss_stages
+        self.assertIsNot(again, first)
+        assert goal.stop_loss is not None
+        self.assertEqual(goal.stop_loss.ratio, -0.1)
+
+        goal.raw_settings["goal"].pop("take_profit")
+        self.assertIsNone(goal.take_profit)
+
 
 if __name__ == "__main__":
     unittest.main()

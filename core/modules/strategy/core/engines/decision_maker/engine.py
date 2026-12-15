@@ -70,6 +70,7 @@ from core.modules.strategy.core.engines.shared.enum_result_contract.enum_results
 )
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
     SafeBarValue,
 )
 from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
@@ -1111,7 +1112,7 @@ class DecisionEngine:
         """浮动盈亏只走 hfq ROI；缺后复权价则不报百分比。"""
         bar = self._bar_on(lot.entity_id, self.current_date)
         hfq_close = (
-            SafeBarValue.optional_float(bar, "close", use_hfq=True) if bar else None
+            SafeBarValue.optional_float(bar, "close", layer=PriceLayer.HFQ) if bar else None
         )
         entry_hfq = float(lot.entry_price_hfq or 0.0)
         if hfq_close is None or hfq_close <= 0 or entry_hfq <= 0:

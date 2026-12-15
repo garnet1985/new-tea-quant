@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.infra.utils import Utils
 from core.infra.db.contracts import (
     TABLE_KINDS,
     SchemaManager,
@@ -18,7 +19,6 @@ from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 _SUBJECT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
 _MODULE_REQUIRED = (
@@ -143,7 +143,7 @@ class UserTableOps:
                 )
                 written.append("schema.py")
             if model_body.strip():
-                syntax = cls._syntax_error(model_body, "model.py")
+                syntax = Utils.source.syntax_error(model_body, "model.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "DbBaseModel" not in model_body:
@@ -211,13 +211,13 @@ class UserTableOps:
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + [f"无法加载 schema.py: {exc}"]),
+                "errors": Utils.source.unique(errors + [f"无法加载 schema.py: {exc}"]),
             }
         if not isinstance(schema, dict):
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + ["schema 不是 dict"]),
+                "errors": Utils.source.unique(errors + ["schema 不是 dict"]),
             }
 
         blocked = cls.refuse_core_structural(str(schema.get("name") or ""))
@@ -251,7 +251,7 @@ class UserTableOps:
                 errors.append(f"注册失败: {exc}")
 
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
         return {
             "ok": True,
             "key": parsed,
@@ -400,13 +400,7 @@ class UserTableOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path)
 
     @classmethod
     def _normalize_key(cls, key: str) -> str | Dict[str, Any]:
@@ -494,7 +488,7 @@ class UserTableOps:
 
     @classmethod
     def _schema_shape_error(cls, body: str) -> str:
-        syntax = cls._syntax_error(body, "schema.py")
+        syntax = Utils.source.syntax_error(body, "schema.py")
         if syntax:
             return syntax
         schema = cls._load_schema_dict(body)
@@ -525,21 +519,3 @@ class UserTableOps:
                             return None
                         return value if isinstance(value, dict) else None
         return None
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

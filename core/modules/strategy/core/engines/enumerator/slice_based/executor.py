@@ -31,7 +31,10 @@ from core.modules.strategy.core.engines.shared.services.opportunity_factory impo
 from core.modules.strategy.core.engines.enumerator.common.state.investment_tracker import (
     InvestmentTracker,
 )
-from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
+from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
+    SafeBarValue,
+)
 from core.modules.strategy.core.services.entity_loader.strategy_data_resolver import (
     StrategyDataResolver,
 )
@@ -438,8 +441,8 @@ class SliceTaskState:
             stock_info=stock_info,
             trigger_date=as_of,
             trigger_price=SafeBarValue.float(bar, "close"),
-            trigger_price_raw=SafeBarValue.float(bar, "close", use_raw=True),
-            trigger_price_hfq=SafeBarValue.float(bar, "close", use_hfq=True),
+            trigger_price_raw=SafeBarValue.float(bar, "close", layer=PriceLayer.RAW),
+            trigger_price_hfq=SafeBarValue.float(bar, "close", layer=PriceLayer.HFQ),
             status_tags_provider=self.entity_contracts.get(DATA_KEY.STOCK_ST_PERIODS),
             hook_runtime=self.hook_runtime,
         )

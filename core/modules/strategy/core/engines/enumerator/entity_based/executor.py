@@ -35,6 +35,7 @@ from core.modules.strategy.core.engines.shared.services.opportunity_factory impo
     OpportunityFactory,
 )
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
     SafeBarValue,
 )
 from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
@@ -284,8 +285,8 @@ class EntityTaskState:
                 stock_info=self._stock_info.get(entity_id, {"id": entity_id}),
                 trigger_date=now,
                 trigger_price=SafeBarValue.float(bar, "close"),
-                trigger_price_raw=SafeBarValue.float(bar, "close", use_raw=True),
-                trigger_price_hfq=SafeBarValue.float(bar, "close", use_hfq=True),
+                trigger_price_raw=SafeBarValue.float(bar, "close", layer=PriceLayer.RAW),
+                trigger_price_hfq=SafeBarValue.float(bar, "close", layer=PriceLayer.HFQ),
                 status_tags_provider=self.entity_contracts.get(DATA_KEY.STOCK_ST_PERIODS),
                 hook_runtime=self.hook_runtime,
             )

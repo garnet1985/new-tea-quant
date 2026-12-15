@@ -1,6 +1,6 @@
 # 自动升级：设计初衷与方案选择
 
-**状态：** P0–P2 已实施；推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../../../docs/backlog/auto_upgrade/TODO.md)  
+**状态：** P0–P2 已实施。择机再做的只有：人工清单进进度页、备份与升级日志的跨版本保留、用户清掉 staging 后的 resume、Slow renew 改子进程。  
 **正式拍板摘要：** [`../DECISIONS.md`](../DECISIONS.md) DEC-03 起  
 **相关：** [`../ARCHITECTURE.md`](../ARCHITECTURE.md)、[`../../core/orchestrator/README.md`](../../core/orchestrator/README.md)
 

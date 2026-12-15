@@ -43,9 +43,9 @@
 
 - 择机挪到根，或 DECISIONS 写明「允许 `core/` 门面」。
 
-### strategy · `strategy_name` vs `strategy_key` 双轨
+### strategy · HTTP/JSON 仍写 `strategy_name`
 
-- 门面/BFF/URL 多用 `strategy_name`；进度/sim 部分用 `strategy_key` → 对外收敛命名。
+- 模块参数已收成 `strategy_key`。BFF 路径段和响应 JSON 的 `strategy_name` 与界面一起改。
 
 ### strategy · 门面膨胀（空转代理）
 
@@ -123,8 +123,7 @@
 ### market_rules · 长期扩展（专题已收口）
 
 - forex / crypto / commodity stub；港股逐股手数等能力扩展  
-- stratified 可选按 `stock.list` 行业等元数据字段分层（现仅 `sampling.strata` + `id_pattern`）  
-- 调研底稿只读：[`../general_market_support/market_rules_research/`](../general_market_support/market_rules_research/)
+- stratified 可选按 `stock.list` 行业等元数据字段分层（现仅 `sampling.strata` + `id_pattern`）
 
 ### strategy / 亚日 · 框架抛光（非阻塞）
 
@@ -150,7 +149,6 @@
 
 ### updater
 
-- 自动升级主线（P0–P2）已落地；剩余推迟项见 [`../auto_upgrade/TODO.md`](../auto_upgrade/TODO.md)。
 - 择机：Slow renew 子进程化、orchestrator 文档再瘦、cleanup review 按文件夹扫一遍。
 
 ### ntq_knowledge / 模块 USER_GUIDE 并入后精修
@@ -163,9 +161,7 @@
 
 ## 相关
 
-- [`CORE_MODULE_STANDARDS.md`](../../../CORE_MODULE_STANDARDS.md)、[`CODE_STYLE.md`](../../../CODE_STYLE.md) §13  
-- 市场 / 原 market_profile（归档）：[`../general_market_support/TODO.md`](../general_market_support/TODO.md)  
-- 契约另册：[`../circulating_data_contract/TODO.md`](../circulating_data_contract/TODO.md)
+- [`CORE_MODULE_STANDARDS.md`](../../../CORE_MODULE_STANDARDS.md)、[`CODE_STYLE.md`](../../../CODE_STYLE.md) §13
 
 ## Userspace 扩展内聚（跟进）
 

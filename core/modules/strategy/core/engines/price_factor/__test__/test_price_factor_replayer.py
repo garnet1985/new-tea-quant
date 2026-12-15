@@ -324,10 +324,8 @@ def test_trading_holding_days_skips_weekends() -> None:
 
 
 def test_calendar_holding_days_projects_bar_time() -> None:
-    from core.modules.strategy.core.engines.price_factor.executor import (
-        _calendar_holding_days,
-    )
+    from core.modules.strategy.core.engines.shared.open_book import try_calendar_span
 
-    assert _calendar_holding_days("202501020930", "202501051500") == 3
-    assert _calendar_holding_days("20250102", "20250105") == 3
-    assert _calendar_holding_days("", "20250105") is None
+    assert try_calendar_span("202501020930", "202501051500") == 3
+    assert try_calendar_span("20250102", "20250105") == 3
+    assert try_calendar_span("", "20250105") is None

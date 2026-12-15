@@ -48,7 +48,10 @@ from core.modules.strategy.core.engines.shared.services.fill_matcher import (
     quote_level_exit,
 )
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
-from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
+from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
+    SafeBarValue,
+)
 
 if TYPE_CHECKING:
     from core.modules.strategy.core.engines.shared.services.fill_matcher import FillMatcher
@@ -559,9 +562,9 @@ class Investment(Opportunity):
         held = self._settlement_days_held(entry_date, as_of, self.open_dates)
         return self._rules().is_allowed_to_sell(held)
 
-    def _monitor_px(self, bar: Dict[str, Any], *, use_hfq: bool = False) -> float:
+    def _monitor_px(self, bar: Dict[str, Any], *, layer: str = PriceLayer.QFQ) -> float:
         model = str(self.settings.simulation.monitor_price or "close").strip().lower() or "close"
-        return SafeBarValue.price_for_model(bar, model, use_hfq=use_hfq)
+        return SafeBarValue.price_for_model(bar, model, layer=layer)
 
     def _hfq_basis(self) -> float:
         return float(self.entry.price_hfq or 0.0)
@@ -625,7 +628,7 @@ class Investment(Opportunity):
         if cfg is None:
             return False
         basis = self._hfq_basis()
-        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
         # 相对收益需 /basis；basis<=0 时本 tick 无法定义，不代表价格非法
         if basis <= 0 or low is None:
             return False
@@ -652,8 +655,8 @@ class Investment(Opportunity):
         cfg = self.settings.goal.dynamic_loss
         if cfg is None:
             return False
-        high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
-        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
         basis = self._hfq_basis()
         peak = self.runtime_state.dynamic_loss_peak
         if peak is None:
@@ -688,7 +691,7 @@ class Investment(Opportunity):
         basis = self._hfq_basis()
         if basis <= 0:
             return False
-        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
         if low is None:
             return False
         triggered = self.runtime_state.triggered_stop_loss_ids
@@ -737,7 +740,7 @@ class Investment(Opportunity):
         basis = self._hfq_basis()
         if basis <= 0:
             return False
-        high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
         if high is None:
             return False
         triggered = self.runtime_state.triggered_take_profit_ids
@@ -847,8 +850,8 @@ class Investment(Opportunity):
                 self.runtime_state.protect_armed_as_of = str(as_of or "")
             elif action == "set_dynamic_loss":
                 self.runtime_state.dynamic_loss_active = True
-                monitor = self._monitor_px(bar, use_hfq=True)
-                high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
+                monitor = self._monitor_px(bar, layer=PriceLayer.HFQ)
+                high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
                 peak = monitor
                 if high is not None:
                     peak = max(monitor, high)
@@ -1026,8 +1029,8 @@ class Investment(Opportunity):
         price = self._resolve_entry_price(as_of, bar)
         if price is None:
             return
-        raw_price = self._resolve_entry_price(as_of, bar, use_raw=True)
-        hfq_price = self._resolve_entry_price(as_of, bar, use_hfq=True)
+        raw_price = self._resolve_entry_price(as_of, bar, layer=PriceLayer.RAW)
+        hfq_price = self._resolve_entry_price(as_of, bar, layer=PriceLayer.HFQ)
         at_limit_up, prev_close = self._eval_limit_up(price, bar)
         self.entry = EnterState(
             price=price,
@@ -1046,8 +1049,7 @@ class Investment(Opportunity):
         as_of: str,
         bar: Dict[str, Any],
         *,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
         check_tradability: bool = True,
     ) -> Optional[float]:
         """Entry fill price for this tick, or ``None`` if not ready / blocked.
@@ -1055,6 +1057,7 @@ class Investment(Opportunity):
         ``enter_price``: ``next_open`` | ``touch`` | ``open`` | ``close``。
         ``touch``：限价=``trigger_price``，当日 high/low 触及则成交。
         """
+        name = PriceLayer.parse(layer)
         if self.lifecycle != Lifecycle.PENDING_TO_ENTER:
             return None
         model = str(self.settings.simulation.enter_price or "touch").strip().lower()
@@ -1065,18 +1068,17 @@ class Investment(Opportunity):
             bar=bar,
             trigger_price=float(self.trigger_price or 0.0),
             trigger_price_hfq=float(self.trigger_price_hfq or 0.0),
-            use_raw=use_raw,
-            use_hfq=use_hfq,
+            layer=name,
         )
         if price is None:
             return None
-        if check_tradability and not use_raw and not use_hfq:
+        if check_tradability and name == PriceLayer.QFQ:
             if self._is_enter_blocked_by_halt(bar):
                 return None
             if self._is_enter_blocked_by_limit_up(price, bar):
                 return None
         slipped = self.settings.simulation.tradability.slippage.apply_enter(price)
-        if use_raw or use_hfq:
+        if name != PriceLayer.QFQ:
             return slipped
         return self._round_to_tick(slipped)
 
@@ -1144,14 +1146,14 @@ class Investment(Opportunity):
             fill_as_of,
             fill_bar,
             price_model=price_model,
-            use_raw=True,
+            layer=PriceLayer.RAW,
             check_tradability=False,
         )
         exit_price_hfq = self._resolve_exit_price(
             fill_as_of,
             fill_bar,
             price_model=price_model,
-            use_hfq=True,
+            layer=PriceLayer.HFQ,
             check_tradability=False,
         )
         basis_hfq = self._hfq_basis()
@@ -1230,11 +1232,11 @@ class Investment(Opportunity):
         bar: Dict[str, Any],
         *,
         price_model: Optional[str] = None,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
         check_tradability: bool = True,
     ) -> Optional[float]:
         """Exit fill price for this tick, or ``None`` if not ready / blocked."""
+        name = PriceLayer.parse(layer)
         if self.pending_exit is None:
             return None
         if self.lifecycle not in (Lifecycle.OPEN, Lifecycle.PENDING_TO_EXIT):
@@ -1258,8 +1260,7 @@ class Investment(Opportunity):
                 bar,
                 float(pending.level_hfq),
                 downward=bool(pending.level_down),
-                use_raw=use_raw,
-                use_hfq=use_hfq,
+                layer=name,
             )
         if exit_price is None:
             exit_price = self._matcher().quote_exit(
@@ -1267,18 +1268,17 @@ class Investment(Opportunity):
                 as_of=str(as_of or "").strip(),
                 bar=bar,
                 defer_armed_as_of=defer_armed,
-                use_raw=use_raw,
-                use_hfq=use_hfq,
+                layer=name,
             )
         if exit_price is None:
             return None
-        if check_tradability and not use_raw and not use_hfq:
+        if check_tradability and name == PriceLayer.QFQ:
             if self._is_exit_blocked_by_halt(bar):
                 return None
             if self._is_exit_blocked_by_limit_down(exit_price, bar):
                 return None
         slipped = self.settings.simulation.tradability.slippage.apply_exit(exit_price)
-        if use_raw or use_hfq:
+        if name != PriceLayer.QFQ:
             return slipped
         return self._round_to_tick(slipped)
 
@@ -1358,15 +1358,15 @@ class Investment(Opportunity):
             or self.trigger_date
             or ""
         ).strip()
-        price = SafeBarValue.price_for_model(signal_bar, "close", use_raw=False)
+        price = SafeBarValue.price_for_model(signal_bar, "close", layer=PriceLayer.QFQ)
         at_limit_up, prev_close = self._eval_limit_up(price, signal_bar)
         price = self._round_to_tick(
             self.settings.simulation.tradability.slippage.apply_enter(price)
         )
-        raw_price = SafeBarValue.price_for_model(signal_bar, "close", use_raw=True)
+        raw_price = SafeBarValue.price_for_model(signal_bar, "close", layer=PriceLayer.RAW)
         if raw_price > 0:
             raw_price = self.settings.simulation.tradability.slippage.apply_enter(raw_price)
-        hfq_price = SafeBarValue.price_for_model(signal_bar, "close", use_hfq=True)
+        hfq_price = SafeBarValue.price_for_model(signal_bar, "close", layer=PriceLayer.HFQ)
         if hfq_price > 0:
             hfq_price = self.settings.simulation.tradability.slippage.apply_enter(hfq_price)
         self.entry = EnterState(
@@ -1552,9 +1552,9 @@ class Investment(Opportunity):
         if self.lifecycle != Lifecycle.OPEN:
             return
         basis = self._hfq_basis()
-        high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
-        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
-        close = SafeBarValue.optional_float(bar, "close", use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
+        close = SafeBarValue.optional_float(bar, "close", layer=PriceLayer.HFQ)
         if high is None:
             high = close
         if low is None:

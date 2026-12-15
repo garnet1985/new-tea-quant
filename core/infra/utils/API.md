@@ -1,8 +1,8 @@
 # Utils API 文档
 
-**模块：** `infra.utils` · **版本：** `0.6.1`
+**模块：** `infra.utils` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低支持核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -17,7 +17,11 @@
 
 ## Utils
 
-**描述：** 通用无业务工具门面 — `date` / `types` / `io` / `math` / `markdown` / `locale` / `pkg` / `net` / `process`
+**描述：** 通用无业务工具门面 — `date` / `types` / `io` / `math` / `markdown` / `locale` / `pkg` / `net` / `process` / `source`
+
+### source
+
+`Utils.source` 绑定 `SourceText`。用户扩展落盘共用：`syntax_error`、`syntax_error_file`、`unique`、`valid_folder_key`、`coerce_json_literals`、`python_literal`、`dict_after`、`scrub_path`、`write_settings_meta_key`、`resolve_child`。
 
 ### date
 

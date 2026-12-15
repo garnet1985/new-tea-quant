@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from core.modules.strategy.core.engines.shared.services.hfq_roi.hfq_roi import HfqRoi
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
     SafeBarValue,
 )
 from core.modules.strategy.core.helpers.trade_date import trade_date_of
@@ -34,17 +35,23 @@ def is_closed_trade(row: Any) -> bool:
     return True
 
 
-def calendar_span(start: str, end: str) -> int:
+def try_calendar_span(start: str, end: str) -> Optional[int]:
+    """自然日跨度。日期解析不了则返回 None，同一天为 0。亚日戳先落到交易日。"""
     a = trade_date_of(start)
     b = trade_date_of(end)
     if not a or not b:
-        return 0
+        return None
     try:
         d0 = datetime.strptime(a, "%Y%m%d")
         d1 = datetime.strptime(b, "%Y%m%d")
     except ValueError:
-        return 0
+        return None
     return max(0, (d1 - d0).days)
+
+
+def calendar_span(start: str, end: str) -> int:
+    spanned = try_calendar_span(start, end)
+    return 0 if spanned is None else spanned
 
 
 def _median(values: Sequence[float]) -> float:
@@ -248,7 +255,7 @@ def stamp_open_position(investment: Any) -> Dict[str, float | str]:
     if not isinstance(bar, dict) or not bar:
         return empty
     close_qfq = SafeBarValue.optional_float(bar, "close")
-    close_hfq = SafeBarValue.optional_float(bar, "close", use_hfq=True)
+    close_hfq = SafeBarValue.optional_float(bar, "close", layer=PriceLayer.HFQ)
     if close_qfq is None and close_hfq is None:
         return empty
     raw_day = str(bar.get("date") or bar.get("bar_time") or "").strip()
@@ -265,35 +272,65 @@ def stamp_open_position(investment: Any) -> Dict[str, float | str]:
     }
 
 
-def _walk_open_lots(trades: Sequence[Any]) -> List[Dict[str, Any]]:
-    """按股票 + 机会号累计股数。卖出没有 ``exit_ratio``，用成交股数扣。"""
-    lots: Dict[str, Dict[str, Any]] = {}
+@dataclass
+class LotShares:
+    """一笔机会上的剩余股数。卖光后 ``shares`` 为 0，``last_sell`` 仍保留。"""
+
+    entity_id: str
+    investment_id: str
+    shares: int = 0
+    first_buy: str = ""
+    last_sell: str = ""
+
+
+def accumulate_lot_shares(trades: Sequence[Any]) -> List[LotShares]:
+    """按股票 + 机会号累计剩余股数。卖出用成交股数扣，不按手数加减一。"""
+    from core.modules.strategy.core.engines.portfolio.data_class import lot_key
+
+    ordered: Dict[str, LotShares] = {}
     for trade in trades or ():
         entity = str(getattr(trade, "entity_id", "") or "").strip()
         inv = str(getattr(trade, "investment_id", "") or "").strip()
-        key = f"{entity}:{inv}"
-        slot = lots.setdefault(
-            key, {"shares": 0, "date": "", "entity": entity}
-        )
+        if not entity:
+            continue
         shares = int(getattr(trade, "shares", 0) or 0)
-        if bool(getattr(trade, "is_buy", lambda: False)()):
-            if not slot["date"]:
-                slot["date"] = str(getattr(trade, "date", "") or "")
-            slot["shares"] = int(slot["shares"]) + shares
-            slot["entity"] = entity
-        elif bool(getattr(trade, "is_sell", lambda: False)()):
-            slot["shares"] = max(0, int(slot["shares"]) - shares)
+        key = lot_key(entity, inv)
+        day = str(getattr(trade, "date", "") or "")
+        is_buy = bool(getattr(trade, "is_buy", lambda: False)())
+        is_sell = bool(getattr(trade, "is_sell", lambda: False)())
+        if is_buy:
+            slot = ordered.get(key)
+            if slot is None:
+                slot = LotShares(
+                    entity_id=entity,
+                    investment_id=inv,
+                    first_buy=day,
+                )
+                ordered[key] = slot
+            elif not slot.first_buy:
+                slot.first_buy = day
+            slot.shares += shares
+        elif is_sell and key in ordered:
+            slot = ordered[key]
+            slot.shares = max(0, int(slot.shares) - shares)
+            if day:
+                slot.last_sell = day
+    return list(ordered.values())
+
+
+def _walk_open_lots(trades: Sequence[Any]) -> List[LotShares]:
+    """仍有剩余股数、并且有买入日的机会。"""
     return [
         slot
-        for slot in lots.values()
-        if int(slot["shares"]) > 0 and str(slot["date"])
+        for slot in accumulate_lot_shares(trades)
+        if int(slot.shares) > 0 and str(slot.first_buy)
     ]
 
 
 def portfolio_open_days(trades: Sequence[Any], end_date: str) -> List[int]:
     """仍有剩余股数的买入，持有到曲线末日的自然日。"""
     return [
-        calendar_span(str(slot["date"]), end_date)
+        calendar_span(str(slot.first_buy), end_date)
         for slot in _walk_open_lots(trades)
     ]
 
@@ -301,8 +338,8 @@ def portfolio_open_days(trades: Sequence[Any], end_date: str) -> List[int]:
 def portfolio_open_heads(trades: Sequence[Any], end_date: str) -> List[OpenHead]:
     heads = [
         OpenHead(
-            entity_id=str(slot["entity"]),
-            days=calendar_span(str(slot["date"]), end_date),
+            entity_id=str(slot.entity_id),
+            days=calendar_span(str(slot.first_buy), end_date),
         )
         for slot in _walk_open_lots(trades)
     ]
@@ -314,7 +351,10 @@ __all__ = [
     "BOUNDARY_EXIT_REASONS",
     "OpenBook",
     "OpenHead",
+    "LotShares",
+    "accumulate_lot_shares",
     "calendar_span",
+    "try_calendar_span",
     "is_closed_trade",
     "portfolio_open_days",
     "portfolio_open_heads",

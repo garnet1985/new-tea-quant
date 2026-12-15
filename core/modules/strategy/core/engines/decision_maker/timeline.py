@@ -13,17 +13,16 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from core.infra.utils import Utils
-from core.modules.strategy.core.engines.portfolio.data_class import PortfolioEvent
+from core.modules.strategy.core.engines.portfolio.data_class import (
+    PortfolioEvent,
+    lot_key,
+)
 from core.modules.strategy.core.engines.shared.enum_result_contract.enum_result import (
     EnumResult,
 )
 from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
 
 logger = logging.getLogger(__name__)
-
-
-def lot_key(entity_id: str, investment_id: str) -> str:
-    return f"{str(entity_id or '').strip()}\t{str(investment_id or '').strip()}"
 
 
 def _event_stamp(raw: Any) -> str:

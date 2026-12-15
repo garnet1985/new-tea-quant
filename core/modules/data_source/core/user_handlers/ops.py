@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
 from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 from core.modules.data_source.core.data_class.error import DataSourceConfigError
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
@@ -134,7 +135,7 @@ class DataSourceHandlerOps:
         written: List[str] = []
         try:
             if handler_body.strip():
-                syntax = cls._syntax_error(handler_body, "handler.py")
+                syntax = Utils.source.syntax_error(handler_body, "handler.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "DataSourceHooks" not in handler_body:
@@ -155,7 +156,7 @@ class DataSourceHandlerOps:
                 )
                 written.append("handler.py")
             if settings_body.strip():
-                syntax = cls._syntax_error(settings_body, "settings.py")
+                syntax = Utils.source.syntax_error(settings_body, "settings.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 (dest / "settings.py").write_text(
@@ -297,7 +298,7 @@ class DataSourceHandlerOps:
             return {
                 "ok": False,
                 "key": mapping_key,
-                "errors": cls._unique(
+                "errors": Utils.source.unique(
                     errors + [f"找不到 settings.py（key={mapping_key}）"]
                 ),
             }
@@ -321,7 +322,7 @@ class DataSourceHandlerOps:
                 errors.append(f"无法读取 {label}")
 
         if errors:
-            return {"ok": False, "key": mapping_key, "errors": cls._unique(errors)}
+            return {"ok": False, "key": mapping_key, "errors": Utils.source.unique(errors)}
 
         config_dict = DataSourceManagerHelper.load_config_from_py(settings_path)
         if not isinstance(config_dict, dict):
@@ -384,7 +385,7 @@ class DataSourceHandlerOps:
                     errors.append(f"depends_on 引用不存在的数据源: {dep_s}")
 
         if errors:
-            return {"ok": False, "key": mapping_key, "errors": cls._unique(errors)}
+            return {"ok": False, "key": mapping_key, "errors": Utils.source.unique(errors)}
 
         return {
             "ok": True,
@@ -409,13 +410,7 @@ class DataSourceHandlerOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path)
 
     @classmethod
     def _normalize_key(cls, key: str) -> str | Dict[str, Any]:
@@ -635,21 +630,3 @@ class DataSourceHandlerOps:
             inner = ", ".join(cls._py_literal(x) for x in value)
             return f"[{inner}]"
         return repr(value)
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

@@ -66,9 +66,9 @@ class AttributeStatus:
     """判断工作台归因按钮是否可点。visible 表示本层主回测已完成。"""
 
     @classmethod
-    def probe(cls, strategy_name: str, norm_step: str) -> Dict[str, Any]:
+    def probe(cls, strategy_key: str, norm_step: str) -> Dict[str, Any]:
         """检查本层按钮是否可见、是否可点。"""
-        name = str(strategy_name or "").strip()
+        name = str(strategy_key or "").strip()
         step = str(norm_step or "").strip()
         kind = WorkbenchStep.parse(step).to_simulate_kind()
         folder = Strategy.resolve_folder(name)
@@ -107,9 +107,9 @@ class AttributeStatus:
 
     @classmethod
     def _has_primary(
-        cls, folder: Path, strategy_name: str, kind
+        cls, folder: Path, strategy_key: str, kind
     ) -> Tuple[bool, Optional[str]]:
-        info = DiscoveryService.find_strategy(strategy_name)
+        info = DiscoveryService.find_strategy(strategy_key)
         if info is None:
             return False, None
         try:
@@ -129,7 +129,7 @@ class AttributeStatus:
         except Exception:
             logger.exception(
                 "attribute status primary probe failed strategy=%s kind=%s",
-                strategy_name,
+                strategy_key,
                 getattr(kind, "value", kind),
             )
             return False, None
@@ -158,7 +158,7 @@ class AttributeStatus:
     def _last_group_id(
         cls,
         folder: Path,
-        strategy_name: str,
+        strategy_key: str,
         norm_step: str,
         primary_version_id: Optional[str],
     ) -> Optional[str]:
@@ -166,7 +166,7 @@ class AttributeStatus:
         parent = str(primary_version_id or "").strip()
         if not parent:
             return None
-        info = DiscoveryService.find_strategy(strategy_name)
+        info = DiscoveryService.find_strategy(strategy_key)
         if info is None:
             return None
         env_fp = str(FingerprintCalculator.to_env_fingerprint(info) or "").strip()

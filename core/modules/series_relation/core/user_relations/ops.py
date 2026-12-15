@@ -10,12 +10,12 @@ from typing import Any, Dict, List, Optional
 
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 from core.modules.series_relation.const import SETTINGS_FILE_NAME
 from core.modules.series_relation.core.persist.settings_io import write_settings_py
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用模板目录名"
 
 
@@ -95,7 +95,7 @@ class UserSeriesRelationOps:
         if not body.strip():
             return {"ok": False, "error": "必须提供 settings_py"}
 
-        syntax = cls._syntax_error(body, SETTINGS_FILE_NAME)
+        syntax = Utils.source.syntax_error(body, SETTINGS_FILE_NAME)
         if syntax:
             return {"ok": False, "key": parsed, "error": syntax}
         shape = cls._settings_shape_error(body)
@@ -185,7 +185,7 @@ class UserSeriesRelationOps:
         )
         errors.extend(v_errors)
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         return {
             "ok": True,
@@ -254,13 +254,7 @@ class UserSeriesRelationOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path)
 
     @classmethod
     def _normalize_key(cls, key: str) -> str | Dict[str, Any]:
@@ -343,24 +337,6 @@ class UserSeriesRelationOps:
                             return None
                         return value if isinstance(value, dict) else None
         return None
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out
 
 
 def _py_str(value: str) -> str:

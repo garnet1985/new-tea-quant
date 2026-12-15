@@ -414,7 +414,7 @@ class Strategy:
 
     @staticmethod
     def _resolve_simulation_output_dir_candidates(
-        strategy_name: str,
+        strategy_key: str,
         *,
         step: str,
         slot: Optional[Dict[str, Any]] = None,
@@ -423,7 +423,7 @@ class Strategy:
         from .enums import WorkbenchStep
         from .services.artifacts import ArtifactStore
 
-        sn = str(strategy_name or "").strip()
+        sn = str(strategy_key or "").strip()
         if not sn:
             return []
 
@@ -796,7 +796,7 @@ class Strategy:
 
     @staticmethod
     def resolve_simulation_output_dirs(
-        strategy_name: str,
+        strategy_key: str,
         *,
         step: str,
         slot: Optional[Dict[str, Any]] = None,
@@ -804,7 +804,7 @@ class Strategy:
     ) -> List[Path]:
         """Absolute version-dir candidates for enum / price / portfolio."""
         return Strategy._resolve_simulation_output_dir_candidates(
-            strategy_name,
+            strategy_key,
             step=step,
             slot=slot,
             workbench_version=workbench_version,
@@ -1320,32 +1320,32 @@ class Strategy:
     # --- workbench snapshot 读模型（磁盘 registry；UI hydrate 仍在 BFF）---
 
     @staticmethod
-    def fetch_workbench_latest(strategy_name: str) -> Optional[Dict[str, Any]]:
+    def fetch_workbench_latest(strategy_key: str) -> Optional[Dict[str, Any]]:
         """最新仿真 version 行，或冷启动 version=0。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.fetch_latest(strategy_name)
+        return WorkbenchSnapshots.fetch_latest(strategy_key)
 
     @staticmethod
     def fetch_workbench_by_version(
-        strategy_name: str,
+        strategy_key: str,
         version: int,
     ) -> Optional[Dict[str, Any]]:
         """指定主 version 的磁盘 snapshot。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.fetch_by_version(strategy_name, int(version))
+        return WorkbenchSnapshots.fetch_by_version(strategy_key, int(version))
 
     @staticmethod
     def list_workbench_versions(
-        strategy_name: str,
+        strategy_key: str,
         *,
         limit: int = 10,
     ) -> List[Dict[str, Any]]:
         """Version 下拉：新→旧，含 env_invalid / expires_soon。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.list_dropdown(strategy_name, limit=limit)
+        return WorkbenchSnapshots.list_dropdown(strategy_key, limit=limit)
 
     @staticmethod
     def parse_workbench_version_id(version_id: str) -> Optional[int]:
@@ -1356,13 +1356,13 @@ class Strategy:
 
     @staticmethod
     def workbench_ui_flags(
-        strategy_name: str,
+        strategy_key: str,
         row: Dict[str, Any],
     ) -> Dict[str, bool]:
         """工作台 UI 标志（是否有落盘 snapshot / 其它 version / env 失效）。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.ui_flags(strategy_name, row)
+        return WorkbenchSnapshots.ui_flags(strategy_key, row)
 
     @staticmethod
     def parse_version_spec(raw: object) -> tuple:
@@ -1431,7 +1431,7 @@ class Strategy:
 
     @staticmethod
     def verify_settings_restore_fingerprint(
-        strategy_name: str,
+        strategy_key: str,
         version: int,
         settings_snapshot: Dict[str, Any],
     ) -> Optional[str]:
@@ -1441,7 +1441,7 @@ class Strategy:
         from .services.artifacts.version_meta import VersionMetaStore
         from .services.fingerprint import FingerprintCalculator
 
-        folder = Strategy.resolve_folder(strategy_name)
+        folder = Strategy.resolve_folder(strategy_key)
         root = ArtifactStore.simulations_root(folder)
         entry = VersionMetaStore.get_registry_entry(root, str(int(version)))
         expected = str((entry or {}).get("execute_fp") or "").strip()
@@ -1460,16 +1460,16 @@ class Strategy:
         return None
 
     @staticmethod
-    def probe_attribute_status(strategy_name: str, norm_step: str) -> Dict[str, Any]:
+    def probe_attribute_status(strategy_key: str, norm_step: str) -> Dict[str, Any]:
         """工作台归因按钮可见/可点探测。"""
         from .services.attribute_status import AttributeStatus
 
-        return AttributeStatus.probe(strategy_name, norm_step)
+        return AttributeStatus.probe(strategy_key, norm_step)
 
     @staticmethod
     def load_attribution_report(
         *,
-        strategy_name: str,
+        strategy_key: str,
         normalized_step: str,
         group_id: str,
     ) -> Dict[str, Any]:
@@ -1477,7 +1477,7 @@ class Strategy:
         from .services.attribution_report import AttributionReport
 
         return AttributionReport.load(
-            strategy_name=strategy_name,
+            strategy_key=strategy_key,
             normalized_step=normalized_step,
             group_id=group_id,
         )

@@ -14,7 +14,10 @@ from core.modules.strategy.core.engines.price_factor.helpers.holding import (
     position_fully_closed,
 )
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
-from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
+from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
+    SafeBarValue,
+)
 from core.modules.strategy.core.engines.shared.services.strategy_settings import (
     StrategySettings,
 )
@@ -68,13 +71,10 @@ def _theoretical_exit_price(
     bar: Dict[str, Any],
     exit_price_model: str,
     *,
-    use_hfq: bool = False,
+    layer: str = PriceLayer.QFQ,
 ) -> float:
     model = _exit_fill_model(exit_price_model)
-    return float(
-        SafeBarValue.price_for_model(bar, model, use_raw=False, use_hfq=use_hfq)
-        or 0.0
-    )
+    return float(SafeBarValue.price_for_model(bar, model, layer=layer) or 0.0)
 
 
 def _is_blocked_at_limit_down(
@@ -202,7 +202,7 @@ def retry_deferred_exits(
 
         still_pending: List[Dict[str, Any]] = []
         for src in remaining_skipped:
-            qfq_px = _theoretical_exit_price(bar, exit_price_model, use_hfq=False)
+            qfq_px = _theoretical_exit_price(bar, exit_price_model, layer=PriceLayer.QFQ)
             if qfq_px <= 0:
                 still_pending.append(src)
                 continue
@@ -245,7 +245,7 @@ def retry_deferred_exits(
                     )
                 except Exception:
                     at_limit = None
-            hfq_px = _theoretical_exit_price(bar, exit_price_model, use_hfq=True)
+            hfq_px = _theoretical_exit_price(bar, exit_price_model, layer=PriceLayer.HFQ)
             sell_hfq = slip.apply_exit(hfq_px) if hfq_px > 0 else 0.0
             out.append(
                 _build_executed_goal(

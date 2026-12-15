@@ -6,9 +6,10 @@ import ast
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
 _CONTRACTS = (
@@ -40,7 +41,7 @@ class StrategyArtifactOps:
             shutil.copytree(template, dest, ignore=_IGNORE)
             settings = dest / "settings.py"
             cls._enable_in_settings(settings)
-            cls._set_meta_key(settings, key)
+            Utils.source.write_settings_meta_key(settings, key)
         except OSError as exc:
             if dest.exists():
                 shutil.rmtree(dest, ignore_errors=True)
@@ -110,7 +111,7 @@ class StrategyArtifactOps:
                 shape = cls._attribution_shape_error(attribution_py)
                 if shape:
                     return {"ok": False, "key": key, "error": shape}
-                text = cls._python_literals(attribution_py)
+                text = Utils.source.coerce_json_literals(attribution_py)
                 (folder / "attribution.py").write_text(
                     text if text.endswith("\n") else text + "\n",
                     encoding="utf-8",
@@ -151,7 +152,7 @@ class StrategyArtifactOps:
         if shape:
             return {"ok": False, "key": key, "error": shape}
         try:
-            text = cls._python_literals(body)
+            text = Utils.source.coerce_json_literals(body)
             (folder / "rolling.py").write_text(
                 text if text.endswith("\n") else text + "\n",
                 encoding="utf-8",
@@ -216,7 +217,7 @@ class StrategyArtifactOps:
 
         errors: List[str] = []
         for label, path in (("strategy.py", strategy_file), ("settings.py", settings_file)):
-            syntax = cls._syntax_error_file(path, label)
+            syntax = Utils.source.syntax_error_file(path, label)
             if syntax:
                 errors.append(syntax)
         if errors:
@@ -262,7 +263,7 @@ class StrategyArtifactOps:
                 errors.append("settings 缺少 data（须为 dict）")
         else:
             errors.append(
-                cls._scrub(f"无法加载settings.py: {settings}", folder, relative)
+                Utils.source.scrub_path(f"无法加载settings.py: {settings}", folder, relative)
             )
 
         hooks_error, hooks_name = cls._hooks_status(folder, key)
@@ -286,7 +287,7 @@ class StrategyArtifactOps:
                 errors.append(f"settings 可用性校验异常: {exc}")
 
         if errors:
-            return {"ok": False, "key": key, "errors": cls._unique(errors)}
+            return {"ok": False, "key": key, "errors": Utils.source.unique(errors)}
         return {
             "ok": True,
             "key": key,
@@ -318,10 +319,11 @@ class StrategyArtifactOps:
 
     @classmethod
     def merge_settings_text(cls, path: Path, body: str) -> str:
-        incoming = cls._python_literals(body)
-        new_settings = cls._dict_from_settings(incoming)
-        old_settings = cls._dict_from_settings(
-            path.read_text(encoding="utf-8") if path.is_file() else ""
+        incoming = Utils.source.coerce_json_literals(body)
+        new_settings = Utils.source.dict_after(incoming, "settings")
+        old_settings = Utils.source.dict_after(
+            path.read_text(encoding="utf-8") if path.is_file() else "",
+            "settings",
         )
         if not isinstance(new_settings, dict):
             return incoming
@@ -342,34 +344,17 @@ class StrategyArtifactOps:
                     execution["mode"] = "entity_based"
             if isinstance(data, dict) and "min_required_records" not in data:
                 data["min_required_records"] = 60
-        return "settings = " + cls._literal(rendered) + "\n"
+        return "settings = " + Utils.source.python_literal(rendered) + "\n"
 
     @classmethod
     def _resolve_dest(cls, raw_path: str) -> tuple[Path, str]:
         from core.modules.strategy import Strategy
 
-        text = str(raw_path or "").strip()
-        if not text:
-            raise ValueError("目标路径不能为空")
-        root = ProjectContext.path.get_strategies_root().resolve()
-        candidate = Path(text).expanduser()
-        if candidate.is_absolute():
-            dest = candidate.resolve()
-            try:
-                key = dest.relative_to(root).as_posix()
-            except ValueError as exc:
-                raise ValueError(f"目标路径须在 {root} 下") from exc
-        else:
-            key = text.strip("/")
-            dest = (root / key).resolve()
-        if not key or key.startswith("..") or not dest.is_relative_to(root):
-            raise ValueError("目标路径无效")
-        if not Strategy.is_valid_path(key):
-            raise ValueError(
-                "路径须为 machine-readable：每段以字母开头，仅含字母、数字、下划线"
-                f"（当前: {key!r}）"
-            )
-        return dest, key
+        return Utils.source.resolve_child(
+            raw_path,
+            ProjectContext.path.get_strategies_root(),
+            valid=Strategy.is_valid_path,
+        )
 
     @classmethod
     def _folder_for_key(cls, key: str) -> tuple[Path, str]:
@@ -406,35 +391,6 @@ class StrategyArtifactOps:
         set_is_enabled_in_settings_py(folder / "settings.py", bool(enabled))
 
     @classmethod
-    def _set_meta_key(cls, settings_file: Path, key: str) -> None:
-        if not settings_file.is_file():
-            raise ValueError(f"缺少 settings.py: {settings_file}")
-        text = settings_file.read_text(encoding="utf-8")
-        escaped = str(key or "").strip().replace("\\", "\\\\").replace('"', '\\"')
-        if not escaped:
-            raise ValueError("meta.key 不能为空")
-        if re.search(r'["\']key["\']\s*:', text):
-            new_text, count = re.subn(
-                r'("key"\s*:\s*")[^"]*(")',
-                rf"\g<1>{escaped}\g<2>",
-                text,
-                count=1,
-            )
-            if count != 1:
-                raise ValueError(f"无法写入 meta.key：{key}")
-            settings_file.write_text(new_text, encoding="utf-8")
-            return
-        patterns = (
-            (r'("meta"\s*:\s*\{)(\s*\n)', rf'\1\n        "key": "{escaped}",\2'),
-            (r'("meta"\s*:\s*\{)(\s*\})', rf'\1\n        "key": "{escaped}",\n    \2'),
-        )
-        for pattern, repl in patterns:
-            new_text, count = re.subn(pattern, repl, text, count=1)
-            if count == 1:
-                settings_file.write_text(new_text, encoding="utf-8")
-                return
-        raise ValueError(f"无法在 {settings_file} 中注入 meta.key")
-
     @classmethod
     def _meta_key_aligned(cls, meta_key: str, parsed: str, folder: Path) -> bool:
         from core.modules.strategy import Strategy
@@ -504,7 +460,7 @@ class StrategyArtifactOps:
 
     @classmethod
     def _settings_shape_error(cls, body: str) -> str:
-        if cls._dict_from_settings(cls._python_literals(body)) is None:
+        if Utils.source.dict_after(Utils.source.coerce_json_literals(body), "settings") is None:
             return (
                 "settings.py 必须是 Python，以 settings = { 开头。"
                 "布尔写 True / False。不要写 YAML。"
@@ -515,7 +471,7 @@ class StrategyArtifactOps:
 
     @classmethod
     def _attribution_shape_error(cls, body: str) -> str:
-        text = cls._python_literals(body)
+        text = Utils.source.coerce_json_literals(body)
         if "attribution" not in text or "{" not in text:
             return "attribution.py 须含 attribution = { ... }。文件没有被改。"
         marker = text.find("attribution")
@@ -532,8 +488,8 @@ class StrategyArtifactOps:
 
     @classmethod
     def _rolling_shape_error(cls, body: str) -> str:
-        text = cls._python_literals(body)
-        syntax = cls._syntax_error_text(text, "rolling.py")
+        text = Utils.source.coerce_json_literals(body)
+        syntax = Utils.source.syntax_error(text, "rolling.py")
         if syntax:
             return syntax
         if "rolling" not in text or "{" not in text:
@@ -557,14 +513,6 @@ class StrategyArtifactOps:
         return ""
 
     @staticmethod
-    def _syntax_error_text(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
     def _load_settings(path: Path) -> Dict[str, Any] | str:
         try:
             from core.modules.strategy.core.services.package.settings_loader import (
@@ -577,81 +525,3 @@ class StrategyArtifactOps:
         if not isinstance(loaded, dict):
             return "settings 不是 dict"
         return loaded
-
-    @staticmethod
-    def _dict_from_settings(body: str) -> Optional[Dict[str, Any]]:
-        text = str(body or "")
-        marker = text.find("settings")
-        if marker < 0:
-            return None
-        start = text.find("{", marker)
-        if start < 0:
-            return None
-        try:
-            value = ast.literal_eval(text[start:])
-        except (SyntaxError, ValueError):
-            return None
-        return value if isinstance(value, dict) else None
-
-    @staticmethod
-    def _python_literals(body: str) -> str:
-        return (
-            body.replace(": true", ": True")
-            .replace(": false", ": False")
-            .replace(": null", ": None")
-        )
-
-    @staticmethod
-    def _literal(value: Any) -> str:
-        if isinstance(value, bool):
-            return "True" if value else "False"
-        if value is None:
-            return "None"
-        if isinstance(value, str):
-            return repr(value)
-        if isinstance(value, (int, float)):
-            return repr(value)
-        if isinstance(value, list):
-            if not value:
-                return "[]"
-            return "[" + ", ".join(StrategyArtifactOps._literal(i) for i in value) + "]"
-        if isinstance(value, dict):
-            if not value:
-                return "{}"
-            parts = [
-                repr(str(k)) + ": " + StrategyArtifactOps._literal(v)
-                for k, v in value.items()
-            ]
-            return "{" + ", ".join(parts) + "}"
-        return repr(value)
-
-    @staticmethod
-    def _syntax_error_file(path: Path, label: str) -> str:
-        try:
-            source = path.read_text(encoding="utf-8")
-            ast.parse(source, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        except UnicodeError:
-            return f"{label} 不是 UTF-8"
-        except OSError:
-            return f"无法读取 {label}"
-        return ""
-
-    @staticmethod
-    def _scrub(text: str, folder: Path, relative: str) -> str:
-        return (
-            str(text)
-            .replace(str(folder.resolve()), relative)
-            .replace(str(folder), relative)
-        )
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

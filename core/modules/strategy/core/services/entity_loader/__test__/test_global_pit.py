@@ -11,7 +11,6 @@ from core.modules.strategy.core.services.entity_loader.global_pit import (
     filter_rows,
     pack_shm,
     unpack_shm,
-    visible_global,
 )
 
 pytestmark = pytest.mark.force_run
@@ -31,7 +30,7 @@ def test_unsorted_series_keeps_the_earlier_row() -> None:
         ],
         PIT_KEY: {"macro.lpr": "date"},
     }
-    visible = visible_global(loaded, "20200601")
+    visible = GlobalPitCursor(loaded).visible("20200601")
     assert [row["date"] for row in visible["macro.lpr"]] == ["20200120"]
 
 
@@ -41,12 +40,12 @@ def test_future_sentinel_is_invisible_on_a_past_day() -> None:
         "stock.list": [{"id": "000001.SZ", "list_status": "L"}],
         PIT_KEY: {"macro.lpr": "date"},
     }
-    visible = visible_global(loaded, "20200102")
+    visible = GlobalPitCursor(loaded).visible("20200102")
     assert PIT_KEY not in visible
     assert visible["macro.lpr"] == []
     assert visible["stock.list"] == [{"id": "000001.SZ", "list_status": "L"}]
 
-    later = visible_global(loaded, "20200601")
+    later = GlobalPitCursor(loaded).visible("20200601")
     assert [row["date"] for row in later["macro.lpr"]] == ["20200120"]
     records = Records(items=later, base_data_key="stock.kline.daily")
     assert records.field("lpr_1_y", "macro.lpr") == 4.15
@@ -64,7 +63,7 @@ def test_window_clip_drops_rows_outside_the_backtest() -> None:
 
 def test_static_table_is_not_sliced() -> None:
     rows = [{"id": "a"}, {"id": "b"}]
-    assert visible_global({"stock.list": rows}, "20200102")["stock.list"] == rows
+    assert GlobalPitCursor({"stock.list": rows}).visible("20200102")["stock.list"] == rows
 
 
 def test_shm_envelope_keeps_time_fields() -> None:

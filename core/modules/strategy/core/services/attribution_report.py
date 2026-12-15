@@ -29,7 +29,7 @@ class AttributionReport:
     def load(
         cls,
         *,
-        strategy_name: str,
+        strategy_key: str,
         normalized_step: str,
         group_id: str,
     ) -> Dict[str, Any]:
@@ -42,7 +42,7 @@ class AttributionReport:
             raise ValueError("step 须为 enum / price / portfolio")
         from core.modules.strategy import Strategy
 
-        folder = Strategy.resolve_folder(strategy_name)
+        folder = Strategy.resolve_folder(strategy_key)
         root = ProjectContext.path.get_strategy_attribution_directory(folder)
         task_dir = Path(root) / gid / task
         report_path = task_dir / ATTRIBUTION_REPORT_FILE
@@ -73,7 +73,7 @@ class AttributionReport:
             or ""
         ).strip()
         return {
-            "strategy_name": strategy_name,
+            "strategy_name": strategy_key,
             "step": step,
             "group_id": gid,
             "layer": layer,

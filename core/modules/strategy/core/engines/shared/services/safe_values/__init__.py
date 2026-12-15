@@ -3,6 +3,6 @@
 消费者: scanner, enumerator, price_factor
 """
 
-from .safe_bar_value import SafeBarValue
+from .safe_bar_value import PriceLayer, SafeBarValue
 
-__all__ = ["SafeBarValue"]
+__all__ = ["PriceLayer", "SafeBarValue"]

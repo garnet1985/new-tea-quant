@@ -770,15 +770,6 @@ class EnumerateStore(ArtifactStore):
 
     KIND = SimulateKind.ENUMERATE
 
-    @classmethod
-    def simulation_root(
-        cls,
-        strategy_folder: Union[str, Path],
-        kind: Optional[_KindLike] = None,
-    ) -> Path:
-        cls._require_kind(kind)
-        return cls.simulations_root(strategy_folder)
-
     def list_investment_entities(self) -> List[str]:
         """磁盘上已有 ``entities/{id}.json`` 的 entity。"""
         return self._scan_suffix(self.entities_dir(), ".json")
@@ -803,15 +794,6 @@ class PriceFactorStore(ArtifactStore):
     def list_investment_entities(self) -> List[str]:
         """磁盘上已有 ``entities/{id}_investments.csv`` 的 entity。"""
         return self._scan_suffix(self.entities_dir(), PRICE_INVESTMENTS_SUFFIX)
-
-    @classmethod
-    def simulation_root(
-        cls,
-        strategy_folder: Union[str, Path],
-        kind: Optional[_KindLike] = None,
-    ) -> Path:
-        cls._require_kind(kind)
-        return cls.simulations_root(strategy_folder)
 
     def investments(self, entity_id: str) -> List[PriceInvestmentRow]:
         eid = str(entity_id or "").strip()
@@ -933,15 +915,6 @@ class PortfolioStore(ArtifactStore):
             if str(item.get("entity_id") or "").strip() == eid:
                 return True
         return False
-
-    @classmethod
-    def simulation_root(
-        cls,
-        strategy_folder: Union[str, Path],
-        kind: Optional[_KindLike] = None,
-    ) -> Path:
-        cls._require_kind(kind)
-        return cls.simulations_root(strategy_folder)
 
 
 _STORE_BY_KIND: Dict[SimulateKind, Type[ArtifactStore]] = {

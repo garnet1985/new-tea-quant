@@ -543,14 +543,23 @@ class ProfilerPerformance:
         )
         plan = dict(glance.get("plan") or {})
         batches = dict(glance.get("job_batches") or {})
-        print(
-            f"{icon('rocket')} {elapsed:.2f}s  "
-            f"saved={glance.get('saved_sec', plan.get('saved_sec', '?'))}s  "
-            f"parallelism≈{glance.get('parallelism', plan.get('parallelism', plan.get('speedup', '?')))}x  "
-            f"jobs={batches.get('success', '?')}/{batches.get('total', '?')}",
-            file=out,
-            flush=True,
-        )
+        done = batches.get("success", summary.get("completed_jobs", "?"))
+        total = batches.get("total", summary.get("total_jobs", "?"))
+        if glance:
+            print(
+                f"{icon('rocket')} {elapsed:.2f}s  "
+                f"saved={glance.get('saved_sec', plan.get('saved_sec', '?'))}s  "
+                f"parallelism≈{glance.get('parallelism', plan.get('parallelism', plan.get('speedup', '?')))}x  "
+                f"jobs={done}/{total}",
+                file=out,
+                flush=True,
+            )
+        else:
+            print(
+                f"{icon('rocket')} {elapsed:.2f}s  jobs={done}/{total}",
+                file=out,
+                flush=True,
+            )
         where = dict(glance.get("time_distribution") or glance.get("time_share") or {})
         buckets = self._time_distribution_buckets(where)
         if buckets:
@@ -585,7 +594,36 @@ class ProfilerPerformance:
 
     # ── 序列化 ──
 
+    def _include_narrative(self) -> bool:
+        """长块叙述只在调试或 ``performance_detail=full`` 时写入。"""
+        from core.infra.project_context import ProjectContext
+
+        if ProjectContext.is_debug():
+            return True
+        return (
+            ReportOutput.resolve_performance_detail(self.performance_config)
+            == ReportOutput.DETAIL_FULL
+        )
+
+    def _product_dict(self) -> Dict[str, Any]:
+        return {
+            "mode": str(self.dispatch.mode or "").strip(),
+            "strategy_key": self.strategy_key,
+            "version_id": self.version_id,
+            "created_at": self.created_at,
+            "summary": {
+                "elapsed_seconds": self.elapsed_seconds,
+                "total_jobs": self.total_jobs,
+                "completed_jobs": self.completed_jobs,
+                "failed_jobs": self.failed_jobs,
+                "entity_count": self.entity_count,
+                "opportunities_count": self.opportunities_count,
+            },
+        }
+
     def to_dict(self) -> Dict[str, Any]:
+        if not self._include_narrative():
+            return self._product_dict()
         job_wall_sum = sum(job.wall_sec for job in self.jobs)
         entities_with_opportunities = sum(
             job.entities_with_opportunities for job in self.jobs
@@ -718,12 +756,19 @@ class ProfilerPerformance:
         return cls(
             strategy_key=str(data.get("strategy_key") or ""),
             version_id=str(data.get("version_id") or "").strip(),
-            elapsed_seconds=float(glance.get("total_sec_spent") or 0.0),
-            total_jobs=int(batches.get("total") or 0),
-            completed_jobs=int(batches.get("success") or 0),
-            failed_jobs=int(batches.get("fail") or 0),
+            elapsed_seconds=float(
+                glance.get("total_sec_spent") or summary.get("elapsed_seconds") or 0.0
+            ),
+            total_jobs=int(batches.get("total") or summary.get("total_jobs") or 0),
+            completed_jobs=int(
+                batches.get("success") or summary.get("completed_jobs") or 0
+            ),
+            failed_jobs=int(batches.get("fail") or summary.get("failed_jobs") or 0),
             entity_count=int(
-                glance.get("total_entity") or plan_g.get("total_entity") or 0
+                glance.get("total_entity")
+                or plan_g.get("total_entity")
+                or summary.get("entity_count")
+                or 0
             ),
             opportunities_count=int(summary.get("opportunities_count") or 0),
             dispatch=DispatchPlanSnapshot.from_dict(planner_raw),

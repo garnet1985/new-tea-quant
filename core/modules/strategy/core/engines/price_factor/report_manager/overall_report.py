@@ -5,13 +5,13 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TextIO, TYPE_CHECKING
+from typing import ClassVar, Any, Dict, List, Optional, TextIO, TYPE_CHECKING
 
 from core.infra.cmd_layout import CmdLayout
 from core.modules.strategy.core.services.artifacts import (
     OVERALL_REPORT_FILE,
-    ArtifactStore,
 )
+from core.modules.strategy.core.engines.shared.services.report_manager import JsonArtifact
 from core.modules.strategy.core.engines.price_factor.report_manager.price_metrics import (
     RoiDistribution,
     SkipCounters,
@@ -232,8 +232,10 @@ class OverallSummary:
 
 
 @dataclass
-class OverallReport:
+class OverallReport(JsonArtifact):
     """价格总体报告稿（文件 / DB / presenter 同一契约）。"""
+
+    artifact_name: ClassVar[str] = "overall_report"
 
     OVERALL_REPORT_FILE = OVERALL_REPORT_FILE
 
@@ -274,12 +276,6 @@ class OverallReport:
         )
         return cls.build_from_scan(scan)
 
-    @classmethod
-    def load(cls, output_dir: Path) -> "OverallReport":
-        return cls.from_dict(ArtifactStore.read_json_at(output_dir, "overall_report"))
-
-    def save(self, output_dir: Path) -> Path:
-        return ArtifactStore.write_json_at(output_dir, "overall_report", self.to_dict())
 
     def present(self, stream: Optional[TextIO] = None) -> None:
         out = stream or sys.stdout

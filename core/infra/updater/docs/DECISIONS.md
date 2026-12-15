@@ -4,7 +4,7 @@
 
 **最低支持核心版本：** `0.6.1`
 
-只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。自动升级长文见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../../docs/backlog/auto_upgrade/TODO.md)。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。自动升级长文见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
 
 ---
 
@@ -84,6 +84,5 @@
 
 - [架构](./ARCHITECTURE.md)
 - [自动升级设计说明](./notes/auto_upgrade_design.md)
-- [自动升级状态 / 推迟项](../../../../docs/backlog/auto_upgrade/TODO.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)

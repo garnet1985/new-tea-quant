@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from core.modules.agent.core.policy.conf import (
     DEFAULT_SESSION_ID,
+    LIVE_PENDING_MAX,
     RECENT_TASK_CARD_LIMIT,
     TASK_GOAL_MAX_CHARS,
     TASK_ONE_LINER_MAX_CHARS,
@@ -30,6 +32,7 @@ def empty_task() -> Dict[str, Any]:
         "facts": {},
         "working_digest": "",
         "status": "active",
+        "touched_at": 0,
     }
 
 
@@ -98,6 +101,10 @@ def normalize_task(raw: Any) -> Optional[Dict[str, Any]]:
     base["plan"] = _normalize_plan(raw.get("plan"))
     status = str(raw.get("status") or "active").strip()
     base["status"] = status if status in TASK_STATUSES else "active"
+    try:
+        base["touched_at"] = int(raw.get("touched_at") or 0)
+    except (TypeError, ValueError):
+        base["touched_at"] = 0
     return base
 
 
@@ -130,18 +137,20 @@ def open_task(
     kind: str,
     goal: str,
 ) -> Dict[str, Any]:
-    """开新 Task；若已有 active/blocked，先关闭旧任务。"""
+    """开新 Task。已有进行中的任务搁到架子上，不收成最近任务，直到活的超过 3 件。"""
     from core.modules.agent.core.infra.memory.session_store import load_state, save_state
 
     state = load_state(session_id)
     current = normalize_task(state.get("task"))
     if current and current.get("status") in ("active", "blocked_confirm"):
-        _close_into_state(state, status="done", one_liner="换题关闭")
+        _shelve_focus(state)
+        _fit_shelf(state, LIVE_PENDING_MAX - 1)
     task = empty_task()
     task["id"] = uuid.uuid4().hex[:12]
     task["kind"] = str(kind or "").strip() or "worker"
     task["goal"] = _clip(str(goal or "").strip(), TASK_GOAL_MAX_CHARS)
     task["status"] = "active"
+    _touch(task)
     state["task"] = task
     save_state(state, session_id)
     return task
@@ -169,7 +178,7 @@ def ensure_worker_task(
     kind: str = "worker",
     binding_updates: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """worker 入口：同目标续开；换题则闭旧开新。
+    """worker 入口：同目标续开；换题则把旧的搁到架子上。
 
     ``continues`` 为真时，已有进行中的任务就沿用，不因这句措辞不同而另开。
     跨 lane handoff 进行中（binding.resume_kind）同样沿用，避免专科作业换措辞丢接回点。
@@ -434,6 +443,7 @@ def patch_task(
             task["milestones"] = ms[-20:]
     if working_digest is not None:
         task["working_digest"] = str(working_digest or "").strip()
+    _touch(task)
     state["task"] = task
     save_state(state, session_id)
     return task
@@ -566,6 +576,150 @@ def migrate_flat_into_task(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return task
 
 
+def normalize_shelf(raw: Any) -> List[Dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in raw:
+        task = normalize_task(item)
+        if task:
+            out.append(task)
+    return out
+
+
+def get_shelf(session_id: str = DEFAULT_SESSION_ID) -> List[Dict[str, Any]]:
+    from core.modules.agent.core.infra.memory.session_store import load_state
+
+    return normalize_shelf(load_state(session_id).get("shelf"))
+
+
+def park_focus(session_id: str = DEFAULT_SESSION_ID) -> Optional[Dict[str, Any]]:
+    """把栈顶搁到架子最前。没有栈顶时不动。活的超过 3 件才收成一行。"""
+    from core.modules.agent.core.infra.memory.session_store import load_state, save_state
+
+    state = load_state(session_id)
+    current = normalize_task(state.get("task"))
+    if not current:
+        return None
+    _shelve_focus(state)
+    _fit_shelf(state, LIVE_PENDING_MAX)
+    save_state(state, session_id)
+    return current
+
+
+def restore_shelf(
+    session_id: str = DEFAULT_SESSION_ID,
+    task_id: str = "",
+) -> Optional[Dict[str, Any]]:
+    """把架子上的一件放回栈顶。不指定 id 时，只在栈顶为空时取最近搁下的那件。"""
+    from core.modules.agent.core.infra.memory.session_store import load_state, save_state
+
+    state = load_state(session_id)
+    focus = normalize_task(state.get("task"))
+    shelf = normalize_shelf(state.get("shelf"))
+    wanted = str(task_id or "").strip()
+    if wanted:
+        chosen = next((item for item in shelf if item.get("id") == wanted), None)
+        if chosen is None:
+            return None
+        state["shelf"] = [item for item in shelf if item.get("id") != wanted]
+        if focus:
+            _shelve_focus(state)
+        _touch(chosen)
+        state["task"] = chosen
+        _fit_shelf(state, LIVE_PENDING_MAX - 1)
+    else:
+        if focus or not shelf:
+            return focus
+        chosen = shelf[0]
+        state["shelf"] = shelf[1:]
+        _touch(chosen)
+        state["task"] = chosen
+    save_state(state, session_id)
+    return normalize_task(state.get("task"))
+
+
+def pending_frame_view(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
+    """界面用：栈顶一句，架子上其余活的 pending。不进模型。"""
+
+    def _line(task: Dict[str, Any]) -> Dict[str, str]:
+        binding = task.get("binding") if isinstance(task.get("binding"), dict) else {}
+        return {
+            "id": str(task.get("id") or ""),
+            "goal": str(task.get("goal") or ""),
+            "strategy_key": str(binding.get("strategy_key") or ""),
+            "pending": str(task.get("pending") or ""),
+        }
+
+    focus = get_task(session_id)
+    shelf = get_shelf(session_id)
+    if focus:
+        shelf = shelf[: LIVE_PENDING_MAX - 1]
+    return {
+        "top": _line(focus) if focus else None,
+        "shelf": [_line(item) for item in shelf],
+    }
+
+
+def _touch(task: Dict[str, Any]) -> None:
+    task["touched_at"] = time.time_ns()
+
+
+def _shelve_focus(state: Dict[str, Any]) -> None:
+    task = normalize_task(state.get("task"))
+    if not task:
+        state["task"] = None
+        return
+    _touch(task)
+    shelf = [
+        item
+        for item in normalize_shelf(state.get("shelf"))
+        if item.get("id") != task.get("id")
+    ]
+    shelf.insert(0, task)
+    state["shelf"] = shelf
+    state["task"] = None
+
+
+def _fit_shelf(state: Dict[str, Any], max_shelf: int) -> None:
+    shelf = normalize_shelf(state.get("shelf"))
+    while len(shelf) > max_shelf:
+        victim = min(shelf, key=lambda item: int(item.get("touched_at") or 0))
+        shelf = [item for item in shelf if item.get("id") != victim.get("id")]
+        _fold_shelf_item(state, victim)
+    state["shelf"] = shelf
+
+
+def _fold_shelf_item(state: Dict[str, Any], task: Dict[str, Any]) -> None:
+    binding = task.get("binding") if isinstance(task.get("binding"), dict) else {}
+    key = str(binding.get("strategy_key") or binding.get("tag_key") or "").strip()
+    where = str(
+        task.get("working_digest") or task.get("stage") or task.get("pending") or ""
+    ).strip()
+    bits = [str(task.get("goal") or "").strip()]
+    if where:
+        bits.append(where[:80])
+    if key:
+        bits.append(key)
+    card = _normalize_card(
+        {
+            "task_id": task.get("id") or "",
+            "kind": task.get("kind") or "",
+            "goal": task.get("goal") or "",
+            "binding": dict(binding),
+            "stage": str(task.get("stage") or ""),
+            "metrics": dict(task.get("facts") or {}),
+            "one_liner": " · ".join(bit for bit in bits if bit),
+            "closed_at": datetime.now(timezone.utc).isoformat(),
+            "status": "shelved",
+        }
+    )
+    recent = normalize_recent(state.get("recent"))
+    if card:
+        recent.append(card)
+    state["recent"] = recent[-RECENT_TASK_CARD_LIMIT:]
+
+
 def _close_into_state(
     state: Dict[str, Any],
     *,
@@ -644,7 +798,12 @@ __all__ = [
     "empty_task",
     "ensure_worker_task",
     "get_recent_cards",
+    "get_shelf",
     "get_task",
+    "normalize_shelf",
+    "park_focus",
+    "pending_frame_view",
+    "restore_shelf",
     "handoff_active",
     "mark_task_down",
     "migrate_flat_into_task",

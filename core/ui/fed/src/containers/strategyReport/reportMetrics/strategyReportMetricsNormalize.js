@@ -37,6 +37,13 @@ function numOrNaN(raw) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+function readOpenAtEnd(raw) {
+  const book = raw?.openAtEnd;
+  if (!book || typeof book !== 'object') return null;
+  if (!Number.isFinite(numOrNaN(book.openCount))) return null;
+  return book;
+}
+
 function toNumberList(arr) {
   return Array.isArray(arr) ? arr.map((v) => Number(v ?? 0)) : [];
 }
@@ -187,6 +194,7 @@ export function normalizeEnumMetricsFromSummary(slot) {
     limitDownSellRatio: Number.isFinite(limitDownSellRatio)
       ? Number(limitDownSellRatio.toFixed(1))
       : NaN,
+    openAtEnd: readOpenAtEnd(m),
     _availability: {
       overview: overviewOk,
       stockStats: overviewOk,
@@ -274,6 +282,7 @@ export function normalizePriceMetricsFromSummary(slot) {
     annualReturn: Number.isFinite(annualReturn) ? Number(annualReturn.toFixed(2)) : NaN,
     totalInvestments: Number.isFinite(totalInvestments) ? Math.round(totalInvestments) : 0,
     totalOpenInvestments: Number.isFinite(totalOpenInvestments) ? Math.round(totalOpenInvestments) : 0,
+    openAtEnd: readOpenAtEnd(m),
     totalWinInvestments: Number.isFinite(totalWinInvestments) ? Math.round(totalWinInvestments) : 0,
     totalLossInvestments: Number.isFinite(totalLossInvestments) ? Math.round(totalLossInvestments) : 0,
     stocksWithOpportunities: Number.isFinite(stocksWithOpportunities) ? Math.round(stocksWithOpportunities) : 0,
@@ -388,6 +397,7 @@ export function normalizeCapitalMetricsFromSummary(slot) {
     finalEquity,
     totalProfit,
     totalReturnPct: Number(totalReturnPct.toFixed(2)),
+    openAtEnd: readOpenAtEnd(m),
     maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)),
     calmarRatio: Number.isFinite(calmarRatio) ? Number(calmarRatio.toFixed(4)) : NaN,
     sharpeRatio: Number.isFinite(sharpeRatio) ? Number(sharpeRatio.toFixed(4)) : NaN,

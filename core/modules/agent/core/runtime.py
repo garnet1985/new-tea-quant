@@ -87,6 +87,29 @@ class AgentRuntime:
 
         return get_turn_progress(turn_id)
 
+    def focus_pending(
+        self, task_id: str, *, session_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """点架子上的一件，放回栈顶。不调用模型。"""
+        from core.modules.agent.contracts import AgentError
+        from core.modules.agent.core.infra.memory.task_memory import (
+            pending_frame_view,
+            restore_shelf,
+        )
+
+        sid = session_id or default_session_id()
+        wanted = str(task_id or "").strip()
+        if not wanted:
+            raise AgentError("缺少要放回的任务")
+        restored = restore_shelf(sid, wanted)
+        if restored is None:
+            raise AgentError("架子上没有这件")
+        return {
+            "session_id": sid,
+            "focused": str(restored.get("id") or ""),
+            "pending_frames": pending_frame_view(sid),
+        }
+
     def clear_session(self, session_id: Optional[str] = None) -> None:
         clear_session(session_id or default_session_id())
 
@@ -104,9 +127,12 @@ class AgentRuntime:
         self, session_id: Optional[str] = None, *, limit: int = 20
     ) -> Dict[str, Any]:
         sid = session_id or default_session_id()
+        from core.modules.agent.core.infra.memory.task_memory import pending_frame_view
+
         return {
             "session_id": sid,
             "messages": recent_turns(sid, limit=max(1, int(limit))),
+            "pending_frames": pending_frame_view(sid),
         }
 
     def remember(self, text: str, *, session_id: Optional[str] = None) -> List[str]:

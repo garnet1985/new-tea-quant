@@ -698,15 +698,18 @@ def _to_price_row(
         exit_price = 0.0
         exit_price_hfq = 0.0
         roi = 0.0
-        if pending is not None:
-            exit_reason = str(getattr(pending, "reason", "") or row.exit_reason or "").strip()
-        else:
-            exit_reason = str(row.exit_reason or "").strip()
+        exit_reason = ""
         lifecycle = "open"
         result = ""
 
     holding_days = int(row.holding_days or 0)
     holding_trading_days = 0
+    mark_date = ""
+    mark_price = 0.0
+    mark_price_hfq = 0.0
+    mark_roi = 0.0
+    remaining_ratio = 0.0
+    mark_pnl = 0.0
     if closed and exit_date and enter_date:
         computed = _calendar_holding_days(enter_date, exit_date)
         if computed is not None:
@@ -714,6 +717,25 @@ def _to_price_row(
         traded = _trading_holding_days(enter_date, exit_date, open_dates)
         if traded is not None:
             holding_trading_days = traded
+    elif enter_date:
+        mark_date = str(getattr(row, "mark_date", "") or "").strip()
+        mark_price = float(getattr(row, "mark_price", 0.0) or 0.0)
+        mark_price_hfq = float(getattr(row, "mark_price_hfq", 0.0) or 0.0)
+        mark_roi = float(getattr(row, "mark_roi", 0.0) or 0.0)
+        sold = 0.0
+        for goal in processed:
+            try:
+                sold += float(goal.get("exit_ratio") or 0.0)
+            except (TypeError, ValueError):
+                continue
+        remaining_ratio = max(0.0, 1.0 - sold)
+        if mark_price_hfq > 0 and enter_price_hfq > 0:
+            mark_roi = HfqRoi.ratio(enter_price_hfq, mark_price_hfq)
+        mark_pnl = HfqRoi.cash_profit(remaining_ratio, enter_price_hfq, mark_roi)
+        if mark_date:
+            spanned = _calendar_holding_days(enter_date, mark_date)
+            if spanned is not None:
+                holding_days = spanned
 
     return PriceInvestmentRow(
         opportunity_id=str(row.investment_id or "").strip(),
@@ -730,6 +752,12 @@ def _to_price_row(
         skip_reason="",
         lifecycle=lifecycle,
         result=result,
+        mark_date=mark_date,
+        mark_price=mark_price,
+        mark_price_hfq=mark_price_hfq,
+        mark_roi=mark_roi,
+        remaining_ratio=remaining_ratio,
+        mark_pnl=mark_pnl,
     )
 
 

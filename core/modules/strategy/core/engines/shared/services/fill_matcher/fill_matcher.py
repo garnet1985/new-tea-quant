@@ -132,6 +132,78 @@ class DefaultFillMatcher:
         return low <= float(limit) <= high
 
 
+def quote_level_exit(
+    bar: Dict[str, Any],
+    target_hfq: float,
+    *,
+    downward: bool,
+    use_raw: bool = False,
+    use_hfq: bool = False,
+) -> Optional[float]:
+    """比例止损止盈的成交价。
+
+    开盘已在档位外侧或贴住档位时用开盘价。否则用档位价，并按这根 K 线的
+    后复权与前复权 / 未复权对照换到同一层。
+    """
+    if use_raw and use_hfq:
+        raise ValueError("use_raw and use_hfq are mutually exclusive")
+    target = float(target_hfq or 0.0)
+    if target <= 0:
+        return None
+    open_hfq = SafeBarValue.optional_float(bar, "open", use_hfq=True)
+    gapped = False
+    if open_hfq is not None and open_hfq > 0:
+        if downward and open_hfq <= target:
+            gapped = True
+        if (not downward) and open_hfq >= target:
+            gapped = True
+    if gapped:
+        if use_hfq:
+            return float(open_hfq)
+        layer_open = SafeBarValue.optional_float(
+            bar, "open", use_raw=use_raw, use_hfq=False
+        )
+        if layer_open is None or layer_open <= 0:
+            return None
+        return float(layer_open)
+    if use_hfq:
+        return target
+    mapped = _map_hfq_to_layer(bar, target, use_raw=use_raw)
+    if mapped is None or mapped <= 0:
+        return None
+    return float(mapped)
+
+
+def _map_hfq_to_layer(
+    bar: Dict[str, Any],
+    target_hfq: float,
+    *,
+    use_raw: bool,
+) -> Optional[float]:
+    pairs: list[tuple[float, float]] = []
+    for key in ("open", "high", "low", "close"):
+        hfq_px = SafeBarValue.optional_float(bar, key, use_hfq=True)
+        other = SafeBarValue.optional_float(bar, key, use_raw=use_raw)
+        if hfq_px is None or other is None or hfq_px <= 0:
+            continue
+        pairs.append((float(hfq_px), float(other)))
+    if len(pairs) >= 2 and abs(pairs[0][0] - pairs[1][0]) > 1e-9:
+        h0, o0 = pairs[0]
+        h1, o1 = pairs[1]
+        scale = (o1 - o0) / (h1 - h0)
+        return o0 + (float(target_hfq) - h0) * scale
+    if pairs and pairs[0][0] > 0:
+        return float(target_hfq) * (pairs[0][1] / pairs[0][0])
+    if use_raw:
+        try:
+            adj = float(bar.get("adj_factor") or 0.0)
+        except (TypeError, ValueError):
+            adj = 0.0
+        if adj > 0:
+            return float(target_hfq) / adj
+    return float(target_hfq)
+
+
 DEFAULT_FILL_MATCHER = DefaultFillMatcher()
 
 
@@ -139,4 +211,5 @@ __all__ = [
     "FillMatcher",
     "DefaultFillMatcher",
     "DEFAULT_FILL_MATCHER",
+    "quote_level_exit",
 ]

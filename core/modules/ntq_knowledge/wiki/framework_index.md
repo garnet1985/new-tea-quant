@@ -19,7 +19,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 
 - keywords: 夏普, sharpe, Sortino, 怎么算, 如何计算, 如何实现, 夏普比率
 - wiki: wiki/strategy/strategy_portfolio.md
-- module: modules.strategy · portfolio 资金模拟（USER_GUIDE「资金层夏普怎么算」）
+- module: modules.strategy · portfolio 资金模拟
 - code: core/modules/strategy/core/engines/portfolio/docs/DAILY_MTM_RISK_RATIOS.md; core/modules/strategy/core/engines/portfolio/report_manager/capital_metrics.py; core/modules/strategy/core/engines/portfolio/simulator.py
 - note: 日频盯市；无风险=隔夜 SHIBOR；×√252；整户而非单笔机会
 
@@ -27,9 +27,9 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 
 - keywords: 读报告, 回测报告, 怎么看, 夏普怎么读, Calmar
 - wiki: wiki/strategy/read_backtest_report.md
-- module: modules.strategy · USER_GUIDE「怎么读回测报告」
+- module: modules.strategy
 - code: core/modules/agent/core/templates/backtest_portfolio.md
-- note: 「怎么读」看模块 USER_GUIDE；「怎么算」看资金层夏普专节
+- note: 怎么读看本页 wiki；怎么算看组合模拟页
 
 ## 组合模拟是什么
 
@@ -43,17 +43,17 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 
 - keywords: 钩子, hooks, is_opportunity, strategy hooks
 - wiki: wiki/strategy/strategy_hooks.md
-- module: modules.strategy · userspace hooks（USER_GUIDE）
-- code: core/modules/strategy/docs/USER_GUIDE.md; core/modules/strategy/API.md
+- module: modules.strategy · userspace hooks
+- code: core/modules/strategy/API.md
 - note: 买卖信号与机会定义
 
 ## 策略 settings 怎么配
 
 - keywords: settings, 止盈止损, goal, stages, 配置
 - wiki: wiki/strategy/config_strategy_settings.md
-- module: modules.strategy · settings（USER_GUIDE）
-- code: core/modules/strategy/docs/USER_GUIDE.md
-- note: 配置字段与 goal 纪律
+- module: modules.strategy · settings
+- code: core/modules/strategy/core/engines/shared/services/strategy_settings/goal_settings.py
+- note: 止盈止损见 wiki/goal_management.md
 
 ## 策略 settings 某字段 / 手续费在哪
 

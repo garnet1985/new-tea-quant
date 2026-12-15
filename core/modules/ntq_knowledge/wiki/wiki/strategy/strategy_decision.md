@@ -1,19 +1,11 @@
 ---
-title: NTQ 决策者模拟
+title: 决策者模拟
 aliases:
-  - decision maker
-  - 决策者
-  - 第四步
-summary: 决策者模拟 SSOT 在模块 strategy；本页只作助手入口。
-canonical_docs:
-  - strategy:docs/USER_GUIDE.md
-
+  - 决策模拟
+  - 自己选仓
+summary: 在已有机会上自己选买谁、买多少。用法见决策者模式。
 ---
 
-# NTQ 决策者模拟（助手入口）
+# 决策者模拟
 
-**正文 SSOT 在模块，不在本 wiki 复制。**
-
-- 用法：模块 `strategy` 的 `USER_GUIDE.md`（决策者模式）
-
-细节用工具 `read_file`（root=module_doc）读模块 `strategy` 文档；勿在 wiki 维护第二份字段表或步骤。
+在已经跑出的机会上，自己选买谁、买多少，再和程序的组合对比。怎么开、能做什么，见 [决策者模式](./decision_maker.md)。

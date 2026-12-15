@@ -25,9 +25,12 @@ summary: 开跑/重跑/缓存的规则：先 validate 再 start，改过代码�
 
 | 命令 | 说明 |
 | --- | --- |
-| `python cli.py sim --strategy KEY` | 机会 → 价格 → 资金，一次跑完 |
-| `python cli.py se / sp / so --strategy KEY` | 分步跑（枚举 / 价格 / 资金） |
-| `-f` | 忽略缓存强制重跑（同版本号下重写结果） |
+| `python cli.py sim --strategy KEY` | 机会 → 价格 → 资金，一次跑完。不含决策模拟 |
+| `python cli.py se / sp / so --strategy KEY` | 分步跑（机会盘点 / 价格 / 资金） |
+| `-f` | 忽略缓存重算，仍写在同一个版本里，不是新开一个 |
+| `python cli.py sdv --strategy KEY:3` | 删掉这个策略的第 3 个版本 |
+
+只改名称、是否启用，不会换版本。改了会改变回测结果的设置，才会新开一个版本。
 
 产物位置：`userspace/strategies/<策略>/results/simulations/<version>/{enum,price,portfolio}/`
 怎么读数见 [怎么读回测报告](./read_backtest_report.md)。

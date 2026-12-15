@@ -219,7 +219,45 @@ def _state_contract(
     raw = str(text or "").strip()
     if not raw:
         return None
+    if re.fullmatch(r"先放下|先放一下", raw):
+        sid_park = str(session_id or "").strip()
+        if sid_park:
+            try:
+                from core.modules.agent.core.infra.memory.task_memory import (
+                    get_task,
+                    park_focus,
+                )
+
+                if get_task(sid_park):
+                    park_focus(sid_park)
+                    return Route(
+                        kind="chat",
+                        queue=("chat",),
+                        plan=(PlanItem(i=1, action="chat", text=raw),),
+                        flags=("user_parked",),
+                    )
+            except Exception:
+                pass
     if P.is_resume_utterance(raw):
+        sid_resume = str(session_id or "").strip()
+        if sid_resume:
+            try:
+                from core.modules.agent.core.infra.memory.task_memory import (
+                    get_shelf,
+                    get_task,
+                    restore_shelf,
+                )
+
+                if not get_task(sid_resume) and get_shelf(sid_resume):
+                    restore_shelf(sid_resume)
+                    return Route(
+                        kind="work",
+                        queue=("work",),
+                        plan=(PlanItem(i=1, action="work", text=raw, continues=True),),
+                        flags=("shelf_restore",),
+                    )
+            except Exception:
+                pass
         return Route(
             kind="resume",
             queue=("resume",),

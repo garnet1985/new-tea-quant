@@ -1108,6 +1108,32 @@ body.ntq-assistant-dock--gesturing {
   font-variant-numeric: tabular-nums;
 }
 
+.ntq-assistant-dock__frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 12px 8px;
+}
+
+.ntq-assistant-dock__frame {
+  border: 1px solid var(--ntq-white-12);
+  background: transparent;
+  color: var(--ntq-text-muted, rgba(255, 255, 255, 0.72));
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.ntq-assistant-dock__frame--top {
+  color: var(--ntq-text, #fff);
+}
+
+.ntq-assistant-dock__frame span {
+  margin-left: 6px;
+  opacity: 0.7;
+}
+
 .ntq-assistant-dock__composer {
   display: flex;
   flex-direction: column;

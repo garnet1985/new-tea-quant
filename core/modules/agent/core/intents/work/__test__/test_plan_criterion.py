@@ -139,6 +139,39 @@ def test_pending_rule_first_short_circuits_llm(monkeypatch):
     assert calls["n"] == 1
 
 
+def test_park_phrase_skips_the_model(tmp_path, monkeypatch):
+    from core.modules.agent.core.infra.memory import session_store as store
+    from core.modules.agent.core.infra.memory import task_memory as tm
+    from core.modules.agent.core.intents.work.confirm import begin_plan_confirm
+    from core.modules.agent.core.infra.loop.runner import run_until_output
+
+    monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
+    begin_plan_confirm(
+        "park1",
+        goal="均线",
+        work_entry="work/strategy_author",
+        strategy_key="draft_ma",
+    )
+    billing: dict = {}
+    out = run_until_output(
+        user_text="先放下",
+        session_id="park1",
+        provider_id="p1",
+        billing=billing,
+    )
+    assert "先放在旁边" in (out.output or "")
+    assert int(billing.get("ask_count") or 0) == 0
+    assert tm.get_task("park1") is None
+    shelf = tm.get_shelf("park1")
+    assert shelf[0]["binding"]["strategy_key"] == "draft_ma"
+    focused = tm.restore_shelf("park1", shelf[0]["id"])
+    assert focused is not None
+    assert focused["id"] == shelf[0]["id"]
+    view = tm.pending_frame_view("park1")
+    assert view["top"]["strategy_key"] == "draft_ma"
+    assert view["shelf"] == []
+
+
 def test_aside_drops_the_plan_and_answers_the_new_question(tmp_path, monkeypatch):
     """换话题不再钉回计划卡。"""
     from core.modules.agent.core.infra.memory import session_store as store
@@ -167,13 +200,22 @@ def test_aside_drops_the_plan_and_answers_the_new_question(tmp_path, monkeypatch
 
     monkeypatch.setattr(router_mod, "classify_route", fake_classify)
     out = route(
-        "当前默认的交易规则是什么？",
+        "夏普比率是什么",
         provider_id="p1",
         session_id="aside1",
     )
     assert out.kind == "explain"
-    task = tm.get_task("aside1")
-    assert not str((task or {}).get("pending") or "").strip()
+    assert tm.get_task("aside1") is None
+    shelf = tm.get_shelf("aside1")
+    assert len(shelf) == 1
+    assert shelf[0]["binding"]["strategy_key"] == "draft_ma"
+    assert shelf[0]["pending"]
+    restored = route("继续", provider_id="p1", session_id="aside1")
+    assert restored.kind == "work"
+    assert "shelf_restore" in restored.flags
+    back = tm.get_task("aside1")
+    assert back is not None
+    assert back["binding"]["strategy_key"] == "draft_ma"
 
 
 def test_aside_routed_back_into_work_does_not_open_a_plan(tmp_path, monkeypatch):

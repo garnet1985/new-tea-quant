@@ -16,6 +16,12 @@ from core.modules.strategy.core.engines.price_factor.report_manager.price_metric
     RoiDistribution,
     SkipCounters,
 )
+from core.modules.strategy.core.engines.shared.open_book import (
+    OpenBook,
+    OpenHead,
+    present_line,
+    summarize,
+)
 from core.modules.strategy.core.engines.price_factor.report_manager.report_scan import (
     PriceCsvScan,
 )
@@ -36,7 +42,6 @@ class OverallSummary:
     total_win_investments: int = 0
     total_loss_investments: int = 0
     total_completed_investments: int = 0
-    total_unfinished_investments: int = 0
     completion_rate: float = 0.0
     total_profit: float = 0.0
     avg_profit_per_investment: float = 0.0
@@ -45,6 +50,7 @@ class OverallSummary:
     stocks_have_opportunities: int = 0
     skips: SkipCounters = field(default_factory=SkipCounters)
     roi: RoiDistribution = field(default_factory=RoiDistribution)
+    open_book: OpenBook = field(default_factory=OpenBook)
 
     def to_dict(self) -> Dict[str, Any]:
         payload = {
@@ -59,7 +65,6 @@ class OverallSummary:
             "total_win_investments": self.total_win_investments,
             "total_loss_investments": self.total_loss_investments,
             "total_completed_investments": self.total_completed_investments,
-            "total_unfinished_investments": self.total_unfinished_investments,
             "completion_rate": self.completion_rate,
             "total_profit": self.total_profit,
             "avg_profit_per_investment": self.avg_profit_per_investment,
@@ -69,6 +74,7 @@ class OverallSummary:
         }
         payload.update(self.skips.to_dict())
         payload.update(self.roi.to_dict())
+        payload["open_book"] = self.open_book.to_dict()
         return payload
 
     @classmethod
@@ -92,9 +98,6 @@ class OverallSummary:
             total_completed_investments=int(
                 data.get("total_completed_investments") or 0
             ),
-            total_unfinished_investments=int(
-                data.get("total_unfinished_investments") or 0
-            ),
             completion_rate=float(data.get("completion_rate") or 0.0),
             total_profit=float(data.get("total_profit") or 0.0),
             avg_profit_per_investment=float(
@@ -107,6 +110,7 @@ class OverallSummary:
             stocks_have_opportunities=int(data.get("stocks_have_opportunities") or 0),
             skips=SkipCounters.from_dict(data),
             roi=RoiDistribution.from_dict(data),
+            open_book=OpenBook.from_dict(data.get("open_book")),
         )
 
     @classmethod
@@ -124,8 +128,12 @@ class OverallSummary:
         hold_td_n = 0
         profit_sum = 0.0
         with_inv = 0
+        closed_n = 0
+        open_days: List[int] = []
+        open_rois: List[float] = []
+        open_heads: List[OpenHead] = []
 
-        for rows in scan.investments_by_entity.values():
+        for entity_id, rows in scan.investments_by_entity.items():
             if not rows:
                 continue
             with_inv += 1
@@ -134,14 +142,28 @@ class OverallSummary:
                     continue
                 total += 1
                 result = (row.result or "").strip().lower()
-                if not RoiDistribution.counts_as_closed_trade(row):
+                closed = RoiDistribution.counts_as_closed_trade(row)
+                if not closed and str(row.enter_date or "").strip():
                     open_n += 1
+                    open_days.append(int(row.holding_days or 0))
+                    marked = bool(str(row.mark_date or "").strip())
+                    if marked:
+                        open_rois.append(float(row.mark_roi or 0.0))
+                    open_heads.append(
+                        OpenHead(
+                            entity_id=str(entity_id),
+                            days=int(row.holding_days or 0),
+                            mark_roi=float(row.mark_roi or 0.0) if marked else None,
+                            mark_pnl=float(row.mark_pnl or 0.0) if marked else None,
+                        )
+                    )
                 elif result in {"win", "profit"} or float(row.roi or 0.0) > 0:
                     win += 1
                 elif result in {"loss"} or float(row.roi or 0.0) < 0:
                     loss += 1
 
-                if RoiDistribution.counts_as_closed_trade(row):
+                if closed:
+                    closed_n += 1
                     roi_sum += float(row.roi)
                     roi_n += 1
                     if row.holding_days:
@@ -159,7 +181,14 @@ class OverallSummary:
                             profit_sum += float(row.roi) * enter_px
 
         completed = win + loss
-        unfinished = open_n
+        open_heads.sort(key=lambda item: (-float(item.mark_pnl or 0.0), item.entity_id))
+        open_book = summarize(
+            entry_count=total,
+            days=open_days,
+            mark_rois=open_rois,
+            unrealized_pnl=sum(float(item.mark_pnl or 0.0) for item in open_heads),
+            heads=open_heads,
+        )
         avg_roi = (roi_sum / float(roi_n)) if roi_n else 0.0
         avg_duration = (hold_sum / float(hold_n)) if hold_n else 0.0
         avg_duration_td = (hold_td_sum / float(hold_td_n)) if hold_td_n else 0.0
@@ -181,10 +210,9 @@ class OverallSummary:
             total_win_investments=win,
             total_loss_investments=loss,
             total_completed_investments=completed,
-            total_unfinished_investments=unfinished,
             completion_rate=round((float(completed) / float(total)), 4) if total else 0.0,
             total_profit=round(profit_sum, 2),
-            avg_profit_per_investment=round(profit_sum / float(total), 2) if total else 0.0,
+            avg_profit_per_investment=round(profit_sum / float(closed_n), 2) if closed_n else 0.0,
             avg_profit_per_stock=round(profit_sum / float(with_inv), 2) if with_inv else 0.0,
             avg_investments_per_stock=round(float(total) / float(with_inv), 2)
             if with_inv
@@ -192,6 +220,7 @@ class OverallSummary:
             stocks_have_opportunities=with_inv,
             skips=SkipCounters.compute(investments),
             roi=RoiDistribution.compute(investments),
+            open_book=open_book,
         )
 
 
@@ -270,6 +299,7 @@ class OverallReport:
             file=out,
             flush=True,
         )
+        print(present_line(s.open_book, with_mark_roi=True), file=out, flush=True)
 
         CmdLayout.title.print_h2(f"{icon('search')} 样本与覆盖", stream=out)
         CmdLayout.text.print_indent(
@@ -278,7 +308,6 @@ class OverallReport:
                     f"投资 {s.total_investments}",
                     f"有仓股票 {s.stocks_have_opportunities}",
                     f"均每股 {s.avg_investments_per_stock:.2f}",
-                    f"未平 {s.total_open_investments}",
                 ]
             ),
             stream=out,
@@ -398,6 +427,7 @@ class OverallReport:
                 "roiBucketBinCount": r.roi_bucket_bin_count,
                 "roiTruncatedExitCount": r.roi_truncated_exit_count,
                 "roiDistributionSampleCount": r.roi_distribution_sample_count,
+                "openAtEnd": s.open_book.to_ui_dict(),
             },
             "strategy_key": self.strategy_key,
             "strategy_path": self.strategy_path,

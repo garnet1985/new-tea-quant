@@ -130,6 +130,8 @@ DIALOGUE_MOTIVES: FrozenSet[str] = frozenset(
 
 # --- 任务记忆（M1）---
 RECENT_TASK_CARD_LIMIT = 5
+# 活的 pending：栈顶 1 件 + 架子。超出的收成最近任务里的一行。
+LIVE_PENDING_MAX = 3
 TASK_GOAL_MAX_CHARS = 200
 TASK_ONE_LINER_MAX_CHARS = 400
 TASK_STATUSES: FrozenSet[str] = frozenset(

@@ -30,6 +30,12 @@ class PriceInvestmentRow:
     skip_reason: str = ""
     lifecycle: str = ""
     result: str = ""
+    mark_date: str = ""
+    mark_price: float = 0.0
+    mark_price_hfq: float = 0.0
+    mark_roi: float = 0.0
+    remaining_ratio: float = 0.0
+    mark_pnl: float = 0.0
     completed_goals: List[Dict[str, Any]] = field(default_factory=list)
 
     COLUMN_ORDER: ClassVar[Sequence[str]] = (
@@ -47,6 +53,12 @@ class PriceInvestmentRow:
         "skip_reason",
         "lifecycle",
         "result",
+        "mark_date",
+        "mark_price",
+        "mark_price_hfq",
+        "mark_roi",
+        "remaining_ratio",
+        "mark_pnl",
     )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -72,6 +84,12 @@ class PriceInvestmentRow:
             skip_reason=str(data.get("skip_reason") or "").strip(),
             lifecycle=str(data.get("lifecycle") or "").strip(),
             result=str(data.get("result") or "").strip(),
+            mark_date=str(data.get("mark_date") or "").strip(),
+            mark_price=cls.as_float(data.get("mark_price")),
+            mark_price_hfq=cls.as_float(data.get("mark_price_hfq")),
+            mark_roi=cls.as_float(data.get("mark_roi")),
+            remaining_ratio=cls.as_float(data.get("remaining_ratio")),
+            mark_pnl=cls.as_float(data.get("mark_pnl")),
         )
 
     as_float = staticmethod(ValueCoerce.as_float)

@@ -156,16 +156,13 @@ def begin_plan_confirm(
 
 
 def release_pending_plan(session_id: str) -> None:
-    """换话题：丢掉还没跑的草稿，计划不再挂着。"""
-    from core.modules.agent.core.intents.work.strategy_plan import discard_draft
-    from core.modules.agent.core.intents.work.strategy_presence import bound_strategy_key
+    """换话题：把栈顶搁到架子上，草稿和待确认都留着。"""
+    from core.modules.agent.core.infra.memory.task_memory import park_focus
 
     try:
-        discard_draft(bound_strategy_key(session_id))
-        patch_task(session_id, facts_updates={"plan_patch": None})
+        park_focus(session_id)
     except ValueError:
-        pass
-    finish_plan_confirm(session_id)
+        return
 
 
 def finish_plan_confirm(session_id: str) -> None:

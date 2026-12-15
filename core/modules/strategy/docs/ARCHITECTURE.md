@@ -144,4 +144,3 @@ portfolio 不用 BE；price_factor 业务在 after_task 事件回放。
 - [决策者模式：资金回测回放](./notes/DECISION_MAKER.md)
 - [跨策略决策模拟（0.5.1）](./notes/DECISION_MAKER_CROSS.md)
 - [决策](./DECISIONS.md)
-- [用户指南](./USER_GUIDE.md)

@@ -9,9 +9,7 @@ aliases:
   - 不触发
   - 交易信号
   - 触发
-summary: 钩子怎么写：is_opportunity 契约、ctx/records/Series 用法、最小骨架、指标声明与字段名、常见错误对照。
-canonical_docs:
-  - strategy:docs/USER_GUIDE.md
+summary: 钩子怎么写：is_opportunity、当天数据在 records 里、以及按日选股和选仓时能用的方法。
 ---
 
 # 策略钩子怎么写
@@ -140,4 +138,12 @@ rsi = None if today is None else today.get("rsi14")
 3. `market_id` 合法（`china_a_stock`，不是 `CN`）
 4. `goal.*.stages[].ratio` 已设；`exit_ratio` 只表示卖出比例
 
-改完：`strategy_ops` write → validate → `start_strategy_job`（`ignore_cache: true`）→ **`read_report`**。
+改完：校验通过再开跑。改过代码或设置后重跑要忽略缓存，跑完要看报告。
+
+## 按日选股和选仓
+
+多数策略只写 `is_opportunity`。下面两种只在你实现了对应钩子时才用到。
+
+按日历推进（`slice_based`）时，`on_calendar_slice` 拿到当天这一片。`ids()` 是当天有哪些股票，`records_of(股票代码)` 取出那一只的数据，`is_first_open_of_month` 表示是不是这个月第一个开市日。这里只决定今天让哪些股票进判断，不要在这里做全市场排序。返回的是股票代码列表。
+
+资金层自己选仓时，`select_portfolio_entries` 拿到当天的机会。`exclude_held()` 去掉已经持有的，`remaining_slots` 是还剩几个名额，`head(n)` 是按到达顺序的前几个，不是按收益排序。必须返回机会对象本身，不要返回股票代码字符串。没写这个钩子时，排序以设置里的 `opportunity_selection` 为准。

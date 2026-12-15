@@ -281,6 +281,9 @@ def progress_payload(turn_id: str) -> Optional[Dict[str, Any]]:
                 )
             except (TypeError, ValueError):
                 out["balance"] = None
+            frames = result.get("pending_frames")
+            if isinstance(frames, dict):
+                out["pendingFrames"] = frames
         elif status == "failed":
             out["error"] = str(row.get("error") or "Agent 执行失败")
         return out

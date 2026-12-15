@@ -65,7 +65,7 @@ PRESENT_METRICS: Dict[str, ScenarioMetrics] = {
             _m("dispersion_conclusion", "集中度结论", "白话一句"),
             _m("mean_gap", "机会间隔", ""),
             _m("mean_duration", "机会持续", ""),
-            _m("unfinished_count", "未完成数", ""),
+            _m("unfinished_count", "未完成数", "期末仍持仓，不计入胜率"),
         ],
         "require_metrics": True,
         "require_conclusion_quote": True,

@@ -5,6 +5,7 @@ const API_AGENT_RUN_START = `${API_VERSION_PREFIX}/agent/run/start`;
 const API_AGENT_RUN_PROGRESS = `${API_VERSION_PREFIX}/agent/run/progress`;
 const API_AGENT_QUOTA = `${API_VERSION_PREFIX}/agent/quota`;
 const API_AGENT_SESSION_CLEAR = `${API_VERSION_PREFIX}/agent/session/clear`;
+const API_AGENT_SESSION_FOCUS = `${API_VERSION_PREFIX}/agent/session/focus`;
 const API_AGENT_SESSION_HISTORY = `${API_VERSION_PREFIX}/agent/session/history`;
 const API_AGENT_SETTINGS = `${API_VERSION_PREFIX}/agent/settings`;
 
@@ -49,6 +50,15 @@ function sleep(ms) {
   });
 }
 
+function mapPendingFrames(raw) {
+  const frames = raw?.pendingFrames || raw?.pending_frames || {};
+  const top = frames.top && frames.top.id ? frames.top : null;
+  const shelf = Array.isArray(frames.shelf)
+    ? frames.shelf.filter((item) => item && item.id)
+    : [];
+  return { top, shelf };
+}
+
 function mapAgentResult(m) {
   const spent = m?.catfoodSpent == null ? m?.catfood_spent : m.catfoodSpent;
   const balance = m?.balance;
@@ -56,6 +66,7 @@ function mapAgentResult(m) {
   return {
     reply: String(m?.reply || ''),
     sessionId: String(m?.sessionId || 'default'),
+    pendingFrames: mapPendingFrames(m),
     mode: mode === 'work' || mode === 'ask' ? mode : (m?.handoff ? 'work' : 'ask'),
     catfoodSpent: spent == null || spent === '' || Number.isNaN(Number(spent))
       ? null
@@ -171,6 +182,21 @@ export async function runAgentSync(body) {
  * @param {{ sessionId?: string }} [body]
  * @returns {Promise<{ cleared: boolean, sessionId: string }>}
  */
+export async function focusAgentPending(body = {}) {
+  const json = await request.postJson(API_AGENT_SESSION_FOCUS, {
+    body: {
+      sessionId: String(body?.sessionId || '').trim() || undefined,
+      taskId: String(body?.taskId || '').trim(),
+    },
+  });
+  const m = json?.message || {};
+  return {
+    sessionId: String(m.sessionId || 'default'),
+    focused: String(m.focused || ''),
+    pendingFrames: mapPendingFrames(m),
+  };
+}
+
 export async function clearAgentSession(body = {}) {
   const json = await request.postJson(API_AGENT_SESSION_CLEAR, {
     body: {
@@ -199,6 +225,7 @@ export async function fetchAgentSessionHistory(body = {}) {
   const rows = Array.isArray(m.messages) ? m.messages : [];
   return {
     sessionId: String(m.sessionId || 'default'),
+    pendingFrames: mapPendingFrames(m),
     messages: rows
       .filter((item) => item && (item.role === 'user' || item.role === 'assistant') && item.content)
       .map((item) => ({

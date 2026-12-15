@@ -77,7 +77,6 @@ class RoiDistribution:
             "enumeration_end",
             "backtest_end",
             "simulate_end",
-            "max_holding",
         }
     )
     NEG_BUCKET_LABELS: ClassVar[tuple] = (
@@ -179,28 +178,11 @@ class RoiDistribution:
         )
 
     @classmethod
-    def is_forced_exit(cls, row: PriceInvestmentRow) -> bool:
-        reason = str(row.exit_reason or "").strip().lower()
-        return reason in cls.FORCED_EXIT_REASONS
-
-    @classmethod
     def counts_as_closed_trade(cls, row: Any) -> bool:
-        """真实平仓才进胜率和收益。期末盯市、样本边界强平不算成交。"""
-        reason = str(getattr(row, "exit_reason", "") or "").strip().lower()
-        if reason in {"simulate_end", "enumeration_end", "backtest_end"}:
-            return False
-        if not str(getattr(row, "exit_date", "") or "").strip():
-            return False
-        lifecycle = str(getattr(row, "lifecycle", "") or "").strip().lower()
-        if lifecycle in {
-            "open",
-            "holding",
-            "active",
-            "pending_to_enter",
-            "pending_to_exit",
-        }:
-            return False
-        return True
+        """真实平仓才进胜率和收益。期末盯市、样本边界不算成交。``max_holding`` 算。"""
+        from core.modules.strategy.core.engines.shared.open_book import is_closed_trade
+
+        return is_closed_trade(row)
 
     @classmethod
     def is_expired(cls, row: PriceInvestmentRow) -> bool:
@@ -290,13 +272,10 @@ class RoiDistribution:
         for row in investments:
             if row.skip_reason:
                 continue
-            lifecycle = str(row.lifecycle or "").strip().lower()
-            if lifecycle in {"open", "holding", "active"} and not row.exit_date:
-                continue
-            if cls.is_forced_exit(row):
-                truncated += 1
-                continue
-            if not row.exit_date and lifecycle != "complete":
+            if not cls.counts_as_closed_trade(row):
+                reason = str(row.exit_reason or "").strip().lower()
+                if reason in cls.FORCED_EXIT_REASONS:
+                    truncated += 1
                 continue
             pct = cls.roi_as_percent(float(row.roi or 0.0))
             if math.isfinite(pct):

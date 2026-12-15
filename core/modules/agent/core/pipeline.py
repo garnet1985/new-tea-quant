@@ -108,6 +108,7 @@ class RunLoop:
                     str(result.get("reply") or ""),
                     handoff=bool(result.get("handoff")),
                     billing=billing,
+                    session_id=sid,
                 )
             _lab_note(question=text, session_id=sid, billing=billing, result=result)
             return result
@@ -195,7 +196,7 @@ class RunLoop:
             handoff=used_work,
             session_id=sid,
         )
-        return _run_result(reply, handoff=used_work, billing=billing)
+        return _run_result(reply, handoff=used_work, billing=billing, session_id=sid)
 
 
 def _tools_seen(step: StepResult, short: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -272,6 +273,7 @@ def _run_result(
     *,
     handoff: bool,
     billing: Dict[str, Any],
+    session_id: str = "",
 ) -> Dict[str, Any]:
     spent = billing.get("catfood_spent")
     try:
@@ -295,6 +297,11 @@ def _run_result(
     }
     if isinstance(memory_meta, dict) and memory_meta:
         out["memory"] = memory_meta
+    sid = str(session_id or "").strip()
+    if sid:
+        from core.modules.agent.core.infra.memory.task_memory import pending_frame_view
+
+        out["pending_frames"] = pending_frame_view(sid)
     from core.modules.agent.core.infra.lab.chain_log import debug_enabled
 
     if debug_enabled():

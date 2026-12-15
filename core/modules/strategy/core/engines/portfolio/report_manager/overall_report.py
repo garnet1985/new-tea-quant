@@ -23,6 +23,13 @@ from core.modules.strategy.core.engines.portfolio.report_manager.risk_free impor
     load_overnight_risk_free,
     overnight_daily_rf,
 )
+from core.modules.strategy.core.engines.shared.open_book import (
+    OpenBook,
+    portfolio_open_days,
+    portfolio_open_heads,
+    present_line,
+    summarize,
+)
 
 
 @dataclass
@@ -45,6 +52,7 @@ class OverallSummary:
     curves: EquityCurves = field(default_factory=EquityCurves)
     quality: TradeQualityMetrics = field(default_factory=TradeQualityMetrics)
     skips: SkipMetrics = field(default_factory=SkipMetrics)
+    open_book: OpenBook = field(default_factory=OpenBook)
 
     def to_dict(self) -> Dict[str, Any]:
         payload = {
@@ -65,6 +73,7 @@ class OverallSummary:
         payload.update(self.curves.to_dict())
         payload.update(self.quality.to_dict())
         payload.update(self.skips.to_dict())
+        payload["open_book"] = self.open_book.to_dict()
         return payload
 
     @classmethod
@@ -87,6 +96,7 @@ class OverallSummary:
             curves=EquityCurves.from_dict(data),
             quality=TradeQualityMetrics.from_dict(data),
             skips=SkipMetrics.from_dict(data),
+            open_book=OpenBook.from_dict(data.get("open_book")),
         )
 
     @classmethod
@@ -140,6 +150,25 @@ class OverallSummary:
             per_profit[eid] = per_profit.get(eid, 0.0) + float(t.profit or 0.0)
             per_sells[eid] = per_sells.get(eid, 0) + 1
 
+        end_date = ""
+        if curve:
+            end_date = str(curve[-1].get("date") or "")
+        cost = 0.0
+        for position in account.positions.values():
+            if int(position.shares or 0) <= 0:
+                continue
+            cost += float(position.shares) * float(position.average_cost or 0.0)
+        market_value = float(final_equity) - float(final_cash)
+        unrealized = market_value - cost
+        open_days = portfolio_open_days(list(sim.trades or []), end_date)
+        open_heads = portfolio_open_heads(list(sim.trades or []), end_date)
+        open_book = summarize(
+            entry_count=int(completed) + len(open_days),
+            days=open_days,
+            unrealized_pnl=unrealized,
+            final_equity=float(final_equity),
+            heads=open_heads,
+        )
         curves = EquityCurves.compute(
             curve,
             initial_capital=initial,
@@ -168,6 +197,7 @@ class OverallSummary:
             curves=curves,
             quality=quality,
             skips=SkipMetrics.from_sim(sim),
+            open_book=open_book,
         )
 
 
@@ -270,19 +300,20 @@ class OverallReport:
         wr_pct = s.win_rate * 100.0 if abs(s.win_rate) <= 1 else s.win_rate
         print(
             f"{ret_icon} {s.initial_capital:.2f} → {s.final_total_equity:.2f}  "
-            f"收益 {s.total_return * 100:.2f}%    "
+            f"收益 {s.total_return * 100:.2f}%（含未实现）    "
             f"{icon('money')} 已实现 {q.total_profit:.2f}",
             file=out,
             flush=True,
         )
         print(
             f"{icon('success') if wr_pct >= 50 else icon('warning')} 胜率 {wr_pct:.1f}%    "
-            f"完成 {s.completed_investments}    持仓 {s.open_positions}    "
+            f"完成 {s.completed_investments}    "
             f"回撤 {s.curves.max_drawdown * 100:.2f}%    Calmar {s.calmar_ratio:.2f}    "
             f"夏普 {_fmt_ratio(s.sharpe_ratio)}    Sortino {_fmt_ratio(s.sortino_ratio)}",
             file=out,
             flush=True,
         )
+        print(present_line(s.open_book, with_money=True), file=out, flush=True)
 
         if q.win_trades or q.loss_trades:
             CmdLayout.bar_chart.print(
@@ -338,6 +369,7 @@ class OverallReport:
                 "initialCapital": s.initial_capital,
                 "finalEquity": s.final_total_equity,
                 "totalReturnPct": round(s.total_return * 100.0, 2),
+                "openAtEnd": s.open_book.to_ui_dict(),
                 "maxDrawdownPct": round(c.max_drawdown * 100.0, 2),
                 "winRatePct": round(wr_pct, 2),
                 "totalProfit": q.total_profit,

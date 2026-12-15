@@ -246,8 +246,6 @@ class TimingDispersion:
                 d1 = Utils.date.normalize_str(str(r.exit_date or ""))
                 if d0 and d1:
                     durations.append(float(Utils.date.diff_days(d0, d1)))
-                elif int(r.holding_days or 0) > 0:
-                    durations.append(float(r.holding_days))
 
         mean_gap = round(sum(gaps) / len(gaps), 2) if gaps else 0.0
         mean_duration = (

@@ -54,7 +54,7 @@
 - [x] 策略 editorSchemas：`ui.strategy.schema.*`（core/data/meta/portfolio/sampling/simulation/goal + summary；builders 接 `t`）
 - [x] 策略报告：`ui.strategy.report.*`（可见标签 + tip builders + 生命周期表/图 + 单股审阅）
 - [x] 欢迎页 + 安装向导：`ui.welcome.*` / `ui.setup.*`（含步骤 name/description 按 id 映射；BFF meta 作 fallback）
-- [x] `devcli.py p` 按新字段校验（`package`/`group`/`min_core_version`/`locale/en`；弃用 `compatible_core_versions`）
+- [x] `devcli.py p` 按新字段校验（`package`/`group`/`min_compatible_core`/`locale/en`；弃用 `compatible_core_versions`）
 - [x] BFF↔FED 协议稿：[`PROTOCOL.md`](./PROTOCOL.md)（v0.1；扩容=按 core 模块按需）
 - [x] FED：NumberField + 薄 `moduleProtocol` 解析器（种子 type）
 - [x] FED：设置页挂 `settings_nav` + `settings_content`

@@ -16,7 +16,6 @@ from core.modules.data_source.core.base_class.base_handler import BaseHandler, f
 from core.modules.data_source.core.service.run_status import RunStatus, call_with_status
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 from core.modules.data_source.core.data_class.error import DataSourceConfigError
-from core.infra.project_context import ProjectContext
 from core.infra.discovery import Discovery
 
 

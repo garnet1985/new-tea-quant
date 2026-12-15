@@ -7,7 +7,7 @@
 
 **模块：** `<namespace.module_name>` · **版本：** `<module.version>`
 
-**最低支持核心版本：** `<compatible_core_versions>`
+**最低兼容核心版本：** `<min_compatible_core>`
 
 `<本文只补充哪一个机制。词义见 glossary，路径见架构图。>`
 

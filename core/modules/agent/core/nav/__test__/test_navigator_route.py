@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from core.modules.agent.core.nav.plan import parse_turn_plan
 from core.modules.agent.core.nav.router import regex_route, route, route_from_plan
 from core.modules.agent.evaluate.intent.level1 import GOLD_CASES
@@ -366,8 +368,8 @@ def test_classifier_user_content_includes_recent_when_block_set():
 
     class _R:
         reply = '{"tone":"neutral","items":[{"i":1,"text":"x","action":"search"}]}'
-        ntq = {}
-        usage = {}
+        ntq: ClassVar[dict] = {}
+        usage: ClassVar[dict] = {}
         model = "t"
         provider_id = "deepseek"
 

@@ -369,7 +369,6 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}, t
   const L_OPEN = applyReportT(t, 'ui.strategy.report.chart.open', '开仓');
   const L_EVENT = applyReportT(t, 'ui.strategy.report.chart.event', '事件');
   const L_GUIDE = applyReportT(t, 'ui.strategy.report.chart.hold_guide', '持有指引');
-  const L_RESTORE = applyReportT(t, 'ui.strategy.report.chart.restore', '还原缩放');
 
   const full = pickCurve(metrics);
   if (full.labels.length < 2) return null;

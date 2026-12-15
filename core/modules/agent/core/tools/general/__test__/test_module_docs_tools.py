@@ -16,7 +16,7 @@ def test_list_market_rules_docs():
     assert out["ok"] is True
     paths = {d["path"] for d in out["docs"]}
     assert "API.md" in paths
-    assert "docs/USER_GUIDE.md" in paths
+    assert "docs/DECISIONS.md" in paths
 
 
 def test_read_user_guide_has_fee_ssot():
@@ -24,12 +24,12 @@ def test_read_user_guide_has_fee_ssot():
         {
             "root": "module_doc",
             "module": "market_rules",
-            "path": "USER_GUIDE.md",
+            "path": "DECISIONS.md",
         }
     )
     assert out["ok"] is True
     assert "fee_components" in out["content"]
-    assert out["path"] == "docs/USER_GUIDE.md"
+    assert out["path"] == "docs/DECISIONS.md"
 
 
 def test_search_fee_components_hits_market_rules():

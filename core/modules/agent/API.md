@@ -2,6 +2,8 @@
 
 **模块：** `modules.agent` · **版本：** `0.6.2`
 
+**最低兼容核心版本：** `0.6.2`
+
 门面：`from core.modules.agent import Agent`
 
 与产品同名方法：`run` / `start_run` / `get_run_progress` / `list_tools` / `call_tool` / `clear_session` / `session_history` / `get_settings` / `update_settings` / 偏好读写。

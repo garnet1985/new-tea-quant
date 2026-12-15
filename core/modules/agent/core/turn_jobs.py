@@ -83,7 +83,7 @@ def start_turn(
                 text, session_id=sid, provider_id=provider_id
             )
             finish_turn(turn_id, result=outcome if isinstance(outcome, dict) else {})
-        except Exception as exc:  # noqa: BLE001 — 收口到 progress
+        except Exception as exc:
             fail_turn(turn_id, error=str(exc) or "Agent 执行失败")
         finally:
             reset_progress_turn_id(progress_token)

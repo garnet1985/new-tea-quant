@@ -41,7 +41,6 @@ def test_ongoing_companion():
 
 
 def test_companion_llm_gets_memory(monkeypatch):
-    from core.modules.agent.core.intents.chat.chains import companion as mod
 
     captured = {}
 

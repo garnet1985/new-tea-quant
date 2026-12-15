@@ -47,7 +47,7 @@ def lookup_product_version(arguments: Dict[str, Any] | None = None) -> Dict[str,
         else:
             out["module"] = module
             out["module_version"] = mod_info.get("version")
-            out["module_min_core_version"] = mod_info.get("min_core_version")
+            out["module_min_compatible_core"] = mod_info.get("min_compatible_core")
             out["module_source"] = f"core/modules/{module}/module_info.yaml"
     return out
 
@@ -87,7 +87,7 @@ def _read_module_info(module: str) -> Optional[Dict[str, Any]]:
 
 
 def _parse_module_info_lite(path: Path) -> Optional[Dict[str, Any]]:
-    """无 PyYAML 时只抽顶层 version / min_core_version。"""
+    """无 PyYAML 时只抽顶层 version / min_compatible_core。"""
     try:
         text = path.read_text(encoding="utf-8")
     except OSError:
@@ -96,9 +96,9 @@ def _parse_module_info_lite(path: Path) -> Optional[Dict[str, Any]]:
     for line in text.splitlines():
         if line.startswith("version:"):
             out["version"] = line.split(":", 1)[1].strip().strip("'\"")
-        elif line.startswith("min_core_version:"):
-            out["min_core_version"] = line.split(":", 1)[1].strip().strip("'\"")
-        if "version" in out and "min_core_version" in out:
+        elif line.startswith("min_compatible_core:"):
+            out["min_compatible_core"] = line.split(":", 1)[1].strip().strip("'\"")
+        if "version" in out and "min_compatible_core" in out:
             break
     return out or None
 

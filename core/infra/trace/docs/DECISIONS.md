@@ -1,8 +1,8 @@
 # Trace — 决策
 
-**模块：** `infra.trace` · **版本：** `0.6.1`
+**模块：** `infra.trace` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 

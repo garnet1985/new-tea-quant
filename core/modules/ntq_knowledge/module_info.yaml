@@ -2,7 +2,7 @@ name: modules.ntq_knowledge
 package: core
 group: core
 version: 0.6.2
-min_core_version: 0.6.1
+min_compatible_core: 0.6.2
 description: NTQ 产品知识库：wiki 薄入口 + 跨模块叙事 + framework_index 与本地检索 Facade。
 display_title: 产品知识库 - NTQ Knowledge
 dependencies: []

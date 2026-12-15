@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import ClassVar, Dict, List, Mapping, Optional
+from typing import Any, ClassVar, Dict, List, Mapping, Optional
 
 from core.modules.agent.core.infra.loop.invoke import invoke_allowed
 from core.modules.agent.core.infra.loop.step import ChainStep

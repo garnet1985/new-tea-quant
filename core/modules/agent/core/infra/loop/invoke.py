@@ -60,7 +60,7 @@ def invoke_allowed(
 
     try:
         result = run_tool(catalog, tool, args)
-    except Exception as exc:  # noqa: BLE001 — chain 不因单次工具失败崩轮
+    except Exception as exc:
         out = {
             "ok": False,
             "denied": False,

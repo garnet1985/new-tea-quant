@@ -60,12 +60,12 @@
 | 字段 | core | custom |
 |------|------|--------|
 | `version` | = 当前仓库 core 版本 | 模块自身版本 |
-| `min_core_version` | = 当前仓库 core 版本 | **最低兼容** core 版本 |
+| `min_compatible_core` | = 当前仓库 core 版本 | **最低兼容** core 版本 |
 
-- 字段名定为 **`min_core_version`**（原 `compatible_core_versions` 废弃）。
+- 字段名定为 **`min_compatible_core`**（原 `compatible_core_versions` 废弃）。
 - **禁止** `>` / `>=` / range 符号；值为单一版本号字符串（如 `"0.6.0"`）。
 - **`module_info` = 模块元数据 SSOT**：凡标准规定写在 info 里的字段，以该文件为准（不再另设根级 `VERSION` 文件当第二真相）。
-- **当前 core 版本：** 取各 `package: core` 模块 info 中的 `version`（及同值的 `min_core_version`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
+- **当前 core 版本：** 取各 `package: core` 模块 info 中的 `version`（及同值的 `min_compatible_core`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
 - **changelog：** 本版有改动才写；无改动不写；允许 `changelog: []`。**中文一句话简述**，不写细节。
 - **历史：** 活跃 `changelog` 只留当前相关；旧记录归档二选一——推荐 **`docs/changelog_history.md`（或 `.yaml`）**；或 info 内只读 `history`。归档不参与校验/运行时。
 - **文档文首（package: core）：** 强制与 info 中 `version`（= core 版本）一致。
@@ -83,7 +83,7 @@
 
 | 依赖边 | 是否标注版本 | 理由 |
 |--------|--------------|------|
-| → `core` / `system` | **否**（只写 `name`） | 同发行钉死同一 `version`；兼容性用本模块自己的 **`min_core_version`** 表达即可，避免每个 dep 重复钉同一号 |
+| → `core` / `system` | **否**（只写 `name`） | 同发行钉死同一 `version`；兼容性用本模块自己的 **`min_compatible_core`** 表达即可，避免每个 dep 重复钉同一号 |
 | `custom` → `custom` | **是**（必填 `min_version`） | 目标模块自管 semver，会漂；enable 时校验已装版本 ≥ `min_version`（单一版本号，无 `>=` 符号写在字符串里——字段名已表达「最低」） |
 
 条目形态（标准 / 模板）：

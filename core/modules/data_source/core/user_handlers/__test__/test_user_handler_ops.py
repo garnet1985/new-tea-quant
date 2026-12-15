@@ -16,7 +16,7 @@ def _rec(name: str, root: Path) -> ModuleRecord:
         package="custom",
         group="tools",
         version="0.1.0",
-        min_core_version="0.6.0",
+        min_compatible_core="0.6.0",
         description="",
         display_title=None,
         root=root,

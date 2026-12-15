@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional, Sequence, Set, Tuple
+from typing import Optional, Set, Tuple
 
 from core.modules.agent.core.infra.llm.prompt_common import (
     param_text,

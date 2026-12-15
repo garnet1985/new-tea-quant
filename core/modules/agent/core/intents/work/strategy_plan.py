@@ -582,9 +582,9 @@ def _write_settings(key: str, settings: Mapping[str, Any]) -> None:
     folder = strategy_folder(key)
     if folder is None:
         raise OSError(f"策略不存在: {key}")
-    from core.modules.strategy.core.services.artifact_ops.ops import StrategyArtifactOps
+    from core.infra.utils import Utils
 
-    body = "settings = " + StrategyArtifactOps._literal(_plain(settings)) + "\n"
+    body = "settings = " + Utils.source.python_literal(_plain(settings)) + "\n"
     (folder / "settings.py").write_text(body, encoding="utf-8")
 
 

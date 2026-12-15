@@ -8,7 +8,7 @@
 > **模块规则（代码 / 测试结构 / 版本 / Facade 等）：** [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md)  
 > **可 copy 骨架：** [`docs/doc_templates/module/`](doc_templates/module/)（与真实模块同结构；整棵 copy 后替换 `<xxx>`，删除不需要的可选文件）
 
-**命名迁移：** `OVERVIEW` → `docs/CONCEPTS.md`；glossary 在模块根；临时笔记 → `docs/notes/`；用例索引 → `__test__/TEST_CASES.md`；本模块正式性能 → `__performance__/`。**v1.8.0 起**：`docs/DESIGN.md` 恢复，只写现状理由（为什么现在这样），不记被放弃的方案；`docs/DECISIONS.md` 只保留编号抉择。`docs/CONCEPTS.md` 收薄，不充当术语表。`docs/USER_GUIDE.md` 取消：用户怎么用写在知识库 wiki，白话；已有的一页不要在模块里再留一份。**v1.4.0 至 v1.7.x** 曾把设计并入决策，自本版起分开。**v1.5.0 起**：架构图 / 组件关系图以 **Mermaid** 为 SSOT；禁止用 Unicode/ASCII 方框「手绘」流程图（见 §3.1）。**v1.6.0 起**：标准 Markdown 文首统一为两行（模块·版本 + 最低支持核心版本）；站点 `ntq_md2html` 按此解析。**v1.7.0 起**：`glossary.yaml` 以**代码中出现的英文概念解释**为主（是什么、为何存在、在代码里对应什么、关键对比）；`aliases` / `avoid` 仍保留但降为辅。
+**命名迁移：** `OVERVIEW` → `docs/CONCEPTS.md`；glossary 在模块根；临时笔记 → `docs/notes/`；用例索引 → `__test__/TEST_CASES.md`；本模块正式性能 → `__performance__/`。**v1.8.0 起**：`docs/DESIGN.md` 恢复，只写现状理由（为什么现在这样），不记被放弃的方案；`docs/DECISIONS.md` 只保留编号抉择。`docs/CONCEPTS.md` 收薄，不充当术语表。`docs/USER_GUIDE.md` 取消：用户怎么用写在知识库 wiki，白话；已有的一页不要在模块里再留一份。**v1.4.0 至 v1.7.x** 曾把设计并入决策，自本版起分开。**v1.5.0 起**：架构图 / 组件关系图以 **Mermaid** 为 SSOT；禁止用 Unicode/ASCII 方框「手绘」流程图（见 §3.1）。**v1.6.0 起**：标准 Markdown 文首统一为两行（模块·版本 + 最低兼容核心版本）；站点 `ntq_md2html` 按此解析。**v1.7.0 起**：`glossary.yaml` 以**代码中出现的英文概念解释**为主（是什么、为何存在、在代码里对应什么、关键对比）；`aliases` / `avoid` 仍保留但降为辅。
 
 ---
 
@@ -120,12 +120,12 @@
 | 位置 | 字段 | 例 |
 |------|------|----|
 | `module_info.yaml` | `version`；（若有活跃条目）changelog 条目 version | `0.4.0`；无改动可为 `changelog: []` |
-| `module_info.yaml` | `min_core_version`（原 `compatible_core_versions`） | `0.4.5`（单一版本号，无 `>=`） |
+| `module_info.yaml` | `min_compatible_core`（原 `compatible_core_versions`） | `0.4.5`（单一版本号，无 `>=`） |
 | `module_info.yaml` | `package` / `group` / `license` | 见 CORE 指标 4 |
 | `module_info.yaml` | `name` | `modules.strategy` / `modules.cli` / `ui` / `bff` / `tables` |
 | `module_info.yaml`（可选） | `display_title` | 站点/文档展示标题；见 CORE 指标 4 |
 | Markdown 文首第 1 行 | `**模块：**` · `**版本：**` | `**模块：** `modules.cli` · **版本：** `0.4.5`` |
-| Markdown 文首第 2 行 | `**最低支持核心版本：**` | `**最低支持核心版本：** `0.5.0`` |
+| Markdown 文首第 2 行 | `**最低兼容核心版本：**` | `**最低兼容核心版本：** `0.5.0`` |
 | `glossary.yaml` 头注释 | `# Version:` / `# Compatible-Core:` | `# Version: 0.4.0` / `# Compatible-Core: 0.5.0` |
 
 禁止用 `**覆盖版本：**`、`**当前基线版本：**`、`**最低核心版本：**` 表示模块 / 核心兼容版本。
@@ -135,7 +135,7 @@
 ```markdown
 **模块：** `<module_info.name>` · **版本：** `<module_info.version>`
 
-**最低支持核心版本：** `<module_info.min_core_version>`
+**最低兼容核心版本：** `<module_info.min_compatible_core>`
 ```
 
 **须带标准文首的文件（存在则检查；范围与 `devcli.py p` 一致）：** `API.md`、`glossary.yaml`、`QUICKSTART.md`、`docs/ARCHITECTURE.md`、`docs/DESIGN.md`、`docs/CONCEPTS.md`、`__performance__/README.md`、`__performance__/CASES.md`、模块内全部 `**/TEST_CASES.md`。`README.md` 与 `docs/` 根下其它 md（如 `USER_GUIDE` / `DECISIONS`）若文首已写版本字段，也必须是完整两行头且等于 SSOT。`docs/notes/` 不检查。
@@ -153,7 +153,7 @@
 
 **文首：**
 
-- 统一两行头：`**模块：**` · `**版本：**` + `**最低支持核心版本：**`（见 §1 版本一致性）
+- 统一两行头：`**模块：**` · `**版本：**` + `**最低兼容核心版本：**`（见 §1 版本一致性）
 - 说明：本文件是公开调用面的唯一人读文档；所列入口须有 `__test__/test_api.py` 覆盖
 
 **层级（固定）：**

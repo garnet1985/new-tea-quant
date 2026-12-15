@@ -2,7 +2,7 @@ name: modules.tag
 package: core
 group: core
 version: 0.6.2
-min_core_version: 0.6.1
+min_compatible_core: 0.6.2
 description: 标签资产层：按 data.base 路由；per_entity 经 BacktestEngine；global / non_time_series 主进程推进器。execute 同步；异步壳在 BFF/agent。
 display_title: 给任何对象打个标签 - Tag 模块
 dependencies:

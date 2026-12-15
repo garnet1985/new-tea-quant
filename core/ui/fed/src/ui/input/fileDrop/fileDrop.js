@@ -194,9 +194,10 @@ function FileDrop({
   const [dragging, setDragging] = useState(false);
   const [rejectFlash, setRejectFlash] = useState('');
 
-  const files = isControlled
-    ? (Array.isArray(value) ? value : [])
-    : internal;
+  const files = useMemo(
+    () => (isControlled ? (Array.isArray(value) ? value : []) : internal),
+    [internal, isControlled, value],
+  );
 
   const placement = pickToken(labelPlacement, FIELD_LABEL_PLACEMENTS, 'above');
   const hasFieldChrome = placement !== 'none' || tip || hint || error || label;

@@ -171,8 +171,8 @@ def test_worker_multilayer_reports_not_killed_by_name_streak(
             "status": "completed",
             "summary": {"total_opportunities": 12},
             "layers": {
-                str(l): {"ok": True, "summary": {"total_opportunities": 12}}
-                for l in layers
+                str(layer): {"ok": True, "summary": {"total_opportunities": 12}}
+                for layer in layers
             },
         }
 

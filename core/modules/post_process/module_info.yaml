@@ -2,7 +2,7 @@ name: modules.post_process
 package: core
 group: core
 version: 0.6.2
-min_core_version: 0.6.1
+min_compatible_core: 0.6.2
 description: 后续处理模块：扫描机会协议规范化，以及 PostProcessor / Adapter 发现与执行。
 display_title: 处理策略扫描到的机会 - Post Process 模块
 dependencies:

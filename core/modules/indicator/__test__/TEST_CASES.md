@@ -1,8 +1,8 @@
 # 测试用例 — `modules.indicator`
 
-**模块：** `modules.indicator` · **版本：** `0.6.1`
+**模块：** `modules.indicator` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## Scope
 

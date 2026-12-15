@@ -63,7 +63,7 @@ def _write_demo_bundle_sources(us: Path) -> None:
         encoding="utf-8",
     )
 
-    tag = us / "extensions" / "tags" / "activity-ratio20"
+    tag = us / "tags" / "activity-ratio20"
     tag.mkdir(parents=True)
     (tag / "settings.py").write_text('Settings = {"name": "activity-ratio20"}\n', encoding="utf-8")
     (tag / "tag_worker.py").write_text("class W: pass\n", encoding="utf-8")
@@ -96,4 +96,4 @@ def test_export_import_roundtrip(userspace_tree: Path, tmp_path: Path):
     )
     assert result.ok
     assert (dst / "strategies" / "demo" / "settings.py").is_file()
-    assert (dst / "extensions" / "tags" / "activity-ratio20").is_dir()
+    assert (dst / "tags" / "activity-ratio20").is_dir()

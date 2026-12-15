@@ -125,7 +125,7 @@ function StrategyDesignDecisionStep() {
     return () => {
       cancelled = true;
     };
-  }, [ready, strategyName, wb.appliedVersionId, wb.currentVersionDisplay, applyListed]);
+  }, [ready, strategyName, wb.appliedVersionId, wb.currentVersionDisplay, applyListed, t]);
 
   const goStep = useCallback((stepKey) => {
     if (!strategyName || !stepKey) return;
@@ -150,7 +150,7 @@ function StrategyDesignDecisionStep() {
     } finally {
       setBusy(false);
     }
-  }, [busy, reloadListed, strategyName, versionQuery]);
+  }, [busy, reloadListed, strategyName, versionQuery, t]);
 
   const handleCompleted = useCallback(() => {
     reloadListed().catch(() => {});
@@ -181,7 +181,7 @@ function StrategyDesignDecisionStep() {
     } finally {
       setBusy(false);
     }
-  }, [busy, reloadListed, selectSession, strategyName]);
+  }, [busy, reloadListed, selectSession, strategyName, t]);
 
   const openManage = useCallback(async () => {
     if (!strategyName || busy) return;
@@ -194,7 +194,7 @@ function StrategyDesignDecisionStep() {
     } finally {
       setBusy(false);
     }
-  }, [busy, reloadListed, strategyName]);
+  }, [busy, reloadListed, strategyName, t]);
 
   const deleteSession = useCallback(async (row) => {
     if (!strategyName || !row?.dmId) return;
@@ -220,7 +220,7 @@ function StrategyDesignDecisionStep() {
     } finally {
       setBusy(false);
     }
-  }, [reloadListed, sessionId, strategyName, versionQuery]);
+  }, [reloadListed, sessionId, strategyName, versionQuery, t]);
 
   const unfinished = useMemo(() => unfinishedSessions(sessions), [sessions]);
   const continueDisabled = busy || unfinished.length === 0

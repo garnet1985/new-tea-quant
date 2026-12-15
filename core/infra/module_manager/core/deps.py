@@ -115,7 +115,7 @@ def unmet_dependencies(
     *,
     core_version: Optional[str] = None,
 ) -> List[UnmetDependency]:
-    """启用前检查：本模块 min_core_version + 每条依赖。"""
+    """启用前检查：本模块 min_compatible_core + 每条依赖。"""
     by_name = index_by_name(records)
     rec = by_name.get(str(name or "").strip())
     if rec is None:
@@ -123,13 +123,13 @@ def unmet_dependencies(
 
     unmet: List[UnmetDependency] = []
 
-    if rec.min_core_version and core_version:
-        if not semver_ge(core_version, rec.min_core_version):
+    if rec.min_compatible_core and core_version:
+        if not semver_ge(core_version, rec.min_compatible_core):
             unmet.append(
                 UnmetDependency(
                     name=rec.name,
                     reason="core_too_old",
-                    detail=f"need>={rec.min_core_version}; have={core_version}",
+                    detail=f"need>={rec.min_compatible_core}; have={core_version}",
                 )
             )
 

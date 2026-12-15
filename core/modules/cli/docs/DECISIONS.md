@@ -1,8 +1,8 @@
 # CLI — 决策
 
-**模块：** `modules.cli` · **版本：** `0.6.1`
+**模块：** `modules.cli` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
@@ -52,7 +52,7 @@
 - **影响：**
   - 首 token 在表中则替换为长命令，再交 argparse；空 argv / `-v` / `--version` → `version`
   - dev 的 `pack` 可经 `after_expand` 支持 `-core_vX.Y.Z` → `--version X.Y.Z`
-  - pack 以各模块 `module_info.yaml` 为版本 SSOT：检查 `name`、changelog、文档文首 `**版本：**` / `# Version:` / `最低支持核心版本`；非 `--check-only` 时按 SSOT 改写文首
+  - pack 以各模块 `module_info.yaml` 为版本 SSOT：检查 `name`、changelog、文档文首 `**版本：**` / `# Version:` / `最低兼容核心版本`；非 `--check-only` 时按 SSOT 改写文首
   - user bootstrap：非 venv 且存在 `venv/` 时 `os.execv` 重入；非 early 命令按需 `install.py`；early 含 `update` / `version` / 策略 import|export、help、`-n` 新建等
 
 ---

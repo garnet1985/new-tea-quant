@@ -14,7 +14,6 @@ from core.modules.agent.core.infra.loop.types import (
 from core.modules.agent.core.intents.resume.candidates import (
     BRANCH_NEXT,
     BRANCH_RECOVER,
-    BRANCH_UNKNOWN,
     pick_branch,
 )
 

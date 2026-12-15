@@ -28,7 +28,7 @@ def _fallback_jsonable(value: Any) -> Any:
         return {str(k): _fallback_jsonable(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_fallback_jsonable(v) for v in value]
-    if hasattr(value, "resolve") and callable(getattr(value, "resolve")):
+    if hasattr(value, "resolve") and callable(value.resolve):
         try:
             return str(value.resolve())
         except Exception:

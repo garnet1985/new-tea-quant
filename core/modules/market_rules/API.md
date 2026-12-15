@@ -2,7 +2,7 @@
 
 **模块：** `modules.market_rules` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 包根仅导出 `MarketRules`。类型从 [`contracts.py`](./contracts.py) 导入。
 
@@ -61,4 +61,4 @@
 | `is_allowed_to_sell` | 卖出限制（T+N 交易门闸） |
 | `sampling_strata` / `classify_sampling_stratum` | 分层采样键（`sampling.strata`；空=不支持 stratified） |
 
-规则 JSON 里身份匹配用 ``matching.id_pattern``（正则 + ``description``）；时段用 ``match_on: data_period``。详见 [USER_GUIDE](./docs/USER_GUIDE.md)。
+规则 JSON 里身份匹配用 ``matching.id_pattern``（正则 + ``description``）；时段用 ``match_on: data_period``。详见 [DEC-06](./docs/DECISIONS.md)。

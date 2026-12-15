@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import ClassVar, Dict, Mapping, Optional
+from typing import ClassVar, Mapping, Optional
 
 from core.modules.agent.core.infra.loop.types import (
     DEFAULT_REPEAT_MAX,

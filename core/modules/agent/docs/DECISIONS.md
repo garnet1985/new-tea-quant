@@ -2,7 +2,7 @@
 
 **模块：** `modules.agent` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 相关：[CONCEPTS.md](./CONCEPTS.md)、[ARCHITECTURE.md](./ARCHITECTURE.md)、[PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)
 

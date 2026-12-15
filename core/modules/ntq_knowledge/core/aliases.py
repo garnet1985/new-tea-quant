@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import re
-from typing import Iterable, Set
+from typing import Set
 
 # 每组内互为同义 / 说法等价。命中其一即扩展整组参与匹配。
 ALIAS_GROUPS = [

@@ -111,7 +111,7 @@
       "package": "custom",
       "group": "official",
       "version": "0.6.1",
-      "min_core_version": "0.6.0",
+      "min_compatible_core": "0.6.0",
       "display_title": "…",
       "description": "…",
       "enabled": true,

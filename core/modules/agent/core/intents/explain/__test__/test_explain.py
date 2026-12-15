@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from typing import ClassVar
 
 from core.modules.agent.core.intents.explain.classify import (
     BRANCH_CODE,
@@ -392,7 +393,7 @@ def _fake_synth_reply(monkeypatch, payload_json: str):
     def fake_complete(messages, **kwargs):
         class _R:
             reply = payload_json
-            usage = {}
+            usage: ClassVar[dict] = {}
             ntq = None
             model = "stub"
             provider_id = "stub"

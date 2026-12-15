@@ -2,7 +2,7 @@
 
 **模块：** `<namespace.module_name>` · **版本：** `<module.version>`
 
-**最低支持核心版本：** `<compatible_core_versions>`
+**最低兼容核心版本：** `<min_compatible_core>`
 
 > 须与 `module_info.yaml` 的 `name` / `version` / `compatible_core_versions` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**；内部私有实现不写入。  

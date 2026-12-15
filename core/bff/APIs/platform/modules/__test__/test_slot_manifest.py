@@ -25,7 +25,7 @@ def _write_custom_with_slots(userspace: Path, *, name: str = "demo_slots") -> Pa
                 "package: custom",
                 "group: tools",
                 "version: 0.1.0",
-                "min_core_version: 0.6.0",
+                "min_compatible_core: 0.6.0",
                 "description: slot demo",
                 "dependencies: []",
                 "changelog: []",

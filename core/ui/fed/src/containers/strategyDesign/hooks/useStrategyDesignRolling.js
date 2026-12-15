@@ -167,6 +167,7 @@ export function useStrategyDesignRolling({
     status.enabled,
     status.has_report,
     strategyName,
+    t,
   ]);
 
   useEffect(() => {
@@ -239,7 +240,7 @@ export function useStrategyDesignRolling({
       stopped = true;
       if (timer != null) window.clearTimeout(timer);
     };
-  }, [activeJobId, refreshStatus, strategyName]);
+  }, [activeJobId, refreshStatus, strategyName, t]);
 
   return {
     rollingEnabled: Boolean(settingsApplied && status.enabled),

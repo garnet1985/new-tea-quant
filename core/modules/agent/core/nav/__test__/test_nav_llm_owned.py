@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
 
 from core.modules.agent.core.nav import router as router_mod
 from core.modules.agent.core.nav.plan import PlanItem, TurnPlan

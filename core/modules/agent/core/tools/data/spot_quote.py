@@ -69,7 +69,7 @@ def _via_akshare_spot(
             return None
         attempts.append({"source": "akshare_spot", "ok": True})
         return dict(raw)
-    except Exception as exc:  # noqa: BLE001 — 降级链需吞掉单源失败
+    except Exception as exc:
         attempts.append(
             {"source": "akshare_spot", "ok": False, "error": str(exc)[:200]}
         )
@@ -92,7 +92,7 @@ def _via_akshare_last_daily(
             return None
         attempts.append({"source": "akshare_daily", "ok": True})
         return dict(raw)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         attempts.append(
             {"source": "akshare_daily", "ok": False, "error": str(exc)[:200]}
         )
@@ -119,6 +119,6 @@ def _via_tushare(symbol: str, attempts: List[Dict[str, Any]]) -> Optional[Dict[s
             return None
         attempts.append({"source": "tushare", "ok": True})
         return dict(raw)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         attempts.append({"source": "tushare", "ok": False, "error": str(exc)[:200]})
         return None

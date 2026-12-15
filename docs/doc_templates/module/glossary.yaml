@@ -1,6 +1,6 @@
 # <Module Display Name> 术语表
 # Version: <module.version>
-# Compatible-Core: <compatible_core_versions>
+# Compatible-Core: <min_compatible_core>
 #
 # 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
 # aliases / avoid 只做命名纪律，不能代替解释。

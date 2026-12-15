@@ -234,8 +234,6 @@ export function buildPortfolioEventChartOption(metrics, t) {
   const L_SELL = applyReportT(t, 'ui.strategy.report.chart.sell', '卖出');
   const L_DD = applyReportT(t, 'ui.strategy.report.chart.drawdown', '回撤');
   const L_RESTORE = applyReportT(t, 'ui.strategy.report.chart.restore', '还原缩放');
-  const L_UNKNOWN = applyReportT(t, 'ui.strategy.report.chart.unknown', '未知');
-
   const { labels, values, drawdown } = pickCurve(metrics);
   if (!labels.length || values.length !== labels.length) return null;
 

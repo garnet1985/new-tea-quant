@@ -107,7 +107,14 @@ def test_explain_run_fills_trace():
     assert log.visit_counts
 
 
-def test_work_scan_borrow_trace_order():
+def test_work_scan_without_named_strategy_stops_at_scan(monkeypatch):
+    """没点名策略时停在选策略，不借用数据更新，也不进入执行。"""
+    import importlib
+
+    presence = importlib.import_module(
+        "core.modules.agent.core.intents.work.strategy_presence"
+    )
+    monkeypatch.setattr(presence, "resolve_scan_strategy_keys", lambda **_kwargs: [])
     out = work_run(
         "扫描当前机会",
         session_id="w_trace",
@@ -119,8 +126,8 @@ def test_work_scan_borrow_trace_order():
     ids = [f.id for f in log.chains]
     assert ids[0] == "nav/work"
     assert "work/scan" in ids
-    assert "work/data_renew" in ids
-    assert "work/scan_exec" in ids
+    assert "work/data_renew" not in ids
+    assert "work/scan_exec" not in ids
     assert "visit_counts" in (snapshot_trace() or {})
 
 

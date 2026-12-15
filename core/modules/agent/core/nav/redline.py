@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from core.modules.agent.core.intents.redline.classify import (
     BRANCH_A,
-    BRANCH_B,
     classify_branch,
     is_insist,
 )

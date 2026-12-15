@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import ClassVar, Mapping
 
-import pytest
 
 from core.modules.agent.core.infra.loop.step import ChainStep, NavStep, Step
 from core.modules.agent.core.infra.loop.types import StepContext, StepKind, StepResult

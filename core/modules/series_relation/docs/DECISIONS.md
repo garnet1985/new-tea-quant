@@ -2,7 +2,7 @@
 
 **模块：** `modules.series_relation` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.2`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。设置字段见 [API.md](../API.md)。
 

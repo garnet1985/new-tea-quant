@@ -423,6 +423,7 @@ export function useStrategyDesignWorkbench() {
     runIsActive,
     setSession,
     strategyName,
+    t,
   ]);
 
   const versionMap = useMemo(
@@ -767,9 +768,7 @@ export function useStrategyDesignWorkbench() {
     setSaveError('');
     setRestoreOk('');
     setMoreVersionsOpen(true);
-  }, [,
-    t,
-  ]);
+  }, []);
 
   const closeVersionsDialog = useCallback(() => {
     setMoreVersionsOpen(false);

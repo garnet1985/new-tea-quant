@@ -247,7 +247,7 @@ class PortfolioSimulator:
         n_days = len(timeline_dates)
         day_done = 0
 
-        for index, event in enumerate(events):
+        for _index, event in enumerate(events):
             date = str(event.date or "").strip()
             if self.save_equity_curve and current_date and date != current_date:
                 self._append_equity(result, current_date)

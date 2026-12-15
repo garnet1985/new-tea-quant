@@ -65,7 +65,6 @@ def test_wiki_catalog_entries():
 
 def test_wiki_catalog_covers_all_pages():
     """目录覆盖 lint：除索引表外每页必须可见（无 frontmatter 回退一级标题）。"""
-    from pathlib import Path
 
     root = NtqKnowledge.wiki_root()
     all_pages = {

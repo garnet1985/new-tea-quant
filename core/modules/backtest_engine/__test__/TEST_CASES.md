@@ -1,8 +1,8 @@
 # 测试用例 — `modules.backtest_engine`
 
-**模块：** `modules.backtest_engine` · **版本：** `0.6.1`
+**模块：** `modules.backtest_engine` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## Scope
 

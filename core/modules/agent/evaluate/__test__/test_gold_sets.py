@@ -160,7 +160,6 @@ def test_colloquial_gold_matches_corpus() -> None:
 
 def test_wiki_canonical_docs_point_to_real_module_docs() -> None:
     """薄入口 canonical 指针自检：模块挪了文档没更新 wiki → CI 红灯。"""
-    from pathlib import Path
 
     from core.modules.ntq_knowledge import NtqKnowledge
     from core.modules.ntq_knowledge.core.paths import module_root

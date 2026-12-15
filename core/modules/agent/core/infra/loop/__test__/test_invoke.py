@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Dict, Mapping
+from typing import Any, ClassVar, Dict, Mapping
 from unittest.mock import MagicMock
 
 from core.modules.agent.core.infra.loop.invoke import invoke_allowed
@@ -41,6 +41,7 @@ def test_invoke_denied_records_visited(monkeypatch):
     for spec, n in zip(
         catalog.list_tools.return_value,
         ["search_knowledge", "web_search", "write_file"],
+        strict=True,
     ):
         spec.name = n
 
@@ -53,6 +54,8 @@ def test_invoke_denied_records_visited(monkeypatch):
 
 
 def test_invoke_allowed_calls_run_tool(monkeypatch):
+    import importlib
+
     step = _ProbeChain()
     catalog = MagicMock()
     catalog.list_tools.return_value = [MagicMock(name="x")]
@@ -65,9 +68,8 @@ def test_invoke_allowed_calls_run_tool(monkeypatch):
         called["arguments"] = arguments
         return {"ok": True, "hits": [{"path": "a.md"}]}
 
-    monkeypatch.setattr(
-        "core.modules.agent.core.infra.loop.invoke.run_tool", fake_run
-    )
+    invoke_mod = importlib.import_module("core.modules.agent.core.infra.loop.invoke")
+    monkeypatch.setattr(invoke_mod, "run_tool", fake_run)
     short: Dict[str, Any] = {}
     out = invoke_allowed(
         step, catalog, "search_knowledge", {"query": "夏普"}, short=short

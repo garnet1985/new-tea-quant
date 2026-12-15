@@ -2,7 +2,7 @@ name: modules.cli
 package: core
 group: core
 version: 0.6.2
-min_core_version: 0.6.1
+min_compatible_core: 0.6.2
 description: 客户端模块：在命令行工具内为用户或开发者提供一系列边界操作命令的模块。
 display_title: 提供命令行快捷指令 - Cli模块
 dependencies:
@@ -35,4 +35,4 @@ changelog:
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
   - 抽取依赖风险清单与 minimal import venv 路径至 conf/constants
-  - pack/p：module_info 校验切到 package/group/min_core_version/locale
+  - pack/p：module_info 校验切到 package/group/min_compatible_core/locale

@@ -381,13 +381,6 @@ def note_route(
     decision: Route,
     *,
     source: str,
-) -> None:
-    """C5：把分流结果写入 billing，进 llm_trace 便于抓错分流。"""
-def note_route(
-    billing: Optional[Dict[str, Any]],
-    decision: Route,
-    *,
-    source: str,
     degraded: bool = False,
 ) -> None:
     """C5：把分流结果写入 billing，进 llm_trace 便于抓错分流。degraded=LLM 失败换脑。"""

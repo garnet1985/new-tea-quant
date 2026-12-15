@@ -25,7 +25,7 @@ def userspace_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _write_tag(us: Path, name: str = "activity-ratio20") -> None:
-    tag = us / "extensions" / "tags" / name
+    tag = us / "tags" / name
     tag.mkdir(parents=True)
     (tag / "settings.py").write_text('Settings = {"name": "x"}\n', encoding="utf-8")
     (tag / "tag_worker.py").write_text("class W: pass\n", encoding="utf-8")

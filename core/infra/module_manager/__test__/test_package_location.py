@@ -15,7 +15,7 @@ def _write_info(root: Path, *, name: str, package: str) -> None:
                 f"package: {package}",
                 f"group: {package if package != 'custom' else 'tools'}",
                 "version: 0.1.0",
-                "min_core_version: 0.6.0",
+                "min_compatible_core: 0.6.0",
                 "description: test",
                 "dependencies: []",
                 "changelog: []",

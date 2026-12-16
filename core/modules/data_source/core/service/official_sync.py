@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
-from typing import Any, Dict, List, Optional
+from datetime import date, timedelta
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.modules.data_manager import DataManager
 from core.modules.data_source.core.catalog.display_names import DEFAULT_DISPLAY_NAMES
 from core.modules.data_source.core.progress import tick_renew_leaf
 
 logger = logging.getLogger(__name__)
+
+_BATCH_IDS = 100
+_QUARTER = re.compile(r"^(\d{4})Q([1-4])$")
 
 
 def _keep_job(job: Any) -> bool:
@@ -41,7 +46,7 @@ def pull_table(handler: Any, jobs: List[Any]) -> int:
 
 
 def pull_entities(handler: Any, jobs: List[Any]) -> int:
-    """一只股票一次要完再入库。多路并发先不开。"""
+    """先导入缓存文件，剩下的缺口按最多 100 只、最长一年一批入库。"""
     if not jobs:
         print(f"[{handler.get_key()}] 已是最新，跳过", flush=True)
         return 0
@@ -55,24 +60,19 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
     config = handler.context.get("config")
     table = config.get_table_name()
     jobs, saved = _apply_remote_plan(handler, provider, table, jobs)
-    total = len(jobs)
+    batches = _batches(jobs)
+    total = len(batches)
     if total == 0:
-        print(f"[{handler.get_key()}] 缓存已覆盖，无需按股票拉取", flush=True)
+        print(f"[{handler.get_key()}] 缓存已覆盖，无需按批拉取", flush=True)
         return saved
-    for index, bundle in enumerate(jobs, start=1):
-        entity_id = _entity_id(bundle)
-        if entity_id:
-            page = provider.sync(
-                table,
-                start=getattr(bundle, "start_date", None),
-                end=getattr(bundle, "end_date", None),
-                entity_id=entity_id,
-            )
-            rows = page.get("rows") or []
-            if rows and not handler.context.get("is_dry_run"):
-                _upsert(handler, table, rows)
-                saved += len(rows)
-            if not page.get("next_start"):
+    for index, (ids, start, end) in enumerate(batches, start=1):
+        page = provider.sync_batch(table, ids, start=start, end=end)
+        rows = page.get("rows") or []
+        if rows and not handler.context.get("is_dry_run"):
+            _upsert(handler, table, rows)
+            saved += len(rows)
+        if not page.get("next_start"):
+            for entity_id in ids:
                 _note_settled(handler, entity_id, page)
         handler.progress.bundles(index, total, saved)
     print(f"[{handler.get_key()}] 抓取结束 {total}/{total}，已写入 {saved} 行", flush=True)
@@ -129,7 +129,7 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
     try:
         plan = provider.plan_entities(table, ranges, "all")
     except Exception:
-        print(f"[{handler.get_key()}] 远端没有返回更新计划，改为按股票拉取", flush=True)
+        print(f"[{handler.get_key()}] 远端没有返回更新计划，改为按批拉取", flush=True)
         logger.warning("官网没有返回更新计划，改为按股票拉取", exc_info=True)
         return jobs, 0
     files = [item for item in (plan.get("files") or []) if isinstance(item, dict) and item.get("path")]
@@ -143,7 +143,7 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
         if entity_id and start and end:
             left.append(_planned_job(entity_id, start, end))
     if not files:
-        print(f"[{handler.get_key()}] 远端计划：没有缓存文件，按股票拉取 {len(left)} 只", flush=True)
+        print(f"[{handler.get_key()}] 远端计划：没有缓存文件，按批补 {len(left)} 只", flush=True)
     else:
         spans = []
         for item in files:
@@ -152,7 +152,7 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
                 spans.append(label)
         spans = "，".join(spans)
         print(
-            f"[{handler.get_key()}] 远端计划：{len(files)} 个数据包（{spans}），导入后再按股票补 {len(left)} 只",
+            f"[{handler.get_key()}] 远端计划：{len(files)} 个数据包（{spans}），导入后再按批补 {len(left)} 只",
             flush=True,
         )
     saved = 0
@@ -180,6 +180,100 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
             flush=True,
         )
     return left, saved
+
+
+def _batches(jobs: List[Any]) -> List[Tuple[List[str], str, str]]:
+    """同一闭区间的股票合成一批，每批最多 100 只。超过一年再切开。"""
+    grouped: Dict[Tuple[str, str], List[str]] = {}
+    order: List[Tuple[str, str]] = []
+    for job in jobs:
+        entity_id = _entity_id(job)
+        start = str(getattr(job, "start_date", "") or "")
+        end = str(getattr(job, "end_date", "") or "")
+        if not entity_id or not start or not end or start > end:
+            continue
+        for chunk_start, chunk_end in _closed_chunks(start, end):
+            key = (chunk_start, chunk_end)
+            if key not in grouped:
+                grouped[key] = []
+                order.append(key)
+            if entity_id not in grouped[key]:
+                grouped[key].append(entity_id)
+    batches: List[Tuple[List[str], str, str]] = []
+    for key in order:
+        ids = grouped[key]
+        for offset in range(0, len(ids), _BATCH_IDS):
+            batches.append((ids[offset:offset + _BATCH_IDS], key[0], key[1]))
+    return batches
+
+
+def _closed_chunks(start: str, end: str) -> List[Tuple[str, str]]:
+    """闭区间切块。下一块从上一段结束日的次日（或下一季度）开始。"""
+    if "Q" in start or "Q" in end:
+        return _quarter_chunks(start, end)
+    return _day_chunks(start, end)
+
+
+def _day_chunks(start: str, end: str) -> List[Tuple[str, str]]:
+    cursor = _parse_ymd(start)
+    last = _parse_ymd(end)
+    if cursor is None or last is None:
+        return [(start, end)] if start <= end else []
+    chunks: List[Tuple[str, str]] = []
+    while cursor <= last:
+        chunk_end = min(last, _batch_day_limit(cursor))
+        chunks.append((cursor.strftime("%Y%m%d"), chunk_end.strftime("%Y%m%d")))
+        cursor = chunk_end + timedelta(days=1)
+    return chunks
+
+
+def _batch_day_limit(start: date) -> date:
+    """这一年开始后、同一日历日的前一天。2 月 29 日的周年日按 2 月 28 日。"""
+    year = start.year + 1
+    if start.month == 2 and start.day == 29:
+        anniversary = date(year, 2, 28)
+    else:
+        anniversary = date(year, start.month, start.day)
+    return anniversary - timedelta(days=1)
+
+
+def _parse_ymd(value: str) -> Optional[date]:
+    text = value.strip()
+    if len(text) != 8 or not text.isdigit():
+        return None
+    try:
+        parsed = date(int(text[0:4]), int(text[4:6]), int(text[6:8]))
+    except ValueError:
+        return None
+    if parsed.strftime("%Y%m%d") != text:
+        return None
+    return parsed
+
+
+def _quarter_chunks(start: str, end: str) -> List[Tuple[str, str]]:
+    left = _quarter_index(start)
+    right = _quarter_index(end)
+    if left is None or right is None:
+        return [(start, end)] if start <= end else []
+    chunks: List[Tuple[str, str]] = []
+    cursor = left
+    while cursor <= right:
+        chunk_end = min(right, cursor + 3)
+        chunks.append((_quarter_label(cursor), _quarter_label(chunk_end)))
+        cursor = chunk_end + 1
+    return chunks
+
+
+def _quarter_index(value: str) -> Optional[int]:
+    match = _QUARTER.match(value.strip())
+    if match is None:
+        return None
+    return int(match.group(1)) * 4 + int(match.group(2)) - 1
+
+
+def _quarter_label(index: int) -> str:
+    year, quarter = divmod(index, 4)
+    return f"{year}Q{quarter + 1}"
 
 
 def _planned_job(entity_id: str, start: str, end: str) -> Any:

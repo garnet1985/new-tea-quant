@@ -67,6 +67,14 @@ class _EntityProvider:
         self.synced.append((entity_id, start, end))
         return {"rows": [{"id": entity_id, "date": start}], "next_start": None}
 
+    def sync_batch(self, table, ids, start=None, end=None):
+        self.synced.append((list(ids), start, end))
+        return {
+            "rows": [{"id": item, "date": start} for item in ids],
+            "next_start": None,
+            "settled_through": end,
+        }
+
 
 def _entity_handler(provider):
     from core.modules.data_source.core.progress import SyncProgress
@@ -86,7 +94,7 @@ def _entity_handler(provider):
     return handler
 
 
-def test_entities_are_pulled_one_stock_at_a_time(capsys, monkeypatch):
+def test_entities_in_one_window_share_a_batch(capsys, monkeypatch):
     from core.modules.data_source.core.service import official_sync
 
     monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
@@ -106,10 +114,10 @@ def test_entities_are_pulled_one_stock_at_a_time(capsys, monkeypatch):
     text = capsys.readouterr().out
     assert saved == 2
     assert provider.synced == [
-        ("000001.SZ", "20260101", "20261014"),
-        ("000002.SZ", "20260101", "20261014"),
+        (["000001.SZ", "000002.SZ"], "20260101", "20261014"),
     ]
-    assert "抓取 2/2，已写入 2 行" in text
+    assert "抓取 1/1，已写入 2 行" in text
+    assert "按批补 2 只" in text
 
 
 def test_plan_imports_the_cache_and_keeps_the_early_stock(capsys, monkeypatch):
@@ -127,10 +135,12 @@ def test_plan_imports_the_cache_and_keeps_the_early_stock(capsys, monkeypatch):
     ]
     saved = official_sync.pull_entities(handler, jobs)
     text = capsys.readouterr().out
-    assert saved == 10
-    assert "远端计划：1 个数据包（20260920–20261014），导入后再按股票补 1 只" in text
+    assert saved == 9 + 17
+    assert "远端计划：1 个数据包（20260920–20261014），导入后再按批补 1 只" in text
     assert "数据包 1/1 已导入 9 行，截止 20261014" in text
-    assert provider.synced == [("000003.SZ", "20100101", "20260919")]
+    assert provider.synced[0] == (["000003.SZ"], "20100101", "20101231")
+    assert provider.synced[-1] == (["000003.SZ"], "20260101", "20260919")
+    assert len(provider.synced) == 17
     assert provider.asked[1][0]["id"] == "000001.SZ"
     assert provider.asked[1][1]["start"] == "20100101"
 
@@ -175,6 +185,65 @@ def test_busy_slot_is_waited_out_past_a_handful_of_retries(monkeypatch):
     assert page["rows"] == [{"id": "000001.SZ"}]
     assert calls["n"] == 8
     assert calls["timeout"] == 120.0
+
+
+def test_closed_chunks_meet_on_the_next_day():
+    from core.modules.data_source.core.service.official_sync import _closed_chunks
+
+    assert _closed_chunks("20200101", "20221231") == [
+        ("20200101", "20201231"),
+        ("20210101", "20211231"),
+        ("20220101", "20221231"),
+    ]
+    leap = _closed_chunks("20240229", "20250301")
+    assert leap[0] == ("20240229", "20250227")
+    assert leap[1][0] == "20250228"
+    quarters = _closed_chunks("2020Q1", "2021Q2")
+    assert quarters == [("2020Q1", "2020Q4"), ("2021Q1", "2021Q2")]
+
+
+def test_one_hundred_and_one_stocks_take_two_batches(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
+    ids = [f"{index:06d}.SZ" for index in range(101)]
+    provider = _EntityProvider({
+        "files": [],
+        "stocks": [
+            {"id": item, "start": "20260101", "end": "20260131"} for item in ids
+        ],
+    })
+    handler = _entity_handler(provider)
+    saved = official_sync.pull_entities(handler, [_Job(item, "20260101", "20260131") for item in ids])
+    assert saved == 101
+    assert len(provider.synced) == 2
+    assert len(provider.synced[0][0]) == 100
+    assert provider.synced[1][0] == [ids[-1]]
+
+
+def test_failed_batch_does_not_write(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    written = []
+    monkeypatch.setattr(
+        official_sync,
+        "_upsert",
+        lambda handler, table, rows: written.append(rows),
+    )
+    provider = _EntityProvider({"files": [], "stocks": [{"id": "000001.SZ", "start": "20260101", "end": "20260131"}]})
+
+    def fail(table, ids, start=None, end=None):
+        raise RuntimeError("down")
+
+    provider.sync_batch = fail
+    handler = _entity_handler(provider)
+    try:
+        official_sync.pull_entities(handler, [_Job("000001.SZ", "20260101", "20260131")])
+    except RuntimeError as exc:
+        assert str(exc) == "down"
+    else:
+        raise AssertionError("batch failure should surface")
+    assert written == []
 
 
 def test_inverted_range_is_skipped(capsys, monkeypatch):

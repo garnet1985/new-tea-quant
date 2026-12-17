@@ -16,6 +16,7 @@ changelog:
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2
+  - __performance__ 基准改为随机策略（对齐 demo/random_3pct；0.4.0 空策略报告归档）
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1

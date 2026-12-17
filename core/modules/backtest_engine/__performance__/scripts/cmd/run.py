@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run one BE performance baseline strategy (entity_based XOR slice_based).
 
-Uses fixed fixtures under ``scripts/test_strategies/{entity_based,slice_based}/``.
+Uses fixed random-entry fixtures under
+``scripts/test_strategies/{entity_based,slice_based}/``（对齐 demo/random_3pct）。
 """
 from __future__ import annotations
 
@@ -154,7 +155,7 @@ def _attach_perf_db(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _load_baseline_strategy(mode: str):
-    """Load fixed test_strategies/{entity_based,slice_based} (mode baked into settings)."""
+    """Load random-entry fixtures (mode baked into settings; hooks=random_3pct)."""
     from core.modules.strategy.core.services.discovery.data.discovered_strategy import (
         EnabledStrategyInfo,
         StrategyDraft,
@@ -257,8 +258,19 @@ def _run_one(
     ok = bool(result.get("success"))
     slice_runtime = _extract_slice_runtime(result) if mode == "slice_based" else {}
     warnings: List[str] = []
+    opportunities_count = int(
+        result.get("opportunities_count")
+        or result.get("total_opportunities")
+        or 0
+    )
     if not ok:
         warnings.append("enumerate returned success=False")
+    if opportunities_count <= 0:
+        warnings.append(
+            "random baseline expected opportunities_count > 0 "
+            f"(got {opportunities_count})"
+        )
+        ok = False
     if mode == "slice_based":
         loads = int(slice_runtime.get("per_entity_load_count") or 0)
         slices = int(slice_runtime.get("formal_slices_completed") or 0)
@@ -296,11 +308,7 @@ def _run_one(
         "timeline_points": int(meta.get("open_days") or 0),
         "success": ok,
         "elapsed_seconds": float(result.get("elapsed_seconds") or 0.0),
-        "opportunities_count": int(
-            result.get("opportunities_count")
-            or result.get("total_opportunities")
-            or 0
-        ),
+        "opportunities_count": opportunities_count,
         "output_dir": result.get("output_dir"),
         "version_id": result.get("version_id"),
         "total_jobs": int(result.get("total_jobs") or 0),
@@ -440,7 +448,8 @@ def _build_time_breakdown(
     load_subs: Dict[str, Any] = {}
     compute_subs: Dict[str, Any] = {}
     notes: List[str] = [
-        "空策略下「推进日历 / 引擎开销」主要是填上下文、按日推进、数据交接，不是选股算力。"
+        "随机策略基准：含 is_opportunity + 持仓目标路径；对比同版本 OVERALL，"
+        "勿与 0.4.0 空策略报告横比绝对值。"
     ]
 
     if mode == "slice_based":
@@ -746,9 +755,9 @@ def _write_report(case: Dict[str, Any], *, db_entry: dict) -> Path:
     scale_frac = case.get("scale_fraction")
 
     if mode == "slice_based":
-        desc = "按时间切片空策略基准：测引擎按片读数与推进日历的速度"
+        desc = "按时间切片随机策略基准：测引擎按片读数与推进（含随机机会）"
     else:
-        desc = "按股票分包空策略基准：测引擎全段装载与计算的速度"
+        desc = "按股票分包随机策略基准：测引擎全段装载与计算（含随机机会）"
 
     report = {
         "case_name": case["case_id"],

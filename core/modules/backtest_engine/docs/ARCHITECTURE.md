@@ -65,7 +65,7 @@ backtest_engine/
 │   ├── DECISIONS.md
 │   └── SLICE_BASED_ALGORITHM.md  # slice_based 算法 SOT（硬约束）
 ├── __test__/                # 含 test_api.py；用例索引见 TEST_CASES.md
-└── __performance__/         # 调度空转性能基线（非公开 API）
+└── __performance__/         # 随机策略性能基线（非公开 API；对齐 random_3pct）
 ```
 
 ---

@@ -336,7 +336,7 @@ class DevHandlers:
 
     @staticmethod
     def cmd_be_perf_entity(args: argparse.Namespace) -> int:
-        """BE entity_based 性能基准（固定策略 test_strategies/entity_based）。"""
+        """BE entity_based 性能基准（随机策略 fixture，对齐 random_3pct）。"""
         from core.modules.backtest_engine import BacktestEngine
 
         db = DevHandlers._normalize_be_perf_db(getattr(args, "db", "duckdb"))
@@ -347,7 +347,7 @@ class DevHandlers:
 
     @staticmethod
     def cmd_be_perf_slice(args: argparse.Namespace) -> int:
-        """BE slice_based 性能基准（固定策略 test_strategies/slice_based）。"""
+        """BE slice_based 性能基准（随机策略 fixture，对齐 random_3pct）。"""
         from core.modules.backtest_engine import BacktestEngine
 
         db = DevHandlers._normalize_be_perf_db(getattr(args, "db", "duckdb"))

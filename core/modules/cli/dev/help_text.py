@@ -20,8 +20,8 @@ DEVCLI_COMMAND_REFERENCE = """
   python devcli.py pc                      取消样本名单      同 pool_clear
   python devcli.py cd                      依赖安装风险检测  同 check_deps [--verbose]
   python devcli.py fb                      FED 前端生产构建  同 fed_build（core/ui/fed npm run build）
-  python devcli.py bpe                     entity 性能基准（三档；默认 duckdb）
-  python devcli.py bps                     slice 性能基准（三档；默认 duckdb）
+  python devcli.py bpe                     entity 性能基准（随机策略三档；默认 duckdb）
+  python devcli.py bps                     slice 性能基准（随机策略三档；默认 duckdb）
   python devcli.py bpe --db mysql          entity + MySQL
   python devcli.py bps --db pgsql          slice + PostgreSQL
   python devcli.py bpc                     清理 BE 性能临时库 + test_strategies/*/results

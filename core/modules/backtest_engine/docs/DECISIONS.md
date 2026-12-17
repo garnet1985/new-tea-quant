@@ -170,6 +170,16 @@
 
 ---
 
+## DEC-12：BE `__performance__` 用随机策略（对齐 random_3pct）
+
+**是什么：** `bpe`/`bps` fixture 的 hooks / `probability` / `seed` 与 `userspace/strategies/demo/random_3pct` 同构；合成库分档不变；跑测断言机会数 > 0。
+
+**为什么选它：** 空策略只压装载与空转日历，漏掉真实 tick / 持仓目标成本；产品侧吞吐抽查也用随机策略，基准应同语义。
+
+**放弃了什么：** 以「机会数恒为 0」的空策略当正式回归；与 `reports/0.4.0/` 空策略绝对值横比。
+
+---
+
 ## 相关文档
 
 - [架构](./ARCHITECTURE.md)

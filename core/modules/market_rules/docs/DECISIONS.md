@@ -33,9 +33,11 @@
 
 - **决定：** JSON 字段单 SSOT，不做旧名兜底。例如：`market_id`（不用 `meta.id`）；`trading.min_notional`；bands 仅 `max_price`/`tick` 或 `limit`；risk_tags 仅 `id` + `demo_periods`；时段 dict 仅 `start`/`end`。merge 同时认 `id`/`key` 是异质列表身份（tags vs fees/rules），不是旧字段兼容。
 
-## DEC-08 halt 走独立时段表
+## DEC-08 时段 / 手数字段外注入（不读库）
 
-- **决定：** `stock.halt_periods` → `sys_data_stock_halt_periods`（区间 PIT）。默认 `period_provider` 直读表；不与 `list_status=P`、ST 表混用。无行=未停牌；userspace `demo_periods` 可叠加演示。爬取填表另轨。
+- **决定：** `stock.halt_periods` → `sys_data_stock_halt_periods`（区间 PIT）。不与 `list_status=P`、ST 表混用。无行=未停牌；userspace `demo_periods` 可叠加演示。爬取填表另轨。
+- **边界：** MarketRules 热路径 **不读库**。JSON 声明 `data_key` / `instrument_maps.lot`；`period_provider` 与 `lot_field_provider` 由 strategy 在 contract 一次 load 后注入（`stock.list` / `trade.calendar` / halt contract）。MR 只提供判定与查找。曾用的 mount 默认直读表已废止。
+- **注入范围：** 旁路 contract key 由 ``risk_tags`` 的 ``match_on: data_period`` 推导（``MarketRuleset.auto_inject_contract_keys``），不再 JSON 手写清单；虚拟 key（IPO 窗，由 ``stock.list`` list_date + ``trade.calendar`` 开市日推导）不注入 contract。
 
 ## DEC-10 规则带生效区间
 

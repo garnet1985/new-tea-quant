@@ -23,7 +23,6 @@
       "stock.kline.daily",
       "trade.calendar"
     ],
-    "auto_inject_contract_keys": ["stock.st_periods"],
     "universe_id_pattern": "\\.(SH|SZ|BJ)$"
   },
   "sampling": {
@@ -197,11 +196,21 @@
   "risk_tags": [
     {
       "id": "st",
-      "description": "风险警示股票"
+      "description": "风险警示股票",
+      "matching": {
+        "description": "状态标签由 stock.st_periods 推导",
+        "match_on": "status_tags",
+        "data_key": "stock.st_periods"
+      }
     },
     {
       "id": "star_st",
-      "description": "*ST 等严重警示"
+      "description": "*ST 等严重警示",
+      "matching": {
+        "description": "状态标签由 stock.st_periods 推导",
+        "match_on": "status_tags",
+        "data_key": "stock.st_periods"
+      }
     },
     {
       "id": "ipo_no_limit_star",

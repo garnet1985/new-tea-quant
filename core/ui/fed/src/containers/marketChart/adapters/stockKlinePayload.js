@@ -775,6 +775,7 @@ export function stockKlinePayloadToMarketChartModel(payload, options = {}) {
       ? payload.hoverGoalLevels
       : null,
     highlightGroupId: String(payload.highlightGroupId || '').trim() || null,
+    zoomFocusDate: String(payload.zoomFocusDate || '').trim() || null,
     interaction: { dataZoom: true },
   };
 

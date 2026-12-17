@@ -187,6 +187,16 @@ class PriceFactorJobExecutor:
             )
             MarketRules.mount(market_id)
             market_rules = MarketRules.current()
+            # is_tradable / 一字板需要停牌与 IPO 窗快照：一次 load 后注入
+            from core.modules.strategy.core.helpers.market_rules_providers import (
+                install_market_rules_providers_standalone,
+            )
+
+            install_market_rules_providers_standalone(
+                entity_ids=[str(e) for e in entities.keys()],
+                start=strategy.simulation.start_date,
+                end=end_date or strategy.simulation.end_date,
+            )
         except Exception as exc:
             logger.warning(
                 "MarketRules.mount 失败，跌停重试仅信 enum 标记: %s",

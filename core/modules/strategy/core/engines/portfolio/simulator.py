@@ -39,6 +39,8 @@ class OpenLot:
     entry_price_hfq: float = 0.0
     initial_shares: int = 0
     fired_goal_names: Tuple[str, ...] = ()
+    # 流动性拆段后不足一手未卖出的累计 exit_ratio（相对 initial_shares）
+    unfilled_exit_ratio: float = 0.0
 
 
 @dataclass
@@ -114,7 +116,13 @@ def commit_sell(
     fee_calculator: FeeCalculator,
     record_goals: bool,
 ) -> LotFill:
-    """按 ``exit_ratio`` 卖出。费用按事件日。仓位清空后从账户删掉。"""
+    """按 ``exit_ratio`` 卖出。费用按事件日。仓位清空后从账户删掉。
+
+    枚举流动性拆段可能把一次满仓平仓拆成多日 ``exit_ratio``（如 0.93+0.07）。
+    一手仓位上单日不足一手会 ``below_min_lot``；此时把未兑现比例记入
+    ``OpenLot.unfilled_exit_ratio``，后续切片累计后再卖，避免仓位挂到期末。
+    单独的不足一手部分减仓（如 0.5 止盈）仍跳过，不强制凑一手（DEC-44）。
+    """
     inv_id = str(event.investment_id or "").strip()
     entity_id = str(event.entity_id or "").strip()
     key = lot_key(entity_id, inv_id)
@@ -130,13 +138,23 @@ def commit_sell(
     if buy_price <= 0:
         return LotFill(skip="bad_price")
     remaining = int(position.shares)
+    initial = max(int(lot.initial_shares or remaining), 1)
+    try:
+        slice_ratio = float(getattr(event, "exit_ratio", 1.0) or 0.0)
+    except (TypeError, ValueError):
+        slice_ratio = 1.0
+    if slice_ratio < 0:
+        slice_ratio = 0.0
+    effective_ratio = float(lot.unfilled_exit_ratio or 0.0) + slice_ratio
     shares, reason = allocation.plan_sell_shares(
         remaining=remaining,
-        initial_shares=int(lot.initial_shares or remaining),
-        exit_ratio=getattr(event, "exit_ratio", 1.0),
+        initial_shares=initial,
+        exit_ratio=effective_ratio,
         entity_id=entity_id,
     )
     if shares <= 0:
+        if reason == "below_min_lot" and effective_ratio > 1e-12:
+            lot.unfilled_exit_ratio = effective_ratio
         return LotFill(skip=reason or "empty")
     if record_goals:
         note_fired_goal(lot, event)
@@ -167,6 +185,8 @@ def commit_sell(
         account.positions.pop(entity_id, None)
     else:
         lot.shares = int(position.shares)
+        filled_ratio = float(shares) / float(initial)
+        lot.unfilled_exit_ratio = max(0.0, effective_ratio - filled_ratio)
     trade.cash_after = account.cash
     trade.equity_after = account.equity({entity_id: float(trade.price or 0.0)})
     return LotFill(trade=trade, closed=closed)

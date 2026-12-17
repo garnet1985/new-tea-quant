@@ -269,6 +269,60 @@ def test_half_lot_take_profit_is_skipped_as_below_min_lot():
     assert result.skipped_sells == 0
 
 
+def test_liquidity_split_exit_ratios_one_lot_via_unfilled_carry():
+    """一手仓被流动性拆成 0.93+0.07：首日不足一手累计，次日凑满后整笔卖出。"""
+    alloc = _allocation(allocation={"max_portfolio_size": 10, "mode": "equal_shares"})
+    fees = FeeCalculator(
+        commission_rate=0.0,
+        min_commission=0.0,
+        stamp_duty_rate=0.0,
+        transfer_fee_rate=0.0,
+    )
+    sim = PortfolioSimulator.create(
+        allocation=alloc, fee_calculator=fees, save_equity_curve=False
+    )
+    events = [
+        PortfolioEvent(
+            kind="buy",
+            date="20230104",
+            entity_id="000005.SZ",
+            investment_id="1",
+            price=1.87,
+            bar_volume=10_000_000,
+        ),
+        PortfolioEvent(
+            kind="sell",
+            date="20230221",
+            entity_id="000005.SZ",
+            investment_id="1",
+            price=1.80,
+            roi=-0.04,
+            exit_ratio=0.9315,
+            goal_name="expiration",
+        ),
+        PortfolioEvent(
+            kind="sell",
+            date="20230222",
+            entity_id="000005.SZ",
+            investment_id="1",
+            price=1.77,
+            roi=-0.0535,
+            exit_ratio=0.0685,
+            goal_name="expiration",
+        ),
+    ]
+    result = sim.run(events, initial_capital=100_000)
+    buys = [trade for trade in result.trades if trade.is_buy()]
+    sells = [trade for trade in result.trades if trade.is_sell()]
+    assert buys[0].shares == 100
+    assert len(sells) == 1
+    assert sells[0].shares == 100
+    assert sells[0].date == "20230222"
+    assert result.account.get_position("000005.SZ") is None
+    assert result.completed_count == 1
+    assert result.skipped_sell_below_min_lot == 1
+
+
 def test_simulator_goal_slices_flatten_without_leftover():
     alloc = _allocation(allocation={"max_portfolio_size": 2})
     fees = FeeCalculator(

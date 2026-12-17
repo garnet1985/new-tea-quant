@@ -1,5 +1,5 @@
 import React from 'react';
-import { MetricCard, MetricGrid } from 'ui';
+import { Accordion, MetricCard, MetricGrid } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import { formatReportMoney } from './lib/formatReportMoney';
 
@@ -11,6 +11,7 @@ function OpenAtEndBlock({ book, kind, t }) {
   const heads = Array.isArray(book.heads) ? book.heads : [];
   const showMarks = kind === 'price';
   const showMoney = kind === 'portfolio';
+  const showMarkPnl = showMoney && heads.some((row) => row.markPnl != null);
 
   return (
     <ReportBlock
@@ -56,32 +57,43 @@ function OpenAtEndBlock({ book, kind, t }) {
         ) : null}
       </MetricGrid>
       {heads.length ? (
-        <table className="ntq-report-open-book">
-          <thead>
-            <tr>
-              <th>{t('ui.strategy.report.open_at_end.col_stock', '股票')}</th>
-              <th>{t('ui.strategy.report.open_at_end.col_days', '已持有')}</th>
-              {showMarks ? <th>{t('ui.strategy.report.open_at_end.col_roi', '盯市收益率')}</th> : null}
-              {showMoney && heads.some((row) => row.markPnl != null) ? (
-                <th>{t('ui.strategy.report.open_at_end.col_pnl', '盯市盈亏')}</th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {heads.map((row) => (
-              <tr key={`${row.entityId}-${row.days}`}>
-                <td>{row.entityId || '—'}</td>
-                <td>{t('ui.strategy.report.fmt.days', '{n} 天', { n: row.days })}</td>
-                {showMarks ? (
-                  <td>{row.markRoiPct == null ? '—' : `${row.markRoiPct}%`}</td>
-                ) : null}
-                {showMoney && heads.some((item) => item.markPnl != null) ? (
-                  <td>{row.markPnl == null ? '—' : formatReportMoney(row.markPnl)}</td>
+        <Accordion
+          variant="nested"
+          defaultExpanded={false}
+          className="ntq-report-open-book-accordion"
+          title={t(
+            'ui.strategy.report.open_at_end.list',
+            '持仓明细（{n}）',
+            { n: heads.length },
+          )}
+        >
+          <table className="ntq-report-open-book">
+            <thead>
+              <tr>
+                <th>{t('ui.strategy.report.open_at_end.col_stock', '股票')}</th>
+                <th>{t('ui.strategy.report.open_at_end.col_days', '已持有')}</th>
+                {showMarks ? <th>{t('ui.strategy.report.open_at_end.col_roi', '盯市收益率')}</th> : null}
+                {showMarkPnl ? (
+                  <th>{t('ui.strategy.report.open_at_end.col_pnl', '盯市盈亏')}</th>
                 ) : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {heads.map((row) => (
+                <tr key={`${row.entityId}-${row.days}`}>
+                  <td>{row.entityId || '—'}</td>
+                  <td>{t('ui.strategy.report.fmt.days', '{n} 天', { n: row.days })}</td>
+                  {showMarks ? (
+                    <td>{row.markRoiPct == null ? '—' : `${row.markRoiPct}%`}</td>
+                  ) : null}
+                  {showMarkPnl ? (
+                    <td>{row.markPnl == null ? '—' : formatReportMoney(row.markPnl)}</td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Accordion>
       ) : null}
     </ReportBlock>
   );

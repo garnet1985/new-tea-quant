@@ -146,8 +146,6 @@ function CapitalAllocationReport({
         />
       </ReportBlock>
 
-      <OpenAtEndBlock book={metrics.openAtEnd} kind="portfolio" t={t} />
-
       <ReportBlock
         title={t('ui.strategy.report.capital.sec_quality', '交易质量')}
         tip={sectionTips.tradeQuality}
@@ -279,6 +277,8 @@ function CapitalAllocationReport({
           />
         </MetricGrid>
       </ReportBlock>
+
+      <OpenAtEndBlock book={metrics.openAtEnd} kind="portfolio" t={t} />
     </div>
   );
 }

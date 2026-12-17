@@ -190,6 +190,14 @@ class SliceTaskState:
             self._global_pit = GlobalPitCursor(global_data)
         if self.entity_contracts:
             self._refresh_ready_dates()
+            from core.modules.strategy.core.helpers.market_rules_providers import (
+                install_market_rules_providers_from_loaded,
+            )
+
+            install_market_rules_providers_from_loaded(
+                global_data=self.global_data,
+                entity_contracts=self.entity_contracts,
+            )
         else:
             self._ready_date_by_entity = {}
             self._job_min_ready_date = ""

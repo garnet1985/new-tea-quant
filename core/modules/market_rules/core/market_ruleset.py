@@ -182,22 +182,28 @@ class MarketRuleset:
         return str(self._meta.get("risk_free_key") or "").strip()
 
     def auto_inject_contract_keys(self) -> Tuple[str, ...]:
-        """策略旁路自动注入的 ``data_key`` 列表（如 A 股 ``stock.st_periods``）。
+        """策略旁路自动注入的 ``data_key`` 列表（risk_tags 推导）。
 
-        读 JSON ``data.auto_inject_contract_keys``；缺省空元组（港/美不注入 ST）。
+        取 ``match_on: data_period``（停牌等时段）与
+        ``match_on: status_tags``（ST 等状态）标签声明的 ``data_key``；
+        虚拟 key（IPO 窗，由 ``stock.list`` + ``trade.calendar`` 推导）不注入。
         """
-        block = self._data_block()
-        raw = block.get("auto_inject_contract_keys")
-        if not isinstance(raw, (list, tuple)):
-            return ()
-        out: List[str] = []
-        seen = set()
-        for item in raw:
-            key = str(item or "").strip()
-            if key and key not in seen:
-                seen.add(key)
-                out.append(key)
-        return tuple(out)
+        from core.modules.market_rules.constants.period_provider import IPO_DATA_KEYS
+
+        keys = set()
+        for tag in self._risk_tags:
+            matching = tag.get("matching") if isinstance(tag, dict) else None
+            if not isinstance(matching, dict):
+                continue
+            if str(matching.get("match_on") or "").strip().lower() not in (
+                "data_period",
+                "status_tags",
+            ):
+                continue
+            data_key = str(matching.get("data_key") or "").strip()
+            if data_key:
+                keys.add(data_key)
+        return tuple(sorted(keys - set(IPO_DATA_KEYS)))
 
     def universe_id_pattern(self) -> str:
         """默认宇宙 id 正则（完整 ``stock_id``，如 ``\\.HK$``）；空 = 不过滤。"""

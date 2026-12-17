@@ -240,9 +240,8 @@ export function buildPortfolioEventChartOption(metrics, t) {
   const palette = equityPalette(metrics);
   const positive = equityResultIsPositive(metrics);
   const lineColor = positive ? palette.profit : palette.loss;
-  const areaColor = positive
-    ? (palette.polarity === 'cn' ? 'rgba(255, 77, 103, 0.16)' : 'rgba(0, 217, 165, 0.16)')
-    : (palette.polarity === 'cn' ? 'rgba(0, 217, 165, 0.16)' : 'rgba(255, 77, 103, 0.16)');
+  // 填充跟线条同色相（用 shadow RGB）；勿再读已删除的 palette.polarity
+  const areaColor = `rgba(${positive ? palette.shadow.profit : palette.shadow.loss}, 0.16)`;
   const buyColor = palette.buy;
   const sellColor = palette.sell;
   const { min: yMin, max: yMax } = equityAxisMinMax(values);

@@ -12,6 +12,7 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.strate
 from core.modules.strategy.core.hooks.base import StrategyHooks
 from core.modules.strategy.core.hooks.hook_params import StrategyContext
 from core.modules.strategy.core.hooks.runtime import StrategyHookRuntime
+from core.modules.strategy.core.services.entity_loader import sample_list_resolver
 from core.modules.strategy.core.services.entity_loader.sample_list_resolver import (
     SampleListResolver,
 )
@@ -152,10 +153,7 @@ def test_resolve_filter_before_sampling(monkeypatch: pytest.MonkeyPatch) -> None
     class _DM:
         stock = _Stock()
 
-    monkeypatch.setattr(
-        "core.modules.strategy.core.services.entity_loader.sample_list_resolver.DataManager",
-        lambda: _DM(),
-    )
+    monkeypatch.setattr(sample_list_resolver, "DataManager", lambda: _DM())
     monkeypatch.setattr(
         SampleListResolver,
         "_apply_hook",
@@ -202,10 +200,7 @@ def test_period_pit_keeps_only_names_listed_in_the_window(monkeypatch) -> None:
     class _DM:
         stock = _Stock()
 
-    monkeypatch.setattr(
-        "core.modules.strategy.core.services.entity_loader.sample_list_resolver.DataManager",
-        lambda: _DM(),
-    )
+    monkeypatch.setattr(sample_list_resolver, "DataManager", lambda: _DM())
     monkeypatch.setattr(
         SampleListResolver,
         "_apply_hook",

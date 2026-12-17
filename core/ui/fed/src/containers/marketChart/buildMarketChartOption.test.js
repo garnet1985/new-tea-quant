@@ -1,4 +1,8 @@
-import { buildMarketChartOption } from './buildMarketChartOption';
+import {
+  buildMarketChartOption,
+  resolveZoomFocusIndex,
+  zoomRangeAroundIndex,
+} from './buildMarketChartOption';
 import {
   buildMarketChartOptionFromStockPayload,
   stockKlinePayloadToMarketChartModel,
@@ -495,5 +499,31 @@ describe('stockKlinePayload adapter', () => {
     expect(buy.symbolSize(buy.data[0])).toBeGreaterThan(buy.symbolSize(buy.data[1]));
     expect(mid.symbolSize(mid.data[0])).toBe(buy.symbolSize(buy.data[0]));
     expect(end.symbolSize(end.data[0])).toBe(buy.symbolSize(buy.data[0]));
+  });
+
+  it('zooms around zoomFocusDate instead of the default end window', () => {
+    const cats = Array.from({ length: 400 }, (_, i) => String(20240101 + i));
+    const focusDate = cats[200];
+    const option = buildMarketChartOption({
+      categories: cats,
+      zoomFocusDate: focusDate,
+      panes: [{ id: 'price', heightRatio: 1, yAxis: { scale: true } }],
+      series: [{
+        type: 'candlestick',
+        paneId: 'price',
+        key: 'kline',
+        label: 'K线',
+        data: cats.map(() => [10, 11, 9, 12]),
+      }],
+    });
+    const zoom = option.dataZoom[0];
+    const expected = zoomRangeAroundIndex(cats.length, resolveZoomFocusIndex(cats, focusDate));
+    const defaultEnd = zoomRangeAroundIndex(cats.length, -1);
+    expect(zoom.start).toBeCloseTo(expected.start, 5);
+    expect(zoom.end).toBeCloseTo(expected.end, 5);
+    expect(zoom.start).toBeGreaterThan(0);
+    expect(zoom.end).toBeLessThan(100);
+    // 默认是末段窗口；focus 在中段时应明显不同
+    expect(zoom.start).not.toBeCloseTo(defaultEnd.start, 5);
   });
 });

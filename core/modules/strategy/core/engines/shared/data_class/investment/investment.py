@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from typing import Any, ClassVar, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
@@ -93,6 +93,10 @@ class Investment(Opportunity):
     status_tags_provider: Any = None
     hook_runtime: Any = None
     fill_matcher: Any = None  # None → DefaultFillMatcher；测试/策略可挂自定义
+    # 归一化后的开市日日历（YYYYMMDD）；tick 热路径避免反复 trade_date_of 扫全表
+    _open_dates_norm: Optional[Tuple[str, ...]] = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     _TARGET_CHECK_HANDLERS: ClassVar[Dict[TargetCheckStep, str]] = {
         TargetCheckStep.CHECK_STOP_LOSS: "_check_stop_loss",
@@ -199,7 +203,7 @@ class Investment(Opportunity):
             metadata=dict(opportunity.metadata),
             settings=settings,
             market_rules=None,
-            open_dates=tuple(open_dates),
+            open_dates=cls._normalize_open_dates(open_dates),
             status_tags_provider=status_tags_provider,
             hook_runtime=hook_runtime,
             runtime_state=InvestmentState(
@@ -488,18 +492,17 @@ class Investment(Opportunity):
 
     def _check_force_exit(self, as_of: str, bar: Dict[str, Any]) -> bool:
         """``RiskControl.should_force_exit``；命中则写 ``pending_exit``（先于 goals）。"""
-        stock_meta: Dict[str, Any] = {}
-        stock = self.stock
-        if isinstance(stock, StockInfo):
-            stock_meta = stock.to_dict()
-        elif isinstance(stock, dict):
-            stock_meta = dict(stock)
-        decision = self.settings.simulation.risk_control.should_force_exit(
+        risk = self.settings.simulation.risk_control
+        # demo 默认 force_exit_when=[]：只需退市 meta，不必每 tick 扫 ST periods
+        status_tags: Tuple[str, ...] = ()
+        if risk.force_exit_when.rules:
+            status_tags = self._status_tags(bar)
+        decision = risk.should_force_exit(
             entity_id=self._entity_id(),
             trade_date=str(as_of or "").strip(),
-            status_tags=self._status_tags(bar),
+            status_tags=status_tags,
             already_triggered=self.runtime_state.triggered_force_exit_tags,
-            stock_meta=stock_meta,
+            stock_meta=self._stock_meta_dict(),
         )
         if decision is None:
             return False
@@ -559,7 +562,7 @@ class Investment(Opportunity):
         entry_date = str(self.entry.date or "").strip()
         if not entry_date:
             return True
-        held = self._settlement_days_held(entry_date, as_of, self.open_dates)
+        held = self._settlement_days_held(entry_date, as_of, self._normalized_open_dates())
         return self._rules().is_allowed_to_sell(held)
 
     def _monitor_px(self, bar: Dict[str, Any], *, layer: str = PriceLayer.QFQ) -> float:
@@ -870,7 +873,9 @@ class Investment(Opportunity):
         entry_date = str(self.entry.date or "").strip()
         if not entry_date:
             return False
-        held = self._holding_days(entry_date, as_of, self.holding.mode, self.open_dates)
+        held = self._holding_days(
+            entry_date, as_of, self.holding.mode, self._normalized_open_dates()
+        )
         self.holding.days = held
         if held >= int(self.holding.window_days or 0):
             return self._arm_goal_exit(
@@ -957,11 +962,12 @@ class Investment(Opportunity):
         day = trade_date_of(as_of)
         if not trigger or not day or day <= trigger:
             return 0
-        dates = [trade_date_of(d) for d in (self.open_dates or ()) if trade_date_of(d)]
+        dates = self._normalized_open_dates()
         if not dates:
             # 无日历时：至少算 1 个可成交日（as_of > trigger）
             return 1
-        return sum(1 for d in dates if trigger < d <= day)
+        # (trigger, day] 内的开市日个数
+        return max(0, bisect_right(dates, day) - bisect_right(dates, trigger))
 
     def _pending_wait_exhausted(self, as_of: str) -> bool:
         if self.settings is None:
@@ -1204,7 +1210,7 @@ class Investment(Opportunity):
             if entry_date and int(self.holding.days or 0) <= 0:
                 mode = self.holding.mode or ExpirationMode.OPEN_DAY
                 self.holding.days = self._holding_days(
-                    entry_date, fill_as_of, mode, self.open_dates
+                    entry_date, fill_as_of, mode, self._normalized_open_dates()
                 )
                 self.holding.last_bar_date = fill_as_of
             self.pending_exit = None
@@ -1577,7 +1583,7 @@ class Investment(Opportunity):
         if not entry_date:
             return
         self.holding.days = self._holding_days(
-            entry_date, as_of, self.holding.mode, self.open_dates
+            entry_date, as_of, self.holding.mode, self._normalized_open_dates()
         )
         self.holding.last_bar_date = as_of
         self.holding.counter_initialized = True
@@ -1591,19 +1597,42 @@ class Investment(Opportunity):
         return cls()
 
     @staticmethod
+    def _normalize_open_dates(open_dates: Sequence[str] | None) -> Tuple[str, ...]:
+        """开市日 → 有序 ``YYYYMMDD``；热路径只归一化一次。"""
+        out: List[str] = []
+        for raw in open_dates or ():
+            text = str(raw or "").strip()
+            if len(text) == 8 and text.isdigit():
+                day = text
+            else:
+                day = trade_date_of(text)
+            if day:
+                out.append(day)
+        return tuple(out)
+
+    def _normalized_open_dates(self) -> Tuple[str, ...]:
+        cached = self._open_dates_norm
+        if cached is not None:
+            return cached
+        cached = self._normalize_open_dates(self.open_dates)
+        self._open_dates_norm = cached
+        self.open_dates = cached
+        return cached
+
+    @staticmethod
     def _open_days_inclusive(start_date: str, end_date: str, open_dates: Sequence[str]) -> int:
+        """``open_dates`` 须为已归一化的 ``YYYYMMDD`` 有序序列（见 ``_normalize_open_dates``）。"""
         start = trade_date_of(start_date)
         end = trade_date_of(end_date)
-        dates = [trade_date_of(d) for d in open_dates if trade_date_of(d)]
-        if not start or not end or not dates:
+        if not start or not end or not open_dates:
             return 0
         if start > end:
             return 0
-        start_idx = bisect_left(dates, start)
-        end_idx = bisect_left(dates, end)
-        if start_idx >= len(dates) or dates[start_idx] != start:
+        start_idx = bisect_left(open_dates, start)
+        end_idx = bisect_left(open_dates, end)
+        if start_idx >= len(open_dates) or open_dates[start_idx] != start:
             return 0
-        if end_idx >= len(dates) or dates[end_idx] != end:
+        if end_idx >= len(open_dates) or open_dates[end_idx] != end:
             return 0
         return end_idx - start_idx + 1
 

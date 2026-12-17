@@ -29,11 +29,7 @@ SYSTEM_GLOBAL_DATA_KEYS = frozenset({
     DATA_KEY.STOCK_LIST,
     DATA_KEY.TRADE_CALENDAR,
 })
-
-# 回测默认自动注入的 per_entity 旁路数据（用户 settings.data 无需声明）
-SYSTEM_AUTO_REQUIRED_DATA_KEYS = (
-    DATA_KEY.STOCK_ST_PERIODS,
-)
+# data_period 旁路（st / halt）不在此手写：由挂载市场 risk_tags 推导
 
 SettingsInput = Union[StrategySettings, Mapping[str, Any]]
 
@@ -57,7 +53,7 @@ class StrategyDataResolver:
 
     职责：
     1. 解析 base + required 数据声明
-    2. 回测默认注入系统旁路数据（如 ``stock.st_periods``）
+    2. 注入挂载市场 risk_tags 声明的 data_period 旁路（st / halt，推导）
     3. 用 ContractIssuer.is_global() 分组为 global / per_entity
     4. 供 GlobalEntityCache（加载 global）与 JobBuilder（构建 per_entity job）消费
 
@@ -131,11 +127,9 @@ class StrategyDataResolver:
                 raise ValueError(f"data 声明重复 data_key: {data_key!r}")
             seen.add(data_key)
             items.append(item)
-        for auto_key in SYSTEM_AUTO_REQUIRED_DATA_KEYS:
+        for auto_key in self._auto_period_keys():
             key = str(auto_key)
             if key in seen:
-                continue
-            if not self._should_auto_inject(key):
                 continue
             items.append(
                 {
@@ -148,28 +142,20 @@ class StrategyDataResolver:
             logger.debug("auto-inject data declaration: %s", key)
         return items
 
-    def _should_auto_inject(self, data_key: str) -> bool:
-        """是否默认注入旁路 contract。
+    def _auto_period_keys(self) -> List[str]:
+        """挂载市场 ``risk_tags`` 声明的 data_period 旁路 key（推导，不手写）。
 
-        由当前 ``MarketRules`` 的 ``data.auto_inject_contract_keys`` 决定
-        （A 股含 ``stock.st_periods``；港/美为空）。未 mount 时：仅对
-        ``stock.kline.*`` base 保持旧行为（单测兼容）。
+        仅对 ``stock.kline.*`` base 的股票回测注入；未 mount → 不注入。
         """
-        key = str(data_key or "").strip()
-        if not key:
-            return False
         base_key = str(self.base.get("data_key") or "").strip()
-        if key == DATA_KEY.STOCK_ST_PERIODS and not base_key.startswith("stock.kline."):
-            return False
+        if not base_key.startswith("stock.kline."):
+            return []
         try:
             from core.modules.market_rules import MarketRules
 
-            allowed = MarketRules.current().auto_inject_contract_keys()
-            return key in allowed
+            return list(MarketRules.current().auto_inject_contract_keys())
         except RuntimeError:
-            if key == DATA_KEY.STOCK_ST_PERIODS:
-                return base_key.startswith("stock.kline.")
-            return False
+            return []
 
     @staticmethod
     def normalize_indicators(raw: Any) -> Dict[str, Any]:

@@ -1,13 +1,18 @@
 name: modules.market_rules
 package: core
 group: core
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
 description: 市场交易规则：JSON 配置 + 进程挂载；涨跌停/手数/卖出限制/费用元数据等，供 strategy 询问。
 display_title: 按市场挂载交易规则 - Market Rules 模块
 dependencies:
 - infra.project_context
 changelog:
+- version: 0.6.3
+  changes:
+  - period_provider / lot_field_provider 改为外注入：MR 不再默认读停牌表 / list_date / 日历 / board_lot；strategy 一次 load 后注入
+  - auto_inject_contract_keys 改为从 risk_tags data_period 推导（删 JSON 手清单；虚拟 IPO key 不注入；全部市场覆盖 halt）
+  - 废止 mount 默认直读表；边界与 ARCHITECTURE 对齐
 - version: 0.6.2
   changes:
   - 涨跌幅规则与费用组件支持 effective_from / effective_until

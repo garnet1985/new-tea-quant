@@ -22,6 +22,12 @@
 
 ## P2
 
+### pytest · importlib 模式下 `core.modules.strategy.core` 模块对象被替换
+
+- `--import-mode=importlib`：当 `core/modules/strategy/core/helpers/__test__`（或同级轻目录）先被收集时，pytest 按 spec 重建 `core.modules.strategy.core` 模块对象，`services` 父属性丢失（sys.modules 里仍在）；长字符串 `monkeypatch.setattr("core.modules.strategy.core.services...")` 目标解析会炸。
+- 已把 `test_sample_list_resolver` 的两处字符串目标改成模块对象引用（受害方修复）。
+- 根治方向：`core/strategy/core/__init__` 的 `from . import strategy` 减重，或规避 importlib 模式；在根治前，跨包 patch 一律用模块对象引用，勿用穿包长字符串。
+
 ### ui · import 进度轮询
 
 - setup/settings 与 Watch 对 import 进度各有 800ms 轮询 → 抽一个共享 hook。

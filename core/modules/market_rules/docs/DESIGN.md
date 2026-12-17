@@ -1,6 +1,6 @@
 # Market Rules — 设计
 
-**模块：** `modules.market_rules` · **版本：** `0.6.2`
+**模块：** `modules.market_rules` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 

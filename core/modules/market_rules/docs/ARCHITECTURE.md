@@ -1,6 +1,6 @@
 # Market Rules 架构
 
-**模块：** `modules.market_rules` · **版本：** `0.6.2`
+**模块：** `modules.market_rules` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 
@@ -40,7 +40,7 @@ sequenceDiagram
 ## 边界
 
 - 规则配置在 JSON；userspace 深合并或仅 userspace 新增 id。
-- 不负责行情与数据 pack；`data_key` 仅声明引用。
+- 不负责行情与数据 pack；`data_key` 仅声明引用。`period_provider` / `lot_field_provider` 由调用方注入已 load 快照，热路径不打库。
 - 同进程同时只挂一套 current。
 
 ## 相关文档

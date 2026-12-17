@@ -126,7 +126,8 @@ function PortfolioTradeLifecycleTable({
       sortComparator: emptyLastComparator,
       renderCell: (params) => {
         const days = params.row.holdingDays;
-        if (!Number.isFinite(Number(days))) {
+        // null/undefined 不能走 Number()：Number(null)===0，会拼出「null天」
+        if (days == null || !Number.isFinite(Number(days))) {
           return <span className="ntq-report-trade-cell ntq-muted">—</span>;
         }
         return (

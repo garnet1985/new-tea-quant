@@ -21,6 +21,7 @@ import {
 import { normalizeEnumMetricsFromSummary } from '../reportMetrics/strategyReportMetricsNormalize';
 import StockEnumDetailReport from '../stockEnumDetailReport';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { pickFirstEventMarker } from './pickFirstEventMarker';
 
 /**
  * 逐股 K 线审阅：全屏弹窗，尽量占满视口以便看清主图 / 附图。
@@ -153,10 +154,14 @@ function ReportStockDetailView({
     }
   }, [open]);
 
+  const firstEventFocus = useMemo(
+    () => pickFirstEventMarker(payload?.markers),
+    [payload],
+  );
+
   useEffect(() => {
     setPointerAsOf('');
     hoverGoalLevelsRef.current = null;
-    highlightGroupIdRef.current = null;
     if (clearHighlightTimerRef.current) {
       clearTimeout(clearHighlightTimerRef.current);
       clearHighlightTimerRef.current = null;
@@ -164,8 +169,12 @@ function ReportStockDetailView({
     const dates = (payload?.candles || [])
       .map((c) => String(c?.date || '').trim())
       .filter(Boolean);
-    zoomEndDateRef.current = dates.length ? dates[dates.length - 1] : '';
-  }, [payload]);
+    const focusDate = firstEventFocus?.date || '';
+    const focusGid = firstEventFocus?.groupId || null;
+    highlightGroupIdRef.current = focusGid;
+    // 有首个 event 时视窗落在该日附近；否则仍落在序列末段
+    zoomEndDateRef.current = focusDate || (dates.length ? dates[dates.length - 1] : '');
+  }, [payload, firstEventFocus]);
 
   useEffect(() => {
     payloadRef.current = payload;
@@ -188,10 +197,19 @@ function ReportStockDetailView({
     return map;
   }, [payload]);
 
-  // 基础 option 只跟 payload；hover 叠加用 setOption 合并，避免 mousemove 中 notMerge 拆 series
+  // 基础 option 跟 payload + 首个 event focus；hover 叠加用 setOption 合并，避免 mousemove 中 notMerge 拆 series
   const chartOption = useMemo(
-    () => buildMarketChartOptionFromStockPayload(payload, { t: tChart }),
-    [payload, tChart],
+    () => buildMarketChartOptionFromStockPayload(
+      payload
+        ? {
+          ...payload,
+          zoomFocusDate: firstEventFocus?.date || undefined,
+          highlightGroupId: firstEventFocus?.groupId || undefined,
+        }
+        : payload,
+      { t: tChart },
+    ),
+    [payload, tChart, firstEventFocus],
   );
 
   const syncHoverOverlay = useCallback(() => {

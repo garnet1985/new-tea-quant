@@ -17,7 +17,9 @@ entries:
   - AsOfSlice.ready_date 认 bar_time / contract base_time_field（本分支不升号）
   - 决策者事件轴跟 bar_interval：asof_stats/info/持仓点价用事件戳（本分支不升号）
   - price merge_gap：亚日戳无轴不回退 diff_days；holding_days 投影 trade_date（本分支不升号）
-  - StrategyDataResolver 旁路注入跟 MarketRules.auto_inject_contract_keys（本分支不升号）
+  - StrategyDataResolver 旁路注入跟 MarketRules.auto_inject_contract_keys（risk_tags 推导；本分支不升号）
+  - GlobalEntityCache.load_stock_rows；seed/prepare 支持 stock_rows 富集，供 MR lot/period provider（本分支不升号）
+  - price_factor 执行器 install_market_rules_providers_standalone：deferred_exit 停牌/一字板判定不再盲（本分支不升号）
   - 默认宇宙按 market_id → universe_id_pattern 过滤（SampleListResolver/scan/enum 兜底；本分支不升号）
 - version: 0.12.2
   changes:

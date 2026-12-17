@@ -112,6 +112,14 @@ class BaseJobExecutor:
         perf.begin("load_data")
         loaded_data = JobBundleLoader.load(job_context.payload, perf=perf)
         perf.end("load_data")
+        from core.modules.strategy.core.helpers.market_rules_providers import (
+            install_market_rules_providers_from_loaded,
+        )
+
+        install_market_rules_providers_from_loaded(
+            global_data=loaded_data.get("global_data") or {},
+            entity_contracts=loaded_data.get("entity_contracts") or {},
+        )
         logger.info(
             "%s完成：entity_contracts_count=%d, global_keys=%d",
             log_label,

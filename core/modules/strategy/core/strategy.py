@@ -313,7 +313,13 @@ class Strategy:
         if step == SimulateKind.FULL:
             raise ValueError("simulate(kind=full) 暂不支持")
 
-        stock_list = GlobalEntityCache.get_stock_list()
+        _stock_rows = GlobalEntityCache.load_stock_rows()
+        stock_list = [
+            str(row.get("id")).strip() for row in _stock_rows if row.get("id")
+        ]
+        stock_rows = {
+            str(row.get("id")).strip(): row for row in _stock_rows if row.get("id")
+        }
         latest_completed_trading_date = (
             GlobalEntityCache.get_latest_completed_trading_date()
         )
@@ -399,6 +405,7 @@ class Strategy:
         ctx.prepare_entity_cache(
             stock_list=list(fp_res.entity_ids),
             latest_completed_trading_date=latest_completed_trading_date,
+            stock_rows=stock_rows,
         )
         if not upstream:
             Strategy._resolve_steps(ctx, ignore_cache=ignore_cache)

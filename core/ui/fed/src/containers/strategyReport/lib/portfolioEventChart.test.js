@@ -59,4 +59,33 @@ describe('portfolioEventChart', () => {
     expect(option.series.map((s) => s.name)).toEqual(['总资产', '回撤']);
     expect(option.legend.data).toEqual(['总资产']);
   });
+
+  it('matches equity area fill to line color under red_up loss', () => {
+    const option = buildPortfolioEventChartOption({
+      pnlColorRule: 'red_up',
+      initialCapital: 100000,
+      finalEquity: 90000,
+      equityCurveLabels: ['20240103', '20240117'],
+      equityCurveValues: [100000, 90000],
+      drawdownCurveValues: [0, 10],
+    });
+    const equity = option.series.find((s) => s.name === '总资产');
+    // A 股亏：绿线 + 绿半透明填充（同色相）
+    expect(equity.color).toBe('#00D9A5');
+    expect(equity.areaStyle.color).toBe('rgba(0, 217, 165, 0.16)');
+  });
+
+  it('matches equity area fill to line color under red_up profit', () => {
+    const option = buildPortfolioEventChartOption({
+      pnlColorRule: 'red_up',
+      initialCapital: 100000,
+      finalEquity: 110000,
+      equityCurveLabels: ['20240103', '20240117'],
+      equityCurveValues: [100000, 110000],
+      drawdownCurveValues: [0, 0],
+    });
+    const equity = option.series.find((s) => s.name === '总资产');
+    expect(equity.color).toBe('#FF4D67');
+    expect(equity.areaStyle.color).toBe('rgba(255, 77, 103, 0.16)');
+  });
 });

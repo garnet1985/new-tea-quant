@@ -344,3 +344,26 @@ class TestMarketRulesFacade:
         assert rules.name == "Demo"
         row = next(r for r in MarketRules.list_catalog_entries() if r["market_id"] == "demo_custom")
         assert row["source"] == "userspace"
+
+
+class TestAutoInjectDerivation:
+    """auto_inject_contract_keys 由 risk_tags data_period 推导。"""
+
+    def test_china_derives_st_and_halt(self):
+        rules = MarketRules.mount("china_a_stock")
+        inject = rules.auto_inject_contract_keys()
+        assert "stock.st_periods" in inject
+        assert "stock.halt_periods" in inject
+        # 虚拟 IPO key 不注入 contract
+        assert "stock.ipo_no_limit_periods" not in inject
+
+    def test_hk_derives_halt_only(self):
+        rules = MarketRules.mount("hong_kong")
+        inject = rules.auto_inject_contract_keys()
+        assert "stock.halt_periods" in inject
+        assert "stock.st_periods" not in inject
+
+    def test_all_markets_cover_halt(self):
+        for market_id in MarketRules.available_ids():
+            inject = MarketRules.mount(market_id).auto_inject_contract_keys()
+            assert "stock.halt_periods" in inject, market_id

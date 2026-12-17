@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import pickle
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from core.modules.data_contract import ContractIssuer
 from core.modules.data_contract.contracts import DATA_KEY
@@ -96,15 +96,20 @@ class GlobalEntityCache:
         return [stock.get("id") for stock in stock_list if stock.get("id")]
 
     @staticmethod
-    def get_stock_list() -> List[str]:
-        """加载全市场股票 id 列表（不依赖策略 settings；供编排层算指纹）。"""
+    def load_stock_rows() -> List[Dict[str, Any]]:
+        """加载全市场 ``stock.list`` 完整行（一次 load；编排层全程复用）。"""
         try:
             contract = ContractIssuer.issue(DATA_KEY.STOCK_LIST, fill_in_data=True)
-            rows = list(contract.get_data() or [])
-            return [str(row.get("id")).strip() for row in rows if row.get("id")]
+            return [dict(row) for row in (contract.get_data() or []) if isinstance(row, dict)]
         except Exception as exc:
-            logger.error("get_stock_list 失败：%s", exc, exc_info=True)
+            logger.error("load_stock_rows 失败：%s", exc, exc_info=True)
             return []
+
+    @staticmethod
+    def get_stock_list() -> List[str]:
+        """加载全市场股票 id 列表（不依赖策略 settings；供编排层算指纹）。"""
+        rows = GlobalEntityCache.load_stock_rows()
+        return [str(row.get("id")).strip() for row in rows if row.get("id")]
 
     @staticmethod
     def get_latest_completed_trading_date() -> str:
@@ -116,8 +121,13 @@ class GlobalEntityCache:
         *,
         stock_list: Optional[List[str]] = None,
         latest_completed_trading_date: Optional[str] = None,
+        stock_rows: Optional[Mapping[str, Dict[str, Any]]] = None,
     ) -> "GlobalEntityCache":
-        """用编排层已取好的 stock / latest_date 填充缓存，避免重复 IO。"""
+        """用编排层已取好的 stock / latest_date 填充缓存，避免重复 IO。
+
+        ``stock_rows``（id → 完整行）用于补 list_date / board_lot 等字段，
+        供 MarketRules lot / period provider；缺行时退 id-only。
+        """
         if latest_completed_trading_date is None:
             latest_completed_trading_date = self.load_latest_completed_trading_date()
         self._global_meta["latest_completed_trading_date"] = str(
@@ -127,8 +137,9 @@ class GlobalEntityCache:
         if stock_list is None:
             self.init_stock_list()
         else:
+            rows_map = dict(stock_rows or {})
             self._global_data[DATA_KEY.STOCK_LIST] = [
-                {"id": str(stock_id).strip()}
+                dict(rows_map.get(str(stock_id).strip()) or {"id": str(stock_id).strip()})
                 for stock_id in stock_list
                 if str(stock_id).strip()
             ]

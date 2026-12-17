@@ -1,7 +1,7 @@
 {
   "case_name": "entity_based",
-  "run_at": "2026-12-17T10:25:45Z",
-  "run_date": "2026-12-17T10:25:45Z",
+  "run_at": "2026-12-17T10:33:55Z",
+  "run_date": "2026-12-17T10:33:55Z",
   "module": "modules.backtest_engine",
   "description": "按股票分包随机策略基准：测引擎全段装载与计算（含随机机会）",
   "versions": {
@@ -48,15 +48,15 @@
     "db_engine": "duckdb",
     "strategy": "entity_based",
     "workload": "strategy_baseline",
-    "wall_time_s": 8.48376004199963,
+    "wall_time_s": 8.590431291988352,
     "entities": 1000,
     "entities_driven": 1000,
     "timeline_points": 784,
     "success": true,
-    "elapsed_seconds": 7.7806258339987835,
+    "elapsed_seconds": 7.87552158300241,
     "opportunities_count": 12127,
-    "output_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/scripts/test_strategies/entity_based/results/simulations/5/enum",
-    "version_id": "5",
+    "output_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/scripts/test_strategies/entity_based/results/simulations/10/enum",
+    "version_id": "10",
     "total_jobs": 50,
     "completed_jobs": 50,
     "failed_jobs": 0,
@@ -67,41 +67,41 @@
     "mode_label": "按股票分包（entity）",
     "sample_size": 1000,
     "data_rows": 784000,
-    "throughput_entity_day_per_s": 92411.8546633493,
+    "throughput_entity_day_per_s": 91264.33509004113,
     "schedule": {
       "workers": 8,
       "job_count": 50,
       "entities_per_job": 20
     },
     "time_split": {
-      "planning_sec": 0.0167,
+      "planning_sec": 0.0164,
       "planning_pct": 0.2,
-      "load_sec": 2.1274,
-      "load_pct": 27.0,
-      "compute_sec": 5.7212,
-      "compute_pct": 72.7,
+      "load_sec": 2.2289,
+      "load_pct": 28.0,
+      "compute_sec": 5.7171,
+      "compute_pct": 71.8,
       "report_sec": 0.0002,
       "report_pct": 0.0,
       "planning_subs": {
-        "试跑采样（定并行）": 0.015,
+        "试跑采样（定并行）": 0.0147,
         "正式规划": 0.0017
       },
       "load_subs": {
-        "峰值内存（试跑采样）": "172.4 MB",
-        "装合约/行情": 2.1274
+        "峰值内存（试跑采样）": "178.4 MB",
+        "装合约/行情": 2.2289
       },
       "compute_subs": {
-        "按日 as-of": 0.5913,
-        "合约 until": 0.5161,
-        "日历 tick": 4.6138
+        "按日 as-of": 0.5886,
+        "合约 until": 0.5148,
+        "日历 tick": 4.6137
       },
       "report_subs": {},
       "notes": [
         "随机策略基准：含 is_opportunity + 持仓目标路径；对比同版本 OVERALL，勿与 0.4.0 空策略报告横比绝对值。"
       ]
     },
-    "parallelism": 6.89,
-    "parallelism_efficiency": 0.8612,
+    "parallelism": 6.88,
+    "parallelism_efficiency": 0.86,
     "report_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/reports/0.6.2/entity_based/N1000/duckdb"
   }
 }

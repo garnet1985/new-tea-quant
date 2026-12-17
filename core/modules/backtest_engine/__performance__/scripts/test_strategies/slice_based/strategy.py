@@ -1,13 +1,19 @@
 """BE performance baseline — slice_based（随机机会，对齐 userspace random_3pct）。
 
 与 ``userspace/strategies/demo/random_3pct`` 同构：固定 seed/概率，可重复。
-不覆盖 ``on_calendar_slice``；测 SliceOrchestrator 时勿改 hooks 语义。
+``on_calendar_slice`` 每天返回全样本 id，再走 ``is_opportunity``（默认空列表会漏掉随机路径）。
 """
 from __future__ import annotations
 
 import zlib
+from typing import List
 
-from core.modules.strategy.contracts import Records, StrategyContext, StrategyHooks
+from core.modules.strategy.contracts import (
+    CalendarSlice,
+    Records,
+    StrategyContext,
+    StrategyHooks,
+)
 
 _BUCKETS = 10_000
 
@@ -22,6 +28,12 @@ def draw_hit(entity_id: str, day: str, seed: int, probability: float) -> bool:
 
 class RandomEntryStrategy(StrategyHooks):
     """不看价格。当日该股按 core.probability 抽中才记为机会。"""
+
+    def on_calendar_slice(
+        self, ctx: StrategyContext, calendar_slice: CalendarSlice
+    ) -> List[str]:
+        _ = ctx
+        return list(calendar_slice.ids())
 
     def is_opportunity(self, ctx: StrategyContext, records: Records) -> bool:
         bar = records.latest

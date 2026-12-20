@@ -128,15 +128,13 @@ class DataManager:
             - initialize() 是幂等的，多次调用只会执行一次
             - 单例模式下，如果实例已初始化，会复用现有实例的配置
         """
-        # 单例模式：连接仍可用时复用；DuckDB 让锁后 db 已关，必须重新 initialize
+        # 单例：主库仍开着才复用。让锁后 db 已关，要重新 initialize。
         if hasattr(self, '_initialized') and self._initialized and self._main_db_ready():
             # 如果提供了新的参数，更新配置（但保持已初始化的状态）
             if is_verbose and not self.is_verbose:
                 self.is_verbose = is_verbose
             return
-        if hasattr(self, '_initialized') and self._initialized:
-            self._initialized = False
-        
+
         self.is_verbose = is_verbose
         self.db = db
         self._initialized = False
@@ -185,7 +183,7 @@ class DataManager:
                     Db.duckdb.worker_pool.wait_for_main_end()
 
                 # 1. 初始化 DatabaseManager（只初始化连接池，不创建表）
-                if self.db is not None and getattr(self.db, "_initialized", True) is False:
+                if self.db is not None and not self._main_db_ready():
                     self.db = None
                 if self.db is None:
                     if self.is_verbose:
@@ -610,14 +608,9 @@ class DataManager:
         return self._data_service
 
     def _main_db_ready(self) -> bool:
-        """主库句柄仍可查询。setup / ProcessPool 释放后为 False。"""
+        """主库句柄仍可查询。"""
         db = getattr(self, "db", None)
-        if db is None:
-            return False
-        initialized = getattr(db, "_initialized", None)
-        if initialized is None:
-            return True
-        return bool(initialized)
+        return db is not None and bool(getattr(db, "_initialized", False))
 
     def bind_as_default_instance(self) -> None:
         """DuckDB pool resume 后把本实例挂回进程单例（供 infra duck-type 调用）。"""

@@ -16,7 +16,7 @@ changelog:
 - version: 0.6.2
   changes:
   - 自定义表落盘的语法检查和目录名改走 Utils.source
-  - DuckDB 让锁后 CalendarService 重新绑定日历 Model，避免开市日被读成空
+  - 主库句柄关闭后，DataManager 单例重新 initialize，避免日历仍读旧连接
 - version: 0.6.1
   changes:
   - 交易日历 latest completed：今日收盘后不再回退前一开市日

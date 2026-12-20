@@ -23,7 +23,7 @@
 
 - **类型：** 构造 / 实例方法
 - **状态：** `beta`
-- **描述：** 构造时幂等 `initialize()`（锁保护）；默认单例，`force_new=True` 可破例
+- **描述：** 构造时幂等 `initialize()`（锁保护）；默认单例，`force_new=True` 可破例。主库已关闭时再次构造或 `initialize()` 会重新打开连接
 - **参数（构造）：**
   - `db`：可选已有 `DatabaseManager`
   - `is_verbose`：日志详细度

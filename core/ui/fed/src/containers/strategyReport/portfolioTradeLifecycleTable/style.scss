@@ -16,6 +16,12 @@
   padding-block: 0.25rem;
 }
 
+.ntq-report-trade-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+}
+
 .ntq-report-dialog-title {
   display: flex;
   align-items: center;

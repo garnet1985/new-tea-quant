@@ -72,6 +72,7 @@ export const EXECUTE_SETTINGS_DEFAULTS = {
       },
     },
     execution: {
+      bar_interval: '1d',
       end_date: '',
       mode: 'entity_based',
       start_date: '',

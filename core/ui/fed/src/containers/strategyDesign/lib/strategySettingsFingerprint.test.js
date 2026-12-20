@@ -68,6 +68,36 @@ describe('strategySettingsFingerprint', () => {
     expect(isFingerprintEqual(draft, freeze)).toBe(true);
   });
 
+  it('treats omitted bar_interval as the default written into a version freeze', () => {
+    const draft = {
+      core: { n: 1 },
+      simulation: {
+        execution: { mode: 'entity_based', start_date: '20230101', end_date: '20231231' },
+      },
+    };
+    const freeze = {
+      core: { n: 1 },
+      simulation: {
+        execution: {
+          bar_interval: '1d',
+          mode: 'entity_based',
+          start_date: '20230101',
+          end_date: '20231231',
+        },
+      },
+    };
+    expect(isFingerprintEqual(draft, freeze)).toBe(true);
+    expect(isFingerprintEqual(draft, {
+      ...freeze,
+      simulation: {
+        execution: {
+          ...freeze.simulation.execution,
+          bar_interval: '1h',
+        },
+      },
+    })).toBe(false);
+  });
+
   it('treats omitted price merge gap as the default written into a version freeze', () => {
     const draft = {
       core: { rsi_oversold_threshold: 20 },

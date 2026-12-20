@@ -137,6 +137,33 @@ def test_get_latest_completed_falls_back_without_config():
         assert svc.get_latest_completed_trading_date(as_of_date="20250524") == "20250520"
 
 
+def test_load_open_dates_rebinds_when_cached_model_db_released():
+    stale = MagicMock()
+    stale.db = None
+    stale.load_range.return_value = []
+
+    live_db = MagicMock()
+    live_db._initialized = True
+    fresh = MagicMock()
+    fresh.db = live_db
+    fresh.load_range.return_value = [
+        {"cal_date": "20230103", "is_open": 1},
+        {"cal_date": "20230104", "is_open": 1},
+    ]
+
+    dm = MagicMock()
+    dm.get_table.return_value = stale
+    svc = CalendarService(dm)
+    dm.get_table.return_value = fresh
+
+    assert svc.load_open_dates("20230101", "20251231", market="SSE") == [
+        "20230103",
+        "20230104",
+    ]
+    fresh.load_range.assert_called_once()
+    stale.load_range.assert_not_called()
+
+
 def test_get_next_trading_date_reads_calendar():
     cal = MagicMock()
     cal.load_next_open_date_after.return_value = "20240103"

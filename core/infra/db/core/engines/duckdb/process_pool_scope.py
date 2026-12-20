@@ -464,6 +464,19 @@ class DuckdbWorkerPool:
 
 
     @staticmethod
+    def _calendar_model_db_released(data_mgr: Any) -> bool:
+        """CalendarService 缓存的 Model 是否已在让锁时丢掉连接。"""
+        ds = getattr(data_mgr, "_data_service", None)
+        cal = getattr(ds, "calendar", None) if ds is not None else None
+        model = getattr(cal, "_trade_calendar", None) if cal is not None else None
+        if model is None:
+            return False
+        db = getattr(model, "db", None)
+        if db is None:
+            return True
+        return not bool(getattr(db, "_initialized", False))
+
+    @staticmethod
     def ensure_holder_restored(data_mgr: Any = None) -> Any:
         """
         ProcessPool 或 Ctrl+C 后恢复主进程 DatabaseManager + holder 表缓存。
@@ -484,7 +497,10 @@ class DuckdbWorkerPool:
                 discover = getattr(dm, "_discover_tables", None)
                 if callable(discover):
                     discover()
-            if getattr(dm, "_data_service", None) is None:
+            if (
+                getattr(dm, "_data_service", None) is None
+                or DuckdbWorkerPool._calendar_model_db_released(dm)
+            ):
                 attach = getattr(dm, "attach_data_service", None)
                 if callable(attach):
                     attach()

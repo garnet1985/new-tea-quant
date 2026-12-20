@@ -128,12 +128,14 @@ class DataManager:
             - initialize() 是幂等的，多次调用只会执行一次
             - 单例模式下，如果实例已初始化，会复用现有实例的配置
         """
-        # 单例模式：如果已经初始化，不重复初始化
-        if hasattr(self, '_initialized') and self._initialized:
+        # 单例模式：连接仍可用时复用；DuckDB 让锁后 db 已关，必须重新 initialize
+        if hasattr(self, '_initialized') and self._initialized and self._main_db_ready():
             # 如果提供了新的参数，更新配置（但保持已初始化的状态）
             if is_verbose and not self.is_verbose:
                 self.is_verbose = is_verbose
             return
+        if hasattr(self, '_initialized') and self._initialized:
+            self._initialized = False
         
         self.is_verbose = is_verbose
         self.db = db
@@ -163,12 +165,14 @@ class DataManager:
             - 此方法是幂等的，多次调用只会执行一次
             - 在 __init__ 中会自动调用，通常无需手动调用
         """
-        if self._initialized:
+        if self._initialized and self._main_db_ready():
             return
 
         with self._initialize_lock:
-            if self._initialized:
+            if self._initialized and self._main_db_ready():
                 return
+            if self._initialized:
+                self._initialized = False
 
             try:
                 from core.infra.project_context import ProjectContext
@@ -181,6 +185,8 @@ class DataManager:
                     Db.duckdb.worker_pool.wait_for_main_end()
 
                 # 1. 初始化 DatabaseManager（只初始化连接池，不创建表）
+                if self.db is not None and getattr(self.db, "_initialized", True) is False:
+                    self.db = None
                 if self.db is None:
                     if self.is_verbose:
                         logger.info(f"{i('gear')} 初始化 DatabaseManager...")
@@ -602,6 +608,16 @@ class DataManager:
 
         self._data_service = DataService(self)
         return self._data_service
+
+    def _main_db_ready(self) -> bool:
+        """主库句柄仍可查询。setup / ProcessPool 释放后为 False。"""
+        db = getattr(self, "db", None)
+        if db is None:
+            return False
+        initialized = getattr(db, "_initialized", None)
+        if initialized is None:
+            return True
+        return bool(initialized)
 
     def bind_as_default_instance(self) -> None:
         """DuckDB pool resume 后把本实例挂回进程单例（供 infra duck-type 调用）。"""

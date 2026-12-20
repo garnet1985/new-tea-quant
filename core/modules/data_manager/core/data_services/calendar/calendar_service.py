@@ -16,7 +16,7 @@
 """
 from core.infra.cmd_layout import i
 from datetime import datetime, timedelta
-from typing import ClassVar, Callable, List, Optional, Tuple
+from typing import Any, ClassVar, Callable, List, Optional, Tuple
 import logging
 import threading
 import json
@@ -72,6 +72,33 @@ class CalendarService(BaseDataService):
         self._trade_calendar = data_manager.get_table(
             BaseTableNames.TRADE_CALENDAR.value
         )
+
+    @staticmethod
+    def _calendar_model_ready(model: Any) -> bool:
+        """缓存的 Model 是否还握着可用连接。DuckDB 让锁后 ``db`` 会被清掉或关掉。"""
+        if model is None:
+            return False
+        db = getattr(model, "db", None)
+        if db is None:
+            return False
+        initialized = getattr(db, "_initialized", None)
+        if initialized is None:
+            return True
+        return bool(initialized)
+
+    def _calendar_model(self):
+        """取日历 Model；连接已释放时重新 ``get_table``，避免继续打到旧句柄。"""
+        model = getattr(self, "_trade_calendar", None)
+        if self._calendar_model_ready(model):
+            return model
+        getter = getattr(self.data_manager, "get_table", None)
+        if not callable(getter):
+            return model
+        rebound = getter(BaseTableNames.TRADE_CALENDAR.value)
+        if rebound is not None:
+            self._trade_calendar = rebound
+            return rebound
+        return model
 
     def get_latest_completed_trading_date(
         self,
@@ -140,12 +167,13 @@ class CalendarService(BaseDataService):
         self, *, as_of_date: Optional[str] = None
     ) -> str:
         anchor = str(as_of_date or Utils.date.today()).strip()
-        if not anchor or not self._trade_calendar:
+        calendar = self._calendar_model()
+        if not anchor or not calendar:
             return ""
         try:
             cal_market = _resolve_calendar_market()
             covered = str(
-                self._trade_calendar.load_db_latest_trading_date(
+                calendar.load_db_latest_trading_date(
                     as_of_date=anchor, market=cal_market
                 )
                 or ""
@@ -154,7 +182,7 @@ class CalendarService(BaseDataService):
             if not covered or covered < anchor:
                 return ""
             cal_max = str(
-                self._trade_calendar.load_db_latest_completed_trading_date(
+                calendar.load_db_latest_completed_trading_date(
                     as_of_date=anchor, market=cal_market
                 )
                 or ""
@@ -167,7 +195,7 @@ class CalendarService(BaseDataService):
                 if anchor == Utils.date.today() and self._regular_session_closed():
                     return cal_max
                 prev = str(
-                    self._trade_calendar.load_previous_open_date_before(
+                    calendar.load_previous_open_date_before(
                         anchor, market=cal_market
                     )
                     or ""
@@ -208,11 +236,12 @@ class CalendarService(BaseDataService):
 
         不含「当天未完成则回退」规则；业务读请用 ``get_latest_completed_trading_date()``。
         """
-        if not self._trade_calendar:
+        calendar = self._calendar_model()
+        if not calendar:
             return ""
         try:
             return str(
-                self._trade_calendar.load_db_latest_completed_trading_date(
+                calendar.load_db_latest_completed_trading_date(
                     as_of_date=as_of_date,
                     market=_resolve_calendar_market(),
                 )
@@ -235,11 +264,12 @@ class CalendarService(BaseDataService):
         """
         if is_open_only:
             return self.get_db_latest_completed_trading_date(as_of_date=as_of_date)
-        if not self._trade_calendar:
+        calendar = self._calendar_model()
+        if not calendar:
             return ""
         try:
             return str(
-                self._trade_calendar.load_db_latest_trading_date(
+                calendar.load_db_latest_trading_date(
                     as_of_date=as_of_date,
                     is_open_only=False,
                     market=_resolve_calendar_market(),
@@ -263,11 +293,12 @@ class CalendarService(BaseDataService):
         """
         start = str(period_start or "").strip()
         end = str(period_end or "").strip()
-        if not start or not end or not self._trade_calendar:
+        calendar = self._calendar_model()
+        if not start or not end or not calendar:
             return []
         cal_market = _resolve_calendar_market(market)
         try:
-            rows = self._trade_calendar.load_range(
+            rows = calendar.load_range(
                 start,
                 end,
                 market=cal_market,
@@ -286,11 +317,12 @@ class CalendarService(BaseDataService):
     def previous_open_date(self, before_date: str, *, market: str = "") -> str:
         """``before_date`` 之前最近一个开市日。日历里没有更早的开市日时返回空串。"""
         anchor = str(before_date or "").strip()
-        if not anchor or not self._trade_calendar:
+        calendar = self._calendar_model()
+        if not anchor or not calendar:
             return ""
         try:
             return str(
-                self._trade_calendar.load_previous_open_date_before(
+                calendar.load_previous_open_date_before(
                     anchor,
                     market=_resolve_calendar_market(market),
                 )
@@ -308,11 +340,12 @@ class CalendarService(BaseDataService):
         anchor = str(date or "").strip()
         if not anchor:
             raise ValueError("获取下一个交易日失败：日期为空")
-        if not self._trade_calendar:
+        calendar = self._calendar_model()
+        if not calendar:
             raise RuntimeError("sys_data_trade_calendar 未注册")
         cal_market = _resolve_calendar_market(market)
         nxt = str(
-            self._trade_calendar.load_next_open_date_after(anchor, market=cal_market)
+            calendar.load_next_open_date_after(anchor, market=cal_market)
             or ""
         ).strip()
         if not nxt:

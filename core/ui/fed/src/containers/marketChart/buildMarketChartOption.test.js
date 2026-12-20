@@ -388,6 +388,31 @@ describe('stockKlinePayload adapter', () => {
     expect(second).toContain('-4.55%');
   });
 
+  it('computes change from unadjusted close and pre_close on qfq bars', () => {
+    const option = buildMarketChartOptionFromStockPayload(
+      payload({
+        candles: [
+          {
+            date: '20230217',
+            open: 21.58,
+            close: 23.8,
+            low: 21.21,
+            high: 23.8,
+            volume: 456789,
+            pre_close: 20.66,
+            raw: { close: 34.89, pre_close: 31.72 },
+          },
+        ],
+      }),
+    );
+    const html = option.tooltip.formatter([
+      { seriesType: 'candlestick', axisValue: '20230217', dataIndex: 0 },
+    ]);
+    expect(html).toContain('收盘 23.80');
+    expect(html).toContain('+9.99%');
+    expect(html).not.toContain('+15.20%');
+  });
+
   it('keeps a scatter point for each staged exit', () => {
     const option = buildMarketChartOptionFromStockPayload(
       payload({

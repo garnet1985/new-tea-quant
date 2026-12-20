@@ -389,6 +389,7 @@ def test_session_list_and_holdings_and_info():
     assert info["rows"][0]["rsi14"] is None
     assert info["candles"][-1]["date"] == "20250407"
     assert info["candles"][-1]["close"] == 11.0
+    assert "raw" not in info["candles"][-1]
     assert info["indicator_series"][0]["key"] == "rsi14"
     assert info["indicator_series"][0]["panel"] == "oscillator"
     assert info["indicator_series"][0]["data"] == [None, 24.56]
@@ -425,6 +426,25 @@ def test_session_list_and_holdings_and_info():
         "202501020930",
         "202501021500",
     ]
+
+    qfq = info_message(
+        {
+            "entity_id": "001339.SZ",
+            "columns": ["date", "open", "high", "low", "close"],
+            "rows": [
+                {
+                    "date": "20230217",
+                    "open": 21.58,
+                    "high": 23.80,
+                    "low": 21.21,
+                    "close": 23.80,
+                    "raw": {"close": 34.889999, "pre_close": 31.719999},
+                },
+            ],
+        }
+    )
+    assert qfq["candles"][0]["close"] == 23.80
+    assert qfq["candles"][0]["raw"] == {"close": 34.89, "pre_close": 31.72}
 
 
 def test_session_snapshot_calendar_journal():

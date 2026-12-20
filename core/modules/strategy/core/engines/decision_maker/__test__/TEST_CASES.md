@@ -59,6 +59,7 @@
 | `test_calendar_journal_records_opps_and_fills` | `test_decision_maker.py` | 日历记机会数与已成交买卖；买入带笔记、卖出不带 |
 | `test_buy_note_stays_on_draft_then_trade_and_holdings` | `test_decision_maker.py` | 草稿笔记覆盖/清空后随买入成交和持仓 |
 | `test_info_arg_parse` | `test_decision_maker.py` | info 参数解析 |
+| `test_load_info_table_keeps_raw_change_prices_off_columns` | `test_info_indicators.py` | info 行保留不复权 raw 收盘/昨收，但不进表列 |
 | `test_repl_pick_and_quit` | `test_decision_maker.py` | REPL 选股并 quit 存档 |
 | `test_broker_rejects_non_lot` | `test_decision_maker.py` | broker 拒绝非整手买入 |
 | `test_broker_sell_floors_to_lot_until_last` | `test_decision_maker.py` | 中间卖出整手，最后一笔清零股 |

@@ -91,7 +91,15 @@ function ReportStockDetailView({
           stockId: stockCode,
         });
       }
-      if (cached && Array.isArray(cached.candles) && cached.candles.length > 0) {
+      if (Array.isArray(json?.candles) && json.candles.length > 0) {
+        candles = json.candles;
+        setStockKlineMemoryCache(cacheKey, {
+          candles,
+          indicator_series: indicatorSeries,
+          backtest_period: bp,
+          kline_params: params,
+        });
+      } else if (cached && Array.isArray(cached.candles) && cached.candles.length > 0) {
         candles = cached.candles;
         // 指标配置常变：优先用接口最新 series，避免缓存里旧 bbands 等盖住新指标
         if (!apiHasIndicators) {
@@ -99,21 +107,6 @@ function ReportStockDetailView({
         }
         backtestPeriod = cached.backtest_period || backtestPeriod;
         klineParams = cached.kline_params || klineParams;
-        if (apiHasIndicators) {
-          setStockKlineMemoryCache(cacheKey, {
-            candles,
-            indicator_series: indicatorSeries,
-            backtest_period: backtestPeriod,
-            kline_params: klineParams,
-          });
-        }
-      } else if (Array.isArray(candles) && candles.length > 0) {
-        setStockKlineMemoryCache(cacheKey, {
-          candles,
-          indicator_series: indicatorSeries,
-          backtest_period: bp,
-          kline_params: params,
-        });
       }
 
       setPayload({

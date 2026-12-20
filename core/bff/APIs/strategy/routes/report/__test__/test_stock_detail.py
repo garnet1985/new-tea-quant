@@ -37,6 +37,28 @@ def test_api_candle_row_omits_missing_pre_close():
     })
     assert row is not None
     assert "pre_close" not in row
+    assert "raw" not in row
+
+
+def test_api_candle_row_keeps_raw_close_and_pre_close():
+    row = WorkbenchStockDetail._api_candle_row({
+        "date": "20230217",
+        "open": 21.58,
+        "high": 23.80,
+        "low": 21.21,
+        "close": 23.80,
+        "pre_close": 20.66,
+        "raw": {
+            "open": 32.65,
+            "high": 34.89,
+            "low": 32.28,
+            "close": 34.889999,
+            "pre_close": 31.719999,
+        },
+    })
+    assert row["close"] == 23.80
+    assert row["pre_close"] == 20.66
+    assert row["raw"] == {"close": 34.89, "pre_close": 31.72}
 
 
 def test_enum_markers_use_trigger_date():

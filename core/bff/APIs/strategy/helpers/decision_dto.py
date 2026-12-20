@@ -91,6 +91,17 @@ def _candle_from_row(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
     if volume is not None:
         out["volume"] = volume
+    raw = row.get("raw")
+    if isinstance(raw, dict):
+        raw_out: Dict[str, float] = {}
+        raw_close = _round_price(raw.get("close"))
+        raw_pre_close = _round_price(raw.get("pre_close"))
+        if raw_close is not None:
+            raw_out["close"] = raw_close
+        if raw_pre_close is not None:
+            raw_out["pre_close"] = raw_pre_close
+        if raw_out:
+            out["raw"] = raw_out
     return out
 
 

@@ -1387,7 +1387,25 @@ class WorkbenchStockDetail:
             out["volume"] = volume
         if pre_close is not None:
             out["pre_close"] = pre_close
+        raw_change = cls._api_raw_change_prices(row)
+        if raw_change:
+            out["raw"] = raw_change
         return out
+
+    @classmethod
+    def _api_raw_change_prices(cls, row: Dict[str, Any]) -> Optional[Dict[str, float]]:
+        """涨跌幅用不复权收盘 / 昨收；主图 OHLC 仍是顶层前复权价。"""
+        raw = row.get("raw")
+        if not isinstance(raw, dict):
+            return None
+        close = cls._round_price(cls._float_or_none(raw.get("close")))
+        pre_close = cls._round_price(cls._float_or_none(raw.get("pre_close")))
+        out: Dict[str, float] = {}
+        if close is not None:
+            out["close"] = close
+        if pre_close is not None:
+            out["pre_close"] = pre_close
+        return out or None
 
     @staticmethod
     def _float_or_none(value: Any) -> Optional[float]:

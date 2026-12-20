@@ -305,15 +305,24 @@ function normalizeCandleRow(item) {
     ? null
     : Number(volumeRaw);
   const preClose = Number(item.pre_close);
+  const raw = item.raw && typeof item.raw === 'object' ? item.raw : null;
+  const rawClose = raw ? Number(raw.close) : NaN;
+  const rawPreClose = raw ? Number(raw.pre_close) : NaN;
+  const useRawChange = Number.isFinite(rawClose) && Number.isFinite(rawPreClose);
   return {
     date: item.date,
     ohlc: [open, close, low, high],
     volume: Number.isFinite(volume) ? volume : null,
     preClose: Number.isFinite(preClose) ? preClose : null,
+    // 涨跌幅必须同一套不复权价；前复权带加减项，不能拿来去除
+    changeClose: useRawChange ? rawClose : close,
+    changePreClose: useRawChange
+      ? rawPreClose
+      : (Number.isFinite(preClose) ? preClose : null),
   };
 }
 
-/** 相对昨收（没有则相对上一根收盘）的涨跌幅，小数，如 0.012 表示 +1.2%。 */
+/** 相对昨收（没有则相对上一根同尺度收盘）的涨跌幅，小数，如 0.012 表示 +1.2%。 */
 function barChangeRatio(close, preClose) {
   const base = Number(preClose);
   const px = Number(close);
@@ -336,9 +345,11 @@ export function prepareAlignedChartRows(candles, indicatorSeries) {
     dates.push(row.date);
     candleData.push(row.ohlc);
     volumes.push(row.volume);
-    const close = row.ohlc[1];
-    changePct.push(barChangeRatio(close, row.preClose != null ? row.preClose : prevClose));
-    prevClose = close;
+    changePct.push(barChangeRatio(
+      row.changeClose,
+      row.changePreClose != null ? row.changePreClose : prevClose,
+    ));
+    prevClose = row.changeClose;
   });
   const alignedIndicators = (indicatorSeries || []).map((row) => ({
     ...row,

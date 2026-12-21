@@ -1,53 +1,97 @@
-# Analysis 术语表
+# 分析 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码中会出现的英文概念。
-# 策略战役归因编排在 modules.strategy.engines.analyzer；全市场因子研究属未建的 factor 模块。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 策略回测的归因解释不在本模块，这里只做数字计算。
 
 terms:
-  Analysis:
+  分析模块:
+    also: Analysis
+    id: analysis
     definition: |
-      无 I/O 的统计/ML 工具箱 Facade。公开入口为 Analysis.Classical / Analysis.ML namespace；
-      业务读盘与报告在 strategy analyzer，不要把本模块当成「读 simulations 的解释服务」。
-    in_code: "from core.modules.analysis import Analysis；Analysis.Classical.quantile_buckets"
-    aliases:
-      - "分析模块"
-    avoid:
-      - "把 strategy 的 simulate report 当成归因"
-      - "price_factor（策略第二层模拟，不是因子模型）"
-      - "factor 模块（未建；全市场因子研究，与本模块分家）"
+      一个只做数字计算的工具箱。你给它一列或几列数字，它算出分桶、相关性、回归这类结果。
+      它不读回测文件，不写报告句子，也不管策略设置。策略那边负责把数字准备好，并写成给人看的解释。
 
-  input:
+  小计算方法:
+    also: 原语
+    id: primitive
     definition: |
-      一次策略 run 里进入决策或约束结果的东西（设置、信号现场量等）。如何认定仍待决。
-      不是「因子」的同义词。
-    in_code: "规划中的 inputs 概念；见 docs/DECISIONS 或 DESIGN 遗留讨论"
-    aliases:
-      - "inputs"
-      - "输入"
-    avoid:
-      - "因子（factor）作为本模块同义词"
+      对外提供的是可反复调用的小计算，不是「对一次回测做归因」这一个总入口。
+      文档里把这类小计算叫做原语。调用方先把数字列对齐，这里只算并返回结果。
 
-  output:
+  不读盘:
+    also: 无 I/O
+    id: no-io
     definition: |
-      一次策略 run 已落盘的结果（各层 report / CSV 等）。如何解释、是否分三层仍待决。
-      不是 BacktestEngine 的 RunResult（那是调度成败汇总）。
-    in_code: "规划中的 outputs；策略 results/ 产物"
-    aliases:
-      - "outputs"
-      - "回测结果"
-    avoid:
-      - "把 BE 的 RunResult 当成金融结果"
+      本模块不读文件、不写盘、不写报告文案。
+      这样策略模块可以专心产生结果和解释结果，数字计算留在这里，两边不用绑在一起改。
 
-  attribution:
+  分桶:
+    also: univariate
+    id: bucket
     definition: |
-      解释 outputs 与 inputs 关系的活动。产品叙事仍待决（DEC-03…05）；
-      本模块提供 Classical/ML 数字原语，编排在 strategy.analyzer。
-      IC / 滚动回测 / 因子挖掘属 factor 议题。
-    in_code: "Analysis.Classical.* / Analysis.ML.*；战役编排在 strategy.analyzer"
-    aliases:
-      - "归因"
-    avoid:
-      - "IC / 滚动回测 / 因子挖掘（factor 模块议题）"
-      - "与 Strategy.simulate 战役归因混为一个入口"
+      把一列数字按区间切开，看落在各段里的有多少。
+      它描述的是这一次运行里数字怎么分布，不是到全市场去找哪个因子有效。
+
+  相关性:
+    also: Spearman
+    id: correlation
+    definition: |
+      看两列数字是不是一起变大或一起变小。文档里常用的是一种按排序来比的算法。
+      它只回答这一次运行里两列数字的关系，不表示其中一个导致了另一个。
+
+  回归:
+    also: OLS / 逻辑回归
+    id: regression
+    definition: |
+      用一列或多列数字去拟合另一列。一种用于连续数值，一种用于是或否这类结果。
+      样本太少或列对不齐时，这次计算会跳过，不打断整份报告。
+
+  两次运行对照:
+    also: run comparison
+    id: run-comparison
+    definition: |
+      比较两次运行的摘要数字，看改动之后结果差在哪。
+      去掉某个输入再跑一遍，属于策略模拟。本模块自己不推进时间。
+
+  列对齐:
+    id: column-align
+    definition: |
+      要对的几列数字，必须先由调用方准备好，并且长度一致。
+      列对不齐、样本太少，或缺少可选计算库时，本模块返回跳过和原因，不编一个数出来。
+
+  跳过:
+    also: skipped
+    id: skipped
+    definition: |
+      这次算不了时的结果状态，并带上原因。
+      它表示「这次没有结果」，不是悄悄失败，也不是用一个假数字顶上。
+
+  列画像:
+    also: column profile
+    id: column-profile
+    definition: |
+      对一列已经准备好的数字做描述，例如大概落在什么范围。
+      它和分桶一样，只描述数字，不读盘，也不写报告。
+
+  经典统计和机器学习:
+    also: Classical / ML
+    id: classical-ml
+    definition: |
+      对外有两套入口。分桶、相关、回归、两次运行对照、列画像走经典统计。
+      树模型和特征重要性走机器学习，而且是可选的：缺库就跳过。
+
+  特征重要性:
+    also: XGBoost / SHAP
+    id: feature-importance
+    definition: |
+      可选能力：用树模型看哪些数字列对结果影响更大。缺少对应计算库时跳过。
+      这是对数字列做的解释。策略报告里的单笔买卖原因，不走这里。
+
+  全市场因子研究:
+    id: factor-research
+    definition: |
+      因子研究问的是：某个指标在全市场有没有预测力，常常要做滚动检验。
+      本模块问的是这一次策略运行里，数字之间有什么关系。两件事入口分开，这里不做全市场挖掘。

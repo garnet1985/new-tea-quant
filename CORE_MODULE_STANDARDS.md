@@ -1,7 +1,7 @@
 # NTQ Core Module Standards - 核心模块创建与维护准则
 
-**版本：** 1.3.1  
-**最后更新：** 2026-12-04  
+**版本：** 1.3.2  
+**最后更新：** 2026-12-21  
 **适用范围：** `core/modules/*`、`core/infra/*`、以及其它按本标准收口的主模块；`userspace/modules/*`（`package: custom`）的 `module_info` / `locale` / `conf` / 位置×package 约定对齐本文件指标 4 与目录约定。扩展机制见 [`docs/backlog/user_extensibility/DESIGN.md`](docs/backlog/user_extensibility/DESIGN.md)。
 
 > **本文：** 核心模块的创建、维护、测试结构、版本、Facade / 导出等**模块规则**。  
@@ -58,17 +58,17 @@
 
 ### **理念3：术语统一**
 
-> 核心模块需要有术语表：解释**代码中出现的英文概念**（是什么、为何存在、代码对应、关键对比），并统一命名（aliases / avoid），不要多个叫法指同一事物
+> 核心模块需要有术语表：解释**文档和实现里的重要概念与名词**，让读者看懂模块在做什么、架构怎么走。调用方式写在 `API.md`。
 
 **原因：**
-- 读代码的人需要先懂领域词（如 data key、scope、time series），而不是只有中英对照
-- 避免混淆，不同模块 / 文档使用相同的术语
+- 读 README、架构和实现说明的人，需要先懂「正式片」「时间轴」这类词
+- 同一概念在文档里用同一个名字，避免来回换叫法
 - 减少沟通成本，术语一致便于理解
 
 **实践：**
 - 定义术语表（`glossary.yaml`；写法见 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) § glossary）
-- 遵循术语表（所有代码、文档、注释遵循术语表）
-- 及时更新（新概念进表；发现命名冲突更新 aliases / avoid）
+- 遵循术语表（文档、注释使用表里的概念名）
+- 及时更新（文档里新出现、读者会卡住的概念进表）
 
 ---
 

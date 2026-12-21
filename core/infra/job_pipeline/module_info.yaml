@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 长任务执行管道：任务登记表、串行队列与任务级进度摘要。细进度仍用 infra.progress。
 display_title: 长任务排队与进度 - Job Pipeline 模块
+site_title: 任务管道 (Job Pipeline)
 dependencies:
 - infra.project_context
 - infra.progress

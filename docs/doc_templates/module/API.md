@@ -72,6 +72,8 @@
 
 ## <AnotherClassOrDataclass>
 
+**状态：** `<experimental | beta | deprecated>`
+
 **描述：** `<公开契约类型 / 另一入口类的一句话职责>`
 
 ### <method_or_constructor>

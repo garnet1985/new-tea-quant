@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: AI 通道：本机供应商发现、密钥与裸 complete（无官网业务）。
 display_title: 管理AI的识别与配置 - AI 管理模块
+site_title: AI管理模块 (AI)
 dependencies:
 - infra.project_context
 - infra.discovery

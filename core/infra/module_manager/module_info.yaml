@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 模块发现与清单：扫描 module_info、依赖读模型、custom enable 闸门、供 BFF catalog 使用。
 display_title: 模块清单与开关 - Module Manager
+site_title: 模块管理 (Module Manager)
 dependencies:
 - infra.project_context
 - infra.discovery

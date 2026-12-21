@@ -300,6 +300,51 @@ def test_blank_numbers_become_null():
     assert row["name"] == ""
 
 
+def test_sync_batch_posts_the_stock_ids(monkeypatch):
+    import io
+    import json
+
+    from userspace.modules.ntq_external.data_source.providers.ntq import (
+        provider as ntq_provider,
+    )
+    from userspace.modules.ntq_external.data_source.providers.ntq.provider import NtqProvider
+
+    seen = {}
+
+    def urlopen_https(request, timeout=None, **_kwargs):
+        seen["url"] = request.full_url
+        seen["method"] = request.get_method()
+        seen["body"] = json.loads(request.data.decode("utf-8"))
+        body = json.dumps({
+            "table": "sys_data_stock_klines",
+            "rows": [{"id": "000001.SZ", "date": "20260102"}],
+            "next_start": None,
+            "settled_through": "20260131",
+        }).encode()
+        response = io.BytesIO(body)
+        response.status = 200
+        response.headers = {}
+        return response
+
+    monkeypatch.setattr(ntq_provider, "urlopen_https", urlopen_https)
+    provider = NtqProvider({"token": "t", "base_url": "https://example.test"})
+    page = provider.sync_batch(
+        "sys_data_stock_klines",
+        ["000001.SZ", "000002.SZ"],
+        start="20260101",
+        end="20260131",
+    )
+    assert seen["method"] == "POST"
+    assert seen["url"].endswith("/api/v1/ntq-data/sync/sys_data_stock_klines")
+    assert seen["body"] == {
+        "ids": ["000001.SZ", "000002.SZ"],
+        "start": "20260101",
+        "end": "20260131",
+    }
+    assert page["rows"] == [{"id": "000001.SZ", "date": "20260102"}]
+    assert page["settled_through"] == "20260131"
+
+
 def test_busy_wait_stops_when_the_slot_hold_is_over(monkeypatch):
     import io
     import urllib.error

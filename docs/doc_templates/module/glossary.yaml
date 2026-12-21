@@ -2,24 +2,18 @@
 # Version: <module.version>
 # Compatible-Core: <min_compatible_core>
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 与 CONCEPTS：词条在此；多步骤运作链路写 docs/CONCEPTS.md（若有）。
-# 不要堆跨模块通用词（Facade 等）；优先收录读者读代码会卡住的领域词。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md，不在这里解释代码。
+# 与 CONCEPTS：单个词条在此；一步装不下的机制写 docs/CONCEPTS.md（若有）。
 
 terms:
-  <TermName>:
+  <中文概念名>:
+    also: "<文档或实现里的原名；没有则删掉本行>"
+    id: <anchor-id>
     definition: |
       <短段：是什么；在本模块解决什么问题；与相近概念差在哪（若有）。>
-    in_code: "<类 / 枚举 / 字段 / 典型调用，如 Foo.bar(...)>"
-    aliases:
-      - "<同义 / 可接受别名 / 其他上下文中的叫法>"
-    avoid:
-      - "<易与本词混淆、不应混用的名称>"
 
-  <AnotherTerm>:
+  <另一个概念>:
+    id: <anchor-id>
     definition: |
       <…>
-    in_code: "<…>"
-    aliases: []
-    avoid: []

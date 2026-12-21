@@ -194,3 +194,14 @@ def test_write_userspace_meta(tmp_path: Path, monkeypatch):
     assert meta["zip_file"] == "userspace.zip"
     assert meta["zip_size_bytes"] == 4
     assert meta["source"] == "userspace/"
+
+
+def test_shipped_userspace_zip_provider_can_sync_a_batch():
+    import zipfile
+
+    zip_path = Path(__file__).resolve().parents[1] / "assets" / "userspace.zip"
+    member = "userspace/modules/ntq_external/data_source/providers/ntq/provider.py"
+    with zipfile.ZipFile(zip_path) as zf:
+        text = zf.read(member).decode("utf-8")
+    assert "def sync_batch(" in text
+    assert "def _post_sync(" in text

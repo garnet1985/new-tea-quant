@@ -1,135 +1,68 @@
-# Discovery 术语表
+# 发现 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块只做文件 / 类发现；不定义业务基类、不做文件监视、不做跨进程缓存。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
 
 terms:
-  Discovery:
+  发现:
+    also: Discovery
+    id: discovery
     definition: |
-      文件与类发现 Facade：扫目录找文件、按基类找子类、在子模块里收集同名对象。
-      代替各业务模块手写 importlib 扫描。挂载 file / discover / class_discovery 命名空间；
-      不要直接 import FileUtils / ClassDiscovery / ModuleDiscovery，也不要找已删除的模块级 discover_*。
-    in_code: "from core.infra.discovery import Discovery"
-    aliases: []
-    avoid:
-      - "直接 import FileUtils / ClassDiscovery / ModuleDiscovery 当公开 API"
-      - "模块级 discover_* 便捷函数（已删除）"
+      按目录约定自动找出文件和可替换的扩展。例如找出数据提供方、策略、标签场景。
+      集中在一处之后，目录约定改一次即可。本模块不做业务判断，也不监视文件变化。
 
-  Discovery.file:
+  按名字找文件:
+    also: find_in_tree
+    id: find-by-key
     definition: |
-      单文件查找与读写命名空间：在树里按 key 定位、按文件名找、读 JSON/YAML/文本，
-      parse_yaml_text（纯文本 YAML）、以及对受信 .py 做 load_python_namespace /
-      load_python_config。实现类是 FileUtils；公开只走此命名空间。
-    in_code: "Discovery.file.find_in_tree / find_file / load_* / parse_yaml_text / load_python_*"
-    aliases:
-      - "FileUtils"
-    avoid: []
+      认策略或扩展的目录约定：先直接去「根目录/名字/文件」，找不到再在整棵树里找同名目录下的那个文件。
+      这和只按文件名搜索不同。它认的是目录名字。
 
-  parse_yaml_text:
+  扫一棵目录:
+    id: scan-tree
     definition: |
-      解析 YAML 字符串（非读盘）。典型用途：markdown frontmatter。缺 pyyaml 抛 RuntimeError。
-    in_code: "Discovery.file.parse_yaml_text(text)"
-    aliases: []
-    avoid:
-      - "与 load_yaml（读文件）混用"
+      按深度和排除规则，扫出一棵树里的文件或目录。
+      这是批量查找。按名字找某一个文件，是另一种用法。
 
-  load_python_namespace:
+  按继承找扩展:
+    also: class discovery
+    id: class-discovery
     definition: |
-      对受信 .py exec 后返回完整 globals。userspace tool.py 等需要多个符号时用它；
-      只要单一 mapping 变量时用 load_python_config。
-    in_code: "Discovery.file.load_python_namespace(path)"
-    aliases: []
-    avoid:
-      - "对不可信 .py 调用"
-      - "直接 FileUtils.load_python_namespace"
+      给定一个基类和包路径，找出继承了这个基类的扩展类。
+      它和「读出模块里的某个配置值」不是同一件事。
 
-  find_in_tree:
+  按模块收集同名对象:
+    also: module discovery
+    id: module-discovery
     definition: |
-      按目录名 key 在树中定位 {key}/{filename}（可直达或嵌套分组目录）。
-      与 find_file（只按文件名搜）不同：find_in_tree 认「策略/插件的 key 目录约定」。
-      曾在 project_context.DiscoveryManager，已迁至 Discovery.file。
-    in_code: "Discovery.file.find_in_tree(base, key, filename)"
-    aliases:
-      - "按 key 路径发现"
-    avoid:
-      - "project_context.DiscoveryManager.find_in_tree（已迁走）"
-      - "与 find_file 混用"
+      在一级子模块里，收集名字相同的对象。例如每个子包都导出一个处理类。
+      这是按模块收集，不是按继承关系查找。
 
-  load_python_config:
+  查找规则:
+    also: DiscoveryConfig
+    id: discovery-config
     definition: |
-      对受信 .py 配置文件 exec 后提取变量（如 settings.py）。仅用于本机可信路径；
-      不可用于不可信上传/网络输入。
-    in_code: "Discovery.file.load_python_config(path)"
-    aliases:
-      - "exec 配置加载"
-    avoid:
-      - "对不可信 .py 调用"
+      过滤条件放进一份规则里，同一套规则可以反复用、也可以单独检查。
+      目录命名可以用占位写法，鼓励各模块遵守同一套目录约定。
 
-  Discovery.discover:
+  缺了就跳过:
+    also: fail-soft
+    id: fail-soft
     definition: |
-      批量路径 / 类 / 对象发现命名空间：files / directories / files_by_suffix（树扫描）、
-      subclasses（基类子类）、objects（一级子模块同名对象）。底层分别是 FileDiscovery /
-      ClassDiscovery / ModuleDiscovery。
-    in_code: "Discovery.discover.files / directories / files_by_suffix / subclasses / objects"
-    aliases:
-      - "FileDiscovery"
-      - "批量文件发现"
-    avoid: []
+      扩展可以没装，文件也可以写错。扫描时如果碰到预期里可以没有的包，记下来并继续，不让整个程序起不来。
+      这不是悄悄吞掉且不留记录。调用方拿到空结果后，再决定怎么提示。
 
-  FileDiscoveryConfig:
+  启动时的查找结果:
+    also: cache
+    id: discovery-cache
     definition: |
-      批量文件发现的配置：base_dir、pattern、max_depth、exclude 等，约束扫哪些路径、扫多深。
-    in_code: "contracts / Discovery.discover 配置对象"
-    aliases: []
-    avoid: []
+      启动时会多次问同一批扩展，默认把结果留下来，避免反复扫描。
+      热替换之后，由调用方清掉这份结果。它不跨进程保存。
 
-  ClassDiscovery:
+  读取本机可信的配置文件:
+    id: trusted-python-config
     definition: |
-      按包路径与命名模式扫描某基类的子类；可缓存。公开入口 Discovery.discover.subclasses
-      与 Discovery.class_discovery。不做已删除的 discover_class_attribute 猜测回退。
-    in_code: "Discovery.discover.subclasses；Discovery.class_discovery"
-    aliases:
-      - "类发现"
-      - "Discovery.class_discovery"
-    avoid:
-      - "discover_class_attribute（已删除）"
-
-  ModuleDiscovery:
-    definition: |
-      在一级子模块中收集同名对象（例如每个子包导出的 Handler）。公开入口
-      Discovery.discover.objects；不做已删除的 discover_modules_by_path。
-    in_code: "Discovery.discover.objects"
-    aliases:
-      - "模块对象发现"
-    avoid:
-      - "discover_modules_by_path（已删除）"
-
-  DiscoveryConfig:
-    definition: |
-      类发现规则数据类：基类、模块路径模式、过滤、key_extractor 等，描述「怎么认定一个插件类」。
-      见 contracts。
-    in_code: "contracts.DiscoveryConfig"
-    aliases:
-      - "module_name_pattern"
-      - "key_extractor"
-    avoid: []
-
-  DiscoveryResult:
-    definition: |
-      一次类发现的结果容器：classes + metadata。调用方读这个，而不是自己拼 dict。
-    in_code: "contracts.DiscoveryResult"
-    aliases: []
-    avoid: []
-
-  fail-soft:
-    definition: |
-      发现过程中单个模块 import/扫描失败时：记日志并跳过，仍返回已收集到的结果，
-      而不是整次发现抛死。适合插件目录里可能有坏包的场景。
-    in_code: "ClassDiscovery / ModuleDiscovery 扫描循环"
-    aliases:
-      - "软失败"
-    avoid:
-      - "把 fail-soft 当成静默吞掉所有错误且不打日志"
+      对本机上可信的配置文件执行后，取出其中的配置。
+      这只能用于本机自己的文件，不能用于来路不明的上传或网络内容。读普通的配置文本，是另一件事。

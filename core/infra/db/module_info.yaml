@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 数据库模块：解析用户数据表声明，提供数据库操作接口，对多数据库进行统一管理。
 display_title: 数据库的驱动与操作 - DB 模块
+site_title: 数据库驱动 (DB)
 dependencies:
 - infra.project_context
 changelog:

@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 数据源模块：提供配置驱动的数据抓取，支持按照不同模式和不同数据供应商请求并加载数据。
 display_title: 外部数据获取与入库 - Data source 模块
+site_title: 数据源模块 (Data Source)
 dependencies:
 - modules.data_manager
 - modules.market_rules

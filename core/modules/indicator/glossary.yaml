@@ -1,61 +1,110 @@
-# Indicator 术语表
+# 指标 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# 本模块 = 技术指标计算（pandas-ta-classic 代理）；不是 Tag 持久化因子，也不是 factor 研究模块。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 可用指标清单见 docs/AVAILABLE_INDICATORS.md。
 
 terms:
-  Indicator:
+  技术指标:
+    also: MA / RSI / MACD / KDJ
+    id: indicator
     definition: |
-      技术指标 Facade：把 K 线 List[Dict] 转成 TA 库需要的形态，算完再转回。
-      静态 API，勿实例化。不要用旧名 IndicatorService，不要 deep-import core.indicator。
-    in_code: "from core.modules.indicator import Indicator；calculate / compute / compute_batch"
-    aliases:
-      - "指标门面"
-    avoid:
-      - "IndicatorService"
-      - "deep-import core.indicator"
+      从行情里算出来的常用看盘数字，例如均线、相对强弱、平滑异同。
+      本模块只负责算这些数字，不判断该买还是该卖。
 
-  calculate:
+  指标模块:
+    also: Indicator
+    id: indicator-module
     definition: |
-      通用指标入口：按指标名与参数计算；未知指标走完整 OHLCV 宽表 DataFrame 路径。
-      相对 compute 更「底层/通用」。
-    in_code: "Indicator.calculate(...)"
-    aliases: []
-    avoid: []
+      给一串行情，算出指定的技术指标，再把结果写回这串行情。
+      策略可以在设置里声明要用哪些指标，回测时自动算。也可以在代码里临时算一次看形态。
 
-  compute:
+  K 线:
+    also: kline
+    id: kline
     definition: |
-      策略配置友好的单指标计算：按需只用 close 或裁剪 OHLCV，并处理宽表多列分层。
-      策略 settings 里声明指标时优先走这条。
-    in_code: "Indicator.compute(...)"
-    aliases: []
-    avoid: []
+      一根行情记录，通常包括开盘价、最高价、最低价、收盘价和成交量。
+      本模块不自己去拉行情。调用方把 K 线交过来，算完再拿回去。
 
-  BatchIndicatorResult:
+  开高低收量:
+    also: OHLCV
+    id: ohlcv
     definition: |
-      compute_batch 单项结果元组 (name, params, values)。批量算多个指标时的一元素类型；
-      从 contracts 导入。
-    in_code: "contracts.BatchIndicatorResult；Indicator.compute_batch"
-    aliases: []
-    avoid: []
+      计算库要的完整行情列：开盘、最高、最低、收盘、成交量。
+      有的指标要看高低价或成交量。另一些只看收盘价。
 
-  alias:
+  只看收盘价:
+    also: close
+    id: close-only
     definition: |
-      indicators 参数 dict 中的可选键：只决定落盘/输出字段名，不传入 TA 库本身。
-      单列结果用 alias；多列用 alias_列名。不要写成 as / as_name。
-    in_code: "indicators 配置里的 alias / alias_*"
-    aliases:
-      - "指标别名"
-    avoid:
-      - "as"
-      - "as_name"
+      相对强弱和一批均线，只需要收盘价就能算。
+      手里如果只有收盘价，不必为这些指标硬凑一套完整的开高低收。
 
-  field_naming:
+  指标设置:
+    also: settings.data.indicators
+    id: indicator-settings
     definition: |
-      包根导出的落盘命名与校验模块：默认 {name}{length}、尊重 alias、检查重名。
-      保证策略产物列名稳定、不冲突。
-    in_code: "field_naming 模块；包根导出"
-    aliases: []
-    avoid: []
+      策略声明要用哪些指标、用什么参数。回测时按这份声明算出来，给后面的判断用。
+      同一份设置也可以拿到代码里，按名字和行情临时算一次。
+
+  结果字段名:
+    also: alias
+    id: field-name
+    definition: |
+      指标算完后，写回行情里的那一列叫什么。可以指定一个别名，也可以用默认名。
+      同一份设置里字段名不能重复，也不能占用收盘价这类原来的行情字段。
+
+  计算库:
+    also: pandas-ta-classic
+    id: calc-library
+    definition: |
+      真正算指标的是外部计算库。本模块不自己改一套公式，只负责把行情送进去、把结果接回来。
+      这样算出来的均线、相对强弱，尽量和常见看盘软件一致。
+
+  用到再加载:
+    also: 延迟导入
+    id: lazy-import
+    definition: |
+      计算库不是程序一启动就加载，而是真正要算指标时再加载。
+      文档里把这种做法叫做延迟导入。不用指标的路径，就不必先付出这份加载成本。
+
+  不缓存:
+    id: no-cache
+    definition: |
+      窗口和参数组合很多，把算过的结果存起来，容易误用一份旧结果，也占内存。
+      所以每次重新算。要反复使用，由策略或标签自己留着。
+
+  复权在上游:
+    also: 复权
+    id: adjust-upstream
+    definition: |
+      复权是为了处理分红送股，把历史价格调整过。这件事在行情进入本模块之前已经做完。
+      本模块输入什么价格就按什么价格算，不再改一遍。
+
+  算不成则为空:
+    id: empty-on-failure
+    definition: |
+      指标名不对，或行情长度不够时，记下原因并返回空，不把整次扫描打断。
+      调用方要把空值当成「这个指标还不能用」。
+
+  前面几根没有值:
+    also: 预热
+    id: warmup
+    definition: |
+      均线、相对强弱这类指标，要先凑够一段行情才有数。前面若干根没有值，这和计算库一致。
+      这不是失败，是还没热够。调用方自己跳过这些空值。
+
+  一次算一条:
+    id: single-series
+    definition: |
+      一次只算一条行情序列，通常是一只股票。
+      多只股票由调用方自己循环，或交给上层模块。本模块也不把结果存进数据库。
+
+  和基本面日表分开:
+    also: sys_data_stock_indicators
+    id: not-fundamental-table
+    definition: |
+      数据管理里有一张基本面日表，名字也带 indicators。那是已经落库的基本面数据。
+      本模块算的是行情上的技术指标，和那张表不是同一件事。

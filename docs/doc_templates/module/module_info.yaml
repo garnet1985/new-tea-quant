@@ -27,6 +27,7 @@ version: "<MAJOR.MINOR.PATCH>"
 min_compatible_core: "<MAJOR.MINOR.PATCH>" # 原 compatible_core_versions；禁止 >= / > 等符号
 description: "<模块一句话简述>"
 # display_title: ""  # 可选；站点/文档展示标题（运行时不读）
+# site_title: ""     # 可选；官网菜单与文档标题，格式：中文名 (英文名)
 dependencies: []
   # 指向 core：只写 name，如 infra.discovery（不必标版本；同发行钉死）
   # 指向 custom：必须 { name, min_version }，如

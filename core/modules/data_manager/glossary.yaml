@@ -1,69 +1,96 @@
-# Data Manager 术语表
+# 数据管理 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# 本模块 = 统一读库/领域服务门面；声明式契约见 data_contract；外部抓取见 data_source。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 外面抓数据见数据源；策略声明要什么数据见数据契约。
 
 terms:
-  DataManager:
+  数据管理:
+    also: DataManager
+    id: data-manager
     definition: |
-      统一数据访问 Facade：持有 DatabaseManager、表发现/注册，并挂各领域 DataService
-      （stock / sw / macro / calendar / index / db_cache / backup_restore 等）。
-      上层读行情/日历/列表优先经此，不要 deep-import core.data_services，也不要从
-      core.data_manager 深路径再导一次门面。
-    in_code: "from core.modules.data_manager import DataManager"
-    aliases:
-      - "data_mgr"
-      - "数据管理器"
-    avoid:
-      - "从包根导入 CalendarService / StockService"
-      - "from ...core.data_manager import DataManager（优先包根）"
-      - "deep-import core.data_services"
+      本地读数据的统一入口。交易日历、股票名单、行情、行业、指数、宏观，都从这里取。
+      上层模块不自己连数据库。本模块不负责从网上下载，也不负责把声明翻译成加载。
 
-  DataService:
+  已落库的表:
+    id: stored-tables
     definition: |
-      领域服务容器：按域聚合表访问与查询 API。经 DataManager.service 或
-      DataManager.calendar / stock / … 属性访问；生产代码不要 deep-import
-      DataService / ListService。Tag 域类型与异常见 contracts（TagDataService / TagDbUnavailable）。
-    in_code: "DataManager.calendar / stock / …；DataManager.service"
-    aliases:
-      - "service 容器"
-    avoid:
-      - "生产代码 deep-import DataService / ListService"
-      - "生产代码 deep-import TagDataService（改 contracts）"
+      本模块只读已经写进数据库的表。数据还在外面没抓进来，是数据源的事。
+      策略说「我要日线」，是数据契约的事。这里回答的是：表已经在库里，怎样按股票、按日历、按宏观去读。
 
-  CalendarService:
+  按种类读:
+    also: stock / calendar / macro
+    id: domain-service
     definition: |
-      交易日历领域服务：开市日、区间交易日序列等。经 DataManager.calendar 访问，
-      不在包根导出类名。
-    in_code: "DataManager.calendar"
-    aliases:
-      - "calendar"
-    avoid:
-      - "包根导出 CalendarService"
+      读入口下面按种类分开：股票、日历、宏观、指数等。
+      调用方从数据管理再进到某一种。这些种类不单独作为对外入口，避免有人绕开统一入口自己连库。
 
-  BaseTableNames:
+  换数据库也不改读法:
+    also: DuckDB / PostgreSQL / MySQL
+    id: engine-transparent
     definition: |
-      contracts 中与 schema.name 对齐的基础表名枚举（sys_* 前缀）。
-      运行时以 discovery 注册名为准；不要使用无 sys_ 前缀的旧枚举值。
-    in_code: "contracts.BaseTableNames"
-    aliases: []
-    avoid:
-      - "使用无 sys_ 前缀的旧枚举值"
+      默认用本机文件型数据库，装好就能用。也可以改挂到另外两种需要单独服务的数据库。
+      上层读法保持一样。只有一种数据库里，真实表名可能会多一层库名，调用方不必自己处理。
 
-  sample_universe:
+  启动时找表:
+    also: schema 发现
+    id: discover-tables
     definition: |
-      开发用样本股票宇宙：由 data.json 的 use_sample_stock_list 开关 +
-      DataManager.sample_universe + core/dev/sample_stock_list 提供。
-      便于无全市场数据时跑通回测；不要从 data_source 取样本名单，不要包根导出
-      SampleUniverse，不要在业务路径硬编码股票列表。
-    in_code: "DataManager.sample_universe；data.json use_sample_stock_list"
-    aliases:
-      - "样本宇宙"
-      - "样本池"
-      - "use_sample_stock_list"
-    avoid:
-      - "从 data_source 取样本名单"
-      - "包根导出 SampleUniverse"
-      - "在业务路径硬编码股票列表"
+      启动时扫描系统表和用户表的结构说明，再把对应的读写模型登记上。
+      新加的表要重新扫描之后才能被读到。调用方不手写一份总表名单。
+
+  系统表前缀:
+    also: sys_
+    id: sys-prefix
+    definition: |
+      系统自带的表名以 sys_ 开头，避免和用户自己加的表撞名。
+      用户表放在用户空间，不使用这个前缀。前缀区分的是谁加的表，不是用哪一种数据库。
+
+  基线表:
+    id: baseline-tables
+    definition: |
+      初始化时先建好一套最基本的表，然后再去发现结构说明。
+      发现表结构不能代替这一步建表。
+
+  样本股票名单:
+    also: sample_universe
+    id: sample-universe
+    definition: |
+      开发时可以打开样本名单，只保留较少的股票，省磁盘和时间。名单由本模块保管。
+      数据源抓取时按这份名单过滤。名单如果放在抓取那边，容易出现「抓了三百只、查询却按全市场」的错位。
+
+  一个进程一份:
+    also: 单例
+    id: singleton
+    definition: |
+      默认一个进程里只有一份数据管理，避免重复打开数据库。
+      测试需要互不干扰时，可以新建一份。多进程时，每个进程各有自己的一份。
+
+  表模型:
+    also: Model
+    id: table-model
+    definition: |
+      每张表登记后，对应一份读写模型。普通读取走按种类划分的入口，不直接拿模型去拼查询。
+      模型描述的是这张表怎么读写。抓取流程不在这里。
+
+  用户表:
+    also: cust_
+    id: user-tables
+    definition: |
+      用户自己加的表和系统表一起被发现、登记。
+      它们放在用户空间，表名不以 sys_ 开头。
+
+  常用读取:
+    id: common-reads
+    definition: |
+      回测前读行情，标签计算前读股票名单或行业对照，都是对已存表的查询。
+      这些不是现场去外部网站下载。
+
+  退市日期整理:
+    also: normalize_delist_date
+    id: delist-date
+    definition: |
+      股票记录里的退市日期，读写时按统一规则整理。
+      这是已存数据的共同规则，不是抓取时的步骤。

@@ -141,7 +141,8 @@ callbacks = RunCallbacks(
 
 ## BacktestEngine.Performance
 
-**状态：** `beta`  
+**状态：** `beta`
+
 **描述：** worker.json `job_pipeline` profile 与 performance 字典解析（跨模块入口；禁止 deep-import `core.performance`）。
 
 | 符号 | 说明 |
@@ -163,7 +164,8 @@ performance = perf.resolve_entity_based_for_profile(perf.Profiles.TAG)
 
 ## BacktestEngine.Bench
 
-**状态：** `beta`  
+**状态：** `beta`
+
 **描述：** ``__performance__`` 开发基准（CLI ``be_perf_*``）。产品路径勿用；sys.path 插入仅发生在本模块内部。
 
 | 符号 | 说明 |

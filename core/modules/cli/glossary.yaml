@@ -1,96 +1,119 @@
-# CLI 术语表
+# 命令行 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 业务逻辑在各 modules；本模块只做双入口命令行门面与 argv 展开。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
 
 terms:
-  Cli:
+  命令行:
+    also: Cli
+    id: cli
     definition: |
-      命令行 Facade：对外唯一入口，挂载 user / dev / shared。
-      不要把内部 CliApp、main、expand_argv 等自由函数当公开 API——一律经 Cli.*。
-    in_code: "from core.modules.cli import Cli"
-    aliases:
-      - "Cli 类"
-    avoid:
-      - "把 CliApp 当作公开 API"
-      - "导出 main / expand_argv 等自由函数"
+      在终端里使用本产品的入口。普通用户跑扫描、回测、更新数据和助手。开发者打包和检查。
+      真正的扫描、回测、更新，交给对应的业务模块。命令行负责认出命令，再转交出去。
 
-  user_cli:
+  用户命令行:
+    also: cli.py
+    id: user-cli
     definition: |
-      面向策略用户的入口脚本 cli.py，对应 Cli.user：跑策略模拟、扫描、Tag、数据更新等
-      日常命令。与 dev_cli 分离，避免把运维命令暴露给终端用户产品面。
-    in_code: "cli.py；Cli.user.*"
-    aliases:
-      - "user CLI"
-      - "Cli.user"
-      - "用户命令行"
-    avoid:
-      - "app cli"
-      - "prod cli"
+      给日常研究用的入口：扫描、模拟、算标签、更新数据、看版本、和助手对话。
+      打包、代码检查这类维护命令，不放进这里的帮助里。
 
-  dev_cli:
+  开发命令行:
+    also: devcli.py
+    id: dev-cli
     definition: |
-      面向开发与运维的入口脚本 devcli.py，对应 Cli.dev：文档版本检查、发布准备、内部工具等。
-      与 user 各有独立命令表；不要叫成 devtools cli 包名。
-    in_code: "devcli.py；Cli.dev.*"
-    aliases:
-      - "dev CLI"
-      - "Cli.dev"
-      - "开发命令行"
-    avoid:
-      - "devtools cli（作为本包名）"
+      给开发和发布用的入口：打包、发布前检查、依赖风险、样本名单、清理临时文件。
+      它和用户入口的命令表分开，所以同一个短名字在两边可以意思不同。
 
-  shared:
+  两套入口:
+    also: dual entry
+    id: dual-entry
     definition: |
-      双入口共用的 argv 展开与 help 判定，挂在 Cli.shared。不是第三套命令行产品，
-      也不是叫 utils/helpers 的公开导出。
-    in_code: "Cli.shared.*"
-    aliases:
-      - "Cli.shared"
-      - "SharedNamespace"
-    avoid:
-      - "utils / helpers 作为公开导出名"
+      用户命令和开发命令不合成一个程序入口。两边面对的人不同，短名字也曾撞车。
+      实现仍在同一个模块里。只是入口和帮助分开。
 
-  argv:
+  两边共用的展开:
+    also: shared
+    id: shared
     definition: |
-      命令行参数列表（argument vector）；本模块处理的是不含程序名的参数段
-      （类似 sys.argv[1:]），经 abbrev 展开成长命令再分发。
-    in_code: "Cli.shared 展开；handlers 收到的 argv"
-    aliases:
-      - "命令行参数"
-    avoid: []
+      两套入口共用短名字展开和帮助判断。
+      它不是第三套产品命令行。对外仍然只有一个命令行入口类。
 
-  abbrev:
+  命令后面的字:
+    also: argv
+    id: argv
     definition: |
-      无横杠短命令别名（如 sp → strategy_price_factor）。user 与 dev 各有独立 SHORT_TO_LONG，
-      允许同名短别名在两边语义不同——不要合并成一张表。
-    in_code: "SHORT_TO_LONG；expand_argv"
-    aliases:
-      - "short alias"
-      - "短别名"
-    avoid:
-      - "把 user/dev 短别名合成一张表"
+      你在命令名后面写下的那些字。程序名本身不算在内。
+      系统先把短名字展开成长命令，再解析这些字，最后调用对应的业务动作。
 
-  command_registry:
+  短名字:
+    also: abbrev
+    id: short-alias
     definition: |
-      长命令集合与短别名表：LONG_COMMANDS + SHORT_TO_LONG + DEFAULT_COMMAND。
-      user / dev 各一份 registry，互不合并。
-    in_code: "各入口的 LONG_COMMANDS / SHORT_TO_LONG / DEFAULT_COMMAND"
-    aliases:
-      - "command registry"
-      - "命令注册表"
-    avoid:
-      - "把 user / dev 两套 registry 合并成一张表"
+      没有横杠的短命令。例如价格回测可以写成很短的几个字母。
+      用户和开发各有一张短名字表，不合成一张。什么都不写，或只要求看版本时，会去显示版本。
 
-  bootstrap:
+  命令表:
+    also: command registry
+    id: command-registry
     definition: |
-      用户侧启动前准备：venv 重入与 install 门闸（未安装则先走安装），对应 Cli.user.bootstrap。
-      dev 入口不一定走同一套门闸。
-    in_code: "Cli.user.bootstrap；UserBootstrap"
-    aliases:
-      - "UserBootstrap"
-      - "启动前检查"
-    avoid: []
+      这一侧允许哪些长命令、短名字对应哪一条、默认执行哪一条。
+      用户和开发各有一份。帮助里看到的，是这一侧真正能用的命令。
+
+  启动前检查:
+    also: bootstrap
+    id: bootstrap
+    definition: |
+      只有用户入口会做。当前不在项目自己的运行环境里、而项目里已经有这份环境时，先切进去。
+      还没安装完成时，除了少数可以提前执行的命令，会先走安装。开发入口不做同样的检查。
+
+  可以提前执行的命令:
+    also: early commands
+    id: early-commands
+    definition: |
+      用户入口里，安装还没完成也可以先执行的命令，例如升级、看版本、导入导出策略、看帮助、从模板新建。
+      这样查版本或新建模板，不会被安装流程挡住。
+
+  从模板新建:
+    also: scaffold
+    id: scaffold
+    definition: |
+      用一个短开关，从模板复制出新的策略或标签目录。
+      命令行只负责转交。真正复制模板的是策略或标签模块。模板里原来的名字不会自动改成你起的目录名，建好后要自己改。
+
+  打包:
+    also: pack
+    id: pack
+    definition: |
+      开发侧的发布命令。以各模块自己登记的版本为准，检查名字、变更记录和文档开头的版本是否对齐。
+      也可以另外指定这次要打的核心版本。
+
+  发布前检查:
+    also: publish_prep
+    id: publish-prep
+    definition: |
+      开发侧在发布前做的检查：代码风格、变更记录是否同步、模块版本有没有对不上。
+      这是维护者用的工具，不是日常研究命令。
+
+  清理临时文件:
+    also: temp cleanup
+    id: temp-cleanup
+    definition: |
+      清掉运行时留下的临时文件、策略结果等缓存。
+      设置页里的清理，也走开发侧的公开入口。
+
+  样本名单:
+    also: sample stock list
+    id: sample-stock-list
+    definition: |
+      开发侧生成一份抽过样的股票名单，方便更新数据时只跑一部分。
+      它和产品里的样本股票范围有关。命令行这里负责生成或打包时的辅助。
+
+  成功还是失败:
+    also: exit code
+    id: exit-code
+    definition: |
+      命令跑完后，用一个数字告诉调用方成功还是失败。失败时数字不是零。
+      这样脚本和别的程序可以直接调用，并知道有没有做成。

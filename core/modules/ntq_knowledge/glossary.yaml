@@ -1,16 +1,118 @@
+# 产品知识库 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
-version: "1"
+#
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 用户怎么用，正文在 wiki/。
+
 terms:
-  - id: wiki_corpus
-    term: wiki corpus
-    definition: Markdown under this module (thin stubs / cross-cutting narrative / ops / overview); searched by the Facade.
-    code: ntq_knowledge/wiki/
-  - id: framework_index
-    term: framework index
-    definition: Short map from product questions to wiki paths / code pointers.
-    code: wiki/framework_index.md
-  - id: search_scope
-    term: search scope
-    definition: wiki | index | all — which corpus slice search() queries.
-    code: const.SCOPE_*
+  产品知识库:
+    also: ntq_knowledge
+    id: knowledge
+    definition: |
+      存放本产品用法说明的地方，并提供本地查找。内容包括怎么安装、怎么看报告、某个指标怎么理解。
+      助手可以在这些文章上再筛选，但文章和查找本身不依赖助手。删掉助手之后，说明仍然能查。
+
+  说明书正文:
+    also: wiki
+    id: wiki
+    definition: |
+      本模块里的说明文章。包括总览、跨模块的用法、安装运维，以及策略怎么用。
+      用户或助手问「怎么做」时，答案写在这些文章里。不要每篇再指向另一份模块里的旧用户指南。
+
+  去哪找的短地图:
+    also: framework_index
+    id: framework-index
+    definition: |
+      从产品问题指到某篇文章或某处代码的短地图。它只负责指路，详细用法仍看说明书正文。
+      官网会员通道可以另有一份可改的同名地图。本文件是开源框架自带的默认副本。
+
+  查找范围:
+    also: search scope
+    id: search-scope
+    definition: |
+      一次查找可以只查文章、只查短地图，或两边都查。
+      调用方自己决定要哪一块。本模块不替助手重新排序。
+
+  本地查找:
+    also: local search
+    id: local-search
+    definition: |
+      按标题、别名和摘要打分，返回找到的页和分数。
+      不够相关的条目不会硬凑进来。找不到时，应该能看出来没找到。
+
+  文章目录:
+    also: catalog
+    id: catalog
+    definition: |
+      先给出一份由标题和摘要自动生成的目录，再按路径读某一页。
+      路径不能跳出说明书目录。助手可以按意思选几篇再读正文，不必和用户原句一字不差。
+
+  文章开头的信息:
+    also: frontmatter
+    id: frontmatter
+    definition: |
+      每篇文章开头写标题、别名和一句话摘要。查找和目录都靠这些信息。
+      没有这段开头时，会退回用一级标题，避免文章悄悄查不到。别名用来补口语，例如回撤。
+
+  短入口和全文:
+    also: thin stub
+    id: thin-stub
+    definition: |
+      早期有的页只是很短的入口。后来把用法正文搬进同名文章，变成全文。
+      用户怎么用，以这些白话页为准。模块里如果还留着旧用户指南，是没搬完的稿。
+
+  指向正式文档:
+    also: canonical_docs
+    id: canonical-docs
+    definition: |
+      有的说明页带着指向模块正式文档的指针。读到这类页时，可以再去读真正的正文。
+      模块文档改了就会生效，避免两处各写一份，时间长了对不上。
+
+  白话用法和维护者文档:
+    id: wiki-vs-module-docs
+    definition: |
+      用户怎么用，写在知识库正文，用白话。架构、设计、决定留给维护者看。
+      两边说法冲突时，以代码和当前配置为准。
+
+  命名和路径约定:
+    also: conventions
+    id: conventions
+    definition: |
+      用户需要记住的路径、策略和标签怎么命名、数据名长什么样、配置怎么合并、命令短名字，以及产品版本和模块版本要分开说。
+      策略放在用户空间的策略目录，不放在扩展目录。
+
+  用户空间:
+    also: userspace
+    id: userspace
+    definition: |
+      核心目录是产品自己的地方，升级会覆盖，不要往里放自己的东西。
+      用户空间放策略、标签、配置和数据文件，升级时保留。默认配置在核心里，你的修改写到用户空间。
+
+  回测四步:
+    id: four-steps
+    definition: |
+      说明书里把回测说成四步。机会盘点看有没有找到机会。价格回测看单笔赚不赚。投资模拟看整户账户。决策者看你的判断和程序差多少。
+      前三步可以一次跑完。决策者、归因、滚动对照是另外的命令。
+
+  找到的分数和条数:
+    also: score / max_hits
+    id: score
+    definition: |
+      查找结果带分数和最多返回几条，方便调用方截断，并判断算不算找到。
+      找不到时应该明确说没找到，不要拿无关的页来凑数。
+
+  总览页:
+    also: ntq_overview
+    id: overview
+    definition: |
+      第一次接触产品时的入口：这是什么、新茶这个名字指什么、目录怎么分、回测分哪几步、配置放在哪。
+      版本页会提醒：一次完整回测对应一个版本号，结果放在策略结果目录。
+
+  为什么拆成四步:
+    also: ntq_design_philosophy
+    id: design-philosophy
+    definition: |
+      说明为什么不把回测只做成一个最终收益率。只看一个总数，很难看出是选股、止盈止损，还是资金分配出了问题。
+      同时也写明：不做实盘，不预测涨跌，不做云端托管。

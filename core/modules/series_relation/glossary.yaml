@@ -1,38 +1,117 @@
-# Series Relation 术语表
+# 走势关联 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# 多序列对齐与关系摘要；不做因果推断/预测；不是 factor 研究，也不是通用 UI 绘图库。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
 
 terms:
-  series_relation:
+  走势关联:
+    also: series relation
+    id: series-relation
     definition: |
-      把多条 time series 并置比较：横轴用各系列观测日的并集呈现，在日期交集上算相关、
-      滞后、缩放等关系摘要。回答「谁领先、是否同形波动」，不做因果或预测。
-    in_code: "from core.modules.series_relation import …（模块 Facade/API）"
-    aliases:
-      - "多序列关系"
-    avoid:
-      - "factor_research"
-      - "ui_charting"
-      - "当成因果推断工具"
+      把几条随时间变化的曲线放在同一段日子上，看它们像不像、谁先动、幅度差多少。
+      例如指数和利率、同一行业的几只股票、回测净值和基准。它只描述看起来怎样，不说谁导致了谁，也不给买卖建议。
 
-  calendar_union:
+  时间序列:
+    also: series
+    id: time-series
     definition: |
-      各系列观测日的并集，用作图/表的横轴。每个系列只在自有观测日上有值，
-      并集日期上其它系列可为空——先对齐日历，再在交集上做关系统计。
-    in_code: "对齐逻辑中的 calendar union 横轴"
-    aliases:
-      - "日期并集"
-    avoid:
-      - "只用交集当横轴导致图上「洞」被裁掉而不自知"
+      一条按日期排列的数字，例如指数、宏观数据、行情，或策略回测的净值。
+      可以从数据契约里的名字读取，也可以用策略回测已经产出的净值。
 
-  MAX_SERIES:
+  场景:
+    also: scene
+    id: scene
     definition: |
-      模块代码常量：单次比较最多允许的系列条数。写死在代码里，不进用户 settings，
-      防止一次塞过多序列导致无意义的两两关系爆炸。
-    in_code: "MAX_SERIES 常量"
-    aliases: []
-    avoid:
-      - "把 MAX_SERIES 做成 settings 可配项（当前设计不进 settings）"
+      用户空间里的一份设置，写明这次要拿哪几条曲线来比。
+      跑一个场景时，系统读取、对齐、换算到可比较的尺度，再两两计算，最后写出短报告和结果文件。
+
+  最多六条:
+    also: MAX_SERIES
+    id: max-series
+    definition: |
+      一次最多放六条曲线。再多，图和两两对照就看不清。
+      这是产品边界，写在代码里。超过就拒绝，不会悄悄丢掉多出来的曲线。
+
+  日期并集:
+    also: calendar union
+    id: date-union
+    definition: |
+      画图时，把各条曲线出现过的日期合在一起，缺的那天就空着。
+      这样缺口看得见。统计不用这套并集。
+
+  两边都有的日子:
+    also: pairwise intersection
+    id: date-intersection
+    definition: |
+      算相关和幅度时，只使用两条曲线都有数据的那些天。
+      如果拿并集去算，或把缺的日子补上，会算出并不存在的相似。
+
+  缺口先不补:
+    also: ffill
+    id: no-fill
+    definition: |
+      某一天缺数据时，默认不把昨天的值抄过来。抄过来看起来像那天真的有观测。
+      只有明确打开时，才用前一天的值填上。图可以更顺，统计默认保持缺口。
+
+  换算到可比较:
+    also: normalize
+    id: normalize
+    definition: |
+      各条曲线的单位不同，对齐之后先换算到可比较的尺度。
+      目前判断谁先谁后，也是在换算后的数值上做的。涨跌幅口径还在后续计划里。
+
+  相关性:
+    also: Pearson / Spearman
+    id: correlation
+    definition: |
+      看两条曲线是不是一起上、一起下，以及这种一起变动有多明显。
+      正负只表示统计上同向或反向，不表示一个导致了另一个。谁先动、幅度差多少，是另外两个问题。
+
+  谁先动:
+    also: lag
+    id: lag
+    definition: |
+      在前后大约二十天里试，看一条曲线平移几天后和另一条最像。
+      这个结论只作参考。数值本身前后相连，噪声也可能看起来像领先。文档写明：统计上的滞后，不等于因果上的领先。
+
+  幅度差多少:
+    also: beta / scale
+    id: scale
+    definition: |
+      看一条原始曲线相对另一条，大约放大或缩小了多少倍。
+      相关性看形状像不像。这里看的是幅度。两者放在一起，才能同时回答「像不像」和「差几倍」。
+
+  分段还像不像:
+    also: rolling
+    id: rolling
+    definition: |
+      把整段时间切成几段，看两条曲线的关系在各段里是否差不多。
+      这是补充，不是最主要的三个结果。整段相关和分段相关，问的不是同一件事。
+
+  样本不够就标不可靠:
+    also: reliable
+    id: reliable
+    definition: |
+      两边都有数据的日子太少时，结果会标成不可靠。
+      这个门槛是辅助说明，不是最主要的输出。缺的日子本来就不会进入统计。
+
+  只描述不谈因果:
+    id: descriptive-only
+    definition: |
+      本模块不做因果检验，不判断因子有没有效，也不给买卖建议。
+      相关不等于原因。策略回测里的归因，问的是另一件事。
+
+  一次跑完留下的结果:
+    also: summary / series / findings
+    id: outputs
+    definition: |
+      每次运行会留下三部分：设置和两两指标、各条曲线自己的点、以及给人看的简短结论。
+      曲线按各自的日期点存放，缺的日子不硬补成空行。命令行还会打一份短报告。
+
+  净值和基准:
+    id: nav-vs-benchmark
+    definition: |
+      一种常见用法是把策略净值和沪深 300 放在一起比。
+      曲线可以来自策略产物，不必都来自已经存好的行情。本模块只描述，不会重跑那次回测。

@@ -741,13 +741,13 @@ function DataSourceListPage() {
           <div className="data-source-list-force-tip">
             {t(
               'ui.data_source.list.force_tip',
-              '本页只提供一键更新（含系统内置源；复权因子每次都会跑）。强制重拉某一项或更新自定义数据源，请到',
+              '当前页面只能一键更新。如果您需要单独强制更新个别数据源，请到',
             )}
             {' '}
             <RouterLink className="ntq-link" to={SETTINGS_FORCE_RENEW_HREF}>
               {t('ui.data_source.list.force_tip_link', '设置 → 数据范围')}
             </RouterLink>
-            {t('ui.data_source.list.force_tip_end', '。')}
+            {t('ui.data_source.list.force_tip_end', ' 进行改动。但注意，强制更新单个数据源可能会打乱数据之间的依赖并且可能需要花费较长时间，请谨慎使用。')}
           </div>
         </Message>
 

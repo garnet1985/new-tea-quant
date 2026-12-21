@@ -47,7 +47,8 @@ summary: 钩子怎么写：is_opportunity、当天数据在 records 里、以及
 | `records.latest` | 最新一根 K 线（字典），没有数据时是 `None` |
 | `records.field("rsi14")` | 最新一行的某个数值字段 |
 | `records.last(20)` | 最近 20 根 K 线 |
-| `records.series()` | 转成 `Series` 对象（做均线交叉等序列计算用这个） |
+| `records.series()` | 转成序列对象（做均线交叉等计算用这个） |
+| `records.series("stock.kline.weekly")` | 另一路已经声明的数据，例如周线、财报、标签 |
 | `records.has("stock.kline.weekly")` | 某个数据键有没有数据 |
 
 ### `Series`（序列计算，易错点集中在这里）
@@ -102,7 +103,7 @@ class TechMa20Amount(StrategyHooks):
 | `on_calendar_slice` | 仅 `slice_based` 模式 | `(ctx, calendar_slice) -> list[id]`；决定「今天让哪些股票进信号判定」 |
 | `is_new_opportunity` | 仅价格层 | `(ctx, *, previous, gap) -> bool`；同一只股信号连续出现时，算同一笔机会的延续还是开新的一笔（默认按间隔天数判断） |
 | `select_portfolio_entries` | 资金层选仓 | `(ctx, opportunities) -> Sequence[Opportunity]`；返回机会对象本身，不是 id |
-| `is_stop_loss` / `is_take_profit` | settings 的 goal 段声明了 `custom` 时 | `(ctx, records, *, custom, stage) -> bool`；没声明 custom 就不要实现 |
+| `is_stop_loss` / `is_take_profit` | settings 的 goal 段声明了 `custom` 时 | `(ctx, records, *, custom, stage) -> bool`；没声明 custom 就不要实现。`custom` 是设置里写的那个名字，对上了再判断 |
 
 导入：
 

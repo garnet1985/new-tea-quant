@@ -1,7 +1,7 @@
 name: bff
 package: core
 group: system
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
 description: FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。
 dependencies:
@@ -27,6 +27,9 @@ dependencies:
 - modules.cli
 - ui
 changelog:
+- version: 0.6.3
+  changes:
+  - 删掉使用指南；启动和常见坑写回 README
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

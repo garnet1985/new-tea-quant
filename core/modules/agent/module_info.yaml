@@ -1,7 +1,7 @@
 name: modules.agent
 package: core
 group: core
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
 description: AI agent：nav→intent→chain；Memory short/long；Context 投影；chain 工具闸；BFF 产品入口。
 display_title: 您的AI助手 - Agent模块
@@ -21,6 +21,9 @@ dependencies:
 - modules.series_relation
 - modules.post_process
 changelog:
+- version: 0.6.3
+  changes:
+  - 不再把模块用户指南当用法入口；助手改读知识库
 - version: 0.6.2
   changes:
   - 扫描不再按会员档锁模式，也不再在严格未对齐时自动去更新数据

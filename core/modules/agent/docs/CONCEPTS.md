@@ -1,6 +1,6 @@
 # Agent — 概念与运作
 
-**模块：** `modules.agent` · **版本：** `0.6.2`
+**模块：** `modules.agent` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 
@@ -351,4 +351,3 @@ Tool 本身简单：登记在 catalog，经 `use_tool` 执行。边界不靠提�
 - [Provider 与 Navigator](./PROVIDER_AND_NAVIGATOR.md)
 - [设计与决策](./DECISIONS.md)
 - [术语表](../glossary.yaml)
-- [用户指南](./USER_GUIDE.md)

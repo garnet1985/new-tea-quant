@@ -27,7 +27,7 @@ class HowToCard:
     inject: bool = False  # True = author 包固定注入
 
 
-# 用法知识 SSOT 在 ntq_knowledge wiki（模块 docs 只留 USER_GUIDE 与开发规格）
+# 用法知识 SSOT 在 ntq_knowledge wiki；模块 docs 只留开发规格
 HOWTO_CARDS: Tuple[HowToCard, ...] = (
     HowToCard(
         "hooks",

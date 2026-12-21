@@ -52,3 +52,18 @@ MACD 建议写成：
 只给收盘价时，RSI、均线还能算。ATR、能量潮这类还要高低价或成交量。
 
 图表只画声明过的指标。钩子里临时再算一次，图上不会出现。
+
+看本机有哪些指标名：`python cli.py ls indicators`。名字写错时，计算会失败并留下空值，不会另外报一个很显眼的错。写完先对一下名单。
+
+改了指标参数，回测结果却没变时，先看策略设置里是不是还在用旧参数。脚本里临时算的一次，和设置里声明后由回测算的，是两条路，互不影响。
+
+## 照着写一条 MACD 金叉
+
+金叉这里指柱从小于等于 0，变成大于 0。
+
+1. `python cli.py -n macd_golden_cross`。模板里的短名仍是 `empty_strategy`，立刻改成 `macd_golden_cross`。
+2. 在同一份 `settings.py` 里改 `data`，不要另外再写一个顶层的 `data`。指标写成上面的 MACD 声明，`min_required_records` 可以先写成 60。止盈止损和资金那几块留着。费率不写在这里。
+3. 钩子里取最近两根的柱。任意一根是空，就返回不是机会。上一根小于等于 0、这一根大于 0，才算机会。可以用 `ctx.capture` 记下当时的快线、慢线和柱。
+4. `python cli.py sim --strategy macd_golden_cross`，或到「制定策略」里跑。报告在该策略的 `results/simulations/` 下，没有单独的 `reports` 目录。
+
+RSI 低于 30 的写法：声明 `{"rsi": [{"length": 14}]}`，钩子读当天的 `rsi14`，是空就跳过，小于 30 才算机会。

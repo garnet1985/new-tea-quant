@@ -27,7 +27,7 @@
 | 模块 `docs/DESIGN.md` | **可选**（架构里有一条路径需要具体理由时必写）；为什么现在这样，不列被放弃的方案 |
 | 模块 `docs/DECISIONS.md` | **可选**（有过重要抉择时必写）；选了什么、为什么选它、放弃了什么 |
 | 模块 `docs/CONCEPTS.md` | **可选**；只写图和术语表都装不下的机制。没有就删掉整份 |
-| 模块 `docs/USER_GUIDE.md` | **不再新建**。用户怎么用写在 `modules.ntq_knowledge` 的 wiki，用白话。模块里若还留着，是没搬完的旧稿 |
+| 模块 `docs/USER_GUIDE.md` | **已取消**。用户怎么用写在 `modules.ntq_knowledge` 的 wiki，用白话。模块里不要再留这一页 |
 | 模块根 `__performance__/` | **可选**；正式本模块性能（目录结构见 [CORE 指标 2](../CORE_MODULE_STANDARDS.md)） |
 | 仓库根 `docs/` | 全局文档、模块准则、本文、可 copy 模板 |
 
@@ -79,7 +79,7 @@
 
 ### 命名与位置
 
-- 根目录文件名固定；`docs/` 下 `ARCHITECTURE.md` / `DESIGN.md` / `DECISIONS.md` / `CONCEPTS.md` / `USER_GUIDE.md` 使用大写（不要小写变体）。
+- 根目录文件名固定；`docs/` 下 `ARCHITECTURE.md` / `DESIGN.md` / `DECISIONS.md` / `CONCEPTS.md` 使用大写（不要小写变体）。
 - ❌ 不并行维护 `api.yaml` / `docs/API.md` 与根目录 `API.md` 多套 API 真源。
 - ❌ 不把唯一人读 API 文档只放在 `docs/` 而模块根缺失 `API.md`。
 
@@ -138,7 +138,7 @@
 **最低兼容核心版本：** `<module_info.min_compatible_core>`
 ```
 
-**须带标准文首的文件（存在则检查；范围与 `devcli.py p` 一致）：** `API.md`、`glossary.yaml`、`QUICKSTART.md`、`docs/ARCHITECTURE.md`、`docs/DESIGN.md`、`docs/CONCEPTS.md`、`__performance__/README.md`、`__performance__/CASES.md`、模块内全部 `**/TEST_CASES.md`。`README.md` 与 `docs/` 根下其它 md（如 `USER_GUIDE` / `DECISIONS`）若文首已写版本字段，也必须是完整两行头且等于 SSOT。`docs/notes/` 不检查。
+**须带标准文首的文件（存在则检查；范围与 `devcli.py p` 一致）：** `API.md`、`glossary.yaml`、`QUICKSTART.md`、`docs/ARCHITECTURE.md`、`docs/DESIGN.md`、`docs/CONCEPTS.md`、`__performance__/README.md`、`__performance__/CASES.md`、模块内全部 `**/TEST_CASES.md`。`README.md` 与 `docs/` 根下其它 md（如 `DECISIONS`）若文首已写版本字段，也必须是完整两行头且等于 SSOT。`docs/notes/` 不检查。
 
 版本 bump 语义见 [CORE 指标 11](../CORE_MODULE_STANDARDS.md)。
 
@@ -213,7 +213,7 @@
 | `docs/ARCHITECTURE.md` | 见下「ARCHITECTURE 结构」 | 文首有版本；现状逻辑图 |
 | `docs/DESIGN.md`（可选） | 见下「DESIGN 结构」；现状理由 | 有则有版本 |
 | `docs/DECISIONS.md`（可选） | 见下「DECISIONS 结构」；编号抉择 | 有则有版本 |
-| `docs/USER_GUIDE.md` | 不再作为标准文档。用户用法搬进知识库后删除 | 新模块不要建这个文件 |
+| `docs/USER_GUIDE.md` | 已取消。用户用法在知识库 | 不要建这个文件 |
 | `API.md`（模块根） | 见上文 §2；且有 `__test__/test_api.py` 覆盖 | 签名与代码一致；测试存在 |
 
 ### `README.md`（纯文字；模板见 [`README.md`](doc_templates/module/README.md)）

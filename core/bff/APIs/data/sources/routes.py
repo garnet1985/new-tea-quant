@@ -50,14 +50,20 @@ def get_data_sources_renew():
 
 @data_source_api_bp.route("/v1/data-sources/renew", methods=["POST"])
 def post_data_sources_renew():
-    """POST /v1/data-sources/renew — 更新全部，或 body.source 指定一项。"""
+    """POST /v1/data-sources/renew — 一键更新，或 body.source 指定一项。
+
+    ``force=true`` 时必须带 ``source``（设置页强制全量重拉）。
+    """
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
         return error("请求体须为 JSON 对象", 400)
     source = payload.get("source")
     if source is not None and not isinstance(source, str):
         return error("source 须为字符串", 400)
-    result = DataRenewLauncher.trigger(source)
+    force = bool(payload.get("force"))
+    if force and not str(source or "").strip():
+        return error("强制更新须指定 source", 400)
+    result = DataRenewLauncher.trigger(source, force=force)
     if result.get("is_triggered") or result.get("queued"):
         return ok(result)
     return error(str(result.get("reason") or "无法开始更新"), 409)

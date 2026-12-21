@@ -57,13 +57,21 @@ class DataSourceManager:
         self.execute(sources=None, force=force, progress_id=progress_id)
 
     def sources_needing_renew(self) -> List[str]:
-        """按依赖顺序返回当前需要更新的数据源。已经跟上的不在里面。"""
+        """按依赖顺序返回当前需要更新的数据源。已经跟上的不在里面。
+
+        一键 / agent 批量续传只含内置源；自定义源走设置页强制更新。
+        ``ONE_CLICK_ALWAYS_RENEW_KEYS``（如 ``adj_factor_event``）在启用且有
+        config 时始终纳入：freshness 只看 last_update 是否追上截止日，滚动窗
+        内漏事件时仍会被标成「已经更新」，一键不能因此跳过。
+        """
         from core.modules.data_manager import DataManager
+        from core.modules.data_source.const import ONE_CLICK_ALWAYS_RENEW_KEYS
         from core.modules.data_source.core.service.run_status import ordered_source_keys
 
         self._flush_cache()
         mappings = self._discover_mappings()
         enabled = mappings.get_enabled()
+        builtin = self.builtin_source_keys()
         dm = DataManager.get_instance()
         if dm is None:
             dm = DataManager(is_verbose=False)
@@ -71,8 +79,13 @@ class DataSourceManager:
             dm.initialize()
         needed: List[str] = []
         for key in ordered_source_keys(enabled):
+            if key not in builtin:
+                continue
             cfg = self._discover_config(key)
             if cfg is None:
+                continue
+            if key in ONE_CLICK_ALWAYS_RENEW_KEYS:
+                needed.append(key)
                 continue
             status, _, _ = self.evaluate_update_status(
                 source_key=key,

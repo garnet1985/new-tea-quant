@@ -108,7 +108,10 @@ def _handle_data_renew(job: Dict[str, Any]) -> Dict[str, Any]:
     source = str(payload.get("source") or "").strip()
     if not source and resource not in ("", DATA_RENEW_ALL_RESOURCE):
         source = resource
-    return DataRenewLauncher.start_now(source or None)
+    return DataRenewLauncher.start_now(
+        source or None,
+        force=bool(payload.get("force")),
+    )
 
 
 def _handle_import_data(job: Dict[str, Any]) -> Dict[str, Any]:

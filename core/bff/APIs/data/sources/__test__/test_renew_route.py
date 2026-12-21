@@ -24,12 +24,14 @@ def test_renew_route_starts_without_calling_remote(client, monkeypatch):
 
     seen = {}
 
-    def fake_trigger(source=None):
+    def fake_trigger(source=None, *, force=False):
         seen["source"] = source
+        seen["force"] = force
         return {
             "is_triggered": True,
             "job_id": "data-renew-test",
             "source": source or "",
+            "force": force,
             "running": True,
         }
 
@@ -38,10 +40,23 @@ def test_renew_route_starts_without_calling_remote(client, monkeypatch):
     assert started.status_code == 200
     assert started.get_json()["message"]["job_id"] == "data-renew-test"
     assert seen["source"] is None
+    assert seen["force"] is False
 
     one = client.post("/api/v1/data-sources/renew", json={"source": "cpi"})
     assert one.status_code == 200
     assert seen["source"] == "cpi"
+    assert seen["force"] is False
+
+    forced = client.post(
+        "/api/v1/data-sources/renew",
+        json={"source": "adj_factor_event", "force": True},
+    )
+    assert forced.status_code == 200
+    assert seen["source"] == "adj_factor_event"
+    assert seen["force"] is True
+
+    bad = client.post("/api/v1/data-sources/renew", json={"force": True})
+    assert bad.status_code == 400
 
 
 def test_launcher_queues_when_another_task_is_busy(monkeypatch):

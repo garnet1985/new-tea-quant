@@ -17,6 +17,7 @@ changelog:
 - version: 0.6.2
   changes:
   - 数据源 handler 落盘的语法检查和目录名改走 Utils.source
+  - 一键 renew：启用的 adj_factor_event 始终纳入；自定义源不进 sources_needing_renew
 - version: 0.6.1
   changes:
   - 真实世界最新交易日：收盘后可将今日计为已完成（修周末严格扫描误判）

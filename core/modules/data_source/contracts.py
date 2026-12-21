@@ -12,7 +12,10 @@ from core.modules.data_source.core.data_class.error import (
     ProviderError,
 )
 from core.modules.data_source.core.enums import UpdateMode
-from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
+from core.modules.data_source.const import (
+    ONE_CLICK_ALWAYS_RENEW_KEYS,
+    RESERVED_DEPENDENCY_KEYS,
+)
 from core.modules.data_source.core.service.normalization import (
     normalization_helper as NormalizationHelper,
 )
@@ -29,6 +32,7 @@ __all__ = [
     "DataSourceConfig",
     "NormalizationHelper",
     "ProviderError",
+    "ONE_CLICK_ALWAYS_RENEW_KEYS",
     "RESERVED_DEPENDENCY_KEYS",
     "UpdateMode",
     "map_columns",

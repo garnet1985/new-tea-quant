@@ -88,7 +88,7 @@
 `DataSourceManager.sources_needing_renew() -> list[str]`
 
 - **状态：** `beta`
-- **描述：** CLI `renew list --json` 任务清单；BFF / agent 判断哪些源尚需 renew（依赖序）
+- **描述：** CLI `renew list --json` 任务清单；BFF / agent 判断哪些源尚需 renew（依赖序）。只含内置源（自定义源不进一键）。启用的 ``ONE_CLICK_ALWAYS_RENEW_KEYS``（如 ``adj_factor_event``）始终纳入，不因 freshness 已跟上而跳过
 
 ### scaffold_user_handler / write_user_handler_files / apply_mapping_entry / validate_user_handler
 

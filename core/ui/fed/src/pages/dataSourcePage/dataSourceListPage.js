@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Button,
   DataGrid,
@@ -12,7 +13,7 @@ import {
 } from 'ui';
 import { GridRow } from 'ui/table/dataGrid';
 import { showToast } from 'ui/message/toast';
-import { PageLayout, RainbowButton } from 'ntq-ui';
+import { PageLayout } from 'ntq-ui';
 import {
   fetchDataSourceFreshness,
   fetchDataSourceList,
@@ -29,6 +30,7 @@ import UpdateStatusChip from 'ntq-ui/updateStatusChip';
 import { progressRatio } from 'service/progress/ratio';
 import { subscribePipelineSnapshot } from 'service/jobPipelineBus';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { SETTINGS_FORCE_RENEW_HREF } from 'containers/versionPick/versionPickMarks';
 import './dataSourceListPage.scss';
 
 const LOCALE_PREFIX = 'ui.data_source.';
@@ -52,6 +54,12 @@ function RenewAccessTip({ t }) {
         {t(
           'ui.data_source.list.renew_access_tip_3',
           '注册且有 1000 点数：全市场自 2008 年起的全部数据（每日更新）。',
+        )}
+      </span>
+      <span>
+        {t(
+          'ui.data_source.list.renew_access_tip_force',
+          '需要强制重拉某一项（含自定义数据源）时，请到设置 → 数据范围。',
         )}
       </span>
     </div>
@@ -465,9 +473,8 @@ function DataSourceListPage() {
     setPaginationModel((model) => (model.page === page ? model : { ...model, page }));
   }, [displayRows, paginationModel.pageSize, runningTask]);
 
-  const beginRenew = useCallback((source = '') => {
-    const key = String(source || '').trim();
-    startDataSourceRenew(key)
+  const beginRenew = useCallback(() => {
+    startDataSourceRenew('')
       .then((started) => {
         if (started?.queued) {
           showToast({
@@ -482,13 +489,11 @@ function DataSourceListPage() {
         }
         expectJobRef.current = started.job_id || '';
         setRenewing(true);
-        setRenewSource(key);
+        setRenewSource('');
         watchRef.current();
         showToast({
           status: 'info',
-          content: key
-            ? t('ui.data_source.list.renew_started_one', '已开始更新这一项')
-            : t('ui.data_source.list.renew_started_all', '已开始更新需要更新的数据源'),
+          content: t('ui.data_source.list.renew_started_all', '已开始更新需要更新的数据源'),
         });
       })
       .catch((err) => {
@@ -498,6 +503,11 @@ function DataSourceListPage() {
         });
       });
   }, [t]);
+
+  const canOneClick = useMemo(
+    () => rows.some((row) => !row.is_custom && row.can_renew),
+    [rows],
+  );
 
   const livePct = jobProgress.stepTotal > 0
     ? Math.round(progressRatio(jobProgress.ratio) * 100)
@@ -537,49 +547,6 @@ function DataSourceListPage() {
           {params.value || '—'}
         </span>
       ),
-    },
-    {
-      field: 'update_action',
-      headerName: t('ui.data_source.list.col_update', '更新'),
-      width: 72,
-      sortable: false,
-      renderCell: (params) => {
-        const row = params.row;
-        const isRenewing = renewingRef.current;
-        const canUpdate = Boolean(row.can_renew) && !isRenewing;
-        const runningThis = row.__run?.status === 'running';
-        let title = t('ui.data_source.list.renew_one', '只更新这一项');
-        if (runningThis) {
-          title = t('ui.data_source.list.renew_running_this', '正在更新这一项');
-        } else if (isRenewing) {
-          title = renewSourceRef.current
-            ? t('ui.data_source.list.renew_running_other', '正在更新另一项')
-            : t('ui.data_source.list.renew_queued', '排队中');
-        } else if (!row.can_renew && row.requires_auth && !row.auth_ready) {
-          title = row.auth_hint || t(
-            'ui.data_source.list.renew_needs_auth',
-            '未配置 Token，无法更新',
-          );
-        } else if (!row.can_renew) {
-          title = t('ui.data_source.list.renew_cannot', '当前不可更新');
-        }
-        return (
-          <span className="data-source-list-update-btn-wrap" title={title}>
-            <RainbowButton
-              icon="play"
-              disabled={!canUpdate}
-              aria-label={t('ui.data_source.list.update_aria', '更新{name}', {
-                name: getDataSourceDisplayLabel(row),
-              })}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!row.can_renew || renewingRef.current) return;
-                beginRenew(row.name);
-              }}
-            />
-          </span>
-        );
-      },
     },
     {
       field: 'update_status',
@@ -726,7 +693,7 @@ function DataSourceListPage() {
         );
       },
     },
-  ]), [beginRenew, t]);
+  ]), [t]);
 
   const statusTag = renewing
     ? {
@@ -770,6 +737,19 @@ function DataSourceListPage() {
           </Message>
         ) : null}
         <DataEndTruncationAlert dataEnd={dataEnd} />
+        <Message status="info">
+          <div className="data-source-list-force-tip">
+            {t(
+              'ui.data_source.list.force_tip',
+              '本页只提供一键更新（含系统内置源；复权因子每次都会跑）。强制重拉某一项或更新自定义数据源，请到',
+            )}
+            {' '}
+            <RouterLink className="ntq-link" to={SETTINGS_FORCE_RENEW_HREF}>
+              {t('ui.data_source.list.force_tip_link', '设置 → 数据范围')}
+            </RouterLink>
+            {t('ui.data_source.list.force_tip_end', '。')}
+          </div>
+        </Message>
 
         <Section className="data-source-list-grid" gap="md">
           <ListToolbar
@@ -792,8 +772,8 @@ function DataSourceListPage() {
                   variant="primary"
                   icon="play"
                   tooltip={<RenewAccessTip t={t} />}
-                  onClick={() => beginRenew('')}
-                  disabled={loading || renewing || rows.every((row) => !row.can_renew)}
+                  onClick={beginRenew}
+                  disabled={loading || renewing || !canOneClick}
                 >
                   {renewing && !renewSource
                     ? t('ui.data_source.list.renew_updating', '更新中…')

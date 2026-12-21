@@ -3,6 +3,7 @@ import { formatDateTime, formatVersionPickTime } from 'service/format/formatDate
 export const VERSION_MARK_READONLY = '仅供查阅';
 export const VERSION_MARK_EXPIRES_SOON = '即将清理';
 export const SETTINGS_RETENTION_HREF = '/settings/data#retention';
+export const SETTINGS_FORCE_RENEW_HREF = '/settings/data#force-renew';
 
 export const VERSION_MARK_READONLY_HINT = [
   '当前版本是在以前的运行环境中生成的并且已经无法在当前环境继续使用。',

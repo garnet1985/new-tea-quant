@@ -154,14 +154,17 @@ export async function fetchDataSourceFreshness({ names } = {}) {
 }
 
 /**
- * 更新全部数据源，或只更新 source 这一项。
+ * 一键更新，或更新 source 这一项。设置页强制更新传 ``{ force: true }``（须带 source）。
  * @param {string} [source]
- * @returns {Promise<{ is_triggered: boolean, job_id: string, source: string, running: boolean }>}
+ * @param {{ force?: boolean }} [options]
+ * @returns {Promise<{ is_triggered: boolean, job_id: string, source: string, running: boolean, force: boolean }>}
  */
-export async function startDataSourceRenew(source = '') {
+export async function startDataSourceRenew(source = '', options = {}) {
   const body = {};
   const key = String(source || '').trim();
   if (key) body.source = key;
+  const force = Boolean(options?.force);
+  if (force) body.force = true;
   const json = await request.postJson(API_DATA_SOURCES_RENEW, { body });
   const m = json?.message || {};
   if (m.queued) {
@@ -170,6 +173,7 @@ export async function startDataSourceRenew(source = '') {
       is_triggered: false,
       job_id: String(m.job_id || '').trim(),
       source: String(m.source || key).trim(),
+      force,
       running: false,
       reason: String(m.reason || '已加入管道队列').trim(),
     };
@@ -182,6 +186,7 @@ export async function startDataSourceRenew(source = '') {
     is_triggered: true,
     job_id: String(m.job_id || '').trim(),
     source: String(m.source || '').trim(),
+    force: Boolean(m.force) || force,
     running: Boolean(m.running),
   };
 }

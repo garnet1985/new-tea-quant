@@ -131,7 +131,7 @@ class FingerprintCalculator:
         *,
         hooks_file_path: str = "",
     ) -> str:
-        """不可逆环境：NTQ 版本、hooks 源码、DB / 合约映射。"""
+        """不可逆环境：NTQ 版本、hooks 源码、当前库身份、合约映射。"""
         hooks_class = getattr(strategy_info, "hooks_class", None)
         hooks_class_name = hooks_class.__name__ if hooks_class is not None else ""
         hooks_code_hash = FingerprintCalculator._hooks_code_hash(
@@ -141,7 +141,7 @@ class FingerprintCalculator:
         signature = {
             "strategy_id": getattr(strategy_info, "unique_relative_path", "") or "",
             "engine_version": get_version(),
-            "database_type": FingerprintCalculator._get_database_type(),
+            "database": FingerprintCalculator._database_identity(),
             "hooks_module_path": getattr(strategy_info, "hooks_module_path", "") or "",
             "hooks_class_name": hooks_class_name,
             "hooks_code_hash": hooks_code_hash,
@@ -208,12 +208,28 @@ class FingerprintCalculator:
         return hasher.hexdigest()
 
     @staticmethod
-    def _get_database_type() -> str:
+    def _database_identity() -> Dict[str, Any]:
+        """当前库身份。账号和密码不进指纹；换库名、主机或 DuckDB 文件要换环境。"""
         try:
             cfg = ProjectContext.config.load_database_config()
-            return str(cfg.get("database_type") or "").strip().lower()
         except Exception:
-            return "unknown"
+            return {"database_type": "unknown"}
+        db_type = str(cfg.get("database_type") or "").strip().lower() or "unknown"
+        identity: Dict[str, Any] = {"database_type": db_type}
+        if db_type == "duckdb":
+            duck = cfg.get("duckdb") if isinstance(cfg.get("duckdb"), dict) else {}
+            domains = duck.get("domains") if isinstance(duck.get("domains"), dict) else {}
+            paths: Dict[str, str] = {}
+            for name, block in domains.items():
+                if isinstance(block, dict):
+                    paths[str(name)] = str(block.get("db_path") or "").strip()
+            identity["domains"] = paths
+            return identity
+        inner = cfg.get(db_type) if isinstance(cfg.get(db_type), dict) else {}
+        identity["host"] = str(inner.get("host") or "").strip().lower()
+        identity["port"] = str(inner.get("port") or "").strip()
+        identity["database"] = str(inner.get("database") or "").strip()
+        return identity
 
     @staticmethod
     def _get_data_contract_mapping_hash() -> str:

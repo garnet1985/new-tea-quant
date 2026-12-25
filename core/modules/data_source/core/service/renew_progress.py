@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 from core.modules.data_source.constants import (
     RENEW_KLINE_TERMS,
+    RENEW_PROGRESS_CHECKED_ENTITY,
     RENEW_PROGRESS_GLOBAL_ENTITY,
     RENEW_PROGRESS_MARKER_DATE,
     RENEW_PROGRESS_MARKER_ENTITY,
@@ -26,6 +27,7 @@ from core.modules.data_source.constants import (
 
 TABLE_NAME = RENEW_PROGRESS_TABLE
 GLOBAL_ENTITY = RENEW_PROGRESS_GLOBAL_ENTITY
+CHECKED_ENTITY = RENEW_PROGRESS_CHECKED_ENTITY
 MARKER_SOURCE = RENEW_PROGRESS_MARKER_SOURCE
 MARKER_ENTITY = RENEW_PROGRESS_MARKER_ENTITY
 MARKER_DATE = RENEW_PROGRESS_MARKER_DATE
@@ -80,7 +82,7 @@ def fold_progress(rows: Sequence[Dict[str, Any]], *, termed: bool) -> Dict[str, 
     for row in rows:
         entity = str(row.get("entity_id") or "").strip()
         updated = str(row.get("last_update_date") or "").strip()
-        if not entity or not updated:
+        if not entity or not updated or entity == CHECKED_ENTITY:
             continue
         term = str(row.get("term") or "").strip()
         key = f"{entity}::{term}" if termed and term else entity
@@ -145,8 +147,8 @@ def last_updates_for(data_manager, config) -> Optional[Dict[str, str]]:
         return None
     termed = _progress_uses_term(config, data_manager)
     with _lock:
-        rows = model.load("source = %s", (source,)) or []
-        if not isinstance(rows, list):
+        rows = _entity_rows(model.load("source = %s", (source,)) or [])
+        if rows is None:
             return None
         if _rows_need_backfill(rows, termed):
             try:
@@ -154,8 +156,8 @@ def last_updates_for(data_manager, config) -> Optional[Dict[str, str]]:
             except Exception:
                 logger.warning("进度表没有 %s 的起点，按业务表补记失败", source, exc_info=True)
                 return None
-            rows = model.load("source = %s", (source,)) or []
-            if not isinstance(rows, list):
+            rows = _entity_rows(model.load("source = %s", (source,)) or [])
+            if rows is None:
                 return None
     return fold_progress(rows, termed=termed)
 
@@ -368,6 +370,20 @@ def _marker_exists(model) -> bool:
         str(row.get("entity_id") or "") == MARKER_ENTITY
         and str(row.get("last_update_date") or "") == MARKER_DATE
     )
+
+
+def _entity_rows(rows: Any) -> Optional[List[Dict[str, Any]]]:
+    """去掉检查戳。它不是某个实体的拉数起点。"""
+    if not isinstance(rows, list):
+        return None
+    kept: List[Dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("entity_id") or "").strip() == CHECKED_ENTITY:
+            continue
+        kept.append(row)
+    return kept
 
 
 def _rows_need_backfill(rows: Sequence[Dict[str, Any]], termed: bool) -> bool:

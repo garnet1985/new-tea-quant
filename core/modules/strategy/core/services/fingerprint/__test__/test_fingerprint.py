@@ -12,6 +12,7 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.strate
     StrategySettings,
 )
 from core.modules.strategy.core.services.fingerprint import FingerprintCalculator
+from core.modules.strategy.core.services.fingerprint import fingerprint as fingerprint_mod
 
 pytestmark = pytest.mark.force_run
 
@@ -170,6 +171,43 @@ def test_execute_fp_changes_when_period_or_entity_ids_change() -> None:
     assert base != other_ids
     assert other_order == same_order
     assert base != other_period
+
+
+def test_env_fp_changes_with_database_name_not_password(monkeypatch) -> None:
+    info = _info(_disk())
+
+    def _cfg(database: str, password: str) -> dict:
+        return {
+            "database_type": "mysql",
+            "mysql": {
+                "host": "localhost",
+                "port": 3306,
+                "database": database,
+                "user": "root",
+                "password": password,
+            },
+        }
+
+    monkeypatch.setattr(
+        fingerprint_mod.ProjectContext.config,
+        "load_database_config",
+        lambda database_type=None: _cfg("ntq_demo", "one"),
+    )
+    demo = FingerprintCalculator.to_env_fingerprint(info)
+    monkeypatch.setattr(
+        fingerprint_mod.ProjectContext.config,
+        "load_database_config",
+        lambda database_type=None: _cfg("ntq_demo", "two"),
+    )
+    same_db = FingerprintCalculator.to_env_fingerprint(info)
+    monkeypatch.setattr(
+        fingerprint_mod.ProjectContext.config,
+        "load_database_config",
+        lambda database_type=None: _cfg("ntq-full", "one"),
+    )
+    full = FingerprintCalculator.to_env_fingerprint(info)
+    assert demo == same_db
+    assert demo != full
 
 
 def test_env_fp_ignores_period_mode_and_entity_ids() -> None:

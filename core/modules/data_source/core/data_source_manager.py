@@ -47,7 +47,7 @@ class DataSourceManager:
         Args:
             table_name: 绑定表名（如 ``sys_data_stock_klines``）或 data source key（如 ``stock_klines``）。
                 ``None`` 表示所有 ``is_enabled`` 的数据源。
-            force: 强制 refresh：从会员权益起点重拉，跳过日缓存与 ``renew_if_over_days``。
+            force: 强制 refresh：从会员权益起点重拉，跳过日缓存。
             progress_id: 这次任务的进度文件名。不传则按时间生成。
         """
         if table_name:
@@ -61,8 +61,7 @@ class DataSourceManager:
 
         一键 / agent 批量续传只含内置源；自定义源走设置页强制更新。
         ``ONE_CLICK_ALWAYS_RENEW_KEYS``（如 ``adj_factor_event``）在启用且有
-        config 时始终纳入：freshness 只看 last_update 是否追上截止日，滚动窗
-        内漏事件时仍会被标成「已经更新」，一键不能因此跳过。
+        config 时始终纳入。复权事件稀疏，一键更新仍会再查一遍滚动窗。
         """
         from core.modules.data_manager import DataManager
         from core.modules.data_source.const import ONE_CLICK_ALWAYS_RENEW_KEYS
@@ -712,11 +711,11 @@ class DataSourceManager:
         return fetch_data_source_freshness(source_names)
 
     @staticmethod
-    def read_renew_ui_status() -> Dict[str, Any]:
+    def read_renew_ui_status(progress_id: str = "") -> Dict[str, Any]:
         """Renew UI：最近任务栏 + Progress 投影（不含 JobPipeline 壳）。"""
         from core.modules.data_source.core.service.renew_ui import read_renew_ui_status
 
-        return read_renew_ui_status()
+        return read_renew_ui_status(progress_id)
 
     @staticmethod
     def read_renew_ui_tasks():
@@ -726,11 +725,11 @@ class DataSourceManager:
         return read_renew_ui_tasks()
 
     @staticmethod
-    def read_renew_ui_progress() -> Dict[str, Any]:
+    def read_renew_ui_progress(progress_id: str = "") -> Dict[str, Any]:
         """Renew UI Progress 投影。"""
         from core.modules.data_source.core.service.renew_ui import read_renew_ui_progress
 
-        return read_renew_ui_progress()
+        return read_renew_ui_progress(progress_id)
 
     @staticmethod
     def clear_finished_runs(parent: Optional[Path] = None) -> List[str]:

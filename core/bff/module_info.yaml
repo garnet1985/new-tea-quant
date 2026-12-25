@@ -30,6 +30,7 @@ changelog:
 - version: 0.6.3
   changes:
   - 删掉使用指南；启动和常见坑写回 README
+  - 数据更新进行中时，进度只读这一次任务，不把上一次已经完成的 100% 带过来
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

@@ -102,34 +102,48 @@ class RollingConfig:
 
 
 @dataclass(frozen=True)
-class RenewIfOverDaysConfig:
-    """renew_if_over_days 配置，可选。"""
+class UpdateEveryConfig:
+    """这个数据源多久该更新一次。每个数据源都必须声明。"""
 
-    value: int
-    counting_field: Optional[str]
+    unit: str
+    length: int
 
     @classmethod
-    def from_dict(cls, d: dict, data_source_key: str) -> Optional["RenewIfOverDaysConfig"]:
-        if not d or not isinstance(d, dict):
-            return None
-        val = d.get("value")
-        if val is None:
-            return None
+    def from_dict(cls, d: dict, data_source_key: str) -> "UpdateEveryConfig":
+        if not isinstance(d, dict) or not d:
+            raise DataSourceConfigError(
+                f"{data_source_key}: renew 必须配置 update_every"
+            )
+        unit_raw = d.get("unit")
+        if not unit_raw or not str(unit_raw).strip():
+            raise DataSourceConfigError(
+                f"{data_source_key}: renew.update_every 必须配置 unit"
+            )
+        unit = _normalize_term(str(unit_raw))
+        if unit not in (
+            TermType.DAILY.value,
+            TermType.MONTHLY.value,
+            TermType.QUARTERLY.value,
+        ):
+            raise DataSourceConfigError(
+                f"{data_source_key}: renew.update_every.unit 只能是 day、month 或 quarter"
+            )
+        length = d.get("length")
+        if length is None:
+            raise DataSourceConfigError(
+                f"{data_source_key}: renew.update_every 必须配置 length"
+            )
         try:
-            value = int(val)
+            length = int(length)
         except (TypeError, ValueError) as e:
             raise DataSourceConfigError(
-                f"{data_source_key}: renew.renew_if_over_days.value 必须是整数"
+                f"{data_source_key}: renew.update_every.length 必须是整数"
             ) from e
-        if value <= 0:
+        if length <= 0:
             raise DataSourceConfigError(
-                f"{data_source_key}: renew.renew_if_over_days.value 必须大于 0"
+                f"{data_source_key}: renew.update_every.length 必须大于 0"
             )
-        counting = d.get("counting_field")
-        return cls(
-            value=value,
-            counting_field=str(counting).strip() if counting else None,
-        )
+        return cls(unit=unit, length=length)
 
 
 @dataclass(frozen=True)
@@ -137,15 +151,15 @@ class RenewConfig:
     """
     renew 段配置。
 
-    type 必填；incremental/rolling 时 last_update_info 必填；rolling 时 rolling 必填。
-    job_execution、renew_if_over_days、data_merging、extra 可选。
+    type、update_every 必填；incremental/rolling 时 last_update_info 必填；rolling 时 rolling 必填。
+    job_execution、data_merging、extra 可选。
     """
 
     renew_mode: UpdateMode
     last_update_info: Optional[LastUpdateInfo]
     rolling: Optional[RollingConfig]
     job_execution: Optional[JobExecutionConfig]
-    renew_if_over_days: Optional[RenewIfOverDaysConfig]
+    update_every: UpdateEveryConfig
     data_merging: Dict[str, Any]
     extra: Dict[str, Any]
 
@@ -179,7 +193,6 @@ class RenewConfig:
                 last_info_raw, data_source_key
             )
         elif renew_mode == UpdateMode.REFRESH:
-            # REFRESH + renew_if_over_days 时需 last_update_info 提供 date_field 用于 gate 查询
             last_info_raw = d.get("last_update_info")
             if last_info_raw:
                 last_update_info = LastUpdateInfo.from_dict(
@@ -199,8 +212,8 @@ class RenewConfig:
         if isinstance(job_exec_raw, dict) and job_exec_raw.get("list"):
             job_execution = JobExecutionConfig.from_dict(job_exec_raw, data_source_key)
 
-        renew_if_over_days = RenewIfOverDaysConfig.from_dict(
-            d.get("renew_if_over_days") or {}, data_source_key
+        update_every = UpdateEveryConfig.from_dict(
+            d.get("update_every") or {}, data_source_key
         )
 
         data_merging_raw = d.get("data_merging")
@@ -218,7 +231,7 @@ class RenewConfig:
             last_update_info=last_update_info,
             rolling=rolling,
             job_execution=job_execution,
-            renew_if_over_days=renew_if_over_days,
+            update_every=update_every,
             data_merging=data_merging,
             extra=extra,
         )

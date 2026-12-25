@@ -145,6 +145,34 @@ def test_plan_imports_the_cache_and_keeps_the_early_stock(capsys, monkeypatch):
     assert provider.asked[1][1]["start"] == "20100101"
 
 
+def test_pack_progress_does_not_finish_before_batches(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    ticks = []
+    monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
+    monkeypatch.setattr(official_sync, "_import_snapshot", lambda handler, provider, table, path: 9)
+    monkeypatch.setattr(
+        official_sync,
+        "tick_renew_leaf",
+        lambda done, total, **_kwargs: ticks.append((done, total)),
+    )
+    provider = _EntityProvider({
+        "files": [{"path": "/api/recent.csv.gz", "from": "20260920", "through": "20261014"}],
+        "stocks": [{"id": "000003.SZ", "start": "20100101", "end": "20260919"}],
+    })
+    handler = _entity_handler(provider)
+    official_sync.pull_entities(handler, [
+        _Job("000001.SZ", "20261001", "20261014"),
+        _Job("000003.SZ", "20100101", "20261014"),
+    ])
+    assert ticks[0] == (1, 18)
+    assert (1, 1) not in ticks
+    assert ticks[-1] == (18, 18)
+    ratios = [done / total for done, total in ticks]
+    assert ratios == sorted(ratios)
+    assert max(ratios[:-1]) < 1
+
+
 def test_busy_slot_is_waited_out_past_a_handful_of_retries(monkeypatch):
     import io
     import json
@@ -200,6 +228,54 @@ def test_closed_chunks_meet_on_the_next_day():
     assert leap[1][0] == "20250228"
     quarters = _closed_chunks("2020Q1", "2021Q2")
     assert quarters == [("2020Q1", "2020Q4"), ("2021Q1", "2021Q2")]
+
+
+def test_nearby_starts_share_one_batch(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
+    provider = _EntityProvider({
+        "files": [],
+        "stocks": [
+            {"id": "000001.SZ", "start": "20260101", "end": "20260131"},
+            {"id": "000002.SZ", "start": "20260103", "end": "20260131"},
+        ],
+    })
+    handler = _entity_handler(provider)
+    jobs = [
+        _Job("000001.SZ", "20260101", "20260131"),
+        _Job("000002.SZ", "20260103", "20260131"),
+    ]
+    saved = official_sync.pull_entities(handler, jobs)
+    assert saved == 2
+    assert provider.synced == [
+        (["000001.SZ", "000002.SZ"], "20260101", "20260131"),
+    ]
+
+
+def test_plan_batch_limit_and_span_are_used(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
+    ids = [f"{index:06d}.SZ" for index in range(1001)]
+    provider = _EntityProvider({
+        "files": [],
+        "batch_ids": 1000,
+        "batch_days": 1102,
+        "stocks": [
+            {"id": item, "start": "20231225", "end": "20261224"} for item in ids
+        ],
+    })
+    handler = _entity_handler(provider)
+    saved = official_sync.pull_entities(
+        handler,
+        [_Job(item, "20231225", "20261224") for item in ids],
+    )
+    assert saved == 1001
+    assert len(provider.synced) == 2
+    assert len(provider.synced[0][0]) == 1000
+    assert provider.synced[0][1:] == ("20231225", "20261224")
+    assert provider.synced[1][0] == [ids[-1]]
 
 
 def test_one_hundred_and_one_stocks_take_two_batches(monkeypatch):

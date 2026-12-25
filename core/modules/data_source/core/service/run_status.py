@@ -224,6 +224,10 @@ class RunStatus:
         if count and isinstance(lines, list):
             row["error"] = _bundle_summary(count, lines)
             row["error_log"] = self._write_failure(source, lines)
+        else:
+            from core.modules.data_source.core.service.renew_check import remember_checked
+
+            remember_checked(handler)
         self._write()
 
     def mark_failed(self, handler: Any, error: BaseException) -> None:

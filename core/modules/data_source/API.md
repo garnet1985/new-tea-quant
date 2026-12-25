@@ -26,7 +26,7 @@
 - **描述：** CLI / 脚本统一 renew 入口
 - **参数：**
   - `table_name`：绑定表名（如 `sys_data_stock_klines`）或 data source key；`None` = 全部已启用
-  - `force`：强制从默认起点重拉，跳过日缓存与 `renew_if_over_days`
+  - `force`：强制从默认起点重拉，跳过日缓存
 
 ### resolve_renew_target
 
@@ -64,7 +64,7 @@
 `DataSourceManager.fetch_freshness(source_names=None) -> (status_by_source, data_end)`（staticmethod）
 
 - **状态：** `beta`
-- **描述：** UI 数据源列表与懒加载新鲜度（实现在 `catalog/ui_catalog`）。BFF 只薄封装。
+- **描述：** UI 数据源列表与懒加载新鲜度（实现在 `catalog/ui_catalog`）。BFF 只薄封装。状态按上次成功更新和 `renew.update_every` 判断；`updated_through` 仍是数据日期。
 
 ### read_renew_ui_status / read_renew_ui_tasks / read_renew_ui_progress
 

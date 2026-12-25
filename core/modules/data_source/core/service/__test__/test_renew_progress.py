@@ -131,6 +131,14 @@ def test_fold_without_a_term_uses_the_entity_date():
     assert fold_progress(rows, termed=False) == {"_global": "202512"}
 
 
+def test_fold_ignores_the_checked_through_row():
+    rows = [
+        {"entity_id": "_global", "term": "", "last_update_date": "20261120"},
+        {"entity_id": "__checked__", "term": "", "last_update_date": "20261224"},
+    ]
+    assert fold_progress(rows, termed=False) == {"_global": "20261120"}
+
+
 class _Progress:
     def __init__(self):
         self.saved = []
@@ -239,3 +247,5 @@ def test_dry_run_does_not_record_a_settled_date():
     progress = _Progress()
     remember_settled(_Handler(progress, dry_run=True), "000001.SZ", "20251231")
     assert progress.saved == []
+
+

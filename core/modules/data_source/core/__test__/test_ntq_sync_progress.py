@@ -297,6 +297,50 @@ def test_one_hundred_and_one_stocks_take_two_batches(monkeypatch):
     assert provider.synced[1][0] == [ids[-1]]
 
 
+def test_http_500_splits_the_batch_and_writes_both_halves(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    written = []
+    monkeypatch.setattr(
+        official_sync,
+        "_upsert",
+        lambda handler, table, rows: written.append([row["id"] for row in rows]),
+    )
+    provider = _EntityProvider({
+        "files": [],
+        "batch_ids": 4,
+        "stocks": [
+            {"id": "000001.SZ", "start": "20260101", "end": "20260131"},
+            {"id": "000002.SZ", "start": "20260101", "end": "20260131"},
+            {"id": "000003.SZ", "start": "20260101", "end": "20260131"},
+            {"id": "000004.SZ", "start": "20260101", "end": "20260131"},
+        ],
+    })
+
+    def sync_batch(table, ids, start=None, end=None):
+        provider.synced.append((list(ids), start, end))
+        if len(ids) > 2:
+            from core.modules.data_source.core.data_class.error import ProviderError
+            raise ProviderError("ntq", "sync", RuntimeError("HTTP 500"))
+        return {
+            "rows": [{"id": item, "date": start} for item in ids],
+            "next_start": None,
+            "settled_through": end,
+        }
+
+    provider.sync_batch = sync_batch
+    handler = _entity_handler(provider)
+    saved = official_sync.pull_entities(
+        handler,
+        [_Job(item, "20260101", "20260131") for item in (
+            "000001.SZ", "000002.SZ", "000003.SZ", "000004.SZ",
+        )],
+    )
+    assert saved == 4
+    assert provider.synced[0][0] == ["000001.SZ", "000002.SZ", "000003.SZ", "000004.SZ"]
+    assert written == [["000001.SZ", "000002.SZ"], ["000003.SZ", "000004.SZ"]]
+
+
 def test_failed_batch_does_not_write(monkeypatch):
     from core.modules.data_source.core.service import official_sync
 
@@ -320,6 +364,39 @@ def test_failed_batch_does_not_write(monkeypatch):
     else:
         raise AssertionError("batch failure should surface")
     assert written == []
+
+
+def test_quarter_jobs_send_quarter_dates(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
+    provider = _EntityProvider({
+        "files": [],
+        "batch_ids": 1000,
+        "batch_quarters": 4,
+        "stocks": [
+            {"id": "000001.SZ", "start": "2026Q4", "end": "2026Q4"},
+            {"id": "000002.SZ", "start": "20230701", "end": "2025Q3"},
+        ],
+    })
+    handler = _entity_handler(provider)
+    handler.context["config"].get_date_format = lambda: "quarterly"
+    handler.context["config"].get_table_name = lambda: "sys_data_corporate_finance"
+    saved = official_sync.pull_entities(handler, [
+        _Job("000001.SZ", "20260101", "2026Q4"),
+        _Job("000002.SZ", "20230701", "2026Q4"),
+    ])
+    assert saved == 4
+    assert provider.asked[1] == [
+        {"id": "000001.SZ", "start": "2026Q1", "end": "2026Q4"},
+        {"id": "000002.SZ", "start": "2023Q3", "end": "2026Q4"},
+    ]
+    assert provider.synced == [
+        (["000002.SZ"], "2023Q3", "2024Q2"),
+        (["000002.SZ"], "2024Q3", "2025Q2"),
+        (["000002.SZ"], "2025Q3", "2025Q3"),
+        (["000001.SZ"], "2026Q4", "2026Q4"),
+    ]
 
 
 def test_inverted_range_is_skipped(capsys, monkeypatch):

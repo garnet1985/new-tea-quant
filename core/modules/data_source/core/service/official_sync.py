@@ -26,6 +26,28 @@ def _keep_job(job: Any) -> bool:
     return not start or not end or start <= end
 
 
+def _source_date(handler: Any, value: Any) -> str:
+    """官网按表自己的日期格式收区间。滚动窗口算出来的起点常常还是日历日。"""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    config = (getattr(handler, "context", None) or {}).get("config")
+    getter = getattr(config, "get_date_format", None)
+    date_format = str(getter() or "") if callable(getter) else ""
+    if date_format not in ("quarterly", "quarter", "monthly", "month"):
+        return text
+    if date_format in ("quarterly", "quarter") and _QUARTER.match(text):
+        return text
+    if date_format in ("monthly", "month") and len(text) == 6 and text.isdigit():
+        return text
+    from core.modules.data_source.core.service.renew.renew_common_helper import (
+        RenewCommonHelper,
+    )
+
+    converted = RenewCommonHelper.convert_date_to_format(text, date_format)
+    return converted or text
+
+
 def pull_table(handler: Any, jobs: List[Any]) -> int:
     """没有股票维度的表仍整表翻页。没有任务表示这次不用更新。"""
     if not jobs:
@@ -38,8 +60,8 @@ def pull_table(handler: Any, jobs: List[Any]) -> int:
     bundle = jobs[0]
     config = handler.context.get("config")
     table = config.get_table_name()
-    start = getattr(bundle, "start_date", None)
-    end = getattr(bundle, "end_date", None)
+    start = _source_date(handler, getattr(bundle, "start_date", None))
+    end = _source_date(handler, getattr(bundle, "end_date", None))
     if not config.get_date_field():
         start = None
         end = None
@@ -51,6 +73,9 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
     if not jobs:
         print(f"[{handler.get_key()}] 已是最新，跳过", flush=True)
         return 0
+    for job in jobs:
+        job.start_date = _source_date(handler, getattr(job, "start_date", None))
+        job.end_date = _source_date(handler, getattr(job, "end_date", None))
     jobs = [job for job in jobs if _keep_job(job)]
     if not jobs:
         print(f"[{handler.get_key()}] 无需更新，跳过", flush=True)
@@ -74,12 +99,9 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
     if packs:
         tick_renew_leaf(packs, span, source=source, detail=f"数据包 {packs}/{packs}")
     for index, (ids, start, end) in enumerate(batches, start=1):
-        page = provider.sync_batch(table, ids, start=start, end=end)
-        rows = page.get("rows") or []
-        if rows and not handler.context.get("is_dry_run"):
-            _upsert(handler, table, rows)
-            saved += len(rows)
-        if not page.get("next_start"):
+        wrote, page = _pull_batch(handler, provider, table, ids, start, end)
+        saved += wrote
+        if page is not None and not page.get("next_start"):
             for entity_id in ids:
                 _note_settled(handler, entity_id, page)
         line = f"抓取 {index}/{total}，已写入 {saved} 行"
@@ -87,6 +109,81 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
         tick_renew_leaf(packs + index, span, source=source, detail=line)
     print(f"[{handler.get_key()}] 抓取结束 {total}/{total}，已写入 {saved} 行", flush=True)
     return saved
+
+
+def _pull_batch(
+    handler: Any,
+    provider: Any,
+    table: str,
+    ids: List[str],
+    start: str,
+    end: str,
+) -> Tuple[int, Optional[Dict[str, Any]]]:
+    """拉一批。官网用空的 500 打断时，把这一批拆开再拉。"""
+    try:
+        page = provider.sync_batch(table, ids, start=start, end=end)
+    except Exception as exc:
+        if not _empty_http_500(exc):
+            raise
+        parts = _split_failed_batch(ids, start, end)
+        if not parts:
+            raise
+        print(f"[{handler.get_key()}] 这一批官网没有返回，拆开再拉", flush=True)
+        saved = 0
+        settled: Optional[Dict[str, Any]] = None
+        for part_ids, part_start, part_end in parts:
+            wrote, page = _pull_batch(handler, provider, table, part_ids, part_start, part_end)
+            saved += wrote
+            if page is not None and not page.get("next_start"):
+                settled = page
+        return saved, settled
+    rows = page.get("rows") or []
+    if not rows or handler.context.get("is_dry_run"):
+        return 0, page
+    _upsert(handler, table, rows)
+    return len(rows), page
+
+
+def _empty_http_500(exc: BaseException) -> bool:
+    """官网这一批在写出响应前就断了，正文是空的，客户端只看到 HTTP 500。"""
+    current: Optional[BaseException] = exc
+    for _ in range(4):
+        if current is None:
+            return False
+        if str(current) == "HTTP 500":
+            return True
+        nxt = current.__cause__
+        if nxt is None:
+            nxt = getattr(current, "original_error", None)
+        current = nxt if isinstance(nxt, BaseException) else None
+    return False
+
+
+def _split_failed_batch(ids: List[str], start: str, end: str) -> List[Tuple[List[str], str, str]]:
+    """先按股票对半拆。只剩一只时，再把日期拆成两段。"""
+    if len(ids) > 1:
+        mid = len(ids) // 2
+        return [(ids[:mid], start, end), (ids[mid:], start, end)]
+    if _QUARTER.match(start) and _QUARTER.match(end):
+        left = _quarter_index(start)
+        right = _quarter_index(end)
+        if left is None or right is None or left >= right:
+            return []
+        mid = (left + right) // 2
+        return [
+            (ids, start, _quarter_label(mid)),
+            (ids, _quarter_label(mid + 1), end),
+        ]
+    first = _parse_ymd(start)
+    last = _parse_ymd(end)
+    if first is None or last is None or first >= last:
+        return []
+    mid = first + (last - first) // 2
+    nxt = mid + timedelta(days=1)
+    return [
+        (ids, start, mid.strftime("%Y%m%d")),
+        (ids, nxt.strftime("%Y%m%d"), end),
+    ]
 
 
 def _pull(handler: Any, table: str, start: Optional[str], end: Optional[str]) -> int:
@@ -149,8 +246,8 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
         if not isinstance(item, dict):
             continue
         entity_id = str(item.get("id") or "")
-        start = str(item.get("start") or "")
-        end = str(item.get("end") or "")
+        start = _source_date(handler, item.get("start"))
+        end = _source_date(handler, item.get("end"))
         if entity_id and start and end:
             left.append(_planned_job(entity_id, start, end))
     if not files:

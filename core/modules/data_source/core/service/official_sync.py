@@ -69,7 +69,7 @@ def pull_table(handler: Any, jobs: List[Any]) -> int:
 
 
 def pull_entities(handler: Any, jobs: List[Any]) -> int:
-    """先导入缓存文件，剩下的缺口按官网给出的单批只数和窗口入库。"""
+    """按官网计划下载数据包。计划没回来时，才按起点相近的批次拉取。"""
     if not jobs:
         print(f"[{handler.get_key()}] 已是最新，跳过", flush=True)
         return 0
@@ -85,19 +85,14 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
         raise ValueError("没有官网数据源 ntq")
     config = handler.context.get("config")
     table = config.get_table_name()
-    jobs, saved, packs, limits = _apply_remote_plan(handler, provider, table, jobs)
+    planned = _apply_remote_plan(handler, provider, table, jobs)
+    if planned is not None:
+        return planned
+    limits = _batch_limits(None)
     batches = _batches(jobs, limits)
     total = len(batches)
     source = str(handler.get_key() or "")
-    if total == 0:
-        if packs:
-            tick_renew_leaf(packs, packs, source=source, detail=f"数据包 {packs}/{packs}")
-        print(f"[{handler.get_key()}] 缓存已覆盖，无需按批拉取", flush=True)
-        return saved
-    # 数据包和批次算进同一条进度。数据包导完时如果还要按批拉，不能先到 100%。
-    span = packs + total
-    if packs:
-        tick_renew_leaf(packs, span, source=source, detail=f"数据包 {packs}/{packs}")
+    saved = 0
     for index, (ids, start, end) in enumerate(batches, start=1):
         wrote, page = _pull_batch(handler, provider, table, ids, start, end)
         saved += wrote
@@ -106,7 +101,7 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
                 _note_settled(handler, entity_id, page)
         line = f"抓取 {index}/{total}，已写入 {saved} 行"
         print(f"[{handler.get_key()}] {line}", flush=True)
-        tick_renew_leaf(packs + index, span, source=source, detail=line)
+        tick_renew_leaf(index, total, source=source, detail=line)
     print(f"[{handler.get_key()}] 抓取结束 {total}/{total}，已写入 {saved} 行", flush=True)
     return saved
 
@@ -220,77 +215,62 @@ def _pull(handler: Any, table: str, start: Optional[str], end: Optional[str]) ->
     return saved
 
 
-def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any]) -> tuple:
-    """一次把缺口交给远端。先导入它指定的文件，再只留下它点名的单股区间。"""
+def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any]) -> Optional[int]:
+    """一次把缺口交给远端，再按它给出的数据包入库。计划失败时返回空，交给按批拉取。"""
     if not hasattr(provider, "plan_entities"):
-        return jobs, 0, 0, _batch_limits(None)
+        return None
     ranges = []
+    ends = {}
     for job in jobs:
         entity_id = _entity_id(job)
         start = str(getattr(job, "start_date", "") or "")
         end = str(getattr(job, "end_date", "") or "")
         if entity_id and start and end:
             ranges.append({"id": entity_id, "start": start, "end": end})
+            ends[entity_id] = end
     if not ranges:
-        return jobs, 0, 0, _batch_limits(None)
+        return None
+    ranges.sort(key=lambda item: (item["start"], item["id"]))
     try:
         plan = provider.plan_entities(table, ranges, "all")
     except Exception:
         print(f"[{handler.get_key()}] 远端没有返回更新计划，改为按批拉取", flush=True)
         logger.warning("官网没有返回更新计划，改为按股票拉取", exc_info=True)
-        return jobs, 0, 0, _batch_limits(None)
-    limits = _batch_limits(plan)
-    files = [item for item in (plan.get("files") or []) if isinstance(item, dict) and item.get("path")]
-    left = []
-    for item in plan.get("stocks") or []:
-        if not isinstance(item, dict):
-            continue
-        entity_id = str(item.get("id") or "")
-        start = _source_date(handler, item.get("start"))
-        end = _source_date(handler, item.get("end"))
-        if entity_id and start and end:
-            left.append(_planned_job(entity_id, start, end))
-    if not files:
-        print(f"[{handler.get_key()}] 远端计划：没有缓存文件，按批补 {len(left)} 只", flush=True)
-    else:
-        spans = []
-        for item in files:
-            label = f"{item.get('from') or '?'}–{item.get('through') or '?'}"
-            if label not in spans:
-                spans.append(label)
-        spans = "，".join(spans)
-        print(
-            f"[{handler.get_key()}] 远端计划：{len(files)} 个数据包（{spans}），导入后再按批补 {len(left)} 只",
-            flush=True,
-        )
+        return None
+    files = [
+        item for item in (plan.get("files") or [])
+        if isinstance(item, dict) and item.get("path") and isinstance(item.get("ids"), list)
+    ]
+    if not files and ranges:
+        print(f"[{handler.get_key()}] 远端计划没有数据包，改为按批拉取", flush=True)
+        return None
+    files.sort(key=lambda item: (str(item.get("through") or ""), str(item.get("from") or "")))
+    print(f"[{handler.get_key()}] 远端计划：{len(files)} 个数据包", flush=True)
     saved = 0
     total_files = len(files)
-    # 远端计划已经给出剩下要按批拉的股票，数据包阶段就按「包 + 批次」计进度。
-    ahead = len(_batches(left, limits))
-    span = total_files + ahead if ahead else total_files
+    source = str(handler.get_key() or "")
     for index, item in enumerate(files, start=1):
-        if not isinstance(item, dict):
-            continue
         path = str(item.get("path") or "")
+        start = str(item.get("from") or "")
         through = str(item.get("through") or "")
+        ids = [str(entity_id) for entity_id in item.get("ids") or [] if str(entity_id)]
         try:
-            imported = _import_snapshot(handler, provider, table, path)
+            imported = _import_snapshot(handler, provider, table, path, ids, start, through)
         except Exception:
-            print(f"[{handler.get_key()}] 数据包导入失败，改为按股票拉取", flush=True)
+            print(f"[{handler.get_key()}] 数据包导入失败", flush=True)
             logger.warning("数据包导入失败", exc_info=True)
-            return jobs, saved, index - 1, limits
+            raise
         saved += imported
-        tick_renew_leaf(
-            index,
-            span,
-            source=str(handler.get_key() or ""),
-            detail=f"数据包 {index}/{total_files}",
-        )
+        for entity_id in ids:
+            wanted = ends.get(entity_id) or ""
+            if wanted and through and through >= wanted:
+                _note_settled(handler, entity_id, {"rows": [{}], "settled_through": wanted})
+        tick_renew_leaf(index, total_files, source=source, detail=f"数据包 {index}/{total_files}")
         print(
             f"[{handler.get_key()}] 数据包 {index}/{total_files} 已导入 {imported} 行，截止 {through}",
             flush=True,
         )
-    return left, saved, total_files, limits
+    return saved
 
 
 def _batch_limits(plan: Optional[Dict[str, Any]]) -> Dict[str, Optional[int]]:
@@ -312,30 +292,58 @@ def _batch_limits(plan: Optional[Dict[str, Any]]) -> Dict[str, Optional[int]]:
 
 
 def _batches(jobs: List[Any], limits: Optional[Dict[str, Optional[int]]] = None) -> List[Tuple[List[str], str, str]]:
-    """同一段缺口的股票放在一起，再按官网给的只数和窗口切开。"""
+    """起点相近的股票收成一批，请求从这批最早的一天开始。满了官网给的只数再切开。"""
     limits = limits or _batch_limits(None)
     batch_ids = int(limits.get("ids") or _BATCH_IDS)
-    groups: Dict[Tuple[str, str], List[str]] = {}
-    order: List[Tuple[str, str]] = []
+    items: List[Tuple[str, str, str]] = []
     for job in jobs:
         entity_id = _entity_id(job)
         start = str(getattr(job, "start_date", "") or "")
         end = str(getattr(job, "end_date", "") or "")
         if not entity_id or not start or not end or start > end:
             continue
-        key = (start, end)
-        if key not in groups:
-            groups[key] = []
-            order.append(key)
-        if entity_id not in groups[key]:
-            groups[key].append(entity_id)
+        items.append((start, end, entity_id))
+    items.sort()
     batches: List[Tuple[List[str], str, str]] = []
-    for start, end in sorted(order):
-        ids = groups[(start, end)]
+    current: List[Tuple[str, str, str]] = []
+    seen: set[str] = set()
+    batch_start = ""
+
+    def flush() -> None:
+        if not current:
+            return
+        start = min(item[0] for item in current)
+        end = max(item[1] for item in current)
         for chunk_start, chunk_end in _closed_chunks(start, end, limits):
-            for offset in range(0, len(ids), batch_ids):
-                batches.append((ids[offset:offset + batch_ids], chunk_start, chunk_end))
+            ids: List[str] = []
+            for item_start, item_end, entity_id in current:
+                if item_start <= chunk_end and item_end >= chunk_start and entity_id not in ids:
+                    ids.append(entity_id)
+            if ids:
+                batches.append((ids, chunk_start, chunk_end))
+
+    for start, end, entity_id in items:
+        if current and (
+            len(current) >= batch_ids
+            or entity_id in seen
+            or not _start_near(batch_start, start, limits)
+        ):
+            flush()
+            current = []
+            seen = set()
+        if not current:
+            batch_start = start
+        current.append((start, end, entity_id))
+        seen.add(entity_id)
+    flush()
     return batches
+
+
+def _start_near(batch_start: str, stock_start: str, limits: Optional[Dict[str, Optional[int]]] = None) -> bool:
+    """起点落在这批第一段官网窗口里，才算相近。更晚的起点另开一批。"""
+    if not batch_start or not stock_start or stock_start < batch_start:
+        return False
+    return len(_closed_chunks(batch_start, stock_start, limits)) == 1
 
 
 def _closed_chunks(start: str, end: str, limits: Optional[Dict[str, Optional[int]]] = None) -> List[Tuple[str, str]]:
@@ -421,22 +429,49 @@ def _planned_job(entity_id: str, start: str, end: str) -> Any:
     return job
 
 
-def _import_snapshot(handler: Any, provider: Any, table: str, path: str) -> int:
+def _import_snapshot(
+    handler: Any,
+    provider: Any,
+    table: str,
+    path: str,
+    ids: List[str],
+    start: str,
+    end: str,
+) -> int:
     if handler.context.get("is_dry_run"):
         return 0
-    if not path:
-        raise ValueError("数据包没有地址")
-    payload = provider.download(path)
+    if not path or not ids:
+        raise ValueError("数据包没有地址或股票")
+    if "/pack/" in path:
+        payload = provider.download_pack(table, ids, start, end)
+    else:
+        payload = provider.download(path)
     import csv
-    import gzip
     import io
 
-    if payload.startswith(b"\x1f\x8b"):
-        payload = gzip.decompress(payload)
     reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig")))
+    config = handler.context.get("config")
+    date_field = ""
+    getter = getattr(config, "get_date_field", None)
+    if callable(getter):
+        date_field = str(getter() or "")
+    entity_field = "id"
+    group = getattr(config, "get_group_by_key", None)
+    if callable(group) and group():
+        entity_field = str(group())
+    wanted = set(ids)
     saved = 0
     chunk: List[Dict[str, Any]] = []
     for row in reader:
+        entity_id = str(row.get(entity_field) or row.get("id") or "")
+        if entity_id not in wanted:
+            continue
+        if date_field:
+            day = str(row.get(date_field) or "")
+            if start and day and day < start:
+                continue
+            if end and day and day > end:
+                continue
         chunk.append(dict(row))
         if len(chunk) >= 1000:
             _upsert(handler, table, chunk)

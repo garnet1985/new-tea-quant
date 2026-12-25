@@ -117,16 +117,35 @@ def test_entities_in_one_window_share_a_batch(capsys, monkeypatch):
         (["000001.SZ", "000002.SZ"], "20260101", "20261014"),
     ]
     assert "抓取 1/1，已写入 2 行" in text
-    assert "按批补 2 只" in text
+    assert "远端计划没有数据包，改为按批拉取" in text
 
 
 def test_plan_imports_the_cache_and_keeps_the_early_stock(capsys, monkeypatch):
     from core.modules.data_source.core.service import official_sync
 
-    monkeypatch.setattr(official_sync, "_import_snapshot", lambda handler, provider, table, path: 9)
+    imported = []
+
+    def fake_import(handler, provider, table, path, ids, start, end):
+        imported.append((path, list(ids), start, end))
+        return 9
+
+    monkeypatch.setattr(official_sync, "_import_snapshot", fake_import)
     provider = _EntityProvider({
-        "files": [{"path": "/api/recent.csv.gz", "from": "20260920", "through": "20261014"}],
-        "stocks": [{"id": "000003.SZ", "start": "20100101", "end": "20260919"}],
+        "files": [
+            {
+                "path": "/api/v1/ntq-data/pack/sys_data_stock_klines",
+                "from": "20100101",
+                "through": "20101231",
+                "ids": ["000003.SZ"],
+            },
+            {
+                "path": "/api/recent.csv.gz",
+                "from": "20260920",
+                "through": "20261014",
+                "ids": ["000001.SZ"],
+            },
+        ],
+        "stocks": [],
     })
     handler = _entity_handler(provider)
     jobs = [
@@ -135,14 +154,13 @@ def test_plan_imports_the_cache_and_keeps_the_early_stock(capsys, monkeypatch):
     ]
     saved = official_sync.pull_entities(handler, jobs)
     text = capsys.readouterr().out
-    assert saved == 9 + 17
-    assert "远端计划：1 个数据包（20260920–20261014），导入后再按批补 1 只" in text
-    assert "数据包 1/1 已导入 9 行，截止 20261014" in text
-    assert provider.synced[0] == (["000003.SZ"], "20100101", "20101231")
-    assert provider.synced[-1] == (["000003.SZ"], "20260101", "20260919")
-    assert len(provider.synced) == 17
-    assert provider.asked[1][0]["id"] == "000001.SZ"
-    assert provider.asked[1][1]["start"] == "20100101"
+    assert saved == 18
+    assert "远端计划：2 个数据包" in text
+    assert imported[0][1] == ["000003.SZ"]
+    assert imported[1][1] == ["000001.SZ"]
+    assert provider.synced == []
+    assert provider.asked[1][0]["id"] == "000003.SZ"
+    assert provider.asked[1][0]["start"] == "20100101"
 
 
 def test_pack_progress_does_not_finish_before_batches(monkeypatch):
@@ -150,27 +168,35 @@ def test_pack_progress_does_not_finish_before_batches(monkeypatch):
 
     ticks = []
     monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
-    monkeypatch.setattr(official_sync, "_import_snapshot", lambda handler, provider, table, path: 9)
+    monkeypatch.setattr(official_sync, "_import_snapshot", lambda *args, **kwargs: 9)
     monkeypatch.setattr(
         official_sync,
         "tick_renew_leaf",
         lambda done, total, **_kwargs: ticks.append((done, total)),
     )
     provider = _EntityProvider({
-        "files": [{"path": "/api/recent.csv.gz", "from": "20260920", "through": "20261014"}],
-        "stocks": [{"id": "000003.SZ", "start": "20100101", "end": "20260919"}],
+        "files": [
+            {
+                "path": "/api/v1/ntq-data/pack/sys_data_stock_klines",
+                "from": "20100101",
+                "through": "20101231",
+                "ids": ["000003.SZ"],
+            },
+            {
+                "path": "/api/recent.csv.gz",
+                "from": "20260920",
+                "through": "20261014",
+                "ids": ["000001.SZ"],
+            },
+        ],
+        "stocks": [],
     })
     handler = _entity_handler(provider)
     official_sync.pull_entities(handler, [
         _Job("000001.SZ", "20261001", "20261014"),
         _Job("000003.SZ", "20100101", "20261014"),
     ])
-    assert ticks[0] == (1, 18)
-    assert (1, 1) not in ticks
-    assert ticks[-1] == (18, 18)
-    ratios = [done / total for done, total in ticks]
-    assert ratios == sorted(ratios)
-    assert max(ratios[:-1]) < 1
+    assert ticks == [(1, 2), (2, 2)]
 
 
 def test_busy_slot_is_waited_out_past_a_handful_of_retries(monkeypatch):
@@ -230,7 +256,7 @@ def test_closed_chunks_meet_on_the_next_day():
     assert quarters == [("2020Q1", "2020Q4"), ("2021Q1", "2021Q2")]
 
 
-def test_each_gap_keeps_its_own_window(monkeypatch):
+def test_nearby_starts_share_one_batch(monkeypatch):
     from core.modules.data_source.core.service import official_sync
 
     monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
@@ -246,14 +272,37 @@ def test_each_gap_keeps_its_own_window(monkeypatch):
     jobs = [
         _Job("000001.SZ", "20260101", "20260131"),
         _Job("000002.SZ", "20260103", "20260131"),
+        _Job("000002.SZ", "20260210", "20260220"),
     ]
     saved = official_sync.pull_entities(handler, jobs)
     assert saved == 3
     assert provider.synced == [
-        (["000001.SZ"], "20260101", "20260131"),
-        (["000002.SZ"], "20260103", "20260131"),
+        (["000001.SZ", "000002.SZ"], "20260101", "20260131"),
         (["000002.SZ"], "20260210", "20260220"),
     ]
+
+
+def test_distant_start_does_not_drag_the_batch(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
+    provider = _EntityProvider({
+        "files": [],
+        "batch_ids": 500,
+        "stocks": [
+            {"id": "000001.SZ", "start": "20080201", "end": "20261215"},
+            {"id": "000002.SZ", "start": "20261031", "end": "20261215"},
+        ],
+    })
+    handler = _entity_handler(provider)
+    official_sync.pull_entities(handler, [
+        _Job("000001.SZ", "20080201", "20261215"),
+        _Job("000002.SZ", "20261031", "20261215"),
+    ])
+    assert provider.synced[0][0] == ["000001.SZ"]
+    assert provider.synced[0][1] == "20080201"
+    assert provider.synced[-1] == (["000002.SZ"], "20261031", "20261215")
+    assert all(call[0] != ["000001.SZ", "000002.SZ"] for call in provider.synced)
 
 
 def test_plan_batch_limit_and_span_are_used(monkeypatch):
@@ -274,11 +323,9 @@ def test_plan_batch_limit_and_span_are_used(monkeypatch):
         handler,
         [_Job(item, "20231225", "20261224") for item in ids],
     )
-    assert saved == 1001
-    assert len(provider.synced) == 2
-    assert len(provider.synced[0][0]) == 1000
-    assert provider.synced[0][1:] == ("20231225", "20261224")
-    assert provider.synced[1][0] == [ids[-1]]
+    assert saved == 3003
+    assert len(provider.synced[0][0]) == 100
+    assert provider.synced[0][1] == "20231225"
 
 
 def test_one_hundred_and_one_stocks_take_two_batches(monkeypatch):
@@ -389,17 +436,13 @@ def test_quarter_jobs_send_quarter_dates(monkeypatch):
         _Job("000001.SZ", "20260101", "2026Q4"),
         _Job("000002.SZ", "20230701", "2026Q4"),
     ])
-    assert saved == 4
+    assert saved == 5
     assert provider.asked[1] == [
-        {"id": "000001.SZ", "start": "2026Q1", "end": "2026Q4"},
         {"id": "000002.SZ", "start": "2023Q3", "end": "2026Q4"},
+        {"id": "000001.SZ", "start": "2026Q1", "end": "2026Q4"},
     ]
-    assert provider.synced == [
-        (["000002.SZ"], "2023Q3", "2024Q2"),
-        (["000002.SZ"], "2024Q3", "2025Q2"),
-        (["000002.SZ"], "2025Q3", "2025Q3"),
-        (["000001.SZ"], "2026Q4", "2026Q4"),
-    ]
+    assert provider.synced[0][0] == ["000002.SZ"]
+    assert provider.synced[-1] == (["000001.SZ"], "2026Q1", "2026Q4")
 
 
 def test_inverted_range_is_skipped(capsys, monkeypatch):
@@ -426,6 +469,46 @@ def test_empty_range_does_not_count_as_finished(monkeypatch):
         {"rows": [], "total": 0, "settled_through": "202512", "next_start": None},
     )
     assert called == []
+
+
+def test_cache_rows_stay_with_the_covered_stock(monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+
+    written = []
+    monkeypatch.setattr(
+        official_sync,
+        "_upsert",
+        lambda handler, table, rows: written.extend(rows),
+    )
+
+    class _Provider:
+        def download(self, path):
+            return (
+                "id,date,close\n"
+                "000001.SZ,20261002,1\n"
+                "000003.SZ,20261002,2\n"
+            ).encode()
+
+    class _Config:
+        def get_date_field(self):
+            return "date"
+
+        def get_group_by_key(self):
+            return "id"
+
+    handler = type("Handler", (), {})()
+    handler.context = {"is_dry_run": False, "config": _Config()}
+    saved = official_sync._import_snapshot(
+        handler,
+        _Provider(),
+        "sys_data_stock_klines",
+        "/api/recent.csv.gz",
+        ["000001.SZ"],
+        "20261001",
+        "20261014",
+    )
+    assert saved == 1
+    assert written == [{"id": "000001.SZ", "date": "20261002", "close": "1"}]
 
 
 def test_blank_numbers_become_null():
@@ -499,6 +582,77 @@ def test_sync_batch_posts_the_stock_ids(monkeypatch):
     }
     assert page["rows"] == [{"id": "000001.SZ", "date": "20260102"}]
     assert page["settled_through"] == "20260131"
+
+
+def test_sync_batch_reads_gzip_json(monkeypatch):
+    import gzip
+    import io
+    import json
+
+    from userspace.modules.ntq_external.data_source.providers.ntq import (
+        provider as ntq_provider,
+    )
+    from userspace.modules.ntq_external.data_source.providers.ntq.provider import NtqProvider
+
+    seen = {}
+
+    def urlopen_https(request, timeout=None, **_kwargs):
+        seen["accept_encoding"] = request.get_header("Accept-encoding")
+        body = json.dumps({
+            "table": "sys_data_stock_klines",
+            "rows": [{"id": "000001.SZ", "date": "20260102"}],
+            "next_start": None,
+            "settled_through": "20260131",
+        }).encode()
+        response = io.BytesIO(gzip.compress(body))
+        response.status = 200
+        response.headers = {"Content-Encoding": "gzip"}
+        return response
+
+    monkeypatch.setattr(ntq_provider, "urlopen_https", urlopen_https)
+    provider = NtqProvider({"token": "t", "base_url": "https://example.test"})
+    page = provider.sync_batch(
+        "sys_data_stock_klines",
+        ["000001.SZ"],
+        start="20260101",
+        end="20260131",
+    )
+    assert seen["accept_encoding"] == "gzip"
+    assert page["rows"] == [{"id": "000001.SZ", "date": "20260102"}]
+    assert page["settled_through"] == "20260131"
+
+
+def test_download_unpacks_transport_gzip(monkeypatch):
+    import gzip
+    import io
+
+    from userspace.modules.ntq_external.data_source.providers.ntq import (
+        provider as ntq_provider,
+    )
+    from userspace.modules.ntq_external.data_source.providers.ntq.provider import NtqProvider
+
+    seen = {}
+
+    def urlopen_https(request, timeout=None, **_kwargs):
+        seen["accept_encoding"] = request.get_header("Accept-encoding")
+        body = b"id,date\n000001.SZ,20260102\n"
+        response = io.BytesIO(gzip.compress(body))
+        response.status = 200
+        response.headers = {"Content-Encoding": "gzip"}
+        return response
+
+    monkeypatch.setattr(ntq_provider, "urlopen_https", urlopen_https)
+    provider = NtqProvider({"token": "t", "base_url": "https://example.test"})
+    payload = provider.download("/api/v1/ntq-data/cache/renew/all/sys_data_stock_klines")
+    packed = provider.download_pack(
+        "sys_data_stock_klines",
+        ["000001.SZ"],
+        "20260101",
+        "20260131",
+    )
+    assert seen["accept_encoding"] == "gzip"
+    assert payload == b"id,date\n000001.SZ,20260102\n"
+    assert packed == payload
 
 
 def test_busy_wait_stops_when_the_slot_hold_is_over(monkeypatch):

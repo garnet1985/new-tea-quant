@@ -1,6 +1,6 @@
 # Data Source — 快速开始
 
-**模块：** `modules.data_source` · **版本：** `0.6.2`
+**模块：** `modules.data_source` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 

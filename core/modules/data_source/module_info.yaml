@@ -1,7 +1,7 @@
 name: modules.data_source
 package: core
 group: core
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
 description: 数据源模块：提供配置驱动的数据抓取，支持按照不同模式和不同数据供应商请求并加载数据。
 display_title: 外部数据获取与入库 - Data source 模块
@@ -15,6 +15,10 @@ dependencies:
 - infra.utils
 - infra.cmd_layout
 changelog:
+- version: 0.6.3
+  changes:
+  - 按股票续传按相近的起点收批，请求从这批最早的一天开始；起点跨出这一段窗口的另开一批
+  - 官网计划在覆盖率够时才给缓存，并且只写入被盖住的股票；其余股票按起点跨度和一年窗口收成数据包
 - version: 0.6.2
   changes:
   - 数据源 handler 落盘的语法检查和目录名改走 Utils.source

@@ -230,7 +230,7 @@ def test_closed_chunks_meet_on_the_next_day():
     assert quarters == [("2020Q1", "2020Q4"), ("2021Q1", "2021Q2")]
 
 
-def test_nearby_starts_share_one_batch(monkeypatch):
+def test_each_gap_keeps_its_own_window(monkeypatch):
     from core.modules.data_source.core.service import official_sync
 
     monkeypatch.setattr(official_sync, "_upsert", lambda handler, table, rows: None)
@@ -239,6 +239,7 @@ def test_nearby_starts_share_one_batch(monkeypatch):
         "stocks": [
             {"id": "000001.SZ", "start": "20260101", "end": "20260131"},
             {"id": "000002.SZ", "start": "20260103", "end": "20260131"},
+            {"id": "000002.SZ", "start": "20260210", "end": "20260220"},
         ],
     })
     handler = _entity_handler(provider)
@@ -247,9 +248,11 @@ def test_nearby_starts_share_one_batch(monkeypatch):
         _Job("000002.SZ", "20260103", "20260131"),
     ]
     saved = official_sync.pull_entities(handler, jobs)
-    assert saved == 2
+    assert saved == 3
     assert provider.synced == [
-        (["000001.SZ", "000002.SZ"], "20260101", "20260131"),
+        (["000001.SZ"], "20260101", "20260131"),
+        (["000002.SZ"], "20260103", "20260131"),
+        (["000002.SZ"], "20260210", "20260220"),
     ]
 
 

@@ -312,39 +312,29 @@ def _batch_limits(plan: Optional[Dict[str, Any]]) -> Dict[str, Optional[int]]:
 
 
 def _batches(jobs: List[Any], limits: Optional[Dict[str, Optional[int]]] = None) -> List[Tuple[List[str], str, str]]:
-    """窗口重叠的股票并进同一段，再按官网给的只数切开。"""
+    """同一段缺口的股票放在一起，再按官网给的只数和窗口切开。"""
     limits = limits or _batch_limits(None)
     batch_ids = int(limits.get("ids") or _BATCH_IDS)
-    parsed: List[Tuple[str, str, str]] = []
+    groups: Dict[Tuple[str, str], List[str]] = {}
+    order: List[Tuple[str, str]] = []
     for job in jobs:
         entity_id = _entity_id(job)
         start = str(getattr(job, "start_date", "") or "")
         end = str(getattr(job, "end_date", "") or "")
         if not entity_id or not start or not end or start > end:
             continue
-        parsed.append((entity_id, start, end))
-    if not parsed:
-        return []
-    span_start = min(item[1] for item in parsed)
-    span_end = max(item[2] for item in parsed)
+        key = (start, end)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        if entity_id not in groups[key]:
+            groups[key].append(entity_id)
     batches: List[Tuple[List[str], str, str]] = []
-    for chunk_start, chunk_end in _closed_chunks(span_start, span_end, limits):
-        ids: List[str] = []
-        starts: List[str] = []
-        ends: List[str] = []
-        for entity_id, start, end in parsed:
-            if start > chunk_end or end < chunk_start:
-                continue
-            if entity_id not in ids:
-                ids.append(entity_id)
-            starts.append(max(start, chunk_start))
-            ends.append(min(end, chunk_end))
-        if not ids:
-            continue
-        req_start = min(starts)
-        req_end = max(ends)
-        for offset in range(0, len(ids), batch_ids):
-            batches.append((ids[offset:offset + batch_ids], req_start, req_end))
+    for start, end in sorted(order):
+        ids = groups[(start, end)]
+        for chunk_start, chunk_end in _closed_chunks(start, end, limits):
+            for offset in range(0, len(ids), batch_ids):
+                batches.append((ids[offset:offset + batch_ids], chunk_start, chunk_end))
     return batches
 
 

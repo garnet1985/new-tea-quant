@@ -343,7 +343,10 @@ const LEDGER_REASON_KEYS = {
   usage_refund: ['ui.settings.membership.ledger_reason.usage_refund', '失败任务退回'],
   register_gift: ['ui.settings.membership.ledger_reason.register_gift', '注册赠送'],
   monthly_gift: ['ui.settings.membership.ledger_reason.monthly_gift', '月赠补充'],
-  pro_gift: ['ui.settings.membership.ledger_reason.pro_gift', 'Pro 补发'],
+  pro_gift: ['ui.settings.membership.ledger_reason.pro_gift', 'Pro 月结刷新'],
+  legacy_pro_reclaim: ['ui.settings.membership.ledger_reason.legacy_pro_reclaim', '收回旧 Pro 赠送'],
+  invite_reward: ['ui.settings.membership.ledger_reason.invite_reward', '邀请奖励'],
+  invite_bonus: ['ui.settings.membership.ledger_reason.invite_bonus', '受邀奖励'],
   admin_adjust: ['ui.settings.membership.ledger_reason.admin_adjust', '管理员调整'],
 };
 

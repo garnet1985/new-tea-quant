@@ -251,11 +251,16 @@ function DataSourceListPage() {
   const renewingRef = useRef(renewing);
   const renewSourceRef = useRef(renewSource);
   const tRef = useRef(t);
+  const rowsRef = useRef(rows);
+  const loadFreshnessRef = useRef(() => {});
+  const freshnessGenRef = useRef(0);
+  const freshnessAppliedRef = useRef({});
   jobProgressRef.current = jobProgress;
   nowSecRef.current = nowSec;
   renewingRef.current = renewing;
   renewSourceRef.current = renewSource;
   tRef.current = t;
+  rowsRef.current = rows;
 
   const taskByName = useMemo(() => {
     const map = {};
@@ -281,17 +286,23 @@ function DataSourceListPage() {
   }, [rows, nameQuery, taskByName]);
 
 
-  const loadFreshness = useCallback((sourceNames) => {
+  const loadFreshness = useCallback((sourceNames, options = {}) => {
+    const gen = freshnessGenRef.current + 1;
+    freshnessGenRef.current = gen;
     setFreshnessLoading(true);
     setFreshnessError('');
-    fetchDataSourceFreshness(
-      Array.isArray(sourceNames) && sourceNames.length > 0 ? { names: sourceNames } : {},
-    )
+    const names = Array.isArray(sourceNames) && sourceNames.length > 0 ? sourceNames : undefined;
+    fetchDataSourceFreshness({
+      ...(names ? { names } : {}),
+      fresh: Boolean(options.fresh),
+    })
       .then((res) => {
         const freshnessMap = res?.items && typeof res.items === 'object' ? res.items : {};
         setRows((prev) => prev.map((row) => {
           const patch = freshnessMap[row.name];
           if (!patch) return row;
+          if ((freshnessAppliedRef.current[row.name] || 0) > gen) return row;
+          freshnessAppliedRef.current[row.name] = gen;
           return { ...row, ...patch };
         }));
         if (res?.dataEnd && typeof res.dataEnd === 'object') {
@@ -300,7 +311,7 @@ function DataSourceListPage() {
       })
       .catch(() => {
         setFreshnessError(
-          t('ui.data_source.list.freshness_error', '无法读取数据新鲜度，状态显示可能不准确。'),
+          tRef.current('ui.data_source.list.freshness_error', '无法读取数据新鲜度，状态显示可能不准确。'),
         );
         setRows((prev) => prev.map((row) => ({
           ...row,
@@ -308,7 +319,8 @@ function DataSourceListPage() {
         })));
       })
       .finally(() => setFreshnessLoading(false));
-  }, [t]);
+  }, []);
+  loadFreshnessRef.current = loadFreshness;
 
   const load = useCallback(() => {
     setLoading(true);
@@ -369,6 +381,7 @@ function DataSourceListPage() {
       setRenewSource('');
       if (status.error) {
         showToast({ status: 'error', content: status.error });
+        loadFreshnessRef.current(undefined, { fresh: true });
         return;
       }
       showToast({
@@ -378,7 +391,46 @@ function DataSourceListPage() {
           '数据更新已结束',
         ),
       });
-      loadFreshness();
+      loadFreshnessRef.current(undefined, { fresh: true });
+    };
+    let seenJobId = '';
+    const refreshedSources = new Set();
+    const freshnessAskedAt = new Map();
+    const askFreshness = (sources, { pending = false } = {}) => {
+      const now = Date.now();
+      const ask = [];
+      sources.forEach((source) => {
+        if (!source) return;
+        if (now - (freshnessAskedAt.get(source) || 0) < 1500) return;
+        freshnessAskedAt.set(source, now);
+        ask.push(source);
+      });
+      if (!ask.length) return;
+      if (pending) {
+        setRows((prev) => prev.map((row) => (
+          ask.includes(row.name) ? { ...row, freshness_pending: true } : row
+        )));
+      }
+      loadFreshnessRef.current(ask, { fresh: true });
+    };
+    const refreshFinishedSources = (tasks) => {
+      const finished = [];
+      const stale = [];
+      (tasks || []).forEach((task) => {
+        const source = String(task?.source || '').trim();
+        if (!source || task.status !== 'done') return;
+        if (!refreshedSources.has(source)) {
+          refreshedSources.add(source);
+          finished.push(source);
+          return;
+        }
+        const row = rowsRef.current.find((item) => item.name === source);
+        if (row && !row.freshness_pending && row.update_status === 'needs_update') {
+          stale.push(source);
+        }
+      });
+      if (finished.length) askFreshness(finished, { pending: true });
+      if (stale.length) askFreshness(stale);
     };
     const tick = () => {
       if (cancelled || inFlight) return;
@@ -388,8 +440,17 @@ function DataSourceListPage() {
           if (cancelled) return;
           const nextTasks = settleTasks(status);
           const nextProgress = status.progress || EMPTY_JOB_PROGRESS;
+          const jobId = String(status.job_id || '').trim();
+          if (jobId && jobId !== seenJobId) {
+            seenJobId = jobId;
+            refreshedSources.clear();
+            freshnessAskedAt.clear();
+          }
           setRenewTasks((prev) => (sameRenewTasks(prev, nextTasks) ? prev : nextTasks));
           setJobProgress((prev) => (sameJobProgress(prev, nextProgress) ? prev : nextProgress));
+          if (status.running || sawRunning || expectJobRef.current) {
+            refreshFinishedSources(nextTasks);
+          }
           if (status.running) {
             sawRunning = true;
             watching = true;
@@ -453,7 +514,8 @@ function DataSourceListPage() {
       unsub();
       watchRef.current = () => {};
     };
-  }, [loadFreshness]);
+    // 轮询只跟本页生命周期走。freshness 通过 ref 调用，避免文案身份变化时拆掉监视。
+  }, []);
 
   useEffect(() => {
     if (!renewing) return undefined;
@@ -464,6 +526,7 @@ function DataSourceListPage() {
   }, [renewing]);
 
   const runningTask = renewTasks.find((task) => task.status === 'running') || null;
+  const runningPct = Math.round(taskPercent(runningTask, jobProgress));
   const runningTitle = useMemo(() => {
     const key = runningTask?.source || renewSource;
     if (!key) {
@@ -580,15 +643,12 @@ function DataSourceListPage() {
           const detail = progress.source === run.source
             ? (liveStepLabel(progress, t) || t('ui.data_source.list.live_fetching', '正在获取'))
             : t('ui.data_source.list.live_fetching', '正在获取');
+          const label = pct > 0
+            ? `${detail} · ${Math.round(pct)}%`
+            : detail;
           return (
-            <span data-ntq-help="data-source-list-status">
-              <ProgressBar
-                className="data-source-list-progress"
-                size="sm"
-                value={pct > 0 ? pct : null}
-                label={detail}
-                showPercent={pct > 0}
-              />
+            <span className="data-source-list-status-running" data-ntq-help="data-source-list-status">
+              {label}
             </span>
           );
         }
@@ -840,7 +900,10 @@ function DataSourceListPage() {
             />
           ) : null}
 
-          <div className="data-source-list-grid-body">
+          <div
+            className="data-source-list-grid-body"
+            style={{ '--data-source-renew-pct': `${runningPct}%` }}
+          >
             <DataGrid
               autoHeight
               rows={displayRows}
@@ -850,6 +913,9 @@ function DataSourceListPage() {
               paginationModel={paginationModel}
               onPaginationModelChange={setPaginationModel}
               getRowId={(row) => row.id}
+              getRowClassName={(params) => (
+                params.row?.__run?.status === 'running' ? 'data-source-list-row--renewing' : ''
+              )}
             />
           </div>
         </Section>

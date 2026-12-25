@@ -163,6 +163,53 @@ def test_plan_imports_the_cache_and_keeps_the_early_stock(capsys, monkeypatch):
     assert provider.asked[1][0]["start"] == "20100101"
 
 
+def test_plan_imports_the_early_gap_before_the_cache(capsys, monkeypatch):
+    from core.modules.data_source.core.service import official_sync
+    from core.modules.data_source.core.service import renew_progress
+
+    imported = []
+    settled = []
+
+    def fake_import(handler, provider, table, path, ids, start, end):
+        imported.append((path, list(ids), start, end))
+        return 3
+
+    monkeypatch.setattr(official_sync, "_import_snapshot", fake_import)
+    monkeypatch.setattr(
+        renew_progress,
+        "remember_settled",
+        lambda handler, entity_id, settled_through: settled.append((entity_id, settled_through)),
+    )
+    provider = _EntityProvider({
+        "files": [
+            {
+                "path": "/api/v1/ntq-data/cache/renew/all/sys_data_stock_klines",
+                "from": "20261216",
+                "through": "20261224",
+                "ids": ["000001.SZ"],
+            },
+            {
+                "path": "/api/v1/ntq-data/pack/sys_data_stock_klines",
+                "from": "20261201",
+                "through": "20261215",
+                "ids": ["000001.SZ"],
+            },
+        ],
+        "stocks": [],
+    })
+    handler = _entity_handler(provider)
+    saved = official_sync.pull_entities(
+        handler,
+        [_Job("000001.SZ", "20261201", "20261224")],
+    )
+    text = capsys.readouterr().out
+    assert saved == 6
+    assert "远端计划：2 个数据包" in text
+    assert imported[0][2:] == ("20261201", "20261215")
+    assert imported[1][2:] == ("20261216", "20261224")
+    assert settled == [("000001.SZ", "20261224")]
+
+
 def test_pack_progress_does_not_finish_before_batches(monkeypatch):
     from core.modules.data_source.core.service import official_sync
 

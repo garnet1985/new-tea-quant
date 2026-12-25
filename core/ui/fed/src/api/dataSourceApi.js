@@ -121,15 +121,18 @@ const _freshnessInflight = new Map();
 
 /**
  * DS-01：Lazy freshness — last successful check versus the declared update interval.
- * @param {{ names?: string[] }} [options]
+ * ``fresh`` 跳过进行中的同名请求，更新刚结束时不能吃到更新前发出的结果。
+ * @param {{ names?: string[], fresh?: boolean }} [options]
  * @returns {Promise<{ items: Record<string, object>, dataEnd: object }>}
  */
-export async function fetchDataSourceFreshness({ names } = {}) {
+export async function fetchDataSourceFreshness({ names, fresh = false } = {}) {
   const nameKey = Array.isArray(names) && names.length > 0
     ? names.map((n) => String(n || '').trim()).filter(Boolean).join(',')
     : '*';
-  const existing = _freshnessInflight.get(nameKey);
-  if (existing) return existing;
+  if (!fresh) {
+    const existing = _freshnessInflight.get(nameKey);
+    if (existing) return existing;
+  }
   const params = new URLSearchParams();
   if (nameKey !== '*') params.set('names', nameKey);
   const query = params.toString();
@@ -151,9 +154,11 @@ export async function fetchDataSourceFreshness({ names } = {}) {
       };
     })
     .finally(() => {
-      _freshnessInflight.delete(nameKey);
+      if (_freshnessInflight.get(nameKey) === pending) {
+        _freshnessInflight.delete(nameKey);
+      }
     });
-  _freshnessInflight.set(nameKey, pending);
+  if (!fresh) _freshnessInflight.set(nameKey, pending);
   return pending;
 }
 

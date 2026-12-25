@@ -198,6 +198,6 @@ Docker 说明见 [`docker.md`](./docker.md)。
 | 某个模块 API / 架构 | 该模块根下 `README.md`、`API.md`、`docs/` |
 | 新建模块骨架 | [`docs/doc_templates/`](./doc_templates/) |
 | 模块边界硬约束 | [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md) |
-| userspace 用户指南 | [`strategies`](../userspace/strategies/USER_GUIDE.md)、[`tags`](../userspace/tags/USER_GUIDE.md)、[`modules/ntq_external/data_source`](../userspace/modules/ntq_external/data_source/USER_GUIDE.md) |
+| 用户怎么用 | 知识库 wiki，例如 [如何编写策略](../core/modules/ntq_knowledge/wiki/wiki/strategy/write_strategy.md)、[创建标签](../core/modules/ntq_knowledge/wiki/wiki/create_tag.md)、[怎么更新行情](../core/modules/ntq_knowledge/wiki/wiki/ops/renew_data.md) |
 
 本文件只做**地图**；表结构、命令细节、设计取舍以各模块文档与代码为准。

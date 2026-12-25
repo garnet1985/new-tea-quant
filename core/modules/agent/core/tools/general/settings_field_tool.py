@@ -15,7 +15,7 @@ _STRIPPED_OR_MOVED: Dict[str, Dict[str, str]] = {
         "status": "ignored",
         "summary": "已从策略 settings 迁出；加载时会被忽略并剥掉，改它不影响回测扣费。",
         "ssot": "market_rules.costs.fee_components",
-        "next_tools": "search_files(root=module_doc, module=market_rules) → read_file(root=module_doc, path=USER_GUIDE.md)",
+        "next_tools": "search_knowledge(scope=wiki) 查市场规则手续费",
     },
     "analysis": {
         "status": "retired",

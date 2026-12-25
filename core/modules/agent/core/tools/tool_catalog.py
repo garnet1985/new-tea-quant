@@ -121,7 +121,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         name="read_file",
         description=(
             "读文件。root=userspace（默认）读 userspace 文本；"
-            "root=module_doc 读模块契约（须 module+path，如 USER_GUIDE.md）；"
+            "root=module_doc 读模块契约（须 module+path，如 API.md）；"
             "root=core 读核心 .py 片段（须 module+path；可选 start_line/end_line）。"
             "App 用法仍优先 search_knowledge；改策略/标签用对应 ops。"
         ),

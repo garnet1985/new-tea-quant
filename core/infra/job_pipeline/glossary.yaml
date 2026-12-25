@@ -1,80 +1,82 @@
-# Job Pipeline 术语表
+# 长任务管道 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块是「谁在跑 / 排着谁」的真相源；细进度仍用 infra.progress。第一期不做条件并行 / DAG。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 「这一条做到哪了」见进度模块。这里回答「现在有没有人在跑、后面还排着谁」。
 
 terms:
-  JobPipeline:
+  长任务管道:
+    also: JobPipeline
+    id: job-pipeline
     definition: |
-      长任务执行管道 Facade：任务登记、串行排队、running 租约、只读任务表。
-      UI / BFF 看「现在有没有长任务、队列里有谁」应读本模块，而不是只盯 Progress 文件。
-      细粒度步骤比例仍由 infra.progress 写；本模块把摘要挂到任务快照上。
-    in_code: "from core.infra.job_pipeline import JobPipeline；submit / enqueue / running_lease / list_jobs"
-    aliases:
-      - "任务管道"
-    avoid:
-      - "把 Progress 继续当作「谁在跑」的前端真相源"
-      - "以为已支持条件并行或 DAG"
+      回测、计算标签、更新数据这类需要运行一段时间的任务，都在这里登记。空闲时直接开始，忙碌时就排队等待。
+      界面若要查看当前有没有长任务、队列里还排着哪些任务，应当读取这里。
 
-  Job:
+  任务与进度的分工:
+    id: job-vs-progress
     definition: |
-      管道里一条长任务记录：id、kind、resource、status、label、进度摘要等。
-      list_jobs / get_job / get_running_job 返回的就是这类快照（dict）。
-      与 Progress 的一棵进度树不同——Job 是管道调度实体，Progress 是细进度文件。
-    in_code: "JobPipeline.get_job / list_jobs；任务表落盘"
-    aliases:
-      - "管道任务"
-    avoid:
-      - "把 Progress 根节点 id 当成 Job id（除非业务刻意对齐）"
+      进度条回答“这一步做到哪里了”，任务表回答“现在有没有任务在跑、后面还排着谁”。
+      很多页面已经直接读取进度；排队这件事不放在进度里。
 
-  JobStatus:
+  全局单任务:
+    id: single-running
     definition: |
-      任务生命周期：pending（排队）、running（占用全局槽）、completed / failed / cancelled、
-      以及 stale（异常遗留）。不要只用 busy 布尔代替完整状态机——UI 需要区分排队与在跑。
-    in_code: "contracts.JobStatus；任务快照 status 字段"
-    aliases: []
-    avoid:
-      - "只用 busy 布尔代替完整任务状态机"
+      回测、扫描、导入会占满磁盘和内存。如果同时开两条，本机数据库文件和内存都会互相争抢。
+      因此同一时间全局只运行一条长任务。
 
-  Queue:
+  等待队列:
+    also: pending
+    id: pending-queue
     definition: |
-      pending 任务的有序等待序列：当前有 running 时新任务入队（有最大长度；同 kind+resource
-      可去重）。第一期与全局单 running 配合——不是 DAG，也不是按资源条件并行。
-    in_code: "JobPipeline.enqueue / list_jobs 中的 pending；submit 忙则入队"
-    aliases:
-      - "串行队列"
-    avoid:
-      - "把队列理解成已支持条件并行或 DAG"
+      任务正在运行时再点开始，新任务会进入等待队列；当前任务结束后，系统自动拉取下一条。
+      队列有上限，满了就会拒绝新任务。同一种任务、同一个资源，可以去掉重复的排队项。
+      当前版本不做按条件同时运行多条，也不做任务之间的依赖图。
 
-  ResourceLock:
+  任务种类与资源键:
+    also: kind / resource_key
+    id: kind-resource
     definition: |
-      （预留）任务声明的排他资源槽：无冲突才可并行。第一期等价于全局单槽——
-      实际互斥靠 running_lease 占用唯一 running 位。
-    in_code: "resource_key；未来资源槽；现期全局单 running"
-    aliases:
-      - "资源锁"
-      - "resource_key"
-    avoid:
-      - "以为第一期已按多资源并行调度"
+      每条任务都带着种类，例如扫描、回测、标签，以及它占用的资源名称。
+      这是为以后按资源分开运行预留的字段；目前仍然全局一次只运行一条。
 
-  running_lease:
+  运行占用标记:
+    also: running_lease
+    id: running-lease
     definition: |
-      占用全局 running 槽的租约（filelock + 自管表）：acquire 成功则本任务为唯一 running，
-      忙则 JobRunningBusyError。handler / launcher 用它保证互斥；结束须 release。
-    in_code: "JobPipeline.running_lease(...)；RunningLease.acquire / release"
-    aliases:
-      - "RunningLease"
-    avoid:
-      - "占槽后不 release 导致假忙"
+      拿到占用标记的任务，才是当前唯一在运行的那一条；其他任务发现占用被拿走时，不能再开始。
+      任务结束后必须释放标记，否则界面会一直显示忙碌。跨进程时使用文件锁，不引入更重的队列系统。
 
-  submit:
+  提交进管道:
+    also: submit
+    id: submit
     definition: |
-      业务 launcher 统一入口：空闲则开跑（持 lease），忙则按策略入队。相对 enqueue（只入队）
-      与 start_now（handler 侧立刻开跑）是更高层的「帮我把这活接进管道」。
-    in_code: "JobPipeline.submit(...)"
-    aliases: []
-    avoid:
-      - "绕过 submit 自己改任务表又不管 lease"
+      统一的入口：空闲就直接开跑，忙碌就排队。当前任务结束后，自动接着跑下一条。
+      如果绕过提交入口直接修改任务表、又不管理占用标记，任务队列的状态就不可信了。
+
+  卡住与放弃:
+    also: stale
+    id: stale-abandon
+    definition: |
+      正在运行的任务不提供取消功能，因为中途强行停止经常停不干净。
+      只有进程已经消失，或者很久没有进度更新时，才把任务标记为卡住；这时可以放弃任务并清除占用。还没开始跑的排队项可以直接取消。
+
+  进程退出后的清理:
+    id: dead-process
+    definition: |
+      读取任务队列时会先检查对应进程是否还在。如果进程已经消失，就清除占用标记，再把队列往前推进。
+      有进度记录时，超过两小时没有更新就标记为卡住；没有进度记录时，按实际经过的时间满十二小时来算。
+
+  任务进度摘要:
+    also: progress_view
+    id: progress-view
+    definition: |
+      按任务种类把详细进度的摘要挂到任务快照上；详细进度本身仍由进度模块读写。
+      导入进度由入口接入；管道因此不需要依赖安装模块。
+
+  不保留已完成任务:
+    id: no-history
+    definition: |
+      任务表不保留历史记录，避免完成记录越积越长。
+      “这条任务你还没看过”由界面自己记录。

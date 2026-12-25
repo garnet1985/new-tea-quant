@@ -1,10 +1,11 @@
 name: modules.tag
 package: core
 group: core
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
 description: 标签资产层：按 data.base 路由；per_entity 经 BacktestEngine；global / non_time_series 主进程推进器。execute 同步；异步壳在 BFF/agent。
 display_title: 给任何对象打个标签 - Tag 模块
+site_title: 标签模块 (Tag)
 dependencies:
 - modules.data_manager
 - modules.data_contract
@@ -19,6 +20,9 @@ dependencies:
 - infra.progress
 - infra.module_manager
 changelog:
+- version: 0.6.3
+  changes:
+  - 删掉模块里的旧用户指南；用法改到知识库
 - version: 0.6.2
   changes:
   - 标签制品的语法检查、目录路径和 meta.key 改走 Utils.source

@@ -68,6 +68,6 @@ Windows PowerShell 可用 `python .\launcher.py`。若 `python` 指向旧版本�
 
 数据目录想放到别处：`python install.py --userspace "/你的路径"`。路径里有空格或中文时，整段用引号包住。装完会记在 `.ntq/userspace-path.json`，下次自动用。这个目录写不进去时，不会把失败的路径记下来，换一个能写的目录再装即可。
 
-装依赖或下演示包时网络断了，检查网络后重跑。不想下演示数据，向导里跳过，或用 `python install.py --skip-demo-data`，之后联网再跑 `python cli.py id`。
+装依赖或下演示包时网络断了，检查网络后重跑。国内通常会自动走镜像；判断不准时，可以设 `USE_CHINA_MIRROR=1` 强制走国内镜像，或设成 `0` 强制走官方源。这只影响安装依赖，不影响之后读行情。不想下演示数据，向导里跳过，或用 `python install.py --skip-demo-data`，之后联网再跑 `python cli.py id`。
 
-换库见 [切换数据库](switch_database.md)。在界面里调策略见 [从界面制定策略](use_strategy_workbench.md)。填聊天密钥见 [配置 AI Key](configure_ai_key.md)。
+换库见 [切换数据库](switch_database.md)。在界面里调策略见 [策略工作台](../strategy/strategy_workbench.md)。填聊天密钥见 [配置 AI Key](configure_ai_key.md)。和助手说话见 [怎么和助手对话](../agent.md)。

@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 命令行UI模块：给命令行工具提供一套通用的UI组件，方便其他模块展示结果。
 display_title: 通用命令行的展示组件 - CMD Layout 模块
+site_title: 命令行布局 (CMD Layout)
 dependencies: []
 changelog:
 - version: 0.6.2

@@ -1,83 +1,104 @@
-# Data Source 术语表
+# 数据源 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# 本模块 = 外部 API 抓取与 renew；落库后的读访问走 data_manager；声明式依赖走 data_contract。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 抓进来之后怎么读，见数据管理；策略怎么声明「我要这份数据」，见数据契约。
 
 terms:
-  DataSourceManager:
+  数据源:
+    also: Data Source
+    id: data-source
     definition: |
-      数据源 Facade：发现 userspace mapping、构建 handler、按依赖拓扑执行与 renew。
-      包根导入；不要 deep-import core.service / catalog 或 core.data_source_manager。
-    in_code: "from core.modules.data_source import DataSourceManager"
-    aliases:
-      - "data source manager"
-    avoid:
-      - "deep-import core.service / core.catalog"
-      - "from ...core.data_source_manager import DataSourceManager"
+      从外部把数据拿进来，再写入本地数据库。外部可以是官网，也可以是行情供应商。
+      抓取需要处理限速、重试和先后顺序。数据已经在库里之后怎么读取，是数据管理负责的事。
 
-  BaseProvider:
+  数据提供方:
+    also: Provider
+    id: provider
     definition: |
-      外部 API Provider 基类：封装某一数据供应商的鉴权与 HTTP/SDK 调用。
-      Handler 通过 Provider 拉原始数据。从 contracts 导入。
-    in_code: "contracts.BaseProvider"
-    aliases:
-      - "provider"
-    avoid:
-      - "与 infra.ai 的 AI Provider 混称（本处是行情/基本面数据源）"
+      对接某一个外部网站或供应商的一层，负责登录方式并把原始数据取回来。
+      文档里也叫 Provider。增加一个新来源，通常是增加一个提供方，再加一个对应的处理步骤。
 
-  BaseHandler:
+  数据处理步骤:
+    also: Handler
+    id: handler
     definition: |
-      单数据源同步执行管线：算日期窗、组 ApiJob、调 Provider、落库。
-      每个启用的数据源对应一个 handler 实现。从 contracts 导入。
-    in_code: "contracts.BaseHandler"
-    aliases:
-      - "handler"
-    avoid: []
+      某个已启用数据源的抓取和整理步骤：算出要抓哪些日期，调用提供方，再把结果写成数据库表。
+      提供方回答“找谁拿数据”，处理步骤回答“这类数据怎样抓、怎样整理”。
 
-  ApiJob:
+  启用清单:
+    also: mapping
+    id: mapping
     definition: |
-      单次 API 抓取任务描述（实体、日期窗、接口参数等）。Handler 把它交给 Provider 执行。
-    in_code: "contracts.ApiJob"
-    aliases: []
-    avoid: []
+      用户空间里写明当前要运行哪些数据源、谁先谁后，系统按这份清单查找并排队。
+      字段以已经登记的数据库表为准，不在抓取这一侧再维护一份字段名单。
 
-  ApiJobBundle:
+  依赖顺序:
+    also: 依赖 / topology
+    id: dependency-order
     definition: |
-      一组 ApiJob 的执行与落库批次单元：便于批处理、重试与进度。相对单 Job 是「这一批」。
-    in_code: "contracts.ApiJobBundle"
-    aliases:
-      - "bundle"
-    avoid:
-      - "与 export_import 的 zip bundle 混称"
+      有的数据必须等前面的结果出来后才能抓取。例如先有股票名单，才能按名单抓取每天的行情。
+      数据源按这个先后顺序逐个运行。系统内置的几项依赖会另外单独解析。
 
-  DateRangeService:
+  更新:
+    also: renew
+    id: renew
     definition: |
-      基于 renew 配置计算 last_update 与实体抓取时间窗；委托 date_range_helper /
-      RenewCommonHelper。不要再用已删除的 RenewManager /
-      IncrementalRenewService / RollingRenewService / RefreshRenewService 等旧名。
-    in_code: "DateRangeService；renew 窗计算"
-    aliases:
-      - "日期范围服务"
-    avoid:
-      - "RenewManager"
-      - "IncrementalRenewService / RollingRenewService / RefreshRenewService"
+      第一次通常要把整段历史数据拉齐；之后按天或按周再运行，把新产生的数据补进来，文档里把这种补数据叫做 renew。
+      日常机器默认从官网同步已经整理好的数据。中转站自己到供应商那里抓取属于另一套清单，不要和日常同步混在同一台机器上。
 
-  UpdateMode:
+  增量更新:
+    also: incremental
+    id: incremental
     definition: |
-      renew 模式枚举：incremental（续抓）、refresh（重刷区间）、rolling（滚动窗）。
-      决定 DateRangeService 怎么切抓取窗。见 enums.UpdateMode。
-    in_code: "enums.UpdateMode；incremental | refresh | rolling"
-    aliases:
-      - "renew_mode"
-    avoid: []
+      整段拉齐之后，下一次只补还没有的新数据。
+      要抓哪一段日期由本模块自己计算。以前单独做续传的那套旧名字已经不再使用。
 
-  DATA_SOURCES:
+  日期范围:
+    id: date-range
     definition: |
-      userspace mapping 里启用的数据源字典键集——「当前要跑哪些源」。
-      发现与拓扑执行以这份 mapping 为准。
-    in_code: "userspace mapping；DATA_SOURCES 键集"
-    aliases:
-      - "mapping"
-    avoid: []
+      每次更新前，系统算出这次要从哪天抓到哪天。
+      样本股票有哪些不在这里决定；这里只根据更新设置切出日期范围。
+
+  检查日:
+    also: checked through
+    id: checked-through
+    definition: |
+      一次成功更新之后记下的市场日，表示这个数据源上次是哪天更新的。
+      它和数据日期分开。数据日期是表里最新一行的日期，用来接着往下拉，也显示在更新至。
+      上次更新还在这个源声明的步长里时，列表显示已经更新，即使最新一行更早。
+
+  试运行:
+    also: dry run
+    id: dry-run
+    definition: |
+      试运行时仍然会抓取、整理，但不写入数据库；真正运行时才写进已经登记的表。
+      查找数据源和按顺序排队在试运行时照样进行。
+
+  以表结构为准:
+    also: schema
+    id: schema-from-table
+    definition: |
+      这类数据有哪些列，以已经登记的数据库表为准。
+      如果抓取这一侧再抄一份字段，两边迟早会对不上。
+
+  样本股票名单:
+    also: sample universe
+    id: sample-universe
+    definition: |
+      开发时可以只保留较少的股票，以节省磁盘空间和时间，这份名单由数据管理保管。
+      本模块只按这份名单过滤要抓取的范围，自己不另存一份。
+
+  官网同步与中转抓取:
+    id: official-vs-crawl
+    definition: |
+      用户日常机器默认从官网同步已经整理好的数据。中转站抓取是另一套清单和处理步骤，用于自己去外部供应商取数。
+      两套不是新旧替换关系。部署中转抓取时会覆盖清单和处理步骤，但不会一起覆盖提供方。
+
+  落库:
+    id: persist
+    definition: |
+      抓取并整理完成之后，由数据管理写入已经登记的表。
+      本模块负责发现、排队和抓取过程；表怎样读取、策略怎样声明要什么数据，分别在另外两个模块里。

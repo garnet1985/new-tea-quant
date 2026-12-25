@@ -15,7 +15,7 @@ def test_fees_not_in_active_settings():
     assert out["in_settings"] is False
     assert out["status"] == "ignored"
     assert "market_rules" in out["ssot"]
-    assert "module_doc" in out["next"] or "search_files" in out["next"]
+    assert "search_knowledge" in out["next"]
 
 
 def test_goal_still_active():

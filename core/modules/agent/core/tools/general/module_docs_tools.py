@@ -17,7 +17,6 @@ _CORE_MODULES = Path(__file__).resolve().parents[4]
 _ALLOWED_DOC_NAMES = frozenset(
     {
         "API.md",
-        "USER_GUIDE.md",
         "DECISIONS.md",
         "ARCHITECTURE.md",
         "README.md",
@@ -84,7 +83,7 @@ def _list_module_docs(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]
 
 
 def _read_module_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """读取模块文档全文（截断）。path 如 USER_GUIDE.md 或 docs/USER_GUIDE.md / API.md。"""
+    """读取模块文档全文（截断）。path 如 API.md 或 docs/ARCHITECTURE.md。"""
     args = arguments if isinstance(arguments, dict) else {}
     extra = set(args) - {"module", "path"}
     if extra:
@@ -94,7 +93,7 @@ def _read_module_doc(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
         return {"ok": False, "error": "module 不能为空"}
     raw_path = args.get("path")
     if not isinstance(raw_path, str) or not raw_path.strip():
-        return {"ok": False, "error": "path 不能为空（如 USER_GUIDE.md 或 API.md）"}
+        return {"ok": False, "error": "path 不能为空（如 API.md）"}
     root = _module_root(module)
     if root is None:
         return {"ok": False, "error": f"模块不存在: {module}"}
@@ -247,7 +246,7 @@ def _doc_files(root: Path) -> List[Tuple[str, Path]]:
 
 
 def _resolve_doc(root: Path, raw: str, module: str = "") -> Optional[Tuple[str, Path]]:
-    """解析模块文档路径；白名单 = 静态五个 + wiki 薄入口 canonical 指针目标。
+    """解析模块文档路径；白名单 = 静态四个 + wiki 薄入口 canonical 指针目标。
 
     canonical 目标是语料 SSOT 声明的受控集合（CI 自检存在性），
     对模型放行无害且让 worker 也能读到主题短卡。
@@ -268,8 +267,6 @@ def _resolve_doc(root: Path, raw: str, module: str = "") -> Optional[Tuple[str, 
     candidates = {
         "API.md": root / "API.md",
         "README.md": root / "README.md",
-        "USER_GUIDE.md": root / "docs" / "USER_GUIDE.md",
-        "docs/USER_GUIDE.md": root / "docs" / "USER_GUIDE.md",
         "DECISIONS.md": root / "docs" / "DECISIONS.md",
         "docs/DECISIONS.md": root / "docs" / "DECISIONS.md",
         "ARCHITECTURE.md": root / "docs" / "ARCHITECTURE.md",

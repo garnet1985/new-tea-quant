@@ -9,6 +9,8 @@ sys_meta_data_renew_progress：每个数据源、每个实体、每个周期已�
 
 没有某一行，表示这个实体还没更新过，下次从默认起点拉。
 补记完成会写一行 source=__renew_progress__、entity_id=backfill，避免每次启动都再扫一遍业务表。
+上次成功更新的市场日记在 sys_cache_kv，不写进这张表。拉数起点和「更新至」仍然看各实体自己的数据日期。
+库里若还留着 entity_id=__checked__ 的旧行，读进度时忽略，不当成拉数起点。
 """
 schema = {
     "storage_domain": "data",

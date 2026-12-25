@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 进度模块：按节点 id 写入统一的进度文件，供界面和 PHP 直接读取。
 display_title: 统一管理进度记录 - Progress 模块
+site_title: 进度模块 (Progress)
 dependencies:
 - infra.project_context
 - infra.utils

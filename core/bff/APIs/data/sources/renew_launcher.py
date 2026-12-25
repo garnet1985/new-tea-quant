@@ -111,7 +111,6 @@ class DataRenewLauncher:
     def status(cls) -> Dict[str, Any]:
         from core.modules.data_source import DataSourceManager
 
-        ui = DataSourceManager.read_renew_ui_status()
         with cls._LOCK:
             active = dict(cls._ACTIVE or {})
         if not active:
@@ -122,9 +121,17 @@ class DataRenewLauncher:
                     if isinstance(running.get("payload"), dict)
                     else {}
                 )
+                job_id = str(running.get("job_id") or "")
+                ui = DataSourceManager.read_renew_ui_status(job_id)
+                progress = ui.get("progress") or {}
+                if not progress.get("job"):
+                    latest = DataSourceManager.read_renew_ui_progress()
+                    if str(latest.get("status") or "") == "running":
+                        progress = latest
+                ui = {**ui, "progress": progress}
                 return {
                     "running": True,
-                    "job_id": str(running.get("job_id") or ""),
+                    "job_id": job_id,
                     "source": str(running.get("resource_key") or ""),
                     "force": bool(payload.get("force")),
                     "error": "",
@@ -132,6 +139,7 @@ class DataRenewLauncher:
                     "tasks": ui.get("tasks") or [],
                     "progress": ui.get("progress") or {},
                 }
+            ui = DataSourceManager.read_renew_ui_status()
             return {
                 "running": False,
                 "job_id": "",
@@ -142,9 +150,11 @@ class DataRenewLauncher:
                 "tasks": ui.get("tasks") or [],
                 "progress": ui.get("progress") or {},
             }
+        job_id = str(active.get("job_id") or "")
+        ui = DataSourceManager.read_renew_ui_status(job_id if active.get("running") else "")
         return {
             "running": bool(active.get("running")),
-            "job_id": str(active.get("job_id") or ""),
+            "job_id": job_id,
             "source": str(active.get("source") or ""),
             "force": bool(active.get("force")),
             "error": str(active.get("error") or ""),

@@ -1,83 +1,76 @@
-# Utils 术语表
+# 通用工具 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 与业务无关的通用小工具；不做回测指标 / 因子；不做 pandas/numpy 薄代理。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
 
 terms:
-  Utils:
+  通用工具:
+    also: Utils
+    id: utils
     definition: |
-      通用工具 Facade：挂载 date / types / io / math / markdown / locale / pkg。
-      日期偏移、类型转换、CSV/zip、确定性随机、Markdown 模板、本机是否中国大陆、
-      pip 索引辅助等集中于此，避免各模块互相 import 蛛网。
-      不要把内部 DateUtils / TypeUtils 当公开入口，也不要 deep-import core.date 等包。
-    in_code: "from core.infra.utils import Utils"
-    aliases: []
-    avoid:
-      - "DateUtils / TypeUtils 当公开入口"
-      - "deep-import core.date / core.io / core.math / core.markdown / core.locale / core.pkg_index"
+      和具体业务无关的小工具集中放在这里：日期、类型判断、文件、数学、说明文字、地区、安装源和安全访问。
+      各模块不必各自再写一份，也不需要互相借用内部实现。
 
-  period_type:
+  不做业务:
+    id: no-business
     definition: |
-      日/周/月/季/年等周期类型字符串，用于日期对齐与偏移。常量见 contracts.PERIOD_*
-      （如 PERIOD_DAY / PERIOD_MONTH）。Utils.date 相关 API 认这些值。
-    in_code: "contracts.PERIOD_*；Utils.date.*；PeriodType"
-    aliases:
-      - "PERIOD_DAY"
-      - "PERIOD_MONTH"
-      - "PeriodType"
-    avoid: []
+      这里不计算回测指标，也不计算因子。常用的表格和数组库直接使用，不再多包一层。
+      它也不读取用户目录、不计算业务默认日期、不排交易日历；这些要问项目路径或市场规则。
 
-  is_china:
+  日期和周期:
+    also: Utils.date
+    id: date
     definition: |
-      判断本机是否在中国大陆：看时区地名 / zh_CN 等 locale 信号，不用「UTC+8 / CST-8」
-      当国内判定（许多境外也用 +8）。公开入口 Utils.locale.is_china 或 Utils.is_china。
-    in_code: "Utils.locale.is_china；Utils.is_china"
-    aliases:
-      - "Utils.locale"
-      - "LocaleUtils"
-    avoid:
-      - "按 UTC+8 / CST-8 判断国内"
+      解析日期、处理日期区间，以及按日、周、月、季、年往后推算。
+      业务默认从哪天到哪天，仍然要问项目上下文里的数据配置。
 
-  MarkdownMgr:
+  类型判断:
+    also: Utils.types
+    id: types
     definition: |
-      Markdown 模板填充器：把文中 {{:token}} 占位符替换为给定值。公开入口 Utils.markdown。
-      extract_tokens 等是实现细节，不要当包级导出依赖。
-    in_code: "Utils.markdown.*；{{:token}} 模板"
-    aliases:
-      - "Utils.markdown"
-    avoid:
-      - "extract_tokens 当包级导出"
+      类型转换，以及判断一份数据是不是表格。
+      这些判断挂在类型这一组下面，不再和总入口同名。
 
-  deterministic_unit_float:
+  文件读写:
+    also: Utils.io
+    id: io
     definition: |
-      由字符串 key 派生的确定性 [0,1) 伪随机数：同一 key 永远同一值，用于可复现采样/分桶，
-      而不是每次 random()。公开入口 Utils.math.deterministic_unit_float。
-    in_code: "Utils.math.deterministic_unit_float(key)"
-    aliases:
-      - "Utils.math"
-      - "DeterministicRandom"
-    avoid:
-      - "用 random.random() 冒充可复现"
+      读写表格文件、打包和解开压缩包这类与业务无关的磁盘操作。
+      业务结果应该放在哪里，不由这里决定。
 
-  Utils.io:
+  确定性随机数:
+    also: deterministic unit float
+    id: deterministic-float
     definition: |
-      文件 IO 辅助命名空间：CSV 读写、zip 打包/解压等与业务无关的磁盘操作。
-      业务模块需要简单落盘时优先这里，避免再包一层。
-    in_code: "Utils.io.*"
-    aliases:
-      - "io"
-    avoid: []
+      根据一个字符串计算出一个 0 到 1 之间的数字。同一个名字永远得到同一个数字，方便让抽样或分桶可以复现。
+      它和每次都会变化的随机数不同。
 
-  Utils.pkg:
+  Markdown 占位模板:
+    also: markdown template
+    id: markdown-template
     definition: |
-      包/索引辅助命名空间（原 pip_index 能力收口于此）：解析或构造包索引相关路径/URL，
-      供安装与依赖步骤使用。不要再 deep-import 已删除的独立 pip_index 空壳。
-    in_code: "Utils.pkg.*"
-    aliases:
-      - "pkg"
-      - "pip_index（旧独立模块，已收口）"
-    avoid:
-      - "deep-import core.pkg_index"
+      把说明文字里的占位记号替换成给定的内容。
+      报告或文档生成时用它填空，但它不负责决定填什么业务内容。
+
+  中国大陆地区判断:
+    also: is_china
+    id: is-china
+    definition: |
+      根据时区名称、地区设置这类信号，判断当前环境是否按中国大陆来处理。
+      不把“时差是东八区”当作依据，因为很多境外地区也使用东八区。
+
+  安装源:
+    also: Utils.pkg
+    id: package-index
+    definition: |
+      探测 Python 和前端依赖从哪里下载，以及有哪些可用镜像。安装和依赖步骤会用到。
+      以前单独的空壳入口已经收进这里。
+
+  安全 HTTPS 访问:
+    also: Utils.net
+    id: https
+    definition: |
+      带证书检查的安全网页访问。HTTPS 是网页通信的加密方式，会验证对方身份，避免内容在传输途中被窃听或篡改。
+      调用方不需要自己处理证书细节。

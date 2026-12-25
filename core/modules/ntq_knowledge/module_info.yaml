@@ -1,12 +1,16 @@
 name: modules.ntq_knowledge
 package: core
 group: core
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
-description: NTQ 产品知识库：wiki 薄入口 + 跨模块叙事 + framework_index 与本地检索 Facade。
+description: NTQ 产品知识库：wiki 正文 + 跨模块叙事 + framework_index 与本地检索 Facade。
 display_title: 产品知识库 - NTQ Knowledge
+site_title: 产品知识库 (NTQ Knowledge)
 dependencies: []
 changelog:
+- version: 0.6.3
+  changes:
+  - 标签、助手、数据契约、回测分工等用法写进 wiki 正文，不再指向模块里的旧用户指南
 - version: 0.6.2
   changes:
   - 从 agent 拆出：语料与检索同模块；供 agent explain / 评测复用

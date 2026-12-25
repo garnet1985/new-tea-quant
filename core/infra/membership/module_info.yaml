@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 官网会员通用凭证：设置页写入 userspace，后续会员功能只读状态与凭证。
 display_title: 会员凭证的管理 - Membership 模块
+site_title: 会员认证 (Membership)
 dependencies:
 - infra.project_context
 changelog:

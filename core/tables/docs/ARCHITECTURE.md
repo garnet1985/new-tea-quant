@@ -1,10 +1,10 @@
 # Tables — 架构
 
-**模块：** `tables` · **版本：** `0.6.2`
+**模块：** `tables` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 
-内置表定义的静态仓库。`DataManager` 启动时与 `userspace/extensions/tables` 一并递归发现 `schema.py`，注册 `model.py` 中首个 `DbBaseModel` 子类。
+内置表定义的静态仓库。`DataManager` 启动时与已启用 custom 模块的 `tables/` 一并递归发现 `schema.py`，注册 `model.py` 中首个 `DbBaseModel` 子类。
 
 ---
 
@@ -19,7 +19,7 @@
 
 - 连接管理、DDL 执行、写队列（`infra.db`）
 - 表发现编排、用户表脚手架（`modules.data_manager`）
-- 用户自定义 `cust_*` 表（`userspace/extensions/tables`）
+- 用户自定义 `cust_*` 表（已启用 custom 模块的 `tables/`）
 
 ---
 
@@ -34,7 +34,6 @@ core/tables/
 ├── __test__/
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── USER_GUIDE.md
 ├── stock/
 │   └── <table>/
 │       ├── schema.py
@@ -56,7 +55,7 @@ flowchart LR
   DM[DataManager]
   DM --> Discover["_discover_tables"]
   Discover --> CoreTables["core/tables/**/schema.py"]
-  Discover --> UserTables["userspace/extensions/tables"]
+  Discover --> UserTables["custom module tables/"]
   Discover --> Register["register_table → model.py"]
   Register --> Cache["_table_cache"]
   Caller --> DM
@@ -89,5 +88,4 @@ schema.py（声明）
 - [README](../README.md)
 - [API](../API.md)
 - [术语表](../glossary.yaml)
-- [用户指南](./USER_GUIDE.md)
 - [DataManager 架构](../../modules/data_manager/docs/ARCHITECTURE.md)

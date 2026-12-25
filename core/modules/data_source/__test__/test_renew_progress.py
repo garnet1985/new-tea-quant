@@ -34,12 +34,14 @@ def test_each_source_is_one_step(progress_dir, capsys):
             return self.key
 
     scheduler = DataSourceExecutionScheduler()
-    scheduler.open_progress([Handler("cpi"), Handler("stock_list")], "data-renew-abc")
+    scheduler.open_progress([Handler("cpi"), Handler("stock_indicators")], "data-renew-abc")
     scheduler.begin_source("cpi")
     SyncProgress("cpi").bundles(1, 4, 10)
     scheduler.finish_source("cpi")
-    scheduler.begin_source("stock_list")
-    scheduler.fail_source("stock_list", RuntimeError("超时"))
+    mid = Progress.read("data-renew-abc")
+    assert mid["ratio"] == round(1 / 703, 4)
+    scheduler.begin_source("stock_indicators")
+    scheduler.fail_source("stock_indicators", RuntimeError("超时"))
     scheduler.close_progress()
 
     root = Progress.read("data-renew-abc")
@@ -50,6 +52,8 @@ def test_each_source_is_one_step(progress_dir, capsys):
     assert root["total"] == 2
     assert root["steps"][0]["status"] == "completed"
     assert root["steps"][0]["done"] == 4
+    assert root["steps"][0]["weight"] == 1
+    assert root["steps"][1]["weight"] == 702
     assert root["steps"][1]["status"] == "failed"
     assert "超时" in root["steps"][1]["detail"]
     assert (progress_dir / "data-renew-abc.json").is_file()

@@ -119,6 +119,7 @@ def test_write_and_register_and_validate_missing_table(
         '    "table": "cust_data_feed",\n'
         '    "renew": {\n'
         '        "type": "refresh",\n'
+        '        "update_every": {"unit": "day", "length": 1},\n'
         "    },\n"
         '    "apis": {\n'
         '        "demo": {\n'

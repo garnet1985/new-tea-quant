@@ -16,6 +16,7 @@ class TestBaseHandler:
             "table": "sys_test",
             "renew": {
                 "type": "incremental",
+                "update_every": {"unit": "day", "length": 1},
                 "last_update_info": {"date_field": "date", "date_format": "day"},
                 "job_execution": {"list": "stock_list", "key": "id"},
             },
@@ -46,6 +47,7 @@ class TestBaseHandler:
                 "table": "t",
                 "renew": {
                     "type": "incremental",
+                    "update_every": {"unit": "day", "length": 1},
                     "last_update_info": {"date_field": "date", "date_format": "day"},
                     "job_execution": {"list": "x", "key": "id"},
                 },

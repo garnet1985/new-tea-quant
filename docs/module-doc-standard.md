@@ -1,14 +1,14 @@
 # 模块文档规范
 
-**版本：** 1.8.0  
-**最后更新：** 2026-12-15  
+**版本：** 1.9.0  
+**最后更新：** 2026-12-21  
 **适用范围：** `core/modules/*`、`core/infra/*`（及其他按 core 模块标准收口的主模块）的**文档**；`userspace/modules/*`（custom）文档文首 / `API.md` 约定相同（版本跟模块自身 semver）
 
 > **文档 SSOT：** 模块文档的格式、清单、位置与维护规则以**本文**为准。  
 > **模块规则（代码 / 测试结构 / 版本 / Facade 等）：** [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md)  
 > **可 copy 骨架：** [`docs/doc_templates/module/`](doc_templates/module/)（与真实模块同结构；整棵 copy 后替换 `<xxx>`，删除不需要的可选文件）
 
-**命名迁移：** `OVERVIEW` → `docs/CONCEPTS.md`；glossary 在模块根；临时笔记 → `docs/notes/`；用例索引 → `__test__/TEST_CASES.md`；本模块正式性能 → `__performance__/`。**v1.8.0 起**：`docs/DESIGN.md` 恢复，只写现状理由（为什么现在这样），不记被放弃的方案；`docs/DECISIONS.md` 只保留编号抉择。`docs/CONCEPTS.md` 收薄，不充当术语表。`docs/USER_GUIDE.md` 取消：用户怎么用写在知识库 wiki，白话；已有的一页不要在模块里再留一份。**v1.4.0 至 v1.7.x** 曾把设计并入决策，自本版起分开。**v1.5.0 起**：架构图 / 组件关系图以 **Mermaid** 为 SSOT；禁止用 Unicode/ASCII 方框「手绘」流程图（见 §3.1）。**v1.6.0 起**：标准 Markdown 文首统一为两行（模块·版本 + 最低兼容核心版本）；站点 `ntq_md2html` 按此解析。**v1.7.0 起**：`glossary.yaml` 以**代码中出现的英文概念解释**为主（是什么、为何存在、在代码里对应什么、关键对比）；`aliases` / `avoid` 仍保留但降为辅。
+**命名迁移：** `OVERVIEW` → `docs/CONCEPTS.md`；glossary 在模块根；临时笔记 → `docs/notes/`；用例索引 → `__test__/TEST_CASES.md`；本模块正式性能 → `__performance__/`。**v1.8.0 起**：`docs/DESIGN.md` 恢复，只写现状理由（为什么现在这样），不记被放弃的方案；`docs/DECISIONS.md` 只保留编号抉择。`docs/CONCEPTS.md` 收薄，不充当术语表。`docs/USER_GUIDE.md` 取消：用户怎么用写在知识库 wiki，白话；已有的一页不要在模块里再留一份。**v1.4.0 至 v1.7.x** 曾把设计并入决策，自本版起分开。**v1.5.0 起**：架构图 / 组件关系图以 **Mermaid** 为 SSOT；禁止用 Unicode/ASCII 方框「手绘」流程图（见 §3.1）。**v1.6.0 起**：标准 Markdown 文首统一为两行（模块·版本 + 最低兼容核心版本）；站点 `ntq_md2html` 按此解析。**v1.7.0 起**：`glossary.yaml` 以**代码中出现的英文概念解释**为主（是什么、为何存在、在代码里对应什么、关键对比）；`aliases` / `avoid` 仍保留但降为辅。**v1.9.0 起**：术语表改回解释**文档和实现里的重要概念与名词**，帮助读者看懂模块在做什么、架构怎么走。调用方式、参数、符号写在 `API.md`。各模块按此改写，未改完的文件暂时保持旧结构。
 
 ---
 
@@ -21,13 +21,13 @@
 | 模块根 `README.md` | **是什么 / 干什么**：**纯文字**介绍；**不含**代码块 |
 | 模块根 `API.md` | **怎么调**：公开调用面；与 `__test__/test_api.py` 成对 |
 | 模块根 `QUICKSTART.md` | **可选**；最短可运行路径 |
-| 模块根 `glossary.yaml` | **代码概念解释**：英文标识/领域词是什么、为何存在、代码对应、关键对比；aliases/avoid 辅；与 CONCEPTS 分离 |
+| 模块根 `glossary.yaml` | **概念与名词**：文档和实现里的重要概念是什么、为何存在、和相近概念差在哪；与 CONCEPTS 分离 |
 | 模块根 `module_info.yaml` | 模块元数据（字段见 [CORE 指标 4](../CORE_MODULE_STANDARDS.md)） |
 | 模块 `docs/ARCHITECTURE.md` | 现状：逻辑图、时序图、边界。不写历史 |
 | 模块 `docs/DESIGN.md` | **可选**（架构里有一条路径需要具体理由时必写）；为什么现在这样，不列被放弃的方案 |
 | 模块 `docs/DECISIONS.md` | **可选**（有过重要抉择时必写）；选了什么、为什么选它、放弃了什么 |
 | 模块 `docs/CONCEPTS.md` | **可选**；只写图和术语表都装不下的机制。没有就删掉整份 |
-| 模块 `docs/USER_GUIDE.md` | **不再新建**。用户怎么用写在 `modules.ntq_knowledge` 的 wiki，用白话。模块里若还留着，是没搬完的旧稿 |
+| 模块 `docs/USER_GUIDE.md` | **已取消**。用户怎么用写在 `modules.ntq_knowledge` 的 wiki，用白话。模块里不要再留这一页 |
 | 模块根 `__performance__/` | **可选**；正式本模块性能（目录结构见 [CORE 指标 2](../CORE_MODULE_STANDARDS.md)） |
 | 仓库根 `docs/` | 全局文档、模块准则、本文、可 copy 模板 |
 
@@ -45,7 +45,7 @@
 |---------|------|------|---------|
 | `README.md`（根） | 使用者 | 是什么、干什么 | 文件在模块根 |
 | `API.md`（根） | 调用方 | 公开接口；须有测试覆盖 | 模块根 + `__test__/test_api.py` |
-| `glossary.yaml`（根） | 读代码的人 | 本模块英文概念解释（定义要能帮人读代码） | 文件在模块根；见 §3 glossary |
+| `glossary.yaml`（根） | 读模块文档的人 | 本模块概念与名词（定义要能帮人读懂 README、架构和实现说明） | 文件在模块根；见 §3 glossary |
 | `module_info.yaml`（根） | 维护者 | 元数据 | 见 CORE 指标 4 |
 | `docs/ARCHITECTURE.md` | 维护者 | 结构图、架构图、数据流（若有）；有版本 | 在 `docs/` |
 | 知识库 wiki | 用户和助手 | 怎么用、怎么配、常见坑；白话 | `modules.ntq_knowledge` 的 wiki。已有一页就不要在模块里再写一份 |
@@ -64,7 +64,7 @@
 | 目标 | 文档 |
 |------|------|
 | 是什么、干什么 | `README.md` |
-| 代码里出现的英文概念（是什么 / 对比 / 对应符号） | `glossary.yaml`（与 CONCEPTS **分开**） |
+| 文档和实现里的概念、名词（是什么 / 为何有 / 和相近词差在哪） | `glossary.yaml`（与 CONCEPTS **分开**） |
 | 图装不下的机制 | `docs/CONCEPTS.md`（可选；没有就不要写） |
 | 快速上手 | `QUICKSTART.md`（可选）+ `API.md` |
 | 正确调用 | `API.md` |
@@ -79,7 +79,7 @@
 
 ### 命名与位置
 
-- 根目录文件名固定；`docs/` 下 `ARCHITECTURE.md` / `DESIGN.md` / `DECISIONS.md` / `CONCEPTS.md` / `USER_GUIDE.md` 使用大写（不要小写变体）。
+- 根目录文件名固定；`docs/` 下 `ARCHITECTURE.md` / `DESIGN.md` / `DECISIONS.md` / `CONCEPTS.md` 使用大写（不要小写变体）。
 - ❌ 不并行维护 `api.yaml` / `docs/API.md` 与根目录 `API.md` 多套 API 真源。
 - ❌ 不把唯一人读 API 文档只放在 `docs/` 而模块根缺失 `API.md`。
 
@@ -98,11 +98,11 @@
 
 | | `glossary.yaml` | `docs/CONCEPTS.md` |
 |--|-----------------|-------------------|
-| 写什么 | **单个英文概念**：是什么、为何存在、代码里叫什么、与相近概念差在哪 | 架构图表达不完、又不是一个词的机制 |
+| 写什么 | **单个概念或名词**：是什么、为何存在、与相近概念差在哪 | 架构图表达不完、又不是一个词的机制 |
 | 形态 | 按词条；`definition` 用可读短段（可多句），不是一句话标签 | 短文。能收成图的，图放架构，这里不留平行长文 |
 | 不写什么 | 完整调用教程、目录树、历史选型 | 把每个词再抄一遍定义；把导航分支写成总表 |
 
-二者**不合并**。概念文档不是术语表的加长版。范例：[`core/modules/data_contract/glossary.yaml`](../core/modules/data_contract/glossary.yaml)。
+二者**不合并**。概念文档不是术语表的加长版。范例：[`core/modules/backtest_engine/glossary.yaml`](../core/modules/backtest_engine/glossary.yaml)。
 
 ### 交叉链接（最低要求）
 
@@ -138,7 +138,7 @@
 **最低兼容核心版本：** `<module_info.min_compatible_core>`
 ```
 
-**须带标准文首的文件（存在则检查；范围与 `devcli.py p` 一致）：** `API.md`、`glossary.yaml`、`QUICKSTART.md`、`docs/ARCHITECTURE.md`、`docs/DESIGN.md`、`docs/CONCEPTS.md`、`__performance__/README.md`、`__performance__/CASES.md`、模块内全部 `**/TEST_CASES.md`。`README.md` 与 `docs/` 根下其它 md（如 `USER_GUIDE` / `DECISIONS`）若文首已写版本字段，也必须是完整两行头且等于 SSOT。`docs/notes/` 不检查。
+**须带标准文首的文件（存在则检查；范围与 `devcli.py p` 一致）：** `API.md`、`glossary.yaml`、`QUICKSTART.md`、`docs/ARCHITECTURE.md`、`docs/DESIGN.md`、`docs/CONCEPTS.md`、`__performance__/README.md`、`__performance__/CASES.md`、模块内全部 `**/TEST_CASES.md`。`README.md` 与 `docs/` 根下其它 md（如 `DECISIONS`）若文首已写版本字段，也必须是完整两行头且等于 SSOT。`docs/notes/` 不检查。
 
 版本 bump 语义见 [CORE 指标 11](../CORE_MODULE_STANDARDS.md)。
 
@@ -177,6 +177,8 @@
    - **返回值：** 单值一行 `类型 — 语义`；多字段再用表格
 4. 可选：**错误与异常：**、**举例：**
 
+类或命名空间下若单独写 **状态：** 与 **描述：**，两行之间必须空一行，或改成与方法相同的列表。不要靠行尾空格把它们粘成一段。
+
 **稳定性（硬性）：**
 
 | 项目 / core 版本 | 公开 API「状态」允许值 |
@@ -205,13 +207,13 @@
 | 文档 | 必需内容 | 检查方式 |
 |------|---------|---------|
 | `README.md` | 见下「README 结构」；偏使用者 | 含必须章节；版式见模板 |
-| `glossary.yaml`（根） | 见下「glossary 结构」 | terms 含可读 `definition`；建议 `in_code` / aliases / avoid |
+| `glossary.yaml`（根） | 见下「glossary 结构」 | terms 含可读 `definition`；词条名用中文概念名 |
 | `QUICKSTART.md`（根，可选） | 见下「QUICKSTART 结构」 | 有则含最小示例 |
 | `docs/CONCEPTS.md`（可选） | 见下「CONCEPTS 结构」；只写图和词条装不下的机制 | 有则文首有版本；非词条表；没有就不要这个文件 |
 | `docs/ARCHITECTURE.md` | 见下「ARCHITECTURE 结构」 | 文首有版本；现状逻辑图 |
 | `docs/DESIGN.md`（可选） | 见下「DESIGN 结构」；现状理由 | 有则有版本 |
 | `docs/DECISIONS.md`（可选） | 见下「DECISIONS 结构」；编号抉择 | 有则有版本 |
-| `docs/USER_GUIDE.md` | 不再作为标准文档。用户用法搬进知识库后删除 | 新模块不要建这个文件 |
+| `docs/USER_GUIDE.md` | 已取消。用户用法在知识库 | 不要建这个文件 |
 | `API.md`（模块根） | 见上文 §2；且有 `__test__/test_api.py` 覆盖 | 签名与代码一致；测试存在 |
 
 ### `README.md`（纯文字；模板见 [`README.md`](doc_templates/module/README.md)）
@@ -238,17 +240,19 @@
 
 ### `glossary.yaml`（模板见 [`glossary.yaml`](doc_templates/module/glossary.yaml)）
 
-> **目的（v1.7）：** 帮读代码的人理解本模块里出现的**英文概念**（标识符、枚举值、领域词），不是做中英对照表或「门面/命名空间」这类跨模块通用词堆砌。  
-> **收录标准：** 代码 / API / declaration 里真实出现、且读者常会问「这是什么 / 和那个有什么区别」的词。跨模块通用词（如 Facade）最多一句带过，或省略。  
-> **写法：** `definition` 用短段回答——是什么、为何存在、和相近概念差在哪；可用 `in_code` 点出类型/字段/调用。`aliases` / `avoid` 保留，用于命名纪律，**不能代替解释**。  
-> **不与** `docs/CONCEPTS.md` 合并。
+> **目的（v1.9）：** 解释本模块**文档和实现里的重要概念与名词**，让读者看懂 README、架构、设计和实现说明。术语表回答「这个词是什么意思」，不回答「这个函数怎么调」。  
+> **收录标准：** README、架构、设计、概念说明或实现叙述里真实出现，且读者会问「这是什么 / 和那个有什么区别」的概念。调用签名、参数、字段、内部函数名放在 `API.md`。跨模块通用词若本模块文档离不开，用本模块的意思写一条。  
+> **写法：** 词条名用中文。文档里必须保留的原名或英文，写成 `also`，站点显示为「中文（原名）」。`definition` 用白话短段回答是什么、为何存在、和相近概念差在哪；先用日常说法，金融或计算机里不好懂的词第一次出现时用一句人话说明。必须出现的原名写成「中文（原名）」。  
+> **不写：** 调用示例、导入路径、参数表、为了解释某一个符号而单独立条。  
+> **不与** `docs/CONCEPTS.md` 合并。一步装不下的机制仍写概念说明。  
+> **改写节奏：** 各模块按此改写。尚未改写的文件可以暂时保留旧字段（`in_code` / `aliases` / `avoid`），站点继续按旧结构显示。
 
 | 字段 | 必须 / 建议 | 说明 |
 |------|-------------|------|
-| `terms.<Name>.definition` | 必须 | 可读短段（可多句 YAML `|`）；写清本模块含义与关键对比 |
-| `terms.<Name>.in_code` | 建议 | 对应符号：类名 / 枚举 / 字段 / 典型调用 |
-| `terms.<Name>.aliases` | 建议 | 可接受别名 / 其他上下文叫法 |
-| `terms.<Name>.avoid` | 建议 | 易混、不应混用的名称 |
+| `terms.<中文名>` | 必须 | 词条名，读者在文档里看到的概念 |
+| `terms.<中文名>.definition` | 必须 | 白话短段（可多句 YAML `|`）；写清本模块含义与关键对比，难词先用人话说明 |
+| `terms.<中文名>.also` | 建议 | 文档或实现里的原名；有则站点显示「中文（原名）」 |
+| `terms.<中文名>.id` | 必须 | 页内锚点，小写英文与连字符，如 `formal-slice` |
 
 ### `QUICKSTART.md`（可选；模板见 [`QUICKSTART.md`](doc_templates/module/QUICKSTART.md)）
 
@@ -421,4 +425,4 @@
 - [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md) — 模块创建与维护准则
 - [`doc_templates/module/`](doc_templates/module/) — 可 copy 骨架
 - [`docs/README.md`](README.md) — 仓库文档导航
-- 术语表示例（概念解释向）：[`core/modules/data_contract/glossary.yaml`](../core/modules/data_contract/glossary.yaml)
+- 术语表示例（概念与名词）：[`core/modules/backtest_engine/glossary.yaml`](../core/modules/backtest_engine/glossary.yaml)

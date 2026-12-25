@@ -1,13 +1,16 @@
 name: tables
 package: core
 group: system
-version: 0.6.2
+version: 0.6.3
 min_compatible_core: 0.6.2
 description: 数据表定义：统一 schema.py 发现与注册，按领域（stock/industry/macro/calendar/index/tag/system）组织。
 dependencies:
 - infra.db
 - infra.utils
 changelog:
+- version: 0.6.3
+  changes:
+  - 删掉用户指南；改表步骤写回 README，自定义表路径改到 custom 模块
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

@@ -1,76 +1,76 @@
-# Trace 术语表
+# 使用统计 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 匿名 usage 上报；默认 opt-in；不做强制上报；不做应用内软反馈（走 ntq_external）。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 应用内的文字反馈是另一件事，不在这里。
 
 terms:
-  Trace:
+  匿名使用统计:
+    also: Trace
+    id: trace
     definition: |
-      匿名 usage / behavior 上报 Facade（静态 API，勿实例化）。挂载 config / consent / types。
-      用户同意后才发送；未同意不留上报痕迹。与 UI 请求排障用的 HTTP traceId 不是一回事。
-    in_code: "from core.infra.trace import Trace；Trace.send / consent / config"
-    aliases: []
-    avoid:
-      - "new Trace()"
-      - "与 UI 请求排障 traceId 混淆"
+      在你同意之后，把安装完成、执行了哪类命令这类事件去掉敏感信息，再发送出去。
+      它和排查某一次页面请求时使用的追踪编号不是一回事。统计不会强制上报，也不代替应用内的文字反馈。
 
-  consent:
+  统计同意开关:
+    also: consent
+    id: consent
     definition: |
-      用户 opt-in 同意开关；落盘 userspace/system/config/trace_consent.json
-      （与 .ntq 清理隔离，清缓存不会误关同意）。未同意则 send 为空操作。
-    in_code: "Trace.consent.*；trace_consent.json"
-    aliases:
-      - "trace_consent.json"
-      - "opt-in"
-    avoid: []
+      没有留下同意记录时，不发送普通事件。
+      同意使用条款时，如果还没有选过，才记为同意；设置里已经关掉的，保持关闭。清除缓存不会把同意记录误清掉。
 
-  target_url:
+  安装事件例外:
+    also: track_setup
+    id: setup-events
     definition: |
-      上报 POST 地址。由 modules.ntq_external 登记；可被 userspace/system/config/trace.json
-      或环境变量 NTQ_TRACE_ENDPOINT 覆盖。没登记则不发送。官网 URL 不写在 TraceDefaults 里。
-    in_code: "Trace.config；NTQ_TRACE_ENDPOINT；ntq_external 登记"
-    aliases:
-      - "NTQ_TRACE_ENDPOINT"
-      - "ingest endpoint"
-    avoid:
-      - "在 config_service / contracts 硬编码同一 URL"
+      安装类事件可以由发送方声明为“安装事件”，即使还没有同意日常统计，也可以上报。
+      日常使用事件仍然要看同意开关。
 
-  TraceDefaults:
+  上报地址配置:
+    also: endpoint
+    id: endpoint
     definition: |
-      引擎默认值：超时、队列策略等。不含官网 ingest 地址（地址由 ntq_external 登记）。
-      经 Trace.types.TraceDefaults 或 core/defaults.py。
-    in_code: "Trace.types.TraceDefaults；core/defaults.py"
-    aliases: []
-    avoid:
-      - "在 Defaults 里硬编码 ingest URL"
+      官网模块启动时会登记接收统计的地址。本模块不内置官网地址，读取配置时也不会去加载官网模块。
+      没有登记地址就发不出去，但安装和其他功能仍然可以运行。环境变量和用户配置可以修改已经登记的地址。
 
-  installation_id:
+  脱敏:
+    also: redact
+    id: redact
     definition: |
-      本机持久化的匿名安装标识，格式 ntq_i_<uuid-hex>。用于把事件归到同一安装，
-      不含账号/姓名等 PII。
-    in_code: "installation_id 生成与落盘"
-    aliases: []
-    avoid: []
+      事件里会去掉路径和凭证，可以附带匿名的机器概况，但不包含账号姓名。
+      文档里把这一步叫做脱敏。
 
-  queue:
+  匿名安装编号:
+    also: installation_id
+    id: installation-id
     definition: |
-      本地 outbox：userspace/.ntq/trace/queue 下一事件一文件。发送失败就攒着，
-      BFF / 长进程启动时后台 drain。不是内存队列，重启不丢未发事件（在磁盘上）。
-    in_code: "userspace/.ntq/trace/queue/；drain 逻辑"
-    aliases:
-      - "outbox"
-    avoid: []
+      本机保存的一个编号，用来把事件归到同一次安装。
+      它不包含个人身份信息。
 
-  budget:
+  短进程立即上报:
+    id: send-now
     definition: |
-      一次 send/drain 的时间与条数上限，避免上报拖慢主路径。
-      standard≈1s/5 条，extreme≈2s/10 条。旧名 FlushBudget / flush 已废，用 SendBudget / budget。
-    in_code: "SendBudget；standard / extreme"
-    aliases:
-      - "SendBudget"
-    avoid:
-      - "FlushBudget"
-      - "flush"
+      命令行程序常常几秒就会退出。如果要等攒够一批再发送，进程结束时事件还在内存里。
+      因此会先立即发送，失败时再写入本地，等下次补发。
+
+  本地待发队列:
+    also: queue
+    id: outbox
+    definition: |
+      一条事件对应一个文件。发送失败时先留在本机，重启后也不会丢失。
+      界面服务或长时间运行的程序启动时，会在后台补发这些事件。
+
+  补发限额:
+    also: SendBudget
+    id: send-budget
+    definition: |
+      一次补发会限制总时间和条数，避免上报拖慢正在做的事，或者卡在退出时的网络请求上。
+      没有发完的，留到下一次继续。
+
+  不强依赖官网模块:
+    id: no-import-official
+    definition: |
+      上报地址由官网模块来登记。本模块不会反过来加载官网模块。
+      这样没有官网模块时，统计发不出去，其他功能仍然可以运行。

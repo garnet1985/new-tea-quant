@@ -55,5 +55,7 @@ DuckDB 三个文件默认在 `userspace/system/db/`：`data.duckdb`（行情）�
 - **想并存 demo 与全量数据：** 给 PostgreSQL / MySQL 换一个库名，或给 DuckDB 改 `duckdb.json` 里的文件名。
 - **开发时 DuckDB 单写模式**不适合多进程抢同一个文件；多人/多进程调试更适合 MySQL / PostgreSQL。
 - 表结构由框架建，不要手改 `sys_` 内置表。
+- **升级之后打不开原来的数据：** 先看启动时有没有表结构升级失败。有的话先备份数据库文件，再按提示处理，不要反复重试。
+- 不要直接改 DuckDB 的库文件。删掉 `userspace/system/db/` 等于清掉本地数据，删之前先备份。文件被别的进程占着时，见 [清理 DuckDB 文件占用](fix_duckdb_lock.md)。
 
 概念见 [数据基建](../wiki/data_infrastructure.md)。

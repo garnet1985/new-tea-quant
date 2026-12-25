@@ -1,6 +1,6 @@
 # BFF 架构
 
-**模块：** `bff` · **版本：** `0.6.2`
+**模块：** `bff` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 
@@ -95,7 +95,6 @@ flowchart TB
 ## 相关文档
 
 - [`../README.md`](../README.md)
-- [`USER_GUIDE.md`](USER_GUIDE.md)
 - [`GROUPING.md`](GROUPING.md) — 业务域与 URL
 - [`ORCHESTRATION.md`](ORCHESTRATION.md) — 路由编排索引
 - [`routes/`](routes/) — 各域路由细节

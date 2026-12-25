@@ -23,7 +23,7 @@ from core.modules.data_source.core.service.run_status import (
     ordered_source_keys,
 )
 from core.modules.data_source.core.data_class.handler_mapping import HandlerMapping
-from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS
+from core.modules.data_source.const import RESERVED_DEPENDENCY_KEYS, renew_progress_weight
 from core.modules.data_source.core.reserved_dependencies import (
     resolve_reserved_dependency,
 )
@@ -163,7 +163,11 @@ class DataSourceExecutionScheduler:
                 continue
             node_id = Progress.tree.child_id(root, key)
             nodes[key] = node_id
-            steps.append({"id": node_id, "label": key})
+            steps.append({
+                "id": node_id,
+                "label": key,
+                "weight": renew_progress_weight(key),
+            })
         self._progress_nodes = nodes
         if not steps:
             self._progress_root = ""

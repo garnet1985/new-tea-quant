@@ -4,11 +4,13 @@
 
 配置约定见模块文档（如 [`project_context`](../core/infra/project_context/README.md)）与 `core/default_config/` JSON；不再在仓库根 `docs/` 单独维护配置专题。
 
-## 用户指南（userspace）
+## 怎么用
 
-- [策略开发](../userspace/strategies/USER_GUIDE.md)
-- [数据源扩展](../userspace/modules/ntq_external/data_source/USER_GUIDE.md)
-- [标签扩展](../userspace/tags/USER_GUIDE.md)
+用户怎么用写在知识库，白话：
+
+- [如何编写策略](../core/modules/ntq_knowledge/wiki/wiki/strategy/write_strategy.md)
+- [创建标签](../core/modules/ntq_knowledge/wiki/wiki/create_tag.md)
+- [怎么更新行情](../core/modules/ntq_knowledge/wiki/wiki/ops/renew_data.md)
 - [PostProcess 模块](../core/modules/post_process/README.md)
 - [演示后处理（ntq_demo）](../userspace/modules/ntq_demo/README.md)
 

@@ -39,12 +39,13 @@ new-tea-quant/
 │   │   ├── _template/          模板
 │   │   ├── demo/               演示策略
 │   │   └── settings_example.py 配置示例（带注释）
-│   ├── extensions/             扩展：标签、数据契约、数据源、表、扫描适配器
+│   ├── tags/                   标签场景
+│   ├── modules/                自定义模块：数据契约、数据源、表、扫描后处理
 │   └── system/                 系统配置、数据库文件、备份
 └── docs/                       项目文档
 ```
 
-策略在 `userspace/strategies/`，**不在** `userspace/extensions/`。
+策略在 `userspace/strategies/`。标签在 `userspace/tags/`。
 
 ## 各块做什么
 

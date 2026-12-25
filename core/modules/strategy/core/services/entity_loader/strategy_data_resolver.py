@@ -53,7 +53,7 @@ class StrategyDataResolver:
 
     职责：
     1. 解析 base + required 数据声明
-    2. 注入挂载市场 risk_tags 声明的 data_period 旁路（st / halt，推导）
+    2. 按策略市场注入 risk_tags 声明的旁路（st / halt，推导；不依赖当时是否已 mount）
     3. 用 ContractIssuer.is_global() 分组为 global / per_entity
     4. 供 GlobalEntityCache（加载 global）与 JobBuilder（构建 per_entity job）消费
 
@@ -143,19 +143,33 @@ class StrategyDataResolver:
         return items
 
     def _auto_period_keys(self) -> List[str]:
-        """挂载市场 ``risk_tags`` 声明的 data_period 旁路 key（推导，不手写）。
+        """策略市场 ``risk_tags`` 声明的旁路 key（推导，不手写）。
 
-        仅对 ``stock.kline.*`` base 的股票回测注入；未 mount → 不注入。
+        仅对 ``stock.kline.*`` base 的股票回测注入。
+        市场取 settings.market_id；未写时用已挂载市场，再否则用默认市场。
+        机会盘点在挂载市场规则之前就会分组声明，这里不能因未 mount 而跳过。
         """
         base_key = str(self.base.get("data_key") or "").strip()
         if not base_key.startswith("stock.kline."):
             return []
-        try:
-            from core.modules.market_rules import MarketRules
+        from core.modules.market_rules import MarketRules
 
-            return list(MarketRules.current().auto_inject_contract_keys())
-        except RuntimeError:
-            return []
+        try:
+            market_id = str(self._settings.get("market_id") or "").strip()
+            if not market_id:
+                try:
+                    market_id = str(MarketRules.current().market_id or "").strip()
+                except RuntimeError:
+                    market_id = MarketRules.default_market_id()
+            if not market_id:
+                raise RuntimeError("market_id 为空")
+            return list(
+                MarketRules.for_market(market_id).auto_inject_contract_keys()
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"无法确定回测市场，股票 K 线回测不能省略 ST/停牌数据: {exc}"
+            ) from exc
 
     @staticmethod
     def normalize_indicators(raw: Any) -> Dict[str, Any]:

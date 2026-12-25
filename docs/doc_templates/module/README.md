@@ -39,7 +39,6 @@ A：`<简短文字；原理 → docs/CONCEPTS；上手 → QUICKSTART；调用 �
 - [概念与运作](./docs/CONCEPTS.md)
 - [架构](./docs/ARCHITECTURE.md)
 - [设计与决策](./docs/DECISIONS.md)
-- [用户指南](./docs/USER_GUIDE.md)
 - [测试用例](./__test__/TEST_CASES.md)
 - [性能测试](./__performance__/CASES.md)
 

@@ -76,6 +76,8 @@ export async function fetchDataSourceList({ page = 1, limit = 200 } = {}) {
             renew_type: String(item.renew_type || '').trim(),
             renew_type_label: getDataSourceRenewTypeLabel(item),
             renew_interval_days: item.renew_interval_days ?? null,
+            renew_interval_unit: item.renew_interval_unit || '',
+            renew_interval_length: item.renew_interval_length ?? null,
             rate_limit_per_minute: item.rate_limit_per_minute ?? null,
             requires_auth: Boolean(item.requires_auth),
             auth_ready: Boolean(item.auth_ready),
@@ -88,6 +90,7 @@ export async function fetchDataSourceList({ page = 1, limit = 200 } = {}) {
             update_status: '',
             update_status_label: '',
             update_status_hint: '',
+            updated_through: '',
             origin,
             is_custom: Boolean(item.is_custom),
           };
@@ -108,6 +111,7 @@ function mapFreshnessItem(name, item) {
     update_status: String(item?.update_status || '').trim(),
     update_status_label: String(item?.update_status_label || '').trim(),
     update_status_hint: String(item?.update_status_hint || '').trim(),
+    updated_through: String(item?.updated_through || '').trim(),
     freshness_pending: false,
   };
 }
@@ -116,7 +120,7 @@ function mapFreshnessItem(name, item) {
 const _freshnessInflight = new Map();
 
 /**
- * DS-01：Lazy freshness — DB last update + renew_if_over_days vs data.json.
+ * DS-01：Lazy freshness — last successful check versus the declared update interval.
  * @param {{ names?: string[] }} [options]
  * @returns {Promise<{ items: Record<string, object>, dataEnd: object }>}
  */

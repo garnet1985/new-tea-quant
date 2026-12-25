@@ -11,7 +11,6 @@ import {
   Section,
   Tag,
 } from 'ui';
-import { GridRow } from 'ui/table/dataGrid';
 import { showToast } from 'ui/message/toast';
 import { PageLayout } from 'ntq-ui';
 import {
@@ -90,6 +89,39 @@ function taskPercent(run, progress) {
   const done = Number(progress.sub);
   if (!Number.isFinite(total) || total <= 0) return 0;
   return Math.max(0, Math.min(100, (done / total) * 100));
+}
+
+/** 当前数据源内部进度。数据包和按批抓取是两种步骤，不能只写一个分数。 */
+function liveStepLabel(progress, t) {
+  if (!progress) return '';
+  const detail = String(progress.detail || '');
+  const pack = detail.match(/^数据包 (\d+)\/(\d+)/);
+  if (pack) {
+    return t('ui.data_source.list.live_pack', '数据包 {sub}/{total}', {
+      sub: pack[1],
+      total: pack[2],
+    });
+  }
+  const batch = detail.match(/^抓取 (\d+)\/(\d+)/);
+  if (batch) {
+    return t('ui.data_source.list.live_batch', '批次 {sub}/{total}', {
+      sub: batch[1],
+      total: batch[2],
+    });
+  }
+  if (!(progress.subTotal > 0)) return '';
+  return t('ui.data_source.list.live_step', '当前步骤 {sub}/{total}', {
+    sub: progress.sub,
+    total: progress.subTotal,
+  });
+}
+
+function formatUpdatedThrough(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '—';
+  if (/^\d{8}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+  if (/^\d{6}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}`;
+  return raw;
 }
 
 function elapsedLabel(run, nowSec, t) {
@@ -248,28 +280,6 @@ function DataSourceListPage() {
     });
   }, [rows, nameQuery, taskByName]);
 
-  // 行 slot 身份必须稳定：依赖 jobProgress 会每秒换新函数，DataGrid 整行卸载 → LoadingBars 动画重来
-  const DataSourceGridRow = useCallback((rowProps) => {
-    const run = rowProps.row.__run;
-    const isRunning = run?.status === 'running';
-    const pct = taskPercent(run, jobProgressRef.current);
-    const extra = [
-      isRunning ? 'data-source-list-row--running' : '',
-      isRunning && pct <= 0 ? 'data-source-list-row--running-indeterminate' : '',
-    ].filter(Boolean).join(' ');
-    return (
-      <GridRow
-        {...rowProps}
-        className={[rowProps.className, extra].filter(Boolean).join(' ')}
-        style={{
-          ...rowProps.style,
-          ...(isRunning ? { '--data-source-run-pct': `${pct}%` } : undefined),
-        }}
-      />
-    );
-  }, []);
-
-  const gridSlots = useMemo(() => ({ row: DataSourceGridRow }), [DataSourceGridRow]);
 
   const loadFreshness = useCallback((sourceNames) => {
     setFreshnessLoading(true);
@@ -431,6 +441,7 @@ function DataSourceListPage() {
       if (kind !== 'data_renew') return;
       if (watching || renewingRef.current) return;
       expectJobRef.current = String(job?.job_id || expectJobRef.current || '');
+      setJobProgress(EMPTY_JOB_PROGRESS);
       setRenewing(true);
       setRenewSource(String(job?.resource_key || '').replace(/^\*$/, '') || '');
       startWatch();
@@ -488,6 +499,7 @@ function DataSourceListPage() {
           return;
         }
         expectJobRef.current = started.job_id || '';
+        setJobProgress(EMPTY_JOB_PROGRESS);
         setRenewing(true);
         setRenewSource('');
         watchRef.current();
@@ -512,14 +524,21 @@ function DataSourceListPage() {
   const livePct = jobProgress.stepTotal > 0
     ? Math.round(progressRatio(jobProgress.ratio) * 100)
     : null;
+  const liveSourceName = (() => {
+    const key = jobProgress.source || runningTask?.source;
+    const row = rows.find((item) => item.name === key);
+    return getDataSourceDisplayLabel(row) || runningTitle || key || '…';
+  })();
   const liveLabelParts = [
     t('ui.data_source.list.live_updating', '正在更新 {name}', {
-      name: jobProgress.source || runningTitle || '…',
+      name: liveSourceName,
     }),
     jobProgress.stepTotal > 0
-      ? `${jobProgress.step}/${jobProgress.stepTotal}`
+      ? t('ui.data_source.list.live_sources', '数据源已完成 {step}/{total}', {
+        step: jobProgress.step,
+        total: jobProgress.stepTotal,
+      })
       : t('ui.data_source.list.live_fetching', '正在获取'),
-    jobProgress.subTotal > 0 ? `${jobProgress.sub}/${jobProgress.subTotal}` : '',
     runningTask?.startedAt ? elapsedLabel(runningTask, nowSec, t) : '',
   ].filter(Boolean);
 
@@ -551,15 +570,15 @@ function DataSourceListPage() {
     {
       field: 'update_status',
       headerName: t('ui.data_source.list.col_status', '数据状态'),
-      width: 220,
+      width: 180,
       valueGetter: (params) => resolveUpdateStatusLabel(params.row, t),
       renderCell: (params) => {
         const run = params.row.__run;
         const progress = jobProgressRef.current;
         if (run?.status === 'running') {
           const pct = taskPercent(run, progress);
-          const detail = progress.subTotal > 0 && progress.source === run.source
-            ? `${progress.sub}/${progress.subTotal}`
+          const detail = progress.source === run.source
+            ? (liveStepLabel(progress, t) || t('ui.data_source.list.live_fetching', '正在获取'))
             : t('ui.data_source.list.live_fetching', '正在获取');
           return (
             <span data-ntq-help="data-source-list-status">
@@ -595,6 +614,19 @@ function DataSourceListPage() {
           </span>
         );
       },
+    },
+    {
+      field: 'updated_through',
+      headerName: t('ui.data_source.list.col_updated_through', '更新至'),
+      width: 120,
+      valueGetter: (params) => (
+        params.row.freshness_pending ? '' : formatUpdatedThrough(params.row.updated_through)
+      ),
+      renderCell: (params) => (
+        <span className="ntq-muted">
+          {params.row.freshness_pending ? '—' : (params.value || '—')}
+        </span>
+      ),
     },
     {
       field: 'elapsed',
@@ -639,13 +671,20 @@ function DataSourceListPage() {
       },
     },
     {
-      field: 'renew_interval_days',
+      field: 'renew_interval_length',
       headerName: t('ui.data_source.list.col_interval', '更新间隔'),
       width: 110,
       valueGetter: (params) => {
-        const days = params.row.renew_interval_days;
-        if (days == null || days === '') return '—';
-        return t('ui.data_source.list.interval_days', '{n} 天', { n: days });
+        const unit = params.row.renew_interval_unit;
+        const length = params.row.renew_interval_length;
+        if (length == null || length === '') return '—';
+        if (unit === 'month') {
+          return t('ui.data_source.list.interval_months', '{n} 个月', { n: length });
+        }
+        if (unit === 'quarter') {
+          return t('ui.data_source.list.interval_quarters', '{n} 个季度', { n: length });
+        }
+        return t('ui.data_source.list.interval_days', '{n} 天', { n: length });
       },
     },
     {
@@ -807,7 +846,6 @@ function DataSourceListPage() {
               rows={displayRows}
               columns={columns}
               loading={loading}
-              slots={gridSlots}
               pageSizeOptions={[10, 25, 50, 100]}
               paginationModel={paginationModel}
               onPaginationModelChange={setPaginationModel}

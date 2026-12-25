@@ -1,6 +1,6 @@
 # Tag — 架构
 
-**模块：** `modules.tag` · **版本：** `0.6.2`
+**模块：** `modules.tag` · **版本：** `0.6.3`
 
 **最低兼容核心版本：** `0.6.2`
 
@@ -84,7 +84,6 @@ Tag.execute
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [glossary.yaml](../glossary.yaml)
 - [BOUNDARY_NOTES.md](./notes/BOUNDARY_NOTES.md)

@@ -26,7 +26,10 @@ def _ds_config(
     *,
     with_job_execution: bool = True,
 ) -> DataSourceConfig:
-    renew: Dict[str, Any] = {"type": "refresh"}
+    renew: Dict[str, Any] = {
+        "type": "refresh",
+        "update_every": {"unit": "day", "length": 1},
+    }
     if with_job_execution:
         renew["job_execution"] = {"list": "stocks", "key": "id"}
     raw = {

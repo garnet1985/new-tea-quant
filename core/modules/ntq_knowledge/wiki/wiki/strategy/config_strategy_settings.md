@@ -109,7 +109,9 @@ thr = float(ctx.core.get("ma_length", 20))
 
 - **抽样不写在 `data` 里。** 要抽样时，顶层 `sampling` 设 `use_sampling: True`，`strategy` 用 `random`、`uniform`、`stratified`、`pool` 等，数量是 `sampling_amount`。不写或 `use_sampling` 为假，就是全量。随机和分层可以把种子写在对应的小字典里，同一份种子每次抽到的股票一样。指定几只股票用 `strategy: "pool"`，名单放在 `pool.stock_ids`。
 - **指标怎么用**：在 `indicators` 里按指标名声明，算好后像 K 线字段一样读。字段名、MACD 三列和空值见 [策略里怎么用指标](./indicators.md)。
-- **股票范围流水线**：`stock_list_filter`（先按行业等条件筛）→ `sampling`（再抽样）→ 可选钩子 `to_sample_list`（最后自定义过滤）。
+- **股票范围流水线**：`stock_list_filter`（先按行业等条件筛）→ `sampling`（再抽样）→ 可选钩子 `to_sample_list`（最后自定义过滤）。筛选可以写地区、行业、板块、交易所、上市状态。同一类里写了几个值，满足其中一个就留下；几类一起写，要同时满足。可选的值用 `python cli.py ls stock.industry` 这类命令看，也可以 `python cli.py ls stock` 一次看全。上市状态不是风险警示。抽样还可以用 `blacklist` 排除一批股票。
+- **还要别的数据**：财报、宏观、标签写在 `data.required`。标签要写场景短名，例如 `{"data_key": "tag", "params": {"tag_scenario": "market_cap_tier"}}`。钩子里用 `records.series("tag")` 读。标签要先跑过，见 [标签](../tag.md)。
+- **改短名等于换策略**：`meta.key` 改了，以前的回测版本不会自动跟过来。
 
 ## `goal`（止盈止损）
 

@@ -184,6 +184,25 @@ def _status_label(code: str) -> str:
     return _STATUS_FALLBACKS.get(code, code)
 
 
+def updated_through(config: DataSourceConfig, data_manager) -> str:
+    """这张源已经更新到的日期。多只股票时取最晚的那一个水位。"""
+    if config is None or data_manager is None:
+        return ""
+    if not config.get_date_field():
+        return ""
+    from core.modules.data_source.core.service.date_range.date_range_service import DateRangeService
+
+    try:
+        recorded = DateRangeService().compute_last_update_map({
+            "config": config,
+            "data_manager": data_manager,
+        })
+    except Exception:
+        return ""
+    dates = [str(value).strip() for value in (recorded or {}).values() if str(value or "").strip()]
+    return max(dates) if dates else ""
+
+
 def evaluate_update_status(
     *,
     source_key: str,
@@ -194,7 +213,7 @@ def evaluate_update_status(
     """
     Return ``(update_status, update_status_label, update_status_hint)``.
 
-    Delegates to ``needs_renew_work`` — the same renew date-range stack the pipeline uses.
+    Delegates to ``needs_renew_work``: last successful check versus the declared interval.
     Status codes stay ``needs_update`` / ``up_to_date``; labels follow Locale.t.
     """
     if not data_manager:

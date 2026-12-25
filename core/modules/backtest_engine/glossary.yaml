@@ -1,267 +1,142 @@
-# BacktestEngine 术语表
+# 回测引擎 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 主链路与目录见 docs/ARCHITECTURE.md；slice 算法硬约束见 docs/SLICE_BASED_ALGORITHM.md。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 按片算法的硬约束见 docs/SLICE_BASED_ALGORITHM.md；取舍见 docs/DECISIONS.md。
 
 terms:
-  BacktestEngine:
+  回测引擎:
+    also: Backtest Engine
+    id: backtest-engine
     definition: |
-      回测调度 Facade：把调用方给的 jobs 跑完，自己负责并发、内存预算与编排，不负责业务计算或入库。
-      一次 run 固定走 probe → plan → execute → monitor；业务语义只通过 RunCallbacks 注入。
-      调用方是 strategy / tag 等上层，不要 deep-import core/schedule 或 core/performance。
-    in_code: "from core.modules.backtest_engine import BacktestEngine；BacktestEngine.run / entity_based.run / slice_based.run"
-    aliases:
-      - "backtest_engine"
-      - "回测引擎"
-      - "BE"
-    avoid:
-      - "BacktestScheduler"
-      - "JobPipeline"
-      - "deep-import core.schedule / core.performance 当公开 API"
+      负责把一大批计算按日期一天天往前推进的程序。它决定拆成几批、同时跑几个、最多用多少内存、按什么顺序运行。
+      买不买、卖不卖、结果写到哪里，由标签模块或策略模块自己处理；两边共用这一套安排，不必各自再写一遍。
 
-  entity_based:
+  任务:
+    also: job
+    id: job
     definition: |
-      两种执行模式之一：按实体（或实体 batch）拆成独立 job，用 ProcessPool 并行跑。
-      适合「每股/每标的互不依赖」的工作（如批量算因子）。每个 job 在自己的 worker 里沿 Timeline
-      推进；同一正式时间边界内不做 cross-entity 编排交互。对比 slice_based：那边按日历片装全截面。
-    in_code: "BacktestEngine.Mode / \"entity_based\"；core/schedule/entity_based/"
-    aliases:
-      - "entity parallel"
-      - "embarrassingly parallel jobs"
-    avoid:
-      - "把模式名写成 timeline"
-      - "stock_based only"
-      - "与 slice_based 混称"
+      一次可以单独做完的计算。常见的是计算一只股票的因子，或者把需要在同一天一起看的一组股票放在一起计算。
+      标签模块或策略模块把任务交给回测引擎，引擎检查无误后，按选定的方式向前推进。任务里具体算什么由交任务的一方决定；引擎只认任务编号和任务内容。
 
-  slice_based:
+  按标的并行:
+    also: 按只并行 / entity_based
+    id: entity-based
     definition: |
-      两种执行模式之一：全截面数据按「正式片」（连续若干开市日）从 DB 分次装载与释放，
-      用 reader/compute 预读管道压峰值内存。适合组合模拟等需要同日截面的场景。
-      硬约束：禁止全窗一次加载；算法 SOT 见 docs/SLICE_BASED_ALGORITHM.md。
-      对比 entity_based：那边一 job 一实体并行，不按日历片切 IO。
-    in_code: "BacktestEngine.Mode / \"slice_based\"；core/schedule/slice_based/"
-    aliases:
-      - "calendar slice"
-      - "time-slice bulk"
-    avoid:
-      - "sliced"
-      - "chunk mode"
-      - "全窗一次 JobBundleLoader"
+      两种运行方式之一，也叫逐股运行。文档里的“标的”通常指一只股票。
+      当各只股票不需要互相参考当天数字时，每只股票或一小批股票单独成为一个任务，几个计算同时进行。它适合批量计算因子这类彼此不依赖的工作，每个任务按照自己的日期向前推进。
+      需要同一天把所有股票放在一起看时，应使用按时间片。
 
-  formal_slice:
+  按时间片:
+    also: slice_based
+    id: slice-based
     definition: |
-      slice_based 的装载与调度单元：连续 slice_open_days 个开市日构成一片。
-      N 片 ⇒ 至少 N 次按片 DB 读；不是进度条上随便切的「逻辑进度片」。
-      plan 阶段决定片宽；execute 按片装载、计算、释放。
-    in_code: "slice_open_days；slice_based planner / orchestrator 中的正式片"
-    aliases:
-      - "正式片"
-      - "calendar slice window"
-    avoid:
-      - "仅进度账本上的片（无对应 IO）"
-      - "把任意时间 chunk 都叫 formal_slice"
+      两种运行方式之一。如果把很长一段时间、所有股票的数据一次读进内存，内存可能不够。
+      因此按一段一段的交易日来读：读进来，算完，再释放。它适合组合模拟这类需要同一天一起看的场景。每一段有多长、要不要提前读取后面的段，先用一小段真实数据试运行后再确定。
+      有多少段就要读多少次数据库，不能把整个回测区间一次读完。各只股票彼此不依赖时，使用按标的并行。
 
-  slice_probe:
+  截面数据:
+    also: 截面 / cross-section
+    id: cross-section
     definition: |
-      slice_based 在 plan 前的小块真实试跑：测出每开市日大约占多少内存、读/算各花多久，
-      供规划片宽与 preload_depth。必须是真实路径上的试跑，不能用「假设全窗能装下」代替。
-    in_code: "slice_based probe；plan 前内置探针"
-    aliases:
-      - "head probe"
-      - "slice 探针"
-    avoid:
-      - "用全窗加载代替探针"
-      - "ProbeRegistry（对外概念）"
+      同一个交易日里，这一批股票放在一起看的那一层数据，文档里也叫“截面”。
+      按时间片运行时，引擎按段把这一天范围内的数据读进来，算完再释放。按标的并行时，每个任务自己往前走，同一天不需要把各只股票放在一起计算。
 
-  preload_depth:
+  正式片:
+    also: formal slice
+    id: formal-slice
     definition: |
-      slice_based 读队列预取的正式片数：reader 比 compute 超前装几片。
-      由探针得到的 t_read / t_compute 与内存预算共同决定；压力大时 monitor 可下调。
-      目的是叠掉 IO 等待，不是「一次读满整个回测窗」。
-    in_code: "preload_depth；SliceBasedPerformance / orchestrator 读队列"
-    aliases:
-      - "queue_capacity"
-      - "预读深度"
-    avoid:
-      - "靠一次读满消除等待"
+      按时间片运行时，一次读入内存、算完再释放的那一段连续交易日。
+      每一段有多长由开始运行前的规划决定。进度条上临时切出来的一段，如果没有单独读数据库和释放，就不算正式片。
 
-  Timeline:
+  片宽:
+    id: slice-width
     definition: |
-      日历轴：一次 run 的 simulation window（start/end）以及开市日序列的发布与按 job 推进。
-      有 jobs 时必须先就绪（run 传入 start/end，或 set_timeline）。entity_based 的 worker 沿
-      Timeline 调 on_tick；slice_based 的正式片也落在同一开市日序列上切分。
-    in_code: "contracts.Timeline；BacktestEngine.set_timeline / run(start=, end=, timeline=)"
-    aliases:
-      - "日历轴"
-      - "simulation window 的开市日轴"
-    avoid:
-      - "把执行模式名叫成 timeline"
+      一段正式片里包含多少个交易日。开跑前根据试运行观察到的内存占用和这次可用的内存上限来确定。
+      一段太长会占满内存，一段太短则会增加读取数据库的次数。
 
-  BacktestJob:
+  探针:
+    also: probe
+    id: probe
     definition: |
-      调度层的 job 契约：一次可调度单元，字段是 id + payload（dataclass）。
-      entity_based 的 payload 需 entity_specified；slice_based 需 entity_ids + timeline_point_count。
-      传入 run 时常用可序列化的 job_dict；校验走 BacktestJob.validate_many。
-    in_code: "contracts.BacktestJob；BacktestJob.validate_many(jobs, mode=...)"
-    aliases:
-      - "engine job"
-      - "job"
-    avoid:
-      - "wire"
-      - "wire format"
+      正式开跑前，先拿一小段真实数据试运行一次，文档里把这次试运行叫做探针。
+      按时间片运行时，它用来观察每个交易日大约占用多少内存、读数据和计算各需要多久，再决定每段多长、要不要提前读取。试运行和正式运行使用同一套处理步骤，标签或策略不需要为试运行再写一遍。
+      不能靠“假定整个区间都装得下”来代替这次试运行。
 
-  job_dict:
+  预读:
+    id: preload
     definition: |
-      BacktestJob 的可序列化字典形态：{"id": str, "payload": dict}。跨进程 / API 边界传这个；
-      引擎内部再落到 BacktestJob / JobContext。
-    in_code: "run(..., jobs=[{\"id\", \"payload\"}, ...])"
-    aliases:
-      - "job record"
-    avoid:
-      - "wire"
+      按时间片运行时，负责读数据的一方比计算的一方提前把后面几段读好，这样计算时不用干等数据库。
+      提前读几段由试运行结果和可用内存共同决定；运行过程中如果内存紧张，可以减少预读的段数。预读只是提前读取后面的段，不是一次把整个回测区间读完。
 
-  performance:
+  回溯:
+    id: lookback
     definition: |
-      本次 run 的调度配置 dict（并发度、片宽相关、探针开关等）。由应用方的 dispatch 配置
-      merge 引擎 base 后传入；用户 settings 不得覆盖。entity / slice 各有一套 resolve 路径
-      （EntityBasedPerformance / SliceBasedPerformance）。
-    in_code: "run(..., performance=...)；resolve_*_performance；ENGINE_PERF_KEY / ENUM_PERF_KEY"
-    aliases:
-      - "dispatch performance"
-      - "调度配置"
-    avoid:
-      - "settings.performance"
-      - "global worker.json"
-      - "executor_key"
+      计算今天的结果时，还需要再往前看几天的历史，文档里把这段往回看的历史叫做回溯。
+      需要回溯时，按时间片计算要保留相邻的上一段，不能今天算完就立刻丢掉。需要回溯几天由标签或策略在开跑时指定，不写进策略设置里的那些运行参数。
 
-  task_name:
+  时间轴:
+    also: Timeline
+    id: timeline
     definition: |
-      单次 run 的展示 / 追踪名，写入 JobContext，供进度与日志识别「这是哪一次任务」。
-      不是 job id，也不是业务策略名的强制字段。
-    in_code: "run(..., task_name=...)；JobContext.task_name"
-    aliases: []
-    avoid:
-      - "run_name"
-      - "log_label"
+      这次运行从哪天算到哪天，以及中间有哪些交易日、按什么顺序推进。
+      有任务时需要先准备好这份日期顺序。按标的并行时，每个任务按这些日期向前走；按时间片运行时，正式片也按这些交易日来划分。
 
-  Task:
+  回调钩子:
+    also: 到点处理 / 钩子 / RunCallbacks
+    id: hooks
     definition: |
-      run 内部的一块 partial work（不是整个 run）。寄生主体随模式而变：
-      entity_based = 一个 worker 进程里的一次 ProcessPool 提交；
-      slice_based = 一片正式日历 slice 的 compute。
-      on_task_start / on_task_complete 按 Task 触发；不要把 Task 理解成「整个回测」。
-    in_code: "RunCallbacks.on_task_start / on_task_complete；与 mode 绑定的寄生主体"
-    aliases:
-      - "partial work"
-    avoid:
-      - "把整个 run 叫作一个 Task"
+      标签模块或策略模块事先写好、交给引擎调用的几步处理，文档里也叫“钩子”。
+      引擎只在约定的时刻执行这些步骤，不规定这一刻该买、该卖，还是该保存结果。常见的时刻是：一个任务开始、每经过一个交易日、一个任务结束。按时间片运行时，要读取哪一段数据也可以由这些步骤提供。
+      引擎负责安排怎么运行，买卖和保存结果由这些步骤自己完成。
 
-  RunCallbacks:
+  逐日钩子:
+    also: 每过一天 / on_tick
+    id: on-tick
     definition: |
-      单次 run 的生命周期钩子包。BE 只提供时间点，不暗示业务动作（settle / flush 等由调用方自定）。
-      常见字段：on_task_start / on_tick / on_task_complete；跨进程收包用 on_receive_task_result
-      （slice 默认不调）。slice 装数还可注入 load_per_entity_window。不要把多个 on_* 平铺成 run 参数。
-    in_code: "contracts.RunCallbacks；run(..., callbacks=RunCallbacks(...))"
-    aliases:
-      - "hooks"
-      - "callbacks"
-    avoid:
-      - "run 上平铺多个 on_* 参数"
-      - "对外传 execute_fn="
+      回调钩子里按交易日向前推进的那一步。引擎每走到一个交易日，就请标签或策略执行“这一天该做的事”。
+      这一天具体做什么由标签或策略决定，引擎不在这里写死。
 
-  execute_fn:
+  调度配置:
+    also: 怎么跑的设置 / performance
+    id: dispatch-config
     definition: |
-      引擎内部 worker 入口类型：(JobContext) -> dict。由 TimelineWorkerExecute /
-      SliceWorkerExecute 实现；不是 BacktestEngine.run 的公开参数。业务请走 RunCallbacks。
-    in_code: "TimelineWorkerExecute / SliceWorkerExecute（内部）"
-    aliases:
-      - "worker entry"
-    avoid:
-      - "BacktestEngine.run(..., execute_fn=)"
+      这次运行用到的几个参数，例如同时处理几只股票、每段正式片有多长、要不要先试运行。
+      这些参数由引擎自己的默认值，加上标签或策略自己的设置合并而成。它不读用户在策略设置里填的内容，也不读全局的另一份运行配置，否则同一次回测会有三处数字，不知道听谁的。
 
-  probe:
+  内存预算:
+    also: 内存上限
+    id: memory-budget
     definition: |
-      plan 前引擎内部的试跑：用内置 worker 跑小样本，收集内存与耗时，供规划并发或片宽。
-      对调用方不可见（不是公开 Probe API）。slice_based 上常具体化为 slice_probe。
-    in_code: "entity_based / slice_based 内部 probe 阶段"
-    aliases: []
-    avoid:
-      - "ProbeRegistry"
-      - "把 probe 当成调用方必须实现的插件"
+      这次运行最多可以使用多少内存，根据这台机器的实际情况来确定。
+      按标的并行时，它决定同时能处理几只股票；按时间片运行时，它决定每段多长、要不要提前读取。运行过程中如果内存用得紧张，引擎可以减少同时运行的数量，或者减少预读的段数。
 
-  plan:
+  规划:
+    also: plan
+    id: plan
     definition: |
-      probe 之后、execute 之前：根据机器容量与探针结果生成调度方案（并发度、片宽、preload_depth 等）。
-      产出进入 RunResult.plan；execute 按该方案跑。
-    in_code: "pipeline 的 plan 阶段；RunResult.plan / DispatchPlan"
-    aliases:
-      - "DispatchPlan"
-    avoid: []
+      试运行之后、正式开跑之前的一步。根据这台机器的情况和试运行结果，确定同时处理几只、每段多长、提前读取几段。
+      后面正式运行时按照这份安排执行。
 
-  execute:
+  执行:
+    also: execute
+    id: execute
     definition: |
-      按 plan 真正跑 jobs：entity_based 用 ProcessPool + Timeline 推进；slice_based 用
-      orchestrator 按正式片装载/计算。业务落在 RunCallbacks（尤其 on_tick）里。
-    in_code: "pipeline 的 execute 阶段；Entity / Slice executor"
-    aliases: []
-    avoid: []
+      按照规划真正把任务跑完。按标的并行时，几个计算同时按日期推进；按时间片运行时，按段读入、计算、再释放。
+      具体买卖和保存结果发生在回调钩子里，尤其是逐日钩子那一步。
 
-  monitor:
+  运行时监控:
+    also: 边跑边调整 / monitor
+    id: monitor
     definition: |
-      execute 过程中的采样与调节：看 RSS、耗时、压力，必要时动态调整 in-flight 或 preload_depth。
-      统计进入 RunResult.monitor_stats；不是独立对外监控服务。
-    in_code: "pipeline 的 monitor 阶段；EntityMonitorStats 等"
-    aliases: []
-    avoid: []
+      正式运行过程中，持续观察内存占用和花费的时间。必要时减少同时运行的数量，或者减少预读的段数。
+      这只是这次运行内部的调整，不是另外开一个给人看的监控页面。
 
-  RunResult:
+  运行结果:
+    also: 调度结果 / RunResult
+    id: run-result
     definition: |
-      BacktestEngine.run 的返回汇总：含 plan、monitor_stats、job_results 等调度层结果。
-      表示「这次调度跑得怎样」，不是金融归因报告（那是 analysis / strategy analyzer）。
-    in_code: "BacktestEngine.RunResult"
-    aliases: []
-    avoid:
-      - "DispatchResult"
-      - "把 RunResult 当成策略收益报告"
-
-  JobContext:
-    definition: |
-      worker / 钩子里看到的当前作用域：job_id + payload + task_name 等。
-      on_tick(ctx, point, index) 的 ctx 即此对象；业务从 payload 取实体与参数。
-    in_code: "contracts.JobContext"
-    aliases: []
-    avoid:
-      - "WorkerContext"
-
-  JobReport:
-    definition: |
-      单个 job / task 执行完毕后的报告：success + data + error。
-      汇入 RunResult.job_results；与「整次 run 的 RunResult」区分。
-    in_code: "contracts.JobReport"
-    aliases: []
-    avoid:
-      - "JobResult"
-      - "与 RunResult 混用"
-
-  on_tick:
-    definition: |
-      RunCallbacks 中按日历点推进的钩子：引擎每走到一个开市日（或 slice 内等价推进点）调用一次。
-      业务在此做「这一天该算的事」；BE 不规定 settle/信号等语义。
-    in_code: "RunCallbacks(on_tick=...)；on_tick(ctx, point, index)"
-    aliases: []
-    avoid:
-      - "在引擎内写死业务日终逻辑"
-
-  load_per_entity_window:
-    definition: |
-      slice_based 的数据面回调：按实体与时间窗装数，由调用方注入（如 strategy/tag 的
-      JobBundleLoader.load_per_entity_window）。属于 RunCallbacks 上的装数钩子，不是生命周期 on_*；
-      BE 不依赖 modules.strategy。
-    in_code: "RunCallbacks.load_per_entity_window；contracts.LoadPerEntityWindowFn"
-    aliases:
-      - "LoadPerEntityWindowFn"
-    avoid:
-      - "让 BE deep-import strategy 装数"
+      一次运行结束后的汇总：事先怎么安排的、运行过程中看到了什么、每个任务成功还是失败。
+      它说明这次安排和执行进行得怎样；策略赚了多少、中间亏过多少，由分析和策略自己的报告来写。

@@ -1,82 +1,63 @@
-# Setup 术语表
+# 安装 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块是「首次装好能跑」的编排；不是 setuptools；升级见 infra.updater。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 已经装好之后再升级，见升级模块。
 
 terms:
-  Setup:
+  安装:
+    also: setup
+    id: setup
     definition: |
-      NTQ 安装域 Facade：环境路径/venv、按 profile 跑安装流水线、产物打包、完成态标记、
-      安装期 trace、使用条款。挂载 env / runtime / artifacts / meta / trace / license / types。
-      CLI / launcher / BFF 只调本门面；不要跨模块 deep-import NewTeaQuantSetup /
-      InstallOrchestrator（内部实现，步骤脚本可引用）。
-    in_code: "from core.infra.setup import Setup"
-    aliases: []
-    avoid:
-      - "跨模块直接 import NewTeaQuantSetup / InstallOrchestrator 当公开 API"
-      - "把本模块当成 Python setuptools 打包"
+      第一次使用时，检查环境、创建目录、安装依赖、导入演示数据，让程序能够运行起来。
+      这里说的安装不是给 Python 程序打包；已经装好之后的升级是另一件事。
 
-  InstallOrchestrator:
+  冷启动安装:
+    also: cold start
+    id: cold-start
     definition: |
-      安装外层编排实现：集中调度 CLI / UI / session 安装路径，落在 core/orchestrator.py。
-      产品代码经 Setup.runtime 等入口间接触达；不要当作包根公开 API。
-    in_code: "core/orchestrator.py（install_cli_runtime / install_ui_runtime 等）"
-    aliases: []
-    avoid:
-      - "from core.infra.setup import InstallOrchestrator"
+      第一次运行时，项目自己的运行环境和命令行工具都还不存在。
+      因此安装必须能直接从安装脚本或启动器开始并走完，不能先依赖命令行已经可用。
 
-  install_profile:
+  安装步骤:
+    also: steps
+    id: steps
     definition: |
-      安装画像：cli 或 ui。needs_install / mark_* 按 profile 读写完成态与指纹，
-      使「装 CLI 运行时」与「装 UI 向导」可区分又共享同一套步骤资产。
-    in_code: "InstallProfileName；Setup.runtime.needs_install / mark_*"
-    aliases:
-      - "InstallProfileName"
-      - "cli / ui profile"
-    avoid: []
+      环境检查、依赖安装、用户空间初始化、数据库准备、导入数据，按顺序执行。
+      这些步骤不放进命令行模块，每一步需要的产物也放在对应步骤里准备。
 
-  steps:
+  安装完成状态:
+    also: isReady
+    id: is-ready
     definition: |
-      core/infra/setup/core/steps/ 下的安装步骤包：sys_req_check、resolve_deps、
-      init_userspace、db_connection、import_data 等。每步有自己的 install 逻辑与资产；
-      编排器按序调用。不要把步骤脚本塞进 cli 模块。
-    in_code: "core/infra/setup/core/steps/<step>/…"
-    aliases:
-      - "安装步骤"
-    avoid:
-      - "把步骤脚本放到 cli 模块"
+      命令行和界面安装向导必须看到同一份“已经装好”的记录。
+      如果两边各记一份，刷新安装向导后就会和命令行看到的状态对不上。另外还有一份记录，用来表示依赖和运行环境是否已经安装。
 
-  artifacts:
+  命令行安装和界面安装:
+    also: cli / ui profile
+    id: install-profile
     definition: |
-      安装产物工厂命名空间：打包 init userspace zip、导出演示数据包等，供安装步骤或
-      发布流程使用。打包逻辑集中在 Setup.artifacts，不要在 CLI handler 里再实现一遍。
-    in_code: "Setup.artifacts.*"
-    aliases:
-      - "Setup.artifacts"
-    avoid:
-      - "在 CLI 内实现打包逻辑"
+      可以只安装命令行要用的运行环境，也可以走界面安装向导。
+      两种安装方式可以分开进行，但共用同一套步骤和材料。
 
-  setup_runtime:
+  安装产物:
+    also: artifacts
+    id: artifacts
     definition: |
-      安装向导会话/完成态文件 .ntq/setup-runtime.json。其中 isReady 是 CLI install.py 与
-      UI 向导共用的「装好了」事实来源（pipeline_ready 读它）。两边写同一份，避免
-      CLI 只写 install-state、UI 另写一份互不相通。
-    in_code: "Setup.runtime.pipeline_ready / mark_cli_ready；.ntq/setup-runtime.json"
-    aliases:
-      - "setup-runtime.json"
-      - "pipeline_ready"
-      - "isReady"
-    avoid:
-      - "CLI 只写 install-state.json、UI 另写一份互不相通的进度"
+      用户空间模板包，以及演示、会员、完整数据包的导出结果。
+      打包集中在安装模块里，不在命令行里再做一遍。数据包放在用户空间按种类分开的目录。
 
-  Setup.env:
+  可选依赖注入:
+    id: injected-deps
     definition: |
-      安装期环境命名空间：repo_root、venv 检测/创建、sys.path、requirements 路径等。
-      保证步骤跑在项目 venv 与正确工作目录上。
-    in_code: "Setup.env.repo_root / ensure_venv / ensure_sys_path / …"
-    aliases:
-      - "env"
-    avoid: []
+      安装可以在没有官网模块、没有数据管理模块的情况下，先完成目录和依赖的准备。
+      演示包本地没有时才需要下载；往数据库里导表时才需要数据库。这两处由启动入口接进来，没有接上时只有对应步骤会报错，其他步骤继续执行。
+
+  安装与升级边界:
+    also: setup vs updater
+    id: setup-vs-updater
+    definition: |
+      安装负责“还没有装好”的情况，升级负责“已经装好的环境，原地升到新版本”。
+      两套步骤互不交叉。

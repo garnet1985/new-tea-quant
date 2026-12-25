@@ -1,113 +1,71 @@
-# Machine Capacity 术语表
+# 机器容量 术语表
 # Version: 0.6.2
 # Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块只探测容量并算预算；不做进程池调度、不读业务 settings 里的手动 worker 数。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 真正决定开几个计算进程的，是回测引擎等调度方。本模块只探测和计算建议值。
 
 terms:
-  MachineInfo:
+  机器容量:
+    also: MachineInfo
+    id: machine-capacity
     definition: |
-      本机容量 Facade：读 performance 相关键，解析 CPU/内存预算与可用 worker，探测磁盘类型。
-      BacktestEngine 等调度器据此决定开多少进程、内存预算多少。不要把 MachineInfo 再 export
-      到业务模块空壳；容量类型从 contracts 或 MachineInfo.types 取。
-    in_code: "from core.infra.machine_capacity import MachineInfo"
-    aliases: []
-    avoid:
-      - "把 MachineInfo 再 export 到业务模块空壳"
+      查看这台电脑大概有多少个处理器核心、多少可用内存、磁盘大致属于哪一类，并据此给出建议并行数量和内存预算。
+      本模块不启动任何计算进程，也不会去读业务设置里手写的进程数。
 
-  MachineCapacity:
+  容量快照:
+    also: MachineCapacity
+    id: capacity-snapshot
     definition: |
-      机器容量快照（冻结 dataclass）：cpu_count、memory_budget_mb、memory_floor_mb、reserve_cores。
-      可用 worker 用 get_available_workers(capacity) 算，不在快照字段里。
-      从 contracts 导入，或经 MachineInfo.types；不要从包根 import MachineCapacity。
-    in_code: "contracts.MachineCapacity；MachineInfo.types.MachineCapacity"
-    aliases:
-      - "容量快照"
-    avoid:
-      - "from core.infra.machine_capacity import MachineCapacity"
+      一次探测得到的核心数、内存预算、保底内存和预留核心数。
+      建议能同时运行几个计算任务，是另外计算出来的，不包含在这份快照里。
 
-  performance:
+  调度参数:
+    also: performance
+    id: performance-dict
     definition: |
-      调度性能配置字典（常由上层 merge 后传入）：本模块读取 reserve_cores、memory_budget_mb、
-      memory_floor_mb、worker_memory_fraction 等键来算容量。不是用户 settings.performance
-      （那条路径在 BE 侧禁止覆盖）。
-    in_code: "MachineInfo 解析用的 performance dict"
-    aliases: []
-    avoid:
-      - "main_process_reserve_mb（已移除）"
-      - "dispatch_memory_budget_mb（已移除，只用 memory_budget_mb）"
-      - "settings.performance"
+      上层合并后传入的几个调度数字：预留几个核心、内存预算、保底内存，以及计算进程可用内存的比例。
+      它们不是用户在策略设置里看到的那份运行参数。
 
-  memory_budget_mb:
+  内存预算与保底:
+    also: memory_budget_mb / memory_floor_mb
+    id: budget-and-floor
     definition: |
-      可分配给 worker 池的内存预算（MB）。可为具体数字，或 auto（按 available − floor 再乘
-      worker_memory_fraction）。调度器用它限制并发，避免把机器吃光。
-    in_code: "performance['memory_budget_mb']；capacity.memory_budget_mb"
-    aliases: []
-    avoid:
-      - "dispatch_memory_budget_mb（旧名）"
+      计算任务能用的内存不能把整台电脑剩余的内存都算进去。
+      保底要留给操作系统和主程序，不参与计算预算。自动估算时，会按内存总量和当前可用内存来确定，避免在内存较小的机器上把保底设成零。
 
-  memory_floor_mb:
+  内存预算比例:
+    also: worker_memory_fraction
+    id: memory-fraction
     definition: |
-      机器必须保留的空闲内存底线（MB），不参与 worker 预算。可为 auto。
-      预算从「可用内存减去 floor」再切给 worker，避免系统换页卡死。
-    in_code: "performance['memory_floor_mb']"
-    aliases: []
-    avoid: []
+      自动确定预算时，先扣掉保底，再把剩余的可用内存乘以这个比例，并限制在上下限之间。
+      这样既不会让预算接近零，也不会把内存全部占满。默认值大约是 85%。
 
-  reserve_cores:
+  建议并行数:
+    also: available_workers
+    id: available-workers
     definition: |
-      为系统 / 主进程预留的逻辑核数。available_workers = max(1, cpu_count − reserve_cores)。
-      核留给 OS 与编排进程，不全部塞进 ProcessPool。
-    in_code: "performance['reserve_cores']；get_available_workers"
-    aliases: []
-    avoid: []
+      用核心数减去预留核心数，结果至少留一个。即使探测失败，任务仍然可以运行。
+      这只是建议值，不是已经启动的进程数；文档里把这种计算进程叫做 worker（工作进程）。
 
-  worker_memory_fraction:
+  预留核心:
+    also: reserve_cores
+    id: reserve-cores
     definition: |
-      auto 预算时，(available − floor) 中分给 worker 的比例。默认 0.85，夹在 0.1–1.0。
-      剩下留给主进程与其它开销。
-    in_code: "performance['worker_memory_fraction']"
-    aliases: []
-    avoid: []
+      留给操作系统和负责安排任务的程序使用的核心数，不把全部核心都交给计算进程。
+      否则界面和主程序会一起变慢。
 
-  available_workers:
+  内存探测降级:
+    also: psutil
+    id: memory-fallback
     definition: |
-      建议可用 worker 数 = max(1, cpu_count − reserve_cores)。是容量建议值，不是已经启动的池大小。
-    in_code: "MachineInfo.get_available_workers；capacity 上的 workers 字段"
-    aliases:
-      - "get_available_workers"
-    avoid:
-      - "当成当前已在跑的进程数"
+      内存探测依赖一个可选的系统信息库。该库没有安装，或探测失败时，会使用一个固定的默认值。
+      这样即使探测失败，仍然能启动至少一个计算进程。
 
-  worker_pool_budget_mb:
+  磁盘类型:
+    also: disk_type
+    id: disk-type
     definition: |
-      进程池可用的内存预算（MB）：对 capacity.memory_budget_mb 做至少为 1 的夹紧，
-      供调度器按「每 worker 大约占多少」切并发。
-    in_code: "MachineInfo.worker_pool_budget_mb / 相关解析结果"
-    aliases: []
-    avoid: []
-
-  virtual_memory_mb:
-    definition: |
-      本机 (total_mb, available_mb)。依赖可选 psutil；缺失或失败时返回 (None, None) 并走
-      内置 fallback，避免没装 psutil 就无法跑。公开方法名是 virtual_memory_mb（不再是下划线私有）。
-    in_code: "MachineInfo.virtual_memory_mb()"
-    aliases:
-      - "psutil fallback"
-    avoid:
-      - "MachineInfo._virtual_memory_mb（已改为公开 virtual_memory_mb）"
-
-  disk_type:
-    definition: |
-      介质粗分类：ssd / hdd / unknown（contracts.DiskType）。Linux/macOS 认 path 所在卷；
-      Windows 汇总本机 PhysicalDisk（见 DEC-03）。不要把磁盘序列号或设备路径报到 Trace。
-    in_code: "MachineInfo.get_disk_type(path) -> ssd|hdd|unknown；contracts.DiskType"
-    aliases:
-      - "get_disk_type"
-      - "ssd"
-      - "hdd"
-    avoid:
-      - "把磁盘序列号或设备路径上报到 Trace"
+      调用方只需要知道磁盘大概是固态硬盘、机械硬盘，还是无法判断。
+      有的系统按路径所在的磁盘判断；有的系统会汇总本机物理磁盘的情况，类型不一致时可能返回无法判断。本模块不会上报磁盘序列号或设备路径。

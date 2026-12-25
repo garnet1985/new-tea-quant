@@ -5,6 +5,7 @@ version: 0.6.2
 min_compatible_core: 0.6.2
 description: 使用追踪模块：追踪一些重要事件的模块，用于改善用户体验，统计分析错误的模块。
 display_title: 追踪事件 - Trace 模块
+site_title: 轨迹追踪模块 (Trace)
 dependencies:
 - infra.project_context
 - infra.machine_capacity

@@ -15,6 +15,7 @@ from core.modules.data_source.core.progress import tick_renew_leaf
 logger = logging.getLogger(__name__)
 
 _BATCH_IDS = 100
+_BATCH_QUARTERS = 4
 _QUARTER = re.compile(r"^(\d{4})Q([1-4])$")
 
 
@@ -46,7 +47,7 @@ def pull_table(handler: Any, jobs: List[Any]) -> int:
 
 
 def pull_entities(handler: Any, jobs: List[Any]) -> int:
-    """先导入缓存文件，剩下的缺口按最多 100 只、最长一年一批入库。"""
+    """先导入缓存文件，剩下的缺口按官网给出的单批只数和窗口入库。"""
     if not jobs:
         print(f"[{handler.get_key()}] 已是最新，跳过", flush=True)
         return 0
@@ -59,12 +60,19 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
         raise ValueError("没有官网数据源 ntq")
     config = handler.context.get("config")
     table = config.get_table_name()
-    jobs, saved = _apply_remote_plan(handler, provider, table, jobs)
-    batches = _batches(jobs)
+    jobs, saved, packs, limits = _apply_remote_plan(handler, provider, table, jobs)
+    batches = _batches(jobs, limits)
     total = len(batches)
+    source = str(handler.get_key() or "")
     if total == 0:
+        if packs:
+            tick_renew_leaf(packs, packs, source=source, detail=f"数据包 {packs}/{packs}")
         print(f"[{handler.get_key()}] 缓存已覆盖，无需按批拉取", flush=True)
         return saved
+    # 数据包和批次算进同一条进度。数据包导完时如果还要按批拉，不能先到 100%。
+    span = packs + total
+    if packs:
+        tick_renew_leaf(packs, span, source=source, detail=f"数据包 {packs}/{packs}")
     for index, (ids, start, end) in enumerate(batches, start=1):
         page = provider.sync_batch(table, ids, start=start, end=end)
         rows = page.get("rows") or []
@@ -74,7 +82,9 @@ def pull_entities(handler: Any, jobs: List[Any]) -> int:
         if not page.get("next_start"):
             for entity_id in ids:
                 _note_settled(handler, entity_id, page)
-        handler.progress.bundles(index, total, saved)
+        line = f"抓取 {index}/{total}，已写入 {saved} 行"
+        print(f"[{handler.get_key()}] {line}", flush=True)
+        tick_renew_leaf(packs + index, span, source=source, detail=line)
     print(f"[{handler.get_key()}] 抓取结束 {total}/{total}，已写入 {saved} 行", flush=True)
     return saved
 
@@ -116,7 +126,7 @@ def _pull(handler: Any, table: str, start: Optional[str], end: Optional[str]) ->
 def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any]) -> tuple:
     """一次把缺口交给远端。先导入它指定的文件，再只留下它点名的单股区间。"""
     if not hasattr(provider, "plan_entities"):
-        return jobs, 0
+        return jobs, 0, 0, _batch_limits(None)
     ranges = []
     for job in jobs:
         entity_id = _entity_id(job)
@@ -125,13 +135,14 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
         if entity_id and start and end:
             ranges.append({"id": entity_id, "start": start, "end": end})
     if not ranges:
-        return jobs, 0
+        return jobs, 0, 0, _batch_limits(None)
     try:
         plan = provider.plan_entities(table, ranges, "all")
     except Exception:
         print(f"[{handler.get_key()}] 远端没有返回更新计划，改为按批拉取", flush=True)
         logger.warning("官网没有返回更新计划，改为按股票拉取", exc_info=True)
-        return jobs, 0
+        return jobs, 0, 0, _batch_limits(None)
+    limits = _batch_limits(plan)
     files = [item for item in (plan.get("files") or []) if isinstance(item, dict) and item.get("path")]
     left = []
     for item in plan.get("stocks") or []:
@@ -157,6 +168,9 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
         )
     saved = 0
     total_files = len(files)
+    # 远端计划已经给出剩下要按批拉的股票，数据包阶段就按「包 + 批次」计进度。
+    ahead = len(_batches(left, limits))
+    span = total_files + ahead if ahead else total_files
     for index, item in enumerate(files, start=1):
         if not isinstance(item, dict):
             continue
@@ -167,11 +181,11 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
         except Exception:
             print(f"[{handler.get_key()}] 数据包导入失败，改为按股票拉取", flush=True)
             logger.warning("数据包导入失败", exc_info=True)
-            return jobs, saved
+            return jobs, saved, index - 1, limits
         saved += imported
         tick_renew_leaf(
             index,
-            total_files,
+            span,
             source=str(handler.get_key() or ""),
             detail=f"数据包 {index}/{total_files}",
         )
@@ -179,49 +193,84 @@ def _apply_remote_plan(handler: Any, provider: Any, table: str, jobs: List[Any])
             f"[{handler.get_key()}] 数据包 {index}/{total_files} 已导入 {imported} 行，截止 {through}",
             flush=True,
         )
-    return left, saved
+    return left, saved, total_files, limits
 
 
-def _batches(jobs: List[Any]) -> List[Tuple[List[str], str, str]]:
-    """同一闭区间的股票合成一批，每批最多 100 只。超过一年再切开。"""
-    grouped: Dict[Tuple[str, str], List[str]] = {}
-    order: List[Tuple[str, str]] = []
+def _batch_limits(plan: Optional[Dict[str, Any]]) -> Dict[str, Optional[int]]:
+    """官网没说上限时，仍按现在线上的 100 只、一年。"""
+    ids = _BATCH_IDS
+    days: Optional[int] = None
+    quarters = _BATCH_QUARTERS
+    if isinstance(plan, dict):
+        raw_ids = plan.get("batch_ids")
+        if isinstance(raw_ids, int) and raw_ids > 0:
+            ids = raw_ids
+        raw_days = plan.get("batch_days")
+        if isinstance(raw_days, int) and raw_days > 0:
+            days = raw_days
+        raw_quarters = plan.get("batch_quarters")
+        if isinstance(raw_quarters, int) and raw_quarters > 0:
+            quarters = raw_quarters
+    return {"ids": ids, "days": days, "quarters": quarters}
+
+
+def _batches(jobs: List[Any], limits: Optional[Dict[str, Optional[int]]] = None) -> List[Tuple[List[str], str, str]]:
+    """窗口重叠的股票并进同一段，再按官网给的只数切开。"""
+    limits = limits or _batch_limits(None)
+    batch_ids = int(limits.get("ids") or _BATCH_IDS)
+    parsed: List[Tuple[str, str, str]] = []
     for job in jobs:
         entity_id = _entity_id(job)
         start = str(getattr(job, "start_date", "") or "")
         end = str(getattr(job, "end_date", "") or "")
         if not entity_id or not start or not end or start > end:
             continue
-        for chunk_start, chunk_end in _closed_chunks(start, end):
-            key = (chunk_start, chunk_end)
-            if key not in grouped:
-                grouped[key] = []
-                order.append(key)
-            if entity_id not in grouped[key]:
-                grouped[key].append(entity_id)
+        parsed.append((entity_id, start, end))
+    if not parsed:
+        return []
+    span_start = min(item[1] for item in parsed)
+    span_end = max(item[2] for item in parsed)
     batches: List[Tuple[List[str], str, str]] = []
-    for key in order:
-        ids = grouped[key]
-        for offset in range(0, len(ids), _BATCH_IDS):
-            batches.append((ids[offset:offset + _BATCH_IDS], key[0], key[1]))
+    for chunk_start, chunk_end in _closed_chunks(span_start, span_end, limits):
+        ids: List[str] = []
+        starts: List[str] = []
+        ends: List[str] = []
+        for entity_id, start, end in parsed:
+            if start > chunk_end or end < chunk_start:
+                continue
+            if entity_id not in ids:
+                ids.append(entity_id)
+            starts.append(max(start, chunk_start))
+            ends.append(min(end, chunk_end))
+        if not ids:
+            continue
+        req_start = min(starts)
+        req_end = max(ends)
+        for offset in range(0, len(ids), batch_ids):
+            batches.append((ids[offset:offset + batch_ids], req_start, req_end))
     return batches
 
 
-def _closed_chunks(start: str, end: str) -> List[Tuple[str, str]]:
+def _closed_chunks(start: str, end: str, limits: Optional[Dict[str, Optional[int]]] = None) -> List[Tuple[str, str]]:
     """闭区间切块。下一块从上一段结束日的次日（或下一季度）开始。"""
+    limits = limits or _batch_limits(None)
     if "Q" in start or "Q" in end:
-        return _quarter_chunks(start, end)
-    return _day_chunks(start, end)
+        return _quarter_chunks(start, end, int(limits.get("quarters") or _BATCH_QUARTERS))
+    days = limits.get("days")
+    return _day_chunks(start, end, days if isinstance(days, int) else None)
 
 
-def _day_chunks(start: str, end: str) -> List[Tuple[str, str]]:
+def _day_chunks(start: str, end: str, span_days: Optional[int] = None) -> List[Tuple[str, str]]:
     cursor = _parse_ymd(start)
     last = _parse_ymd(end)
     if cursor is None or last is None:
         return [(start, end)] if start <= end else []
     chunks: List[Tuple[str, str]] = []
     while cursor <= last:
-        chunk_end = min(last, _batch_day_limit(cursor))
+        if span_days is None:
+            chunk_end = min(last, _batch_day_limit(cursor))
+        else:
+            chunk_end = min(last, cursor + timedelta(days=max(1, span_days) - 1))
         chunks.append((cursor.strftime("%Y%m%d"), chunk_end.strftime("%Y%m%d")))
         cursor = chunk_end + timedelta(days=1)
     return chunks
@@ -250,15 +299,16 @@ def _parse_ymd(value: str) -> Optional[date]:
     return parsed
 
 
-def _quarter_chunks(start: str, end: str) -> List[Tuple[str, str]]:
+def _quarter_chunks(start: str, end: str, span_quarters: int = _BATCH_QUARTERS) -> List[Tuple[str, str]]:
     left = _quarter_index(start)
     right = _quarter_index(end)
     if left is None or right is None:
         return [(start, end)] if start <= end else []
+    width = max(1, span_quarters)
     chunks: List[Tuple[str, str]] = []
     cursor = left
     while cursor <= right:
-        chunk_end = min(right, cursor + 3)
+        chunk_end = min(right, cursor + width - 1)
         chunks.append((_quarter_label(cursor), _quarter_label(chunk_end)))
         cursor = chunk_end + 1
     return chunks

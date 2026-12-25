@@ -18,6 +18,7 @@ changelog:
   changes:
   - 自定义表落盘的语法检查和目录名改走 Utils.source
   - 主库句柄关闭后，DataManager 单例重新 initialize，避免日历仍读旧连接
+  - MySQL 读出的 JSON 缓存收成对象，避免调用方按字典取值失败
 - version: 0.6.1
   changes:
   - 交易日历 latest completed：今日收盘后不再回退前一开市日

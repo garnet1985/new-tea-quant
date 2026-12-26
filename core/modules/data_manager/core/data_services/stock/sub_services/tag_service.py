@@ -123,7 +123,7 @@ class TagDataService(BaseDataService):
         if row:
             return row
         # 策略 data.required 常写 meta.key；库内 name 是目录路径
-        return self._tag_scenario_model.load_one("key = %s", (needle,))
+        return self._tag_scenario_model.load_by_key(needle)
     
     
     def save_scenario(

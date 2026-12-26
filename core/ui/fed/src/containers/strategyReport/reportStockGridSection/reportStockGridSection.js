@@ -32,7 +32,8 @@ function ReportStockGridSection({
   }
 
   const hasRows = Array.isArray(filteredRows) && filteredRows.length > 0;
-  const showTable = Boolean(overlay || hasRows || !hideWhenEmpty);
+  const searchActive = String(gridProps.searchValue ?? '').trim() !== '';
+  const showTable = Boolean(overlay || hasRows || !hideWhenEmpty || searchActive);
   if (!showTable) {
     return emptyFallback === undefined
       ? (

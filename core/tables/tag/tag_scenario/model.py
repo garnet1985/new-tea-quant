@@ -23,6 +23,11 @@ class SysTagScenarioModel(DbBaseModel):
         """按唯一 name 加载单条 scenario"""
         return self.load_one("name = %s", (name,))
 
+    def load_by_key(self, key: str) -> Optional[Dict[str, Any]]:
+        """按 meta.key 加载。``key`` 是保留字，列名按方言引用。"""
+        col = self._schema_manager().quote_ddl_identifier("key")
+        return self.load_one(f"{col} = %s", (key,))
+
     def save_records(self, records: List[Dict[str, Any]]) -> int:
         """批量 upsert，按主键 id 去重（由同步脚本使用）"""
         return self.upsert_many(records, unique_keys=["id"])

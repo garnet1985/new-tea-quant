@@ -11,6 +11,7 @@ changelog:
 - version: 0.6.3
   changes:
   - 删掉用户指南；改表步骤写回 README，自定义表路径改到 custom 模块
+  - 标签场景按 key 查询时给保留字列名加引用，MariaDB 不再报语法错误
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

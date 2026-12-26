@@ -1,8 +1,8 @@
 # Series Relation（`modules.series_relation`）
 
-**模块：** `modules.series_relation` · **版本：** `0.6.2`
+**模块：** `modules.series_relation` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 简介
 

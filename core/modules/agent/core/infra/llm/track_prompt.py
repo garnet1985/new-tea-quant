@@ -5,8 +5,8 @@ from __future__ import annotations
 
 def track_local_prompt(*, kind: str, question: str, intent: str) -> None:
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.ai import member_channel
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.ai import member_channel
 
         if not ntq_enabled() or not member_channel.member_token():
             return

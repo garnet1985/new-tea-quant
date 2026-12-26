@@ -33,7 +33,7 @@ core/bff/APIs/tag/
 - **执行**：BFF `TagRunLauncher.trigger` → `start_now` 后台 `Tag().execute`；进度经 Tag Facade。
 - **第 1 层互斥（tag↔tag）**：进程内 tag run 锁。
 - **第 2 层互斥（全局 pipeline）**：`pipeline_lease`。
-- **Progress 文件**：`userspace/.ntq/tmp/progress/tag-run/{tag_key}__{job_id}.json`；轮询只读。
+- **Progress 文件**：`userspace/system/.ntq/tmp/progress/tag-run/{tag_key}__{job_id}.json`；轮询只读。
 
 ## T1 路由 × 编排步骤
 

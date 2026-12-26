@@ -149,8 +149,10 @@ class DataSourceManagerHelper:
         - 单级简写: "kline.KlineHandler"
         """
         # 已经是完整 userspace 路径，直接返回
-        if handler_path.startswith("userspace.modules.") or handler_path.startswith(
-            "userspace.extensions."
+        if (
+            handler_path.startswith("userspace.modules.")
+            or handler_path.startswith("userspace.extension.")
+            or handler_path.startswith("core.modules.")
         ):
             return handler_path
 
@@ -170,7 +172,7 @@ class DataSourceManagerHelper:
         # 简写默认落到官网续传包 ntq_external
         module_path = ".".join(module_parts)
         return (
-            "userspace.modules.ntq_external.data_source.handlers."
+            "core.modules.ntq_external.core.data_source.handlers."
             f"{module_path}.{class_name}"
         )
 

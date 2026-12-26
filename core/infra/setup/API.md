@@ -1,8 +1,8 @@
 # Setup API 文档
 
-**模块：** `infra.setup` · **版本：** `0.6.2`
+**模块：** `infra.setup` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 的 `version` / `compatible_core_versions` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -148,7 +148,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.4.4`（`import_data_pack`：同轨扩展）
-- **描述：** 导入演示/会员等数据包（`SetupDataInstaller`）。目录为 `userspace/.ntq/packages/{demo|member|…}/`；无 zip 时走已注入 fetcher；`force` 重新拉取并全量重导；BFF / CLI 只留壳，勿 deep-import installer
+- **描述：** 导入演示/会员等数据包（`SetupDataInstaller`）。目录为 `userspace/system/.ntq/packages/{demo|member|…}/`；无 zip 时走已注入 fetcher；`force` 重新拉取并全量重导；BFF / CLI 只留壳，勿 deep-import installer
 
 #### install_ui / check_ui_prerequisites / launch_ui / set_ui_dev_mode
 
@@ -196,7 +196,7 @@
 
 ### artifacts
 
-**描述：** 安装产物工厂（userspace zip；数据包导出到 `userspace/.ntq/packages/{demo|member|full}/`）
+**描述：** 安装产物工厂（userspace zip；数据包导出到 `userspace/system/.ntq/packages/{demo|member|full}/`）
 
 #### package_userspace
 
@@ -214,7 +214,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
-- **描述：** 导出安装/会员数据包到 `userspace/.ntq/packages/{demo|member|full}/`；`argv` 同 `python -m core.infra.setup.core.steps.import_data.export`（需 `--demo` / `--member` / `--full`；无参数只打印帮助；前导 `--` 会在内部去掉）
+- **描述：** 导出安装/会员数据包到 `userspace/system/.ntq/packages/{demo|member|full}/`；`argv` 同 `python -m core.infra.setup.core.steps.import_data.export`（需 `--demo` / `--member` / `--full`；无参数只打印帮助；前导 `--` 会在内部去掉）
 
 #### clear_static_data_packages
 
@@ -223,7 +223,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.2.1`
-- **描述：** 删除 `userspace/.ntq/packages/{demo,member,full}`；返回清理的目录数
+- **描述：** 删除 `userspace/system/.ntq/packages/{demo,member,full}`；返回清理的目录数
 
 #### load_stock_universe / sample_stratified_stock_pool / log_sampling_report
 

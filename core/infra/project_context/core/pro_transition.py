@@ -65,7 +65,7 @@ def _write_prefs(data: Dict[str, Any]) -> None:
 def _clear_assumed_cutoff() -> Optional[str]:
     from core.infra.project_context import ProjectContext
 
-    path = ProjectContext.path.get_user_config_root() / "data.json"
+    path = ProjectContext.path.get_data_config_path()
     if not path.is_file():
         return None
     try:

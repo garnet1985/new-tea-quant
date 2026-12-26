@@ -10,7 +10,7 @@ from core.infra.project_context import ProjectContext
 
 
 class TempCleanup:
-    """清理 userspace/.ntq、策略 results/。"""
+    """清理 userspace/system/.ntq、策略 results/。"""
 
     @staticmethod
     def _rm_tree(path: Path) -> None:
@@ -118,7 +118,7 @@ class TempCleanup:
     @staticmethod
     def clear_userspace_ntq_dir() -> None:
         """
-        删除 ``userspace/.ntq/``（进度、pipeline 租约、tmp 等）。
+        删除 ``userspace/system/.ntq/``（进度、pipeline 租约、tmp 等）。
 
         不触碰仓库根 ``.ntq/``（含 install-state 等开发缓存）。
         """
@@ -129,7 +129,7 @@ class TempCleanup:
 
     @staticmethod
     def clear_static_data_packages() -> int:
-        """删除 ``userspace/.ntq/packages/{demo,member,full}`` 与旧 install_demo。"""
+        """删除 ``userspace/system/.ntq/packages/{demo,member,full}`` 与旧 install_demo。"""
         from core.infra.setup import Setup
 
         return Setup.artifacts.clear_static_data_packages()

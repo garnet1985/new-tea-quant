@@ -38,9 +38,9 @@ class DiscoveryManager:
         """解析配置在 core / userspace 下的路径，不读取内容。"""
         rel_domain = DiscoveryManager._normalize_domain(domain)
         pid = DiscoveryManager._normalize_config_id(config_id)
-        core_dir, user_dir = DiscoveryManager._domain_dirs(rel_domain)
+        core_dir, _user_dir = DiscoveryManager._domain_dirs(rel_domain)
         core_path = DiscoveryManager._config_path(core_dir, pid)
-        user_path = DiscoveryManager._config_path(user_dir, pid)
+        user_path = DiscoveryManager._user_config_path(rel_domain, pid)
         return DiscoveredConfig(
             domain=rel_domain,
             config_id=pid,
@@ -70,8 +70,8 @@ class DiscoveryManager:
         core_path = discovered.core_path or DiscoveryManager._config_path(
             DiscoveryManager._domain_dirs(rel_domain)[0], pid
         )
-        user_path = discovered.user_path or DiscoveryManager._config_path(
-            DiscoveryManager._domain_dirs(rel_domain)[1], pid
+        user_path = discovered.user_path or DiscoveryManager._user_config_path(
+            rel_domain, pid
         )
 
         if merge_fn is None:
@@ -132,6 +132,15 @@ class DiscoveryManager:
     @staticmethod
     def _config_path(directory: Path, config_id: str) -> Path:
         return directory / f"{config_id}.json"
+
+    @staticmethod
+    def _user_config_path(domain: str, config_id: str) -> Path:
+        if not domain and config_id == "data":
+            return PathManager.get_data_config_path()
+        if not domain and config_id == "worker":
+            return PathManager.get_worker_config_path()
+        _core_dir, user_dir = DiscoveryManager._domain_dirs(domain)
+        return DiscoveryManager._config_path(user_dir, config_id)
 
     @staticmethod
     def _not_found_message(

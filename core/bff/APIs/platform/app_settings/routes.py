@@ -20,7 +20,7 @@ def get_database_settings():
 
 @settings_api_bp.route("/v1/settings/database", methods=["POST"])
 def post_database_settings():
-    """写入 ``userspace/config/database/common.json`` 与 ``{type}.json``。"""
+    """写入 ``userspace/system/config/database/common.json`` 与 ``{type}.json``。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
         return error(t("bff.platform.body_must_be_object"), 400)
@@ -38,7 +38,7 @@ def get_data_settings():
 
 @settings_api_bp.route("/v1/settings/data", methods=["POST"])
 def post_data_settings():
-    """写入 ``userspace/config/data.json`` 中的数据范围字段。"""
+    """写入 ``userspace/system/config/data/data.json`` 中的数据范围字段。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
         return error(t("bff.platform.body_must_be_object"), 400)
@@ -116,8 +116,8 @@ def get_membership_profile():
         "reason": "unavailable",
     }
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.member_profile import member_profile
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.member_profile import member_profile
     except ImportError:
         return ok(_unavailable)
     if not ntq_enabled():
@@ -130,8 +130,8 @@ def get_membership_catfood_ledger():
     """用本地通用凭证向官网读取最近猫粮流水。"""
     limit = request.args.get("limit", 40, type=int)
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.ai.member_channel import fetch_member_usage
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.ai.member_channel import fetch_member_usage
     except ImportError:
         return ok({"items": [], "catfood": None, "currency": "catfood", "available": False})
     if not ntq_enabled():
@@ -158,8 +158,8 @@ def get_membership_mail_quota():
         "policy": "",
     }
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.member_mail_quota import member_mail_quota
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.member_mail_quota import member_mail_quota
     except ImportError:
         return ok(_mail_unavailable)
     if not ntq_enabled():
@@ -169,7 +169,7 @@ def get_membership_mail_quota():
 
 @settings_api_bp.route("/v1/settings/membership", methods=["PUT"])
 def put_membership_settings():
-    """把官网通用凭证写入 userspace/system/membership/membership_token.txt。"""
+    """把官网通用凭证写入 userspace/system/config/membership/membership_token.txt。"""
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
         return error(t("bff.platform.body_must_be_object"), 400)

@@ -310,7 +310,7 @@ def _default_runs_directory() -> Optional[Path]:
     try:
         from core.infra.project_context import ProjectContext
 
-        return ProjectContext.path.get_userspace_root() / "system" / "run_status"
+        return ProjectContext.path.get_run_status_directory()
     except Exception:
         return None
 

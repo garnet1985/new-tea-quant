@@ -7,26 +7,19 @@
 
 ---
 
-## Custom 模块内聚扩展（extensions → modules）
+## Custom 模块与 extension 内容
 
 契约：[CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)；Agent lanes：[../agent_0_6_2/OPEN.md](../agent_0_6_2/OPEN.md) 速查。
 
-- [x] 设计页：三词表、包内目录、发现顺序、迁移动线、out-of-scope（series_relation / custom 内 agent tools）
-- [x] 回链 DESIGN / TODO / EXTENSION_POINTS / agent lanes
-- [x] 发现聚合：`ModuleManager.list_content_roots`（仅启用 custom；无扁平兼容）
-- [x] post_process 列举/加载走聚合根（引擎仍 core）
-- [x] tables / data_contract / data_source 发现与脚手架目标模块
-- [x] Agent / 脚手架：写入指定 custom 子树（须 `module`；无扁平 extensions 兼容）
-- [x] tags → `userspace/tags/`（运算资产根；无旧路径兼容）
-- [x] 官方演示包 `ntq_demo`：迁入标明的表 / 契约 / 后处理 / other_provider_demo
-- [x] 发现调用点：ContractIssuer / BFF / strategy·tag·series_relation 统一 `list_content_roots`（去掉 extensions 单根）
-- [x] 脚手架种子 → `userspace/system/templates/`（tables / contract / post_process / ds / series / strategy / tag）
-- [x] Agent 本机覆盖 → `userspace/system/agent/`（非 custom 模块）
-- [x] `llm_providers` → `userspace/system/config/llm_providers/`
-- [x] 产品 data_source → 官网续传（`ntq_external/data_source`）
-- [ ] 迁移手册/脚本：搬现有扁平扩展进所选模块（可选）
-- [x] 序列关系场景 → `ntq_series_relation`（引擎仍 core；整包迁 custom 另案）
-- [x] 删除 `userspace/extensions/`（无扁平兼容；`get_extensions_root` 已撤）
+当前布局：
+
+- 运算资产：`userspace/strategies/`
+- core 直接消费：`userspace/extension/{tags,tables,data_contract,data_source,adapters,post_processors,series_relation,agent}/`
+- custom 模块：`userspace/modules/<id>/`，同类内容在 `<id>/core/<kind>/`
+- 官网续传：`core/modules/ntq_external/core/data_source/`
+- 发现：`ModuleManager.list_content_roots`
+- 脚手架种子：`userspace/system/templates/`
+- LLM 供应商：`userspace/system/config/llm_providers/`
 
 ---
 
@@ -66,8 +59,8 @@
 - [x] Module Manager：disable 预览 + cascade 连带关闭（逆拓扑）；BFF `disable-preview` + `cascade`
 - [x] FED 设置页「模块」：catalog 列表 + custom 开关 + cascade 确认对话框
 - [x] modules catalog 出站 locale：`{name}.module_title` / `module_description`（缺词条回落 info）
-- [x] ntq_external → `package: custom`：gate + 调用方软降级；agent/bff 去掉硬依赖
-- [x] ntq_external → `userspace/modules/` + `devcli pu` 进 zip；位置 × package 双重校验
+- [x] ntq_external：`package: core`，路径 `core/modules/ntq_external/`；调用方软降级；agent/bff 无硬依赖
+- [x] ntq_external：`core/modules/ntq_external/`，`package: core`；位置 × package 双重校验
 - [x] Module Manager：装配序 `activation_order` / `list_active`；Locale 按拓扑合并文案
 - [x] Module Manager：启动装配 `activate_custom()`（BFF/CLI）；custom `activate()` 约定；ntq 经此登记 trace
 - [x] typed `is_enabled` 收敛：`post_process` / `strategy` / `tag` → `typed.*` 适配器 + Manager 写路径

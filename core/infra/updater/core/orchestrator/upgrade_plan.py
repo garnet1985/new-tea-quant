@@ -407,7 +407,8 @@ def _settings_globs(globs: Any) -> List[str]:
         return [str(g) for g in globs]
     return [
         "userspace/strategies/**/settings.py",
-        "userspace/extensions/**/settings.py",
+        "userspace/extension/**/settings.py",
+        "userspace/modules/**/core/**/settings.py",
     ]
 
 

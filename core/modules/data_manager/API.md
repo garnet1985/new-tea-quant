@@ -1,8 +1,8 @@
 # Data Manager API 文档
 
-**模块：** `modules.data_manager` · **版本：** `0.6.2`
+**模块：** `modules.data_manager` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -47,7 +47,7 @@
 `DataManager().rediscover_tables() -> None`
 
 - **状态：** `beta`
-- **描述：** 重新扫描 `core/tables` 与 `userspace/extensions/tables` 并刷新 `_table_cache`。跨模块（如 data_source 加载 schema）请用本方法，勿调用 `_discover_tables`
+- **描述：** 重新扫描 `core/tables`、`userspace/extension/tables` 与已启用 custom 模块的 `core/tables`，并刷新 `_table_cache`。跨模块（如 data_source 加载 schema）请用本方法，勿调用 `_discover_tables`
 
 ### get_table / register_table
 
@@ -62,7 +62,7 @@
 `DataManager().ensure_user_table(*, key) -> dict`
 
 - **状态：** `beta`
-- **描述：** userspace 自定义表用例。只写 `userspace/extensions/tables`，表名须 `cust_{kind}_*`；拒绝 `sys_*` / 污染 `core/tables`。实现在模块内 `user_tables`，BFF/CLI/agent 只薄封装。`ensure_user_table` 内部再调 Model 物理 `create_table()`
+- **描述：** userspace 自定义表用例。默认写 `userspace/extension/tables`；指定 custom 模块时写该模块 `core/tables`。表名须 `cust_{kind}_*`；拒绝 `sys_*` / 污染 `core/tables`。实现在模块内 `user_tables`，BFF/CLI/agent 只薄封装。`ensure_user_table` 内部再调 Model 物理 `create_table()`
 
 ### describe_table / list_tables_by_owner
 

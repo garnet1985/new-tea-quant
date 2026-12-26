@@ -51,8 +51,8 @@ def userspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "def is_opportunity(self, ctx, records):\n    return False\n",
         encoding="utf-8",
     )
-    (root / "modules" / "demo" / "tables").mkdir(parents=True)
-    (root / "tags").mkdir(parents=True)
+    (root / "modules" / "demo" / "core" / "tables").mkdir(parents=True)
+    (root / "extension" / "tags").mkdir(parents=True)
     secrets = root / "system" / "config" / "llm_providers" / "deepseek"
     secrets.mkdir(parents=True)
     (secrets / "api_key.txt").write_text("secret\n", encoding="utf-8")
@@ -67,8 +67,12 @@ def userspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         lambda: root / "strategies",
     )
     monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        lambda: root / "extension",
+    )
+    monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_tags_root",
-        lambda: root / "tags",
+        lambda: root / "extension" / "tags",
     )
     return root
 

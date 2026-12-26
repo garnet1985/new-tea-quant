@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
+import pytest
 
 from core.modules.agent.core.intents.work.strategy_presence import (
     resolve_strategy_presence,
@@ -11,19 +14,51 @@ from core.modules.agent.core.intents.work.strategy_presence import (
 )
 from core.modules.agent.core.tools.strategy._strategy_key import strategy_dir_exists
 
+_FIXTURE_KEY = "draft_presence_fixture"
 
-def test_strategy_dir_exists_draft_1312() -> None:
-    assert strategy_dir_exists("draft_20261210_1312") is True
+
+@pytest.fixture()
+def isolated_strategy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    userspace = tmp_path / "userspace"
+    strategies = userspace / "strategies"
+    extension = userspace / "extension"
+    folder = strategies / _FIXTURE_KEY
+    folder.mkdir(parents=True)
+    extension.mkdir(parents=True)
+    (folder / "settings.py").write_text("settings = {}\n", encoding="utf-8")
+    sims = folder / "results" / "simulations"
+    sims.mkdir(parents=True)
+    (sims / "meta.json").write_text(
+        json.dumps({"registry": {"3": {"steps": {"enum": "ok"}}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_userspace_root",
+        lambda: userspace,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategies_root",
+        lambda: strategies,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        lambda: extension,
+    )
+    return _FIXTURE_KEY
+
+
+def test_strategy_dir_exists_fixture(isolated_strategy: str) -> None:
+    assert strategy_dir_exists(isolated_strategy) is True
     assert strategy_dir_exists("definitely_missing_strategy_xyz") is False
 
 
-def test_resolve_from_task_binding() -> None:
+def test_resolve_from_task_binding(isolated_strategy: str) -> None:
     task = {
-        "binding": {"strategy_key": "draft_20261210_1312", "job": "price_factor"}
+        "binding": {"strategy_key": isolated_strategy, "job": "price_factor"}
     }
-    assert strategy_key_from_task(task) == "draft_20261210_1312"
+    assert strategy_key_from_task(task) == isolated_strategy
     key, exists = resolve_strategy_presence(task=task)
-    assert key == "draft_20261210_1312"
+    assert key == isolated_strategy
     assert exists is True
 
 
@@ -53,15 +88,15 @@ def test_reported_stage_does_not_demand_reread() -> None:
     assert "立刻 `read_report`" in fresh
 
 
-def test_latest_simulation_version_draft_1312() -> None:
+def test_latest_simulation_version_fixture(isolated_strategy: str) -> None:
     from core.modules.agent.core.intents.work.strategy_presence import (
         latest_simulation_version,
     )
-    # 读真实 userspace 数据：只断言「非空正整数版本」，不钉死具体号（数据会增长）
-    ver = latest_simulation_version("draft_20261210_1312")
-    assert ver.isdigit() and int(ver) >= 1
+
+    ver = latest_simulation_version(isolated_strategy)
+    assert ver == "3"
     nudge = strategy_presence_nudge(
-        "draft_20261210_1312", exists=True, result_version=ver
+        isolated_strategy, exists=True, result_version=ver
     )
     assert "本地结果" in nudge
     assert "read_report" in nudge

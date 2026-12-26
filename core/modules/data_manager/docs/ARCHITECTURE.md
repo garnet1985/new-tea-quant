@@ -1,8 +1,8 @@
 # Data Manager — 架构
 
-**模块：** `modules.data_manager` · **版本：** `0.6.2`
+**模块：** `modules.data_manager` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 模块结构图
 
@@ -36,7 +36,7 @@ flowchart TB
 
 ## 主路径
 
-这里只读已经落在库里的表，不负责从网上抓，也不负责把数据键签发给策略。启动时建好基线表，再扫两处目录里的 `schema.py`：系统表在 `core/tables`，必须带 `sys_` 前缀；自己加的表在 `userspace/extensions/tables`。
+这里只读已经落在库里的表，不负责从网上抓，也不负责把数据键签发给策略。启动时建好基线表，再扫目录里的 `schema.py`：系统表在 `core/tables`，必须带 `sys_` 前缀；自己加的表在 `userspace/extension/tables`，以及已启用 custom 模块的 `core/tables`。
 
 ```mermaid
 sequenceDiagram

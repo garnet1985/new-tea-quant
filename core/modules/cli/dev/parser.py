@@ -58,7 +58,7 @@ class DevParser:
         sub.add_parser(
             "clear_global_cache",
             aliases=DevCommands.aliases_for("clear_global_cache"),
-            help="清理 userspace/.ntq",
+            help="清理 userspace/system/.ntq",
         ).set_defaults(handler=DevHandlers.cmd_clear_global_cache)
 
         sub.add_parser(

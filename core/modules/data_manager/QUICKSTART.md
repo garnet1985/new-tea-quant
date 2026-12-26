@@ -1,8 +1,8 @@
 # Data Manager — 快速开始
 
-**模块：** `modules.data_manager` · **版本：** `0.6.2`
+**模块：** `modules.data_manager` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ```python
 from core.modules.data_manager import DataManager

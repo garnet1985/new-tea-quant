@@ -1,8 +1,8 @@
 name: modules.backtest_engine
 package: core
 group: core
-version: 0.6.2
-min_compatible_core: 0.6.2
+version: 0.6.3
+min_compatible_core: 0.6.3
 description: 回测引擎模块：对上层应用提供的任务进行规划，重组和按时间推进。
 display_title: 回测的核心执行者 - Backtest Engine 模块
 site_title: 回测引擎模块 (Backtest Engine)
@@ -14,6 +14,9 @@ dependencies:
 - modules.data_contract
 - modules.market_rules
 changelog:
+- version: 0.6.3
+  changes:
+  - 对齐发行版本 0.6.3
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

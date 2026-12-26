@@ -1,8 +1,8 @@
 # AI 通道 API 文档
 
-**模块：** `infra.ai` · **版本：** `0.6.2`
+**模块：** `infra.ai` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 公开入口状态最高 **`beta`**。
 
@@ -25,7 +25,7 @@ AiChannel.list_providers() -> List[ProviderInfo]
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
-- **描述：** 发现 `userspace/extensions/llm_providers/` 下已配置的本机供应商
+- **描述：** 发现 `userspace/system/config/llm_providers/` 下已配置的本机供应商
 - **参数：** 无
 - **返回值：** `List[ProviderInfo]` — 只读快照（不含密钥明文）
 

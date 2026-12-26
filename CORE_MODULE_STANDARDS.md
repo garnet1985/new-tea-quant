@@ -332,7 +332,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 
 **custom 交付与默认启用：**
 
-- 官方可关包（如 `modules.ntq_external`）放在 `userspace/modules/`，经 `devcli.py pu` 打进 `userspace.zip` 随安装下发（live `userspace/` 默认不入 git）。
+- `package: custom` 只放在 `userspace/modules/`。`modules.ntq_external` 是 `package: core`，路径 `core/modules/ntq_external/`，随 core 发布，不可关。live `userspace/` 默认不入 git；安装包由 `devcli.py pu` 打进 `userspace.zip`。
 - 未写入 `module_enabled.yaml` 时 **默认启用**；安装包 **不得**打进开发机的 `module_enabled.yaml`（`pu` sanitize 会剔除）。
 - `package: core` **禁止**在 `dependencies` 里硬依赖 custom；允许运行时软 `import` + gate / 失败降级（官网层样板：`ntq_external`）。
 - **`typed.*` 不可作依赖目标**（Manager 对 typed 的 unmet/cascade 旁路）；域扩展仍走各 typed 路径 + [`EXTENSION_POINTS.md`](docs/backlog/user_extensibility/EXTENSION_POINTS.md)。
@@ -367,7 +367,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | `constants/` | 模块**内部**常量（固定值，非用户 prefs）；实现细节，生产代码不深导入他模块的 `constants/` |
 | `const.py` | 模块根；**对外**常量 / 枚举 SSOT（跨模块只经此处或 Facade）。**禁止**与 `constants/` 同名并存为 `const/`（Python 包会盖住 `const.py`） |
 | `LICENSE` | 模块根许可证文件（**不是** `module_info` 字段）。标准许可：短名 + 公网 URL；自拟许可：写全文；与仓库相同的 NTQ 许可：指向仓库根 `LICENSE` 即可 |
-| `userspace/modules/<dir>/` | **仅** `package: custom` 的模块根；与 typed 扩展（`userspace/strategies` / `extensions/…`）分开 |
+| `userspace/modules/<dir>/` | **仅** `package: custom` 的模块根；模块自带的表 / 契约 / 数据源等放在 `<dir>/core/<kind>/`。与 `userspace/strategies/`、`userspace/extension/` 分开 |
 
 ---
 

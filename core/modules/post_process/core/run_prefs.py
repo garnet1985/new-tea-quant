@@ -1,6 +1,6 @@
 """扫描后处理是否执行的工作区偏好。
 
-路径：``userspace/system/prefs/post_process_run.json``
+路径：``userspace/system/config/prefs/post_process_run.json``
 键：``enable_post_process`` — **默认开启**；关闭需显式写 ``false``；开启则去掉声明。
 """
 

@@ -85,8 +85,8 @@ def _via_member_knowledge_brief(
             get_turn_id,
         )
         from core.modules.agent.core.intents.search.lang_pref import prefers_cjk
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.ai import member_channel
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.ai import member_channel
     except ImportError:
         return None
     if not ntq_enabled() or not member_channel.member_token():

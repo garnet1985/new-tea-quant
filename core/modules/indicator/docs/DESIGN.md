@@ -1,8 +1,8 @@
 # Indicator — 设计
 
-**模块：** `modules.indicator` · **版本：** `0.6.2`
+**模块：** `modules.indicator` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。取舍见 [DECISIONS.md](./DECISIONS.md)。指标名和参数对照见 [AVAILABLE_INDICATORS.md](./AVAILABLE_INDICATORS.md)。
 

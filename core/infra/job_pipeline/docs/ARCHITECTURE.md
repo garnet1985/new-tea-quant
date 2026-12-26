@@ -1,8 +1,8 @@
 # Job Pipeline — 架构
 
-**模块：** `infra.job_pipeline` · **版本：** `0.6.2`
+**模块：** `infra.job_pipeline` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 长任务登记表、串行队列与互斥的基础设施；BFF launcher / 管道坞经 `JobPipeline` 门面读写，细进度仍由 `infra.progress` 提供。
 
@@ -67,7 +67,7 @@ flowchart LR
   JP --> PV["progress_view"]
   PV --> Prog["infra.progress"]
   PV -.->|可选注入| ImportProg["Setup.runtime.read_import_progress"]
-  Reg --> Disk["userspace/.ntq/runtime"]
+  Reg --> Disk["userspace/system/.ntq/runtime"]
   Que --> Disk
 ```
 
@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## 依赖（结论）
 
-- `infra.project_context`：定位 `userspace/.ntq/runtime`
+- `infra.project_context`：定位 `userspace/system/.ntq/runtime`
 - `infra.progress`：任务快照挂细进度摘要；abandon 时写 fail
 - **不**依赖 `infra.setup`：`import_data` 进度经 `set_import_progress_reader` 由 BFF 注入
 

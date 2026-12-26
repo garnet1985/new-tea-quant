@@ -32,7 +32,7 @@ def _rec(name: str, root: Path) -> ModuleRecord:
 def adapters_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    adapters = mod_root / "post_process" / "adapters"
+    adapters = mod_root / "core" / "adapters"
     tmpl = tmp_path / "system" / "templates" / "post_process" / "empty_adapter"
     tmpl.mkdir(parents=True)
     (tmpl / "adapter.py").write_text(

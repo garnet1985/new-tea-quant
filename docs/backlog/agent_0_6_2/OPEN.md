@@ -12,7 +12,7 @@
 | **RT.7** | 有价仍不荐股金标 | 文案已禁升维；可加一条金标：带现价仍走 redline/advice，不升维 |
 | **RD5** | present 薄补 | FED 对照可薄；LLM 金标可续（静态闸已有） |
 | **P6** | Drupal 现网 policy | 本地+install 已对齐；**现网站点**需后台导入 / `drush cim` 才吃到新 redlines |
-| **C-live** | 真库量一局 Lab | `export NTQ_AGENT_LAB=1`（或 `touch userspace/system/agent/lab/enabled`）→ 跑场景 → `python -m core.modules.agent.evaluate.lab tag -1 baseline` → 再跑 → `lab compare baseline -1` |
+| **C-live** | 真库量一局 Lab | `export NTQ_AGENT_LAB=1`（或 `touch userspace/system/.ntq/agent/lab/enabled`）→ 跑场景 → `python -m core.modules.agent.evaluate.lab tag -1 baseline` → 再跑 → `lab compare baseline -1` |
 
 ---
 

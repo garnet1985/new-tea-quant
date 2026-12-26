@@ -1,8 +1,8 @@
 # SeriesRelation — 架构
 
-**模块：** `modules.series_relation` · **版本：** `0.6.2`
+**模块：** `modules.series_relation` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 职责与边界（结论）
 
@@ -77,7 +77,7 @@ sequenceDiagram
 
 被依赖方：`cli`（`srel`）、BFF（`/v1/series-relations/*`）、UI（`seriesRelationPage`）。
 
-`userspace/modules/ntq_series_relation/series_relation/<key>/results/` 下：
+`userspace/extension/series_relation/<key>/results/` 下：
 
 | 文件 | 内容 |
 |------|------|

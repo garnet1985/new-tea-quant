@@ -1,8 +1,8 @@
 # Membership API 文档
 
-**模块：** `infra.membership` · **版本：** `0.6.2`
+**模块：** `infra.membership` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 一致。
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。
@@ -26,7 +26,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.0`
-- **描述：** 返回凭证文件路径（`userspace/system/membership/membership_token.txt`）；不保证文件存在
+- **描述：** 返回凭证文件路径（`userspace/system/config/membership/membership_token.txt`）；不保证文件存在
 - **参数：** 无
 - **返回值：** `Path` — 凭证文件绝对路径
 - **举例：**
@@ -67,7 +67,7 @@ token = Membership.read()
 |------|------|------|
 | `configured` | `bool` | 存在有效凭证 |
 | `invalid` | `bool` | 文件存在但内容不是有效凭证 |
-| `path` | `str` | 相对路径 `userspace/system/membership/membership_token.txt` |
+| `path` | `str` | 相对路径 `userspace/system/config/membership/membership_token.txt` |
 
 - **举例：**
 

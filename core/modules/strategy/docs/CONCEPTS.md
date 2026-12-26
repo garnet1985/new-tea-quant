@@ -1,8 +1,8 @@
 # Strategy — 概念
 
-**模块：** `modules.strategy` · **版本：** `0.6.2`
+**模块：** `modules.strategy` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 主路径见 [ARCHITECTURE.md](./ARCHITECTURE.md)。为什么这样见 [DESIGN.md](./DESIGN.md)。这里只留图里没画的归因细则。
 

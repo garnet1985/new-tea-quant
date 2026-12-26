@@ -2,7 +2,7 @@
 
 **模块：** `modules.ntq_knowledge` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 

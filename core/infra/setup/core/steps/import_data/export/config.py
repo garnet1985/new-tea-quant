@@ -10,7 +10,7 @@
 
 日期窗默认：**20230101** ~ **20251231**；季度窗：**2023Q1** ~ **2025Q4**（本文件 SSOT）。
 抽样目标数 / 种子 / 状态标签：``contracts``。
-输出：``userspace/.ntq/packages/{demo|member|full}/``（与安装下载共用；按类型分目录）。
+输出：``userspace/system/.ntq/packages/{demo|member|full}/``（与安装下载共用；按类型分目录）。
 安装下载源：官网 ``ntq_data/assets/install/``（导出后手动复制上去）。
 可选 ``--tagged``：额外写一份带版本号的 ``data_v*`` 副本（不提交 Git）。
 仅导出行情/财报/宏观等**数据表**；不含 cache、meta、tag、工作台快照等运行时生成表。

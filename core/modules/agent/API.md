@@ -2,7 +2,7 @@
 
 **模块：** `modules.agent` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 门面：`from core.modules.agent import Agent`
 

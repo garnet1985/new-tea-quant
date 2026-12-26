@@ -23,7 +23,7 @@ _scan_cache: Optional[Tuple[float, Tuple[Any, ...], List[ModuleRecord]]] = None
 
 
 def enabled_state_path() -> Path:
-    return ProjectContext.path.get_user_config_root() / ENABLED_STATE_FILENAME
+    return ProjectContext.path.get_module_enabled_path()
 
 
 def clear_scan_cache() -> None:
@@ -122,7 +122,7 @@ def _iter_info_files() -> Iterator[Tuple[str, Path]]:
     project = Path(ProjectContext.path.get_project_root())
     for path in _iter_core_info_files(project):
         yield "core", path
-    custom_root = ProjectContext.path.get_userspace_root() / "modules"
+    custom_root = ProjectContext.path.get_modules_root()
     if custom_root.is_dir():
         for path in sorted(custom_root.rglob("module_info.yaml")):
             yield "custom", path

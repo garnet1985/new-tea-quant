@@ -324,7 +324,7 @@ DuckdbEngine（duckdb 时）
 |------|------|
 | `backup_and_restore_service` | 默认备份 `_table_cache` 全部表 → 需**按域分目录**或逐 duckdb 备份 |
 | `demo_exporter` | 排除 cache/tag/snapshot；导出逻辑需知三文件路径 |
-| `userspace/extensions/tables` | 注册时读 `storage_domain`，默认 strategy |
+| `userspace/extension/tables` 与 custom 模块 `core/tables` | 注册时读 `storage_domain`，默认 strategy |
 | 测试 / `DataManager()` 多处新建实例 | 多进程各一套连接；DuckDB 同文件多写者需避免 |
 
 ### 7.8 低风险（契约良好）

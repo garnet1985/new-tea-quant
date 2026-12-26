@@ -30,8 +30,8 @@ def _rec(name: str, root: Path) -> ModuleRecord:
 def handlers_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    handlers = mod_root / "data_source" / "handlers"
-    root = tmp_path / "extensions" / "data_source"
+    handlers = mod_root / "core" / "data_source" / "handlers"
+    root = tmp_path / "extension" / "data_source"
     root.mkdir(parents=True)
     template = (
         tmp_path / "system" / "templates" / "data_source" / "empty_handler"
@@ -142,7 +142,7 @@ def test_write_and_register_and_validate_missing_table(
         is_enabled=False,
     )
     assert registered.get("ok") is True, registered
-    mapping_path = handlers_env["mod_root"] / "data_source" / "mapping.py"
+    mapping_path = handlers_env["mod_root"] / "core" / "data_source" / "mapping.py"
     mapping_text = mapping_path.read_text(encoding="utf-8")
     assert "cust_feed" in mapping_text
 

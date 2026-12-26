@@ -1,4 +1,4 @@
-"""策略交流包导出 / 导入（zip 落盘到 system/agent/exports）。"""
+"""策略交流包导出 / 导入（zip 落盘到 extension/agent/exports）。"""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _rel_under_userspace(path: Path) -> str:
 
 
 def export_strategy_package(arguments: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """导出策略 zip 到 userspace/system/agent/exports/，返回相对路径。"""
+    """导出策略 zip 到 userspace/extension/agent/exports/，返回相对路径。"""
     args = arguments if isinstance(arguments, dict) else {}
     key = str(args.get("key") or "").strip()
     if not key:
@@ -71,7 +71,7 @@ def import_strategy_package(arguments: Dict[str, Any] | None = None) -> Dict[str
     args = arguments if isinstance(arguments, dict) else {}
     path_raw = str(args.get("path") or "").strip()
     if not path_raw:
-        return {"ok": False, "error": "path 不能为空（相对 userspace，如 system/agent/exports/xxx.zip）"}
+        return {"ok": False, "error": "path 不能为空（相对 userspace，如 extension/agent/exports/xxx.zip）"}
     dry_run = bool(args.get("dry_run", True))
     force = bool(args.get("force", False))
     skip_existing = bool(args.get("skip_existing", False))

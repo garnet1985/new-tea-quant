@@ -166,7 +166,7 @@ export async function fetchMembershipSettings() {
   return {
     configured: Boolean(m.configured),
     invalid: Boolean(m.invalid),
-    path: String(m.path || 'userspace/system/membership/membership_token.txt'),
+    path: String(m.path || 'userspace/system/config/membership/membership_token.txt'),
     // 缺字段时偏保守：不假设官网层可用
     ntq_external_enabled: m.ntq_external_enabled == null
       ? true

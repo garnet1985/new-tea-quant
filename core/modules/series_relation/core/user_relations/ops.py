@@ -216,7 +216,7 @@ class UserSeriesRelationOps:
         return {
             "ok": True,
             "key": info.key,
-            "path": f"modules/ntq_series_relation/series_relation/{info.relative_path}",
+            "path": f"extension/series_relation/{info.relative_path}",
             "display_name": _resolved_display_name(
                 meta.get("display_name"), info.key
             ),
@@ -273,9 +273,9 @@ class UserSeriesRelationOps:
         dest = (root / key).resolve()
         if not dest.is_relative_to(root) or dest == root:
             raise ValueError(
-                f"路径必须在 userspace/modules/ntq_series_relation/series_relation 下: {key}"
+                f"路径必须在 userspace/extension/series_relation 下: {key}"
             )
-        relative = f"modules/ntq_series_relation/series_relation/{key}"
+        relative = f"extension/series_relation/{key}"
         return dest, relative
 
     @classmethod

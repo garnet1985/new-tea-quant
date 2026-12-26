@@ -156,10 +156,11 @@ class ModuleManager:
         *,
         require_exists: bool = True,
     ) -> List[ContentRoot]:
-        """启用 custom 代码模块的内容根（不读扁平 extensions）。
+        """extension 与启用 custom 模块的内容根。
 
         ``kind``：``tables`` / ``data_contract`` / ``data_source`` /
-        ``post_process_adapters`` / ``post_process_processors``。
+        ``post_process_adapters`` / ``post_process_processors`` /
+        ``series_relation`` / ``tags``。
         """
         return content_roots_mod.list_content_roots(
             kind,
@@ -191,7 +192,7 @@ class ModuleManager:
 
     @staticmethod
     def resolve_content_write_root(kind: str, module: str) -> ContentRoot:
-        """脚手架写目标：启用的 custom 代码模块下的内容根。"""
+        """脚手架写目标。``module`` 为空时写 ``userspace/extension/<kind>/``。"""
         return content_roots_mod.resolve_write_root(
             kind,
             module,

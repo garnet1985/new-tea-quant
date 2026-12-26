@@ -52,7 +52,7 @@ class SeriesRelation:
 
     @staticmethod
     def save(key_or_id: str, settings: Mapping[str, Any]) -> Dict[str, Any]:
-        """校验并写入 ``userspace/modules/ntq_series_relation/series_relation/<key>/settings.py``。
+        """校验并写入 ``userspace/extension/series_relation/<key>/settings.py``。
 
         ``meta.key`` 强制与路径 key 一致；目录不存在则创建。
         """
@@ -187,7 +187,7 @@ class SeriesRelation:
         key: str,
         display_name: str = "",
     ) -> Dict[str, Any]:
-        """在 ``userspace/modules/ntq_series_relation/series_relation`` 从模板新建场景骨架。"""
+        """在 ``userspace/extension/series_relation`` 从模板新建场景骨架。"""
         from core.modules.series_relation.core.user_relations import UserSeriesRelationOps
 
         return UserSeriesRelationOps.scaffold(key=key, display_name=display_name)

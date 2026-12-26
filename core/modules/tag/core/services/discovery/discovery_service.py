@@ -33,31 +33,36 @@ class DiscoveryService:
     @staticmethod
     def discover_tags() -> List[DiscoveredTagInfo]:
         """发现全部 tag（UI 显示）。"""
-        tags_root = ProjectContext.path.get_tags_root()
+        from core.infra.module_manager import CONTENT_KIND_TAGS, ModuleManager
 
-        if not tags_root.exists():
-            logger.warning("Tag directory does not exist: %s", tags_root)
+        roots = ModuleManager.list_content_root_paths(CONTENT_KIND_TAGS)
+        if not roots:
+            logger.warning("Tag directory does not exist")
             return []
 
-        drafts = DiscoveryService._scan_folders(tags_root)
         tags: List[DiscoveredTagInfo] = []
         keys_seen: Dict[str, str] = {}
+        ids_seen: Dict[str, str] = {}
 
-        for draft in drafts:
-            info = DiscoveredTagInfo.from_draft(draft)
-            if info is None:
-                continue
-
-            if info.key in keys_seen:
-                logger.error(
-                    "Duplicate meta.key=%r: already used by %s",
-                    info.key,
-                    keys_seen[info.key],
-                )
-                continue
-            keys_seen[info.key] = info.id()
-
-            tags.append(info)
+        for tags_root in roots:
+            for draft in DiscoveryService._scan_folders(tags_root):
+                info = DiscoveredTagInfo.from_draft(draft)
+                if info is None:
+                    continue
+                if info.key in keys_seen:
+                    raise ValueError(
+                        f"Duplicate meta.key={info.key!r}: "
+                        f"{keys_seen[info.key]} and {info.id()}"
+                    )
+                tag_id = info.id()
+                if tag_id in ids_seen:
+                    raise ValueError(
+                        f"Duplicate tag id={tag_id!r}: "
+                        f"{ids_seen[tag_id]} and {info.key}"
+                    )
+                keys_seen[info.key] = tag_id
+                ids_seen[tag_id] = info.key
+                tags.append(info)
 
         return tags
 

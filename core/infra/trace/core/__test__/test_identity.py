@@ -24,7 +24,7 @@ def identity_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     def _userspace() -> Path | None:
         if not userspace_root.is_dir():
             return None
-        root = userspace_root / ".ntq" / "trace"
+        root = userspace_root / "system" / ".ntq" / "trace"
         root.mkdir(parents=True, exist_ok=True)
         return root / "installation_id"
 
@@ -49,7 +49,7 @@ def test_memory_id_written_when_userspace_appears(identity_paths) -> None:
     userspace_root.mkdir()
     second = TraceIdentityService.get_or_create()
     assert second == first
-    dest = userspace_root / ".ntq" / "trace" / "installation_id"
+    dest = userspace_root / "system" / ".ntq" / "trace" / "installation_id"
     assert dest.read_text(encoding="utf-8").strip() == first
     assert staging.read_text(encoding="utf-8").strip() == first
 
@@ -61,14 +61,14 @@ def test_staging_survives_process_until_userspace(identity_paths) -> None:
     TraceIdentityService.reset_cache()
     second = TraceIdentityService.get_or_create()
     assert second == first
-    dest = userspace_root / ".ntq" / "trace" / "installation_id"
+    dest = userspace_root / "system" / ".ntq" / "trace" / "installation_id"
     assert dest.read_text(encoding="utf-8").strip() == first
 
 
 def test_existing_userspace_id_wins(identity_paths) -> None:
     staging, userspace_root = identity_paths
     userspace_root.mkdir()
-    dest = userspace_root / ".ntq" / "trace"
+    dest = userspace_root / "system" / ".ntq" / "trace"
     dest.mkdir(parents=True)
     kept = "ntq_i_" + "b" * 32
     (dest / "installation_id").write_text(kept + "\n", encoding="utf-8")

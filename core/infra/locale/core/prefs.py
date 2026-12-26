@@ -1,4 +1,4 @@
-"""当前语言：userspace/system/prefs/locale.json。"""
+"""当前语言：userspace/system/config/prefs/locale.json。"""
 
 from __future__ import annotations
 

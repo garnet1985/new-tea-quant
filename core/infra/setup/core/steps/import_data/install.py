@@ -27,7 +27,7 @@ NewTeaQuantSetup.ensure_venv_for_setup_step(__file__)
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="导入演示数据包（userspace/.ntq/packages/demo）"
+        description="导入演示数据包（userspace/system/.ntq/packages/demo）"
     )
     parser.add_argument("--force", action="store_true", help="忽略清单并全量重导")
     return parser.parse_args()
@@ -49,7 +49,7 @@ def main() -> int:
     ensure_default_fetcher_env()
     ensure_default_session_env()
     try:
-        from userspace.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
+        from core.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
 
         wire_setup_package_fetcher()
     except ImportError:

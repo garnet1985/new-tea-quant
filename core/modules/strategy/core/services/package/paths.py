@@ -24,7 +24,7 @@ def strategy_artifact_spec(strategy_name: str, source_dir: Path) -> ExportImport
 
 
 def tag_artifact_spec(scenario_name: str, source_dir: Path) -> ExportImport.types.ArtifactSpec:
-    rel = f"tags/{scenario_name}"
+    rel = relative_userspace_path(Path(source_dir))
     return ExportImport.types.ArtifactSpec(
         kind="tag",
         name=scenario_name,

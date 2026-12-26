@@ -239,7 +239,7 @@ function SettingsPage() {
             : '',
         );
         setDataSaveOk(
-          t('ui.settings.data.saved', '已保存到 userspace/config/data.json。'),
+          t('ui.settings.data.saved', '已保存到 userspace/system/config/data/data.json。'),
         );
       })
       .catch((e) => {

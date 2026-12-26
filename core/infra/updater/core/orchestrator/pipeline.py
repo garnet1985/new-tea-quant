@@ -543,7 +543,7 @@ def _download_latest_version_package(ctx: UpgradeContext) -> None:
 
 def _extract_zip_to_staging(ctx: UpgradeContext) -> None:
     """
-    将 ``ctx.zip_path`` 解压到 ``userspace/.ntq/update/staging/current``，
+    将 ``ctx.zip_path`` 解压到 ``userspace/system/.ntq/update/staging/current``，
     并把 ``ctx.staging_dir`` 设为 zip 内仓库根（单层 ``repo-ref/`` 时进入该子目录）。
     """
     z = ctx.zip_path
@@ -604,7 +604,7 @@ def _assert_staging_version_matches_target(ctx: UpgradeContext) -> None:
 def _snapshot_core_table_schemas_before_managed_scope(ctx: UpgradeContext) -> None:
     """
     在 ``_update_managed_scope`` 覆盖或删除 ``core/`` 下文件 **之前**，把当前 ``core/tables`` 全量
-    schema 写入 ``userspace/.ntq/update/cache/``；否则镜像后无法再读取升级前的代码期望。
+    schema 写入 ``userspace/system/.ntq/update/cache/``；否则镜像后无法再读取升级前的代码期望。
 
     结果路径写入 ``ctx.pre_mirror_schema_snapshot_path``（跳过或未写入时为 ``None``）。
     """
@@ -616,10 +616,10 @@ def _snapshot_core_table_schemas_before_managed_scope(ctx: UpgradeContext) -> No
 def _backup_exceptions(ctx: UpgradeContext) -> None:
     """
     **Lift-out**：对 ``update_ignored_paths`` 中落在 ``managed_scope`` 前缀下的已存在路径，
-    在 ``_update_managed_scope`` 之前复制到 ``userspace/.ntq/update/lift-out/<UTC>/``，
+    在 ``_update_managed_scope`` 之前复制到 ``userspace/system/.ntq/update/lift-out/<UTC>/``，
     并写入 ``lift_out_manifest.json``；路径记在 ``ctx.lift_out_backup_dir``（无则 ``None``）。
 
-    跳过位于 ``userspace/.ntq/update`` 下的路径，避免把缓存/ staging 拷进备份。
+    跳过位于 ``userspace/system/.ntq/update`` 下的路径，避免把缓存/ staging 拷进备份。
     """
     if ctx.update_plan is None:
         raise RuntimeError("NTQ updater: update_plan is missing before backup_exceptions")
@@ -727,7 +727,7 @@ def _run_database_migrations(ctx: UpgradeContext) -> None:
 
 def _cleanup_staging(ctx: UpgradeContext) -> None:
     """
-    清理本次升级在 ``userspace/.ntq/update`` 下产生的临时文件（staging、inbox zip、lift-out 等）。
+    清理本次升级在 ``userspace/system/.ntq/update`` 下产生的临时文件（staging、inbox zip、lift-out 等）。
 
     结果写入 ``ctx.cleanup``；并清空 ``ctx.staging_dir`` / ``ctx.zip_path``。
     跳过：``NTQ_UPDATE_SKIP_CLEANUP=1``；保留项见 ``helper.cleanup_after_upgrade`` 文档。

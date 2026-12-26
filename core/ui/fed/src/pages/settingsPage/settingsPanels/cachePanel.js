@@ -36,14 +36,14 @@ const CACHE_OPTION_DEFS = [
     labelKey: 'ui.settings.cache.opt_ntq',
     labelFallback: '用户空间文件清理',
     hintKey: 'ui.settings.cache.opt_ntq_hint',
-    hintFallback: '删除 userspace/.ntq/（进度、导入数据下载包、临时文件等）。不含项目根目录下的 .ntq/。勾选此项时已包含下方静态数据包清理。',
+    hintFallback: '删除 userspace/system/.ntq/（进度、导入数据下载包、临时文件等）。不含项目根目录下的 .ntq/。勾选此项时已包含下方静态数据包清理。',
   },
   {
     key: 'clear_static_packages',
     labelKey: 'ui.settings.cache.opt_packages',
     labelFallback: '静态数据包清理',
     hintKey: 'ui.settings.cache.opt_packages_hint',
-    hintFallback: '删除 userspace/.ntq/packages/ 下已下载的 demo / member / full 数据包。下次导入需重新下载。',
+    hintFallback: '删除 userspace/system/.ntq/packages/ 下已下载的 demo / member / full 数据包。下次导入需重新下载。',
   },
 ];
 

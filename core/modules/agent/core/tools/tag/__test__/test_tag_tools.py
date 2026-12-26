@@ -13,7 +13,7 @@ from core.modules.agent.core.tools.tag.write_tag_files import write_tag_files
 
 @pytest.fixture()
 def tag_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    userspace_tags = tmp_path / "tags"
+    userspace_tags = tmp_path / "extension" / "tags"
     userspace_tags.mkdir(parents=True)
     template = tmp_path / "system" / "templates" / "tags" / "empty_scenario"
     template.mkdir(parents=True)
@@ -42,6 +42,10 @@ def tag_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_userspace_root",
         lambda: tmp_path,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        lambda: tmp_path / "extension",
     )
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_tags_root",

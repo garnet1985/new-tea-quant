@@ -1,8 +1,8 @@
 # Setup — 决策
 
-**模块：** `infra.setup` · **版本：** `0.6.2`
+**模块：** `infra.setup` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
@@ -14,7 +14,7 @@
 - `cli.py` / `devcli.py` 安装相关只调用 `Setup.*`；应用升级走 `userspace/system/updater` / `Updater`
 - 禁止 `infra.setup` import `core.modules.cli`
 - 禁止 setup 实现升级编排（见 `infra.updater`）
-- userspace 模板 zip 落在 `core/infra/setup/core/steps/init_userspace/assets/`；演示包落在 `userspace/.ntq/packages/{demo|member|full}/`（导出与下载共用）
+- userspace 模板 zip 落在 `core/infra/setup/core/steps/init_userspace/assets/`；演示包落在 `userspace/system/.ntq/packages/{demo|member|full}/`（导出与下载共用）
 
 ---
 

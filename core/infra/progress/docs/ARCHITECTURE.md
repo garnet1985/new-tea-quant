@@ -1,8 +1,8 @@
 # Progress — 架构
 
-**模块：** `infra.progress` · **版本：** `0.6.2`
+**模块：** `infra.progress` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 本模块把进度写成文件。根节点和每一层 steps 是同一种节点。界面和 PHP 读文件里的 ratio。另提供无业务语义的频道快照（`Progress.channel`），供策略 / 标签等模块约定自己的 channel 名。
 
@@ -12,7 +12,7 @@
 
 **负责**
 
-- 按节点 id 更新进度树，并写入 `userspace/.ntq/tmp/progress/{根id}.json`
+- 按节点 id 更新进度树，并写入 `userspace/system/.ntq/tmp/progress/{根id}.json`
 - 频道化 job 快照：`progress/{channel}/{file_key}.json`（`Progress.channel`）
 - 在写入时算好每个节点的 ratio
 - tick 时打一行日志

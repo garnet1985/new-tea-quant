@@ -14,8 +14,10 @@ from core.infra.module_manager import (
     CONTENT_KIND_POST_PROCESS_ADAPTERS,
     ModuleManager,
 )
-from core.infra.module_manager.core.activation import custom_import_name
-from core.infra.module_manager.core.content_roots import relative_userspace_path
+from core.infra.module_manager.core.content_roots import (
+    content_import_name,
+    relative_userspace_path,
+)
 
 if TYPE_CHECKING:
     from core.modules.post_process.core.base_adapter import BaseAdapter
@@ -48,14 +50,11 @@ class AdapterLoader:
             name,
             marker_file="adapter.py",
         )
-        if hit is None or hit.module is None:
+        if hit is None:
             return []
-        # …/<module>/post_process/adapters/<name>
-        module_root = hit.path.parent.parent.parent
-        import_base = custom_import_name(module_root)
-        if not import_base:
+        base = content_import_name(hit.path)
+        if not base:
             return []
-        base = f"{import_base}.post_process.adapters.{name}"
         return [(f"{base}.adapter", f"{base}.settings")]
 
     @staticmethod

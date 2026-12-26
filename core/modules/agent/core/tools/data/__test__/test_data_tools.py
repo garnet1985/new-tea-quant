@@ -37,7 +37,7 @@ def _rec(name: str, root: Path) -> ModuleRecord:
 def tables_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    tables = mod_root / "tables"
+    tables = mod_root / "core" / "tables"
     template = tmp_path / "system" / "templates" / "tables" / "empty_table"
     template.mkdir(parents=True)
     (template / "schema.py").write_text(
@@ -107,8 +107,8 @@ def test_agent_write_rejects_sys(tables_root: Path) -> None:
 def handlers_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    handlers_mod = mod_root / "data_source" / "handlers"
-    legacy = tmp_path / "extensions" / "data_source"
+    handlers_mod = mod_root / "core" / "data_source" / "handlers"
+    legacy = tmp_path / "extension" / "data_source"
     legacy.mkdir(parents=True)
     template = tmp_path / "system" / "templates" / "data_source" / "empty_handler"
     template.mkdir(parents=True)
@@ -165,7 +165,7 @@ def test_agent_create_data_source_delegates(handlers_root: Path) -> None:
 def contracts_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    contracts_mod = mod_root / "data_contract"
+    contracts_mod = mod_root / "core" / "data_contract"
     example = (
         tmp_path / "system" / "templates" / "data_contract" / "contract_example"
     )

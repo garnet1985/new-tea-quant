@@ -414,7 +414,7 @@ FED
 | **P3** | actions ↔ job_pipeline（若需要） | 长任务可跟进度 |
 | **其后** | 更多 slot type；typed `is_enabled` 收敛 | BOUNDARY 验收条 |
 
-**状态：** Module Manager（含依赖/cascade/装配序、位置×package、`activate_custom`）+ Locale + modules UI + ntq（`userspace/modules/`，随 zip）已落地；槽位声明式发现（`ui/settings_slots.yaml`）已接；catalog/enabled/slots 出站 `t()` 已接。
+**状态：** Module Manager（含依赖/cascade/装配序、位置×package、`activate_custom`）+ Locale + modules UI 已落地；`ntq_external` 在 `core/modules/ntq_external/`；槽位声明式发现（`ui/settings_slots.yaml`）已接；catalog/enabled/slots 出站 `t()` 已接。
 
 ---
 

@@ -31,18 +31,17 @@ class DataSourceProviderHelper:
         """合并各启用 custom 模块 ``data_source/providers`` 下的 ``BaseProvider``。"""
         from core.infra.discovery import Discovery
         from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
-        from core.infra.module_manager.core.activation import custom_import_name
+        from core.infra.module_manager.core.content_roots import content_import_name
 
         merged: Dict[str, Type[Any]] = {}
         for root in ModuleManager.list_content_roots(CONTENT_KIND_DATA_SOURCE):
             providers_dir = root.path / "providers"
             if not providers_dir.is_dir():
                 continue
-            module_root = root.path.parent
-            import_base = custom_import_name(module_root)
+            import_base = content_import_name(root.path)
             if not import_base:
                 continue
-            providers_pkg = f"{import_base}.data_source.providers"
+            providers_pkg = f"{import_base}.providers"
             part = Discovery.discover.subclasses(
                 base_class=BaseProvider,
                 base_module_path=providers_pkg,

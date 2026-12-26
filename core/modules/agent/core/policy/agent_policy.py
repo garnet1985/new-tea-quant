@@ -28,12 +28,13 @@ _SECRET_NAMES = frozenset(
 
 # data_ext 可写的模块内相对段（相对 modules/<id>/）
 _MODULE_WRITE_REL = (
-    Path("tables"),
-    Path("data_contract"),
-    Path("data_source"),
-    Path("series_relation"),
-    Path("post_process") / "adapters",
-    Path("post_process") / "post_processors",
+    Path("core") / "tags",
+    Path("core") / "tables",
+    Path("core") / "data_contract",
+    Path("core") / "data_source",
+    Path("core") / "series_relation",
+    Path("core") / "adapters",
+    Path("core") / "post_processors",
 )
 
 
@@ -41,8 +42,9 @@ def resolve_user_write_path(relative: str) -> Path:
     """把相对路径解析到允许的 userspace 子目录。
 
     允许：
-    - ``strategies/``、``tags/``（运算资产）
-    - ``modules/<custom_id>/{tables,data_contract,data_source,post_process/...}/``（data_ext）
+    - ``strategies/``
+    - ``extension/``
+    - ``modules/<custom_id>/core/{tags,tables,data_contract,data_source,adapters,post_processors,series_relation}/``
 
     拒绝：绝对路径、``..``、以及 userspace 里的配置、密钥和会员凭证。
     """
@@ -56,9 +58,8 @@ def resolve_user_write_path(relative: str) -> Path:
     if not allowed:
         raise AgentError(
             f"写入路径不在允许范围内：{relative}。"
-            "只允许 strategies/、tags/、"
-            "以及 modules/<启用的 custom 模块>/"
-            "{tables,data_contract,data_source,post_process/...} 下的相对路径"
+            "只允许 strategies/、extension/、"
+            "以及 modules/<启用的 custom 模块>/core/ 下的相对路径"
         )
     return candidate
 
@@ -66,11 +67,11 @@ def resolve_user_write_path(relative: str) -> Path:
 def resolve_user_read_path(relative: str) -> Path:
     """把相对路径解析到允许只读的 userspace 子树。
 
-    允许 ``strategies/``、``tags/``、``modules/``、以及 ``system/agent/``
-    （本机 Agent 覆盖）。其它 ``system/``（含 llm 密钥）拒绝。无无扁平 extensions。
+    允许 ``strategies/``、``extension/``、``modules/``。
+    ``system/``（含配置与密钥）拒绝。
     """
     parts = _normalize_relative(relative, label="读取")
-    if parts[0] == "system" and (len(parts) < 2 or parts[1] != "agent"):
+    if parts[0] == "system":
         raise AgentError(f"读取路径不在允许范围内：{relative}")
     if parts[-1] in _SECRET_NAMES:
         raise AgentError(f"拒绝读取敏感文件：{relative}")
@@ -86,7 +87,7 @@ def resolve_user_read_path(relative: str) -> Path:
     if not allowed:
         raise AgentError(
             f"读取路径不在允许范围内：{relative}。"
-            "只允许 strategies/、tags/、modules/、system/agent/ 下的相对路径"
+            "只允许 strategies/、extension/、modules/ 下的相对路径"
         )
     try:
         rel = candidate.relative_to(userspace).parts
@@ -94,7 +95,7 @@ def resolve_user_read_path(relative: str) -> Path:
         raise AgentError(f"读取路径不在允许范围内：{relative}") from exc
     if "llm_providers" in rel:
         raise AgentError(f"读取路径不在允许范围内：{relative}")
-    if rel and rel[0] == "system" and (len(rel) < 2 or rel[1] != "agent"):
+    if rel and rel[0] == "system":
         raise AgentError(f"读取路径不在允许范围内：{relative}")
     if candidate.name in _SECRET_NAMES:
         raise AgentError(f"拒绝读取敏感文件：{relative}")
@@ -127,7 +128,7 @@ def _write_roots() -> tuple[Path, ...]:
     path = ProjectContext.path
     return (
         path.get_strategies_root().resolve(),
-        path.get_tags_root().resolve(),
+        path.get_extension_root().resolve(),
         *_active_custom_module_write_roots(),
     )
 
@@ -136,9 +137,8 @@ def _read_roots() -> tuple[Path, ...]:
     path = ProjectContext.path
     return (
         path.get_strategies_root().resolve(),
-        path.get_tags_root().resolve(),
+        path.get_extension_root().resolve(),
         (path.get_userspace_root() / "modules").resolve(),
-        path.get_agent_extensions_directory().resolve(),
     )
 
 

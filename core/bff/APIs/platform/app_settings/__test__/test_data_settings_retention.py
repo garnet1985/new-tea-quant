@@ -46,10 +46,10 @@ def test_data_settings_response_includes_retention(monkeypatch):
 
     class _Path:
         @staticmethod
-        def get_user_config_root():
+        def get_data_config_path():
             from pathlib import Path
 
-            return Path("/tmp/userspace/config")
+            return Path("/tmp/userspace/system/config/data/data.json")
 
     monkeypatch.setattr(
         settings_service,

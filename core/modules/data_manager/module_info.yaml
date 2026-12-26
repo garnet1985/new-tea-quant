@@ -2,7 +2,7 @@ name: modules.data_manager
 package: core
 group: core
 version: 0.6.3
-min_compatible_core: 0.6.2
+min_compatible_core: 0.6.3
 description: 数据管理模块：提供统一的数据访问门面，支持对不同数据源的访问和查询。
 display_title: 统一的数据分发层 - Data Manager 模块
 site_title: 数据管理模块 (Data Manager)
@@ -17,6 +17,7 @@ changelog:
 - version: 0.6.3
   changes:
   - 按标签场景 key 查找时走带引用的列名，避免 MariaDB 把 key 当成关键字
+  - 用户表默认写到 userspace/extension/tables
 - version: 0.6.2
   changes:
   - 自定义表落盘的语法检查和目录名改走 Utils.source

@@ -331,7 +331,7 @@ class UserParser:
             sub,
             "series_relation",
             aliases=UserCommands.aliases_for("series_relation"),
-            help="多序列并置比较（``srel``；配置在 modules/ntq_series_relation/series_relation）",
+            help="多序列并置比较（``srel``；配置在 extension/series_relation）",
         )
         p.add_argument(
             "key",
@@ -464,7 +464,7 @@ class UserParser:
             sub,
             "import_data",
             aliases=UserCommands.aliases_for("import_data"),
-            help="导入演示数据包（userspace/.ntq/packages/demo；无则官网下载；-f 重新下载并重导；成功后保留本地包）",
+            help="导入演示数据包（userspace/system/.ntq/packages/demo；无则官网下载；-f 重新下载并重导；成功后保留本地包）",
         )
 
     @staticmethod

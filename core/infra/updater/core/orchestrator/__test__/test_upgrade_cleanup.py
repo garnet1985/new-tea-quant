@@ -29,7 +29,7 @@ def test_cleanup_removes_staging_and_snapshot():
     helper_module = helper
     with tempfile.TemporaryDirectory() as td:
         repo = Path(td)
-        bundle = repo / "userspace" / ".ntq" / "update"
+        bundle = repo / "userspace" / "system" / ".ntq" / "update"
         staging = bundle / "staging" / "current"
         staging.mkdir(parents=True)
         (staging / "marker.txt").write_text("x", encoding="utf-8")

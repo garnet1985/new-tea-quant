@@ -3,7 +3,7 @@
 路径：
 
 - 默认：`core/default_config/data.json`
-- 覆盖：`userspace/system/config/data.json`（深度合并）
+- 覆盖：`userspace/system/config/data/data.json`（深度合并）
 
 ---
 

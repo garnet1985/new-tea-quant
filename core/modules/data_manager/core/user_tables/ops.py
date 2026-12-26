@@ -21,10 +21,6 @@ from core.infra.project_context import ProjectContext
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 _SUBJECT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
-_MODULE_REQUIRED = (
-    "必须指定 module（启用的 custom 模块名）。"
-    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
-)
 
 
 class UserTableOps:
@@ -415,8 +411,6 @@ class UserTableOps:
 
     @classmethod
     def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
-        if not str(module or "").strip():
-            raise ValueError(_MODULE_REQUIRED)
         try:
             write = ModuleManager.resolve_content_write_root(
                 CONTENT_KIND_TABLES, module
@@ -424,7 +418,6 @@ class UserTableOps:
         except ValueError as exc:
             code = str(exc)
             messages = {
-                "module_required": _MODULE_REQUIRED,
                 "module_not_found": f"模块不存在: {module}",
                 "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
                 "module_not_active": f"模块未启用或不健康: {module}",

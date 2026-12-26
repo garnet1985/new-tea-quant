@@ -746,10 +746,10 @@ class DataSourceManager:
     def scaffold_user_handler(
         *,
         key: str,
-        module: str,
+        module: str = "",
         hooks_class_name: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """在指定 custom 模块 ``data_source/handlers`` 从模板新建 handler 骨架。"""
+        """从模板新建 handler 骨架。默认写 ``extension/data_source/handlers``；指定 custom 模块时写 ``core/data_source/handlers``。"""
         from core.modules.data_source.core.user_handlers import DataSourceHandlerOps
 
         return DataSourceHandlerOps.scaffold(
@@ -775,12 +775,12 @@ class DataSourceManager:
         *,
         key: str,
         handler: str,
-        module: str,
+        module: str = "",
         is_enabled: bool = True,
         depends_on: Optional[Sequence[str]] = None,
         weight: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """写入指定 custom 模块 ``data_source/mapping.py`` 的 ``DATA_SOURCES[key]``。"""
+        """写入 ``mapping.py`` 的 ``DATA_SOURCES[key]``。默认 ``extension/data_source``；指定 custom 模块时写该模块 ``core/data_source``。"""
         from core.modules.data_source.core.user_handlers import DataSourceHandlerOps
 
         return DataSourceHandlerOps.apply_mapping_entry(

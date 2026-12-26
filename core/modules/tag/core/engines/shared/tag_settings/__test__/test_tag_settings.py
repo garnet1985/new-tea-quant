@@ -203,7 +203,7 @@ class TestTagSettings:
 
         from core.infra.setup.core.shared.install_runtime import REPO_ROOT
 
-        relative = Path("tags/demo/market_cap_tier/settings.py")
+        relative = Path("extension/tags/demo/market_cap_tier/settings.py")
         candidates = [
             REPO_ROOT / "userspace" / relative,
             REPO_ROOT

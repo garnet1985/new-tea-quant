@@ -486,7 +486,7 @@ class EnumeratorPipeline:
     def _warn_ignore_settings_performance(raw: Dict[str, Any]) -> None:
         if isinstance(raw.get("performance"), dict) and raw["performance"]:
             logger.warning(
-                "忽略 settings.performance=%s；请用 userspace/config/worker.json → job_pipeline.enumerator",
+                "忽略 settings.performance=%s；请用 userspace/system/config/worker/worker.json → job_pipeline.enumerator",
                 sorted(raw["performance"].keys()),
             )
 

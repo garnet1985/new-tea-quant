@@ -46,7 +46,7 @@ NTQ 的核心设计动机是**策略诊断**：把回测拆成四步，每步有
 
 `core/` 是框架代码，升级时被覆盖。`userspace/` 是用户数据，升级时保留。
 
-- 策略在 `userspace/strategies/`；标签、数据契约、数据源、表、适配器在 `userspace/extensions/`
+- 策略在 `userspace/strategies/`；标签、数据契约、数据源、表、适配器在 `userspace/extension/`
 
 - 系统配置在 `userspace/system/`
 

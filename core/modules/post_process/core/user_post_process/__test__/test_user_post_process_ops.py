@@ -31,8 +31,8 @@ def _rec(name: str, root: Path) -> ModuleRecord:
 def pp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    adapters = mod_root / "post_process" / "adapters"
-    processors = mod_root / "post_process" / "post_processors"
+    adapters = mod_root / "core" / "adapters"
+    processors = mod_root / "core" / "post_processors"
 
     tmpl_root = tmp_path / "system" / "templates" / "post_process"
     tmpl_a = tmpl_root / "empty_adapter"
@@ -94,10 +94,17 @@ def pp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     }
 
 
-def test_scaffold_requires_module(pp_env: dict[str, Path]) -> None:
+def test_scaffold_defaults_to_extension(
+    pp_env: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extension = tmp_path / "extension"
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        staticmethod(lambda: extension),
+    )
     out = PostProcess.scaffold_user_adapter(name="x", module="")
-    assert out.get("ok") is False
-    assert "module" in str(out.get("error") or "").lower()
+    assert out.get("ok") is True, out
+    assert (extension / "adapters" / "x" / "adapter.py").is_file()
 
 
 def test_scaffold_adapter(pp_env: dict[str, Path]) -> None:

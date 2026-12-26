@@ -111,8 +111,8 @@ def test_run_settles_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(pipe_mod, "append_turn", lambda **_k: None)
 
-    mc = pytest.importorskip("userspace.modules.ntq_external.ai.member_channel")
-    import userspace.modules.ntq_external.gate as gate
+    mc = pytest.importorskip("core.modules.ntq_external.ai.member_channel")
+    import core.modules.ntq_external.gate as gate
 
     monkeypatch.setattr(gate, "is_enabled", lambda: True)
     monkeypatch.setattr(mc, "member_token", lambda: "tok")
@@ -167,8 +167,8 @@ def test_run_aborts_on_agent_error(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(pipe_mod, "run_until_output", boom)
 
-    mc = pytest.importorskip("userspace.modules.ntq_external.ai.member_channel")
-    import userspace.modules.ntq_external.gate as gate
+    mc = pytest.importorskip("core.modules.ntq_external.ai.member_channel")
+    import core.modules.ntq_external.gate as gate
 
     monkeypatch.setattr(gate, "is_enabled", lambda: True)
     monkeypatch.setattr(mc, "member_token", lambda: "tok")

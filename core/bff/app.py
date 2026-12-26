@@ -107,8 +107,8 @@ def create_app():
 
             log_degraded(_wire_label, exc)
 
-    # 按拓扑装配启用的 custom（含 ntq_external.activate → trace 登记）
     _activate_custom_modules()
+    _register_official_trace()
     # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：后台 drain
     _start_trace_drain()
     return app
@@ -139,6 +139,18 @@ def _activate_custom_modules() -> None:
         from core.bff.shared.client_log import log_degraded
 
         log_degraded("app.activateCustom", exc)
+
+
+def _register_official_trace() -> None:
+    """官网模块启动时登记 trace 发送端。"""
+    try:
+        from core.modules.ntq_external import register_trace_endpoint
+
+        register_trace_endpoint()
+    except Exception as exc:
+        from core.bff.shared.client_log import log_degraded
+
+        log_degraded("app.registerOfficialTrace", exc)
 
 
 def _start_trace_drain() -> None:

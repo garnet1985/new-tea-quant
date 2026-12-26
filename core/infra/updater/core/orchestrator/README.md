@@ -23,7 +23,7 @@
 
 | 路径 | 用途 |
 |------|------|
-| **`userspace/.ntq/update/`** | 缓存远端 `system.json`、下载的 zip、`inbox/`、staging、日志、lift-out 备份等 |
+| **`userspace/system/.ntq/update/`** | 缓存远端 `system.json`、下载的 zip、`inbox/`、staging、日志、lift-out 备份等 |
 | **`userspace/system/updater/`** | 长期 bootstrap：停服、镜像、收尾编排 |
 
 ---
@@ -40,7 +40,7 @@
 
 **`venv/`、`node_modules`**：**不参与保留为「禁止删除」**——升级收尾会 **删掉再重装**（见 §8）。
 
-可选：**`userspace/.ntq/update/preserve-extra.txt`**（每行一条相对仓库根的路径或 glob）。
+可选：**`userspace/system/.ntq/update/preserve-extra.txt`**（每行一条相对仓库根的路径或 glob）。
 
 ---
 
@@ -82,7 +82,7 @@
 
 若某路径在管辖逻辑里「不能简单覆盖」，可采用：
 
-1. 将该路径 **拷贝/移动到 map 外安全区**（如 `userspace/.ntq/update/backup-<ts>/`），并 **记录清单**  
+1. 将该路径 **拷贝/移动到 map 外安全区**（如 `userspace/system/.ntq/update/backup-<ts>/`），并 **记录清单**  
 2. 对管辖范围执行 **无顾虑镜像**  
 3. **按清单还原**
 
@@ -103,7 +103,7 @@
 - **本地**：`core/system.json` → `version`
 - **远端**：官网 latest（见 `site_release.py`）；下载前用响应里的 `min_upgrade_from` 拒绝过旧安装
 - **校验**：可选 zip sha256；包内 `system.json` 二次校验版本 / `min_upgrade_from`
-- **状态**：marker / session / plan 日志落在 `userspace/.ntq/update/cache/`
+- **状态**：marker / session / plan 日志落在 `userspace/system/.ntq/update/cache/`
 
 ---
 

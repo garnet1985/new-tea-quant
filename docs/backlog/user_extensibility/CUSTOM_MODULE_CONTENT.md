@@ -1,12 +1,8 @@
 # Custom 模块内容布局与发现契约
 
-**状态：** 已拍板方向；发现聚合与写路径按本文落地。  
-**相关：** [DESIGN.md](./DESIGN.md) · [TODO.md](./TODO.md) · [EXTENSION_POINTS.md](./EXTENSION_POINTS.md) · Agent lanes [OPEN.md](../agent_0_6_2/OPEN.md)
+**相关：** [DESIGN.md](./DESIGN.md) · [TODO.md](./TODO.md) · [EXTENSION_POINTS.md](./EXTENSION_POINTS.md)
 
-> 把「用户扩展」从扁平 `userspace/extensions/` 收进 **custom 模块包内**。  
-> **strategy / tag** 仍是运算资产，不是模块。  
-> **post_process 引擎**留 `package: core`；用户贡献的 adapter / 编排进 custom。  
-> **series_relation 引擎**仍 `package: core`；**场景**在官方 custom `ntq_series_relation/series_relation/`（内容 kind `series_relation`）。整包迁 custom 另案。
+用户扩展分三处：运算资产、`extension/`、custom 模块。发现经 `ModuleManager.list_content_roots(kind)`。
 
 ---
 
@@ -14,142 +10,113 @@
 
 | 概念 | 是什么 | 例子 | 不是 |
 |------|--------|------|------|
-| **模块（custom）** | 可开关的**扩展功能**包 | `userspace/modules/<id>/`（含 `ntq_external`、演示 `ntq_demo`） | 又多一个策略/标签实例 |
-| **运算资产** | 用户日常写的**计算逻辑** | `userspace/strategies/*`、`userspace/tags/*` | custom 模块 |
-| **全局配置覆盖** | 与某一 vertical 无关的本机覆盖 | `system/config/markets/`、`data.json`、database | 模块内资产 |
+| **模块（custom）** | 可开关的独立能力包 | `userspace/modules/<id>/` | 又多一个策略/标签实例 |
+| **运算资产** | 用户日常写的计算逻辑 | `userspace/strategies/*` | custom 模块 |
+| **extension** | core 直接消费的设置与代码 | `userspace/extension/{tags,tables,data_contract,data_source,adapters,post_processors,series_relation,agent}/` | 独立模块 |
+| **全局配置覆盖** | 与某一 vertical 无关的本机覆盖 | `userspace/system/config/` | 模块内资产 |
 
-关 custom 模块 = 该包贡献的 tables / contracts / data_source / adapters / post_processors **退出发现**（与 Module Manager disable 语义一致）。
+关 custom 模块 = 该包 `core/` 下贡献的 tables / contracts / data_source / adapters / post_processors / series_relation / tags **退出发现**。
+
+`modules.ntq_external` 是 `package: core`，路径 `core/modules/ntq_external/`，不可关。
 
 ---
 
-## 2. Custom 包内目录契约
+## 2. 目录契约
 
 ```text
-userspace/modules/<module_id>/
-  module_info.yaml          # package: custom
-  # Python 包体（现有；activate_custom 可 import）
-  tables/                   # 本模块表（原 extensions/tables）
-  data_contract/            # 本模块契约（原 extensions/data_contract）
-  data_source/              # 可选：本模块 handlers（及本模块 mapping 约定见实施）
-  series_relation/<key>/    # 可选：序列关系场景（settings + results）
-  post_process/
-    adapters/<name>/        # 扩展方式 1：Adapter
-    post_processors/<key>/  # 扩展方式 2：后处理编排
-  docs/                     # 可选；给人读
+userspace/
+  strategies/<name>/
+  extension/
+    tags/
+    tables/
+    data_contract/
+    data_source/
+    adapters/
+    post_processors/
+    series_relation/
+    agent/
+  modules/<module_id>/
+    module_info.yaml          # package: custom
+    core/
+      tags/
+      tables/
+      data_contract/
+      data_source/
+      adapters/
+      post_processors/
+      series_relation/
+  system/
+    config/
 ```
 
-**明确不做（本期）：**
-
-- custom 内挂 **agent tools**（防 token 滥用）；Agent 覆盖在 `userspace/system/agent/`
-- ~~**series_relation** 场景迁入模块~~（已：`ntq_series_relation`；引擎仍 core）
-- 把 strategy / tag 改成 custom 模块
-
-**仍留在全局的口子：**
-
-| 口子 | 路径 |
-|------|------|
-| market rules 覆盖 | `userspace/system/config/markets/{id}.json` |
-| data.json / database / worker 等 | `userspace/system/config/` |
-| Agent 本机覆盖 | `userspace/system/agent/`（tools / templates / prompts） |
-| strategies / tags | 运算资产根；不迁入 custom 定义 |
+脚手架写目标：`module` 为空时写 `userspace/extension/<kind>/`；指定 custom 模块时写 `userspace/modules/<id>/core/<kind>/`。
 
 ---
 
 ## 3. 发现顺序
 
-**只扫描** `ModuleManager.list_active()` 中：
+`ModuleManager.list_content_roots(kind)`：
 
-- `package == "custom"`
-- `typed_kind` 为空（跳过 `typed.post_process.*` 等投影）
-- `health == "ok"` 且已启用
+1. `data_source`：先纳入 `core/modules/ntq_external/core/data_source/`
+2. `userspace/extension/<kind>/`
+3. 已启用、健康、`package: custom`、无 `typed_kind` 的模块，按装配序纳入 `root/core/<kind>/`
 
-按装配拓扑顺序，对每个模块根拼接上表相对路径；目录存在则纳入该 kind 的内容根列表。
-
-再与 **core / 官方种子**合并（表：`core/tables`；契约：core data_contracts；等——各域原有规则不变）。
-
-**无 `userspace/extensions/`：** 目录已删除；内容只来自启用的 custom 模块子树（及 tags/strategies / system）。不留扁平兼容。
-
-**官网续传：** `userspace/modules/ntq_external/data_source/`（与会员同包；关 `ntq_external` = 续传源退出发现）。不设独立 `ntq_data` 包。
-
-**序列关系场景：** `userspace/modules/ntq_series_relation/series_relation/`（引擎仍 core；关本包 = 场景退出发现）。
-
-**官方演示包：** `userspace/modules/ntq_demo`（`group: official`，可关）承载标明的演示表 / 契约 / 后处理 / 样例 data_source。
+再与 core 官方种子合并（表：`core/tables`；契约：core data_contracts）。同名出现在两处则报错。
 
 ```mermaid
 flowchart TB
-  subgraph assets [运算资产_非模块]
+  subgraph assets [运算资产]
     Strat[strategies]
+  end
+  subgraph ext [extension]
     Tags[tags]
-  end
-  subgraph globalCfg [全局覆盖]
-    Markets[system/config/markets]
-    DataJson[system/config/data.json]
-  end
-  subgraph customMod [custom模块_扩展功能]
     Tables[tables]
     DC[data_contract]
     DS[data_source]
-    PPA[post_process/adapters]
-    PPP[post_process/post_processors]
+    Adapters[adapters]
+    PPP[post_processors]
+    SR[series_relation]
+    Agent[agent]
   end
-  CorePP[core_modules.post_process引擎]
-  CorePP --> PPA
-  CorePP --> PPP
-  DM[DataManager_ContractIssuer] --> Tables
-  DM --> DC
+  subgraph customMod [custom 模块 core]
+    MTags[core/tags]
+    MTables[core/tables]
+    MDC[core/data_contract]
+    MDS[core/data_source]
+    MAdapters[core/adapters]
+    MPPP[core/post_processors]
+    MSR[core/series_relation]
+  end
+  OfficialDS[ntq_external/core/data_source]
+  OfficialDS --> DS
+  DS --> MDS
+  Tables --> MTables
+  DC --> MDC
 ```
 
-**边界：** infra / core 模块 **不得硬依赖**某一 custom 包（含 `ntq_external`）；发现只经 Module Manager + 内容根聚合。软 import + gate 可以。
+**边界：** infra / core 模块不得硬依赖某一 custom 包；发现只经 Module Manager + 内容根聚合。软 import + gate 可以。
 
 ---
 
-## 4. post_process：两种扩展 vs 引擎
+## 4. post_process
 
 | 层 | 位置 | package |
 |----|------|---------|
 | 调度引擎 / Dispatcher / BaseAdapter 协议 | `core/modules/post_process/` | `core`（不可关） |
-| 用户 Adapter | `userspace/modules/<id>/post_process/adapters/<name>/` | 随 custom |
-| 用户编排（post_processor 声明） | `userspace/modules/<id>/post_process/post_processors/<key>/` | 随 custom |
+| Adapter | `userspace/extension/adapters/<name>/` 或模块 `core/adapters/<name>/` | extension 或随 custom |
+| 编排声明 | `userspace/extension/post_processors/<key>/` 或模块 `core/post_processors/<key>/` | extension 或随 custom |
 
-typed 投影 `typed.post_process.<key>` 仍表示**编排开关**，不是「内容所在的代码模块」。内容根只认 userspace custom **代码**模块目录。
-
-官方演示 adapter / processor / 表 / 契约 / 样例源：统一在 **`ntq_demo`**（随 userspace.zip），**避免双写**。
+typed 投影 `typed.post_process.<key>` 表示编排开关，不是内容所在目录。
 
 ---
 
-## 5. 迁移动线（无兼容垫片）
-
-1. **契约文档**（本文）  
-2. **发现聚合 API**（`ModuleManager`：启用 custom → 内容根）  
-3. **post_process** 列举/加载切到模块子树（引擎不动）  
-4. **tables / data_contract / data_source** 同理  
-5. **Agent / CLI 脚手架**写入指定 custom 模块子树（须 `module`）  
-6. 手册或脚本：把现有扁平扩展**搬进**所选模块包后删除旧路径  
-
-0.x：**不**保留扁平 extensions 读写兼容；未搬迁的旧资产不会被发现。
-
----
-
-## 6. 与 Agent work 二次分流
-
-| work lane | 作用域 |
-|-----------|--------|
-| `strategy` / `tag` | 运算资产轨（strategies / tags） |
-| `data_ext` | **某个 custom 模块**内增改 tables / data_contract / data_source / post_process adapters·编排 |
-| `data_ops` | renew / 预览等运行操作（非包布局） |
-| `config_ops` | 全局配置轨（data.json / markets）；**不**塞进模块包 |
-
-Lane 速查见 [agent_0_6_2/OPEN.md](../agent_0_6_2/OPEN.md)；实现 `work_lanes.py`。
-
----
-
-## 7. API 锚点（实施）
+## 5. API 锚点
 
 | 能力 | 入口 |
 |------|------|
 | 内容根列表 | `ModuleManager.list_content_roots(kind)` → `ContentRoot` |
-| kind 常量 | `module_manager.constants`（`tables`、`data_contract`、`data_source`、`post_process_*`、`series_relation`） |
+| kind 常量 | `module_manager.constants` |
 | 单名解析 | 按发现顺序在各根下解析；返回所属 `ContentRoot` + 路径 |
-| 脚手架 | 业务 Facade（DataManager / PostProcess / …）接受 **`module`**（custom 模块名）；写入 `record.root / <rel>` |
+| 脚手架 | 业务 Facade 接受可选 `module`；空则写 `extension/` |
 
-脚手架种子统一在 `userspace/system/templates/`（`PathManager.get_*_scaffold_template`）；用户内容发现一律 `list_content_roots`。
+脚手架种子在 `userspace/system/templates/`（`PathManager.get_*_scaffold_template`）。

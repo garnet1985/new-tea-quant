@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"chains={chains_path()}")
         print(
             "开法: export NTQ_AGENT_LAB=1 或 NTQ_AGENT_DEBUG=1"
-            "  或  touch userspace/system/agent/lab/enabled"
+            "  或  touch userspace/system/.ntq/agent/lab/enabled"
         )
         return 0
     if args.cmd == "tail":

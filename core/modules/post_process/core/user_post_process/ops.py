@@ -22,10 +22,6 @@ from core.modules.post_process.core.post_processor_loader import PostProcessorLo
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
-_MODULE_REQUIRED = (
-    "必须指定 module（启用的 custom 模块名）。"
-    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
-)
 
 
 class UserPostProcessOps:
@@ -445,14 +441,11 @@ class UserPostProcessOps:
     @classmethod
     def _write_root(cls, kind: str, module: str):
         """解析脚手架写根；失败返回 ``{ok: False, error}``。"""
-        if not str(module or "").strip():
-            return {"ok": False, "error": _MODULE_REQUIRED}
         try:
             return ModuleManager.resolve_content_write_root(kind, module)
         except ValueError as exc:
             code = str(exc)
             messages = {
-                "module_required": _MODULE_REQUIRED,
                 "module_not_found": f"模块不存在: {module}",
                 "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
                 "module_not_active": f"模块未启用或不健康: {module}",

@@ -35,10 +35,6 @@ _TEMPLATE_DIRS = frozenset({"contract_example"})
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用模板名 contract_example"
 VALID_TYPES = frozenset({"time_series", "non_time_series"})
 VALID_SCOPES = frozenset({"global", "per_entity"})
-_MODULE_REQUIRED = (
-    "必须指定 module（启用的 custom 模块名）。"
-    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
-)
 
 
 class UserContractOps:
@@ -559,8 +555,6 @@ class UserContractOps:
 
     @classmethod
     def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
-        if not str(module or "").strip():
-            raise ValueError(_MODULE_REQUIRED)
         try:
             write = ModuleManager.resolve_content_write_root(
                 CONTENT_KIND_DATA_CONTRACT, module
@@ -568,7 +562,6 @@ class UserContractOps:
         except ValueError as exc:
             code = str(exc)
             messages = {
-                "module_required": _MODULE_REQUIRED,
                 "module_not_found": f"模块不存在: {module}",
                 "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
                 "module_not_active": f"模块未启用或不健康: {module}",

@@ -1,8 +1,8 @@
 # Project Context — 架构
 
-**模块：** `infra.project_context` · **版本：** `0.6.2`
+**模块：** `infra.project_context` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 职责与边界（结论）
 
@@ -11,7 +11,7 @@
 - 单一入口：`ProjectContext` + namespace（`path` / `config` / `meta` / `cache` / `discovery` / `types`）
 - `has_base_data`：是否已有日 K。这是框架能否开工的门禁，不是策略规则。实现懒读 K 线表，失败视为没有。
 - 稳定路径构造，避免业务硬编码相对路径
-- 统一 `core/default_config` 与 `userspace/config` 的发现与合并语义
+- 统一 `core/default_config` 与 `userspace/system/config` 的发现与合并语义
 
 **职责（In scope）**
 
@@ -88,7 +88,7 @@ flowchart TB
 
   subgraph data["磁盘布局（只读）"]
     DC["core/default_config"]
-    UC["userspace/config"]
+    UC["userspace/system/config"]
     US["userspace 语义目录"]
     PathMgr --> US
     ConfigMgr --> DC

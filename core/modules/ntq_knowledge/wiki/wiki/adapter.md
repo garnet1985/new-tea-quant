@@ -52,7 +52,7 @@ python cli.py c
 
 ## 微信、邮件和模拟下单
 
-演示处理在 `userspace/modules/ntq_demo/post_process/`。
+演示处理在 `userspace/extension/adapters/` 和 `userspace/extension/post_processors/`。
 
 企业微信：把 `adapters/wechat_sender/token.example.txt` 复制成同目录的 `token.txt`，写入机器人地址；或设置环境变量 `NTQ_WECOM_WEBHOOK`。再把 `settings.py` 里的 `dry_run` 改成 `False`，并确认方案里挂了这个处理、方案是打开的。
 
@@ -64,14 +64,14 @@ python cli.py c
 
 ## 自己加一种处理
 
-放在已启用的自定义模块里：
+放在 `userspace/extension/`，或已启用自定义模块的 `core/`：
 
 ```text
-userspace/modules/<模块>/post_process/adapters/<名字>/adapter.py
-userspace/modules/<模块>/post_process/post_processors/<方案>/post_processor.json
+userspace/extension/adapters/<名字>/adapter.py
+userspace/extension/post_processors/<方案>/post_processor.json
 ```
 
-处理类要实现收到一整次扫描结果之后做什么。方案文件里写上这个处理，并把方案打开。对照：`userspace/modules/ntq_demo/post_process/`。
+处理类要实现收到一整次扫描结果之后做什么。方案文件里写上这个处理，并把方案打开。对照：`userspace/extension/adapters/`。
 
 方案之间默认没有先后。只有写了 `depends_on`，后一个才会拿到前一个的返回值。不要指望没写依赖时按名单顺序执行。
 

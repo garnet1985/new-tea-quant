@@ -126,7 +126,7 @@ def test_bind_install_progress_dir_uses_target_userspace(tmp_path, monkeypatch):
     monkeypatch.delenv("NTQ_PROGRESS_DIR", raising=False)
     target = tmp_path / "ext-us"
     progress = bind_install_progress_dir(target)
-    assert progress == (target / ".ntq" / "tmp" / "progress").resolve()
+    assert progress == (target / "system" / ".ntq" / "tmp" / "progress").resolve()
     assert progress.is_dir()
     assert Path(os.environ["NTQ_PROGRESS_DIR"]).resolve() == progress
 

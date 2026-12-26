@@ -30,11 +30,11 @@ def test_require_package_dir_creates_package_folder(tmp_path: Path, monkeypatch)
     ProjectContext.cache.clear_userspace_cache()
     try:
         out = require_package_dir()
-        assert out == us / ".ntq" / "packages" / "demo"
+        assert out == us / "system" / ".ntq" / "packages" / "demo"
         assert out.is_dir()
 
         member = require_package_dir("member")
-        assert member == us / ".ntq" / "packages" / "member"
+        assert member == us / "system" / ".ntq" / "packages" / "member"
         assert member.is_dir()
     finally:
         ProjectContext.cache.clear_userspace_cache()

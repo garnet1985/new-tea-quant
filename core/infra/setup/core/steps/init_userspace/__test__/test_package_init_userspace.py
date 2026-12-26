@@ -18,28 +18,27 @@ def _write(p: Path, content: str = "x") -> None:
 
 def test_is_user_config_json():
     assert _is_user_config_json(Path("system/config/database/common.json"))
-    assert _is_user_config_json(Path("system/config/data.json"))
-    assert not _is_user_config_json(Path("system/config/data.example.json"))
+    assert _is_user_config_json(Path("system/config/data/data.json"))
+    assert not _is_user_config_json(Path("system/config/data/data.example.json"))
     assert not _is_user_config_json(Path("system/config/database/mysql.example.json"))
 
 
 def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     root = tmp_path / "userspace"
-    _write(root / ".ntq/duckdb_write_ipc.json", "{}")
     _write(root / "system/.ntq/tmp/a.json")
     _write(root / "system/config/database/mysql.json", '{"user":"u","password":"p"}')
     _write(root / "system/config/database/mysql.example.json", "{}")
-    _write(root / "system/config/data.json", "{}")
-    _write(root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt", "secret")
+    _write(root / "system/config/data/data.json", "{}")
+    _write(root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt", "secret")
     _write(
-        root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt.example",
+        root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt.example",
         "template",
     )
-    _write(root / "system/membership/membership_token.txt", "secret")
-    _write(root / "system/membership/membership_token.txt.example", "template")
+    _write(root / "system/config/membership/membership_token.txt", "secret")
+    _write(root / "system/config/membership/membership_token.txt.example", "template")
     _write(root / "system/config/llm_providers/zhipu/api_key.txt", "secret")
     _write(root / "system/config/llm_providers/zhipu/api_key.txt.example", "template")
-    _write(root / "modules/ntq_external/data_source/config.py", "TOKEN='x'")
+    _write(root / "modules/ntq_external/core/data_source/config.py", "TOKEN='x'")
     _write(root / "strategies/demo/results/simulations/1/price/a.csv")
     _write(
         root
@@ -48,50 +47,49 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     _write(root / "system/db/data.duckdb", "db")
     _write(
         root
-        / "modules/ntq_external/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv",
+        / "modules/ntq_external/core/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv",
         "a,b",
     )
     _write(root / "strategies/demo/strategy.py", "pass")
-    _write(root / "system/prefs/ui_helper.json", '{"dismissed":{"welcome":{}}}')
-    _write(root / "system/prefs/feedback_prefs.json", '{"prompts_disabled":true}')
-    _write(root / "system/prefs/trace_consent.json", '{"accepted":true}')
-    _write(root / "system/config/module_enabled.yaml", "modules.ntq_external: false\n")
-    _write(root / "system/config/membership.json", '{"base_url": "http://127.0.0.1:2026"}')
+    _write(root / "system/config/prefs/ui_helper.json", '{"dismissed":{"welcome":{}}}')
+    _write(root / "system/config/prefs/feedback_prefs.json", '{"prompts_disabled":true}')
+    _write(root / "system/config/prefs/trace_consent.json", '{"accepted":true}')
+    _write(root / "modules/module_enabled.yaml", "modules.ntq_external: false\n")
+    _write(root / "system/config/membership/membership.json", '{"base_url": "http://127.0.0.1:2026"}')
 
     notes = _sanitize_init_userspace(root)
 
     assert not (root / "system/.ntq").exists()
-    assert not (root / "system/prefs/ui_helper.json").exists()
-    assert not (root / "system/prefs/feedback_prefs.json").exists()
-    assert not (root / "system/prefs/trace_consent.json").exists()
-    assert not (root / "system/config/module_enabled.yaml").exists()
-    packed = json.loads((root / "system/config/membership.json").read_text(encoding="utf-8"))
+    assert not (root / "system/config/prefs/ui_helper.json").exists()
+    assert not (root / "system/config/prefs/feedback_prefs.json").exists()
+    assert not (root / "system/config/prefs/trace_consent.json").exists()
+    assert not (root / "modules/module_enabled.yaml").exists()
+    packed = json.loads((root / "system/config/membership/membership.json").read_text(encoding="utf-8"))
     assert packed["base_url"] == "https://www.new-tea.cn"
     assert any("membership.json" in n for n in notes)
     assert any("module_enabled" in n for n in notes)
     assert any("ui_helper" in n for n in notes)
-    assert not (root / ".ntq").exists()
     assert not (root / "system/config/database/mysql.json").exists()
     assert (root / "system/config/database/mysql.example.json").is_file()
-    assert not (root / "system/config/data.json").exists()
+    assert not (root / "system/config/data/data.json").exists()
     assert not (
-        root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt"
+        root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt"
     ).exists()
     assert (
-        root / "modules/ntq_external/data_source/providers/tushare/auth_token.txt.example"
+        root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt.example"
     ).is_file()
-    assert not (root / "system/membership/membership_token.txt").exists()
-    assert (root / "system/membership/membership_token.txt.example").is_file()
+    assert not (root / "system/config/membership/membership_token.txt").exists()
+    assert (root / "system/config/membership/membership_token.txt.example").is_file()
     assert not (root / "system/config/llm_providers/zhipu/api_key.txt").exists()
     assert (root / "system/config/llm_providers/zhipu/api_key.txt.example").is_file()
-    assert not (root / "modules/ntq_external/data_source/config.py").exists()
+    assert not (root / "modules/ntq_external/core/data_source/config.py").exists()
     assert not (root / "strategies/demo/results").exists()
     assert not (
         root / "strategies/demo/regression/rsi/rsi_v1_without_value_anchor/results"
     ).exists()
     assert not (
         root
-        / "modules/ntq_external/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv"
+        / "modules/ntq_external/core/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv"
     ).exists()
     assert not (root / "system/db/data.duckdb").exists()
     assert any("auth_token" in n for n in notes)
@@ -138,7 +136,7 @@ def test_copy_ignore_skips_handler_csv(tmp_path: Path):
 
 def test_zip_filter_skips_runtime_paths(tmp_path: Path):
     tree = tmp_path / "userspace"
-    ntq_file = tree / ".ntq" / "x.json"
+    ntq_file = tree / "system" / ".ntq" / "x.json"
     result_file = tree / "strategies" / "demo" / "results" / "a.csv"
     nested_result_file = (
         tree
@@ -196,12 +194,18 @@ def test_write_userspace_meta(tmp_path: Path, monkeypatch):
     assert meta["source"] == "userspace/"
 
 
-def test_shipped_userspace_zip_provider_can_sync_a_batch():
-    import zipfile
-
-    zip_path = Path(__file__).resolve().parents[1] / "assets" / "userspace.zip"
-    member = "userspace/modules/ntq_external/data_source/providers/ntq/provider.py"
-    with zipfile.ZipFile(zip_path) as zf:
-        text = zf.read(member).decode("utf-8")
+def test_live_ntq_provider_can_sync_a_batch():
+    provider = (
+        Path(__file__).resolve().parents[7]
+        / "core"
+        / "modules"
+        / "ntq_external"
+        / "core"
+        / "data_source"
+        / "providers"
+        / "ntq"
+        / "provider.py"
+    )
+    text = provider.read_text(encoding="utf-8")
     assert "def sync_batch(" in text
     assert "def _post_sync(" in text

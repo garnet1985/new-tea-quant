@@ -1,6 +1,6 @@
 {
   "job_pipeline": {
-    "_comment": "BE 调度配置（ProcessPool / entities_per_job 等）；策略/Tag settings 不可覆盖。default 为兜底；各 profile 可设 reserve_cores / max_parallel_jobs_cap / dispatch / calendar_slice。用户可在 userspace/config/worker.json 用相同结构覆盖。代码 fallback：backtest_engine.performance.worker_profile.constants",
+    "_comment": "BE 调度配置（ProcessPool / entities_per_job 等）；策略/Tag settings 不可覆盖。default 为兜底；各 profile 可设 reserve_cores / max_parallel_jobs_cap / dispatch / calendar_slice。用户可在 userspace/system/config/worker/worker.json 用相同结构覆盖。代码 fallback：backtest_engine.performance.worker_profile.constants",
     "default": {
       "reserve_cores": 1,
       "max_parallel_jobs_cap": null

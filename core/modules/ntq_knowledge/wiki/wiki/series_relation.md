@@ -13,7 +13,7 @@ summary: 最多放 6 条曲线，看它们像不像、差多少。相关不是�
 
 可以放行情、宏观，或某次回测的净值。一次最多 6 条，再多会拒绝。要比出关系，至少放两条。
 
-场景写在 `userspace/modules/ntq_series_relation/series_relation/<名字>/settings.py`。`meta.key` 和目录名一致。
+场景写在 `userspace/extension/series_relation/<名字>/settings.py`。`meta.key` 和目录名一致。
 
 `series` 里每一条要么是一份已有数据：写数据键、字段，按股票或指数的还要写代码；要么是一次回测结果：写 `source` 为 `strategy_sim`，以及策略名。组合净值用 `layer` 为 `portfolio`、`metric` 为 `equity`。单只股票在价格回测里的累计结果，用 `layer` 为 `price`、`metric` 为 `cum_exit_roi`。组合净值是整户的，不要再写某只股票。
 

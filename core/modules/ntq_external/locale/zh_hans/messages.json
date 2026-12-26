@@ -1,0 +1,5 @@
+{
+  "modules.ntq_external.module_description": "NTQ 官网客户端：会员 AI、反馈，以及 trace 的官网发送端（可关）。",
+  "modules.ntq_external.module_title": "官网服务（会员 / 反馈 / 数据包）",
+  "ntq_external.member_mail.policy": "目前共可发 30 封；只发到注册邮箱；每封邮件里最多显示 80 条机会"
+}

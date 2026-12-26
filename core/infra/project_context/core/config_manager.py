@@ -264,7 +264,7 @@ class ConfigManager:
         
         加载流程：
         1. 加载 core/default_config/{config_name}.json（默认配置）
-        2. 加载 userspace/config/{config_name}.json（用户配置，如果存在）
+        2. 加载 userspace/system/config 下对应覆盖文件（如果存在）
         3. 深度合并：用户配置覆盖默认配置
         
         Args:
@@ -300,7 +300,7 @@ class ConfigManager:
         获取全局基准股票指数列表（benchmark_stock_index_list）。
 
         - 默认值来自 core/default_config/data.json；
-        - 用户可以在 userspace/config/data.json 中覆盖或扩展该列表，
+        - 用户可以在 userspace/system/config/data/data.json 中覆盖或扩展该列表，
           合并逻辑由 ConfigManager.load_core_config 负责。
         """
         config = ConfigManager.load_data_config()
@@ -319,8 +319,8 @@ class ConfigManager:
         1. 加载 core/default_config/database/common.json（公用配置，包含 database_type）
         2. 加载 core/default_config/database/{database_type}.json（数据库专用配置）
         3. 合并：database_type 配置覆盖 common 配置
-        4. 加载 userspace/config/database/common.json（用户公用配置，如果存在）
-        5. 加载 userspace/config/database/{database_type}.json（用户数据库配置，如果存在）
+        4. 加载 userspace/system/config/database/common.json（用户公用配置，如果存在）
+        5. 加载 userspace/system/config/database/{database_type}.json（用户数据库配置，如果存在）
         6. 深度合并：用户配置覆盖默认配置
         7. 环境变量覆盖（最高优先级）
         

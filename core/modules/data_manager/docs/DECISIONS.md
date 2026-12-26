@@ -1,8 +1,8 @@
 # Data Manager — 决策
 
-**模块：** `modules.data_manager` · **版本：** `0.6.2`
+**模块：** `modules.data_manager` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。API 以根目录 [API.md](../API.md) 为准。
 
@@ -15,7 +15,7 @@
 
 ---
 
-## DEC-02：决策 2：表定义在 `core/tables` 与 `userspace/extensions/tables`
+## DEC-02：决策 2：表定义在 `core/tables`、`userspace/extension/tables` 与 custom 模块 `core/tables`
 
 **决策：** 递归发现 `schema.py`；core 强制 `sys_` 前缀。
 

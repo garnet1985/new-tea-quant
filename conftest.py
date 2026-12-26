@@ -61,7 +61,7 @@ def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
     except Exception:
         pass
     try:
-        from userspace.modules.ntq_external.track import register_trace_endpoint
+        from core.modules.ntq_external.track import register_trace_endpoint
 
         register_trace_endpoint()
     except ImportError:
@@ -82,7 +82,7 @@ def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
         staticmethod(TraceHttpBlock.post),
     )
     try:
-        from userspace.modules.ntq_external.feedback.core.services import (
+        from core.modules.ntq_external.feedback.core.services import (
             client_service as feedback_client,
         )
     except ImportError:

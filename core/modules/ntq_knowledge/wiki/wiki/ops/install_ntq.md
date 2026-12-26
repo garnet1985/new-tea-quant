@@ -64,7 +64,7 @@ Windows PowerShell 可用 `python .\launcher.py`。若 `python` 指向旧版本�
 | 升级已安装的应用 | 设置里「检查更新」，或在项目根执行 `python cli.py u`。你的 `userspace/` 会保留。详见 [怎么升级](upgrade_ntq.md) |
 | 从头再走向导 | 设置 → 安装与维护 → 重新安装（可能覆盖库连接；导入演示数据可能覆盖表） |
 | 补装机器学习依赖 | 设置 → 安装与维护，或向导里那一步 |
-| 换演示包 | `userspace/.ntq/packages/demo/` 里只留 **1 个** zip，或 `python cli.py id -f` 重新下载并重导；导入成功后默认保留本地包，可在「设置 → 缓存管理」清理 |
+| 换演示包 | `userspace/system/.ntq/packages/demo/` 里只留 **1 个** zip，或 `python cli.py id -f` 重新下载并重导；导入成功后默认保留本地包，可在「设置 → 缓存管理」清理 |
 
 数据目录想放到别处：`python install.py --userspace "/你的路径"`。路径里有空格或中文时，整段用引号包住。装完会记在 `.ntq/userspace-path.json`，下次自动用。这个目录写不进去时，不会把失败的路径记下来，换一个能写的目录再装即可。
 

@@ -22,7 +22,7 @@ _PACK_KINDS = frozenset({"demo", "member"})
 def _caller_is_pro() -> bool:
     """已经是 pro 时，导入不要把数据包终点写回假定截止日。"""
     try:
-        from userspace.modules.ntq_external.member_profile import member_profile
+        from core.modules.ntq_external.member_profile import member_profile
 
         profile = member_profile() or {}
         if profile.get("signed_in"):
@@ -57,7 +57,7 @@ def align_data_json_to_pack_window(
     if path is None:
         from core.infra.project_context import ProjectContext
 
-        path = ProjectContext.path.get_user_config_root() / "data.json"
+        path = ProjectContext.path.get_data_config_path()
 
     existing: Dict[str, Any] = {}
     if path.is_file():

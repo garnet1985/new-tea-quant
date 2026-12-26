@@ -18,7 +18,7 @@ _REPLY_PREVIEW = 200
 def lab_dir() -> Path:
     from core.infra.project_context import ProjectContext
 
-    return ProjectContext.path.get_agent_extensions_directory() / "lab"
+    return ProjectContext.path.get_agent_lab_directory()
 
 
 def runs_path() -> Path:
@@ -26,7 +26,7 @@ def runs_path() -> Path:
 
 
 def lab_enabled() -> bool:
-    """``NTQ_AGENT_LAB=1`` 或 ``userspace/system/agent/lab/enabled`` 哨兵。"""
+    """``NTQ_AGENT_LAB=1`` 或 ``userspace/system/.ntq/agent/lab/enabled`` 哨兵。"""
     raw = os.environ.get(LAB_ENV, "").strip().lower()
     if raw in _TRUTHY:
         return True

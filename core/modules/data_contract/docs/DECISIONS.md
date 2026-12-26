@@ -1,8 +1,8 @@
 # Data Contract — 决策
 
-**模块：** `modules.data_contract` · **版本：** `0.6.2`
+**模块：** `modules.data_contract` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。API 以根目录 [API.md](../API.md) 为准，名词见 [glossary.yaml](../glossary.yaml)。
 
@@ -64,7 +64,7 @@
 
 ## DEC-04：系统 key 与 userspace 扩展并存
 
-**是什么：** 系统契约在 `core/data_contracts/<key>/`，用户扩展在 `userspace/data_contracts/<key>/`；discovery 合并进可用 key 集。
+**是什么：** 系统契约在 `core/data_contracts/<key>/`，用户扩展在 `userspace/extension/data_contract/<key>/`，以及已启用 custom 模块的 `core/data_contract/<key>/`；discovery 合并进可用 key 集。
 
 **为什么选它：**
 

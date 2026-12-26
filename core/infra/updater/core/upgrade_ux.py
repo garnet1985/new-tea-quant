@@ -85,7 +85,7 @@ def _update_cache_dir(repo_root: Optional[Path] = None) -> Path:
             return (ProjectContext.path.get_userspace_ntq_directory() / "update" / "cache").resolve()
     except Exception:
         pass
-    return (root / "userspace" / ".ntq" / "update" / "cache").resolve()
+    return (root / "userspace" / "system" / ".ntq" / "update" / "cache").resolve()
 
 
 def _read_json(path: Path) -> Optional[Dict[str, Any]]:

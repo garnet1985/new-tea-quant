@@ -12,7 +12,7 @@
 - [创建标签](../core/modules/ntq_knowledge/wiki/wiki/create_tag.md)
 - [怎么更新行情](../core/modules/ntq_knowledge/wiki/wiki/ops/renew_data.md)
 - [PostProcess 模块](../core/modules/post_process/README.md)
-- [演示后处理（ntq_demo）](../userspace/modules/ntq_demo/README.md)
+- [用户空间](../userspace/README.md)
 
 ## Docker
 
@@ -36,9 +36,10 @@
 - **Agent：** [agent](../core/modules/agent/README.md)
 - **后处理：** [post_process](../core/modules/post_process/README.md)
 
-## 用户空间自定义模块（`userspace/modules/`）
+## 用户空间（`userspace/`）
 
-- **`modules.ntq_external`**（`package: custom` / `group: official`）：官网客户端（会员 AI / 反馈 / 数据包）。源码不在 git 树内跟踪，随安装包 [`userspace.zip`](../core/infra/setup/core/steps/init_userspace/assets/userspace.zip) 下发（维护者用 `devcli.py pu` 打包）。机制见 [user_extensibility/DESIGN.md](backlog/user_extensibility/DESIGN.md)。本地安装后路径为 `userspace/modules/ntq_external/`。
+- [userspace/README.md](../userspace/README.md)：`strategies/`、`extension/`、`modules/`、`system/`
+- **`modules.ntq_external`**（`package: core`）：官网客户端（会员 AI / 反馈 / 数据包 / 续传）。路径 `core/modules/ntq_external/`。
 
 ## 维护者入口
 

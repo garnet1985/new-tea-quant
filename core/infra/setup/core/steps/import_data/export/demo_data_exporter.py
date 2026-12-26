@@ -483,12 +483,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "-o",
         "--output",
         type=Path,
-        help="输出 zip 完整路径（默认 userspace/.ntq/packages/{demo|member|full}/data_*.zip）",
+        help="输出 zip 完整路径（默认 userspace/system/.ntq/packages/{demo|member|full}/data_*.zip）",
     )
     parser.add_argument(
         "--export-dir",
         type=Path,
-        help="输出目录（默认 userspace/.ntq/packages/{demo|member|full}/；与 -o 二选一）",
+        help="输出目录（默认 userspace/system/.ntq/packages/{demo|member|full}/；与 -o 二选一）",
     )
     parser.add_argument(
         "--tagged",

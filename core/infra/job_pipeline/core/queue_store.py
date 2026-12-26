@@ -1,4 +1,4 @@
-"""串行 pending 队列落盘（userspace/.ntq/runtime/job_pipeline_queue.json）。"""
+"""串行 pending 队列落盘（userspace/system/.ntq/runtime/job_pipeline_queue.json）。"""
 
 from __future__ import annotations
 

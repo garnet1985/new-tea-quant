@@ -19,7 +19,7 @@ summary: 用命令从模板新建标签场景，改设置和计算函数，再�
 python cli.py t -n my_tag
 ```
 
-会在 `userspace/tags/my_tag/` 生成这两个文件。把 `is_enabled` 设成 `True`，把 `meta.key` 改成和你想用的短名一致。
+会在 `userspace/extension/tags/my_tag/` 生成这两个文件。把 `is_enabled` 设成 `True`，把 `meta.key` 改成和你想用的短名一致。
 
 ## 主数据决定怎么算
 
@@ -87,13 +87,13 @@ class MyTagHooks(TagHooks):
 - `ctx.settings.core`：设置里的阈值
 - `ctx.custom`：这一轮计算里自己记住的状态。多只股票时，键里带上股票代码
 
-几个标签互斥时，只在当前定义等于命中的那个时返回，并用 `ctx.custom` 记住上一档，避免每天都写同一档。完整例子：`userspace/tags/demo/market_cap_tier/`。
+几个标签互斥时，只在当前定义等于命中的那个时返回，并用 `ctx.custom` 记住上一档，避免每天都写同一档。完整例子：`userspace/extension/tags/demo/market_cap_tier/`。
 
 ## 宏观和名单
 
-宏观场景把主数据换成 `macro.lpr` 这类名字。需要第二路宏观时，放进 `data.required`。例子：`userspace/tags/demo/macro_rate_stance/`。
+宏观场景把主数据换成 `macro.lpr` 这类名字。需要第二路宏观时，放进 `data.required`。例子：`userspace/extension/tags/demo/macro_rate_stance/`。
 
-不按时间推进的归类，主数据用 `stock.list`。框架对每个标签定义调用一次。经济区本身是标签名，`value` 写该区当时的只数和地区。例子：`userspace/tags/demo/stock_area_cluster/`。这类场景常用 `update_mode: refresh`。
+不按时间推进的归类，主数据用 `stock.list`。框架对每个标签定义调用一次。经济区本身是标签名，`value` 写该区当时的只数和地区。例子：`userspace/extension/tags/demo/stock_area_cluster/`。这类场景常用 `update_mode: refresh`。
 
 ## 跑起来
 

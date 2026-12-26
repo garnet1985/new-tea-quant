@@ -1,8 +1,8 @@
 # 测试用例 — `modules.series_relation`
 
-**模块：** `modules.series_relation` · **版本：** `0.6.2`
+**模块：** `modules.series_relation` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 **本文件位置：** `__test__/`
 

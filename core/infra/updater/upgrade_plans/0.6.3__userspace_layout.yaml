@@ -1,0 +1,9 @@
+id: "0.6.3__userspace_layout"
+to_version: "0.6.3"
+from_version: "0.6.1"
+
+fast:
+  - op: run_python
+    callable: "core.infra.updater.upgrade_plans.scripts.migrate_userspace_layout:run"
+
+slow: []

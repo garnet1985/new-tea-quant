@@ -40,6 +40,12 @@ class UserRunner:
             ModuleManager.activate_custom()
         except Exception:
             pass
+        try:
+            from core.modules.ntq_external import register_trace_endpoint
+
+            register_trace_endpoint()
+        except Exception:
+            pass
 
         raw = list(argv if argv is not None else sys.argv[1:])
         if UserAbbrev.is_help_argv(raw):

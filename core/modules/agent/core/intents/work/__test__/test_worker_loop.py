@@ -676,9 +676,37 @@ def test_worker_validate_fail_injects_howto_then_rewrite(
 
 
 def test_worker_local_gate_skips_create_when_dir_exists(
+    tmp_path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """本地闸：目录已在时 create 不落盘；已有结果则先读报告。"""
+    import json
+
+    userspace = tmp_path / "userspace"
+    strategies = userspace / "strategies"
+    extension = userspace / "extension"
+    folder = strategies / "draft_20261210_1312"
+    folder.mkdir(parents=True)
+    extension.mkdir(parents=True)
+    (folder / "settings.py").write_text("settings = {}\n", encoding="utf-8")
+    sims = folder / "results" / "simulations"
+    sims.mkdir(parents=True)
+    (sims / "meta.json").write_text(
+        json.dumps({"registry": {"3": {"steps": {"enum": "ok"}}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_userspace_root",
+        lambda: userspace,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategies_root",
+        lambda: strategies,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        lambda: extension,
+    )
     calls = {"ask": 0, "use": 0, "saw_gate": 0}
 
     def fake_ask(messages, **_kwargs):

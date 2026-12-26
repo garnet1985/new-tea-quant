@@ -116,6 +116,23 @@ def test_run_strategy_plan_smoke(tmp_path, monkeypatch):
     from core.modules.agent.core.infra.provider.provider import Provider
     from core.modules.agent.core.policy.conf import PRODUCT_PROVIDER_ID
 
+    userspace = tmp_path / "userspace"
+    strategies = userspace / "strategies"
+    extension = userspace / "extension"
+    strategies.mkdir(parents=True)
+    extension.mkdir(parents=True)
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_userspace_root",
+        lambda: userspace,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategies_root",
+        lambda: strategies,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        lambda: extension,
+    )
     monkeypatch.setattr(store, "sessions_root", lambda: tmp_path / "sessions")
     monkeypatch.setattr(
         pipe_mod,
@@ -140,4 +157,4 @@ def test_run_strategy_plan_smoke(tmp_path, monkeypatch):
 
     out = Agent.run("帮我写一个均线策略并回测", session_id="smoke_plan")
     assert out.get("reply")
-    assert "测试计划" in out["reply"]
+    assert "策略计划" in out["reply"]

@@ -1,8 +1,8 @@
 # ModuleManager API
 
-**模块：** `infra.module_manager` · **版本：** `0.6.2`
+**模块：** `infra.module_manager` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 入口
 
@@ -38,9 +38,9 @@
 
 契约：[CUSTOM_MODULE_CONTENT.md](../../../../docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md)。
 
-`kind`：`tables` / `data_contract` / `data_source` / `post_process_adapters` / `post_process_processors`（常量见 `CONTENT_KIND_*`）。
+`kind`：`tables` / `data_contract` / `data_source` / `post_process_adapters` / `post_process_processors` / `series_relation` / `tags`（常量见 `CONTENT_KIND_*`）。
 
-顺序：`list_active_code_modules` 中 `package=custom` 且无 `typed_kind` 的模块 → 各 `root/<rel>`。**不**扫描扁平 `userspace/extensions/`。关模块后该包根退出列表。
+顺序：`data_source` 先纳入 `core/modules/ntq_external/core/data_source/`；然后 `userspace/extension/<kind>/`；再按装配序纳入启用 custom 模块的 `root/core/<kind>/`。关模块后该包根退出列表。
 
 ## typed 扩展
 

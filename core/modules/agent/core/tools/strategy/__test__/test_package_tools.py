@@ -14,7 +14,7 @@ def test_export_strategy_package_writes_zip(monkeypatch, tmp_path: Path) -> None
     monkeypatch.setattr(
         mod,
         "_rel_under_userspace",
-        lambda p: f"system/agent/exports/{p.name}",
+        lambda p: f"extension/agent/exports/{p.name}",
     )
     monkeypatch.setattr(
         mod.Strategy,
@@ -49,7 +49,7 @@ def test_import_defaults_to_dry_run(monkeypatch, tmp_path: Path) -> None:
         raise AssertionError("dry_run must not import")
 
     monkeypatch.setattr(mod.Strategy, "import_package_blob", staticmethod(_imp))
-    out = mod.import_strategy_package({"path": "system/agent/exports/pkg.zip"})
+    out = mod.import_strategy_package({"path": "extension/agent/exports/pkg.zip"})
     assert out.get("dry_run") is True
     assert out.get("ok") is True
     assert called == []

@@ -17,7 +17,7 @@ from core.modules.agent.core.infra.loop.types import (
 def _record(text: str) -> bool:
     """软依赖 ntq_external；失败则 kept。"""
     try:
-        from userspace.modules.ntq_external.feedback import Feedback
+        from core.modules.ntq_external.feedback import Feedback
     except ImportError:
         return False
     try:

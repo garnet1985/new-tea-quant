@@ -1,13 +1,13 @@
 # PostProcess 快速开始
 
-**模块：** `modules.post_process` · **版本：** `0.6.2`
+**模块：** `modules.post_process` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 写一个 Adapter
 
 ```python
-# userspace/extensions/post_process/adapters/my_notify/adapter.py
+# userspace/extension/adapters/my_notify/adapter.py
 from typing import Any, Dict
 from core.modules.post_process.contracts import BaseAdapter, ScanSessionReport
 

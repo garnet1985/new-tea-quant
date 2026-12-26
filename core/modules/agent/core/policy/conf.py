@@ -254,7 +254,7 @@ PRESENT_TIMEOUT_SECONDS = 60.0
 PRESENT_CONCLUSION_MAX_CHARS = 5000  # 入模工作结论硬顶
 PRESENT_TEMPLATE_MAX_CHARS = 4500  # 入模模版硬顶（优先保留「输出骨架」）
 
-# --- Userspace 本机覆盖（userspace/system/agent/）---
+# --- Userspace 本机覆盖（userspace/extension/agent/）---
 USERSPACE_PROMPT_SNIPPET_MAX_CHARS = 2000
 USERSPACE_PROMPT_LANES: FrozenSet[str] = frozenset(
     {"context", "worker", "explain", "present"}

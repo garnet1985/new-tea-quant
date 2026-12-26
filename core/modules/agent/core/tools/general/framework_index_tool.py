@@ -48,8 +48,8 @@ def lookup_framework_index(arguments: Dict[str, Any] | None = None) -> Dict[str,
 
 def _try_remote() -> Dict[str, Any] | None:
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.ai.framework_index import (
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.ai.framework_index import (
             fetch_framework_index,
         )
 

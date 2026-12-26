@@ -64,7 +64,7 @@ def _is_hollow_userspace(target: Path) -> bool:
     """
     目录已存在但还不是可用 userspace。
 
-    安装开始时 trace 可能先写入 ``userspace/.ntq/``，此时目录非空却没有
+    安装开始时 trace 可能先写入 ``userspace/system/.ntq/``，此时目录非空却没有
     ``system/config/database/common.json``；应视为可覆盖的空壳，而不是冲突。
     """
     if not target.is_dir() or _is_userspace_structure_ready(target):

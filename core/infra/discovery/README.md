@@ -1,8 +1,8 @@
 # Discovery（`infra.discovery`）
 
-**模块：** `infra.discovery` · **版本：** `0.6.2`
+**模块：** `infra.discovery` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 简介
 
@@ -10,7 +10,7 @@
 
 ## 适用场景
 
-- 启动时扫一遍 `userspace/modules/ntq_external/data_source/` 下有哪些外部数据源
+- 启动时扫一遍 `core/modules/ntq_external/core/data_source/` 下有哪些外部数据源
 - 找所有继承了某个基类的插件实现
 
 ## 模块依赖

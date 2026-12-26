@@ -1,0 +1,5 @@
+{
+  "modules.ntq_external.module_description": "NTQ official-site client: member AI, feedback, and official trace sender (toggleable).",
+  "modules.ntq_external.module_title": "Official site services",
+  "ntq_external.member_mail.policy": "Up to 30 emails; only to the registered address; at most 80 opportunities per email"
+}

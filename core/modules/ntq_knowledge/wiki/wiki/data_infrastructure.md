@@ -34,7 +34,7 @@ summary: 数据库怎么连、股票数据从哪查；换库只改配置。
 ## 表从哪来
 
 1. `core/tables/`：内置表，必须 `sys_` 前缀
-2. 已启用的自定义模块里的 `tables/`：自定义表，表名以 `cust_` 开头
+2. `userspace/extension/tables/`，以及已启用自定义模块的 `core/tables/`：自定义表，表名以 `cust_` 开头
 3. 每个表目录有 `schema.py`，可选 `model.py`
 
 ## 领域查询（框架内部）

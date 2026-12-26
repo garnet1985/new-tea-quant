@@ -242,8 +242,8 @@ def _close_turn(
 ) -> None:
     """成功 settle / 失败 abort；回包覆盖气泡猫粮。not_found（无 hold）静默。"""
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-        from userspace.modules.ntq_external.ai import member_channel
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.ai import member_channel
 
         if not ntq_enabled() or not member_channel.member_token():
             if abort:
@@ -320,7 +320,7 @@ def _run_result(
                 if isinstance(f, dict)
             ],
             "chain_trace": chain,
-            "lab_dir": "userspace/system/agent/lab",
+            "lab_dir": "userspace/system/.ntq/agent/lab",
         }
     return out
 

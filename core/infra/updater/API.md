@@ -1,8 +1,8 @@
 # Updater API 文档
 
-**模块：** `infra.updater` · **版本：** `0.6.2`
+**模块：** `infra.updater` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -88,7 +88,7 @@ Updater.data_scripts.run(db, "demo_backfill")
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.1.2`
-- **描述：** 产品 UX 支撑。`probe`/`start` 经 userspace `upgrade_entry` 子进程；`start` 为子进程默认补上停服 / 进度 UI launcher 钩子（不覆盖已有 env）。状态与 session 读写 `userspace/.ntq/update/cache/`。`preferred_ui_entry_path` 供 launcher 在升级中打开 `/update`。
+- **描述：** 产品 UX 支撑。`probe`/`start` 经 userspace `upgrade_entry` 子进程；`start` 为子进程默认补上停服 / 进度 UI launcher 钩子（不覆盖已有 env）。状态与 session 读写 `userspace/system/.ntq/update/cache/`。`preferred_ui_entry_path` 供 launcher 在升级中打开 `/update`。
 
 ### types
 

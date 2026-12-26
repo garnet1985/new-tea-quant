@@ -1,8 +1,8 @@
 # Membership — 架构
 
-**模块：** `infra.membership` · **版本：** `0.6.2`
+**模块：** `infra.membership` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 职责与边界（结论）
 
@@ -10,7 +10,7 @@
 
 **职责：**
 
-- 从 `userspace/system/membership/membership_token.txt` 读取凭证
+- 从 `userspace/system/config/membership/membership_token.txt` 读取凭证
 - 写入新凭证（格式校验 + chmod 0600）
 - 查询凭证状态（configured / invalid / missing）
 - 清除凭证文件

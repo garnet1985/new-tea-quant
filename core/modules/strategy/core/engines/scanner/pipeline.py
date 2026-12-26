@@ -283,8 +283,8 @@ class ScannerPipeline:
     def default_demo(cls) -> bool:
         """身份只决定默认档。pro 默认严格；没有账号、未注册、注册普通、档位取不到，默认演示。"""
         try:
-            from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
-            from userspace.modules.ntq_external.member_profile import member_profile
+            from core.modules.ntq_external.gate import is_enabled as ntq_enabled
+            from core.modules.ntq_external.member_profile import member_profile
         except Exception:
             return True
         try:

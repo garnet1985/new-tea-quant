@@ -127,6 +127,8 @@ def _is_runtime_path_in_tree(tree: Path, path: Path) -> bool:
         return True
     if "tags" in parts and parts[-1] in _RUNTIME_DIR_NAMES:
         return True
+    if "series_relation" in parts and "results" in parts:
+        return True
     return False
 
 _USER_CONFIG_JSON_NAMES = frozenset(
@@ -164,6 +166,8 @@ def _is_user_config_json(path: Path) -> bool:
             return True
     if path.parent.name == "config" and path.name in _USER_CONFIG_JSON_NAMES:
         return True
+    if path.name in {"data.json", "worker.json"} and path.parent.name in {"data", "worker"}:
+        return True
     return False
 
 
@@ -181,7 +185,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             _rm_tree(p)
             notes.append(f"删除 {p.relative_to(tree)}")
 
-    backup_data = tree / "system" / "backup" / "data"
+    backup_data = tree / "system" / "db" / "backup" / "data"
     if backup_data.is_dir():
         for child in list(backup_data.iterdir()):
             _rm_tree(child)
@@ -195,7 +199,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
                 notes.append(f"删除用户配置 {p.relative_to(tree)}")
 
     # 开发机 membership.json 常指向本机 Drupal；安装包固定官网，避免测试者连 127.0.0.1。
-    membership = tree / "system" / "config" / "membership.json"
+    membership = tree / "system" / "config" / "membership" / "membership.json"
     membership.parent.mkdir(parents=True, exist_ok=True)
     membership.write_text(
         json.dumps({"base_url": _PACKAGED_SITE_BASE_URL}, ensure_ascii=False, indent=2) + "\n",
@@ -219,7 +223,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             notes.append(f"删除 {p.relative_to(tree)}")
 
     # 首次安装应弹出 help / 反馈 / 埋点同意；勿打包开发机上的 dismiss 账本
-    prefs_dir = tree / "system" / "prefs"
+    prefs_dir = tree / "system" / "config" / "prefs"
     if prefs_dir.is_dir():
         for p in sorted(prefs_dir.iterdir()):
             if p.is_file() and p.suffix.lower() == ".json":
@@ -227,12 +231,12 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
                 notes.append(f"删除偏好 {p.relative_to(tree)}")
 
     # custom 默认启用：勿把开发机 module_enabled（可能关了 ntq_external）打进安装包
-    enabled_state = config_dir / ENABLED_STATE_FILENAME if config_dir.is_dir() else None
+    enabled_state = tree / "modules" / ENABLED_STATE_FILENAME
     if enabled_state is not None and enabled_state.is_file():
         enabled_state.unlink()
         notes.append(f"删除 {enabled_state.relative_to(tree)}")
 
-    for ds_config in sorted(tree.glob("modules/*/data_source/config.py")):
+    for ds_config in sorted(tree.glob("modules/*/core/data_source/config.py")):
         if ds_config.is_file():
             ds_config.unlink()
             notes.append(f"删除 {ds_config.relative_to(tree)}")
@@ -242,7 +246,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             _rm_tree(p)
             notes.append(f"删除 {p.relative_to(tree)}")
 
-    for ds_handlers in sorted(tree.glob("modules/*/data_source/handlers")):
+    for ds_handlers in sorted(tree.glob("modules/*/core/data_source/handlers")):
         if not ds_handlers.is_dir():
             continue
         for csv in sorted(ds_handlers.rglob("*.csv")):
@@ -255,7 +259,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
         _rm_tree(results)
         notes.append(f"删除 {results.relative_to(tree)}")
 
-    tags = tree / "tags"
+    tags = tree / "extension" / "tags"
     if tags.is_dir():
         for scenario in sorted(tags.iterdir()):
             if not scenario.is_dir() or scenario.name.startswith("."):

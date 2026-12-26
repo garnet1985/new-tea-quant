@@ -36,16 +36,15 @@ new-tea-quant/
 ├── core/                       框架代码，升级时被覆盖，不要改
 ├── userspace/                  你的数据，升级时保留
 │   ├── strategies/             策略（strategy.py + settings.py）
-│   │   ├── _template/          模板
 │   │   ├── demo/               演示策略
 │   │   └── settings_example.py 配置示例（带注释）
-│   ├── tags/                   标签场景
-│   ├── modules/                自定义模块：数据契约、数据源、表、扫描后处理
-│   └── system/                 系统配置、数据库文件、备份
+│   ├── extension/              标签、表、契约、数据源、后处理、序列关系、Agent 覆盖
+│   ├── modules/                自定义模块
+│   └── system/                 系统配置、数据库文件、备份、运行时缓存
 └── docs/                       项目文档
 ```
 
-策略在 `userspace/strategies/`。标签在 `userspace/tags/`。
+策略在 `userspace/strategies/`。标签在 `userspace/extension/tags/`。
 
 ## 各块做什么
 
@@ -80,7 +79,7 @@ new-tea-quant/
 
 - `core/`：框架，升级覆盖
 - `userspace/`：你的策略、扩展、配置、库文件，升级保留
-- 系统配置：`userspace/system/config/`（`data.json`、数据库、可选 `worker.json`）
+- 系统配置：`userspace/system/config/`（`data/data.json`、数据库、可选 `worker/worker.json`）
 - 策略配置：`userspace/strategies/{name}/settings.py`，不和 `data.json` 合并；加载时补缺块默认值。目录名应等于 `meta.key`
 
 ## 版本

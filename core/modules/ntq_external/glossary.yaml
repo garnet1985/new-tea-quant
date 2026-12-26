@@ -1,0 +1,120 @@
+# 官网服务 术语表
+# Version: 0.6.3
+# Compatible-Core: 0.6.3
+#
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 本模块是本地应用和官网之间的对接点。关掉之后，本地研究能力仍应能跑。
+
+terms:
+  官网服务:
+    also: ntq_external
+    id: ntq-external
+    definition: |
+      凡是要和官网服务器说话的，都从这里走：会员、会员模型通道、反馈、安装包、从官网补数据。
+      它不是支付系统，也不是账号注册系统。登录和注册跳到官网。本机不保存模型密钥。
+
+  可以关掉的官方包:
+    also: custom / official
+    id: optional-official
+    definition: |
+      这个模块放在用户空间，随安装包下来，默认打开，也可以在设置里关掉。
+      关掉之后，会员模型、反馈、官网安装包、使用统计登记、官网补数据都会降级。核心框架不能离了它就跑不起来。
+
+  官网根地址:
+    also: base_url
+    id: base-url
+    definition: |
+      全应用只认一处官网根地址，末尾不带斜杠。其它页面和接口都从它推出来。
+      其它模块不要把官网地址写死在自己的代码里。
+
+  官网页面地址:
+    also: site_urls
+    id: site-urls
+    definition: |
+      给应用各处用的官网页面：免责声明、许可、联系、注册、文档。
+      它是一组页面地址，不是根地址本身。拿不到本模块时，应视为没有官网入口。
+
+  会员凭证:
+    also: membership credential
+    id: credential
+    definition: |
+      会员中心里那一串，用来把本机和官网服务关联起来。
+      页面不把已经保存的明文再显示出来。凭证泄漏后，应回官网重新生成，再导入本机。
+
+  会员资料和访客:
+    also: member_profile
+    id: member-profile
+    definition: |
+      用本机凭证向官网查询档位、猫粮、积分、是否专业版、能同步多大范围的数据。
+      没配凭证、凭证被拒绝、断网或超时，都会回到访客状态，但原因不同，界面要分开提示。资料不在本机存一份缓存。
+
+  猫粮和积分:
+    also: catfood / points
+    id: catfood-points
+    definition: |
+      猫粮是走会员模型通道时的用量单位，余额不够就不能用这条通道。
+      积分是会员点数，和猫粮不是同一种计量。查不到或没有凭证时返回空，不编一个余额。
+
+  会员模型通道:
+    also: Provider=ntq
+    id: member-channel
+    definition: |
+      助手走官网会员通道时，模型密钥留在官网，本机只有会员凭证。
+      请求仍由本机的模型通道发出。没有凭证时，不能走这条通道。
+
+  产品准则:
+    also: agent_policy
+    id: agent-policy
+    definition: |
+      自己准备密钥、或不走官网时，用本机较弱的一套准则。
+      走会员通道时，由官网在每次回答时从服务器注入，本机剥不掉。本机同步失败，不阻断对话。
+
+  官网那份短地图:
+    also: framework_index
+    id: remote-index
+    definition: |
+      官网可以改的「去哪找」短地图。详细说明仍在本机知识库。
+      拉取失败时，助手退回本机自带的默认地图。
+
+  应用内反馈:
+    also: Feedback
+    id: feedback
+    definition: |
+      把评分或文字意见提交到官网。不要求先同意使用统计。
+      提交失败只返回失败，不打断正在做的事。提示可以稍后、可以关掉，也可以在设置里再打开。
+
+  使用统计的接收地址:
+    also: trace
+    id: trace-endpoint
+    definition: |
+      本模块启动时，把官网接收使用统计的地址登记上去。
+      安装这类事件可以不受统计开关影响。反馈和匿名使用统计不是同一个地址。
+
+  演示包和会员包:
+    also: install_demo / install_member
+    id: packages
+    definition: |
+      公开演示数据包不需要会员。安装时本地没有，就去官网拉。
+      会员包要本机凭证，并且分几卷下载，齐了才算完成。下载会核对文件是否完整，失败要报错。
+
+  能同步多大范围:
+    also: sync_access
+    id: sync-access
+    definition: |
+      会员资料里写明数据同步是演示范围，还是全市场。访客没有这一项。
+      开源默认的演示数据更小。装上会员凭证后，才能拿到更完整的演示库。
+
+  邮件代发额度:
+    also: member_mail_quota
+    id: mail-quota
+    definition: |
+      扫描之后如果经官网发通知邮件，会用到会员的邮件额度。文档里写成一次性演示额度。
+      访客状态下会带上原因。说明文字始终可以取到，供后处理等地方展示。
+
+  从官网补数据:
+    also: official renew
+    id: official-renew
+    definition: |
+      从官网拉取已经入库的行情、宏观等。这些数据源挂在本模块下。
+      关掉本模块后，这些源就不再被找到。第三方或你自己加的数据源，应放进别的自定义包。

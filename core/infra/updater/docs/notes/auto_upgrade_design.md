@@ -67,7 +67,7 @@ P0 alone ≠「任意跨版本自动升级已可用」——跨破坏性变更�
 
 ### 2.1 Handoff：备份、回滚、续跑
 
-- **覆盖前**将现有 `userspace/system/updater` 拷到安全位置（如 `userspace/.ntq/update/updater-backup-<ts>/`）。
+- **覆盖前**将现有 `userspace/system/updater` 拷到安全位置（如 `userspace/system/.ntq/update/updater-backup-<ts>/`）。
 - **re-exec 失败**（起不来 / 立刻崩）：用备份恢复 updater，保留 staging 与 marker，提示人工或再次尝试；禁止留下「updater 已是新的但流程未接上」且无法回退的死态。
 - **marker** 至少含：目标版本、staging 路径、已完成阶段（如 `downloaded` / `stopped` / `updater_replaced` / `mirrored`…）。新进程只从下一未完成阶段继续。
 - 「失败可重入」= marker + 阶段幂等 + updater 可回滚；不是口头一句。
@@ -242,7 +242,7 @@ Coalesce 成立当且仅当该步骤是**幂等的终态重算**（例如：按�
 交互对齐安装向导：**分步可见、减少用户多余操作**（升级中勿引导去改设置 / 跑任务）。  
 全功能业务 UI 仍须等 plan 成功收尾后再开放（与 §2「对用户开放业务 UI 之前跑完 plan」一致；进度面 ≠ 业务面）。
 
-进度真源：`userspace/.ntq/update/` 下 marker / 阶段状态；FED 轮询或订阅 BFF，进程重启后续看同一状态。
+进度真源：`userspace/system/.ntq/update/` 下 marker / 阶段状态；FED 轮询或订阅 BFF，进程重启后续看同一状态。
 
 ### 10.5 Session 与完成
 

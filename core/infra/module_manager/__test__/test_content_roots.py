@@ -1,4 +1,4 @@
-"""Custom 模块内容根聚合（无扁平 extensions 兼容）。"""
+"""extension 与 custom 模块内容根聚合。"""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from core.infra.module_manager import (
 )
 from core.infra.module_manager.contracts import ModuleRecord
 from core.infra.module_manager.core import content_roots as content_roots_mod
+from core.infra.project_context import ProjectContext
 
 
 def _custom_rec(name: str, root: Path, *, enabled: bool = True) -> ModuleRecord:
@@ -31,9 +32,13 @@ def _custom_rec(name: str, root: Path, *, enabled: bool = True) -> ModuleRecord:
     )
 
 
-def test_list_content_roots_custom_only(tmp_path: Path) -> None:
+def test_list_content_roots_includes_module_core(tmp_path: Path, monkeypatch) -> None:
+    extension = tmp_path / "extension"
+    monkeypatch.setattr(
+        ProjectContext.path, "get_extension_root", staticmethod(lambda: extension)
+    )
     mod_root = tmp_path / "modules" / "demo_ext"
-    adapters = mod_root / "post_process" / "adapters"
+    adapters = mod_root / "core" / "adapters"
     adapters.mkdir(parents=True)
     (adapters / "notify").mkdir()
     (adapters / "notify" / "adapter.py").write_text("#", encoding="utf-8")
@@ -48,9 +53,14 @@ def test_list_content_roots_custom_only(tmp_path: Path) -> None:
     assert roots[0].path == adapters.resolve()
 
 
-def test_disabled_module_excluded(tmp_path: Path) -> None:
+def test_disabled_module_excluded(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_extension_root",
+        staticmethod(lambda: tmp_path / "extension"),
+    )
     mod_root = tmp_path / "mod"
-    tables = mod_root / "tables"
+    tables = mod_root / "core" / "tables"
     tables.mkdir(parents=True)
     roots = content_roots_mod.list_content_roots(
         CONTENT_KIND_TABLES,
@@ -59,7 +69,11 @@ def test_disabled_module_excluded(tmp_path: Path) -> None:
     assert roots == []
 
 
-def test_resolve_write_root_requires_active_custom(tmp_path: Path) -> None:
+def test_resolve_write_root_module_or_extension(tmp_path: Path, monkeypatch) -> None:
+    extension = tmp_path / "extension"
+    monkeypatch.setattr(
+        ProjectContext.path, "get_extension_root", staticmethod(lambda: extension)
+    )
     mod_root = tmp_path / "mod"
     mod_root.mkdir()
     rec = _custom_rec("demo_ext", mod_root)
@@ -71,10 +85,13 @@ def test_resolve_write_root_requires_active_custom(tmp_path: Path) -> None:
         CONTENT_KIND_TABLES, "demo_ext", get_record=get
     )
     assert root.module == "demo_ext"
-    assert root.path == (mod_root / "tables").resolve()
+    assert root.path == (mod_root / "core" / "tables").resolve()
 
-    with pytest.raises(ValueError, match="module_required"):
-        content_roots_mod.resolve_write_root(CONTENT_KIND_TABLES, "", get_record=get)
+    loose = content_roots_mod.resolve_write_root(
+        CONTENT_KIND_TABLES, "", get_record=get
+    )
+    assert loose.source == "extension"
+    assert loose.path == (extension / "tables").resolve()
 
     with pytest.raises(ValueError, match="module_not_found"):
         content_roots_mod.resolve_write_root(
@@ -87,5 +104,4 @@ def test_facade_list_content_roots_smoke() -> None:
     assert isinstance(roots, list)
     for r in roots:
         assert r.kind == CONTENT_KIND_TABLES
-        assert r.source == "custom_module"
-        assert r.module
+        assert r.source in {"extension", "custom_module"}

@@ -21,14 +21,10 @@ from core.modules.data_source.core.service.manager_helper import DataSourceManag
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
 _PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用保留依赖关键字"
-_MODULE_REQUIRED = (
-    "必须指定 module（启用的 custom 模块名）。"
-    "见 docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md"
-)
 
 
 class DataSourceHandlerOps:
-    """system/templates/data_source/empty_handler → custom 模块 handler。"""
+    """system/templates/data_source/empty_handler → extension 或 custom 模块 handler。"""
 
     @classmethod
     def scaffold(
@@ -225,11 +221,8 @@ class DataSourceHandlerOps:
             except (TypeError, ValueError):
                 return {"ok": False, "error": "weight 须为整数"}
 
-        mod = str(module or "").strip()
-        if not mod:
-            return {"ok": False, "error": _MODULE_REQUIRED}
         try:
-            mapping_path = cls._mapping_path_for_module(mod)
+            mapping_path = cls._mapping_path_for_module(module)
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -254,7 +247,7 @@ class DataSourceHandlerOps:
         return {
             "ok": True,
             "key": mapping_key,
-            "module": mod or None,
+            "module": str(module or "").strip() or None,
             "handler": handler_ref,
             "is_enabled": bool(is_enabled),
             "depends_on": list(entry.get("depends_on") or []),
@@ -425,8 +418,6 @@ class DataSourceHandlerOps:
 
     @classmethod
     def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
-        if not str(module or "").strip():
-            raise ValueError(_MODULE_REQUIRED)
         try:
             write = ModuleManager.resolve_content_write_root(
                 CONTENT_KIND_DATA_SOURCE, module
@@ -434,7 +425,6 @@ class DataSourceHandlerOps:
         except ValueError as exc:
             code = str(exc)
             messages = {
-                "module_required": _MODULE_REQUIRED,
                 "module_not_found": f"模块不存在: {module}",
                 "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
                 "module_not_active": f"模块未启用或不健康: {module}",
@@ -551,7 +541,7 @@ class DataSourceHandlerOps:
         root = ProjectContext.path.get_data_source_handlers_directory().resolve()
         try:
             rel = handler_dir.resolve().relative_to(root)
-            return f"modules/ntq_external/data_source/handlers/{rel.as_posix()}"
+            return f"core/modules/ntq_external/core/data_source/handlers/{rel.as_posix()}"
         except ValueError:
             return str(handler_dir)
 

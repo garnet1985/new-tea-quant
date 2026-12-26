@@ -51,7 +51,7 @@ class TagArtifactOps:
                 shutil.rmtree(dest, ignore_errors=True)
             return {"ok": False, "error": str(exc)}
 
-        relative = f"tags/{key}"
+        relative = f"extension/tags/{key}"
         return {
             "ok": True,
             "key": key,
@@ -287,19 +287,19 @@ class TagArtifactOps:
             try:
                 folder = Tag.resolve_folder(text)
                 path_id = Tag.resolve_path(text)
-                return folder, f"tags/{path_id}"
+                return folder, f"extension/tags/{path_id}"
             except (FileNotFoundError, ValueError, OSError) as exc:
                 raise ValueError(f"目录名不合法：{text}") from exc
         try:
             folder = Tag.resolve_folder(text)
             path_id = Tag.resolve_path(text)
-            return folder, f"tags/{path_id}"
+            return folder, f"extension/tags/{path_id}"
         except (FileNotFoundError, ValueError, OSError):
             root = ProjectContext.path.get_tags_root().resolve()
             dest = (root / text).resolve()
             if not dest.is_relative_to(root):
                 raise ValueError(f"目录名不合法：{text}") from None
-            return dest, f"tags/{text}"
+            return dest, f"extension/tags/{text}"
 
     @classmethod
     def _enable_in_settings(cls, settings_file: Path) -> None:

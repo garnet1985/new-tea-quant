@@ -208,7 +208,7 @@ class ContractIssuer:
         """发现用户 declaration 文件（用户空间）。
 
         Args:
-            user_space_path: 用户空间路径（如 userspace/data_contracts/）
+            user_space_path: 用户空间路径（如 userspace/extension/data_contract/）
             is_customized: 是否为用户自定义（系统=False，用户=True）
         """
         user_contract_root = Path(user_space_path)
@@ -1028,7 +1028,7 @@ class ContractIssuer:
     def scaffold_user_contract(
         *,
         key: str,
-        module: str,
+        module: str = "",
         data_key: Optional[str] = None,
         const_name: Optional[str] = None,
         contract_type: str = ContractType.NON_TIME_SERIES,
@@ -1036,7 +1036,7 @@ class ContractIssuer:
         list_data_key: str = "",
         display_name: str = "",
     ) -> Dict[str, Any]:
-        """在指定 custom 模块 ``data_contract/`` 从 ``contract_example`` 新建契约骨架。"""
+        """从 ``contract_example`` 新建契约骨架。默认写 ``extension/data_contract``；指定 custom 模块时写 ``core/data_contract``。"""
         from core.modules.data_contract.core.user_contracts import UserContractOps
 
         return UserContractOps.scaffold(

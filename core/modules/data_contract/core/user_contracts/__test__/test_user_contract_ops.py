@@ -30,7 +30,7 @@ def _rec(name: str, root: Path) -> ModuleRecord:
 def contract_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    root_mod = mod_root / "data_contract"
+    root_mod = mod_root / "core" / "data_contract"
     example = (
         tmp_path / "system" / "templates" / "data_contract" / "contract_example"
     )

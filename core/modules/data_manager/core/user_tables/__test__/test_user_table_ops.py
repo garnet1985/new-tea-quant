@@ -31,7 +31,7 @@ def _rec(name: str, root: Path) -> ModuleRecord:
 def tables_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     mod_root = tmp_path / "modules" / "demo_ext"
     mod_root.mkdir(parents=True)
-    tables_mod = mod_root / "tables"
+    tables_mod = mod_root / "core" / "tables"
     templates = tmp_path / "system" / "templates"
     template = templates / "tables" / "empty_table"
     template.mkdir(parents=True)
@@ -87,9 +87,17 @@ def test_scaffold_user_table(tables_env: dict[str, Path]) -> None:
     assert "MySignalsModel" in (dest / "model.py").read_text(encoding="utf-8")
 
 
-def test_scaffold_requires_module(tables_env: dict[str, Path]) -> None:
+def test_scaffold_defaults_to_extension(
+    tables_env: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extension = tmp_path / "extension"
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_extension_root",
+        staticmethod(lambda: extension),
+    )
     out = DataManager.scaffold_user_table(key="x", module="")
-    assert out.get("ok") is False
+    assert out.get("ok") is True, out
+    assert (extension / "tables" / "x" / "schema.py").is_file()
 
 
 def test_scaffold_rejects_sys_name(tables_env: dict[str, Path]) -> None:

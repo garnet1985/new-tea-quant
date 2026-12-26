@@ -8,8 +8,8 @@ FED `/advanced/post-process` 页面对应的 BFF 契约。实现见 `core/bff/AP
 
 ## 模型说明
 
-- **Adapter（执行单元）**：`userspace/extensions/post_process/adapters/<name>/`
-- **PostProcessor（处理方案）**：`userspace/extensions/post_process/post_processors/<key>/`
+- **Adapter（执行单元）**：`userspace/extension/adapters/<name>/`（或 custom 模块 `core/adapters/<name>/`）
+- **PostProcessor（处理方案）**：`userspace/extension/post_processors/<key>/`（或 custom 模块 `core/post_processors/<key>/`）
 - **启用模型**：全局多活；每个策略扫描 `present` 后跑全部 `is_enabled: true` 的方案
 - **步骤顺序**：由各 adapter 的 `depends_on` 拓扑计算，不是拖拽线性 pipeline
 

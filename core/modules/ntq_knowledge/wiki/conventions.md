@@ -17,32 +17,32 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 
 ### 用户路径
 
-策略 / 标签是运算资产；表 / 契约 / 数据源 / 后处理写在**启用的 custom 模块**内（见 `ntq_demo` 示例）：
+策略在 `userspace/strategies/`。标签、表、契约、数据源、后处理、序列关系、Agent 覆盖默认写在 `userspace/extension/`。自定义模块若自带同类内容，放在 `userspace/modules/<id>/core/<kind>/`。发现时：`data_source` 先扫官网续传 `core/modules/ntq_external/core/data_source/`，再扫 `extension/`，再扫已启用模块的 `core/`；其余 kind 先扫 `extension/`，再扫已启用模块的 `core/`。
 
 | 类型     | 路径                                                 | 最小文件                           |
 | ------ | -------------------------------------------------- | ------------------------------ |
 | 策略     | `userspace/strategies/{name}/`                     | `strategy.py` + `settings.py`  |
-| 标签场景   | `userspace/tags/{name}/`                | `tag.py` + `settings.py`       |
-| 数据契约   | `userspace/modules/<id>/data_contract/{name}/`       | `declaration.py` + `contract.py`（模块内 `data_keys.py` 登记） |
-| 数据源    | `userspace/modules/<id>/data_source/handlers/{name}/` | `handler.py` + `settings.py`（登记在该模块 `mapping.py`） |
-| 数据表    | `userspace/modules/<id>/tables/{name}/`              | `schema.py`（+ 可选 `model.py`）   |
-| 后续处理适配器 | `userspace/modules/<id>/post_process/adapters/{name}/` | `adapter.py` |
-| 后续处理声明 | `userspace/modules/<id>/post_process/post_processors/{key}/` | `post_processor.json` |
+| 标签场景   | `userspace/extension/tags/{name}/`                | `tag.py` + `settings.py`       |
+| 数据契约   | `userspace/extension/data_contract/{name}/`       | `declaration.py` + `contract.py`（`data_keys.py` 登记） |
+| 数据源    | `userspace/extension/data_source/handlers/{name}/` | `handler.py` + `settings.py`（登记在 `mapping.py`） |
+| 数据表    | `userspace/extension/tables/{name}/`              | `schema.py`（+ 可选 `model.py`）   |
+| 后续处理适配器 | `userspace/extension/adapters/{name}/` | `adapter.py` |
+| 后续处理声明 | `userspace/extension/post_processors/{key}/` | `post_processor.json` |
 | 大模型供应商 | `userspace/system/config/llm_providers/{name}/` | `config.py` + `api_key.txt` |
-| Agent 本机覆盖 | `userspace/system/agent/` | tools / templates / prompts |
-| 官网续传数据源 | `userspace/modules/ntq_external/data_source/` | `mapping.py` + handlers / providers（随 ntq_external 开关） |
-| 序列关系场景 | `userspace/modules/<id>/series_relation/{key}/` | `settings.py` + `results/`（官方包 `ntq_series_relation`；引擎仍 core） |
+| Agent 本机覆盖 | `userspace/extension/agent/` | tools / templates / prompts |
+| 官网续传数据源 | `core/modules/ntq_external/core/data_source/` | `mapping.py` + handlers / providers |
+| 序列关系场景 | `userspace/extension/series_relation/{key}/` | `settings.py` + `results/` |
 
 ### 系统配置路径
 
 | 配置            | 路径                                                                   |
 | ------------- | -------------------------------------------------------------------- |
-| 数据设置          | `userspace/system/config/data.json`                                  |
+| 数据设置          | `userspace/system/config/data/data.json`                                  |
 | 数据库类型         | `userspace/system/config/database/common.json`                       |
 | DuckDB 配置     | `userspace/system/config/database/duckdb.json`                       |
 | MySQL 配置      | `userspace/system/config/database/mysql.json`                        |
 | PostgreSQL 配置 | `userspace/system/config/database/postgresql.json`                   |
-| 性能参数          | `userspace/system/config/worker.json`（可选，覆盖默认）                       |
+| 性能参数          | `userspace/system/config/worker/worker.json`（可选，覆盖默认）                       |
 | DuckDB 数据库文件  | `userspace/system/db/data.duckdb` / `tag.duckdb` / `strategy.duckdb` |
 
 ### 内置路径

@@ -33,7 +33,7 @@ def _custom_rec(name: str, root: Path) -> ModuleRecord:
 def test_typed_post_process_catalog_and_toggle(tmp_path, monkeypatch):
     typed_registry.clear_typed_backends()
     mod_root = tmp_path / "modules" / "demo_ext"
-    processors = mod_root / "post_process" / "post_processors"
+    processors = mod_root / "core" / "post_processors"
     processors.mkdir(parents=True)
     path = processors / "demo_pipe" / "post_processor.json"
     path.parent.mkdir(parents=True)

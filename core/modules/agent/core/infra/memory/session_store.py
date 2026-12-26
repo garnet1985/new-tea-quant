@@ -35,7 +35,7 @@ def preferences_path() -> Path:
 
 
 def settings_path() -> Path:
-    """产品侧 Agent 设置：默认 Provider 等（userspace/.ntq/agent/settings.json）。"""
+    """产品侧 Agent 设置：默认 Provider 等（userspace/system/.ntq/agent/settings.json）。"""
     return agent_root() / "settings.json"
 
 

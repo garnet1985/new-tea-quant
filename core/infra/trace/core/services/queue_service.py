@@ -18,7 +18,7 @@ _STALE_INFLIGHT_SEC = 300
 
 
 class TraceQueueService:
-    """Disk outbox under userspace/.ntq/trace/{queue,inflight}."""
+    """Disk outbox under userspace/system/.ntq/trace/{queue,inflight}."""
 
     @staticmethod
     def depth() -> int:

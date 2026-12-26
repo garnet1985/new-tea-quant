@@ -1,8 +1,8 @@
 # SeriesRelation API 文档
 
-**模块：** `modules.series_relation` · **版本：** `0.6.2`
+**模块：** `modules.series_relation` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -35,7 +35,7 @@
 `SeriesRelation.find(key_or_id: str) -> DiscoveredRelation | None`
 
 - **状态：** `beta`
-- **描述：** 扫描 `userspace/modules/ntq_series_relation/series_relation/**/settings.py`
+- **描述：** 扫描 `userspace/extension/series_relation/**/settings.py`，以及已启用 custom 模块的 `core/series_relation/**/settings.py`
 
 ### validate
 
@@ -60,7 +60,7 @@
 `SeriesRelation.save(key_or_id: str, settings: Mapping) -> dict`
 
 - **状态：** `beta`
-- **描述：** 校验后写入 `userspace/modules/ntq_series_relation/series_relation/<key>/settings.py`（`meta.key` 强制对齐路径）；目录不存在则创建
+- **描述：** 校验后写入 `userspace/extension/series_relation/<key>/settings.py`（`meta.key` 强制对齐路径）；目录不存在则创建
 - **返回：** `{success, key, settings, ...}`；失败含 `errors` / `error`
 
 ### run

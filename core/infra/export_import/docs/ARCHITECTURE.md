@@ -1,8 +1,8 @@
 # Export / Import — 架构
 
-**模块：** `infra.export_import` · **版本：** `0.6.2`
+**模块：** `infra.export_import` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 门面 `ExportImport` + 实现包 `core/`。词条见 [glossary.yaml](../glossary.yaml)。
 

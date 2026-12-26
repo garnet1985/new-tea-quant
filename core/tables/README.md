@@ -2,7 +2,7 @@
 
 **模块：** `tables` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 内置系统表的 schema 与 Model 定义仓库。运行时发现与注册由 `modules.data_manager` 完成；业务代码通过 `DataManager.get_table` 按物理表名访问，不经过本目录的 Facade。
 

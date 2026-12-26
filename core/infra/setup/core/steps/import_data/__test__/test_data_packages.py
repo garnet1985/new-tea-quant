@@ -26,9 +26,9 @@ def test_require_package_dir_by_kind(userspace: Path) -> None:
     demo = dp.require_package_dir("demo")
     member = dp.require_package_dir("member")
     full = dp.require_package_dir("full")
-    assert demo == userspace / ".ntq" / "packages" / "demo"
-    assert member == userspace / ".ntq" / "packages" / "member"
-    assert full == userspace / ".ntq" / "packages" / "full"
+    assert demo == userspace / "system" / ".ntq" / "packages" / "demo"
+    assert member == userspace / "system" / ".ntq" / "packages" / "member"
+    assert full == userspace / "system" / ".ntq" / "packages" / "full"
     assert demo.is_dir() and member.is_dir() and full.is_dir()
 
 

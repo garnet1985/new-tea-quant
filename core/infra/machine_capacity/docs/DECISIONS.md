@@ -1,8 +1,8 @@
 # Machine Capacity — 决策
 
-**模块：** `infra.machine_capacity` · **版本：** `0.6.2`
+**模块：** `infra.machine_capacity` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 

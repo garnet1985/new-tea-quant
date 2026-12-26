@@ -1,8 +1,8 @@
 # Market Rules API 文档
 
-**模块：** `modules.market_rules` · **版本：** `0.6.2`
+**模块：** `modules.market_rules` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 包根仅导出 `MarketRules`。类型从 [`contracts.py`](./contracts.py) 导入。
 

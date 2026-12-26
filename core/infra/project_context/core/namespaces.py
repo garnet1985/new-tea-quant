@@ -88,9 +88,15 @@ class PathNamespace:
 
     @staticmethod
     def get_membership_directory() -> Path:
-        """会员凭证目录：userspace/system/membership/"""
+        """会员配置与凭证目录：userspace/system/config/membership/"""
         from .path_manager import PathManager
         return PathManager.get_membership_directory()
+
+    @staticmethod
+    def get_membership_config_path() -> Path:
+        """官网地址等会员配置：userspace/system/config/membership/membership.json"""
+        from .path_manager import PathManager
+        return PathManager.get_membership_config_path()
 
     @staticmethod
     def get_membership_token_file() -> Path:
@@ -117,6 +123,18 @@ class PathNamespace:
         return PathManager.get_user_prefs_root()
 
     @staticmethod
+    def get_data_config_path() -> Path:
+        """用户数据配置：userspace/system/config/data/data.json"""
+        from .path_manager import PathManager
+        return PathManager.get_data_config_path()
+
+    @staticmethod
+    def get_worker_config_path() -> Path:
+        """用户调度配置：userspace/system/config/worker/worker.json"""
+        from .path_manager import PathManager
+        return PathManager.get_worker_config_path()
+
+    @staticmethod
     def get_system_db_directory() -> Path:
         """获取系统数据库目录"""
         from .path_manager import PathManager
@@ -130,7 +148,7 @@ class PathNamespace:
 
     @staticmethod
     def get_backup_data_directory() -> Path:
-        """获取备份数据目录：userspace/system/backup/data/"""
+        """获取备份数据目录：userspace/system/db/backup/data/"""
         from .path_manager import PathManager
         return PathManager.get_backup_data_directory()
 
@@ -148,7 +166,7 @@ class PathNamespace:
 
     @staticmethod
     def get_packages_root() -> Path:
-        """静态数据包根目录：userspace/.ntq/packages/"""
+        """静态数据包根目录：userspace/system/.ntq/packages/"""
         from .path_manager import PathManager
         return PathManager.get_packages_root()
 
@@ -171,6 +189,24 @@ class PathNamespace:
         return PathManager.get_strategies_root()
 
     @staticmethod
+    def get_extension_root() -> Path:
+        """core 直接消费的扩展根：userspace/extension/"""
+        from .path_manager import PathManager
+        return PathManager.get_extension_root()
+
+    @staticmethod
+    def get_modules_root() -> Path:
+        """自定义模块根：userspace/modules/"""
+        from .path_manager import PathManager
+        return PathManager.get_modules_root()
+
+    @staticmethod
+    def get_module_enabled_path() -> Path:
+        """模块开关状态：userspace/modules/module_enabled.yaml"""
+        from .path_manager import PathManager
+        return PathManager.get_module_enabled_path()
+
+    @staticmethod
     def get_tags_root() -> Path:
         """获取 Tag 根目录"""
         from .path_manager import PathManager
@@ -178,7 +214,7 @@ class PathNamespace:
 
     @staticmethod
     def get_series_relation_root() -> Path:
-        """序列关系官方写根：userspace/modules/ntq_series_relation/series_relation/"""
+        """序列关系写根：userspace/extension/series_relation/"""
         from .path_manager import PathManager
         return PathManager.get_series_relation_root()
 
@@ -222,7 +258,7 @@ class PathNamespace:
 
     @staticmethod
     def get_tag_directory(tag_name: str) -> Path:
-        """获取指定 Tag scenario 的目录（``userspace/tags/{name}/``）。"""
+        """获取指定 Tag scenario 的目录（``userspace/extension/tags/{name}/``）。"""
         from .path_manager import PathManager
         return PathManager.get_tag_scenario_directory(tag_name)
 
@@ -323,7 +359,7 @@ class PathNamespace:
 
     @staticmethod
     def get_agent_extensions_directory() -> Path:
-        """Agent 本机覆盖：userspace/system/agent/"""
+        """Agent 本机覆盖：userspace/extension/agent/"""
         from .path_manager import PathManager
         return PathManager.get_agent_extensions_directory()
 
@@ -374,9 +410,21 @@ class PathNamespace:
 
     @staticmethod
     def get_userspace_ntq_directory() -> Path:
-        """获取 userspace NTQ 目录"""
+        """获取 userspace NTQ 目录：userspace/system/.ntq/"""
         from .path_manager import PathManager
         return PathManager.get_userspace_ntq_directory()
+
+    @staticmethod
+    def get_run_status_directory() -> Path:
+        """renew 任务栏状态：userspace/system/.ntq/run_status/"""
+        from .path_manager import PathManager
+        return PathManager.get_run_status_directory()
+
+    @staticmethod
+    def get_agent_lab_directory() -> Path:
+        """助理 lab 运行记录：userspace/system/.ntq/agent/lab/"""
+        from .path_manager import PathManager
+        return PathManager.get_agent_lab_directory()
 
     # ========== 策略路径扩展 API ==========
 
@@ -484,8 +532,8 @@ class ConfigNamespace:
         1. 加载 core/default_config/database/common.json（公用配置，包含 database_type）
         2. 加载 core/default_config/database/{database_type}.json（数据库专用配置）
         3. 合并：database_type 配置覆盖 common 配置
-        4. 加载 userspace/config/database/common.json（用户公用配置，如果存在）
-        5. 加载 userspace/config/database/{database_type}.json（用户数据库配置，如果存在）
+        4. 加载 userspace/system/config/database/common.json（用户公用配置，如果存在）
+        5. 加载 userspace/system/config/database/{database_type}.json（用户数据库配置，如果存在）
         6. 深度合并：用户配置覆盖默认配置
         7. 环境变量覆盖（最高优先级）
 
@@ -515,7 +563,7 @@ class ConfigNamespace:
 
         加载流程：
         1. 加载 core/default_config/{config_name}.json（默认配置）
-        2. 加载 userspace/config/{config_name}.json（用户配置，如果存在）
+        2. 加载 userspace/system/config 下对应覆盖文件（如果存在）
         3. 深度合并：用户配置覆盖默认配置
 
         Args:
@@ -550,7 +598,7 @@ class ConfigNamespace:
         获取全局基准股票指数列表（benchmark_stock_index_list）。
 
         - 默认值来自 core/default_config/data.json；
-        - 用户可以在 userspace/config/data.json 中覆盖或扩展该列表，
+        - 用户可以在 userspace/system/config/data/data.json 中覆盖或扩展该列表，
           合并逻辑由 ConfigManager.load_core_config 负责。
 
         Returns:

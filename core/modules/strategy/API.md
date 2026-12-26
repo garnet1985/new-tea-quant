@@ -1,8 +1,8 @@
 # Strategy API 文档
 
-**模块：** `modules.strategy` · **版本：** `0.6.2`
+**模块：** `modules.strategy` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -154,7 +154,7 @@
 `Strategy.delete_simulation_version(key_or_id: str, version: int | str) -> dict`
 
 - **状态：** `beta`
-- **描述：** 仿真清理按 **过时 `env_fp` 整组**。当前环境不拆组、不设份数上限。过时环境最多留 `data.json` → `retention.simulation_results_max_stale_envs`（可被 `userspace/config/data.json` 覆盖），超出则删最旧一组的全部 `{vid}/` 以及对应 `results/attribution/{n}/`。`simulate` / 战役结束时自动 prune。Scan 仍按日期目录 keep-N（`scan_results_max_versions`）。删单 version 用 `delete_simulation_version`（CLI `sdv`、BFF `DELETE …/version/:id/cache`）；批量清磁盘用 `TempCleanup.clear_backtest_results_disk` 或 `ArtifactRetention.clear_all`。`delete_simulation_version` 的 `version` 接受 `3` / `v3`，只删产物目录与 registry，不改 `settings.py`。
+- **描述：** 仿真清理按 **过时 `env_fp` 整组**。当前环境不拆组、不设份数上限。过时环境最多留 `data.json` → `retention.simulation_results_max_stale_envs`（可被 `userspace/system/config/data/data.json` 覆盖），超出则删最旧一组的全部 `{vid}/` 以及对应 `results/attribution/{n}/`。`simulate` / 战役结束时自动 prune。Scan 仍按日期目录 keep-N（`scan_results_max_versions`）。删单 version 用 `delete_simulation_version`（CLI `sdv`、BFF `DELETE …/version/:id/cache`）；批量清磁盘用 `TempCleanup.clear_backtest_results_disk` 或 `ArtifactRetention.clear_all`。`delete_simulation_version` 的 `version` 接受 `3` / `v3`，只删产物目录与 registry，不改 `settings.py`。
 
 ### export_package / import_package
 

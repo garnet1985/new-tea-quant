@@ -259,6 +259,21 @@ class PathManager:
         return PathManager.get_userspace_root() / "strategies"
 
     @staticmethod
+    def get_extension_root() -> Path:
+        """core 直接消费的扩展根：userspace/extension/"""
+        return PathManager.get_userspace_root() / "extension"
+
+    @staticmethod
+    def get_modules_root() -> Path:
+        """自定义模块根：userspace/modules/"""
+        return PathManager.get_userspace_root() / "modules"
+
+    @staticmethod
+    def get_module_enabled_path() -> Path:
+        """模块开关状态：userspace/modules/module_enabled.yaml"""
+        return PathManager.get_modules_root() / "module_enabled.yaml"
+
+    @staticmethod
     def is_safe_extension_id(name: str) -> bool:
         """userspace 目录/文件名：无路径段、非隐藏（历史名；用于 module / provider id 等）。"""
         text = str(name or "").strip()
@@ -275,12 +290,17 @@ class PathManager:
 
     @staticmethod
     def get_membership_directory() -> Path:
-        """会员凭证目录：userspace/system/membership/"""
-        return PathManager.get_system_root() / "membership"
+        """会员配置与凭证目录：userspace/system/config/membership/"""
+        return PathManager.get_user_config_root() / "membership"
+
+    @staticmethod
+    def get_membership_config_path() -> Path:
+        """官网地址等会员配置：userspace/system/config/membership/membership.json"""
+        return PathManager.get_membership_directory() / "membership.json"
 
     @staticmethod
     def get_membership_token_file() -> Path:
-        """官网通用凭证：userspace/system/membership/{MEMBERSHIP_TOKEN_FILE_NAME}"""
+        """官网通用凭证：userspace/system/config/membership/{MEMBERSHIP_TOKEN_FILE_NAME}"""
         return PathManager.get_membership_directory() / MEMBERSHIP_TOKEN_FILE_NAME
 
     @staticmethod
@@ -296,12 +316,22 @@ class PathManager:
     @staticmethod
     def get_user_prefs_root() -> Path:
         """
-        用户偏好 / 一次性状态：userspace/system/prefs/
+        用户偏好 / 一次性状态：userspace/system/config/prefs/
 
-        与 ``config/`` 分离（不做 default_config 合并）；也不放 ``.ntq/``
+        不做 default_config 合并；也不放 ``.ntq/``
         （``devcli.py cgc`` 会清掉缓存，同意/关闭账本等应保留）。
         """
-        return PathManager.get_system_root() / "prefs"
+        return PathManager.get_user_config_root() / "prefs"
+
+    @staticmethod
+    def get_data_config_path() -> Path:
+        """用户数据配置：userspace/system/config/data/data.json"""
+        return PathManager.get_user_config_root() / "data" / "data.json"
+
+    @staticmethod
+    def get_worker_config_path() -> Path:
+        """用户调度配置：userspace/system/config/worker/worker.json"""
+        return PathManager.get_user_config_root() / "worker" / "worker.json"
 
     # ========== 系统目录 ==========
 
@@ -312,12 +342,12 @@ class PathManager:
 
     @staticmethod
     def get_backup_directory() -> Path:
-        """获取备份目录：userspace/system/backup/"""
-        return PathManager.get_system_root() / "backup"
+        """获取备份目录：userspace/system/db/backup/"""
+        return PathManager.get_system_db_directory() / "backup"
 
     @staticmethod
     def get_backup_data_directory() -> Path:
-        """获取备份数据目录：userspace/system/backup/data/"""
+        """获取备份数据目录：userspace/system/db/backup/data/"""
         return PathManager.get_backup_directory() / "data"
 
     @staticmethod
@@ -327,22 +357,32 @@ class PathManager:
 
     @staticmethod
     def get_userspace_ntq_directory() -> Path:
-        """获取 NTQ 内部目录：userspace/.ntq/"""
-        return PathManager.get_userspace_root() / ".ntq"
+        """获取 NTQ 内部目录：userspace/system/.ntq/"""
+        return PathManager.get_system_root() / ".ntq"
+
+    @staticmethod
+    def get_run_status_directory() -> Path:
+        """renew 任务栏状态：userspace/system/.ntq/run_status/"""
+        return PathManager.get_userspace_ntq_directory() / "run_status"
+
+    @staticmethod
+    def get_agent_lab_directory() -> Path:
+        """助理 lab 运行记录：userspace/system/.ntq/agent/lab/"""
+        return PathManager.get_userspace_ntq_directory() / "agent" / "lab"
 
     @staticmethod
     def get_userspace_tmp_directory() -> Path:
-        """获取临时目录：userspace/.ntq/tmp/"""
+        """获取临时目录：userspace/system/.ntq/tmp/"""
         return PathManager.get_userspace_ntq_directory() / "tmp"
 
     @staticmethod
     def get_packages_root() -> Path:
-        """静态数据包根目录：userspace/.ntq/packages/"""
+        """静态数据包根目录：userspace/system/.ntq/packages/"""
         return PathManager.get_userspace_ntq_directory() / "packages"
 
     @staticmethod
     def get_data_package_directory(kind: str = "demo") -> Path:
-        """按类型返回数据包目录：userspace/.ntq/packages/{demo|member|full}/。"""
+        """按类型返回数据包目录：userspace/system/.ntq/packages/{demo|member|full}/。"""
         key = str(kind or "demo").strip().lower() or "demo"
         if key not in DATA_PACKAGE_KINDS:
             raise ValueError(
@@ -443,12 +483,12 @@ class PathManager:
 
     @staticmethod
     def get_tags_root() -> Path:
-        """获取 Tag 根目录：userspace/tags/"""
-        return PathManager.get_userspace_root() / "tags"
+        """获取 Tag 根目录：userspace/extension/tags/"""
+        return PathManager.get_extension_root() / "tags"
 
     @staticmethod
     def get_tag_scenario_directory(scenario_name: str) -> Path:
-        """获取指定 Tag scenario 的目录：userspace/tags/{scenario_name}/"""
+        """获取指定 Tag scenario 的目录：userspace/extension/tags/{scenario_name}/"""
         return PathManager.get_tags_root() / scenario_name
 
     @staticmethod
@@ -461,21 +501,16 @@ class PathManager:
         """获取指定 Tag scenario 的 hooks 文件：.../tags/{scenario_name}/tag.py"""
         return PathManager.get_tag_scenario_directory(scenario_name) / "tag.py"
 
-    # ========== SeriesRelation 场景（官方写默认：ntq_series_relation）==========
+    # ========== SeriesRelation 场景 ==========
 
     @staticmethod
     def get_series_relation_root() -> Path:
-        """官方场景写根：userspace/modules/ntq_series_relation/series_relation/（发现走内容根聚合）。"""
-        return (
-            PathManager.get_userspace_root()
-            / "modules"
-            / "ntq_series_relation"
-            / "series_relation"
-        )
+        """场景写根：userspace/extension/series_relation/（发现走内容根聚合）。"""
+        return PathManager.get_extension_root() / "series_relation"
 
     @staticmethod
     def get_series_relation_directory(key_or_rel: str) -> Path:
-        """指定场景目录：…/ntq_series_relation/series_relation/{key_or_rel}/"""
+        """指定场景目录：userspace/extension/series_relation/{key_or_rel}/"""
         return PathManager.get_series_relation_root() / str(key_or_rel or "").strip()
 
     @staticmethod
@@ -492,11 +527,13 @@ class PathManager:
 
     @staticmethod
     def get_data_source_root() -> Path:
-        """官网续传数据源根：userspace/modules/ntq_external/data_source/（会员通道；发现仍走内容根聚合）。"""
+        """官网续传数据源根：core/modules/ntq_external/core/data_source/。"""
         return (
-            PathManager.get_userspace_root()
+            PathManager.get_project_root()
+            / "core"
             / "modules"
             / "ntq_external"
+            / "core"
             / "data_source"
         )
 
@@ -575,24 +612,24 @@ class PathManager:
         """指定供应商目录：system/config/llm_providers/{provider_id}/"""
         return PathManager.get_llm_providers_directory() / provider_id
 
-    # ========== system/agent：本机 Agent 覆盖（非 custom 模块）==========
+    # ========== extension/agent：本机 Agent 覆盖 ==========
 
     @staticmethod
     def get_agent_extensions_directory() -> Path:
-        """Agent 本机覆盖根：userspace/system/agent/"""
-        return PathManager.get_system_root() / "agent"
+        """Agent 本机覆盖根：userspace/extension/agent/"""
+        return PathManager.get_extension_root() / "agent"
 
     @staticmethod
     def get_agent_tools_directory() -> Path:
-        """Agent 用户工具：system/agent/tools/"""
+        """Agent 用户工具：userspace/extension/agent/tools/"""
         return PathManager.get_agent_extensions_directory() / "tools"
 
     @staticmethod
     def get_agent_templates_directory() -> Path:
-        """Agent 呈现模版：system/agent/templates/"""
+        """Agent 呈现模版：userspace/extension/agent/templates/"""
         return PathManager.get_agent_extensions_directory() / "templates"
 
     @staticmethod
     def get_agent_prompts_directory() -> Path:
-        """Agent 提示词片段：system/agent/prompts/"""
+        """Agent 提示词片段：userspace/extension/agent/prompts/"""
         return PathManager.get_agent_extensions_directory() / "prompts"

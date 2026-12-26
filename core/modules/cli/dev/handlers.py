@@ -147,7 +147,7 @@ class DevHandlers:
         from core.modules.cli.dev.scripts.temp_cleanup import TempCleanup
 
         TempCleanup.clear_userspace_ntq_dir()
-        print("userspace/.ntq 已清理。", flush=True)
+        print("userspace/system/.ntq 已清理。", flush=True)
         return 0
 
     @staticmethod
@@ -468,7 +468,7 @@ class DevHandlers:
     @staticmethod
     def _agent_try_site() -> tuple[str, bool]:
         try:
-            from userspace.modules.ntq_external.conf.site_target import (
+            from core.modules.ntq_external.conf.site_target import (
                 base_url,
                 is_loopback_base,
             )

@@ -431,7 +431,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="export_strategy_package",
         description=(
-            "导出策略交流包为 zip，写入 userspace/system/agent/exports/。"
+            "导出策略交流包为 zip，写入 userspace/extension/agent/exports/。"
             "默认 scope=bundle（含依赖）；scope=strategy 仅策略目录。"
             "返回相对 path，可交给用户或再 import_strategy_package。"
         ),
@@ -450,12 +450,12 @@ _TOOLS: tuple[ToolSpec, ...] = (
             "从 userspace 相对路径导入策略 zip。"
             "默认 dry_run=true 只预览冲突；确认后再 dry_run=false。"
             "force=覆盖；skip_existing=跳过已有；二者不可同开。"
-            "path 须在 strategies/、tags/、modules/ 或 system/agent/ 下。"
+            "path 须在 strategies/、extension/ 或 modules/ 下。"
         ),
         parameters=_object(
             {
                 "path": _string(
-                    "相对 userspace，如 system/agent/exports/xxx.zip"
+                    "相对 userspace，如 extension/agent/exports/xxx.zip"
                 ),
                 "dry_run": _boolean("true=只预览（默认）；false=真正写入"),
                 "force": _boolean("冲突时覆盖；默认 false"),
@@ -469,7 +469,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         name="list_custom_modules",
         description=(
             "列出 package=custom 的代码模块（名/启用/健康）。"
-            "data_ext 建表前用本工具选 module；可选 enabled_only。"
+            "data_ext 要写入某个 custom 模块时用本工具选 module；默认写 extension/。可选 enabled_only。"
         ),
         parameters=_object(
             {"enabled_only": _boolean("true=只列启用且健康；默认 false")},
@@ -484,7 +484,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
             "关模块前先用本工具，再征得同意后 set_module_enabled cascade=true。"
         ),
         parameters=_object(
-            {"name": _string("模块名，如 ntq_demo")},
+            {"name": _string("模块名")},
             ["name"],
         ),
         implemented=True,
@@ -498,7 +498,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
         ),
         parameters=_object(
             {
-                "name": _string("模块名，如 ntq_demo"),
+                "name": _string("模块名"),
                 "is_enabled": _boolean("true=启用，false=关闭"),
                 "cascade": _boolean("关闭时连带下游；默认 false"),
             },
@@ -768,10 +768,10 @@ _TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="data_ext_ops",
         description=(
-            "统一 custom 模块 data_ext 写作。"
+            "统一 data_ext 写作。"
             "resource=table|data_source|data_contract；"
             "action=create|write|validate|register|ensure（ensure 仅 table；register 仅 source/contract）。"
-            "table create 另传 kind=data|map|…；须 module 写入启用的 custom。"
+            "table create 另传 kind=data|map|…；默认写 extension/，指定 module 时写入该 custom 模块。"
             "list/describe 仍用专用只读工具。"
         ),
         parameters=_object(
@@ -781,7 +781,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
                     "create | write | validate | register | ensure"
                 ),
                 "key": _string("目录相对路径或 mapping 扁平 key"),
-                "module": _string("create：目标 custom 模块名"),
+                "module": _string("create：可选 custom 模块名；省略则写 extension/"),
                 "kind": _string("table create：data（默认）/ map / cache / tmp / meta"),
                 "table_name": _string("table create：可选 schema.name"),
                 "schema_py": _string("table write"),
@@ -899,7 +899,7 @@ _TOOLS: tuple[ToolSpec, ...] = (
                     "create | write | validate | enable | set_run | get_run | run"
                 ),
                 "name": _string("adapter：目录名"),
-                "module": _string("create：目标 custom 模块"),
+                "module": _string("create：可选 custom 模块名；省略则写 extension/"),
                 "display_name": _string("adapter create：展示名"),
                 "adapter_py": _string("adapter write"),
                 "settings_py": _string("adapter write"),

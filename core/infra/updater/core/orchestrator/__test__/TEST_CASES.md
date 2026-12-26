@@ -1,8 +1,8 @@
 # 测试用例 — `infra.updater` orchestrator
 
-**模块：** `infra.updater` · **版本：** `0.6.2`
+**模块：** `infra.updater` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 **本文件位置：** `core/infra/updater/core/orchestrator/__test__/`
 

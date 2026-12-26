@@ -1,8 +1,8 @@
 # Trace — 架构
 
-**模块：** `infra.trace` · **版本：** `0.6.2`
+**模块：** `infra.trace` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 使用统计上报（opt-in）。同意、配置解析、事件构建、POST / 本地队列、后台 drain 均在本模块；官网 ingest URL 由 `modules.ntq_external` 调用 `TraceEndpointService.register` 登记，trace **不** import modules。
 

@@ -1,8 +1,8 @@
 # AI 通道 — 架构
 
-**模块：** `infra.ai` · **版本：** `0.6.2`
+**模块：** `infra.ai` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 本模块是本机 AI 供应商的 HTTP 通道：发现、密钥、裸补全。**不管官网会员、多轮对话、工具调度**（会员见 `modules.ntq_external`；对话编排见 `modules.agent`）。
 
@@ -12,7 +12,7 @@
 
 **负责**
 
-- 发现 `userspace/extensions/llm_providers/` 下已安装的本机供应商
+- 发现 `userspace/system/config/llm_providers/` 下已安装的本机供应商
 - 写入 / 读取供应商 API Key（本地 userspace）
 - 对本机供应商或任意 OpenAI 兼容端点发裸补全（`complete` / `complete_http`）
 

@@ -15,7 +15,7 @@ summary: 标签系统把每天的因子算好存进库。策略声明引用之�
 
 标签先把一类判断算好，例如市值档、利率环境、经济区。算完的结果进库，策略回测时直接读。同一个判断只算一次，好几个策略都能用。
 
-场景放在 `userspace/tags/<名字>/`。每个场景有 `settings.py` 和 `tag.py`。怎么新建见 [创建标签](./create_tag.md)。
+场景放在 `userspace/extension/tags/<名字>/`。每个场景有 `settings.py` 和 `tag.py`。怎么新建见 [创建标签](./create_tag.md)。
 
 ## 每天怎么跑
 
@@ -55,7 +55,7 @@ python cli.py t
 
 ## 设置里常改的几项
 
-都在场景的 `settings.py`。更全的注释在 `userspace/tags/settings_example.py`。
+都在场景的 `settings.py`。更全的注释在 `userspace/extension/tags/settings_example.py`。
 
 | 配什么 | 在哪 | 说明 |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ python cli.py t
 
 日期写成 `YYYYMMDD`。留空时，开始日用数据设置里的默认起点，结束日用最近一个已经走完的交易日。
 
-按股票算的并发在 `userspace/system/config/worker.json` 的 `job_pipeline.tag`。不要写进场景的 `settings.py`。
+按股票算的并发在 `userspace/system/config/worker/worker.json` 的 `job_pipeline.tag`。不要写进场景的 `settings.py`。
 
 ## 常见问题
 

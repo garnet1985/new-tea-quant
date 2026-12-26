@@ -1,14 +1,17 @@
 name: infra.updater
 package: core
 group: system
-version: 0.6.2
-min_compatible_core: 0.6.2
+version: 0.6.3
+min_compatible_core: 0.6.3
 description: 应用升级：编排源码、数据迁移脚本注册表、post-upgrade 收尾、同步 userspace updater。
 display_title: 自动升级 - Updater 模块
 site_title: 升级模块 (Updater)
 dependencies:
 - infra.utils
 changelog:
+- version: 0.6.3
+  changes:
+  - 运行时缓存改到 userspace/system/.ntq
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

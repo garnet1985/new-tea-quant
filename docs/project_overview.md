@@ -34,14 +34,14 @@ new-tea-quant/
 │   ├── system.json         # 发行元数据 SSOT（SystemMeta 只读此文件）
 │   └── default_config/     # 默认配置 JSON
 ├── userspace/              # 用户数据与配置（gitignore 大部）
-│   ├── system/             # config / db / backup / updater / templates / agent 等
 │   ├── strategies/         # 用户策略包
-│   ├── tags/               # 用户标签场景
-│   └── modules/            # 可关 custom（ntq_external / ntq_demo / ntq_series_relation…）
+│   ├── extension/          # core 直接消费的扩展（tags / tables / data_contract / data_source / adapters / post_processors / series_relation / agent）
+│   ├── modules/            # 可关 custom；开关状态在 module_enabled.yaml
+│   └── system/             # config / db / templates / updater / .ntq
 └── experiments/            # 实验与草稿（非产品路径）
 ```
 
-**运行时（通常不入库）：** `userspace/.ntq/`（如 job_pipeline 运行态、trace 等）。
+**运行时（通常不入库）：** `userspace/system/.ntq/`（如 job_pipeline 运行态、trace、数据包等）。
 
 ---
 
@@ -105,17 +105,19 @@ new-tea-quant/
 
 **AI 三角（勿混）：** `infra.ai` = 本机供应商补全；`modules.agent` = 对话与工具编排；`modules.ntq_external` = 官网会员 AI 通道。无独立 `modules.assistant`。
 
-策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`；scan 后处理进启用 custom 的 `post_process/`（演示见 `ntq_demo`）。细节以各模块 README 与 `docs/` 为准。
+策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`。scan 后处理在 `userspace/extension/adapters/` 与 `userspace/extension/post_processors/`。细节以各模块 README 与 `docs/` 为准。
 
 ---
 
-## 5.1 `userspace/modules`（可关自定义包）
+## 5.1 `userspace` 扩展与自定义模块
 
-| 模块 | 一句话 | 文档入口 |
+| 位置 | 一句话 | 文档入口 |
 |------|--------|----------|
-| `modules.ntq_external` | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全）；`package: custom`，默认可关 | 安装后见本地 `userspace/modules/ntq_external/`；仓库内设计备忘 [user_extensibility/DESIGN.md](backlog/user_extensibility/DESIGN.md)；随 [`userspace.zip`](../core/infra/setup/core/steps/init_userspace/assets/userspace.zip) 下发（`devcli.py pu`） |
+| `userspace/extension/` | core 直接消费的设置与代码 | [userspace/README.md](../userspace/README.md) |
+| `userspace/modules/` | `package: custom`，可关；模块内容在 `<name>/core/<kind>/` | [userspace/README.md](../userspace/README.md) |
+| `modules.ntq_external` | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全）；`package: core`，不可关 | [core/modules/ntq_external/](../core/modules/ntq_external/) |
 
-`module_info.package` 必须与路径一致（`userspace/modules/**` → `custom`）；仅声明不够。
+`module_info.package` 必须与路径一致（`userspace/modules/**` → `custom`，`core/**` → `core`）；仅声明不够。
 
 ---
 

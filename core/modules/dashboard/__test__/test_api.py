@@ -113,6 +113,79 @@ def test_load_finance_sorts_quarters(monkeypatch: pytest.MonkeyPatch) -> None:
     assert payload["fields"][0]["group"] == "per_share"
 
 
+def test_load_chart_includes_finance_events_and_daily_metrics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "core.modules.dashboard.dashboard.find_stock",
+        lambda stock_id: {"id": "000001.SZ", "name": "平安银行"},
+    )
+    monkeypatch.setattr(
+        "core.modules.dashboard.dashboard.list_periods",
+        lambda stock_id: [{"term": "daily", "data_key": "stock.kline.daily", "label": "日K"}],
+    )
+    monkeypatch.setattr(
+        "core.modules.dashboard.dashboard.load_kline_rows",
+        lambda stock_id, data_key: [
+            {
+                "date": "20240816",
+                "open": 10,
+                "close": 11,
+                "high": 11.2,
+                "low": 9.8,
+                "volume": 1000,
+            },
+            {
+                "date": "20240819",
+                "open": 11,
+                "close": 10.5,
+                "high": 11.1,
+                "low": 10.4,
+                "volume": 900,
+            },
+        ],
+    )
+    monkeypatch.setattr(
+        "core.modules.dashboard.dashboard.compute_indicator_series",
+        lambda rows, keys: [],
+    )
+    monkeypatch.setattr(
+        "core.modules.dashboard.dashboard.list_reports",
+        lambda stock_id: [
+            {
+                "quarter": "2024Q2",
+                "ann_date": "20240817",
+                "values": {
+                    "eps": 1.2,
+                    "roe": 10.0,
+                    "netprofit_yoy": 5.0,
+                    "debt_to_assets": 90.0,
+                },
+            },
+            {"quarter": "2024Q1", "ann_date": "", "values": {"eps": 0.5}},
+        ],
+    )
+    monkeypatch.setattr(
+        "core.modules.dashboard.dashboard.list_daily_metrics",
+        lambda stock_id: [
+            {
+                "date": "20240816",
+                "pe_ttm": 5.1,
+                "pb": 0.5,
+                "turnover_rate": 0.4,
+                "volume_ratio": 0.8,
+                "total_market_value": 1000.0,
+            }
+        ],
+    )
+    payload = Dashboard.load_chart("000001.SZ")
+    assert [row["quarter"] for row in payload["finance_events"]] == ["2024Q2"]
+    assert payload["finance_events"][0]["date"] == "20240817"
+    assert payload["finance_events"][0]["snapshot"]["eps"] == 1.2
+    assert payload["daily_metrics"][0]["pe_ttm"] == 5.1
+    assert payload["candles"][0]["date"] == "20240816"
+
+
 def test_load_finance_unknown_stock(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "core.modules.dashboard.dashboard.find_stock",

@@ -83,6 +83,18 @@ FINANCE_FIELDS = (
     ("ar_turn", "应收账款周转率", "ratio", "leverage"),
 )
 
+# K 线悬停里写出的核心财报字段，与财报摘要头条一致
+CHART_FINANCE_KEYS = ("eps", "roe", "netprofit_yoy", "debt_to_assets")
+
+# K 线悬停里写出的日频基本面字段
+DAILY_METRIC_FIELDS = (
+    "pe_ttm",
+    "pb",
+    "turnover_rate",
+    "volume_ratio",
+    "total_market_value",
+)
+
 LINE_COLORS = (
     "#64B5F6",
     "#BA68C8",

@@ -28,3 +28,18 @@ class FinanceField(TypedDict):
     label: str
     unit: str
     group: str
+
+
+class ChartFinanceEvent(TypedDict):
+    date: str
+    quarter: str
+    snapshot: dict
+
+
+class DailyMetricRow(TypedDict):
+    date: str
+    pe_ttm: float | None
+    pb: float | None
+    turnover_rate: float | None
+    volume_ratio: float | None
+    total_market_value: float | None

@@ -1,4 +1,4 @@
 {
-  "modules.dashboard.module_description": "Browse stocks, candlestick charts, and financial reports.",
+  "modules.dashboard.module_description": "Browse stocks, candlestick charts, and financial reports. Charts mark report dates and hover shows the latest announced core figures.",
   "modules.dashboard.module_title": "Market dashboard"
 }

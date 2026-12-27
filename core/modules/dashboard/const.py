@@ -10,6 +10,8 @@ STOCK_KLINE_PREFIX = "stock.kline."
 
 STOCK_FINANCE_KEY = "stock.finance.quarterly"
 
+STOCK_INDICATORS_DAILY_KEY = "stock.indicators.daily"
+
 INDICATOR_KEYS = (
     "ma",
     "ema",

@@ -194,15 +194,7 @@
 .ntq-dashboard-finance-card__head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--ui-space-sm, 0.5rem);
-}
-
-.ntq-dashboard-finance-card__mark {
-  color: var(--fin-accent, #22d3ee);
-  font-size: var(--ui-font-xs, 0.75rem);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .ntq-dashboard-finance-tiles {

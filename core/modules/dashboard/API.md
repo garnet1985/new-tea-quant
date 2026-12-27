@@ -49,12 +49,14 @@
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** 读取一只股票某个周期的前复权 K 线，并按所选指标计算图上序列
+- **描述：** 读取一只股票某个周期的前复权 K 线，并按所选指标计算图上序列。同时带上已披露财报事件和日频基本面，供图上标披露日、悬停查看
 - **参数：**
   - `stock_id`：股票代码
   - `term`：周期，默认 `daily`
   - `indicators`：指标 key 列表，最多 `Dashboard.MAX_INDICATORS`（5）个；空则只返回 K 线
-- **返回：** `stock_id`、`name`、`term`、`data_key`、`periods`、`indicators`、`candles`、`indicator_series`
+- **返回：** `stock_id`、`name`、`term`、`data_key`、`periods`、`indicators`、`candles`、`indicator_series`、`finance_events`、`daily_metrics`
+  - `finance_events`：每项含 `date`（披露日，`YYYYMMDD`）、`quarter`、`snapshot`（`eps`、`roe`、`netprofit_yoy`、`debt_to_assets`）。没有披露日的期不出现。按披露日从早到晚
+  - `daily_metrics`：每项含 `date` 以及 `pe_ttm`、`pb`、`turnover_rate`、`volume_ratio`、`total_market_value`（总市值，万元）。按交易日从早到晚
 - **错误：** 股票不存在、周期不可用、指标未知或超过上限时抛 `ValueError`
 
 ### load_finance

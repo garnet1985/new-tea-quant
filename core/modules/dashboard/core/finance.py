@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Mapping
 
 from core.modules.data_contract import ContractIssuer
 from core.modules.dashboard.const import STOCK_FINANCE_KEY
-from core.modules.dashboard.constants import FINANCE_FIELDS
+from core.modules.dashboard.constants import CHART_FINANCE_KEYS, FINANCE_FIELDS
 
 
 def finance_field_catalog() -> List[Dict[str, str]]:
@@ -68,3 +68,23 @@ def list_reports(stock_id: str) -> List[Dict[str, Any]]:
             reports.append(report)
     reports.sort(key=lambda item: str(item["quarter"]))
     return reports
+
+
+def chart_finance_events(reports: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """把已披露财报收成 K 线事件。没有披露日的期丢掉。"""
+    events: List[Dict[str, Any]] = []
+    for report in reports:
+        date = str(report.get("ann_date") or "").strip()
+        quarter = str(report.get("quarter") or "").strip()
+        if not date or not quarter:
+            continue
+        values = report.get("values") if isinstance(report.get("values"), Mapping) else {}
+        events.append(
+            {
+                "date": date,
+                "quarter": quarter,
+                "snapshot": {key: values.get(key) for key in CHART_FINANCE_KEYS},
+            }
+        )
+    events.sort(key=lambda item: (str(item["date"]), str(item["quarter"])))
+    return events

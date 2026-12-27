@@ -7,6 +7,10 @@ import {
 } from 'containers/marketChart';
 import { fetchDashboardChart } from 'api/dashboardApi';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import {
+  attachDashboardHover,
+  prepareDashboardChartPayload,
+} from './dashboardChartHover';
 import './dashboardPage.scss';
 
 function DashboardChartDialog({
@@ -61,10 +65,11 @@ function DashboardChartDialog({
     content: null,
   }));
 
-  const chartOption = useMemo(
-    () => buildMarketChartOptionFromStockPayload(payload, { t: tChart }),
-    [payload, tChart],
-  );
+  const chartOption = useMemo(() => {
+    const prepared = prepareDashboardChartPayload(payload, t);
+    const option = buildMarketChartOptionFromStockPayload(prepared, { t: tChart });
+    return attachDashboardHover(option, payload, t, tChart);
+  }, [payload, t, tChart]);
   const hasChart = Boolean(chartOption && Object.keys(chartOption).length);
 
   const indicatorLabel = (key) => {
@@ -147,7 +152,7 @@ function DashboardChartDialog({
         ) : null}
       </div>
       <p className="ntq-muted ntq-dashboard-chart-hint">
-        {t('ui.dashboard.chart.hint', '主图：K线（前复权） · 成交量')}
+        {t('ui.dashboard.chart.hint', '主图：K线（前复权） · 成交量 · 淡紫虚线是财报披露日')}
       </p>
       {loading ? (
         <Loading variant="inline" message={t('ui.dashboard.chart.loading', '正在加载 K 线…')} />

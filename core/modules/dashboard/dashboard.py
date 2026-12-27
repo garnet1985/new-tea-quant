@@ -5,7 +5,12 @@ from __future__ import annotations
 from typing import Any, Dict, List, Sequence
 
 from core.modules.dashboard.const import MAX_INDICATORS
-from core.modules.dashboard.core.finance import finance_field_catalog, list_reports
+from core.modules.dashboard.core.daily_metrics import list_daily_metrics
+from core.modules.dashboard.core.finance import (
+    chart_finance_events,
+    finance_field_catalog,
+    list_reports,
+)
 from core.modules.dashboard.core.indicators import (
     compute_indicator_series,
     indicator_catalog,
@@ -58,6 +63,7 @@ class Dashboard:
         keys = normalize_indicator_keys(indicators)
         rows = load_kline_rows(stock["id"], period["data_key"] or data_key_for_term(wanted))
         candles = [candle for row in rows if (candle := to_candle(row)) is not None]
+        reports = list_reports(stock["id"])
         return {
             "stock_id": stock["id"],
             "name": stock["name"],
@@ -67,6 +73,8 @@ class Dashboard:
             "indicators": keys,
             "candles": candles,
             "indicator_series": compute_indicator_series(rows, keys),
+            "finance_events": chart_finance_events(reports),
+            "daily_metrics": list_daily_metrics(stock["id"]),
         }
 
     @staticmethod

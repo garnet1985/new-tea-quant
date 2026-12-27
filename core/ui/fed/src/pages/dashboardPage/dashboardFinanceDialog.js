@@ -128,7 +128,7 @@ function FinanceTiles({ items }) {
   );
 }
 
-function FinanceCard({ accent, title, mark, items, tiles = false }) {
+function FinanceCard({ accent, title, items, tiles = false }) {
   return (
     <Block
       className="ntq-dashboard-finance-card"
@@ -139,7 +139,6 @@ function FinanceCard({ accent, title, mark, items, tiles = false }) {
     >
       <header className="ntq-dashboard-finance-card__head">
         <Heading level="h3" gap="none">{title}</Heading>
-        {mark ? <span className="ntq-dashboard-finance-card__mark">{mark}</span> : null}
       </header>
       {tiles ? <FinanceTiles items={items} /> : <DefinitionList items={items} />}
     </Block>
@@ -264,7 +263,6 @@ function DashboardFinanceDialog({ open, stock, onClose }) {
         key={group}
         accent={GROUP_ACCENTS[group] || '#22d3ee'}
         title={t(labelKey, fallback)}
-        mark={String(items.length)}
         items={items.map((row) => ({
           key: row.key,
           label: row.label,
@@ -287,7 +285,7 @@ function DashboardFinanceDialog({ open, stock, onClose }) {
   const summaryItems = [
     {
       key: 'ann',
-      label: t('ui.dashboard.finance.ann_date', '披露'),
+      label: t('ui.dashboard.finance.ann_date', '披露日'),
       value: formatCalendarDate(current?.annDate) || '—',
     },
     ...HEADLINE_KEYS.map((key) => {
@@ -335,7 +333,7 @@ function DashboardFinanceDialog({ open, stock, onClose }) {
             <div className="ntq-dashboard-finance-period">
               <strong>{currentPeriod}</strong>
               <span className="ntq-muted">
-                {t('ui.dashboard.finance.ann_date', '披露')}
+                {t('ui.dashboard.finance.ann_date', '披露日')}
                 {' '}
                 {formatCalendarDate(current.annDate) || '—'}
                 {' · '}

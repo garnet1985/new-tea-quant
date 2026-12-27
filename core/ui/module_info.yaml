@@ -11,6 +11,8 @@ changelog:
 - version: 0.6.3
   changes:
   - 设置页路径文案改到 userspace/system
+  - 高级功能增加数据看板
+  - 数据看板列表补市场、类别、地域和截止日期；K 线指标改成可去掉的标签
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

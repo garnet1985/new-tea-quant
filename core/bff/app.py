@@ -23,6 +23,7 @@ from .APIs.strategy import strategy_api_bp
 from .APIs.tag import tag_api_bp
 from .APIs.post_process import post_process_api_bp
 from .APIs.series_relation import series_relation_api_bp
+from .APIs.dashboard import dashboard_api_bp
 from core.bff.conf import conf
 from core.bff.constants.http import HTTP_API_MOUNT_PREFIX
 from .static_ui import (
@@ -71,6 +72,7 @@ def create_app():
     app.register_blueprint(tag_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(post_process_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(series_relation_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(dashboard_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
 
     try:
         from .APIs.platform.runtime.job_handlers import register_job_pipeline_handlers

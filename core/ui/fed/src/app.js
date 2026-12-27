@@ -21,6 +21,7 @@ import DataSourceListPage from './pages/dataSourcePage';
 import SeriesRelationListPage, {
   SeriesRelationDetailPage,
 } from './pages/seriesRelationPage';
+import DashboardListPage from './pages/dashboardPage';
 import PostProcessPage from './pages/postProcessPage';
 import SettingsPage from './pages/settingsPage';
 import UpdatePage from './pages/updatePage';
@@ -103,6 +104,10 @@ function App() {
               <Route index element={<SeriesRelationListPage />} />
               <Route path="*" element={<SeriesRelationDetailPage />} />
             </Route>
+            <Route
+              path="/advanced/dashboard"
+              element={<DashboardListPage />}
+            />
             <Route
               path="/advanced/post-process"
               element={<PostProcessPage />}

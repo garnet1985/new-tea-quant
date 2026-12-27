@@ -32,6 +32,7 @@ core/bff/
     tag/                 # routes/ + helpers/
     post_process/        # adapters / processors catalog + mutate
     series_relation/     # catalog + run / results
+    dashboard/           # stock list + kline chart + finance
   docs/
 ```
 
@@ -52,6 +53,7 @@ flowchart TB
       Tag[tag]
       PP[post_process]
       SR[series_relation]
+      Dash[dashboard]
     end
   end
   subgraph core [Core execution]
@@ -61,8 +63,8 @@ flowchart TB
   FED -->|/api| App
   App --> Shared
   App --> domains
-  Plat & Data & Strat & Tag & PP & SR --> Mod
-  Plat & Data & Strat & Tag & PP & SR --> Inf
+  Plat & Data & Strat & Tag & PP & SR & Dash --> Mod
+  Plat & Data & Strat & Tag & PP & SR & Dash --> Inf
   App --> Static[static_ui FED build]
 ```
 

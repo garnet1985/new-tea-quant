@@ -63,6 +63,14 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 - code: core/modules/strategy/.../execute_fp_whitelist.py; core/modules/market_rules/markets/china_a_stock.json
 - note: 先 lookup_settings_field 核验；ignored/unknown 再 search_files root=module_doc，勿堆专用 FAQ
 
+## 怎么看股票行情 / 数据看板
+
+- keywords: 数据看板, dashboard, K线, 看股票, 股票行情, 日K, 周K, 月K, 财报
+- wiki: wiki/dashboard.md
+- module: modules.dashboard
+- code: core/modules/dashboard/dashboard.py; core/bff/APIs/dashboard/routes.py; core/ui/fed/src/pages/dashboardPage/dashboardListPage.js
+- note: 工作台高级功能 → 数据看板。只看本机已入库的股票、前复权 K 线和季频财报。默认只列在市，可勾选包含退市，可按市场、板块、类别、地域过滤
+
 ## 当前 NTQ / 模块版本号
 
 - keywords: 版本, version, 0.6, 是不是这个版本, system.json

@@ -17,6 +17,7 @@ dependencies:
 - infra.project_context
 - infra.membership
 - modules.series_relation
+- modules.dashboard
 - infra.job_pipeline
 - infra.discovery
 - infra.module_manager
@@ -32,6 +33,7 @@ changelog:
   - 删掉使用指南；启动和常见坑写回 README
   - 数据更新进行中时，进度只读这一次任务，不把上一次已经完成的 100% 带过来
   - 设置接口路径对齐 userspace/system
+  - 增加数据看板接口
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

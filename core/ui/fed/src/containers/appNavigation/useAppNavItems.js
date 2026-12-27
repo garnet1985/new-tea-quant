@@ -50,6 +50,11 @@ const STATIC_NAV_DEFS = [
         to: '/advanced/series-relation',
       },
       {
+        labelKey: 'ui.nav.dashboard',
+        labelFallback: '数据看板',
+        to: '/advanced/dashboard',
+      },
+      {
         labelKey: 'ui.nav.post_process',
         labelFallback: '扫描后机会处理',
         to: '/advanced/post-process',

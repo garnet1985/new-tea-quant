@@ -1,8 +1,8 @@
 # NtqExternal（`modules.ntq_external`）
 
-**模块：** `modules.ntq_external` · **版本：** `0.6.3`
+**模块：** `modules.ntq_external` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 

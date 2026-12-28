@@ -33,7 +33,12 @@ def test_external_call_search(text: str):
     stopped = run(text, session_id="e1", follow_call=False)
     assert stopped.status == "call" and stopped.call_intent == "search"
     assert stopped.return_to == "explain/reply"
-    followed = run(text, session_id="e1b", follow_call=True)
+    followed = run(
+        text,
+        session_id="e1b",
+        follow_call=True,
+        extras={"web_hit": {"text": "stub web hit"}},
+    )
     assert followed.status == "done" and followed.output
 
 
@@ -79,7 +84,7 @@ def test_report_call_search(text: str):
     followed = run(
         text,
         session_id="e5b",
-        extras={"wiki_enough": False},
+        extras={"wiki_enough": False, "web_hit": {"text": "stub web hit"}},
         follow_call=True,
     )
     assert followed.status == "done"

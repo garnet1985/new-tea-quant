@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.1-8A2BE2"></a>&nbsp;
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.2-8A2BE2"></a>&nbsp;
   <a href="#"><img alt="Platform" src="https://img.shields.io/badge/platform-mac%20%7C%20linux%20%7C%20win-4CAF50"></a>&nbsp;
   <a href="#"><img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white"></a>&nbsp;
   <a href="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml"><img alt="Build" src="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml/badge.svg"></a>&nbsp;
@@ -33,11 +33,14 @@ Install now? → [One-command install](#one-command-install) · [Why NTQ](#why-n
 
 ---
 
-## Current version (v0.6.1)
+## Current version (v0.6.2)
+
+**Dashboard**: A data dashboard lets you inspect a stock’s quotes, K-line, and financial reports.
+
+**Reinstall**: This release is incompatible with 0.6.1 and earlier. Reinstall; do not auto-upgrade from an older install.
 
 **Bilingual**: From 0.6.1, NTQ supports Chinese and English. Switch language in the app or via CLI.
 **Multi-market**: From 0.6.1, the market-rules module can cover more equity markets (e.g. US, HK, AU). Most stock markets can be extended by configuring market rules.
-**Auto-upgrade**: From 0.6.1, NTQ supports one-click UI upgrades (floor: 0.6.1 → 0.6.2). You no longer need a full reinstall to upgrade.
 
 **NTQ AI agent is live**: [Register as a member](https://new-tea.cn/zh-hans/user/register) and you get a monthly free AI quota (“cat food” / 猫粮). The New Tea assistant can help with in-app work, including writing code. How to load a membership credential: [Import membership credential](#import-membership-credential).
 
@@ -45,7 +48,7 @@ Install now? → [One-command install](#one-command-install) · [Why NTQ](#why-n
 - [Terms of use](https://new-tea.cn/zh-hans/disclaimer): before 0.6.0, Apache-2.0; from 0.6.0, personal use is free, commercial use needs the author’s authorization.
 - New Tea agent: [register](https://new-tea.cn/zh-hans/user/register) for a monthly free AI quota; drive most NTQ workflows by chatting with the agent.
 
-Summary: **[CHANGELOG.md](CHANGELOG.md)**. This release includes breaking changes (strategy hooks, indicator naming, DB tables, post-process config format, Python ≥ 3.11, NTQ license, and more).
+Summary: **[CHANGELOG.md](CHANGELOG.md)**. This release includes breaking changes (userspace layout and discovery paths). Older installs cannot upgrade in place.
 
 **From 0.6.x onward**, NTQ will not keep adding large new feature blocks. Updates will focus more on:
 

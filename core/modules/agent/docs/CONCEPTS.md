@@ -1,8 +1,8 @@
 # Agent — 概念与运作
 
-**模块：** `modules.agent` · **版本：** `0.6.3`
+**模块：** `modules.agent` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 本文是 **nav / intent / execution chain**、**Memory**、**Context**、**Tool 边界** 与 **意图判定纪律** 的运作 SSOT。词义见 [glossary.yaml](../glossary.yaml)；能力分层见 [ARCHITECTURE.md](./ARCHITECTURE.md)；Provider / 顶层 Nav 边界见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)；拍板见 [DEC-07](./DECISIONS.md)～[DEC-11](./DECISIONS.md)。
 

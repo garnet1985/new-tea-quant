@@ -32,7 +32,11 @@ def test_nav_has_no_tools():
 
 def test_web_search_chain_continues_to_reply():
     out = WebSearchChain().run(
-        StepContext(user_text="q", session_id="default")
+        StepContext(
+            user_text="q",
+            session_id="default",
+            extras={"web_hit": {"text": "stub web hit"}},
+        )
     )
     assert out.status == "continue" and out.next == "search/reply"
 

@@ -1,8 +1,8 @@
 # Strategy（`modules.strategy`）
 
-**模块：** `modules.strategy` · **版本：** `0.6.3`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 

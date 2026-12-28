@@ -1,21 +1,18 @@
 name: ui
 package: core
 group: system
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: NTQ 前端UI基础设施：提供可视化的用户界面，通过浏览器展示。
 dependencies:
 - modules.strategy
 - infra.project_context
 changelog:
-- version: 0.6.3
+- version: 0.6.2
   changes:
   - 设置页路径文案改到 userspace/system
   - 高级功能增加数据看板
   - 数据看板列表补市场、类别、地域和截止日期；K 线指标改成可去掉的标签
-- version: 0.6.2
-  changes:
-  - 对齐发行版本 0.6.2
   - 数据源更新进度写明数据源完成数，以及当前是数据包还是批次
   - 数据源列表在状态后显示更新至日期；顶部只显示数据源总进度，表格里只保留当前源的批次进度
   - 数据源列表的更新间隔按数据源声明的天、月、季显示

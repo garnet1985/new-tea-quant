@@ -1,8 +1,8 @@
 name: infra.job_pipeline
 package: core
 group: system
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 长任务执行管道：任务登记表、串行队列与任务级进度摘要。细进度仍用 infra.progress。
 display_title: 长任务排队与进度 - Job Pipeline 模块
 site_title: 任务管道 (Job Pipeline)
@@ -11,9 +11,6 @@ dependencies:
 - infra.progress
 - infra.utils
 changelog:
-- version: 0.6.3
-  changes:
-  - 对齐发行版本 0.6.3
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

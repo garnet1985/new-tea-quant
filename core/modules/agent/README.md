@@ -1,6 +1,6 @@
 # Agent（modules.agent）
 
-自然语言驱动 NTQ 的 AI 助手。**0.6.3**（版本跟 core）。产品聊天（BFF）和命令行都走本模块。
+自然语言驱动 NTQ 的 AI 助手。**0.6.2**（版本跟 core）。产品聊天（BFF）和命令行都走本模块。
 
 整轮：`RunLoop` → 门卫 → `infra.loop.runner`（root queue → intents）→ present → 落盘 / 猫粮；UI 异步走 `start_run` / `get_run_progress`。
 

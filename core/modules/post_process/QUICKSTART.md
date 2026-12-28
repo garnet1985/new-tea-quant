@@ -1,8 +1,8 @@
 # PostProcess 快速开始
 
-**模块：** `modules.post_process` · **版本：** `0.6.3`
+**模块：** `modules.post_process` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 写一个 Adapter
 

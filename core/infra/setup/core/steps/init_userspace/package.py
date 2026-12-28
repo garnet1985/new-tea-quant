@@ -144,6 +144,17 @@ _USER_CONFIG_JSON_NAMES = frozenset(
 # setup 不 import custom 模块，所以这里写死这一处。
 _PACKAGED_SITE_BASE_URL = "https://www.new-tea.cn"
 
+# 发布包只带演示策略；开发机上的草稿和个人策略留在本机 userspace。
+_PACKAGED_STRATEGY_KEEP = frozenset(
+    {
+        "README.md",
+        "attribution_example.py",
+        "demo",
+        "rolling_example.py",
+        "settings_example.py",
+    }
+)
+
 
 def _rm_tree(path: Path) -> None:
     if not path.exists():
@@ -252,6 +263,14 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
         for csv in sorted(ds_handlers.rglob("*.csv")):
             csv.unlink()
             notes.append(f"删除 {csv.relative_to(tree)}")
+
+    strategies = tree / "strategies"
+    if strategies.is_dir():
+        for child in sorted(strategies.iterdir()):
+            if child.name in _PACKAGED_STRATEGY_KEEP or child.name.startswith("."):
+                continue
+            _rm_tree(child)
+            notes.append(f"删除非演示策略 {child.relative_to(tree)}")
 
     for results in sorted(tree.rglob("results"), key=lambda p: len(p.parts), reverse=True):
         if not results.is_dir() or not _is_under_strategies(tree, results):

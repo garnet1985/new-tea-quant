@@ -60,6 +60,19 @@ class TestAiChannelApi(unittest.TestCase):
         self.assertEqual(zhipu.provider_id, "zhipu")
         self.assertTrue(zhipu.base_url.startswith("https://"))
 
+    def test_complete_http_blocked_without_live_flag(self) -> None:
+        if os.environ.get("NTQ_AI_LIVE") == "1":
+            self.skipTest("NTQ_AI_LIVE=1 allows real complete_http")
+        with self.assertRaises(AiError) as ctx:
+            AiChannel.complete_http(
+                [{"role": "user", "content": "ping"}],
+                base_url="https://example.invalid/v1",
+                api_key="sk-test",
+                model="stub",
+                provider_id="http",
+            )
+        self.assertIn("NTQ_AI_LIVE", str(ctx.exception))
+
     def test_live_complete_pong(self) -> None:
         if os.environ.get("NTQ_AI_LIVE") != "1":
             self.skipTest("set NTQ_AI_LIVE=1 to hit the real provider")

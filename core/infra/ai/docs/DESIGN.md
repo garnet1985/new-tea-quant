@@ -1,8 +1,8 @@
 # AI 通道 — 设计
 
-**模块：** `infra.ai` · **版本：** `0.6.3`
+**模块：** `infra.ai` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。取舍见 [DEC-01](./DECISIONS.md)、[DEC-02](./DECISIONS.md)。
 

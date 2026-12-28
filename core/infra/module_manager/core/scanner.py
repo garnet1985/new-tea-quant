@@ -9,7 +9,6 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import yaml
 
-from core.infra.module_manager.constants import ENABLED_STATE_FILENAME
 from core.infra.module_manager.contracts import ModuleRecord
 from core.infra.module_manager.core.deps import index_by_name, parse_dependencies
 from core.infra.project_context import ProjectContext

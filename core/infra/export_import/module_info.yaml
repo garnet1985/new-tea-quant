@@ -1,16 +1,13 @@
 name: infra.export_import
 package: core
 group: system
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 导入导出模块：打包，压缩等等对批量或者单个文件的操作模块，主要服务于文件导入导出功能。
 display_title: 打包释放基础功能 - Export / Import 模块
 site_title: 导入导出模块 (Export / Import)
 dependencies: []
 changelog:
-- version: 0.6.3
-  changes:
-  - 对齐发行版本 0.6.3
 - version: 0.6.2
   changes:
   - 对齐发行版本 0.6.2

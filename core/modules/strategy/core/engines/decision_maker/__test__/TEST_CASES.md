@@ -1,8 +1,8 @@
 # 测试用例 — `engines.decision_maker`
 
-**模块：** `modules.strategy` · **版本：** `0.6.3`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 **包：** `core.engines.decision_maker`  
 **本文件位置：** `core/engines/decision_maker/__test__/`

@@ -1,8 +1,8 @@
 # Updater — 决策
 
-**模块：** `infra.updater` · **版本：** `0.6.3`
+**模块：** `infra.updater` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。自动升级长文见 [notes/auto_upgrade_design.md](./notes/auto_upgrade_design.md)。
 

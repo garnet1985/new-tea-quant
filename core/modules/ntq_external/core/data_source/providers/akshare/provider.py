@@ -9,7 +9,7 @@ AKShare Provider 实现
   模块加载时 monkey-patch 修复
 """
 import akshare as ak
-from typing import Dict, Any, Optional
+from typing import Any, ClassVar, Dict, Optional
 
 from core.modules.data_source.contracts import BaseProvider
 
@@ -120,7 +120,7 @@ class AKShareProvider(BaseProvider):
     auth_type = None
 
     # 限流唯一配置源（与 TushareProvider.api_limits 约定一致）
-    api_limits = {
+    api_limits: ClassVar[Dict[str, int]] = {
         "get_qfq_kline": 80,
         "get_spot_quote": 40,
         "get_last_daily_close": 40,

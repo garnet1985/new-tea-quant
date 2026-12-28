@@ -1,8 +1,8 @@
 # 测试用例 — `infra.machine_capacity`（模块根）
 
-**模块：** `infra.machine_capacity` · **版本：** `0.6.3`
+**模块：** `infra.machine_capacity` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 **本文件位置：** `__test__/`
 

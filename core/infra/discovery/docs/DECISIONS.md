@@ -1,8 +1,8 @@
 # Discovery — 决策
 
-**模块：** `infra.discovery` · **版本：** `0.6.3`
+**模块：** `infra.discovery` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 

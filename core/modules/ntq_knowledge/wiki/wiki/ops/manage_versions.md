@@ -26,7 +26,7 @@ summary: 删除策略回测版本。
 ## 删除版本
 
 ```bash
-python cli.py sdv --strategy random_v1:3
+python cli.py sdv --strategy random_3pct:3
 ```
 
 - 删除该版本的 `enum/`、`price/`、`portfolio/`、`analysis/` 目录

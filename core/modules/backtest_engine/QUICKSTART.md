@@ -1,8 +1,8 @@
 # Backtest Engine — 快速开始
 
-**模块：** `modules.backtest_engine` · **版本：** `0.6.3`
+**模块：** `modules.backtest_engine` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 最小示例（entity_based）
 

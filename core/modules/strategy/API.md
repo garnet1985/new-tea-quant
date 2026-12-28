@@ -1,8 +1,8 @@
 # Strategy API 文档
 
-**模块：** `modules.strategy` · **版本：** `0.6.3`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -258,7 +258,7 @@ from core.modules.strategy.contracts import SimulateKind
 names = Strategy.list_strategies()
 info = Strategy.find("demo_strategy", enabled_only=True)
 Strategy.scan("demo_strategy")
-Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUMERATE)
+Strategy.simulate("demo/random_3pct", kind=SimulateKind.ENUMERATE)
 ```
 
 ---

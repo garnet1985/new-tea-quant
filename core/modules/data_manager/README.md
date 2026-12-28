@@ -1,8 +1,8 @@
 # Data Manager（`modules.data_manager`）
 
-**模块：** `modules.data_manager` · **版本：** `0.6.3`
+**模块：** `modules.data_manager` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 

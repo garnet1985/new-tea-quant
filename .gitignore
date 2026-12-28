@@ -118,6 +118,7 @@ devbackup/
 *.log
 logs/
 experiments/
+video-cover/
 
 ########################
 # Test Coverage

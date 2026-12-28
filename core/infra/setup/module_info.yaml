@@ -16,6 +16,7 @@ changelog:
 - version: 0.6.2
   changes:
   - 初始化 userspace 按 strategies、extension、modules、system 铺目录
+  - 冷启动安装时，仅有 system/.ntq 进度残留视为可覆盖空壳
 - version: 0.6.1
   changes:
   - userspace.zip 打包 ntq_external；pu sanitize 剔除 module_enabled.yaml

@@ -60,20 +60,29 @@ def _is_userspace_structure_ready(target: Path) -> bool:
     return required.is_file()
 
 
+def _is_junk_name(name: str) -> bool:
+    return name in {".DS_Store"} or name.startswith("._")
+
+
+def _is_runtime_leftover(relative: Path) -> bool:
+    """安装进度 / trace 可能先落下 ``.ntq``（旧根或 ``system/.ntq``）。"""
+    return ".ntq" in relative.parts
+
+
 def _is_hollow_userspace(target: Path) -> bool:
     """
     目录已存在但还不是可用 userspace。
 
-    安装开始时 trace 可能先写入 ``userspace/system/.ntq/``，此时目录非空却没有
+    安装开始时进度和 trace 会先写入 ``userspace/system/.ntq/``，此时目录非空却没有
     ``system/config/database/common.json``；应视为可覆盖的空壳，而不是冲突。
     """
     if not target.is_dir() or _is_userspace_structure_ready(target):
         return False
-    for child in target.iterdir():
-        name = child.name
-        if name in (".ntq", ".DS_Store"):
+    for path in target.rglob("*"):
+        relative = path.relative_to(target)
+        if _is_runtime_leftover(relative) or _is_junk_name(path.name):
             continue
-        if name.startswith("._"):
+        if path.is_dir():
             continue
         return False
     return True

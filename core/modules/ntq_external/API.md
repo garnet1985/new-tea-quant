@@ -1,8 +1,8 @@
 # NtqExternal API 文档
 
-**模块：** `modules.ntq_external` · **版本：** `0.6.3`
+**模块：** `modules.ntq_external` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。core 仍为 `0.x`：公开入口状态最高 **`beta`**（禁止 `stable`）。
 

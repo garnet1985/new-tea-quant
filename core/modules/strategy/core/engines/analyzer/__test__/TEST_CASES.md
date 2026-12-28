@@ -1,8 +1,8 @@
 # analyzer 测试索引
 
-**模块：** `modules.strategy` · **版本：** `0.6.3`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 单 version / 层内诊断测试已随 prepare / analyze / report / layer 删除。
 

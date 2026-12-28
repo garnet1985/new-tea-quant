@@ -1,8 +1,8 @@
 # 后续处理（PostProcess）
 
-**模块：** `modules.post_process` · **版本：** `0.6.3`
+**模块：** `modules.post_process` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 **状态：** 已落地（`modules.post_process` 0.3.4）  
 

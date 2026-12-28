@@ -14,8 +14,6 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from core.infra.project_context import ProjectContext
-
 from core.modules.tag.core.services.discovery.data.discovered_tag import (
     DiscoveredTagInfo,
     TagDraft,

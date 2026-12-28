@@ -8,6 +8,8 @@ tools/data on CI, STALE API, etc.).
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
 
@@ -91,4 +93,56 @@ def ntq_block_trace_http(monkeypatch: pytest.MonkeyPatch) -> None:
         feedback_client.FeedbackClientService,
         "post",
         staticmethod(FeedbackHttpBlock.post),
+    )
+
+
+def _live_ai_enabled() -> bool:
+    return os.environ.get("NTQ_AI_LIVE") == "1"
+
+
+@pytest.fixture(autouse=True)
+def ntq_block_live_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+    """默认禁止 UT 打远端补全 / 网页搜索；真网冒烟须 ``NTQ_AI_LIVE=1``。"""
+    if _live_ai_enabled():
+        return
+    from core.infra.ai import AiChannel
+    from core.infra.ai.contracts import AiError
+
+    def _blocked_complete_http(*_args, **_kwargs):
+        raise AiError(
+            "pytest 默认禁止请求远端 AI；需要真网时设置 NTQ_AI_LIVE=1"
+        )
+
+    # 会员通道走 AiChannel.complete_http；本机 complete 落到 manager.complete_http。
+    monkeypatch.setattr(
+        AiChannel._manager,
+        "complete_http",
+        _blocked_complete_http,
+    )
+
+    try:
+        from core.modules.agent.core.policy.conf import WEB_SEARCH_URL
+        from core.modules.agent.core.tools.general import web_search_tool
+    except ImportError:
+        return
+
+    real_urlopen = web_search_tool.Utils.net.urlopen_https
+    search_url = str(WEB_SEARCH_URL or "").strip()
+
+    def _guarded_urlopen(req, *args, **kwargs):
+        url = ""
+        if hasattr(req, "full_url"):
+            url = str(req.full_url or "")
+        elif hasattr(req, "get_full_url"):
+            url = str(req.get_full_url() or "")
+        if search_url and search_url in url:
+            raise AiError(
+                "pytest 默认禁止请求远端搜索；需要真网时设置 NTQ_AI_LIVE=1"
+            )
+        return real_urlopen(req, *args, **kwargs)
+
+    monkeypatch.setattr(
+        web_search_tool.Utils.net,
+        "urlopen_https",
+        _guarded_urlopen,
     )

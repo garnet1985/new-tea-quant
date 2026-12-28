@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from core.infra.utils import Utils
 from core.modules.data_source.core.service.renew_progress import plain_date, sync_market_day

@@ -4,7 +4,7 @@ Tushare Provider 实现
 纯 API 封装，不包含业务逻辑
 """
 import tushare as ts
-from typing import Dict, Any, Optional
+from typing import ClassVar, Dict
 import logging
 
 from core.modules.data_source.contracts import BaseProvider
@@ -26,7 +26,7 @@ class TushareProvider(BaseProvider):
 
     # 各 API 限流（每分钟请求数）— 全项目唯一配置源，Handler config 不再重复声明
     # Tushare 对每个接口分别限流，daily/weekly/monthly 各自独立计数
-    api_limits = {
+    api_limits: ClassVar[Dict[str, int]] = {
         "get_stock_list": 800,          # 股票列表（单状态 stock_basic）
         "get_stock_list_full": 800,     # 股票列表 L+D+P 合并
         "get_namechange": 500,          # 曾用名 / ST 时段。该 token 上限 500 次/分钟，限流器再留 5%

@@ -1,8 +1,8 @@
 name: infra.setup
 package: core
 group: system
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 安装域：venv/依赖/userspace/演示数据与 CLI·UI 安装编排。产物工厂与安装步骤均属本模块；CLI 只调用门面。
 display_title: 安装的统一步骤编排 - Setup 模块
 site_title: 安装模块 (Setup)
@@ -13,12 +13,9 @@ dependencies:
 - infra.trace
 - infra.utils
 changelog:
-- version: 0.6.3
-  changes:
-  - 初始化 userspace 按 strategies、extension、modules、system 铺目录
 - version: 0.6.2
   changes:
-  - 对齐发行版本 0.6.2
+  - 初始化 userspace 按 strategies、extension、modules、system 铺目录
 - version: 0.6.1
   changes:
   - userspace.zip 打包 ntq_external；pu sanitize 剔除 module_enabled.yaml

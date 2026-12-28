@@ -1,8 +1,8 @@
 name: modules.agent
 package: core
 group: core
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: AI agent：nav→intent→chain；Memory short/long；Context 投影；chain 工具闸；BFF 产品入口。
 display_title: 您的AI助手 - Agent模块
 site_title: 智能体模块 (Agent)
@@ -21,12 +21,10 @@ dependencies:
 - modules.series_relation
 - modules.post_process
 changelog:
-- version: 0.6.3
+- version: 0.6.2
   changes:
   - 不再把模块用户指南当用法入口；助手改读知识库
   - 可写路径改到 strategies、extension 与 custom 模块 core
-- version: 0.6.2
-  changes:
   - 扫描不再按会员档锁模式，也不再在严格未对齐时自动去更新数据
   - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
   - CLI 与 BFF 都走本模块；归档包 agent_legacy 已删除
@@ -36,7 +34,6 @@ changelog:
   - task.stage 管线进度（created→…→reported，update_state_from_tool 唯一推进）；stall 记断点进 Task；pending LLM 失败兜底改保守（歧义追问，不再默认开干）
   - P1 结构化协议：worker 输出 action（propose_plan/ask/deliver）+ plan 对象，落 task.plan（revise 整替）；「一句话」结构闸收敛到 plan_object；pending 规则先行（白名单确认/硬叫停不进模型，歧义才进 LLM）
   - read_report 连击误杀根治：连击键按 kind+layers+version 拆分（多层连读不再误判游走）；运行中作业轮询有界（超 WORKER_RUNNING_POLL_LIMIT 优雅交还话筒挂 pending 续跑，不再烧猫粮后误报空转）
-  - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
   - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
   - 已执行策略改条件走封闭链：程序预加载规则，一次决策只出 patch 或追问，然后 validate 并 start；不再把这轮丢进开放 worker 让模型 read_file。zero_opportunity 不再要求自己去读文件
   - 知识检索零命中显式化：gather 统一「有材料才算够」，miss 进链 trace；explain 收敛先透传 call search 答复、再落诚实 miss 文案，删除自信 stub（explain_stub）

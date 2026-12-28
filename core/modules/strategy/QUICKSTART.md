@@ -1,8 +1,8 @@
 # Strategy — 快速开始
 
-**模块：** `modules.strategy` · **版本：** `0.6.3`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 最小示例
 
@@ -16,7 +16,7 @@ print(names[:3])
 ## 机会盘点一步
 
 ```python
-result = Strategy.enumerate("demo/random/random_v1_null_baseline")
+result = Strategy.enumerate("demo/random_3pct")
 print(result.get("total_opportunities"))
 ```
 

@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List, Optional
 
 from core.infra.membership import Membership
 from core.infra.utils.core.net.ssl_context import urlopen_https
@@ -30,7 +30,7 @@ class NtqProvider(BaseProvider):
     provider_name = "ntq"
     requires_auth = False
     auth_type = None
-    api_limits = {"sync": 30}
+    api_limits: ClassVar[Dict[str, int]] = {"sync": 30}
     default_rate_limit = 30
 
     def _initialize(self) -> None:

@@ -8,7 +8,7 @@ MarketRules JSON 用 ``match_on: data_period`` + ``data_key`` 声明要什么；
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Mapping, Optional, Sequence, Tuple
 
 from core.modules.market_rules.constants.period_provider import (
     DEFAULT_IPO_OPEN_DAYS,

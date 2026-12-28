@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.1-8A2BE2"></a>&nbsp;
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/version-0.6.2-8A2BE2"></a>&nbsp;
   <a href="#"><img alt="Platform" src="https://img.shields.io/badge/platform-mac%20%7C%20linux%20%7C%20win-4CAF50"></a>&nbsp;
   <a href="#"><img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white"></a>&nbsp;
   <a href="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml"><img alt="Build" src="https://github.com/garnet1985/new-tea-quant/actions/workflows/ci.yml/badge.svg"></a>&nbsp;
@@ -32,11 +32,11 @@
 
 ---
 
-## 当前版本（v0.6.1）
+## 当前版本（v0.6.2）
 
-- **支持双语**：0.6.1开始新茶量化支持中英双语，您可以在app内或者通过命令行切换语言。
-- **多市场支持**：0.6.1开始新茶量化可以通过市场规则模块支持更多股票市场，例如美股，港股，澳股等等。并且可以通过配置市场规则来扩展支持大部分股票市场。
-- **自动升级**：从0.6.1开始新茶量化支持UI一键升级（最低是从0.6.1升级到0.6.2），您不必再重新安装来升级
+**数据看板**：加入数据看板，可以直接看股票的数据，财报等等。
+
+**重新安装**：本版与 0.6.1 及更早版本不兼容。请重新安装，不要从旧版自动升级。
 
 **新茶量化 AI agent 上线了**：您只需要在 [官网注册会员](https://new-tea.cn/zh-hans/user/register) 后，每个月就会有一定额度的免费 AI agent 额度（猫粮）。新茶助手可以帮助您完成 app 里的大部分操作，也包括写代码。会员凭证如何装载，见下方 [导入会员凭证](#导入会员凭证)。
 
@@ -44,7 +44,7 @@
 - [使用条款](https://new-tea.cn/zh-hans/disclaimer)更新，0.6.0以前继续使用apache-2.0协议，0.6.0开始个人使用完全免费，商用需要作者授权。
 - 加入新茶agent：只要在[官网注册会员](https://new-tea.cn/zh-hans/user/register)，每月会有一定额度的免费AI用量，可以让agent通过与您对话的方式帮助您完成新茶量化里的大部分操作，您指挥就可以。
 
-摘要见 **[CHANGELOG.md](CHANGELOG.md)**。本版含破坏性改动（策略钩子、指标命名、库表、扫描后处理配置格式、Python ≥ 3.11、NTQ 许可证等）。
+摘要见 **[CHANGELOG.md](CHANGELOG.md)**。本版含破坏性改动（userspace 目录结构、策略与配置发现路径等），旧版不能直接升级。
 
 **0.6.x 及之后的版本中**：新茶量化将不再继续增加新的大块功能，之后的更新可能更多集中于：
 

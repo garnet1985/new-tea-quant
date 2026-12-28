@@ -24,12 +24,14 @@ from core.modules.agent.evaluate.intent.search import (
     SEARCH_OUT_OF_APP,
 )
 
+_STUB_WEB_HIT = {"text": "stub web hit"}
+
 
 @pytest.mark.parametrize("text", SEARCH_OUT_OF_APP)
 def test_out_of_app_goes_web(text: str):
     assert classify_branch(text) == BRANCH_OUT
     assert route(text) == "search/web_search"
-    out = run(text, session_id="s1")
+    out = run(text, session_id="s1", extras={"web_hit": _STUB_WEB_HIT})
     assert out.status == "done"
     assert "web_search" in (out.short_patch or {}).get("path", [])
 
@@ -51,7 +53,11 @@ def test_local_enough_skips_web(text: str):
 
 @pytest.mark.parametrize("text", SEARCH_LOCAL_MISS)
 def test_local_miss_then_web(text: str):
-    out = run(text, session_id="s3", extras={"local_enough": False})
+    out = run(
+        text,
+        session_id="s3",
+        extras={"local_enough": False, "web_hit": _STUB_WEB_HIT},
+    )
     assert out.status == "done"
     path = out.short_patch.get("path") or []
     assert "local_lookup" in path and "web_search" in path

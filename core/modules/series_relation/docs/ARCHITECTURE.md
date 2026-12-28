@@ -1,8 +1,8 @@
 # SeriesRelation — 架构
 
-**模块：** `modules.series_relation` · **版本：** `0.6.3`
+**模块：** `modules.series_relation` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## 职责与边界（结论）
 

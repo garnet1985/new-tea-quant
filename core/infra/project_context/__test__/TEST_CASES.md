@@ -1,8 +1,8 @@
 # 测试用例 — `infra.project_context`
 
-**模块：** `infra.project_context` · **版本：** `0.6.3`
+**模块：** `infra.project_context` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 ## Scope
 

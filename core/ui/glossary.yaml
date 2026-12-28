@@ -1,6 +1,6 @@
 # 界面 术语表
-# Version: 0.6.3
-# Compatible-Core: 0.6.3
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
 #
 # 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
 # 全页引导怎么运作，见 docs/CONCEPTS.md。写法约束见 FED_STANDARD.md。

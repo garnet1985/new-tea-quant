@@ -1,8 +1,8 @@
 name: modules.data_contract
 package: core
 group: core
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 数据契约模块：提供一套可扩展的数据声明到数据加载的契约，主要目的是为了实现回测过程中的声明式数据注入。
 display_title: 统一格式的数据 - Data Contract模块
 site_title: 数据契约模块 (Data Contract)
@@ -13,12 +13,10 @@ dependencies:
 - infra.utils
 - infra.db
 changelog:
-- version: 0.6.3
+- version: 0.6.2
   changes:
   - 按标签场景 key 查找时走带引用的列名，避免 MariaDB 把 key 当成关键字
   - 用户契约默认写到 userspace/extension/data_contract
-- version: 0.6.2
-  changes:
   - 用户契约落盘的语法检查和目录名改走 Utils.source
 - version: 0.6.1
   changes:

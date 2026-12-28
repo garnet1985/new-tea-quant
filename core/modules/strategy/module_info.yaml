@@ -1,8 +1,8 @@
 name: modules.strategy
 package: core
 group: core
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 策略执行模块：Strategy facade 提供 scan / simulate / discovery namespace API。
 display_title: 验证，调试和感受您的策略 - Strategy模块
 site_title: 策略模块 (Strategy)
@@ -25,11 +25,9 @@ dependencies:
 - infra.progress
 - infra.module_manager
 changelog:
-- version: 0.6.3
-  changes:
-  - 策略目录仍在 userspace/strategies
 - version: 0.6.2
   changes:
+  - 策略目录仍在 userspace/strategies
   - 决策 info 行保留不复权 raw 收盘/昨收，供 K 线涨跌幅使用
   - 目标档位第一次读取时解析并缓存，热路径不再每个 tick 重造 dataclass
   - 资金回测和决策模拟共用同一套买卖入账；决策卖出费用按成交日
@@ -67,6 +65,3 @@ changelog:
   changes:
   - is_enabled 经 ModuleManager typed.strategy.* 适配器
   - 仿真产物与 discovery 文件名常量迁至 constants/；conf 仅 defaults 占位
-hooks:
-  provides:
-  - strategy_hooks

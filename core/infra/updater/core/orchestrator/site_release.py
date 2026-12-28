@@ -4,7 +4,7 @@
 
     {
       "version": "0.6.2",
-      "min_upgrade_from": "0.6.1",
+      "min_upgrade_from": "0.6.2",
       "zip_url": "https://www.new-tea.cn/.../ntq-0.6.2.zip",
       "sha256": "可选"
     }

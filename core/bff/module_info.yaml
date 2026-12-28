@@ -1,8 +1,8 @@
 name: bff
 package: core
 group: system
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: FED 的 Flask BFF：HTTP 编排与 DTO；领域执行在 core.modules / core.infra。
 dependencies:
 - modules.strategy
@@ -28,15 +28,12 @@ dependencies:
 - modules.cli
 - ui
 changelog:
-- version: 0.6.3
+- version: 0.6.2
   changes:
   - 删掉使用指南；启动和常见坑写回 README
   - 数据更新进行中时，进度只读这一次任务，不把上一次已经完成的 100% 带过来
   - 设置接口路径对齐 userspace/system
   - 增加数据看板接口
-- version: 0.6.2
-  changes:
-  - 对齐发行版本 0.6.2
 - version: 0.6.1
   changes:
   - 启动装配 activate_custom；settings slots 从 list_active 聚合

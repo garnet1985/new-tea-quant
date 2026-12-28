@@ -309,11 +309,23 @@ def test_replay_1h_without_axis_keeps_both_as_unknown_gap() -> None:
     assert [r.opportunity_id for r in out] == ["1", "2"]
 
 
-def test_calendar_holding_days_projects_bar_time() -> None:
+def test_trading_holding_days_skips_weekends() -> None:
     from core.modules.strategy.core.engines.price_factor.executor import (
-        _calendar_holding_days,
+        _trading_holding_days,
     )
 
-    assert _calendar_holding_days("202501020930", "202501051500") == 3
-    assert _calendar_holding_days("20250102", "20250105") == 3
-    assert _calendar_holding_days("", "20250105") is None
+    # 周五买入、周一卖出：自然日 3，开市日只有周五和周一
+    assert _trading_holding_days(
+        "20240105",
+        "20240108",
+        ["20240105", "20240108"],
+    ) == 2
+    assert _trading_holding_days("20240105", "20240108", []) is None
+
+
+def test_calendar_holding_days_projects_bar_time() -> None:
+    from core.modules.strategy.core.engines.shared.open_book import try_calendar_span
+
+    assert try_calendar_span("202501020930", "202501051500") == 3
+    assert try_calendar_span("20250102", "20250105") == 3
+    assert try_calendar_span("", "20250105") is None

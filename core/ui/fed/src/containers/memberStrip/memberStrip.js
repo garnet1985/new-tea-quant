@@ -1,106 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import MemberStripView from 'ntq-ui/memberStrip';
-import {
-  fetchMemberProfile,
-  fetchMembershipSettings,
-  MEMBERSHIP_CHANGED_EVENT,
-} from 'api/settingsApi';
 import { FALLBACK_REGISTER_URL, resolveRegisterUrl } from 'api/siteApi';
+import { getShellSnapshot, subscribeShellSnapshot } from 'service/shellBus';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 
 const SHELL_PREFIX = 'ui.shell.';
 
-function guestProfile(reason = 'missing') {
-  return {
-    signed_in: false,
-    register_url: FALLBACK_REGISTER_URL,
-    name: '',
-    avatar: '',
-    points: null,
-    tier: null,
-    is_pro: false,
-    catfood: null,
-    reason,
-  };
-}
-
 /**
- * 顶栏会员条 container：拉 profile / 事件同步 → ntq-ui/memberStrip。
+ * 顶栏会员条：读壳层 shellBus（ShellBootstrap 负责拉取 / 会员变更刷新）。
  */
 function MemberStrip() {
   const { t } = useLocaleMessages(SHELL_PREFIX);
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState(() => getShellSnapshot().memberProfile);
 
-  useEffect(() => {
-    let cancelled = false;
-    let loadSeq = 0;
-    let unreachableRetryId = 0;
-
-    const load = () => {
-      const seq = ++loadSeq;
-      fetchMemberProfile()
-        .then((next) => {
-          if (cancelled || seq !== loadSeq) return;
-          setProfile(next);
-          if (!next?.signed_in && next?.reason === 'unreachable') {
-            window.clearTimeout(unreachableRetryId);
-            unreachableRetryId = window.setTimeout(() => {
-              if (!cancelled) load();
-            }, 2500);
-          }
-        })
-        .catch(async () => {
-          let reason = 'missing';
-          try {
-            const membership = await fetchMembershipSettings();
-            if (membership?.configured) reason = 'unreachable';
-          } catch (_err) {
-            reason = 'missing';
-          }
-          if (cancelled || seq !== loadSeq) return;
-          setProfile(guestProfile(reason));
-          if (reason === 'unreachable') {
-            window.clearTimeout(unreachableRetryId);
-            unreachableRetryId = window.setTimeout(() => {
-              if (!cancelled) load();
-            }, 2500);
-          }
-        });
-    };
-
-    load();
-    const onChanged = (event) => {
-      const detailProfile = event?.detail?.profile;
-      if (detailProfile && typeof detailProfile === 'object' && detailProfile.signed_in) {
-        window.clearTimeout(unreachableRetryId);
-        setProfile(detailProfile);
-        return;
-      }
-      const nextCatfood = event?.detail?.catfood;
-      const hasCatfood = nextCatfood != null && Number.isFinite(Number(nextCatfood));
-      if (hasCatfood) {
-        let updatedSignedIn = false;
-        setProfile((prev) => {
-          if (!prev?.signed_in) return prev;
-          updatedSignedIn = true;
-          return { ...prev, catfood: Number(Number(nextCatfood).toFixed(2)) };
-        });
-        if (updatedSignedIn) return;
-      }
-      load();
-    };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') load();
-    };
-    window.addEventListener(MEMBERSHIP_CHANGED_EVENT, onChanged);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(unreachableRetryId);
-      window.removeEventListener(MEMBERSHIP_CHANGED_EVENT, onChanged);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
+  useEffect(() => subscribeShellSnapshot((snap) => {
+    if (snap?.memberProfile) setProfile(snap.memberProfile);
+  }), []);
 
   const labels = useMemo(() => ({
     catfoodDetailTitle: t('ui.shell.member.catfood_detail_title', '查看猫粮明细'),
@@ -160,7 +75,7 @@ function MemberStrip() {
       catfoodText={catfoodText}
       chipTitle={chipTitle}
       guestReason={signedIn ? '' : (profile.reason || 'missing')}
-      registerUrl={resolveRegisterUrl(profile.register_url)}
+      registerUrl={resolveRegisterUrl(profile.register_url || FALLBACK_REGISTER_URL)}
       labels={labels}
     />
   );

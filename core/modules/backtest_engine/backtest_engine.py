@@ -121,6 +121,7 @@ class BacktestEngine:
             timeline: TimelineInput = None,
             performance: Optional[Dict[str, Any]] = None,
             task_name: str = "",
+            step_label: str = "",
             callbacks: Optional[RunCallbacks] = None,
             enable_progress_display: bool = True,
         ) -> BacktestEngine.RunResult:
@@ -131,6 +132,7 @@ class BacktestEngine:
                 timeline=timeline,
                 performance=performance,
                 task_name=task_name,
+                step_label=step_label,
                 callbacks=callbacks,
                 enable_progress_display=enable_progress_display,
             )
@@ -145,6 +147,7 @@ class BacktestEngine:
             timeline: TimelineInput = None,
             performance: Optional[Dict[str, Any]] = None,
             task_name: str = "",
+            step_label: str = "",
             callbacks: Optional[RunCallbacks] = None,
             enable_progress_display: bool = True,
         ) -> BacktestEngine.RunResult:
@@ -155,6 +158,7 @@ class BacktestEngine:
                 timeline=timeline,
                 performance=performance,
                 task_name=task_name,
+                step_label=step_label,
                 callbacks=callbacks,
                 enable_progress_display=enable_progress_display,
             )
@@ -191,6 +195,7 @@ class BacktestEngine:
         timeline: TimelineInput = None,
         performance: Optional[Dict[str, Any]] = None,
         task_name: str = "",
+        step_label: str = "",
         callbacks: Optional[RunCallbacks] = None,
         enable_progress_display: bool = True,
     ) -> BacktestEngine.RunResult:
@@ -214,6 +219,7 @@ class BacktestEngine:
                 resolved_performance,
                 execute_fn=worker_fn,
                 task_name=label,
+                step_label=step_label,
                 on_before_all_tasks_start=resolved_callbacks.on_before_all_tasks_start,
                 on_task_start=resolved_callbacks.on_task_start,
                 on_task_complete=resolved_callbacks.on_task_complete,
@@ -235,6 +241,7 @@ class BacktestEngine:
         timeline: TimelineInput = None,
         performance: Optional[Dict[str, Any]] = None,
         task_name: str = "",
+        step_label: str = "",
         callbacks: Optional[RunCallbacks] = None,
         enable_progress_display: bool = True,
     ) -> BacktestEngine.RunResult:
@@ -258,6 +265,7 @@ class BacktestEngine:
                 resolved_performance,
                 execute_fn=worker_fn,
                 task_name=label,
+                step_label=step_label,
                 on_before_all_tasks_start=resolved_callbacks.on_before_all_tasks_start,
                 on_after_all_tasks_complete=resolved_callbacks.on_after_all_tasks_complete,
                 load_per_entity_window=resolved_callbacks.load_per_entity_window,
@@ -279,6 +287,7 @@ class BacktestEngine:
         timeline: TimelineInput = None,
         performance: Optional[Dict[str, Any]] = None,
         task_name: str = "",
+        step_label: str = "",
         callbacks: Optional[RunCallbacks] = None,
         enable_progress_display: bool = True,
     ) -> BacktestEngine.RunResult:
@@ -291,6 +300,7 @@ class BacktestEngine:
                 timeline=timeline,
                 performance=performance,
                 task_name=task_name,
+                step_label=step_label,
                 callbacks=callbacks,
                 enable_progress_display=enable_progress_display,
             )
@@ -302,6 +312,7 @@ class BacktestEngine:
                 timeline=timeline,
                 performance=performance,
                 task_name=task_name,
+                step_label=step_label,
                 callbacks=callbacks,
                 enable_progress_display=enable_progress_display,
             )

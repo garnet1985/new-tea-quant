@@ -92,7 +92,7 @@ class TraceIdentityService:
             userspace_root = ProjectContext.path.get_userspace_root()
             if not userspace_root.is_dir():
                 return None
-            root = userspace_root / ".ntq" / "trace"
+            root = userspace_root / "system" / ".ntq" / "trace"
             root.mkdir(parents=True, exist_ok=True)
             return root / "installation_id"
         except Exception as exc:

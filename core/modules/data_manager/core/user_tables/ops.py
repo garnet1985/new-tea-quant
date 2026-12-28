@@ -8,15 +8,17 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.infra.utils import Utils
 from core.infra.db.contracts import (
     TABLE_KINDS,
     SchemaManager,
     validate_table_identity,
 )
+from core.infra.module_manager import CONTENT_KIND_TABLES, ModuleManager
+from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 _SUBJECT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头"
 
@@ -29,6 +31,7 @@ class UserTableOps:
         cls,
         *,
         key: str,
+        module: str,
         kind: str = "data",
         table_name: Optional[str] = None,
     ) -> Dict[str, Any]:
@@ -42,19 +45,18 @@ class UserTableOps:
                 "error": f"kind 无效：{kind_norm}，允许 {', '.join(sorted(TABLE_KINDS))}",
             }
 
-        dest, relative = cls._folder(parsed)
+        try:
+            dest, relative = cls._folder_for_write(parsed, module=module)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        template = (
-            ProjectContext.path.get_extensions_tables_directory()
-            / "_template"
-            / "empty_table"
-        )
+        template = ProjectContext.path.get_table_scaffold_template()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "表模板不存在: extensions/tables/_template/empty_table",
+                "error": "表模板不存在: system/templates/tables/empty_table",
             }
 
         name = str(table_name or "").strip() or cls.default_table_name(
@@ -92,6 +94,7 @@ class UserTableOps:
         return {
             "ok": True,
             "key": parsed,
+            "module": str(module).strip(),
             "path": relative,
             "table_name": name,
             "kind": kind_norm,
@@ -136,7 +139,7 @@ class UserTableOps:
                 )
                 written.append("schema.py")
             if model_body.strip():
-                syntax = cls._syntax_error(model_body, "model.py")
+                syntax = Utils.source.syntax_error(model_body, "model.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "DbBaseModel" not in model_body:
@@ -204,13 +207,13 @@ class UserTableOps:
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + [f"无法加载 schema.py: {exc}"]),
+                "errors": Utils.source.unique(errors + [f"无法加载 schema.py: {exc}"]),
             }
         if not isinstance(schema, dict):
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + ["schema 不是 dict"]),
+                "errors": Utils.source.unique(errors + ["schema 不是 dict"]),
             }
 
         blocked = cls.refuse_core_structural(str(schema.get("name") or ""))
@@ -244,7 +247,7 @@ class UserTableOps:
                 errors.append(f"注册失败: {exc}")
 
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
         return {
             "ok": True,
             "key": parsed,
@@ -330,7 +333,7 @@ class UserTableOps:
             "note": (
                 "只读摘要。系统表结构性变更须警告+确认，且不要改 core/tables。"
                 if owner == "sys"
-                else "用户表定义应在 userspace/extensions/tables。"
+                else "用户表定义应在启用的 custom 模块 tables/。"
             ),
         }
 
@@ -393,13 +396,7 @@ class UserTableOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path)
 
     @classmethod
     def _normalize_key(cls, key: str) -> str | Dict[str, Any]:
@@ -413,13 +410,33 @@ class UserTableOps:
         return text
 
     @classmethod
+    def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
+        try:
+            write = ModuleManager.resolve_content_write_root(
+                CONTENT_KIND_TABLES, module
+            )
+        except ValueError as exc:
+            code = str(exc)
+            messages = {
+                "module_not_found": f"模块不存在: {module}",
+                "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
+                "module_not_active": f"模块未启用或不健康: {module}",
+            }
+            raise ValueError(messages.get(code, code)) from exc
+        dest = (write.path / key).resolve()
+        if not dest.is_relative_to(write.path) or dest == write.path:
+            raise ValueError(f"路径非法: {key}")
+        return dest, relative_userspace_path(dest)
+
+    @classmethod
     def _folder(cls, key: str) -> tuple[Path, str]:
-        root = ProjectContext.path.get_extensions_tables_directory().resolve()
-        dest = (root / key).resolve()
-        if not dest.is_relative_to(root) or dest == root:
-            raise ValueError(f"路径必须在 userspace/extensions/tables 下: {key}")
-        relative = f"extensions/tables/{key}"
-        return dest, relative
+        """解析已存在表目录（仅启用 custom 模块）。"""
+        hit = ModuleManager.resolve_content_dir(
+            CONTENT_KIND_TABLES, key, marker_file="schema.py"
+        )
+        if hit is None:
+            raise ValueError(f"未找到表目录: {key}")
+        return hit.path, relative_userspace_path(hit.path)
 
     @classmethod
     def _rewrite_placeholders(
@@ -464,7 +481,7 @@ class UserTableOps:
 
     @classmethod
     def _schema_shape_error(cls, body: str) -> str:
-        syntax = cls._syntax_error(body, "schema.py")
+        syntax = Utils.source.syntax_error(body, "schema.py")
         if syntax:
             return syntax
         schema = cls._load_schema_dict(body)
@@ -495,21 +512,3 @@ class UserTableOps:
                             return None
                         return value if isinstance(value, dict) else None
         return None
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

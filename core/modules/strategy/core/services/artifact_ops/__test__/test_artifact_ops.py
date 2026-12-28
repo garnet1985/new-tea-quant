@@ -12,7 +12,8 @@ from core.modules.strategy import Strategy
 @pytest.fixture()
 def strategies_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "strategies"
-    template = root / "_template" / "empty_strategy"
+    root.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "strategies" / "empty_strategy"
     template.mkdir(parents=True)
     (template / "settings.py").write_text(
         'settings = {\n'
@@ -31,6 +32,10 @@ def strategies_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_strategies_root",
         lambda: root,
+    )
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_strategy_scaffold_template",
+        lambda: template,
     )
     return root
 

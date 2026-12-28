@@ -232,13 +232,14 @@ class PostProcess:
     def scaffold_user_adapter(
         *,
         name: str,
+        module: str = "",
         display_name: str = "",
     ) -> Dict[str, Any]:
-        """在 ``userspace/.../adapters`` 从模板新建 Adapter 骨架。"""
+        """从模板新建 Adapter 骨架。默认写 ``extension/adapters``；指定 custom 模块时写 ``core/adapters``。"""
         from core.modules.post_process.core.user_post_process import UserPostProcessOps
 
         return UserPostProcessOps.scaffold_adapter(
-            name=name, display_name=display_name
+            name=name, module=module, display_name=display_name
         )
 
     @staticmethod
@@ -266,15 +267,17 @@ class PostProcess:
     def scaffold_user_post_processor(
         *,
         key: str,
+        module: str = "",
         name: str = "",
         adapter_name: str = "",
         is_enabled: bool = False,
     ) -> Dict[str, Any]:
-        """在 ``userspace/.../post_processors`` 新建 JSON 骨架。"""
+        """新建 JSON 骨架。默认写 ``extension/post_processors``；指定 custom 模块时写 ``core/post_processors``。"""
         from core.modules.post_process.core.user_post_process import UserPostProcessOps
 
         return UserPostProcessOps.scaffold_post_processor(
             key=key,
+            module=module,
             name=name,
             adapter_name=adapter_name,
             is_enabled=is_enabled,

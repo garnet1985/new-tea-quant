@@ -14,6 +14,7 @@ const PARTICIPATION_SKIP_KEYS = [
   { key: 'skippedSellParticipation', titleKey: 'ui.strategy.report.skip.part_sell', titleFb: '参与率跳过卖出' },
   { key: 'clippedBuyParticipation', titleKey: 'ui.strategy.report.skip.clip_buy', titleFb: '参与率缩量买入' },
   { key: 'clippedSellParticipation', titleKey: 'ui.strategy.report.skip.clip_sell', titleFb: '参与率缩量卖出' },
+  { key: 'skippedSellBelowMinLot', titleKey: 'ui.strategy.report.skip.below_min_lot', titleFb: '不足一手未卖' },
 ];
 
 function countValue(metrics, key) {

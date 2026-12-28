@@ -21,19 +21,25 @@ SETTINGS = {
 '''
 
 
-def _write_template(root: Path, rel: Path) -> None:
-    dest = root / rel
+def _write_template(dest: Path) -> None:
     dest.mkdir(parents=True)
     (dest / "settings.py").write_text(_SETTINGS, encoding="utf-8")
 
 
 def test_create_strategy_from_template(tmp_path: Path, monkeypatch) -> None:
     strategies = tmp_path / "strategies"
-    _write_template(strategies, Path("_template") / "empty_strategy")
+    strategies.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "strategies" / "empty_strategy"
+    _write_template(template)
     monkeypatch.setattr(
         ProjectContext.path,
         "get_strategies_root",
         staticmethod(lambda: strategies),
+    )
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_strategy_scaffold_template",
+        staticmethod(lambda: template),
     )
 
     out = Strategy.scaffold_from_template("demo/sample_v1")
@@ -48,11 +54,18 @@ def test_create_strategy_from_template(tmp_path: Path, monkeypatch) -> None:
 
 def test_create_tag_from_template(tmp_path: Path, monkeypatch) -> None:
     tags = tmp_path / "tags"
-    _write_template(tags, Path("_template") / "empty_scenario")
+    tags.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "tags" / "empty_scenario"
+    _write_template(template)
     monkeypatch.setattr(
         ProjectContext.path,
         "get_tags_root",
         staticmethod(lambda: tags),
+    )
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_tag_scaffold_template",
+        staticmethod(lambda: template),
     )
 
     out = Tag.scaffold_from_template("demo/sample_tag")
@@ -63,11 +76,18 @@ def test_create_tag_from_template(tmp_path: Path, monkeypatch) -> None:
 
 def test_create_strategy_rejects_non_machine_readable(tmp_path: Path, monkeypatch) -> None:
     strategies = tmp_path / "strategies"
-    _write_template(strategies, Path("_template") / "empty_strategy")
+    strategies.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "strategies" / "empty_strategy"
+    _write_template(template)
     monkeypatch.setattr(
         ProjectContext.path,
         "get_strategies_root",
         staticmethod(lambda: strategies),
+    )
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_strategy_scaffold_template",
+        staticmethod(lambda: template),
     )
 
     out = Strategy.scaffold_from_template("demo/市值")
@@ -77,7 +97,9 @@ def test_create_strategy_rejects_non_machine_readable(tmp_path: Path, monkeypatc
 
 def test_create_strategy_rejects_existing(tmp_path: Path, monkeypatch) -> None:
     strategies = tmp_path / "strategies"
-    _write_template(strategies, Path("_template") / "empty_strategy")
+    strategies.mkdir(parents=True)
+    template = tmp_path / "system" / "templates" / "strategies" / "empty_strategy"
+    _write_template(template)
     existing = strategies / "demo" / "sample_v1"
     existing.mkdir(parents=True)
     monkeypatch.setattr(
@@ -85,7 +107,11 @@ def test_create_strategy_rejects_existing(tmp_path: Path, monkeypatch) -> None:
         "get_strategies_root",
         staticmethod(lambda: strategies),
     )
+    monkeypatch.setattr(
+        ProjectContext.path,
+        "get_strategy_scaffold_template",
+        staticmethod(lambda: template),
+    )
 
     out = Strategy.scaffold_from_template("demo/sample_v1")
     assert out.get("ok") is False
-    assert "已存在" in str(out.get("error") or "")

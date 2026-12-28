@@ -19,7 +19,7 @@ class TraceConsentService:
     """
     Persist the user's opt-in decision.
 
-    Stored in ``userspace/system/prefs/trace_consent.json`` (survives
+    Stored in ``userspace/system/config/prefs/trace_consent.json`` (survives
     ``.ntq`` cache cleanup). Missing file means "not asked yet" → no tracking.
     """
 

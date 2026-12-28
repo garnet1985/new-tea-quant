@@ -182,22 +182,28 @@ class MarketRuleset:
         return str(self._meta.get("risk_free_key") or "").strip()
 
     def auto_inject_contract_keys(self) -> Tuple[str, ...]:
-        """策略旁路自动注入的 ``data_key`` 列表（如 A 股 ``stock.st_periods``）。
+        """策略旁路自动注入的 ``data_key`` 列表（risk_tags 推导）。
 
-        读 JSON ``data.auto_inject_contract_keys``；缺省空元组（港/美不注入 ST）。
+        取 ``match_on: data_period``（停牌等时段）与
+        ``match_on: status_tags``（ST 等状态）标签声明的 ``data_key``；
+        虚拟 key（IPO 窗，由 ``stock.list`` + ``trade.calendar`` 推导）不注入。
         """
-        block = self._data_block()
-        raw = block.get("auto_inject_contract_keys")
-        if not isinstance(raw, (list, tuple)):
-            return ()
-        out: List[str] = []
-        seen = set()
-        for item in raw:
-            key = str(item or "").strip()
-            if key and key not in seen:
-                seen.add(key)
-                out.append(key)
-        return tuple(out)
+        from core.modules.market_rules.constants.period_provider import IPO_DATA_KEYS
+
+        keys = set()
+        for tag in self._risk_tags:
+            matching = tag.get("matching") if isinstance(tag, dict) else None
+            if not isinstance(matching, dict):
+                continue
+            if str(matching.get("match_on") or "").strip().lower() not in (
+                "data_period",
+                "status_tags",
+            ):
+                continue
+            data_key = str(matching.get("data_key") or "").strip()
+            if data_key:
+                keys.add(data_key)
+        return tuple(sorted(keys - set(IPO_DATA_KEYS)))
 
     def universe_id_pattern(self) -> str:
         """默认宇宙 id 正则（完整 ``stock_id``，如 ``\\.HK$``）；空 = 不过滤。"""
@@ -344,6 +350,7 @@ class MarketRuleset:
             self._amplitude_entries,
             self._default_ratio,
             self._default_risk_goals,
+            as_of_date=as_of_date,
         )
 
     def compute_limit_prices(self, prev_close: float) -> Tuple[float, float]:
@@ -440,6 +447,42 @@ class MarketRuleset:
             price, limit_up, ratio=eff_ratio, price_decimals=self._price_decimals
         )
 
+    def is_one_word_limit_up(
+        self,
+        open_price: float,
+        high: float,
+        low: float,
+        close: float,
+        prev_close: float,
+        stock_id: str,
+        status_tags: Optional[Sequence[str]] = None,
+        *,
+        as_of_date: str = "",
+    ) -> bool:
+        """日线一字涨停：OHLC 均贴该股当日涨停价。"""
+        if float(prev_close or 0.0) <= 0:
+            return False
+        ratio = self.get_limit_ratio_for_stock(
+            stock_id, status_tags, as_of_date=as_of_date
+        )
+        if not self._has_active_limit(ratio):
+            return False
+        limit_up, _ = self.compute_limit_prices_for_stock(
+            prev_close, stock_id, status_tags, as_of_date=as_of_date
+        )
+        if limit_up <= 0:
+            return False
+        eff_ratio = ratio if float(ratio or 0.0) > 0 else 1.0
+        return AmplitudeLimitService.is_one_word_limit_up(
+            open_price,
+            high,
+            low,
+            close,
+            limit_up,
+            ratio=eff_ratio,
+            price_decimals=self._price_decimals,
+        )
+
     def is_at_limit_down(
         self,
         price: float,
@@ -464,6 +507,42 @@ class MarketRuleset:
         eff_ratio = ratio if float(ratio or 0.0) > 0 else 1.0
         return AmplitudeLimitService.is_at_limit_down(
             price, limit_down, ratio=eff_ratio, price_decimals=self._price_decimals
+        )
+
+    def is_one_word_limit_down(
+        self,
+        open_price: float,
+        high: float,
+        low: float,
+        close: float,
+        prev_close: float,
+        stock_id: str,
+        status_tags: Optional[Sequence[str]] = None,
+        *,
+        as_of_date: str = "",
+    ) -> bool:
+        """日线一字跌停：OHLC 均贴该股当日跌停价。"""
+        if float(prev_close or 0.0) <= 0:
+            return False
+        ratio = self.get_limit_ratio_for_stock(
+            stock_id, status_tags, as_of_date=as_of_date
+        )
+        if not self._has_active_limit(ratio):
+            return False
+        _, limit_down = self.compute_limit_prices_for_stock(
+            prev_close, stock_id, status_tags, as_of_date=as_of_date
+        )
+        if limit_down <= 0:
+            return False
+        eff_ratio = ratio if float(ratio or 0.0) > 0 else 1.0
+        return AmplitudeLimitService.is_one_word_limit_down(
+            open_price,
+            high,
+            low,
+            close,
+            limit_down,
+            ratio=eff_ratio,
+            price_decimals=self._price_decimals,
         )
 
     # ---------- lot ----------

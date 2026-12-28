@@ -1,8 +1,8 @@
 # Job Pipeline（`infra.job_pipeline`）
 
-**模块：** `infra.job_pipeline` · **版本：** `0.6.1`
+**模块：** `infra.job_pipeline` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 长任务执行管道：统一任务登记表、串行排队与任务级进度摘要，作为前端可见的「管道」真相源。负责互斥与队列；细进度继续用 `infra.progress`。
 
@@ -24,10 +24,10 @@
 
 ## 相关文档
 
-- [设计与决策](./docs/DECISIONS.md)
+- [设计](./docs/DESIGN.md)
+- [决策](./docs/DECISIONS.md)
 - [架构](./docs/ARCHITECTURE.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [快速开始](./QUICKSTART.md)
-- [用户指南](./docs/USER_GUIDE.md)
 - [测试用例](./__test__/TEST_CASES.md)

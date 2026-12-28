@@ -179,7 +179,7 @@ export function DecisionPlaySession({
       anim.cancelled = true;
       if (anim.timer) window.clearTimeout(anim.timer);
     };
-  }, [strategyKey, sessionId, embedded, applyLive, loadHoldings]);
+  }, [strategyKey, sessionId, embedded, applyLive, loadHoldings, t]);
 
   const clockDate = snapshot?.clockDate || '';
   const shownClockDate = displayClockDate || clockDate;
@@ -685,7 +685,7 @@ export function DecisionPlaySession({
     resumePicking().catch((err) => {
       showToast({ status: 'error', content: errorMessage(err, t('ui.decision.play.back_failed', '无法返回查看')) });
     });
-  }, [resumePicking, snapshot?.phase]);
+  }, [resumePicking, snapshot?.phase, t]);
 
   const runAdvance = async () => {
     if (!strategyKey || !snapshot?.dmId || completed || advancing) return;

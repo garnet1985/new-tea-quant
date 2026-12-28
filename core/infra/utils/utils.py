@@ -1,4 +1,4 @@
-"""Utils 门面 — date / types / io / math / markdown / locale / pkg / net / process。"""
+"""Utils 门面 — date / types / io / math / markdown / locale / pkg / net / process / source。"""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from core.infra.utils.core.pkg_index import PkgIndex
 from core.infra.utils.core.markdown import MarkdownMgr
 from core.infra.utils.core.math.deterministic_random import DeterministicRandom
 from core.infra.utils.core import process_cleanup as _process_cleanup
+from core.infra.utils.core.source_text import SourceText
 from core.infra.utils.core.type_utils import TypeUtils
 
 
@@ -105,6 +106,7 @@ class Utils:
     pkg = PkgIndex
     net = Net
     process = Process
+    source = SourceText
 
     @staticmethod
     def is_china() -> bool:

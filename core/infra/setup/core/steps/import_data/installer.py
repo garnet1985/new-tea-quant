@@ -2,7 +2,7 @@
 Init Data 导入流程（必跑步骤的执行体）。
 
 约定：
-- 数据包目录：userspace/.ntq/packages/demo/（与 ``devcli.py ex --demo`` 共用；member/full 分目录缓存）
+- 数据包目录：userspace/system/.ntq/packages/demo/（与 ``devcli.py ex --demo`` 共用；member/full 分目录缓存）
 - 导入成功后默认保留 zip/meta，仅清理解压目录；force 才重新下载
 - 导入逻辑目录：core/infra/setup/core/steps/import_data
 - 导入方式：目标表清空后，由数据库直接读 CSV（DuckDB read_csv / PostgreSQL COPY）

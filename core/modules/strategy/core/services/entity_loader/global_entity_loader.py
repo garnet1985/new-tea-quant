@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import pickle
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from core.modules.data_contract import ContractIssuer
 from core.modules.data_contract.contracts import DATA_KEY
@@ -42,6 +42,7 @@ class GlobalEntityCache:
         self._settings = settings
         self._global_data: Dict[str, Any] = {}
         self._global_meta: Dict[str, Any] = {}
+        self._global_time_fields: Dict[str, str] = {}
         self._shm_name: Optional[str] = None
         self._shm_size: int = 0
         self._shm = None
@@ -95,15 +96,20 @@ class GlobalEntityCache:
         return [stock.get("id") for stock in stock_list if stock.get("id")]
 
     @staticmethod
-    def get_stock_list() -> List[str]:
-        """加载全市场股票 id 列表（不依赖策略 settings；供编排层算指纹）。"""
+    def load_stock_rows() -> List[Dict[str, Any]]:
+        """加载全市场 ``stock.list`` 完整行（一次 load；编排层全程复用）。"""
         try:
             contract = ContractIssuer.issue(DATA_KEY.STOCK_LIST, fill_in_data=True)
-            rows = list(contract.get_data() or [])
-            return [str(row.get("id")).strip() for row in rows if row.get("id")]
+            return [dict(row) for row in (contract.get_data() or []) if isinstance(row, dict)]
         except Exception as exc:
-            logger.error("get_stock_list 失败：%s", exc, exc_info=True)
+            logger.error("load_stock_rows 失败：%s", exc, exc_info=True)
             return []
+
+    @staticmethod
+    def get_stock_list() -> List[str]:
+        """加载全市场股票 id 列表（不依赖策略 settings；供编排层算指纹）。"""
+        rows = GlobalEntityCache.load_stock_rows()
+        return [str(row.get("id")).strip() for row in rows if row.get("id")]
 
     @staticmethod
     def get_latest_completed_trading_date() -> str:
@@ -115,8 +121,13 @@ class GlobalEntityCache:
         *,
         stock_list: Optional[List[str]] = None,
         latest_completed_trading_date: Optional[str] = None,
+        stock_rows: Optional[Mapping[str, Dict[str, Any]]] = None,
     ) -> "GlobalEntityCache":
-        """用编排层已取好的 stock / latest_date 填充缓存，避免重复 IO。"""
+        """用编排层已取好的 stock / latest_date 填充缓存，避免重复 IO。
+
+        ``stock_rows``（id → 完整行）用于补 list_date / board_lot 等字段，
+        供 MarketRules lot / period provider；缺行时退 id-only。
+        """
         if latest_completed_trading_date is None:
             latest_completed_trading_date = self.load_latest_completed_trading_date()
         self._global_meta["latest_completed_trading_date"] = str(
@@ -126,8 +137,9 @@ class GlobalEntityCache:
         if stock_list is None:
             self.init_stock_list()
         else:
+            rows_map = dict(stock_rows or {})
             self._global_data[DATA_KEY.STOCK_LIST] = [
-                {"id": str(stock_id).strip()}
+                dict(rows_map.get(str(stock_id).strip()) or {"id": str(stock_id).strip()})
                 for stock_id in stock_list
                 if str(stock_id).strip()
             ]
@@ -163,6 +175,26 @@ class GlobalEntityCache:
             try:
                 contract = ContractIssuer.issue(data_key, runtime=params, fill_in_data=True)
                 data = contract.get_data()
+                if contract.is_time_series() and isinstance(data, list):
+                    from core.modules.strategy.core.services.entity_loader.global_pit import (
+                        filter_rows,
+                    )
+
+                    time_field = str(contract.get_base_time_field() or "date").strip() or "date"
+                    start, end = "", ""
+                    try:
+                        start, end = self._resolve_simulation_date_range()
+                    except Exception:
+                        logger.warning(
+                            "全局时序未套回测区间: %s", data_key, exc_info=True
+                        )
+                    data = filter_rows(
+                        data,
+                        time_field=time_field,
+                        start=start,
+                        end=end,
+                    )
+                    self._global_time_fields[str(data_key)] = time_field
                 self._global_data[data_key] = data
                 self._global_meta[data_key] = {
                     "params": params,
@@ -199,7 +231,11 @@ class GlobalEntityCache:
             return
 
         try:
-            serialized_data = pickle.dumps(self._global_data)
+            from core.modules.strategy.core.services.entity_loader.global_pit import pack_shm
+
+            serialized_data = pickle.dumps(
+                pack_shm(self._global_data, self._global_time_fields)
+            )
             shm = shm_mod.create_owned_shared_memory(serialized_data)
             self._shm = shm
             self._shm_name = shm.name
@@ -229,7 +265,11 @@ class GlobalEntityCache:
             shm = shm_mod.attach_shared_memory(shm_name)
             try:
                 serialized_data = bytes(shm.buf[:shm_size])
-                global_data = pickle.loads(serialized_data)
+                from core.modules.strategy.core.services.entity_loader.global_pit import (
+                    unpack_shm,
+                )
+
+                global_data = unpack_shm(pickle.loads(serialized_data))
             finally:
                 shm.close()
             logger.info(

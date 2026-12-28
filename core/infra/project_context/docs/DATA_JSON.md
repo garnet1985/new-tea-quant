@@ -3,7 +3,7 @@
 路径：
 
 - 默认：`core/default_config/data.json`
-- 覆盖：`userspace/system/config/data.json`（深度合并）
+- 覆盖：`userspace/system/config/data/data.json`（深度合并）
 
 ---
 
@@ -17,7 +17,8 @@
 ```text
 数据为空的时候 获取数据的默认起点时间是 default_start_date（默认开始时间）
 获取数据默认的时间结束点是 真实交易日历的最新日期（不使用假设的最新完成的交易日）
-机会扫描的严格模式使用真实完成交易日，演示模式是使用假设的最新完成交易日
+机会扫描的严格模式使用真实完成交易日，不看假定截止日
+演示模式：假定截止日还在则不超过它；为空则用最后有行情的交易日
 ```
 
 ---
@@ -37,8 +38,14 @@
 
 ## `assumed_latest_completed_trading_date`
 
-- `null`：`CalendarService.get_latest_completed_trading_date` 走日历 / 网络 / K 线 fallback。
-- 非空 YYYYMMDD：该 API **直接返回该日**（演示包/扫描假定世界停在这天）。
+- `null`：`CalendarService.get_latest_completed_trading_date` 走日历 / 网络 / K 线 fallback。演示扫描用最后有行情的交易日，可以晚于原来的演示包终点。
+- 非空 YYYYMMDD：该 API **直接返回该日**（回测和标签的系统终点钉在这天）。演示扫描不超过这一天；行情没到时，用不晚于它的最后完整数据日。
+
+谁来写这个值（扫描规则见 strategy [DEC-36](../../../modules/strategy/docs/DECISIONS.md)）：
+
+- 导入演示包或会员包：不是 pro，且字段仍为空时，写成数据包终点。已经是 pro 时不写回。
+- 变成 pro（含降级后再变成 pro）：这一下清成 `null`，并告诉用户被清掉的日期。已经是 pro 之后手填的值保留，直到下一次重新变成 pro。
+- 降级：不改这个字段。
 
 影响（**非 renew 截止**）：
 

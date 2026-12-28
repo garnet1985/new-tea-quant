@@ -1,7 +1,7 @@
 """Synthetic market rows for BE perf seeding (no CSV).
 
 Deterministic, minimal realism: continuous IDs + fixed-pattern OHLC.
-Enough for null-strategy throughput; not a market simulator.
+Enough for random-strategy throughput; not a market simulator.
 """
 from __future__ import annotations
 

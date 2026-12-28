@@ -35,6 +35,7 @@ from core.modules.strategy.core.engines.shared.services.opportunity_factory impo
     OpportunityFactory,
 )
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
     SafeBarValue,
 )
 from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
@@ -97,6 +98,11 @@ class EntityTaskState:
         self._ready_date_by_entity = {}
         self._job_min_ready_date = ""
         self._job_has_work = True
+        from core.modules.strategy.core.services.entity_loader.global_pit import (
+            GlobalPitCursor,
+        )
+
+        self._global_pit = GlobalPitCursor(self.global_data)
         resolver = StrategyDataResolver(self.settings)
         self._base_data_key = str(resolver.base.get("data_key") or "").strip()
         if not self._base_data_key:
@@ -238,9 +244,7 @@ class EntityTaskState:
             if tracker.has_live:
                 continue
 
-            complete_data = per_entity
-            if self.global_data:
-                complete_data = {**self.global_data, **per_entity}
+            complete_data = self._global_pit.merge(per_entity, now)
             records = Records(
                 entity_id=entity_id,
                 entity_info={
@@ -281,8 +285,8 @@ class EntityTaskState:
                 stock_info=self._stock_info.get(entity_id, {"id": entity_id}),
                 trigger_date=now,
                 trigger_price=SafeBarValue.float(bar, "close"),
-                trigger_price_raw=SafeBarValue.float(bar, "close", use_raw=True),
-                trigger_price_hfq=SafeBarValue.float(bar, "close", use_hfq=True),
+                trigger_price_raw=SafeBarValue.float(bar, "close", layer=PriceLayer.RAW),
+                trigger_price_hfq=SafeBarValue.float(bar, "close", layer=PriceLayer.HFQ),
                 status_tags_provider=self.entity_contracts.get(DATA_KEY.STOCK_ST_PERIODS),
                 hook_runtime=self.hook_runtime,
             )
@@ -297,16 +301,11 @@ class EntityTaskState:
             )
 
     def finalize(self, timeline: Timeline) -> Dict[str, Any]:
-        points = timeline.points
-        if points:
-            last_day = points[-1]
-            for entity_id, tracker in self.trackers.items():
-                if not tracker.has_live:
-                    continue
-                last_bar = self._last_bar_by_entity.get(entity_id)
-                if last_bar is None:
-                    continue
-                tracker.settle_incomplete(last_day, last_bar)
+        _ = timeline
+        for tracker in self.trackers.values():
+            if not tracker.has_live:
+                continue
+            tracker.finish_sample(self._last_bar_by_entity.get(tracker.entity_id))
 
         if not self.payload.get("_dispatch_probe"):
             from core.modules.strategy.core.engines.enumerator.common.report_manager import (

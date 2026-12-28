@@ -1,8 +1,8 @@
 # Discovery（`infra.discovery`）
 
-**模块：** `infra.discovery` · **版本：** `0.6.1`
+**模块：** `infra.discovery` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 
@@ -10,7 +10,7 @@
 
 ## 适用场景
 
-- 启动时扫一遍 `userspace/extensions/data_source/` 下有哪些外部数据源
+- 启动时扫一遍 `core/modules/ntq_external/core/data_source/` 下有哪些外部数据源
 - 找所有继承了某个基类的插件实现
 
 ## 模块依赖
@@ -24,9 +24,9 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)
 - [快速开始](./QUICKSTART.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)

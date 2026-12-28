@@ -6,14 +6,36 @@ from pathlib import Path
 
 import pytest
 
+from core.infra.module_manager.contracts import ModuleRecord
 from core.modules.data_source import DataSourceManager
+
+
+def _rec(name: str, root: Path) -> ModuleRecord:
+    return ModuleRecord(
+        name=name,
+        package="custom",
+        group="tools",
+        version="0.1.0",
+        min_compatible_core="0.6.0",
+        description="",
+        display_title=None,
+        root=root,
+        enabled=True,
+        can_disable=True,
+        health="ok",
+    )
 
 
 @pytest.fixture()
 def handlers_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    root = tmp_path / "extensions" / "data_source"
-    handlers = root / "handlers"
-    template = handlers / "_template" / "example"
+    mod_root = tmp_path / "modules" / "demo_ext"
+    mod_root.mkdir(parents=True)
+    handlers = mod_root / "core" / "data_source" / "handlers"
+    root = tmp_path / "extension" / "data_source"
+    root.mkdir(parents=True)
+    template = (
+        tmp_path / "system" / "templates" / "data_source" / "empty_handler"
+    )
     template.mkdir(parents=True)
     (template / "handler.py").write_text(
         "from core.modules.data_source.contracts import DataSourceHooks\n"
@@ -39,8 +61,12 @@ def handlers_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, P
         encoding="utf-8",
     )
     monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_data_source_handler_scaffold_template",
+        lambda: template,
+    )
+    monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_data_source_handlers_directory",
-        lambda: handlers,
+        lambda: root / "handlers",
     )
     monkeypatch.setattr(
         "core.infra.project_context.ProjectContext.path.get_data_source_mapping_path",
@@ -50,11 +76,24 @@ def handlers_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, P
         "core.infra.project_context.ProjectContext.path.get_data_source_root",
         lambda: root,
     )
-    return {"handlers": handlers, "mapping": mapping}
+    rec = _rec("demo_ext", mod_root)
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.get",
+        staticmethod(lambda name: rec if name == "demo_ext" else None),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active",
+        staticmethod(lambda: [rec]),
+    )
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active_code_modules",
+        staticmethod(lambda: [rec]),
+    )
+    return {"handlers": handlers, "mapping": mapping, "mod_root": mod_root}
 
 
 def test_scaffold_user_handler(handlers_env: dict[str, Path]) -> None:
-    out = DataSourceManager.scaffold_user_handler(key="my_src")
+    out = DataSourceManager.scaffold_user_handler(module="demo_ext", key="my_src")
     assert out.get("ok") is True, out
     dest = handlers_env["handlers"] / "my_src"
     text = (dest / "handler.py").read_text(encoding="utf-8")
@@ -65,21 +104,22 @@ def test_scaffold_user_handler(handlers_env: dict[str, Path]) -> None:
 
 
 def test_scaffold_rejects_existing(handlers_env: dict[str, Path]) -> None:
-    assert DataSourceManager.scaffold_user_handler(key="dup").get("ok") is True
-    again = DataSourceManager.scaffold_user_handler(key="dup")
+    assert DataSourceManager.scaffold_user_handler(module="demo_ext", key="dup").get("ok") is True
+    again = DataSourceManager.scaffold_user_handler(module="demo_ext", key="dup")
     assert again.get("ok") is False
 
 
 def test_write_and_register_and_validate_missing_table(
     handlers_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert DataSourceManager.scaffold_user_handler(key="cust_feed").get("ok") is True
+    assert DataSourceManager.scaffold_user_handler(module="demo_ext", key="cust_feed").get("ok") is True
 
     settings = (
         "settings = {\n"
         '    "table": "cust_data_feed",\n'
         '    "renew": {\n'
         '        "type": "refresh",\n'
+        '        "update_every": {"unit": "day", "length": 1},\n'
         "    },\n"
         '    "apis": {\n'
         '        "demo": {\n'
@@ -96,12 +136,14 @@ def test_write_and_register_and_validate_missing_table(
     assert written.get("ok") is True, written
 
     registered = DataSourceManager.apply_mapping_entry(
+        module="demo_ext",
         key="cust_feed",
         handler="cust_feed.CustFeedHooks",
         is_enabled=False,
     )
     assert registered.get("ok") is True, registered
-    mapping_text = handlers_env["mapping"].read_text(encoding="utf-8")
+    mapping_path = handlers_env["mod_root"] / "core" / "data_source" / "mapping.py"
+    mapping_text = mapping_path.read_text(encoding="utf-8")
     assert "cust_feed" in mapping_text
 
     class _Hooks:

@@ -1,6 +1,12 @@
 import React from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { highlightFence } from './assistantHighlight';
+import AssistantBars from './markdown/AssistantBars';
+import AssistantMetricGrid from './markdown/AssistantMetricGrid';
+import AssistantSection from './markdown/AssistantSection';
+import AssistantTable from './markdown/AssistantTable';
+import { sectionTone } from './markdown/sectionTones';
 
 function splitFences(text) {
   const source = String(text || '');
@@ -16,6 +22,8 @@ function splitFences(text) {
     const body = match[2].replace(/\n$/, '');
     if (lang === 'metrics' || lang === 'kpi') {
       chunks.push({ type: 'metrics', text: body });
+    } else if (lang === 'bars') {
+      chunks.push({ type: 'bars', text: body });
     } else {
       chunks.push({ type: 'code', lang: match[1] || '', text: body });
     }
@@ -40,6 +48,35 @@ function toneForUnsignedPercent(before) {
 /**
  * Highlight signed metrics (+4.31% / -13%) and context-aware bare percents.
  */
+const HIGHLIGHT_SLOT = /\{扫描日期\}|\{M\}|\{N\}|\{策略名\}|\{名称\}|\{表名\}|\{key\}|\{market_id\}|\{股票数\}|\{开始日期\}|\{结束日期\}|\{机会总数\}|\{分布结论\}|\{中位数\}|\{每股机会\}|\{间隔天数\}|\{交易笔数\}|\{年化收益\}|\{胜率\}|\{平均每笔\}|\{平均持仓\}|\{盈亏中位数\}|\{初始资金\}|\{期末权益\}|\{总收益\}|\{最大回撤\}|\{资金利用率\}/g;
+
+function paintSlots(text, keyPrefix) {
+  const source = String(text || '');
+  if (!source) return [];
+  const nodes = [];
+  let last = 0;
+  let index = 0;
+  HIGHLIGHT_SLOT.lastIndex = 0;
+  let match = HIGHLIGHT_SLOT.exec(source);
+  while (match) {
+    if (match.index > last) {
+      nodes.push(...colorizeMetrics(source.slice(last, match.index), `${keyPrefix}-c${index}`));
+    }
+    nodes.push(
+      <span key={`${keyPrefix}-slot${index}`} className="ntq-assistant-md__slot">
+        {match[0]}
+      </span>,
+    );
+    index += 1;
+    last = match.index + match[0].length;
+    match = HIGHLIGHT_SLOT.exec(source);
+  }
+  if (last < source.length) {
+    nodes.push(...colorizeMetrics(source.slice(last), `${keyPrefix}-c${index}`));
+  }
+  return nodes;
+}
+
 function colorizeMetrics(text, keyPrefix) {
   const source = String(text || '');
   if (!source) return [];
@@ -79,20 +116,77 @@ function colorizeMetrics(text, keyPrefix) {
   return nodes;
 }
 
+const BARE_URL = /https?:\/\/[^\s<>\])）]+/g;
+
+function trimUrl(raw) {
+  return String(raw || '').replace(/[.,;:!?。，、]+$/g, '');
+}
+
+function linkifyPlain(text, keyPrefix) {
+  const source = String(text || '');
+  if (!source || !source.includes('http')) {
+    return paintSlots(source, keyPrefix);
+  }
+  const nodes = [];
+  let last = 0;
+  let index = 0;
+  BARE_URL.lastIndex = 0;
+  let match = BARE_URL.exec(source);
+  while (match) {
+    const href = trimUrl(match[0]);
+    const end = match.index + href.length;
+    if (match.index > last) {
+      nodes.push(...paintSlots(source.slice(last, match.index), `${keyPrefix}-u${index}`));
+    }
+    nodes.push(
+      <a
+        key={`${keyPrefix}-url${index}`}
+        href={href}
+        className="ntq-assistant-md__link ntq-assistant-md__link--text"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {href}
+      </a>,
+    );
+    index += 1;
+    last = end;
+    match = BARE_URL.exec(source);
+  }
+  if (last < source.length) {
+    nodes.push(...paintSlots(source.slice(last), `${keyPrefix}-u${index}`));
+  }
+  return nodes;
+}
+
 function parseInline(text, keyPrefix) {
   const nodes = [];
-  const pattern = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
   let index = 0;
   let match = pattern.exec(text);
   while (match) {
     if (match.index > last) {
-      nodes.push(...colorizeMetrics(text.slice(last, match.index), `${keyPrefix}-t${index}`));
+      nodes.push(...linkifyPlain(text.slice(last, match.index), `${keyPrefix}-t${index}`));
     }
     const token = match[1];
     const key = `${keyPrefix}-${index}`;
     if (token.startsWith('`')) {
       nodes.push(<code key={key} className="ntq-assistant-md__code">{token.slice(1, -1)}</code>);
+    } else if (token.startsWith('[')) {
+      const link = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const label = link ? link[1] : token;
+      const href = link ? link[2] : '';
+      const internal = href.startsWith('/') && !href.startsWith('//');
+      nodes.push(internal ? (
+        <RouterLink key={key} to={href} className="ntq-assistant-md__link">
+          {label}
+        </RouterLink>
+      ) : (
+        <a key={key} href={href} className="ntq-assistant-md__link ntq-assistant-md__link--text" target="_blank" rel="noopener noreferrer">
+          {label}
+        </a>
+      ));
     } else {
       nodes.push(
         <strong key={key}>
@@ -105,7 +199,7 @@ function parseInline(text, keyPrefix) {
     match = pattern.exec(text);
   }
   if (last < text.length) {
-    nodes.push(...colorizeMetrics(text.slice(last), `${keyPrefix}-t${index}`));
+    nodes.push(...linkifyPlain(text.slice(last), `${keyPrefix}-t${index}`));
   }
   return nodes;
 }
@@ -176,23 +270,17 @@ function peelTrailingSummary(items) {
   return { items, summary: null };
 }
 
-function headingLayerClass(title) {
+/** h3/h4：按用途区分样式（结论 / 结果 / 推论 / 风险） */
+function headingPurposeClass(title) {
   const text = String(title || '').replace(/\*+/g, '');
-  if (/枚举|机会盘点/.test(text)) return 'ntq-assistant-md__h--layer-enum';
-  if (/价格/.test(text)) return 'ntq-assistant-md__h--layer-price';
-  if (/资金/.test(text)) return 'ntq-assistant-md__h--layer-capital';
-  if (/归因|止盈止损对照|止盈止损/.test(text)) return 'ntq-assistant-md__h--layer-attr';
-  if (/滚动|多时段/.test(text)) return 'ntq-assistant-md__h--layer-roll';
-  if (/特征标签|标签计算/.test(text)) return 'ntq-assistant-md__h--layer-tag';
-  if (/测试计划|资金模拟计划|特征标签计划/.test(text)) return 'ntq-assistant-md__h--layer-plan';
-  if (/建议|下一步/.test(text)) return 'ntq-assistant-md__h--layer-advice';
+  if (/一句话总览|总览|一句话成绩/.test(text)) return 'ntq-assistant-md__h--purpose-overview';
+  if (/关键结果|关键数字|交易大概|盈亏长什么样|盈亏分布|盈亏落在/.test(text)) {
+    return 'ntq-assistant-md__h--purpose-result';
+  }
+  if (/推论|综合评语/.test(text)) return 'ntq-assistant-md__h--purpose-inference';
+  if (/风险|注意/.test(text)) return 'ntq-assistant-md__h--purpose-risk';
+  if (/下一步|建议/.test(text)) return 'ntq-assistant-md__h--purpose-next';
   return '';
-}
-
-function sectionToneClass(title) {
-  const layer = headingLayerClass(title);
-  if (!layer) return '';
-  return layer.replace('__h--layer-', '__section--');
 }
 
 /** `**胜率**：55%` / `胜率：55%（偏高）` → metric card fields */
@@ -220,21 +308,31 @@ function tryMetricCards(items) {
   return cards;
 }
 
+function parseBars(text) {
+  return String(text || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const parts = line.split('|').map((part) => part.trim());
+      const width = Math.max(4, Math.min(100, Number(parts[1]) || 0));
+      return { label: parts[0] || '', width };
+    })
+    .filter((row) => row.label);
+}
+
+function renderBars(key, rows) {
+  return <AssistantBars key={key} rowKey={key} rows={rows} />;
+}
+
 function renderMetricGrid(key, cards) {
   return (
-    <div key={key} className="ntq-assistant-md__metrics">
-      {cards.map((card, idx) => (
-        <div key={`${key}-m${idx}`} className="ntq-assistant-md__metric">
-          <div className="ntq-assistant-md__metric-title">{card.title}</div>
-          <div className="ntq-assistant-md__metric-value">
-            {parseInline(card.value, `${key}-m${idx}-v`)}
-          </div>
-          {card.hint ? (
-            <div className="ntq-assistant-md__metric-hint">{card.hint}</div>
-          ) : null}
-        </div>
-      ))}
-    </div>
+    <AssistantMetricGrid
+      key={key}
+      rowKey={key}
+      cards={cards}
+      renderValue={parseInline}
+    />
   );
 }
 
@@ -246,11 +344,11 @@ function parseMetricsFence(text) {
     .filter(Boolean)
     .forEach((line) => {
       if (line.includes('|')) {
-        const parts = line.split('|').map((part) => part.trim()).filter(Boolean);
-        if (parts.length >= 2) {
+        const parts = line.split('|').map((part) => part.trim());
+        if (parts[0] && parts.length >= 2) {
           cards.push({
             title: parts[0],
-            value: parts[1],
+            value: parts[1] || '',
             hint: parts[2] || '',
           });
           return;
@@ -313,14 +411,10 @@ function renderBlocks(text, keyPrefix) {
 
   const flushSection = () => {
     if (!sectionNodes) return;
-    const tone = sectionToneClass(sectionTitle);
     nodes.push(
-      <section
-        key={sectionKey}
-        className={['ntq-assistant-md__section', tone].filter(Boolean).join(' ')}
-      >
+      <AssistantSection key={sectionKey} title={sectionTitle}>
         {sectionNodes}
-      </section>,
+      </AssistantSection>,
     );
     sectionNodes = null;
     sectionKey = '';
@@ -348,6 +442,19 @@ function renderBlocks(text, keyPrefix) {
     block += 1;
     const inSection = Boolean(sectionNodes);
 
+    if (/^\s*::bar\s+/.test(line)) {
+      const rows = [];
+      while (i < lines.length && /^\s*::bar\s+/.test(lines[i])) {
+        rows.push(lines[i].replace(/^\s*::bar\s+/, ''));
+        i += 1;
+      }
+      const parsed = parseBars(rows.join('\n'));
+      if (parsed.length) {
+        pushNode(renderBars(key, parsed), inSection);
+      }
+      continue;
+    }
+
     if (isTableRow(line)) {
       const rows = [];
       while (i < lines.length && isTableRow(lines[i])) {
@@ -358,28 +465,13 @@ function renderBlocks(text, keyPrefix) {
         const header = rows[0];
         const body = rows.slice(1);
         pushNode(
-          <div key={key} className="ntq-assistant-md__table-wrap">
-            <table className="ntq-assistant-md__table">
-              <thead>
-                <tr>
-                  {header.map((cell, idx) => (
-                    <th key={`${key}-h${idx}`}>{parseInline(cell, `${key}-h${idx}`)}</th>
-                  ))}
-                </tr>
-              </thead>
-              {body.length ? (
-                <tbody>
-                  {body.map((row, rIdx) => (
-                    <tr key={`${key}-r${rIdx}`}>
-                      {row.map((cell, cIdx) => (
-                        <td key={`${key}-r${rIdx}c${cIdx}`}>{parseInline(cell, `${key}-r${rIdx}c${cIdx}`)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              ) : null}
-            </table>
-          </div>,
+          <AssistantTable
+            key={key}
+            rowKey={key}
+            header={header}
+            body={body}
+            renderCell={parseInline}
+          />,
           inSection,
         );
       }
@@ -406,11 +498,14 @@ function renderBlocks(text, keyPrefix) {
         flushSection();
         sectionKey = key;
         sectionTitle = title;
-        const layer = headingLayerClass(title);
         sectionNodes = [
           <Tag
             key={`${key}-title`}
-            className={['ntq-assistant-md__h', 'ntq-assistant-md__h2', layer].filter(Boolean).join(' ')}
+            className={[
+              'ntq-assistant-md__h',
+              'ntq-assistant-md__h2',
+              sectionTone(title) ? 'is-toned' : '',
+            ].filter(Boolean).join(' ')}
           >
             {parseInline(title, key)}
           </Tag>,
@@ -421,7 +516,11 @@ function renderBlocks(text, keyPrefix) {
       pushNode(
         <Tag
           key={key}
-          className={['ntq-assistant-md__h', `ntq-assistant-md__h${level}`].join(' ')}
+          className={[
+            'ntq-assistant-md__h',
+            `ntq-assistant-md__h${level}`,
+            headingPurposeClass(title),
+          ].filter(Boolean).join(' ')}
         >
           {parseInline(title, key)}
         </Tag>,
@@ -486,6 +585,7 @@ function renderBlocks(text, keyPrefix) {
       i < lines.length
       && lines[i].trim()
       && !lines[i].startsWith('#')
+      && !/^\s*::bar\s+/.test(lines[i])
       && !/^\s*>\s?/.test(lines[i])
       && !/^\s*[-*]\s+/.test(lines[i])
       && !/^\s*\d+\.\s+/.test(lines[i])
@@ -511,6 +611,11 @@ function AssistantMarkdown({ text = '' }) {
   return (
     <div className="ntq-assistant-md">
       {chunks.map((chunk, index) => {
+        if (chunk.type === 'bars') {
+          const rows = parseBars(chunk.text);
+          if (!rows.length) return null;
+          return renderBars(`bars-${index}`, rows);
+        }
         if (chunk.type === 'metrics') {
           const cards = parseMetricsFence(chunk.text);
           if (!cards.length) return null;

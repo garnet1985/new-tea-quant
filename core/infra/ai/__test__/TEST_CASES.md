@@ -1,8 +1,8 @@
 # 测试用例 — `infra.ai` 公开 API
 
-**模块：** `infra.ai` · **版本：** `0.6.1`
+**模块：** `infra.ai` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 **本文件位置：** `__test__/`
 
@@ -39,6 +39,7 @@
 | `test_complete_rejects_blank_messages` | `test_api.py` | 空消息抛 AiError |
 | `test_provider_info_fields` | `test_api.py` | ProviderInfo 字段且无明文 key |
 | `test_live_userspace_discovers_provider` | `test_api.py` | 有 zhipu 时能发现 |
+| `test_complete_http_blocked_without_live_flag` | `test_api.py` | 默认 pytest 禁止 ``complete_http`` |
 | `test_live_complete_pong` | `test_api.py` | `NTQ_AI_LIVE=1` 时真实补全 |
 
 ---

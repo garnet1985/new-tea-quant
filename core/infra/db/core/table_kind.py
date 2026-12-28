@@ -1,7 +1,7 @@
 """表种类：schema.kind 与表名第二段。
 
 物理表名固定为 ``{owner}_{kind}_{subject}``。
-owner 为 ``sys``（core/tables）或 ``cust``（userspace/extensions/tables）。
+owner 为 ``sys``（core/tables）或 ``cust``（userspace/extension/tables 与 custom 模块 core/tables）。
 kind 与 ``storage_domain`` 无关，存储域不写进表名。
 """
 from __future__ import annotations

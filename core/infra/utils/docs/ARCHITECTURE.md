@@ -1,8 +1,8 @@
 # Utils 架构文档
 
-**模块：** `infra.utils` · **版本：** `0.6.1`
+**模块：** `infra.utils` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 与业务无关的通用工具，经 Facade `Utils` 暴露；无 `core.modules` 依赖。
 
@@ -69,7 +69,7 @@ flowchart TB
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

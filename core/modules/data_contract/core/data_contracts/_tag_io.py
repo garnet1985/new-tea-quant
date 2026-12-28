@@ -25,7 +25,9 @@ def load_scenario(scenario_name: str) -> Optional[Dict[str, Any]]:
     row = model.load_by_name(needle) if hasattr(model, "load_by_name") else None
     if row:
         return row
-    return model.load_one("key = %s", (needle,))
+    if hasattr(model, "load_by_key"):
+        return model.load_by_key(needle)
+    return None
 
 
 def list_scenarios(scenario_name: str | None = None) -> List[Dict[str, Any]]:

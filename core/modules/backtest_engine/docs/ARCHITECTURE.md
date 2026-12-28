@@ -1,8 +1,8 @@
 # Backtest Engine — 架构
 
-**模块：** `modules.backtest_engine` · **版本：** `0.6.1`
+**模块：** `modules.backtest_engine` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 回测调度 Facade：对 tag / strategy 提供统一的 **probe → plan → execute → monitor** 流水线。业务语义经 `RunCallbacks`（`on_task_start` / `on_tick` / `on_task_complete` 等）注入；engine 只管并发、内存预算与执行编排。钩子只表示时间点，不暗示业务动作。
 
@@ -65,44 +65,36 @@ backtest_engine/
 │   ├── DECISIONS.md
 │   └── SLICE_BASED_ALGORITHM.md  # slice_based 算法 SOT（硬约束）
 ├── __test__/                # 含 test_api.py；用例索引见 TEST_CASES.md
-└── __performance__/         # 调度空转性能基线（非公开 API）
+└── __performance__/         # 随机策略性能基线（非公开 API；对齐 random_3pct）
 ```
 
 ---
 
-## 数据流（若有）
+## 主路径
 
-probe → plan → execute → monitor；两种模式下具体执行器不同。用户 settings **不含** `performance`。
+有任务时先备好时间轴。两条路都是校验、规划、执行、收回结果。引擎不算买卖，只在时间点上调用业务给的钩子。进度四段始终在算：准备 2%、规划 2%、执行 94%、收尾 2%。是否打到终端由调用方开关控制。
 
-```text
-EntityBasedPerformance.base()
-    + profile_*_config()   # tag/strategy dispatch.yaml
-    → resolve_entity_based_performance()
-    → planner / executor
-
-SliceBasedPerformance.base()
-    + profile_*_calendar_slice_config()
-    → resolve_slice_based_performance()
-    → SliceBasedPerformance.resolve_for_planning()
+```mermaid
+sequenceDiagram
+  participant App as tag 或 strategy
+  participant Eng as BacktestEngine
+  App->>Eng: run
+  Eng->>Eng: 校验任务并备好时间轴
+  alt 按标的并行
+    Eng->>Eng: 看机器容量，决定同时跑几只
+    Eng->>App: 每进一步调用钩子
+    Eng->>Eng: 内存紧就减少同时在跑的数量
+  else 按时间片
+    Eng->>Eng: 先探针，再定片宽和预读
+    loop 每一片
+      Eng->>Eng: 装入这一片，用完释放
+      Eng->>App: 这一片上调用钩子
+    end
+  end
+  Eng-->>App: 完成了多少、成功还是失败
 ```
 
-两种模式共用：**validate → plan → monitor setup → execute → RunResult**。有 jobs 时须先就绪 Timeline（`run(start=, end=)` 或 `set_timeline`）。内置进度权重：prep 2% → plan 2% → execute 94% → finish 2%；始终计算，`enable_progress_display` 仅控制 CMD 日志。
-
-### entity_based
-
-1. **Plan**：机器容量 → 可选 dispatch probe → `DispatchPlan`
-2. **Execute**：`ProcessPoolExecutor`；worker 经 `TimelineWorkerExecute` + `callbacks.on_tick` 推进
-3. **Monitor**：按 job 采样 RSS/耗时，动态调整 in-flight
-
-### slice_based
-
-**算法 SOT：** [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_ALGORITHM.md)。
-
-1. **Probe** → **Plan**（片宽 / `preload_depth`）  
-2. **Execute**：按正式片装载；`SliceWorkerExecute` + orchestrator；**禁止**全窗一次加载  
-3. **Monitor**：按片样本；压力时下调预读深度  
-
-IO 不变量：正式片数 N ⇒ 至少 N 次按片 DB 装载。
+按时间片时，有多少正式片就必须读多少次库，不能一上来把整个窗口装进内存。算法约束见 [SLICE_BASED_ALGORITHM.md](./SLICE_BASED_ALGORITHM.md)。性能参数来自引擎默认值加上 tag 或 strategy 自己的 dispatch 配置，不读用户策略设置里的 performance，也不读全局 worker 配置里的调度段。
 
 ---
 
@@ -116,9 +108,9 @@ IO 不变量：正式片数 N ⇒ 至少 N 次按片 DB 装载。
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README.md](../README.md)
 - [公开 API](../API.md)
 - [SliceBased 算法 SOT](./SLICE_BASED_ALGORITHM.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

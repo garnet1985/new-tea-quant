@@ -1,8 +1,8 @@
 # PostProcess API 文档
 
-**模块：** `modules.post_process` · **版本：** `0.6.1`
+**模块：** `modules.post_process` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。公开入口状态最高 **`beta`**。
 
@@ -33,7 +33,7 @@
 
 #### list_adapters / validate_adapter / load_adapter_class
 
-发现、校验、加载 `userspace.extensions.post_process.adapters.<name>.adapter` 中的 `BaseAdapter` 子类。
+发现、校验、加载内容根下 `<name>/adapter.py` 中的 `BaseAdapter` 子类。内容根：`userspace/extension/adapters/`，以及已启用 custom 模块的 `core/adapters/`。
 
 #### summarize_adapter / list_adapter_summaries
 
@@ -55,7 +55,7 @@
 
 #### list_post_processors / list_enabled_post_processors / validate_post_processor / load_post_processor
 
-发现、校验、加载 `userspace/extensions/post_process/post_processors/` 下的声明。  
+发现、校验、加载 `userspace/extension/post_processors/` 与已启用 custom 模块 `core/post_processors/` 下的声明。  
 `list_enabled_post_processors` 仅返回 ``is_enabled: true`` 的 key。
 
 #### summarize_post_processor / list_post_processor_summaries

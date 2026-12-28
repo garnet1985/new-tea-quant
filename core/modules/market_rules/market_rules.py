@@ -32,8 +32,7 @@ class MarketRules:
         """挂载（或切换）当前市场规则。"""
         ruleset = cls._load(market_id)
         cls._current = ruleset
-        cls._ensure_default_lot_provider(ruleset)
-        cls._ensure_default_period_provider()
+        # lot / period provider 须由 strategy 注入已 load 的 contract 快照；MR 不读库
         return ruleset
 
     @classmethod
@@ -56,7 +55,10 @@ class MarketRules:
 
     @classmethod
     def set_lot_field_provider(cls, provider: Optional[LotFieldProvider]) -> None:
-        """注入标的级手数查询（``instrument_maps.lot.source=data``）。"""
+        """注入标的级手数查询（``instrument_maps.lot.source=data``）。
+
+        数据由调用方一次 load 后注入；本模块只做查找，不读表。
+        """
         cls._lot_field_provider = provider
 
     @classmethod
@@ -65,50 +67,15 @@ class MarketRules:
 
     @classmethod
     def set_period_provider(cls, provider: Optional[PeriodProvider]) -> None:
-        """注入时段查询（停牌 / IPO 窗口等 ``match_on=data_period``）。"""
+        """注入时段查询（停牌 / IPO 窗口等 ``match_on=data_period``）。
+
+        数据由调用方一次 load 后注入；本模块只做判定，不读表。
+        """
         cls._period_provider = provider
 
     @classmethod
     def period_provider(cls) -> Optional[PeriodProvider]:
         return cls._period_provider
-
-    @classmethod
-    def _ensure_default_lot_provider(cls, ruleset: MarketRuleset) -> None:
-        """``source=data`` 且尚未注入时，默认从 ``stock.list.board_lot`` 读。"""
-        if cls._lot_field_provider is not None:
-            return
-        maps = (
-            ruleset.raw_settings.get("instrument_maps")
-            if isinstance(ruleset.raw_settings.get("instrument_maps"), dict)
-            else {}
-        )
-        lot_map = maps.get("lot") if isinstance(maps.get("lot"), dict) else {}
-        if str(lot_map.get("source") or "").strip().lower() != "data":
-            return
-        field = str(lot_map.get("field") or "board_lot").strip() or "board_lot"
-
-        def _from_stock_list(stock_id: str, field_name: str = field) -> Optional[Any]:
-            from core.modules.data_manager import DataManager
-
-            row = DataManager(is_verbose=False).stock.list.load_single(stock_id) or {}
-            key = str(field_name or field).strip() or field
-            val = row.get(key)
-            if val is None or val == "":
-                return None
-            return val
-
-        cls._lot_field_provider = _from_stock_list
-
-    @classmethod
-    def _ensure_default_period_provider(cls) -> None:
-        """尚未注入时安装默认 IPO/halt 时段查询。"""
-        if cls._period_provider is not None:
-            return
-        from core.modules.market_rules.core.period_provider import (
-            build_default_period_provider,
-        )
-
-        cls._period_provider = build_default_period_provider()
 
     @classmethod
     def available_ids(cls) -> List[str]:

@@ -18,6 +18,7 @@ HTTP 路径与响应契约以 FED 各页 `API.md`（有则）及本目录 [`rout
 | tag | `APIs/tag/`（`routes/` + `helpers/`） | `/api/v1/tags/*`、`/api/v1/tag/*` |
 | post_process | `APIs/post_process/` | `/api/v1/post-process/*` |
 | series_relation | `APIs/series_relation/` | `/api/v1/series-relations/*` |
+| dashboard | `APIs/dashboard/` | `/api/v1/dashboard/*` |
 
 ## settings 消歧
 

@@ -1,47 +1,10 @@
-# Post Process — 设计与决策
+# Post Process — 决策
 
-**模块：** `modules.post_process` · **版本：** `0.6.1`
+**模块：** `modules.post_process` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
-本文记录本模块的设计目标、方案思路与拍板决策。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-为扫描出口提供 userspace 可扩展的后续处理能力：userspace 扩展布局、动态加载、以及与策略 `PostProcessDispatcher` 的协作。扩展的启用是全局的，不进策略 settings。
-
-## 方案与思路
-
-**userspace 目录约定**：
-
-```text
-userspace/extensions/post_process/
-├── adapters/<name>/
-│   ├── adapter.py        # BaseAdapter 子类
-│   └── settings.py       # 可选
-└── post_processors/<key>/
-    └── post_processor.json
-```
-
-启用（全局，不在策略 settings）：
-
-```json
-{
-  "key": "presenter",
-  "is_enabled": true
-}
-```
-
-**运行时**：
-
-1. Scanner 产出内部机会列表
-2. `PostProcess.build_session_report` → `ScanSessionReport`
-3. `PostProcess.run_enabled_post_processors(session)` → 对每个 enabled PostProcessor 拓扑执行
-
-Component **共享同一份** session；`depends_on` 仅注入依赖方的 **return**（`deps` map），不改写标准协议。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

@@ -1,25 +1,10 @@
-# Data Source — 设计与决策
+# Data Source — 决策
 
-**模块：** `modules.data_source` · **版本：** `0.6.1`
+**模块：** `modules.data_source` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
-本文记录本模块的设计目标、方案思路与拍板决策。API 以根目录 [API.md](../API.md) 为准。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-提供配置驱动的数据抓取，支持按照不同模式和不同数据供应商请求并加载数据：新数据源只需在 userspace 加 Provider + Handler，不用改主流程。
-
-## 方案与思路
-
-- **配置驱动**：`DATA_SOURCES` 声明各数据源（`userspace/extensions/data_source/mapping.py`）；handler config 经约定路径或 `handlers/` 树内按 key 查找；Provider 扫描 `userspace.extensions.data_source.providers` 下 `BaseProvider` 子类（见 DEC-04）。
-- **双包**：本机默认 **官网续传**（ntq + `*Hooks`）；中转站 **crawl** 包在 Drupal `ntq_data/crawl_handlers.zip`（见 DEC-08）。同一 `data_source` key、两套运行时语义，靠部署的 mapping 区分。
-- **Schema 与表绑定**：不维护独立 schema 文件——`CONFIG.table` → `DataManager.get_table` → `load_schema()`，Handler 输出与 schema 对齐（见 DEC-01）。
-- **执行与 `is_dry_run`**：`is_dry_run` 为真时跳过写库，仍可抓取与标准化。
-- 其余选型——单一入口 `execute` / `renew`、数据源间串行 + 拓扑序、TQDM 在 import 时禁用、日期范围无独立 RenewManager、样本股票宇宙归属——见下文 DEC-02 ~ DEC-07。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。API 以根目录 [API.md](../API.md) 为准。
 
 ---
 
@@ -67,9 +52,41 @@
 
 ## DEC-08：决策 8：官网续传与中转站 crawl 分 SSOT
 
-**决策：** Desktop / 用户机默认 userspace 走官网 `ntq` 续传；中转站 Tushare/AKShare crawl handlers 只以 Drupal `ntq_data/crawl_handlers.zip` 为部署包（覆盖 mapping + handlers，不改 providers）。两套不是「部署滞后」关系，勿在开发机无意覆盖。
+**决策：** Desktop / 用户机默认走官网 `ntq` 续传，内容根在 **`core/modules/ntq_external/core/data_source/`**（`package: core`，不可关）。中转站 Tushare/AKShare crawl 只以 Drupal 模块 `ntq_data/crawl_handlers.zip` 为部署包（覆盖同一棵树的 mapping + handlers，不改 providers）。两套包勿混用。不设独立 quant 包 `ntq_data`。
 
-**影响：** 改 crawl 逻辑须改 zip（或未来可编辑源树后打 zip）；改续传逻辑只动 Desktop `userspace/extensions/data_source`。
+**影响：** 改 crawl 逻辑须改 zip；改续传逻辑只动 Desktop `core/modules/ntq_external/core/data_source`。
+
+---
+
+## DEC-09：列表状态看上次更新和声明的步长
+
+**决策：** 每个数据源在 `renew.update_every` 里写明多久更新一次。上次成功更新的市场日记在 `sys_cache_kv`，键是 `renew.last_checked.<数据源>`。缓存里还没有记录时，按现有数据补记一次：有日期的用来源自己的最新数据日，复权用 `event_date`，快照表有 `last_update` 就用它。没有可补的日期时，记成需要更新。成功更新后改写成这次的市场日。列表状态和一键更新都按「上次更新 + 步长」判断。日频用市场日的天数差，月频、季频用已经结束的月份或季度。更新至仍显示数据日期。拉数起点仍读 `sys_meta_data_renew_progress`。
+
+**放弃：** 用表里有没有行、或每个实体的数据日期是否顶到截止日来判断状态。也放弃给各业务表加一列上次更新日。
+
+---
+
+## DEC-10：更新进度按耗时加权，数据包和批次接在同一条上
+
+**决策：** 总进度按各数据源上次完整更新的耗时加权，大表占大部分。一个数据源里的数据包和随后的批次算进同一条进度，导完数据包时如果还要按批拉，这一源不能先到 100%。界面开始新的更新时只读这一次的进度文件，还没写出来就从 0 显示。
+
+**放弃：** 每个数据源在总进度里各占一份；数据包阶段单独把当前源走满。
+
+---
+
+## DEC-11：缓存和分组包由官网计划决定
+
+**决策：** 客户端把按起点排好的股票区间交给官网。官网在与缓存有重叠的股票达到设置的覆盖率时，给出缓存包，并且只列出这些股票。重叠的日期走缓存；缓存之前或之后的日期留作缺口，按开始日收组：组内起点相差不超过设置的天数，只数不超过这张表的单批上限。超过一年的区间从结束日往回切，切完后结束日提前，再按起点和同样还没补完的股票合并。客户端按数据包的截止日从早到晚导入，缓存行只写给包上列出的股票。计划没回来时，仍按起点相近分批拉取。
+
+**放弃：** 整段都落在缓存里才使用缓存。月线或其它周期把起点拉到缓存窗口之前时，近端那几天本来就在缓存里，不应整只股票改走现做的包。
+
+---
+
+## DEC-12：官网一批返回空的 500 时拆开再拉
+
+**决策：** 按批续传仍先按计划里的只数和窗口请求。官网若返回空的 HTTP 500，客户端把这一批按股票对半拆开再拉；只剩一只时再按日期拆。拆开后的行照常入库。
+
+**放弃：** 一批失败就停掉整次更新；也放弃在客户端先把计划里的单批只数改小。
 
 ---
 

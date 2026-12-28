@@ -82,11 +82,13 @@ SIMULATION_TEMPLATE_META: Dict[str, tuple] = {
 
 MARKET_RULES_LABELS: Dict[str, str] = {
     "china_a_stock": "中国 A 股",
-    "hong_kong": "港股(未实现)",
-    "us_stock": "美股(未实现)",
-    "commodity_future": "商品期货(未实现)",
-    "forex": "外汇(未实现)",
-    "crypto": "加密货币(未实现)",
+    "hong_kong": "港股",
+    "us_stock": "美股",
+    "japan_stock": "日本股市",
+    "korea_stock": "韩国股市",
+    "uk_stock": "英国股市",
+    "germany_stock": "德国股市",
+    "australia_stock": "澳大利亚股市",
 }
 
 __all__ = [

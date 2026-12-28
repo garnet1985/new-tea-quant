@@ -8,6 +8,7 @@ import { buildCapitalChartTips } from '../reportMetricTips';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { formatReportChartDateLabel } from '../lib/reportDateFormat';
+import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
 import {
   buildPortfolioTradeOverviewChartOption,
   buildTradeLifecycleTableRows,
@@ -48,13 +49,20 @@ function TradeChartOpenButton({ onClick, disabled = false, t }) {
 
 /**
  * 逐笔投资表；主报告可打开整表事件图（对比窗不显示入口）。
+ * 股票列复用机会盘点 / 价格回测的代码链接 + 名称。
  */
-function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
+function PortfolioTradeLifecycleTable({
+  metrics,
+  showChartAction = true,
+  onStockSelect,
+  stockLinkEnabled = false,
+}) {
   const { t } = useLocaleMessages('ui.strategy.');
   const chartTips = useMemo(() => buildCapitalChartTips(t), [t]);
   const openLabel = t('ui.strategy.report.trade.open', '未平仓');
   const [search, setSearch] = useState('');
   const [chartOpen, setChartOpen] = useState(false);
+  const [openOnly, setOpenOnly] = useState(false);
 
   const palette = useMemo(
     () => resolveMarketPnlPalette(metrics?.pnlColorRule || metrics?.pnl_color_rule),
@@ -62,19 +70,23 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
   );
 
   const rows = useMemo(
-    () => buildTradeLifecycleTableRows(metrics?.tradeEvents),
+    () => buildTradeLifecycleTableRows(metrics?.tradeEvents).map((row) => ({
+      ...row,
+      stockCode: row.entityId || '',
+    })),
     [metrics?.tradeEvents],
   );
 
   const filteredRows = useMemo(() => {
     const q = String(search || '').trim().toLowerCase();
-    if (!q) return rows;
     return rows.filter((row) => {
+      if (openOnly && !row.open) return false;
+      if (!q) return true;
       const name = String(row.stockName || '').toLowerCase();
       const code = String(row.entityId || '').toLowerCase();
       return name.includes(q) || code.includes(q);
     });
-  }, [rows, search]);
+  }, [openOnly, rows, search]);
 
   const overviewOption = useMemo(() => {
     if (!chartOpen || !metrics) return null;
@@ -82,30 +94,8 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
   }, [chartOpen, metrics, t]);
 
   const columns = useMemo(() => [
-    {
-      field: 'stock',
-      headerName: t('ui.strategy.report.trade.col_stock', '股票'),
-      width: 168,
-      valueGetter: (params) => {
-        const name = params.row.stockName || '';
-        const code = params.row.entityId || '';
-        return name && code && name !== code ? `${name} ${code}` : (name || code);
-      },
-      renderCell: (params) => {
-        const name = params.row.stockName || '';
-        const code = params.row.entityId || '';
-        if (!name && !code) return '—';
-        if (!code || code === name) {
-          return <span className="ntq-report-trade-cell">{name || code}</span>;
-        }
-        return (
-          <span className="ntq-report-trade-cell ntq-report-trade-cell--pair">
-            <span className="ntq-report-trade-cell__name">{name}</span>
-            <span className="ntq-report-trade-cell__code ntq-muted">{code}</span>
-          </span>
-        );
-      },
-    },
+    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockNameColumn(t),
     {
       field: 'startDate',
       headerName: t('ui.strategy.report.trade.col_buy', '买入时间'),
@@ -136,7 +126,8 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
       sortComparator: emptyLastComparator,
       renderCell: (params) => {
         const days = params.row.holdingDays;
-        if (!Number.isFinite(Number(days))) {
+        // null/undefined 不能走 Number()：Number(null)===0，会拼出「null天」
+        if (days == null || !Number.isFinite(Number(days))) {
           return <span className="ntq-report-trade-cell ntq-muted">—</span>;
         }
         return (
@@ -222,17 +213,28 @@ function PortfolioTradeLifecycleTable({ metrics, showChartAction = true }) {
         );
       },
     },
-  ], [openLabel, palette, t]);
+  ], [onStockSelect, openLabel, palette, stockLinkEnabled, t]);
 
-  const chartAction = showChartAction
-    ? (
-      <TradeChartOpenButton
-        t={t}
-        disabled={!rows.length}
-        onClick={() => setChartOpen(true)}
-      />
-    )
-    : null;
+  const openOnlyButton = (
+    <Button
+      variant={openOnly ? 'primary' : 'glass'}
+      onClick={() => setOpenOnly((on) => !on)}
+    >
+      {t('ui.strategy.report.trade.only_open', '只看未平仓')}
+    </Button>
+  );
+  const chartAction = (
+    <span className="ntq-report-trade-actions">
+      {openOnlyButton}
+      {showChartAction ? (
+        <TradeChartOpenButton
+          t={t}
+          disabled={!rows.length}
+          onClick={() => setChartOpen(true)}
+        />
+      ) : null}
+    </span>
+  );
 
   const chartDialog = showChartAction ? (
     <Dialog

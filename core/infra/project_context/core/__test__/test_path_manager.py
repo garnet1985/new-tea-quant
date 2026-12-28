@@ -136,7 +136,7 @@ class TestPathManager:
 
         fake_root = _fake_repo_with_userspace(tmp_path, with_strategies=True)
         us = fake_root / "userspace"
-        ntq_tmp = us / ".ntq" / "tmp"
+        ntq_tmp = us / "system" / ".ntq" / "tmp"
         ntq_tmp.mkdir(parents=True)
 
         monkeypatch.delenv("NEW_TEA_QUANT_USERSPACE_ROOT", raising=False)
@@ -145,7 +145,7 @@ class TestPathManager:
         ProjectContext.cache.clear_userspace_cache()
         try:
             ntq = ProjectContext.path.get_userspace_ntq_directory()
-            assert ntq == (us / ".ntq").resolve()
+            assert ntq == (us / "system" / ".ntq").resolve()
             assert ntq.is_dir()
             assert ProjectContext.path.get_userspace_tmp_directory() == ntq / "tmp"
             assert ProjectContext.path.get_install_demo_package_directory() == (

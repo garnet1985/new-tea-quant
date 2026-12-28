@@ -160,7 +160,7 @@ def data_settings_response(cfg: Dict[str, Any]) -> Dict[str, Any]:
         "default_market_id": str(cfg.get("default_market_id") or "").strip(),
         "assumed_latest_completed_trading_date": _get_assumed_latest_completed_trading_date(),
         "simulation_results_max_stale_envs": sim_max,
-        "config_path": str(ProjectContext.path.get_user_config_root() / "data.json"),
+        "config_path": str(ProjectContext.path.get_data_config_path()),
     }
 
 
@@ -203,7 +203,7 @@ def save_data_settings(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]
     except ValueError as exc:
         return None, str(exc)
 
-    path = ProjectContext.path.get_user_config_root() / "data.json"
+    path = ProjectContext.path.get_data_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
 
     existing: dict = {}
@@ -280,7 +280,7 @@ def get_membership_settings() -> Dict[str, Any]:
     status = dict(Membership.status())
     # 官网会员面（顶栏 / 设置「会员」）跟 ntq_external 同开同关；本地凭证文件仍可保留。
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
 
         status["ntq_external_enabled"] = bool(ntq_enabled())
     except Exception:
@@ -318,11 +318,11 @@ def clear_membership_settings() -> Dict[str, Any]:
 def _feedback_facade():
     """官网反馈门面；未启用 / 无 ``ntq_external`` 时返回 None（本机仍可用）。"""
     try:
-        from userspace.modules.ntq_external.gate import is_enabled as ntq_enabled
+        from core.modules.ntq_external.gate import is_enabled as ntq_enabled
 
         if not ntq_enabled():
             return None
-        from userspace.modules.ntq_external.feedback import Feedback
+        from core.modules.ntq_external.feedback import Feedback
 
         return Feedback
     except ImportError:

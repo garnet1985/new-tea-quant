@@ -1,8 +1,8 @@
 # AI 通道 — 架构
 
-**模块：** `infra.ai` · **版本：** `0.6.1`
+**模块：** `infra.ai` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 本模块是本机 AI 供应商的 HTTP 通道：发现、密钥、裸补全。**不管官网会员、多轮对话、工具调度**（会员见 `modules.ntq_external`；对话编排见 `modules.agent`）。
 
@@ -12,7 +12,7 @@
 
 **负责**
 
-- 发现 `userspace/extensions/llm_providers/` 下已安装的本机供应商
+- 发现 `userspace/system/config/llm_providers/` 下已安装的本机供应商
 - 写入 / 读取供应商 API Key（本地 userspace）
 - 对本机供应商或任意 OpenAI 兼容端点发裸补全（`complete` / `complete_http`）
 
@@ -41,8 +41,8 @@ infra/ai/
 ├── __test__/
 └── docs/
     ├── ARCHITECTURE.md
+    ├── DESIGN.md
     ├── DECISIONS.md
-    └── USER_GUIDE.md
 ```
 
 ---
@@ -66,24 +66,33 @@ flowchart TB
 
 ---
 
-## 数据流（若有）
+## 主路径
 
-**本机补全**
+**本机补全。** 调用方给出已安装供应商的 id。目录只认 `llm_providers`，不认官网。
 
-```text
-Caller → AiChannel.complete(messages, provider_id=…)
-  → ProviderCatalog 取 base_url / model / api_key
-  → OpenAICompatibleClient.complete_with_meta
-  → CompleteResult
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Facade as AiChannel
+  participant Cat as ProviderCatalog
+  participant HTTP as OpenAICompatibleClient
+  Caller->>Facade: complete(messages, provider_id)
+  Facade->>Cat: base_url / model / api_key
+  Cat-->>Facade: 本机供应商
+  Facade->>HTTP: chat/completions
+  HTTP-->>Caller: CompleteResult
 ```
 
-**业务注入端点（如会员）**
+**注入端点。** 会员等业务层自己解析凭证，再把地址、密钥、模型交进来。本模块不判断这是不是会员。
 
-```text
-ntq_external.member_channel.complete
-  → AiChannel.complete_http(base_url, api_key, model, …)
-  → OpenAICompatibleClient
-  → CompleteResult(provider_id=ntq)
+```mermaid
+sequenceDiagram
+  participant Ext as ntq_external
+  participant Facade as AiChannel
+  participant HTTP as OpenAICompatibleClient
+  Ext->>Facade: complete_http(base_url, api_key, model)
+  Facade->>HTTP: chat/completions
+  HTTP-->>Ext: CompleteResult
 ```
 
 ---
@@ -101,8 +110,8 @@ ntq_external.member_channel.complete
 
 ## 相关文档
 
-- [设计与决策](./DECISIONS.md)
-- [用户指南](./USER_GUIDE.md)
+- [设计](./DESIGN.md)
+- [决策](./DECISIONS.md)
 - [README.md](../README.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)

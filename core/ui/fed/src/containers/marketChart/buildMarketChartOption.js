@@ -1,4 +1,4 @@
-import { formatMarketChartDateLabel } from './dateFormat';
+import { formatMarketChartDateLabel, normalizeMarketChartDateToken } from './dateFormat';
 import {
   MARKET_CANDLE_DOWN_COLOR,
   MARKET_CANDLE_UP_COLOR,
@@ -52,6 +52,51 @@ function initialZoomRange(length) {
   }
   const start = Math.max(0, 100 - Math.round((DEFAULT_ZOOM_WINDOW / length) * 100));
   return { start, end: 100 };
+}
+
+/**
+ * 以 focusIndex 为中心裁一段约 window 根 K 线的 dataZoom 百分比。
+ * focus 无效时回退到默认「末段窗口」。
+ */
+export function zoomRangeAroundIndex(length, focusIndex, windowSize = DEFAULT_ZOOM_WINDOW) {
+  if (length <= 0) return { start: 0, end: 100 };
+  if (length <= windowSize) return { start: 0, end: 100 };
+  if (!Number.isFinite(focusIndex) || focusIndex < 0) {
+    return initialZoomRange(length);
+  }
+  const half = Math.floor(windowSize / 2);
+  let startIdx = Math.max(0, Math.floor(focusIndex) - half);
+  let endIdx = startIdx + windowSize - 1;
+  if (endIdx >= length) {
+    endIdx = length - 1;
+    startIdx = Math.max(0, endIdx - windowSize + 1);
+  }
+  const denom = length - 1;
+  return {
+    start: (startIdx / denom) * 100,
+    end: (endIdx / denom) * 100,
+  };
+}
+
+/** categories 中定位 focusDate（归一化后精确匹配，否则取首个 ≥ 的交易日）。 */
+export function resolveZoomFocusIndex(categories, focusDate) {
+  const cats = Array.isArray(categories) ? categories : [];
+  const target = normalizeMarketChartDateToken(focusDate);
+  if (!target || !cats.length) return -1;
+  const exact = cats.findIndex((d) => normalizeMarketChartDateToken(d) === target);
+  if (exact >= 0) return exact;
+  const next = cats.findIndex((d) => {
+    const token = normalizeMarketChartDateToken(d);
+    return token && token >= target;
+  });
+  return next >= 0 ? next : cats.length - 1;
+}
+
+function resolveInitialZoom(categories, zoomFocusDate) {
+  const length = Array.isArray(categories) ? categories.length : 0;
+  if (!zoomFocusDate) return initialZoomRange(length);
+  const focusIndex = resolveZoomFocusIndex(categories, zoomFocusDate);
+  return zoomRangeAroundIndex(length, focusIndex);
 }
 
 function buildGrids(panes) {
@@ -190,16 +235,34 @@ function resolveYAxisOption(pane) {
   return axis;
 }
 
-function buildCandleLookupFromSeries(categories, candleData) {
+function buildCandleLookupFromSeries(categories, candleData, changePct) {
   const byDate = new Map();
   (categories || []).forEach((date, index) => {
     const row = candleData?.[index];
     if (!Array.isArray(row) || row.length < 4) return;
     const [open, close, low, high] = row.map((v) => Number(v));
     if (![open, close, low, high].every(Number.isFinite)) return;
-    byDate.set(String(date), { open, close, low, high });
+    const pct = Number(changePct?.[index]);
+    byDate.set(String(date), {
+      open,
+      close,
+      low,
+      high,
+      changePct: Number.isFinite(pct) ? pct : null,
+    });
   });
   return byDate;
+}
+
+function fmtChangePct(ratio, palette) {
+  const n = Number(ratio);
+  if (!Number.isFinite(n)) return '—';
+  const text = `${n > 0 ? '+' : ''}${(n * 100).toFixed(2)}%`;
+  if (n === 0) return text;
+  const color = n > 0
+    ? (palette?.candleUp || MARKET_CANDLE_UP_COLOR)
+    : (palette?.candleDown || MARKET_CANDLE_DOWN_COLOR);
+  return `<span style="color:${color}">${text}</span>`;
 }
 
 function resolveMarkerY(marker, candleByDate) {
@@ -332,7 +395,7 @@ function readCandlestickOHLC(param, candleByDate, candleData) {
   if (Number.isInteger(idx) && idx >= 0 && Array.isArray(candleData?.[idx])) {
     const [open, close, low, high] = candleData[idx].map((v) => Number(v));
     if ([open, close, low, high].every(Number.isFinite)) {
-      return { open, close, low, high };
+      return { open, close, low, high, changePct: null };
     }
   }
 
@@ -345,7 +408,7 @@ function readCandlestickOHLC(param, candleByDate, candleData) {
   ).map((v) => Number(v));
   if (nums.some((v) => !Number.isFinite(v))) return null;
   const [open, close, low, high] = nums;
-  return { open, close, low, high };
+  return { open, close, low, high, changePct: null };
 }
 
 function buildSeriesFromSpec(spec, paneIndexById, candleData, palette) {
@@ -604,12 +667,13 @@ export function buildMarketChartOption(model) {
   const copy = model.copy || {};
   const volumeSeriesName = copy.seriesVolume || '成交量';
   const ohlcTemplate = copy.ohlcLine
-    || '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}';
+    || '开盘 {open}　收盘 {close}　最低 {low}　最高 {high}　涨跌 {change}';
   const paneIndexById = new Map(panes.map((pane, index) => [String(pane.id), index]));
 
   const candleSpec = (model.series || []).find((row) => row?.type === 'candlestick');
   const candleData = Array.isArray(candleSpec?.data) ? candleSpec.data : [];
-  const candleByDate = buildCandleLookupFromSeries(categories, candleData);
+  const changePct = Array.isArray(candleSpec?.changePct) ? candleSpec.changePct : [];
+  const candleByDate = buildCandleLookupFromSeries(categories, candleData, changePct);
   const hoverLevels = Array.isArray(model.hoverGoalLevels) ? model.hoverGoalLevels : null;
   const financeDates = Array.isArray(model.financeDates) ? model.financeDates : [];
   const priceMarkLine = buildPriceMarkLine({
@@ -638,7 +702,7 @@ export function buildMarketChartOption(model) {
   series.push(...markerSeries);
 
   const grids = buildGrids(panes);
-  const zoom = initialZoomRange(categories.length);
+  const zoom = resolveInitialZoom(categories, model.zoomFocusDate);
   const xZoomIndexes = panes.map((_, index) => index);
   const showZoom = model.interaction?.dataZoom !== false;
 
@@ -758,7 +822,8 @@ export function buildMarketChartOption(model) {
                 .split('{open}').join(fmtNum(ohlc.open))
                 .split('{close}').join(fmtNum(ohlc.close))
                 .split('{low}').join(fmtNum(ohlc.low))
-                .split('{high}').join(fmtNum(ohlc.high)),
+                .split('{high}').join(fmtNum(ohlc.high))
+                .split('{change}').join(fmtChangePct(ohlc.changePct, palette)),
             );
             return;
           }

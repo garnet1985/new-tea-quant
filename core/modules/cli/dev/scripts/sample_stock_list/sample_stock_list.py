@@ -17,7 +17,7 @@ from core.infra.setup.contracts import (
 from core.infra.utils import Utils
 from core.modules.data_manager import DataManager
 
-_DATA_JSON = ProjectContext.path.get_user_config_root() / "data.json"
+_DATA_JSON = ProjectContext.path.get_data_config_path()
 _POOL_KEY = "use_sample_stock_list"
 
 

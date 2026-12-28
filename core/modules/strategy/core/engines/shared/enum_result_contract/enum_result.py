@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from core.modules.strategy.core.helpers.coerce import ValueCoerce
@@ -102,6 +103,11 @@ class EnumResult:
     exit_bar_volume: Optional[float] = None
     completed_goals: Tuple[CompletedGoal, ...] = ()
     signal_snapshot: Dict[str, Any] = field(default_factory=dict)
+    mark_date: str = ""
+    mark_price: float = 0.0
+    mark_price_hfq: float = 0.0
+    mark_roi: float = 0.0
+    remaining_ratio: float = 0.0
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -163,6 +169,11 @@ class EnumResult:
             "exit_bar_volume": self.exit_bar_volume,
             "completed_goals": [goal.to_dict() for goal in self.completed_goals],
             "signal_snapshot": dict(self.signal_snapshot),
+            "mark_date": self.mark_date,
+            "mark_price": self.mark_price,
+            "mark_price_hfq": self.mark_price_hfq,
+            "mark_roi": self.mark_roi,
+            "remaining_ratio": self.remaining_ratio,
         }
 
     @classmethod
@@ -207,6 +218,11 @@ class EnumResult:
                 if isinstance(item, dict)
             ),
             signal_snapshot=dict(data.get("signal_snapshot") or {}),
+            mark_date=ValueCoerce.as_str(data.get("mark_date")),
+            mark_price=ValueCoerce.as_float(data.get("mark_price")),
+            mark_price_hfq=ValueCoerce.as_float(data.get("mark_price_hfq")),
+            mark_roi=ValueCoerce.as_float(data.get("mark_roi")),
+            remaining_ratio=ValueCoerce.as_float(data.get("remaining_ratio")),
         )
 
     @classmethod
@@ -234,6 +250,42 @@ class EnumResult:
             tags = tuple(stamp() or ())
         goals_raw = getattr(investment, "completed_goals", None) or []
         snapshot = getattr(investment, "signal_snapshot", None)
+        exit_date = ValueCoerce.as_str(
+            getattr(exit_info, "date", "") if exit_info is not None else ""
+        )
+        exit_reason = ValueCoerce.as_str(
+            getattr(exit_info, "reason", "") if exit_info is not None else ""
+        )
+        lifecycle = ValueCoerce.as_str(getattr(investment, "lifecycle", ""))
+        entry_date = ValueCoerce.as_str(
+            getattr(entry, "date", "") if entry is not None else ""
+        )
+        holding_days = ValueCoerce.as_int(
+            getattr(holding, "days", 0) if holding is not None else 0
+        )
+        mark = {
+            "mark_date": "",
+            "mark_price": 0.0,
+            "mark_price_hfq": 0.0,
+            "mark_roi": 0.0,
+            "remaining_ratio": 0.0,
+        }
+        closed_probe = SimpleNamespace(
+            exit_date=exit_date,
+            exit_reason=exit_reason,
+            lifecycle=lifecycle,
+        )
+        from core.modules.strategy.core.engines.shared.open_book import (
+            calendar_span,
+            is_closed_trade,
+            stamp_open_position,
+        )
+
+        if entry_date and not is_closed_trade(closed_probe):
+            mark = stamp_open_position(investment)
+            spanned = calendar_span(entry_date, str(mark.get("mark_date") or ""))
+            if spanned > 0:
+                holding_days = spanned
         return cls(
             entity_id=eid,
             investment_id=investment_id,
@@ -279,9 +331,7 @@ class EnumResult:
             weighted_roi=ValueCoerce.as_float(
                 getattr(outcome, "weighted_roi", 0.0) if outcome is not None else 0.0
             ),
-            holding_days=ValueCoerce.as_int(
-                getattr(holding, "days", 0) if holding is not None else 0
-            ),
+            holding_days=holding_days,
             enter_prev_close=(
                 ValueCoerce.as_optional_float(getattr(entry, "prev_close", None))
                 if entry is not None
@@ -320,6 +370,11 @@ class EnumResult:
                 if isinstance(item, dict)
             ),
             signal_snapshot=dict(snapshot or {}) if isinstance(snapshot, dict) else {},
+            mark_date=str(mark.get("mark_date") or ""),
+            mark_price=float(mark.get("mark_price") or 0.0),
+            mark_price_hfq=float(mark.get("mark_price_hfq") or 0.0),
+            mark_roi=float(mark.get("mark_roi") or 0.0),
+            remaining_ratio=float(mark.get("remaining_ratio") or 0.0),
         )
 
     def to_opportunity(self) -> "Opportunity":

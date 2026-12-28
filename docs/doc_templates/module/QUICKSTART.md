@@ -6,7 +6,7 @@
 
 **模块：** `<namespace.module_name>` · **版本：** `<module.version>`
 
-**最低支持核心版本：** `<compatible_core_versions>`
+**最低兼容核心版本：** `<min_compatible_core>`
 
 `<一两句：本快速开始覆盖哪条主路径。>`
 

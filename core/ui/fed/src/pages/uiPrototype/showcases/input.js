@@ -12,6 +12,7 @@ import Autocomplete from 'ui/input/autocomplete';
 import Switch from 'ui/input/switch';
 import Date from 'ui/input/date';
 import DateRange from 'ui/input/dateRange';
+import FileDrop from 'ui/input/fileDrop';
 import Text from 'ui/text/text';
 import Section from 'ui/layout/section';
 import { Showcase, SampleDim, SampleRow, SampleNA } from './sample';
@@ -787,6 +788,85 @@ function DateRangeShowcase() {
   );
 }
 
+function FileDropShowcase() {
+  const [single, setSingle] = useState([]);
+  const [images, setImages] = useState([]);
+  const [rejectNote, setRejectNote] = useState('');
+
+  return (
+    <Showcase>
+      <SampleDim title="1. 形态">
+        <SampleRow label="单文件 + zip" block>
+          <FileDrop
+            label="策略包"
+            tip="仅 .zip"
+            accept={['.zip', 'application/zip']}
+            maxFileSize={20 * 1024 * 1024}
+            value={single}
+            onChange={setSingle}
+            onReject={(rows) => {
+              setRejectNote(rows.map((r) => `${r.file.name}:${r.reason}`).join('；'));
+            }}
+          />
+        </SampleRow>
+        <SampleRow label="多图 + 上限" block>
+          <FileDrop
+            label="附图"
+            multiple
+            accept="image/*"
+            maxFiles={4}
+            maxFileSize={2 * 1024 * 1024}
+            maxTotalSize={6 * 1024 * 1024}
+            value={images}
+            onChange={setImages}
+            onReject={(rows) => {
+              setRejectNote(rows.map((r) => `${r.file.name}:${r.reason}`).join('；'));
+            }}
+            hint={rejectNote || '可拖入或点选；超限会拒绝并提示'}
+          />
+        </SampleRow>
+      </SampleDim>
+
+      <SampleDim title="2. 大小">
+        <SampleNA>无独立 size；拖放区高度随内容，默认 capped-area 宽。</SampleNA>
+      </SampleDim>
+
+      <SampleDim title="3. 间距">
+        <SampleNA>区内 icon / 文案 gap md；已选 Tag 横向 wrap + gap xs。</SampleNA>
+      </SampleDim>
+
+      <SampleDim title="4. 颜色">
+        <SampleRow label='surface="glass"' block>
+          <FileDrop
+            label="玻璃表面"
+            surface="glass"
+            accept="image/png,.png"
+            maxWidth={false}
+          />
+        </SampleRow>
+      </SampleDim>
+
+      <SampleDim title="5. 外观">
+        <SampleRow label='radius="none" + disabled' block>
+          <FileDrop
+            label="直角禁用"
+            radius="none"
+            disabled
+            placeholder="禁用态不可拖放"
+          />
+        </SampleRow>
+        <SampleRow label="error" block>
+          <FileDrop
+            label="必传附件"
+            error="请至少选择一个文件"
+            required
+          />
+        </SampleRow>
+      </SampleDim>
+    </Showcase>
+  );
+}
+
 const inputShowcases = {
   field: FieldShowcase,
   textField: TextFieldShowcase,
@@ -801,6 +881,7 @@ const inputShowcases = {
   switch: SwitchShowcase,
   date: DateShowcase,
   dateRange: DateRangeShowcase,
+  fileDrop: FileDropShowcase,
 };
 
 export default inputShowcases;

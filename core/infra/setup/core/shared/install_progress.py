@@ -47,10 +47,10 @@ _last_download_parts_done = -1
 
 def bind_install_progress_dir(userspace_root: Union[str, Path]) -> Path:
     """
-    安装进度写到目标 userspace，避免外置路径时残留 ``<repo>/userspace/.ntq/tmp/progress``。
+    安装进度写到目标 userspace，避免外置路径时残留 ``<repo>/userspace/system/.ntq/tmp/progress``。
     """
     root = Path(userspace_root).expanduser().resolve()
-    progress = root / ".ntq" / "tmp" / "progress"
+    progress = root / "system" / ".ntq" / "tmp" / "progress"
     progress.mkdir(parents=True, exist_ok=True)
     os.environ["NTQ_PROGRESS_DIR"] = str(progress)
 
@@ -62,7 +62,7 @@ def bind_install_progress_dir(userspace_root: Union[str, Path]) -> Path:
     except Exception:
         default_us = None
     if default_us is not None and default_us != root:
-        stale = default_us / ".ntq" / "tmp" / "progress" / f"{INSTALL_ID}.json"
+        stale = default_us / "system" / ".ntq" / "tmp" / "progress" / f"{INSTALL_ID}.json"
         if stale.is_file():
             try:
                 stale.unlink()

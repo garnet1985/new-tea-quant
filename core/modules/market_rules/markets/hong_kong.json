@@ -23,7 +23,6 @@
       "stock.kline.daily",
       "trade.calendar"
     ],
-    "auto_inject_contract_keys": [],
     "universe_id_pattern": "\\.HK$"
   },
   "amplitude_limit": {
@@ -127,12 +126,24 @@
         "is_tax": false
       },
       {
-        "key": "stamp_duty",
-        "description": "印花税，买卖双方",
+        "key": "stamp_duty_before",
+        "component": "stamp_duty",
+        "description": "印花税，买卖双方；2021-07-31 及以前每边 0.1%",
         "side": "both",
         "charge": "dynamic",
         "rate": 0.001,
-        "is_tax": true
+        "is_tax": true,
+        "effective_until": "20210731"
+      },
+      {
+        "key": "stamp_duty",
+        "component": "stamp_duty",
+        "description": "印花税，买卖双方；2021-08-01 起每边 0.13%",
+        "side": "both",
+        "charge": "dynamic",
+        "rate": 0.0013,
+        "is_tax": true,
+        "effective_from": "20210801"
       },
       {
         "key": "trading_fee",

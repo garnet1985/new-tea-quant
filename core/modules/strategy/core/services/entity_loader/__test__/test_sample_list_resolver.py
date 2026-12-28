@@ -12,6 +12,7 @@ from core.modules.strategy.core.engines.shared.services.strategy_settings.strate
 from core.modules.strategy.core.hooks.base import StrategyHooks
 from core.modules.strategy.core.hooks.hook_params import StrategyContext
 from core.modules.strategy.core.hooks.runtime import StrategyHookRuntime
+from core.modules.strategy.core.services.entity_loader import sample_list_resolver
 from core.modules.strategy.core.services.entity_loader.sample_list_resolver import (
     SampleListResolver,
 )
@@ -152,10 +153,7 @@ def test_resolve_filter_before_sampling(monkeypatch: pytest.MonkeyPatch) -> None
     class _DM:
         stock = _Stock()
 
-    monkeypatch.setattr(
-        "core.modules.strategy.core.services.entity_loader.sample_list_resolver.DataManager",
-        lambda: _DM(),
-    )
+    monkeypatch.setattr(sample_list_resolver, "DataManager", lambda: _DM())
     monkeypatch.setattr(
         SampleListResolver,
         "_apply_hook",
@@ -183,6 +181,55 @@ def test_resolve_filter_before_sampling(monkeypatch: pytest.MonkeyPatch) -> None
     assert calls and calls[0] == ["000001.SZ", "000002.SZ", "000003.SZ"]
     # filter 后 3 只 .SZ，uniform amount=2 → step=1 → 000001 / 000002
     assert out == ["000001.SZ", "000002.SZ"]
+
+
+def test_period_pit_keeps_only_names_listed_in_the_window(monkeypatch) -> None:
+    class _ListApi:
+        def filter_ids(self, *, include=None, exclude=None, universe=None, order_by="id"):
+            _ = (include, exclude, order_by)
+            return list(universe or [])
+
+        def load(self, **kwargs):
+            assert kwargs["period_start"] == "20200101"
+            assert kwargs["period_end"] == "20201231"
+            return [{"id": "000001.SZ"}]
+
+    class _Stock:
+        list = _ListApi()
+
+    class _DM:
+        stock = _Stock()
+
+    monkeypatch.setattr(sample_list_resolver, "DataManager", lambda: _DM())
+    monkeypatch.setattr(
+        SampleListResolver,
+        "_apply_hook",
+        classmethod(lambda cls, si, s, sl: list(sl)),
+    )
+    settings = _settings(
+        {
+            "data": {"stock_list_filter": {"period": "pit"}},
+            "simulation": {
+                "execution": {"start_date": "20200101", "end_date": "20201231"}
+            },
+        }
+    )
+    out = SampleListResolver.resolve(
+        _info(),
+        settings,
+        universe=["000001.SZ", "600000.SH"],
+    )
+    assert out == ["000001.SZ"]
+
+
+def test_data_settings_accepts_period_pit_and_rejects_other() -> None:
+    from core.modules.strategy.core.engines.shared.services.strategy_settings.data_settings import (
+        DataSettings,
+    )
+
+    assert DataSettings.normalize_stock_list_filter({"period": "pit"}) is None
+    with pytest.raises(ValueError, match="period"):
+        DataSettings.normalize_stock_list_filter({"period": "survivor"})
 
 
 def test_data_settings_rejects_unknown_filter_dim() -> None:

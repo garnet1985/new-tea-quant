@@ -1,8 +1,8 @@
 # BFF 路由编排索引
 
-**模块：** `bff` · **版本：** `0.6.1`
+**模块：** `bff` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 HTTP 前缀一律为 `/api`（见 `core/bff/app.py`）。契约细节优先看 FED 各页 `API.md`（有则）；实现步骤看 [`routes/`](routes/)。
 
@@ -20,5 +20,6 @@ HTTP 前缀一律为 `/api`（见 `core/bff/app.py`）。契约细节优先看 F
 | tag | `APIs/tag`（`routes/` + `helpers/`） | [`routes/tag.md`](routes/tag.md) | Tag Facade 进度 IO；BFF catalog + runner 异步壳 |
 | post_process | `APIs/post_process` | [`routes/post_process.md`](routes/post_process.md) | Facade 目录摘要 / 启用 / adapters 写入 |
 | series_relation | `APIs/series_relation` | — | `modules.series_relation` Facade（list/get/save/run/results） |
+| dashboard | `APIs/dashboard` | — | `modules.dashboard` Facade（stocks / indicators / chart / finance） |
 
 分组准则见 [`GROUPING.md`](GROUPING.md)、架构见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。

@@ -17,6 +17,7 @@ import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { buildPortfolioEventChartOption } from '../lib/portfolioEventChart';
 import PortfolioTradeLifecycleTable from '../portfolioTradeLifecycleTable';
+import OpenAtEndBlock from '../openAtEndBlock';
 
 function formatRiskRatio(value) {
   if (!Number.isFinite(value)) return '—';
@@ -30,6 +31,8 @@ function CapitalAllocationReport({
   showStockGrid = true,
   showTradeChart = true,
   hideTitle = false,
+  onStockSelect,
+  stockLinkEnabled = false,
 }) {
   const { t } = useLocaleMessages('ui.strategy.');
   const resolvedTitle = title != null && title !== ''
@@ -42,7 +45,7 @@ function CapitalAllocationReport({
   const { stockSearch, setStockSearch, derivedStockRows, filteredRows } = useReportStockSearch(stockRows);
 
   const stockColumns = useMemo(() => [
-    stockCodeColumn({ t }),
+    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
     stockNameColumn(t),
     {
       field: 'tradeCount',
@@ -62,7 +65,7 @@ function CapitalAllocationReport({
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
-  ], [t]);
+  ], [onStockSelect, stockLinkEnabled, t]);
 
   if (!metrics || typeof metrics !== 'object') {
     return <ReportUnavailableHint />;
@@ -81,6 +84,8 @@ function CapitalAllocationReport({
       <PortfolioTradeLifecycleTable
         metrics={metrics}
         showChartAction={showTradeChart}
+        onStockSelect={onStockSelect}
+        stockLinkEnabled={stockLinkEnabled}
       />
 
       {showStockSampleGrid ? (
@@ -114,6 +119,7 @@ function CapitalAllocationReport({
             title={t('ui.strategy.report.capital.total_return', '总收益率')}
             titleTip={metricTips.totalReturnPct}
             value={`${metrics.totalReturnPct}%`}
+            hint={t('ui.strategy.report.capital.return_includes_open', '含未实现')}
           />
           <MetricCard
             title={t('ui.strategy.report.capital.calmar', '卡玛比率')}
@@ -271,6 +277,8 @@ function CapitalAllocationReport({
           />
         </MetricGrid>
       </ReportBlock>
+
+      <OpenAtEndBlock book={metrics.openAtEnd} kind="portfolio" t={t} />
     </div>
   );
 }

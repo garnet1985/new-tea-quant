@@ -16,7 +16,6 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Mapping, TypedDict, Union
 
-from core.infra.project_context import ProjectContext
 from core.modules.data_contract import ContractIssuer
 from core.modules.data_contract.contracts import DATA_KEY
 from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
@@ -30,11 +29,7 @@ SYSTEM_GLOBAL_DATA_KEYS = frozenset({
     DATA_KEY.STOCK_LIST,
     DATA_KEY.TRADE_CALENDAR,
 })
-
-# 回测默认自动注入的 per_entity 旁路数据（用户 settings.data 无需声明）
-SYSTEM_AUTO_REQUIRED_DATA_KEYS = (
-    DATA_KEY.STOCK_ST_PERIODS,
-)
+# data_period 旁路（st / halt）不在此手写：由挂载市场 risk_tags 推导
 
 SettingsInput = Union[StrategySettings, Mapping[str, Any]]
 
@@ -58,7 +53,7 @@ class StrategyDataResolver:
 
     职责：
     1. 解析 base + required 数据声明
-    2. 回测默认注入系统旁路数据（如 ``stock.st_periods``）
+    2. 按策略市场注入 risk_tags 声明的旁路（st / halt，推导；不依赖当时是否已 mount）
     3. 用 ContractIssuer.is_global() 分组为 global / per_entity
     4. 供 GlobalEntityCache（加载 global）与 JobBuilder（构建 per_entity job）消费
 
@@ -132,11 +127,9 @@ class StrategyDataResolver:
                 raise ValueError(f"data 声明重复 data_key: {data_key!r}")
             seen.add(data_key)
             items.append(item)
-        for auto_key in SYSTEM_AUTO_REQUIRED_DATA_KEYS:
+        for auto_key in self._auto_period_keys():
             key = str(auto_key)
             if key in seen:
-                continue
-            if not self._should_auto_inject(key):
                 continue
             items.append(
                 {
@@ -149,28 +142,34 @@ class StrategyDataResolver:
             logger.debug("auto-inject data declaration: %s", key)
         return items
 
-    def _should_auto_inject(self, data_key: str) -> bool:
-        """是否默认注入旁路 contract。
+    def _auto_period_keys(self) -> List[str]:
+        """策略市场 ``risk_tags`` 声明的旁路 key（推导，不手写）。
 
-        由当前 ``MarketRules`` 的 ``data.auto_inject_contract_keys`` 决定
-        （A 股含 ``stock.st_periods``；港/美为空）。未 mount 时：仅对
-        ``stock.kline.*`` base 保持旧行为（单测兼容）。
+        仅对 ``stock.kline.*`` base 的股票回测注入。
+        市场取 settings.market_id；未写时用已挂载市场，再否则用默认市场。
+        机会盘点在挂载市场规则之前就会分组声明，这里不能因未 mount 而跳过。
         """
-        key = str(data_key or "").strip()
-        if not key:
-            return False
         base_key = str(self.base.get("data_key") or "").strip()
-        if key == DATA_KEY.STOCK_ST_PERIODS and not base_key.startswith("stock.kline."):
-            return False
-        try:
-            from core.modules.market_rules import MarketRules
+        if not base_key.startswith("stock.kline."):
+            return []
+        from core.modules.market_rules import MarketRules
 
-            allowed = MarketRules.current().auto_inject_contract_keys()
-            return key in allowed
-        except RuntimeError:
-            if key == DATA_KEY.STOCK_ST_PERIODS:
-                return base_key.startswith("stock.kline.")
-            return False
+        try:
+            market_id = str(self._settings.get("market_id") or "").strip()
+            if not market_id:
+                try:
+                    market_id = str(MarketRules.current().market_id or "").strip()
+                except RuntimeError:
+                    market_id = MarketRules.default_market_id()
+            if not market_id:
+                raise RuntimeError("market_id 为空")
+            return list(
+                MarketRules.for_market(market_id).auto_inject_contract_keys()
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"无法确定回测市场，股票 K 线回测不能省略 ST/停牌数据: {exc}"
+            ) from exc
 
     @staticmethod
     def normalize_indicators(raw: Any) -> Dict[str, Any]:
@@ -231,10 +230,7 @@ class StrategyDataResolver:
         global_declarations: List[DataDeclaration] = []
         per_entity_declarations: List[DataDeclaration] = []
 
-        issuer = ContractIssuer()
-        issuer.discover(
-            user_space_path=ProjectContext.path.get_data_contract_root()
-        )
+        issuer = ContractIssuer.discover_merged()
         available_keys = set(issuer.list_available_keys())
 
         for declaration in self.issue_declarations():

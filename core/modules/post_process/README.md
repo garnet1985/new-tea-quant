@@ -1,8 +1,8 @@
 # PostProcess（`modules.post_process`）
 
-**模块：** `modules.post_process` · **版本：** `0.6.1`
+**模块：** `modules.post_process` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 
@@ -26,11 +26,11 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [公开 API](./API.md)
 - [快速开始](./QUICKSTART.md)
 - [架构](./docs/ARCHITECTURE.md)
 - [出口协议](./docs/PROTOCOL.md)
 - [PostProcessor](./docs/POST_PROCESSOR.md)
 - [术语表](./glossary.yaml)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)

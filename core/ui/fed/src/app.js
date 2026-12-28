@@ -16,10 +16,12 @@ import StrategyDesignPage from './pages/strategyDesignPage';
 import ScanPage from './pages/scanPage';
 import TagListPage from './pages/tagPage';
 import DataContractListPage from './pages/dataContractPage';
+import MarketRulesPage from './pages/marketRulesPage/marketRulesPage';
 import DataSourceListPage from './pages/dataSourcePage';
 import SeriesRelationListPage, {
   SeriesRelationDetailPage,
 } from './pages/seriesRelationPage';
+import DashboardListPage from './pages/dashboardPage';
 import PostProcessPage from './pages/postProcessPage';
 import SettingsPage from './pages/settingsPage';
 import UpdatePage from './pages/updatePage';
@@ -91,6 +93,10 @@ function App() {
               element={<DataContractListPage />}
             />
             <Route
+              path="/advanced/market-rules"
+              element={<MarketRulesPage />}
+            />
+            <Route
               path="/advanced/tags"
               element={<TagListPage />}
             />
@@ -98,6 +104,10 @@ function App() {
               <Route index element={<SeriesRelationListPage />} />
               <Route path="*" element={<SeriesRelationDetailPage />} />
             </Route>
+            <Route
+              path="/advanced/dashboard"
+              element={<DashboardListPage />}
+            />
             <Route
               path="/advanced/post-process"
               element={<PostProcessPage />}

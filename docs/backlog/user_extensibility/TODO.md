@@ -2,7 +2,24 @@
 
 **边界：** [BOUNDARY.md](./BOUNDARY.md)  
 **设计 SSOT：** [DESIGN.md](./DESIGN.md)  
+**Custom 内容：** [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)  
 **排期：** 向 **0.8.0**。语义澄清已基本收口。
+
+---
+
+## Custom 模块与 extension 内容
+
+契约：[CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)；Agent lanes：[../agent_0_6_2/OPEN.md](../agent_0_6_2/OPEN.md) 速查。
+
+当前布局：
+
+- 运算资产：`userspace/strategies/`
+- core 直接消费：`userspace/extension/{tags,tables,data_contract,data_source,adapters,post_processors,series_relation,agent}/`
+- custom 模块：`userspace/modules/<id>/`，同类内容在 `<id>/core/<kind>/`
+- 官网续传：`core/modules/ntq_external/core/data_source/`
+- 发现：`ModuleManager.list_content_roots`
+- 脚手架种子：`userspace/system/templates/`
+- LLM 供应商：`userspace/system/config/llm_providers/`
 
 ---
 
@@ -30,7 +47,7 @@
 - [x] 策略 editorSchemas：`ui.strategy.schema.*`（core/data/meta/portfolio/sampling/simulation/goal + summary；builders 接 `t`）
 - [x] 策略报告：`ui.strategy.report.*`（可见标签 + tip builders + 生命周期表/图 + 单股审阅）
 - [x] 欢迎页 + 安装向导：`ui.welcome.*` / `ui.setup.*`（含步骤 name/description 按 id 映射；BFF meta 作 fallback）
-- [x] `devcli.py p` 按新字段校验（`package`/`group`/`min_core_version`/`locale/en`；弃用 `compatible_core_versions`）
+- [x] `devcli.py p` 按新字段校验（`package`/`group`/`min_compatible_core`/`locale/en`；弃用 `compatible_core_versions`）
 - [x] BFF↔FED 协议稿：[`PROTOCOL.md`](./PROTOCOL.md)（v0.1；扩容=按 core 模块按需）
 - [x] FED：NumberField + 薄 `moduleProtocol` 解析器（种子 type）
 - [x] FED：设置页挂 `settings_nav` + `settings_content`
@@ -42,8 +59,8 @@
 - [x] Module Manager：disable 预览 + cascade 连带关闭（逆拓扑）；BFF `disable-preview` + `cascade`
 - [x] FED 设置页「模块」：catalog 列表 + custom 开关 + cascade 确认对话框
 - [x] modules catalog 出站 locale：`{name}.module_title` / `module_description`（缺词条回落 info）
-- [x] ntq_external → `package: custom`：gate + 调用方软降级；agent/bff 去掉硬依赖
-- [x] ntq_external → `userspace/modules/` + `devcli pu` 进 zip；位置 × package 双重校验
+- [x] ntq_external：`package: core`，路径 `core/modules/ntq_external/`；调用方软降级；agent/bff 无硬依赖
+- [x] ntq_external：`core/modules/ntq_external/`，`package: core`；位置 × package 双重校验
 - [x] Module Manager：装配序 `activation_order` / `list_active`；Locale 按拓扑合并文案
 - [x] Module Manager：启动装配 `activate_custom()`（BFF/CLI）；custom `activate()` 约定；ntq 经此登记 trace
 - [x] typed `is_enabled` 收敛：`post_process` / `strategy` / `tag` → `typed.*` 适配器 + Manager 写路径

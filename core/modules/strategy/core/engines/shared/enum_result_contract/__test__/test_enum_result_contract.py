@@ -152,6 +152,31 @@ def test_from_dict_reads_completed_goal_name() -> None:
     assert row.completed_goals[0].name == "expiration"
 
 
+def test_from_investment_open_mark_is_not_an_exit() -> None:
+    from core.modules.strategy.core.engines.shared.data_class.investment.enums import (
+        Lifecycle,
+    )
+
+    inv = _investment()
+    inv.lifecycle = Lifecycle.OPEN
+    inv.runtime_state.exit_info = None
+    inv.runtime_state.remaining_ratio = 1.0
+    inv.runtime_state.last_bar = {
+        "date": "20240108",
+        "close": 11.0,
+        "hfq": {"close": 12.0},
+    }
+    row = EnumResult.from_investment(inv)
+    assert row.exit_date == ""
+    assert row.exit_reason == ""
+    assert row.mark_date == "20240108"
+    assert row.mark_price == pytest.approx(11.0)
+    assert row.mark_price_hfq == pytest.approx(12.0)
+    assert row.mark_roi == pytest.approx(12.0 / 10.7 - 1.0)
+    assert row.remaining_ratio == pytest.approx(1.0)
+    assert row.holding_days == 5
+
+
 def test_from_investment_drops_runtime_and_keeps_fill() -> None:
     inv = _investment()
     row = EnumResult.from_investment(inv)

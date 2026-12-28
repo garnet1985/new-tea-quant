@@ -1,125 +1,69 @@
-# Progress 术语表
-# Version: 0.6.1
-# Compatible-Core: 0.6.1
+# 进度 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块只写进度树 / 频道快照；不存业务结果、机会列表、失败日志。「谁在跑」见 infra.job_pipeline。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 「现在有没有人在跑」见长任务管道。这里只记录这一条做到哪了。
 
 terms:
-  Progress:
+  进度:
+    also: Progress
+    id: progress
     definition: |
-      进度文件 Facade：一次任务一棵 JSON 进度树（或频道化 job 快照），供 CLI / BFF / 安装脚本
-      同一套读取。短时间多次 tick 会合并写盘。不管「全局是否允许再开长任务」——那是 JobPipeline；
-      本模块回答「这个任务内部做到哪了」。
-    in_code: "from core.infra.progress import Progress；start / tick / finish / read / channel"
-    aliases: []
-    avoid:
-      - "把 Progress 当成「谁在跑」的管道真相源"
-      - "在进度文件里塞业务结果列表"
+      一次任务对应一份进度文件，界面、命令行和安装脚本读取的都是同一套数据。
+      它不保存结果、机会列表或失败日志，那些由各业务模块自己保存；它也不决定现在能不能再开一条长任务。
 
-  Node:
+  单任务进度文件:
+    id: one-file
     definition: |
-      进度树上的一个节点：有 id、label、weight、status、done/total 或子 steps。
-      根节点和 steps 里每一项都是同一套结构，不要把步骤做成字段更少的另一种类型。
-    in_code: "contracts 节点结构；Progress.start(..., steps=[{id, ...}, ...])"
-    aliases:
-      - "进度节点"
-    avoid:
-      - "把步骤做成另一种字段更少的结构"
+      早期所有业务共用一份“当前进度”，后开始的任务会覆盖前一份。
+      现在每个任务各有一份文件，互不覆盖。
 
-  Root:
+  进度节点:
+    also: Node
+    id: node
     definition: |
-      一次任务最外层节点；一个根对应一个进度文件（node_id 作文件名，不能含路径分隔符）。
-      Progress.start(node_id, ...) 创建或覆盖这棵树。
-    in_code: "Progress.start(node_id, ...)；progress/{node_id}.json（树形根文件）"
-    aliases:
-      - "根节点"
-    avoid:
-      - "把 Root 叫成 module"
-      - "node_id 里带 / 或 \\"
+      整次任务和下面的每一步都使用同一种结构，可以按名称查找。
+      调用方不需要先声明“这是第几层”。
 
-  Leaf:
+  叶子节点刷新:
+    also: leaf / tick
+    id: leaf-tick
     definition: |
-      steps 为空的节点：自己的 ratio 来自 done / total。只有叶子能 tick；
-      在有子节点的父节点上 tick 会报错——父节点进度由子节点按 weight 汇总。
-    in_code: "Progress.tick(leaf_id, done, total, ...)"
-    aliases:
-      - "叶子"
-    avoid:
-      - "在有子节点的节点上调用 tick"
+      最底层的进度比例来自“已完成数量除以总数”，文档里把刷新这一动作叫做 tick。
+      有子步骤时，百分比由子步骤按权重汇总；直接在父步骤上刷新会报错。
 
-  Ratio:
+  比例和权重:
+    also: ratio / weight
+    id: ratio-weight
     definition: |
-      0～1 的完成比例。叶子 = done/total；有子节点时按各子 weight 加权汇总；完成时为 1。
-      UI 直接读 ratio / percent，不要在界面再算一遍权重。
-    in_code: "节点 ratio 字段；JobPipeline 挂载的 progress.ratio / percent"
-    aliases:
-      - "比例"
-      - "percent"
-    avoid:
-      - "由界面再算一遍权重"
+      最底层用“已完成数量除以总数”计算；父步骤按子步骤的权重加总。
+      不写权重时按 1 处理。权重为 0 表示这一步不推动父步骤的比例，但仍然可以显示出来。界面直接读取比例即可，不需要再算一遍。
 
-  Weight:
+  先写内存再落盘:
+    id: coalesced-write
     definition: |
-      节点相对同级的权重，省略时为 1。父 ratio 按子 weight 加权。
-      weight=0 表示不推动父节点 ratio（仍可显示该步），不是「没有这个节点」。
-    in_code: "start(..., weight=...)；steps 项里的 weight"
-    aliases:
-      - "权重"
-    avoid:
-      - "把 0 当成没这个节点的状态"
+      进度只在调用方刷新时变化，模块里没有定时器会自己往前走。
+      连续刷新时先修改内存，同一个进程马上就能读到；过一小段时间再把最新一版写入文件。如果进程突然退出，还没写出的那一次更新会丢失。
 
-  tick:
+  立即落盘:
+    also: drain
+    id: drain
     definition: |
-      更新一个叶子的 done/total，标为 running，并可打一行日志。调用一次更新一次；
-      短时间密集 tick 会合并写盘。不要对父节点 tick。
-    in_code: "Progress.tick(node_id, done, total, *, source, label, detail, log)"
-    aliases: []
-    avoid:
-      - "对非叶子 tick"
+      另一个进程要读取最新进度之前，应当先把内存里还没写出的内容写入磁盘。
+      这只表示进度已经落盘，不代表业务已经做完。
 
-  Channel:
+  阶段说明通道:
+    also: channel
+    id: channel
     definition: |
-      频道化 job 快照命名空间：路径 progress/{channel}/{file_key}.json，与树形根文件并列。
-      用于按业务域分隔一批 job 进度文件。infra 不写死 strategy / tag 等 channel 名——由调用方传入。
-      不要把内部 ProgressRecorder 当成公开导出。
-      注意：树形节点的 updated_at 是 unix int；channel 快照的 updated_at 是 ISO UTC 字符串。
-    in_code: "Progress.channel...；progress/{channel}/{file_key}.json"
-    aliases:
-      - "频道"
-    avoid:
-      - "在 infra 里写死 strategy / tag 等业务 channel 名"
-      - "把 ProgressRecorder 当成 infra 公开导出"
+      有的页面需要的不是百分比，而是“这一步叫什么、处在哪个阶段”。
+      按调用方给定的名字另存一份，写入时会立即替换文件。基础设施不预先规定这些名字。
 
-  drain:
+  过期清理:
+    also: prune
+    id: prune
     definition: |
-      立刻把内存里尚未落盘的进度树写到磁盘。默认写盘有合并延迟（见 NTQ_PROGRESS_FLUSH_DELAY）；
-      安装子进程或 BFF 轮询前应先 drain，否则另一进程可能读到旧文件。
-    in_code: "Progress.drain()"
-    aliases:
-      - "flush"
-    avoid:
-      - "把 drain 当成业务「完成进度」"
-
-  prune:
-    definition: |
-      启动新根树时顺带清理过期已结束进度文件，运行中的文件保留。阈值与保留天数见 progress_constants。
-    in_code: "store 内 prune；由 Progress.start 触发"
-    aliases: []
-    avoid:
-      - "手删 userspace progress 目录当正式 API"
-
-  NTQ_PROGRESS_DIR:
-    definition: |
-      覆盖进度根目录的环境变量。单测常用临时目录；未设时走 ProjectContext / 默认 tmp。
-    in_code: "os.environ['NTQ_PROGRESS_DIR']；paths.resolve_progress_directory"
-    aliases: []
-    avoid: []
-
-  NTQ_PROGRESS_FLUSH_DELAY:
-    definition: |
-      合并写盘延迟（秒）。设为 0 时 tick 后尽快落盘；默认见 progress_constants。
-    in_code: "os.environ['NTQ_PROGRESS_FLUSH_DELAY']"
-    aliases: []
-    avoid: []
+      开始一份新进度时，清掉已经结束且过期的旧文件，还在运行的则保留。
+      不要把手动删除目录当成正式用法。

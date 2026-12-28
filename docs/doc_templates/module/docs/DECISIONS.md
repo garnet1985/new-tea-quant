@@ -1,30 +1,17 @@
-# <Module Display Name> — 设计与决策
+# <Module Display Name> — 决策
 
 <!--
-  可选：无非平凡设计过程且无关键选型时删除本文件。
-  设计与决策合一文档：先写设计目标与方案思路（"为什么这么设计"），再列拍板决策（"定了什么"）。
+  可选：没有重要取舍时删除本文件。
+  只记抉择。现状理由放 DESIGN.md，不在这里写设计说明。
   决策点独立编号：DEC-01、DEC-02… 新增决策追加在末尾，不回头改历史条目。
 -->
 
 **模块：** `<namespace.module_name>` · **版本：** `<module.version>`
 
-**最低支持核心版本：** `<compatible_core_versions>`
+**最低兼容核心版本：** `<min_compatible_core>`
 
-`<一两句：本文记录本模块的设计目标、方案思路与拍板决策。>`  
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-`<要解决什么——业务目标 / 性能目标 / 其他，以及约束与上下文。>`
-
-- `<目标 1>`
-- `<目标 2>`
-
-## 方案与思路
-
-`<当时有哪些候选方案、怎么比较的、为什么这么走。可引用 [ARCHITECTURE.md](./ARCHITECTURE.md) 的现状描述，不重复粘贴。>`
+`<一两句：本文只记重要抉择。>`  
+现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

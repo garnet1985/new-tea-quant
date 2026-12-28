@@ -25,6 +25,21 @@ def _env_truthy(name: str) -> bool:
     return str(os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def _ensure_bootstrap_yaml() -> None:
+    """空 venv 下 UI 前置检查会导入 module_manager，需要 PyYAML。"""
+    try:
+        import yaml  # noqa: F401
+        return
+    except ModuleNotFoundError:
+        pass
+    from core.infra.utils import Utils
+
+    print("引导安装 PyYAML…", flush=True)
+    Utils.pkg.announce()
+    if Utils.pkg.run_pip(["install", "pyyaml==6.0.3"]) != 0:
+        raise RuntimeError("引导安装 PyYAML 失败\n" + Utils.pkg.pip_hint())
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     dev_port = ProjectContext.config.get_ui_dev_port()
     bff_port = ProjectContext.config.get_ui_bff_port()
@@ -46,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
 
     Setup.env.to_root_dir()
     Setup.env.ensure_venv(entry_script=Setup.env.repo_root() / "launcher.py")
+
+    try:
+        _ensure_bootstrap_yaml()
+    except Exception as e:
+        print(f"{i('error')} 启动失败: {e}", flush=True)
+        return 1
 
     mode = "开发" if args.dev else "生产"
     print(f"UI {mode}模式", flush=True)

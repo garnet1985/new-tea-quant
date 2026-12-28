@@ -1,8 +1,8 @@
 # Membership — 架构
 
-**模块：** `infra.membership` · **版本：** `0.6.1`
+**模块：** `infra.membership` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 职责与边界（结论）
 
@@ -10,7 +10,7 @@
 
 **职责：**
 
-- 从 `userspace/system/membership/membership_token.txt` 读取凭证
+- 从 `userspace/system/config/membership/membership_token.txt` 读取凭证
 - 写入新凭证（格式校验 + chmod 0600）
 - 查询凭证状态（configured / invalid / missing）
 - 清除凭证文件
@@ -29,7 +29,7 @@ infra/membership/
 ├── membership_constants.py  # 路径与格式正则
 ├── __init__.py              # 导出 Membership
 ├── API.md / glossary.yaml / README.md
-├── docs/                    # ARCHITECTURE · DECISIONS · USER_GUIDE
+├── docs/                    # ARCHITECTURE · DESIGN · DECISIONS
 └── __test__/                # test_api.py · TEST_CASES.md
 ```
 
@@ -66,8 +66,8 @@ flowchart TD
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README.md](../README.md)
 - [公开 API](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

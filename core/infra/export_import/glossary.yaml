@@ -1,95 +1,81 @@
-# Export / Import 术语表
-# Version: 0.6.1
-# Compatible-Core: 0.6.1
+# 导入导出 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块管打包 / 冲突预检 / 落盘；不解析业务依赖图（装完后的发现与校验由业务模块做）。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
 
 terms:
-  ExportImport:
+  导入导出:
+    also: ExportImport
+    id: export-import
     definition: |
-      制品导出与安装 Facade：把策略包 / 扩展包打成 zip，或从 zip 装进 userspace。
-      挂载 archive / install / types；不要直接 import BundleArchive / ArtifactCollector 等实现类，
-      也不要找已收成类方法的模块级 create_bundle_archive 自由函数。
-    in_code: "from core.infra.export_import import ExportImport"
-    aliases: []
-    avoid:
-      - "deep-import BundleArchive / ArtifactCollector 当公开 API"
-      - "模块级 create_bundle_archive 等自由函数"
+      把策略或扩展打包成带清单的压缩文件，或者把这样的压缩包安装到用户空间。
+      安装前会先检查本地是否已有同名文件，再按照这次的选择处理冲突。
 
-  bundle:
+  打包与安装:
+    id: export-vs-install
     definition: |
-      一次导出得到的制品归档：zip 内含文件树 + manifest.json。安装时读 manifest 决定装什么、
-      装到哪；不是「任意 zip 丢进 userspace」。
-    in_code: "ExportImport.archive；BundleArchive"
-    aliases:
-      - "归档包"
-      - "BundleArchive"
-    avoid:
-      - "把无 manifest 的普通 zip 当 bundle"
+      导出只负责把指定文件收进压缩包并写好清单。
+      安装则先解开压缩包，再对照清单查看本地已有什么，最后按这次选择的方式放进去。打包的人并不知道对方机器上已经存在什么。
 
-  ArtifactSpec:
+  制品包:
+    also: bundle
+    id: bundle
     definition: |
-      单个可打包制品的规格：源目录、归档内前缀、安装到 userspace 的相对路径。
-      收集阶段按若干 ArtifactSpec 收文件；安装阶段按 manifest 条目落盘。
-    in_code: "contracts.ArtifactSpec；ExportImport.types"
-    aliases: []
-    avoid: []
+      一次导出得到的压缩文件，里面是文件加上一份清单，文档里也叫 bundle。
+      安装时依据清单决定装什么、装到哪里；它不是随便一个压缩包丢进用户空间就能用。
 
-  BundleManifest:
+  打包说明:
+    also: ArtifactSpec
+    id: artifact-spec
     definition: |
-      归档清单：format_version + entries（每条对应一个制品/路径映射）。文件名固定
-      manifest.json，是安装器认 bundle 的契约；缺了就不能按本模块语义安装。
-    in_code: "manifest.json；contracts.BundleManifest / ManifestEntry"
-    aliases:
-      - "manifest.json"
-      - "ManifestEntry"
-    avoid: []
+      写明从哪个目录收集文件、放进包里的哪一段路径，以及安装时落到用户空间的哪里。
+      收集按照这份说明进行，安装则按照清单里的条目放置。
 
-  ConflictPolicy:
+  清单:
+    also: manifest
+    id: manifest
     definition: |
-      安装时目标路径已存在怎么办：reject（有冲突就失败）、skip_existing（跳过已有）、
-      overwrite（覆盖）。预检与真正安装都按同一策略解释。
-    in_code: "ExportImport.install.install(archive, userspace_root, policy)；contracts.ConflictPolicy"
-    aliases: []
-    avoid: []
+      包里的清单写明了格式版本和文件条目。
+      安装器只认这份清单；如果缺少清单，就不能按本模块的方式安装。
 
-  PreflightResult:
+  安装前检查:
+    also: preflight
+    id: preflight
     definition: |
-      安装前冲突预检结果：ok、conflicts、skipped、to_install 等，让调用方在写盘前知道
-      会碰什么。真正安装是另一步；预检本身不改 userspace。
-    in_code: "ExportImport.install.preflight(...)；contracts.PreflightResult"
-    aliases:
-      - "ConflictItem"
-      - "ConflictChecker"
-    avoid:
-      - "以为 PreflightResult 表示已经装完"
+      真正写入之前，先检查会碰到哪些已经存在的路径。
+      这一步不会改动用户空间；真正安装完成后的结果，会另外记录。
 
-  InstallResult:
+  冲突处理策略:
+    also: ConflictPolicy
+    id: conflict-policy
     definition: |
-      真正落盘后的安装结果：ok、installed、skipped、errors。与 PreflightResult 区分——
-      一个是事前，一个是事后。
-    in_code: "ExportImport.install 返回；contracts.InstallResult"
-    aliases:
-      - "BundleInstaller"
-    avoid: []
+      遇到同名文件时，不把处理方式写死在配置里，而是在每次安装的检查之后再选择。
+      可以整次放弃安装、跳过已有的同名文件，或者用新文件覆盖它。覆盖会丢掉本地已经改过的内容，所以默认先拒绝。
 
-  CollectedFile:
+  运行时文件排除:
+    also: RuntimeExcludes
+    id: runtime-excludes
     definition: |
-      收集阶段归档内的单文件条目：archive_path（包内路径）+ source_path（本机源路径）。
-      偏内部契约；调用方一般只传 ArtifactSpec，不手搓 CollectedFile。
-    in_code: "contracts.CollectedFile；ArtifactCollector 内部"
-    aliases:
-      - "ArtifactCollector"
-    avoid: []
+      回测结果、缓存和运行时生成的临时文件，在收集时就跳过。
+      这些是程序跑出来产生的东西，不是需要带走或分享的原始定义。
 
-  RuntimeExcludes:
+  压缩包路径校验:
+    also: zip-slip
+    id: zip-slip
     definition: |
-      打包收集时跳过的运行时目录与垃圾规则：results、cache、__pycache__ 等，避免把回测产物
-      打进分享包。不要再按 strategies/tags 路径写特殊 skip 分支——统一走这套 excludes。
-    in_code: "收集器 RuntimeExcludes 规则"
-    aliases:
-      - "runtime excludes"
-    avoid:
-      - "按 strategies/tags 路径再写特殊 skip 分支"
+      压缩包里每个文件的路径都必须落在目标目录之内。
+      绝对路径，或者用上一级目录跳出目标目录的条目，会直接拒绝。这类路径跳出的问题通常也被称为 zip-slip，目的是避免一个包写到用户空间之外。
+
+  标准库打包:
+    id: stdlib-zip
+    definition: |
+      不使用各个操作系统自带的压缩命令，而是用统一的标准方式打包。
+      这样在不同系统上打出来的包，内部结构保持一致。
+
+  装后校验归属:
+    id: no-dependency-graph
+    definition: |
+      文件放进用户空间之后，发现什么、检查什么，由策略、标签等业务模块自己负责。
+      本模块不处理这些业务之间的依赖关系。

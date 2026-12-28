@@ -1,110 +1,127 @@
-# Agent 术语表
-# Version: 0.6.1
-# Compatible-Core: 0.6.1
+# 助手 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# Provider/Navigator 边界见 docs/PROVIDER_AND_NAVIGATOR.md；裸补全通道见 infra.ai。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 一步装不下的运作见 docs/CONCEPTS.md。
 
 terms:
-  Agent:
+  助手:
+    also: Agent
+    id: agent
     definition: |
-      本模块 Facade：自然语言驱动 NTQ——列工具、调工具、跑多轮 run、管会话偏好。
-      公开静态方法 list_tools / call_tool / run / clear_session / remember / forget / list_preferences。
-      组 context、跑本机工具；不负责发现供应商或存 API Key（infra.ai）；也不挑 ntq 背后用哪家模型。
-    in_code: "from core.modules.agent import Agent"
-    aliases:
-      - "agent"
-    avoid:
-      - "把 Assistant 当成会执行工具的入口"
-      - "把 AgentManager 当公开入口"
-      - "deep-import core.agent_manager / run_loop / tool_catalog / policy"
+      用平常说话的方式驱动本机量化工具。它先判断你这句话想做什么，再按需要去查资料、写策略、读报告或运行扫描。
+      产品里的聊天窗口和命令行里的助手使用的是同一套能力。
 
-  Provider:
+  路由:
+    also: nav
+    id: nav
     definition: |
-      用户选定的一路 AI 出入口，全程只用这一路：要么 ntq（官网会员通道，模型由 Website 调度），
-      要么用户自备供应商之一（该供应商 API Key）。不是「通道里再拆三个 provider」，
-      也不是计费档 ask/work。与 infra.ai 的供应商配置配合；本模块锁定后一条路干到底。
-    in_code: "run 前锁定的 Provider；ntq | 用户自备"
-    aliases: []
-    avoid:
-      - "通道里再拆三个 provider"
-      - "与计费档 ask/work 混称"
+      在当前可以走的处理路径中，判断下一步应该办哪一类事，文档里也叫“导航”。
+      它只负责选路，不负责写文件或读报告。默认并不是每一步都要问大模型，只有标记为需要判断的地方才会询问模型。
 
-  Navigator:
+  意图:
+    also: intent
+    id: intent
     definition: |
-      本地意图分流：读用户话与 context，输出有序 kinds（guide / worker / identity / advice /
-      out_of_scope 等）。原称 gate。Website 的 phase=navigate 只为这次分流补选模型，
-      不代替本机 Navigator 出 kinds——分流在本地完成。
-    in_code: "本地 Navigator；kinds 列表；phase=navigate 仅选模型"
-    aliases:
-      - "分流"
-      - "原 gate"
-    avoid:
-      - "把 Navigator 当成 Website 专属逻辑"
-      - "以为意图分类在远端做完"
+      用户这句话属于哪一大类需求，例如解释、查找、动手做事、继续上次或闲聊。
+      它不是某一次工具调用，也不是计费档位。确定意图后，会挂上一套可以继续往下走的处理步骤。
 
-  kind / 流向:
+  执行链:
+    also: execution chain
+    id: execution-chain
     definition: |
-      Navigator 之后的处理分支（guide=说明/百科向、worker=要动本机工具、out_of_scope=不做等）。
-      决定后续调哪套提示与是否跑工具；不是 Provider，也不是计费档名。
-    in_code: "Navigator 输出的 kinds；guide / worker / …"
-    aliases:
-      - "处理方式"
-      - "流向"
-    avoid:
-      - "把 kind 叫成 Provider"
+      选好方向之后，真正调用工具做事的那一段流程，一段流程里可以使用一个或多个工具。
+      做完之后，要么把结果交给用户，要么回到选路，换一条路径继续。每段流程开始前必须先声明这一步允许使用哪些工具。
 
-  ToolSpec:
+  决策点:
+    also: DecidePoint
+    id: decide-point
     definition: |
-      登记给模型看的工具说明：名字、用途、参数 schema、是否已实现。只描述「能调什么」，
-      不含可执行函数本身。list_tools 返回这类规格；真正执行走 call_tool / RunLoop。
-    in_code: "Agent.list_tools → ToolSpec；tool catalog"
-    aliases:
-      - "工具规格"
-    avoid:
-      - "把可执行函数放进 list_tools 返回值"
+      只有明确标记出来的节点或连线，才会去询问大模型；没有标记的地方走固定规则或固定的下一步。
+      每次询问只推进到下一段可以执行的步骤，这样能减少空转和额度消耗。
 
-  RunLoop:
+  短期记忆:
+    also: short memory
+    id: short-memory
     definition: |
-      内部循环：锁定 Provider → 本地 Navigator 分流 → 按 kind 走 guide/worker 等 → 本机工具。
-      ntq 时模型由 Website 按 phase/intent 调度。实现不对外导出，不要从包根 import RunLoop。
-    in_code: "core/run_loop（内部）；Agent.run 触发"
-    aliases:
-      - "运行循环"
-    avoid:
-      - "从包根 import RunLoop"
+      记在一个聊天气泡里的执行进度：当前正在办哪类事、走到了哪里、试过哪些路径、停在哪里。
+      如果事情还没做完，会先收起来，下一句话可以接着做；做完后可以清掉。避免反复绕圈靠的是这些明确记录，而不是一段含糊的摘要。
 
-  Context:
+  长期记忆:
+    also: long memory / Global
+    id: long-memory
     definition: |
-      App 组给模型的材料：用户话、会话、说明书摘录、工具摘要、写入准则等。
-      本地负责组织 Context；远端（ntq）负责在此材料上选模型与计量。
-    in_code: "组 context 逻辑；发给模型的 messages/材料包"
-    aliases:
-      - "上下文材料"
-    avoid:
-      - "把 Context 当成 Provider"
+      记录跨越多个气泡的任务目标和最近几张任务卡，并且会压缩篇幅。
+      全局前提是偏好这类更长期的内容，清理会话时默认仍然保留。把当前这句话的进度收起来，并不等于写进了长期记忆。
 
-  SessionStore:
+  上下文材料:
+    also: Context
+    id: context-pack
     definition: |
-      会话落盘：跨会话 preferences（remember/forget），会话内 transcript 与局部 state。
-      不对外导出实现类。不要把工具 JSON 全文写入 transcript（噪声/泄密）。
-    in_code: "Agent.remember / forget / clear_session；会话目录"
-    aliases:
-      - "会话记录"
-    avoid:
-      - "把工具 JSON 全文写入 transcript"
+      每次需要判断时，从记忆和当前材料中筛选出的一份给模型看的内容，它不是第三套长期存储。
+      用完就丢掉。避免反复绕圈不依赖这份材料；材料太多时，先压缩再送进模型。
 
-  write policy:
+  借用与改交:
+    also: call / handoff
+    id: call-and-handoff
     definition: |
-      工具写文件前的硬检查（代码强制，不只写在系统提示里）。只允许相对路径落在
-      strategies/、extensions/tags/、extensions/post_process/adapters/、
-      extensions/post_process/post_processors/ 下；禁止整个 userspace，禁止 extensions/ai 密钥文件。
-    in_code: "core/policy 写入准则；写文件工具前置检查"
-    aliases:
-      - "写入准则"
-      - "policy"
-    avoid:
-      - "只写在系统提示里"
-      - "允许整个 userspace"
-      - "允许 extensions/ai 下的密钥文件"
+      “借用”是暂时用另一类事的步骤去取材料，取完后必须回到原来的事再回复，例如解释时先查一个事实。
+      “改交”是一开始判断错了，把这件事交给真正该处理的那一类，办完后不自动回来。同一句话里借用不能再次嵌套借用；改交最多一次，也不能绕回已经走过的类别。
+
+  红线:
+    also: redline
+    id: redline
+    definition: |
+      荐股、替你做买卖决定、承诺收益或保本，属于不能越过的红线。
+      明确来要推荐时会拒绝，并引导去写策略、做回测。同一段对话里反复碰到会直接拒绝。助手可以解释数字和结构，不能替你下交易决定。
+
+  做事:
+    also: work
+    id: work
+    definition: |
+      唯一会修改文件或启动任务的一类，包括扫描、写改策略、标签、更新数据、走势关联、后处理和导入导出。
+      写策略或标签时，通常先给出计划，等你确认后再写文件、检查、运行并读取报告。只想弄懂就走解释；要动手才走做事。
+
+  查找与解释:
+    also: search / explain
+    id: search-explain
+    definition: |
+      “查找”是找到答案并拿给你看，在应用里先查本地，不够再上网。“解释”是读懂概念、报告或代码，不写文件。
+      解释时材料不够，可以先借用查找，最后仍由解释来组织回复。分不清时偏向解释。
+
+  继续上次:
+    also: resume
+    id: resume
+    definition: |
+      当你只说“继续”、没有给出新的任务信息时，接上还没做完的动作。
+      找不到可以接着做的事时，会再次询问你，不随意猜测。任务还没结束、执行已经退出且该交的结果还没交时，会留下停点，方便下一句接着运行。
+
+  待确认事项:
+    also: pending / shelf
+    id: pending
+    definition: |
+      多步做事时会停下来等你确认。一段对话里最多同时挂三件：当前一件，旁边最多再放两件。
+      有正在等待确认的事时，下一句先判断是继续，还是先放下。放下只是把草稿放到一边，不是丢掉。
+
+  工具权限:
+    also: tool policy
+    id: tool-policy
+    definition: |
+      工具目录说明系统里有哪些工具，每一段执行步骤还要声明这一步允许使用哪些工具。
+      写文件前还有一道检查：只能写到策略、标签以及已启用的自定义模块中指定的位置，不能写整个用户空间，也不能碰密钥文件。
+
+  模型来源:
+    also: Provider
+    id: provider
+    definition: |
+      你选定之后全程只使用一路。一路是官网会员通道，模型由官网安排；另一路是你自己准备的供应商和密钥。
+      这句话该不该调用工具，仍由本机判断，官网不替本机做这个决定。
+
+  猫粮额度:
+    also: catfood
+    id: catfood
+    definition: |
+      走官网会员通道时的用量单位，一轮对话可能消耗额度，余额不足就不能继续使用会员通道。
+      你自己准备的密钥不走猫粮。步数上限只是极端情况下的兜底；避免反复绕圈主要依靠次数记录和当前这句话里的进度。

@@ -1,8 +1,8 @@
 # Export / Import — 架构
 
-**模块：** `infra.export_import` · **版本：** `0.6.1`
+**模块：** `infra.export_import` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 门面 `ExportImport` + 实现包 `core/`。词条见 [glossary.yaml](../glossary.yaml)。
 
@@ -44,7 +44,7 @@ core/infra/export_import/
 
 ```mermaid
 flowchart TB
-  Caller["调用方<br/>strategy.package / bff"] --> Facade[ExportImport]
+  Caller[调用方] --> Facade[ExportImport]
   Facade --> ArchiveNS[archive]
   Facade --> InstallNS[install]
   Facade --> TypesNS[types]
@@ -84,7 +84,7 @@ flowchart LR
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

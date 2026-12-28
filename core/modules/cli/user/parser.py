@@ -90,7 +90,9 @@ class UserParser:
     def _p_scan(sub: argparse._SubParsersAction) -> None:
         p = UserParser._cmd(sub, "scan", aliases=UserCommands.aliases_for("scan"), help="扫描当前投资机会")
         UserParser._add_strategy_target(p)
-        p.add_argument("--demo", action="store_true", help="demo 模式")
+        mode = p.add_mutually_exclusive_group()
+        mode.add_argument("--demo", action="store_true", help="这次用演示模式")
+        mode.add_argument("--strict", action="store_true", help="这次用严格模式")
 
     @staticmethod
     def _p_strategy_enumerate(sub: argparse._SubParsersAction) -> None:
@@ -329,7 +331,7 @@ class UserParser:
             sub,
             "series_relation",
             aliases=UserCommands.aliases_for("series_relation"),
-            help="多序列并置比较（``srel``；配置在 extensions/series_relation）",
+            help="多序列并置比较（``srel``；配置在 extension/series_relation）",
         )
         p.add_argument(
             "key",
@@ -462,7 +464,7 @@ class UserParser:
             sub,
             "import_data",
             aliases=UserCommands.aliases_for("import_data"),
-            help="导入演示数据包（userspace/.ntq/packages/demo；无则官网下载；-f 重新下载并重导；成功后保留本地包）",
+            help="导入演示数据包（userspace/system/.ntq/packages/demo；无则官网下载；-f 重新下载并重导；成功后保留本地包）",
         )
 
     @staticmethod

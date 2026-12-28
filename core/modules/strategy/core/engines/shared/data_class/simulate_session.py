@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence
 
 from core.modules.strategy.core.enums import SimulateKind
 from core.modules.strategy.core.services.discovery.data.discovered_strategy import (
@@ -72,8 +72,13 @@ class SimulateSession:
         *,
         stock_list: Optional[Sequence[str]] = None,
         latest_completed_trading_date: Optional[str] = None,
+        stock_rows: Optional[Mapping[str, Dict[str, Any]]] = None,
     ) -> "GlobalEntityCache":
-        """主线：用有效 settings seed 系统 global（stock list / calendar）。"""
+        """主线：用有效 settings seed 系统 global（stock list / calendar）。
+
+        ``stock_rows``（id → stock.list 完整行）补 list_date / board_lot，
+        供 MarketRules lot / period provider；缺省时 seed 退 id-only。
+        """
         from core.modules.strategy.core.services.entity_loader.global_entity_loader import (
             GlobalEntityCache,
         )
@@ -86,6 +91,7 @@ class SimulateSession:
         cache.seed_system_globals(
             stock_list=ids,
             latest_completed_trading_date=latest_completed_trading_date,
+            stock_rows=stock_rows,
         )
         cache.init_trade_calendar()
         self.global_entity_cache = cache

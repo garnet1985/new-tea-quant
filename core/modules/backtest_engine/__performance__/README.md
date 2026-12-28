@@ -1,10 +1,11 @@
 # 回测引擎 — 性能测试（`__performance__/`）
 
-**模块：** `modules.backtest_engine` · **版本：** `0.6.1`
+**模块：** `modules.backtest_engine` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
-用**固定空策略**测引擎跑得有多快（按股票分包 / 按时间切片 **分开测**）。
+用与 **userspace `demo/random_3pct` 同构的随机策略**测引擎跑得有多快（按股票分包 / 按时间切片 **分开测**）。  
+固定 `probability=0.03` / `seed=1`，可重复；合成行情入库，不依赖真实行情库。
 
 一次 `bpe`/`bps` 会按 `config.DEFAULT_STOCK_COUNT` 自动跑 **三档**（25%/50%/100%），
 并写 `OVERALL.md`（趋势、线性、固定成本 T0）。
@@ -16,7 +17,15 @@
 | `… --db mysql` | 同上，改用 MySQL | 读 userspace 的 mysql 配置 |
 | `… --db pgsql` | 同上，改用 PostgreSQL | 读 userspace 的 postgresql 配置 |
 
-两套策略固定不变（不选股、不产生交易机会）；优化引擎后分别对比**总执行时间**才有意义。两种模式不要直接比谁更快。
+两套策略只差 `simulation.execution.mode`；hooks / 概率与 demo 随机策略对齐。优化引擎后分别对比**总执行时间**才有意义。两种模式不要直接比谁更快。
+
+## 与历史报告 / 真盘对照
+
+| 来源 | 策略 | 数据 | 用途 |
+|------|------|------|------|
+| `reports/0.4.0/` | **空策略**（无机会） | 合成库 | 历史归档；**勿与现基准比绝对值** |
+| `reports/{≥0.6.2}/` | **随机策略** | 合成库分档 | 正式 BE 回归基准 |
+| `cli.py se random_3pct` | 同 hooks | 真实行情全市场 | 产品体感 / 吞吐抽查 |
 
 ## 数据（直接写入，无 CSV）
 
@@ -25,7 +34,7 @@
 - 股票编号：`000000` … 连续编号（入库=最大股票数）
 - 日历：周末休市，工作日开市
 - K 线：固定规律价格（测快慢够用）
-- ST：不写（空表）
+- ST：不写（空表；fixture 关闭 risk 注入）
 - 跑测：同库截取前 N 只做分档，不反复 seed
 
 规模见 [`scripts/cmd/config.py`](./scripts/cmd/config.py)。数据规模没变时，`--reuse` 会跳过重建。
@@ -46,15 +55,15 @@ __performance__/
 │           ├── OVERALL.md
 │           └── N{500|1000|…}/{duckdb|mysql|pgsql}/
 ├── scripts/
-│   ├── test_strategies/       # 固定空策略（勿随意改）
+│   ├── test_strategies/       # 随机策略 fixture（勿改 hooks 语义）
 │   │   ├── entity_based/
 │   │   └── slice_based/
 │   └── cmd/
 │       ├── db_creation.py     # 建库 + 直接写入（duckdb / mysql / postgresql）
-│       ├── mysql_support.py   # MySQL 探测 / 安全建删库
-│       ├── postgresql_support.py  # PostgreSQL 探测 / 安全建删库
-│       ├── run.py             # 跑一种模式
-│       ├── synthetic.py       # 合成行情
+│       ├── mysql_support.py
+│       ├── postgresql_support.py
+│       ├── run.py
+│       ├── synthetic.py
 │       ├── clean_up.py
 │       └── …
 ├── .db/                       # 临时库（gitignore）

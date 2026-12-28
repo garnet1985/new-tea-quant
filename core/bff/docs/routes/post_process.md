@@ -2,7 +2,7 @@
 
 **模块：** `bff` · **版本：** `0.2.2`
 
-**最低支持核心版本：** `>=0.5.0`
+**最低兼容核心版本：** `>=0.5.0`
 
 编排见 `core/bff/APIs/post_process/`。FED 契约：`core/ui/fed/src/pages/postProcessPage/API.md`。
 

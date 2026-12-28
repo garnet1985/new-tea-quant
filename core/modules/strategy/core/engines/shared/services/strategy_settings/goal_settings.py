@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
 
@@ -50,9 +50,14 @@ class ExpirationConfig:
 
 @dataclass
 class GoalSettings(SettingsBase):
-    """``settings.goal`` — stop / take profit / expiration / protect / dynamic。"""
+    """``settings.goal`` — stop / take profit / expiration / protect / dynamic。
+
+    档位在第一次读取时解析，并按原始块的内容缓存。``_evaluate_goals`` 每个 tick
+    都会读这些属性；测试若就地改 ``raw_settings["goal"]``，内容变了会重新解析。
+    """
 
     raw_settings: Dict[str, Any]
+    _cache: Dict[str, Tuple[Any, Any]] = field(default_factory=dict, init=False, repr=False)
 
     @property
     def goal(self) -> Dict[str, Any]:
@@ -61,16 +66,22 @@ class GoalSettings(SettingsBase):
 
     @property
     def stop_loss_stages(self) -> Tuple[GoalStage, ...]:
-        return self._parse_stages(
-            self.goal.get("stop_loss"),
-            label="goal.stop_loss",
+        return self._cached(
+            "stop_loss",
+            lambda: self._parse_stages(
+                self._section_raw("stop_loss"),
+                label="goal.stop_loss",
+            ),
         )
 
     @property
     def take_profit_stages(self) -> Tuple[GoalStage, ...]:
-        return self._parse_stages(
-            self.goal.get("take_profit"),
-            label="goal.take_profit",
+        return self._cached(
+            "take_profit",
+            lambda: self._parse_stages(
+                self._section_raw("take_profit"),
+                label="goal.take_profit",
+            ),
         )
 
     @property
@@ -87,23 +98,83 @@ class GoalSettings(SettingsBase):
 
     @property
     def protect_loss(self) -> Optional[SideLossConfig]:
-        return self._parse_side_loss(
-            self.goal.get("protect_loss"),
-            label="goal.protect_loss",
-            default_name="protect_loss",
+        return self._cached(
+            "protect_loss",
+            lambda: self._parse_side_loss(
+                self._section_raw("protect_loss"),
+                label="goal.protect_loss",
+                default_name="protect_loss",
+            ),
         )
 
     @property
     def dynamic_loss(self) -> Optional[SideLossConfig]:
-        return self._parse_side_loss(
-            self.goal.get("dynamic_loss"),
-            label="goal.dynamic_loss",
-            default_name="dynamic_loss",
+        return self._cached(
+            "dynamic_loss",
+            lambda: self._parse_side_loss(
+                self._section_raw("dynamic_loss"),
+                label="goal.dynamic_loss",
+                default_name="dynamic_loss",
+            ),
         )
 
     @property
     def expiration(self) -> Optional[ExpirationConfig]:
-        return self._parse_expiration(self.goal.get("expiration"))
+        return self._cached(
+            "expiration",
+            lambda: self._parse_expiration(self._section_raw("expiration")),
+        )
+
+    def _section_raw(self, key: str) -> Any:
+        block = self.raw_settings.get("goal")
+        if not isinstance(block, dict):
+            return None
+        return block.get(key)
+
+    def _section_token(self, key: str) -> Any:
+        """原始块的值签名。就地改 ratio / stages 会换签名，从而丢掉缓存。"""
+        raw = self._section_raw(key)
+        if not isinstance(raw, dict):
+            return id(raw)
+        stages = raw.get("stages")
+        if not isinstance(stages, list):
+            return (
+                id(raw),
+                raw.get("ratio"),
+                raw.get("fixed_window_in_days"),
+                raw.get("mode"),
+                raw.get("close_invest"),
+                raw.get("exit_ratio"),
+                raw.get("name"),
+            )
+        bits = []
+        for item in stages:
+            if not isinstance(item, dict):
+                bits.append(id(item))
+                continue
+            actions = item.get("actions")
+            bits.append(
+                (
+                    item.get("ratio"),
+                    item.get("custom"),
+                    item.get("exit_ratio"),
+                    item.get("close_invest"),
+                    tuple(actions) if isinstance(actions, list) else actions,
+                    item.get("name"),
+                    item.get("id"),
+                    item.get("description"),
+                )
+            )
+        return (id(raw), tuple(bits))
+
+    def _cached(self, key: str, build: Callable[[], Any]) -> Any:
+        token = self._section_token(key)
+        hit = self._cache.get(key)
+        if hit is not None and hit[0] == token:
+            return hit[1]
+        value = build()
+        self._cache[key] = (token, value)
+        return value
 
     def apply_defaults(self) -> None:
         if "goal" not in self.raw_settings or not isinstance(

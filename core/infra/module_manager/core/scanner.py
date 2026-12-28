@@ -9,7 +9,6 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import yaml
 
-from core.infra.module_manager.constants import ENABLED_STATE_FILENAME
 from core.infra.module_manager.contracts import ModuleRecord
 from core.infra.module_manager.core.deps import index_by_name, parse_dependencies
 from core.infra.project_context import ProjectContext
@@ -23,7 +22,7 @@ _scan_cache: Optional[Tuple[float, Tuple[Any, ...], List[ModuleRecord]]] = None
 
 
 def enabled_state_path() -> Path:
-    return ProjectContext.path.get_user_config_root() / ENABLED_STATE_FILENAME
+    return ProjectContext.path.get_module_enabled_path()
 
 
 def clear_scan_cache() -> None:
@@ -122,7 +121,7 @@ def _iter_info_files() -> Iterator[Tuple[str, Path]]:
     project = Path(ProjectContext.path.get_project_root())
     for path in _iter_core_info_files(project):
         yield "core", path
-    custom_root = ProjectContext.path.get_userspace_root() / "modules"
+    custom_root = ProjectContext.path.get_modules_root()
     if custom_root.is_dir():
         for path in sorted(custom_root.rglob("module_info.yaml")):
             yield "custom", path
@@ -181,7 +180,7 @@ def _scan_modules_uncached(enabled_map: Dict[str, bool]) -> List[ModuleRecord]:
                 package="custom" if source == "custom" else "core",
                 group="custom" if source == "custom" else "core",
                 version="",
-                min_core_version="",
+                min_compatible_core="",
                 description="",
                 display_title=None,
                 root=root,
@@ -210,7 +209,7 @@ def _scan_modules_uncached(enabled_map: Dict[str, bool]) -> List[ModuleRecord]:
                 package=package,
                 group=str(data.get("group") or package),
                 version=str(data.get("version") or ""),
-                min_core_version=str(data.get("min_core_version") or ""),
+                min_compatible_core=str(data.get("min_compatible_core") or ""),
                 description=str(data.get("description") or ""),
                 display_title=data.get("display_title") or None,
                 root=root,
@@ -236,7 +235,7 @@ def _scan_modules_uncached(enabled_map: Dict[str, bool]) -> List[ModuleRecord]:
             package=package,
             group=str(data.get("group") or package),
             version=str(data.get("version") or ""),
-            min_core_version=str(data.get("min_core_version") or ""),
+            min_compatible_core=str(data.get("min_compatible_core") or ""),
             description=str(data.get("description") or ""),
             display_title=data.get("display_title") or None,
             root=root,
@@ -280,7 +279,7 @@ def _scan_modules_uncached(enabled_map: Dict[str, bool]) -> List[ModuleRecord]:
                     package=ignored_rec.package,
                     group=ignored_rec.group,
                     version=ignored_rec.version,
-                    min_core_version=ignored_rec.min_core_version,
+                    min_compatible_core=ignored_rec.min_compatible_core,
                     description=ignored_rec.description,
                     display_title=ignored_rec.display_title,
                     root=ignored_rec.root,
@@ -312,7 +311,7 @@ def _scan_modules_uncached(enabled_map: Dict[str, bool]) -> List[ModuleRecord]:
             package=rec.package,
             group=rec.group,
             version=rec.version,
-            min_core_version=rec.min_core_version,
+            min_compatible_core=rec.min_compatible_core,
             description=rec.description,
             display_title=rec.display_title,
             root=rec.root,

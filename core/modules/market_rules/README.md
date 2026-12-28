@@ -1,8 +1,8 @@
 # Market Rules（`modules.market_rules`）
 
-**模块：** `modules.market_rules` · **版本：** `0.6.1`
+**模块：** `modules.market_rules` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 按市场提供交易制度规则（涨跌停、手数、卖出限制、费用组件元数据等）。进程内 **mount 一次**，调用方询问当前规则，不在函数间传递 market id。
 
@@ -27,5 +27,5 @@
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)
-- [用户指南](./docs/USER_GUIDE.md)

@@ -29,11 +29,16 @@ def read_renew_ui_tasks() -> List[Dict[str, Any]]:
     return tasks
 
 
-def read_renew_ui_progress() -> Dict[str, Any]:
-    """当前 renew Progress：step 为源计数，sub 为正在跑的那一个。"""
+def read_renew_ui_progress(progress_id: str = "") -> Dict[str, Any]:
+    """当前 renew Progress：step 为源计数，sub 为正在跑的那一个。
+
+    指定了这次任务的 id 时，只读这一份。还没写出来就返回空进度，
+    避免把上一次已经完成的 100% 当成这一次的开头。
+    """
     from core.infra.progress import Progress
 
-    snap = Progress.latest("renew")
+    wanted = str(progress_id or "").strip()
+    snap = Progress.read(wanted) if wanted else Progress.latest("renew")
     if not isinstance(snap, dict):
         return _empty_progress()
     current = _deepest_running(snap)
@@ -53,11 +58,11 @@ def read_renew_ui_progress() -> Dict[str, Any]:
     }
 
 
-def read_renew_ui_status() -> Dict[str, Any]:
+def read_renew_ui_status(progress_id: str = "") -> Dict[str, Any]:
     """任务栏 + 进度（不含 BFF 本地 _ACTIVE / JobPipeline running）。"""
     return {
         "tasks": read_renew_ui_tasks(),
-        "progress": read_renew_ui_progress(),
+        "progress": read_renew_ui_progress(progress_id),
     }
 
 

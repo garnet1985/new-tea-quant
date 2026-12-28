@@ -16,6 +16,11 @@ if TYPE_CHECKING:
     )
 
 
+def lot_key(entity_id: str, investment_id: str) -> str:
+    """开仓索引：必须带 entity，否则跨股 investment_id 会串单。"""
+    return f"{str(entity_id or '').strip()}\t{str(investment_id or '').strip()}"
+
+
 @dataclass
 class PortfolioEvent:
     """资金回放事件（替换 legacy trigger/target）。

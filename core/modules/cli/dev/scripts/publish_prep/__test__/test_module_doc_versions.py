@@ -21,7 +21,7 @@ name: {name}
 package: core
 group: core
 version: "0.2.0"
-min_core_version: "0.2.0"
+min_compatible_core: "0.2.0"
 description: "t"
 dependencies: []
 changelog:
@@ -35,7 +35,7 @@ _API = """\
 
 **模块：** `{name}` · **版本：** `{ver}`
 
-**最低支持核心版本：** `{core}`
+**最低兼容核心版本：** `{core}`
 
 body
 """
@@ -115,23 +115,23 @@ def test_validate_rejects_api_core_compat_drift(tmp_path: Path) -> None:
     )
     (info.parent / "__test__" / "TEST_CASES.md").write_text(
         "**模块：** `modules.demo` · **版本：** `0.2.0`\n\n"
-        "**最低支持核心版本：** `0.2.0`\n",
+        "**最低兼容核心版本：** `0.2.0`\n",
         encoding="utf-8",
     )
     issues = validate_module_doc_versions(info_paths=[info])
-    assert any("最低支持核心版本" in x for x in issues)
+    assert any("最低兼容核心版本" in x for x in issues)
 
 
 def test_validate_rejects_missing_module_name(tmp_path: Path) -> None:
     info = _write_mod(tmp_path)
     api = info.parent / "API.md"
     api.write_text(
-        "# X\n\n**版本：** `0.2.0`\n\n**最低支持核心版本：** `0.2.0`\n",
+        "# X\n\n**版本：** `0.2.0`\n\n**最低兼容核心版本：** `0.2.0`\n",
         encoding="utf-8",
     )
     (info.parent / "__test__" / "TEST_CASES.md").write_text(
         "**模块：** `modules.demo` · **版本：** `0.2.0`\n\n"
-        "**最低支持核心版本：** `0.2.0`\n",
+        "**最低兼容核心版本：** `0.2.0`\n",
         encoding="utf-8",
     )
     issues = validate_module_doc_versions(info_paths=[info])
@@ -145,7 +145,7 @@ def test_sync_rewrites_cover_alias_and_number(tmp_path: Path) -> None:
     text = (info.parent / "__test__" / "TEST_CASES.md").read_text(encoding="utf-8")
     assert "**覆盖版本：**" not in text
     assert "**模块：** `modules.demo` · **版本：** `0.2.0`" in text
-    assert "**最低支持核心版本：** `0.2.0`" in text
+    assert "**最低兼容核心版本：** `0.2.0`" in text
     issues = validate_module_doc_versions(info_paths=[info])
     assert issues == [], "\n".join(issues)
 

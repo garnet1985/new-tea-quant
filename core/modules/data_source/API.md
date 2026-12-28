@@ -1,8 +1,8 @@
 # Data Source API 文档
 
-**模块：** `modules.data_source` · **版本：** `0.6.1`
+**模块：** `modules.data_source` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -26,7 +26,7 @@
 - **描述：** CLI / 脚本统一 renew 入口
 - **参数：**
   - `table_name`：绑定表名（如 `sys_data_stock_klines`）或 data source key；`None` = 全部已启用
-  - `force`：强制从默认起点重拉，跳过日缓存与 `renew_if_over_days`
+  - `force`：强制从默认起点重拉，跳过日缓存
 
 ### resolve_renew_target
 
@@ -64,7 +64,7 @@
 `DataSourceManager.fetch_freshness(source_names=None) -> (status_by_source, data_end)`（staticmethod）
 
 - **状态：** `beta`
-- **描述：** UI 数据源列表与懒加载新鲜度（实现在 `catalog/ui_catalog`）。BFF 只薄封装。
+- **描述：** UI 数据源列表与懒加载新鲜度（实现在 `catalog/ui_catalog`）。BFF 只薄封装。状态按上次成功更新和 `renew.update_every` 判断；`updated_through` 仍是数据日期。
 
 ### read_renew_ui_status / read_renew_ui_tasks / read_renew_ui_progress
 
@@ -88,7 +88,7 @@
 `DataSourceManager.sources_needing_renew() -> list[str]`
 
 - **状态：** `beta`
-- **描述：** CLI `renew list --json` 任务清单；BFF / agent 判断哪些源尚需 renew（依赖序）
+- **描述：** CLI `renew list --json` 任务清单；BFF / agent 判断哪些源尚需 renew（依赖序）。只含内置源（自定义源不进一键）。启用的 ``ONE_CLICK_ALWAYS_RENEW_KEYS``（如 ``adj_factor_event``）始终纳入，不因 freshness 已跟上而跳过
 
 ### scaffold_user_handler / write_user_handler_files / apply_mapping_entry / validate_user_handler
 

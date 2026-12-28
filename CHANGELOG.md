@@ -7,19 +7,55 @@
 新版本更新清单：
 `python devcli.py p -core_vx.x.x`
 
-[] (已自动化)同步 `core/system.json` 中的版本与 `new_features`（自 CHANGELOG 对应版本段落读取）
-[] (已自动化)同步版本徽章
-[] (已自动化)确保所有test都能跑过
-[] (已自动化)检查安装依赖的数据是不是齐全，是不是足够新
-[] (已自动化)npm run build 产生UI资产
-[] (已自动化)检查是不是有py3.11不支持的格式
-[] (已自动化)Ruff lint
-[] (快捷命令)是否需要更新init userspace，`python devcli.py pu`
-[] 检查是不是正确配置了.gitignore
-[] Changelog 里注明改动和可能存在的破坏性改动
-[] 更新模块文档（模块 readme，API，module_info 含 changelog）
-[] 有破坏性更改或者新的模块需要在module_info.yaml里更新core的依赖
-[] 更新项目README文档
+- [] (已自动化)同步 `core/system.json` 中的版本与 `new_features`（自 CHANGELOG 对应版本段落读取）
+- [] (已自动化)同步版本徽章
+- [] (已自动化)确保所有test都能跑过
+- [] (已自动化)检查安装依赖的数据是不是齐全，是不是足够新
+- [] (已自动化)npm run build 产生UI资产
+- [] (已自动化)检查是不是有py3.11不支持的格式
+- [] (已自动化)Ruff lint
+- [] (快捷命令)是否需要更新init userspace，`python devcli.py pu`
+- [] 检查是不是正确配置了.gitignore
+- [] Changelog 里注明改动和可能存在的破坏性改动
+- [] 更新模块文档（模块 readme，API，module_info 含 changelog）
+- [] 有破坏性更改或者新的模块需要在module_info.yaml里更新core的依赖
+- [] 更新项目README文档
+- [] 更新agent能力和文档
+- [] userspace里是不是指向了官网？有没有需要屏蔽的测试策略？
+
+
+
+---
+
+### v0.6.2 (2026-12-28)
+
+- 增加了数据看板，清晰看到股票的信息，K线，财报和核心指标
+- 加入了新的市场规则界面
+- 市场规则现在加入了时效性，回测的市场规则会随时间不同而不同
+- 加入了资金模拟层的逐股交易细节
+- Agent：重写记忆力模块，现在记忆由全局，短期和任务级三种构成
+- Agent：重构分流器（Navigator），精细化分流，并且加入二级分流
+- Agent：增加交接能力（Handoff），可以让任务流在不同分流之间互相调用
+- Agent：淘汰正则决策，使用大模型语言做分流决策，大大提高准确性和消除了语言限制
+- Agent：开放更多场景，现在agent可以去网上自行查找资料然后汇报，也可以闲聊
+- Agent：将复杂任务的结果模版化，让输出更加自然
+- Agent：优化了文档排布，内容和语气
+- 补上了命令行激活/禁止一个模块的能力
+- 补上了命令行能够装载会员执行凭证的能力
+- 修改了策略扫描逻辑，扫描的严格模式和会员无关
+- 加入了全局必要数据的检查，如果没有必要数据，所有需要依赖数据的功能都会停止
+- 修改策略回测器的精确性：未完成的交易或者模拟不再强行平仓并并入结果报告
+- 修改策略回测器的精确性：止损止盈不再使用收盘价，而是在盯盘时经过止损止盈点立即平仓
+- 决策模拟的买卖费用改为按成交日计，与资金回测同一套费率
+- 修改了官网发送数据的方式，现在更新最新的数据速度会大幅度提升，但依然很依赖您的互联网状况
+- 重新加回随机策略作为演示策略和性能测试策略的基准
+- 将外部官网服务（ntq external）和序列关系（series relation）重新挪回核心模块
+- 更改userspace的文件夹结构，合并一些配置，更新发现路径，让结构更加清晰
+- 修复冷启动安装：进度目录先写出 `userspace/system/.ntq/` 时，不再误判为已有 userspace
+- **破坏性改动** 与 0.6.1 及更早版本不兼容。请重新安装，不要从旧版自动升级。本版自动升级地板为 0.6.2
+
+---
+
 
 ---
 
@@ -37,6 +73,12 @@
 - 修复了严格扫描模式周末会因为数据不是最新而禁止扫描的问题
 - 修复了一些用户界面的体验和样式
 - 修复了agent轮询限制太小导致任务被强行中断的问题
+- 回测「涨停不买 / 跌停不卖」改为仅一字板（OHLC 全日贴涨/跌停价）才拦截；普通收盘涨跌停仍可按成交价成交
+
+---
+
+
+---
 
 ### v0.6.0 (2026-11-25)
 
@@ -57,7 +99,7 @@
 - 按照模块规范重新整理了安装模块
 - 演示数据包不再随仓库发布，改用使用官网下载，大幅度减小了安装包的大小。
 - 将所有和NTQ官网的通信收入ntq_external模块中；
-- `ntq_external` 迁至 `userspace/modules/`（`package: custom`），随 `userspace.zip`（`devcli pu`）安装；`import userspace.modules.ntq_external`；Module Manager 增加位置 × `package` 双重校验（路径与声明不一致则不可启用）
+- `ntq_external` 迁至 `userspace/modules/`（`package: custom`），随 `userspace.zip`（`devcli pu`）安装；`import core.modules.ntq_external`；Module Manager 增加位置 × `package` 双重校验（路径与声明不一致则不可启用）
 - 重制了整个演示策略和标签生成，让用例更加有引导和演示能力
 - 增加了数据契约演示用例
 - 加强了演示的扫描后处理的两个适配器：回测历史呈现和ntq邮件报告，会员可以有一定的邮件汇报扫描结果的测试额度
@@ -70,7 +112,7 @@
 - 仓库不再附带 FED source map 与 README 配图（配图改挂官网）；前端生产构建关闭 source map，减小下载体积
 
 具体改动：
-- A 非商用沿用 Apache 2.0 条款，商用需书面授权，并须去掉 `userspace/modules/ntq_external`（会员 AI、反馈、使用统计等打到 new-tea.cn 的客户端）
+- A 非商用沿用 Apache 2.0 条款，商用需书面授权，并须去掉 `core/modules/ntq_external`（会员 AI、反馈、使用统计等打到 new-tea.cn 的客户端）
 - B 策略钩子改为显式载荷：`is_opportunity(ctx, records)`、`on_calendar_slice(ctx, calendar_slice)`、`select_portfolio_entries(ctx, opportunities)`。跨日状态用 `ctx.state`，归因仍用 `ctx.capture`。删除 `has_opportunity`、`on_calendar_asof`、`on_pick_portfolio_member`、`calendar_asof_needs_by_entity`、`on_before_scan` / `on_after_scan`，以及 `signal_date` / `core_int` / `core_float` / `deterministic_roll`。
 - C 升级的依赖为：duckdb 1.5.6、PyMySQL 1.2.3、psycopg2-binary 2.9.13、requests 2.34.2、urllib3 2.8、Flask-CORS 6.0.5、NumPy 2.4.6、SciPy 1.17.1、pandas-ta-classic 0.8.32。UI 最小依赖改为 Flask 3.1，不再单独锁 Flask 2.3
 - D ruff 本版新加入 F821（未定义名字）、F402（循环变量盖住 import）、F811（重复定义未使用的名字）、B007（循环变量没用到）

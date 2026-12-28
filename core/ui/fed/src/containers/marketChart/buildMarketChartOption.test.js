@@ -1,4 +1,8 @@
-import { buildMarketChartOption } from './buildMarketChartOption';
+import {
+  buildMarketChartOption,
+  resolveZoomFocusIndex,
+  zoomRangeAroundIndex,
+} from './buildMarketChartOption';
 import {
   buildMarketChartOptionFromStockPayload,
   stockKlinePayloadToMarketChartModel,
@@ -362,6 +366,51 @@ describe('stockKlinePayload adapter', () => {
     expect(html).toContain('买入');
     expect(html).toContain('入场价');
     expect(html).toContain('开盘');
+    expect(html).toContain('涨跌');
+  });
+
+  it('shows close-to-close change from pre_close, else the previous bar', () => {
+    const option = buildMarketChartOptionFromStockPayload(
+      payload({
+        candles: [
+          { date: '20240103', open: 10, close: 11, low: 9.5, high: 11.2, volume: 1000, pre_close: 10 },
+          { date: '20240104', open: 11, close: 10.5, low: 10.2, high: 11.4, volume: 1100 },
+        ],
+      }),
+    );
+    const first = option.tooltip.formatter([
+      { seriesType: 'candlestick', axisValue: '20240103', dataIndex: 0 },
+    ]);
+    const second = option.tooltip.formatter([
+      { seriesType: 'candlestick', axisValue: '20240104', dataIndex: 1 },
+    ]);
+    expect(first).toContain('+10.00%');
+    expect(second).toContain('-4.55%');
+  });
+
+  it('computes change from unadjusted close and pre_close on qfq bars', () => {
+    const option = buildMarketChartOptionFromStockPayload(
+      payload({
+        candles: [
+          {
+            date: '20230217',
+            open: 21.58,
+            close: 23.8,
+            low: 21.21,
+            high: 23.8,
+            volume: 456789,
+            pre_close: 20.66,
+            raw: { close: 34.89, pre_close: 31.72 },
+          },
+        ],
+      }),
+    );
+    const html = option.tooltip.formatter([
+      { seriesType: 'candlestick', axisValue: '20230217', dataIndex: 0 },
+    ]);
+    expect(html).toContain('收盘 23.80');
+    expect(html).toContain('+9.99%');
+    expect(html).not.toContain('+15.20%');
   });
 
   it('keeps a scatter point for each staged exit', () => {
@@ -475,5 +524,31 @@ describe('stockKlinePayload adapter', () => {
     expect(buy.symbolSize(buy.data[0])).toBeGreaterThan(buy.symbolSize(buy.data[1]));
     expect(mid.symbolSize(mid.data[0])).toBe(buy.symbolSize(buy.data[0]));
     expect(end.symbolSize(end.data[0])).toBe(buy.symbolSize(buy.data[0]));
+  });
+
+  it('zooms around zoomFocusDate instead of the default end window', () => {
+    const cats = Array.from({ length: 400 }, (_, i) => String(20240101 + i));
+    const focusDate = cats[200];
+    const option = buildMarketChartOption({
+      categories: cats,
+      zoomFocusDate: focusDate,
+      panes: [{ id: 'price', heightRatio: 1, yAxis: { scale: true } }],
+      series: [{
+        type: 'candlestick',
+        paneId: 'price',
+        key: 'kline',
+        label: 'K线',
+        data: cats.map(() => [10, 11, 9, 12]),
+      }],
+    });
+    const zoom = option.dataZoom[0];
+    const expected = zoomRangeAroundIndex(cats.length, resolveZoomFocusIndex(cats, focusDate));
+    const defaultEnd = zoomRangeAroundIndex(cats.length, -1);
+    expect(zoom.start).toBeCloseTo(expected.start, 5);
+    expect(zoom.end).toBeCloseTo(expected.end, 5);
+    expect(zoom.start).toBeGreaterThan(0);
+    expect(zoom.end).toBeLessThan(100);
+    // 默认是末段窗口；focus 在中段时应明显不同
+    expect(zoom.start).not.toBeCloseTo(defaultEnd.start, 5);
   });
 });

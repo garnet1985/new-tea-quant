@@ -1,8 +1,8 @@
 # Tag API 文档
 
-**模块：** `modules.tag` · **版本：** `0.6.1`
+**模块：** `modules.tag` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -99,7 +99,7 @@
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** userspace 标签制品用例（实现在 `artifact_ops`）。CLI/agent 只薄封装。脚手架写 `extensions/tags/_template/empty_scenario`，`meta.key` 为目录叶名。`interpret_execute_result` 供异步壳共用成功判定。
+- **描述：** userspace 标签制品用例（实现在 `artifact_ops`）。CLI/agent 只薄封装。脚手架写 `tags/_template/empty_scenario`，`meta.key` 为目录叶名。`interpret_execute_result` 供异步壳共用成功判定。
 
 ### get_run_progress / seed_run_progress / mark_run_running / complete_run_progress / fail_run_progress / run_progress_callback
 

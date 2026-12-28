@@ -12,6 +12,55 @@ from core.modules.strategy.contracts import (
 )
 
 
+def test_api_candle_row_keeps_pre_close():
+    row = WorkbenchStockDetail._api_candle_row({
+        "date": "20200102",
+        "open": 10.126,
+        "high": 11,
+        "low": 9,
+        "close": 10.5,
+        "pre_close": 10,
+        "volume": 1000,
+    })
+    assert row["pre_close"] == 10.0
+    assert row["close"] == 10.5
+    assert row["open"] == 10.13
+
+
+def test_api_candle_row_omits_missing_pre_close():
+    row = WorkbenchStockDetail._api_candle_row({
+        "date": "20200102",
+        "open": 10,
+        "high": 11,
+        "low": 9,
+        "close": 10.5,
+    })
+    assert row is not None
+    assert "pre_close" not in row
+    assert "raw" not in row
+
+
+def test_api_candle_row_keeps_raw_close_and_pre_close():
+    row = WorkbenchStockDetail._api_candle_row({
+        "date": "20230217",
+        "open": 21.58,
+        "high": 23.80,
+        "low": 21.21,
+        "close": 23.80,
+        "pre_close": 20.66,
+        "raw": {
+            "open": 32.65,
+            "high": 34.89,
+            "low": 32.28,
+            "close": 34.889999,
+            "pre_close": 31.719999,
+        },
+    })
+    assert row["close"] == 23.80
+    assert row["pre_close"] == 20.66
+    assert row["raw"] == {"close": 34.89, "pre_close": 31.72}
+
+
 def test_enum_markers_use_trigger_date():
     inv = EnumResult(
         investment_id="opp1",
@@ -31,6 +80,68 @@ def test_enum_markers_use_trigger_date():
     assert markers[0]["type"] == "opportunity"
     assert markers[0]["detail"]["entry_date"] == "20200103"
     assert markers[0]["detail"]["result"] == "win"
+
+
+def test_portfolio_markers_separate_signal_and_fill():
+    enum = EnumResult(
+        investment_id="lot-1",
+        trigger_price_raw=10.0,
+        entry_price_raw=10.2,
+        exit_date="20200106",
+        exit_price_raw=11.5,
+    )
+    trades = [
+        {
+            "date": "20200102",
+            "side": "buy",
+            "entity_id": "000001.SZ",
+            "investment_id": "lot-1",
+            "price": 10.2,
+            "shares": 100,
+            "total_cost": 1025.4,
+        },
+        {
+            "date": "20200106",
+            "side": "sell",
+            "entity_id": "000001.SZ",
+            "investment_id": "lot-1",
+            "price": 11.1,
+            "shares": 100,
+        },
+    ]
+    candles = [
+        {"date": "20200102", "open": 10, "high": 11, "low": 9, "close": 10},
+        {"date": "20200106", "open": 11, "high": 12, "low": 10, "close": 11},
+    ]
+    markers = WorkbenchStockDetail._portfolio_markers(trades, candles, [enum])
+    assert [m["type"] for m in markers] == ["buy", "sell"]
+    assert markers[0]["detail"]["signal_price"] == 10.0
+    assert markers[0]["detail"]["fill_price"] == 10.2
+    assert markers[0]["detail"]["shares"] == 100
+    assert markers[0]["detail"]["cost"] == 1025.4
+    assert markers[1]["detail"]["cost"] == 1025.4
+    assert markers[1]["detail"]["signal_price"] == 11.5
+    assert markers[1]["detail"]["fill_price"] == 11.1
+    assert markers[0]["price"] == 9.0
+    assert markers[1]["price"] == 12.0
+
+
+def test_portfolio_markers_omit_signal_when_enum_missing():
+    trades = [
+        {
+            "date": "20200102",
+            "side": "buy",
+            "investment_id": "lot-9",
+            "price": 8.5,
+            "shares": 200,
+        },
+    ]
+    candles = [
+        {"date": "20200102", "open": 8, "high": 9, "low": 7, "close": 8.5},
+    ]
+    markers = WorkbenchStockDetail._portfolio_markers(trades, candles, [])
+    assert "signal_price" not in markers[0]["detail"]
+    assert markers[0]["detail"]["fill_price"] == 8.5
 
 
 def test_price_markers_enter_and_exit():

@@ -1,10 +1,11 @@
 name: modules.strategy
 package: core
 group: core
-version: 0.6.1
-min_core_version: 0.6.1
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 策略执行模块：Strategy facade 提供 scan / simulate / discovery namespace API。
 display_title: 验证，调试和感受您的策略 - Strategy模块
+site_title: 策略模块 (Strategy)
 dependencies:
 - modules.data_manager
 - modules.data_contract
@@ -24,14 +25,43 @@ dependencies:
 - infra.progress
 - infra.module_manager
 changelog:
+- version: 0.6.2
+  changes:
+  - 策略目录仍在 userspace/strategies
+  - 决策 info 行保留不复权 raw 收盘/昨收，供 K 线涨跌幅使用
+  - 目标档位第一次读取时解析并缓存，热路径不再每个 tick 重造 dataclass
+  - 资金回测和决策模拟共用同一套买卖入账；决策卖出费用按成交日
+  - 自然日持有天数收成 calendar_span；开仓键只留 lot_key
+  - 八份报告稿的 JSON 读写收成 JsonArtifact；三套指标字段仍各自保留
+  - 成交和目标判定按 PriceLayer 取价；后复权换层只留在 SafeBarValue
+  - 剩余股数按机会累计一份，持仓窗和未平仓都读这份账
+  - 枚举性能长叙述只在调试或 performance_detail=full 时落盘
+  - 归因三层旋钮和结局收成一张规格表
+  - 门面身份参数收成 strategy_key；删掉空的 engines/reporter
+  - 策略制品的语法检查和模板路径改走 Utils.source
+  - 期末未平仓单独成报告块，不进胜率和平均收益；max_holding 仍算已平仓
+  - 比例止损止盈按档位价成交，开盘跳过档位则按开盘价
+  - 部分卖出的最后一笔不再卖光；年化只用有持有天数的已平仓
+  - 比例减仓不足一手时不成交，并单独记入成交跳过
+  - 回撤持续算到收回前高；回测可选用区间内曾上市的股票池
+  - Kelly 样本按股票加机会号；持有交易日用开市日，年化分母不再用自然日
+  - 期末持仓默认盯市不平仓；部分卖出后继续按市价估值
+  - 组合回放与选仓同一天先卖后买；部分卖出不释放名额
+  - 全局时序按回测区间装入，每个时点只看见当天及以前
+  - 投资模拟逐笔表可点进单股 K 线；成交记录按股票认产物目录
+  - 机会盘点、价格回测、扫描的终端进度带上步骤名
+  - 恢复写盘短卡 docs/use_strategy_hooks.md（及 write_strategy / use_indicators / config_strategy_settings）；USER_GUIDE 断链补齐；反模式补 len(records)
+  - 补齐 how-to 短卡（run/report/workbench/decision/sharpe）与 HOW_TO_INDEX.md 短目录
+  - validate_artifact 对齐 to_usable（goal.ratio 等开跑硬门槛不再假绿）
+  - 扫描门闸：没有日 K 不能扫；严格只看日历覆盖和当天股票数是否接近上一开市日；身份只决定默认档
+  - 环境指纹计入当前库身份；换库名、主机或 DuckDB 文件后不再复用上一库的模拟结果
+  - 股票 K 线回测按策略市场加载 ST 与停牌时段，不再依赖当时是否已挂载市场规则
 - version: 0.6.1
   changes:
+  - 涨停不买 / 跌停不卖改为仅一字板拦截（普通收盘涨跌停仍可成交）
   - scan：BE batch 级 Progress 心跳，避免长扫描被 JobPipeline 误标超时
   - 对齐发行版本 0.6.1
 - version: 0.6.0
   changes:
   - is_enabled 经 ModuleManager typed.strategy.* 适配器
   - 仿真产物与 discovery 文件名常量迁至 constants/；conf 仅 defaults 占位
-hooks:
-  provides:
-  - strategy_hooks

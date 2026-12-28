@@ -81,12 +81,6 @@ class PathNamespace:
         return PathManager.resolve_userspace_target(raw)
 
     @staticmethod
-    def get_extensions_root() -> Path:
-        """获取 extensions 目录"""
-        from .path_manager import PathManager
-        return PathManager.get_extensions_root()
-
-    @staticmethod
     def get_system_root() -> Path:
         """获取 system 目录"""
         from .path_manager import PathManager
@@ -94,9 +88,15 @@ class PathNamespace:
 
     @staticmethod
     def get_membership_directory() -> Path:
-        """会员凭证目录：userspace/system/membership/"""
+        """会员配置与凭证目录：userspace/system/config/membership/"""
         from .path_manager import PathManager
         return PathManager.get_membership_directory()
+
+    @staticmethod
+    def get_membership_config_path() -> Path:
+        """官网地址等会员配置：userspace/system/config/membership/membership.json"""
+        from .path_manager import PathManager
+        return PathManager.get_membership_config_path()
 
     @staticmethod
     def get_membership_token_file() -> Path:
@@ -123,6 +123,18 @@ class PathNamespace:
         return PathManager.get_user_prefs_root()
 
     @staticmethod
+    def get_data_config_path() -> Path:
+        """用户数据配置：userspace/system/config/data/data.json"""
+        from .path_manager import PathManager
+        return PathManager.get_data_config_path()
+
+    @staticmethod
+    def get_worker_config_path() -> Path:
+        """用户调度配置：userspace/system/config/worker/worker.json"""
+        from .path_manager import PathManager
+        return PathManager.get_worker_config_path()
+
+    @staticmethod
     def get_system_db_directory() -> Path:
         """获取系统数据库目录"""
         from .path_manager import PathManager
@@ -136,7 +148,7 @@ class PathNamespace:
 
     @staticmethod
     def get_backup_data_directory() -> Path:
-        """获取备份数据目录：userspace/system/backup/data/"""
+        """获取备份数据目录：userspace/system/db/backup/data/"""
         from .path_manager import PathManager
         return PathManager.get_backup_data_directory()
 
@@ -154,7 +166,7 @@ class PathNamespace:
 
     @staticmethod
     def get_packages_root() -> Path:
-        """静态数据包根目录：userspace/.ntq/packages/"""
+        """静态数据包根目录：userspace/system/.ntq/packages/"""
         from .path_manager import PathManager
         return PathManager.get_packages_root()
 
@@ -177,6 +189,24 @@ class PathNamespace:
         return PathManager.get_strategies_root()
 
     @staticmethod
+    def get_extension_root() -> Path:
+        """core 直接消费的扩展根：userspace/extension/"""
+        from .path_manager import PathManager
+        return PathManager.get_extension_root()
+
+    @staticmethod
+    def get_modules_root() -> Path:
+        """自定义模块根：userspace/modules/"""
+        from .path_manager import PathManager
+        return PathManager.get_modules_root()
+
+    @staticmethod
+    def get_module_enabled_path() -> Path:
+        """模块开关状态：userspace/modules/module_enabled.yaml"""
+        from .path_manager import PathManager
+        return PathManager.get_module_enabled_path()
+
+    @staticmethod
     def get_tags_root() -> Path:
         """获取 Tag 根目录"""
         from .path_manager import PathManager
@@ -184,7 +214,7 @@ class PathNamespace:
 
     @staticmethod
     def get_series_relation_root() -> Path:
-        """序列关系扩展根：userspace/extensions/series_relation/"""
+        """序列关系写根：userspace/extension/series_relation/"""
         from .path_manager import PathManager
         return PathManager.get_series_relation_root()
 
@@ -208,7 +238,7 @@ class PathNamespace:
 
     @staticmethod
     def get_data_source_root() -> Path:
-        """获取数据源根目录"""
+        """官网续传数据源根 ntq_external（发现仍走内容根聚合）。"""
         from .path_manager import PathManager
         return PathManager.get_data_source_root()
 
@@ -228,7 +258,7 @@ class PathNamespace:
 
     @staticmethod
     def get_tag_directory(tag_name: str) -> Path:
-        """获取指定 Tag scenario 的目录（``userspace/extensions/tags/{name}/``）。"""
+        """获取指定 Tag scenario 的目录（``userspace/extension/tags/{name}/``）。"""
         from .path_manager import PathManager
         return PathManager.get_tag_scenario_directory(tag_name)
 
@@ -271,32 +301,54 @@ class PathNamespace:
         return PathManager.is_safe_extension_id(name)
 
     @staticmethod
-    def get_extensions_tables_directory() -> Path:
-        """获取扩展表目录"""
+    def get_templates_root() -> Path:
+        """脚手架模板根：userspace/system/templates/"""
         from .path_manager import PathManager
-        return PathManager.get_extensions_tables_directory()
+        return PathManager.get_templates_root()
 
     @staticmethod
-    def get_post_process_extensions_directory() -> Path:
-        """后续处理扩展根：userspace/extensions/post_process/"""
+    def get_table_scaffold_template() -> Path:
         from .path_manager import PathManager
-        return PathManager.get_post_process_extensions_directory()
+        return PathManager.get_table_scaffold_template()
 
     @staticmethod
-    def get_adapters_directory() -> Path:
-        """后续处理适配器：userspace/extensions/post_process/adapters/"""
+    def get_data_contract_scaffold_template() -> Path:
         from .path_manager import PathManager
-        return PathManager.get_adapters_directory()
+        return PathManager.get_data_contract_scaffold_template()
 
     @staticmethod
-    def get_post_processors_directory() -> Path:
-        """后续处理声明：userspace/extensions/post_process/post_processors/"""
+    def get_adapter_scaffold_template() -> Path:
         from .path_manager import PathManager
-        return PathManager.get_post_processors_directory()
+        return PathManager.get_adapter_scaffold_template()
+
+    @staticmethod
+    def get_post_processor_scaffold_template() -> Path:
+        from .path_manager import PathManager
+        return PathManager.get_post_processor_scaffold_template()
+
+    @staticmethod
+    def get_data_source_handler_scaffold_template() -> Path:
+        from .path_manager import PathManager
+        return PathManager.get_data_source_handler_scaffold_template()
+
+    @staticmethod
+    def get_series_relation_scaffold_template() -> Path:
+        from .path_manager import PathManager
+        return PathManager.get_series_relation_scaffold_template()
+
+    @staticmethod
+    def get_strategy_scaffold_template() -> Path:
+        from .path_manager import PathManager
+        return PathManager.get_strategy_scaffold_template()
+
+    @staticmethod
+    def get_tag_scaffold_template() -> Path:
+        from .path_manager import PathManager
+        return PathManager.get_tag_scaffold_template()
 
     @staticmethod
     def get_llm_providers_directory() -> Path:
-        """大模型供应商：userspace/extensions/llm_providers/"""
+        """大模型供应商：userspace/system/config/llm_providers/"""
         from .path_manager import PathManager
         return PathManager.get_llm_providers_directory()
 
@@ -307,7 +359,7 @@ class PathNamespace:
 
     @staticmethod
     def get_agent_extensions_directory() -> Path:
-        """Agent 用户扩展：userspace/extensions/agent/"""
+        """Agent 本机覆盖：userspace/extension/agent/"""
         from .path_manager import PathManager
         return PathManager.get_agent_extensions_directory()
 
@@ -357,22 +409,22 @@ class PathNamespace:
         return PathManager.get_data_source_mapping_path()
 
     @staticmethod
-    def get_data_contract_root() -> Path:
-        """获取 Data Contract 根目录"""
-        from .path_manager import PathManager
-        return PathManager.get_data_contract_root()
-
-    @staticmethod
-    def get_data_contract_mapping_path() -> Path:
-        """获取数据契约映射路径"""
-        from .path_manager import PathManager
-        return PathManager.get_data_contract_mapping_path()
-
-    @staticmethod
     def get_userspace_ntq_directory() -> Path:
-        """获取 userspace NTQ 目录"""
+        """获取 userspace NTQ 目录：userspace/system/.ntq/"""
         from .path_manager import PathManager
         return PathManager.get_userspace_ntq_directory()
+
+    @staticmethod
+    def get_run_status_directory() -> Path:
+        """renew 任务栏状态：userspace/system/.ntq/run_status/"""
+        from .path_manager import PathManager
+        return PathManager.get_run_status_directory()
+
+    @staticmethod
+    def get_agent_lab_directory() -> Path:
+        """助理 lab 运行记录：userspace/system/.ntq/agent/lab/"""
+        from .path_manager import PathManager
+        return PathManager.get_agent_lab_directory()
 
     # ========== 策略路径扩展 API ==========
 
@@ -399,15 +451,6 @@ class PathNamespace:
         """获取 Tag scenario worker 文件路径"""
         from .path_manager import PathManager
         return PathManager.get_tag_scenario_worker_path(scenario_name)
-
-    # ========== 扩展路径补充 API ==========
-
-    @staticmethod
-    def get_data_contract_loaders_directory() -> Path:
-        """获取数据契约加载器目录"""
-        from .path_manager import PathManager
-        return PathManager.get_data_contract_loaders_directory()
-
 
 class MetaNamespace:
     """元数据操作命名空间"""
@@ -489,8 +532,8 @@ class ConfigNamespace:
         1. 加载 core/default_config/database/common.json（公用配置，包含 database_type）
         2. 加载 core/default_config/database/{database_type}.json（数据库专用配置）
         3. 合并：database_type 配置覆盖 common 配置
-        4. 加载 userspace/config/database/common.json（用户公用配置，如果存在）
-        5. 加载 userspace/config/database/{database_type}.json（用户数据库配置，如果存在）
+        4. 加载 userspace/system/config/database/common.json（用户公用配置，如果存在）
+        5. 加载 userspace/system/config/database/{database_type}.json（用户数据库配置，如果存在）
         6. 深度合并：用户配置覆盖默认配置
         7. 环境变量覆盖（最高优先级）
 
@@ -520,7 +563,7 @@ class ConfigNamespace:
 
         加载流程：
         1. 加载 core/default_config/{config_name}.json（默认配置）
-        2. 加载 userspace/config/{config_name}.json（用户配置，如果存在）
+        2. 加载 userspace/system/config 下对应覆盖文件（如果存在）
         3. 深度合并：用户配置覆盖默认配置
 
         Args:
@@ -555,7 +598,7 @@ class ConfigNamespace:
         获取全局基准股票指数列表（benchmark_stock_index_list）。
 
         - 默认值来自 core/default_config/data.json；
-        - 用户可以在 userspace/config/data.json 中覆盖或扩展该列表，
+        - 用户可以在 userspace/system/config/data/data.json 中覆盖或扩展该列表，
           合并逻辑由 ConfigManager.load_core_config 负责。
 
         Returns:

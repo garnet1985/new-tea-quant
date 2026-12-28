@@ -33,10 +33,42 @@ class TestMarketRulesFacade:
         assert rules.get_limit_ratio() == 0.1
         assert rules.get_limit_ratio_for_stock("688001.SH") == 0.2
         assert rules.get_limit_ratio_for_stock("600000.SH", status_tags=["st"]) == 0.05
+        # 昨收 10 → 涨停 11 / 跌停 9：一字 vs 普通贴板
+        assert rules.is_one_word_limit_up(11.0, 11.0, 11.0, 11.0, 10.0, "600000.SH")
+        assert not rules.is_one_word_limit_up(11.0, 11.0, 10.5, 11.0, 10.0, "600000.SH")
+        assert rules.is_at_limit_up(11.0, 10.0, "600000.SH")
+        assert rules.is_one_word_limit_down(9.0, 9.0, 9.0, 9.0, 10.0, "600000.SH")
+        assert not rules.is_one_word_limit_down(9.8, 9.9, 9.0, 9.0, 10.0, "600000.SH")
+        assert rules.is_at_limit_down(9.0, 10.0, "600000.SH")
         lot = rules.resolve_lot_size("688001.SH")
         assert isinstance(lot, LotSizeResolved)
         assert lot.min_lot == 200
         assert lot.lot_step == 1
+
+    def test_a_share_limit_follows_effective_period(self):
+        rules = MarketRules.mount("china_a_stock")
+        # 创业板改革日 2020-08-24：此前 ±10% / ST ±5%，此后含 ST 均为 ±20%
+        assert rules.get_limit_ratio_for_stock("300750.SZ", as_of_date="20200821") == 0.1
+        assert (
+            rules.get_limit_ratio_for_stock(
+                "300750.SZ", status_tags=["st"], as_of_date="20200821"
+            )
+            == 0.05
+        )
+        assert rules.get_limit_ratio_for_stock("300750.SZ", as_of_date="20200824") == 0.2
+        assert (
+            rules.get_limit_ratio_for_stock(
+                "300750.SZ", status_tags=["st"], as_of_date="20200824"
+            )
+            == 0.2
+        )
+        # 未传日期时用当前仍生效的规则
+        assert rules.get_limit_ratio_for_stock("300750.SZ") == 0.2
+        # 科创板开板日起 ±20%；北交所开市日起 ±30%，此前回到主板默认
+        assert rules.get_limit_ratio_for_stock("688001.SH", as_of_date="20190722") == 0.2
+        assert rules.get_limit_ratio_for_stock("830001.BJ", as_of_date="20211114") == 0.1
+        assert rules.get_limit_ratio_for_stock("830001.BJ", as_of_date="20211115") == 0.3
+        assert rules.get_limit_ratio_for_stock("600000.SH", as_of_date="20100104") == 0.1
 
     def test_us_and_hk(self):
         us = MarketRules.mount("us_stock")
@@ -127,6 +159,8 @@ class TestMarketRulesFacade:
         kr = MarketRules.mount("korea_stock")
         assert kr.calendar_market_id() == "KRX"
         assert kr.get_limit_ratio() == 0.3
+        assert kr.get_limit_ratio_for_stock("005930.KS", as_of_date="20150612") == 0.15
+        assert kr.get_limit_ratio_for_stock("005930.KS", as_of_date="20150615") == 0.3
         assert any(c["key"] == "securities_transaction_tax" for c in kr.fee_components())
         assert kr.tick_size(3000) == 5
 
@@ -310,3 +344,26 @@ class TestMarketRulesFacade:
         assert rules.name == "Demo"
         row = next(r for r in MarketRules.list_catalog_entries() if r["market_id"] == "demo_custom")
         assert row["source"] == "userspace"
+
+
+class TestAutoInjectDerivation:
+    """auto_inject_contract_keys 由 risk_tags data_period 推导。"""
+
+    def test_china_derives_st_and_halt(self):
+        rules = MarketRules.mount("china_a_stock")
+        inject = rules.auto_inject_contract_keys()
+        assert "stock.st_periods" in inject
+        assert "stock.halt_periods" in inject
+        # 虚拟 IPO key 不注入 contract
+        assert "stock.ipo_no_limit_periods" not in inject
+
+    def test_hk_derives_halt_only(self):
+        rules = MarketRules.mount("hong_kong")
+        inject = rules.auto_inject_contract_keys()
+        assert "stock.halt_periods" in inject
+        assert "stock.st_periods" not in inject
+
+    def test_all_markets_cover_halt(self):
+        for market_id in MarketRules.available_ids():
+            inject = MarketRules.mount(market_id).auto_inject_contract_keys()
+            assert "stock.halt_periods" in inject, market_id

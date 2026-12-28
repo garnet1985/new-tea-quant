@@ -127,6 +127,41 @@ def test_retry_deferred_fills_on_next_non_limit_bar() -> None:
     assert skips == 0
 
 
+def test_retry_deferred_fills_on_regular_limit_down_close() -> None:
+    """普通收盘跌停（非一字）不挡延期卖出。"""
+    rules = MarketRules.mount("china_a_stock")
+    skipped = [
+        {
+            "date": "20240110",
+            "exit_price": 9.0,
+            "exit_ratio": 1.0,
+            "reason": "stop_loss",
+            "exit_at_limit": True,
+        }
+    ]
+    # 次日 pre=9 → 跌停 8.1；收盘贴跌停但盘中有更高价
+    klines = [
+        _bar("20240110", o=9.0, h=9.0, low=9.0, c=9.0, pre=10.0),
+        _bar("20240111", o=8.5, h=8.6, low=8.1, c=8.1, pre=9.0),
+    ]
+    processed, pending, skips = retry_deferred_exits(
+        enter_price=10.0,
+        enter_price_hfq=10.0,
+        processed_goals=[],
+        skipped_goals=skipped,
+        klines=klines,
+        entity_id="600000.SH",
+        settings=_settings(allow_exit_at_limit_down=False),
+        market_rules=rules,
+    )
+    assert pending is None
+    assert len(processed) == 1
+    assert processed[0]["date"] == "20240111"
+    assert processed[0]["exit_price"] == pytest.approx(8.1)
+    assert processed[0]["exit_at_limit"] is False
+    assert skips == 0
+
+
 def test_replay_deferred_exit_moves_sell_date() -> None:
     rows = [
         _row(

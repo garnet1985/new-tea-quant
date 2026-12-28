@@ -1,16 +1,23 @@
-import React, { useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Heading,
   Loading,
   Message,
   Button,
+  Dialog,
   Section,
   Select as UiSelect,
   TextArea as UiTextArea,
   TextField as UiTextField,
 } from 'ui';
+import { showToast } from 'ui/message/toast';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import {
+  fetchDataSourceList,
+  getDataSourceDisplayLabel,
+  startDataSourceRenew,
+} from '../../../api/dataSourceApi';
 
 const LOCALE_PREFIX = 'ui.settings.data.';
 
@@ -38,6 +45,198 @@ function formatFeeComponents(t, components) {
     const ratePart = t('ui.settings.data.fee_rate', '：费率 {rate}', { rate });
     return `${head}${sideText}${ratePart}${min}`;
   }).join('\n');
+}
+
+function ForceRenewSection() {
+  const { t } = useLocaleMessages(LOCALE_PREFIX);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [rows, setRows] = useState([]);
+  const [sourceKey, setSourceKey] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
+
+  const loadSources = useCallback(() => {
+    setLoading(true);
+    setLoadError('');
+    fetchDataSourceList({ page: 1, limit: 500 })
+      .then((res) => {
+        const items = Array.isArray(res?.data) ? res.data : [];
+        setRows(items);
+        setSourceKey((prev) => {
+          if (prev && items.some((row) => row.name === prev)) return prev;
+          const firstReady = items.find((row) => row.can_renew);
+          return firstReady?.name || items[0]?.name || '';
+        });
+      })
+      .catch((err) => {
+        setLoadError(err?.message || t('ui.settings.data.force_load_failed', '无法加载数据源列表'));
+        setRows([]);
+      })
+      .finally(() => setLoading(false));
+  }, [t]);
+
+  useEffect(() => {
+    loadSources();
+  }, [loadSources]);
+
+  const options = useMemo(
+    () => rows.map((row) => {
+      const label = getDataSourceDisplayLabel(row) || row.name;
+      const origin = row.is_custom
+        ? t('ui.settings.data.force_origin_custom', '自定义')
+        : t('ui.settings.data.force_origin_system', '系统');
+      const blocked = row.can_renew
+        ? ''
+        : t('ui.settings.data.force_option_blocked', '（当前不可更新）');
+      return {
+        value: row.name,
+        label: `${label} · ${origin}${blocked}`,
+        disabled: !row.can_renew,
+      };
+    }),
+    [rows, t],
+  );
+
+  const selected = useMemo(
+    () => rows.find((row) => row.name === sourceKey) || null,
+    [rows, sourceKey],
+  );
+
+  const canForce = Boolean(selected?.can_renew) && !starting;
+
+  const handleConfirm = () => {
+    if (!selected?.can_renew || starting) return;
+    setStarting(true);
+    setStartError('');
+    startDataSourceRenew(selected.name, { force: true })
+      .then((started) => {
+        setConfirmOpen(false);
+        showToast({
+          status: 'info',
+          duration: 5000,
+          content: started?.queued
+            ? (started.reason || t(
+              'ui.settings.data.force_queued',
+              '已加入管道队列，当前任务结束后将自动强制更新',
+            ))
+            : t(
+              'ui.settings.data.force_started',
+              '已开始强制更新「{name}」',
+              { name: getDataSourceDisplayLabel(selected) },
+            ),
+        });
+      })
+      .catch((err) => {
+        setStartError(
+          err?.message || t('ui.settings.data.force_failed', '无法开始强制更新'),
+        );
+      })
+      .finally(() => setStarting(false));
+  };
+
+  return (
+    <Section className="settings-data__fields" gap="md" id="settings-force-renew">
+      <Heading level="h3" gap="none">
+        {t('ui.settings.data.section_force', '强制更新数据源')}
+      </Heading>
+      <p className="ntq-muted">
+        {t(
+          'ui.settings.data.force_intro',
+          '从会员权益起点全量重拉所选数据源（等同 CLI -f）。日常请用数据源页「一键更新」；此处用于排障、自定义源，以及必须重算历史窗的场景。强制更新 K 线等大体量源会很慢。',
+        )}
+      </p>
+      {loadError ? <Message status="error">{loadError}</Message> : null}
+      {loading ? (
+        <Loading
+          variant="inline"
+          message={t('ui.settings.data.force_loading', '正在加载数据源…')}
+        />
+      ) : (
+        <>
+          <UiSelect
+            label={t('ui.settings.data.force_source_label', '数据源')}
+            value={sourceKey}
+            onChange={(e) => setSourceKey(e.target.value)}
+            options={options}
+            displayEmpty={false}
+            hint={t(
+              'ui.settings.data.force_source_hint',
+              '含系统与自定义源。不可更新的项通常缺 Token。',
+            )}
+          />
+          <div className="settings-data__actions">
+            <Button
+              variant="primary"
+              icon="play"
+              disabled={!canForce || options.length === 0}
+              onClick={() => {
+                setStartError('');
+                setConfirmOpen(true);
+              }}
+            >
+              {t('ui.settings.data.force_action', '强制更新此项')}
+            </Button>
+            <Button
+              variant="glass"
+              icon="refresh"
+              iconSize="sm"
+              onClick={loadSources}
+              disabled={loading || starting}
+            >
+              {t('ui.settings.common.reload', '重新读取')}
+            </Button>
+          </div>
+        </>
+      )}
+
+      <Dialog
+        open={confirmOpen}
+        onClose={() => !starting && setConfirmOpen(false)}
+        title={t('ui.settings.data.force_confirm_title', '强制更新「{name}」？', {
+          name: getDataSourceDisplayLabel(selected) || sourceKey,
+        })}
+        size="md"
+        actions={(
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => setConfirmOpen(false)}
+              disabled={starting}
+            >
+              {t('ui.settings.common.cancel', '取消')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleConfirm}
+              disabled={starting || !canForce}
+            >
+              {starting
+                ? t('ui.settings.data.force_starting', '正在开始…')
+                : t('ui.settings.data.force_confirm', '确认强制更新')}
+            </Button>
+          </>
+        )}
+      >
+        <div className="settings-data__dialog-body">
+          <p>
+            {t(
+              'ui.settings.data.force_warn1',
+              '将跳过日缓存与「是否过期」门控，按会员权益起点重拉。大体量源（如 K 线）可能耗时很长、占用较多流量。',
+            )}
+          </p>
+          <p className="ntq-muted">
+            {t(
+              'ui.settings.data.force_warn2',
+              '日常增量请回数据源页使用一键更新。',
+            )}
+          </p>
+          {startError ? <Message status="error">{startError}</Message> : null}
+        </div>
+      </Dialog>
+    </Section>
+  );
 }
 
 export function SettingsDataPanel({
@@ -69,8 +268,11 @@ export function SettingsDataPanel({
 
   useEffect(() => {
     if (loading) return undefined;
-    if (location.hash !== '#retention') return undefined;
-    const el = document.getElementById('settings-retention');
+    const hash = String(location.hash || '').replace(/^#/, '');
+    if (hash !== 'retention' && hash !== 'force-renew') return undefined;
+    const el = document.getElementById(
+      hash === 'force-renew' ? 'settings-force-renew' : 'settings-retention',
+    );
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return undefined;
   }, [loading, location.hash]);
@@ -125,6 +327,13 @@ export function SettingsDataPanel({
             '策略未单独指定 market_id 时使用；费率 / 涨跌停 / T+N 等均由此规则包提供。',
           )}
         />
+        <Button
+          variant="ghost"
+          component={Link}
+          to="/advanced/market-rules"
+        >
+          {t('ui.settings.data.market_rules_link', '查看各市场规则')}
+        </Button>
         <UiTextArea
           label={t('ui.settings.data.fees_label', '当前规则费用（只读）')}
           value={selectedFeesText}
@@ -169,6 +378,8 @@ export function SettingsDataPanel({
           />
         </div>
       </Section>
+
+      <ForceRenewSection />
 
       <Section className="settings-data__form-actions" gap="md">
         <div className="settings-data__actions">

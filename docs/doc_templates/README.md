@@ -21,7 +21,7 @@ cp -R docs/doc_templates/module/ core/modules/foo/
 | 位置 | 文档 |
 |------|------|
 | **模块根**（有则必须在此） | `README.md`、`API.md`、`QUICKSTART.md`（可选）、`glossary.yaml`、`module_info.yaml` |
-| **`docs/`**（标准文档） | `ARCHITECTURE.md`、`DECISIONS.md`（可选）、`USER_GUIDE.md`、`CONCEPTS.md`（可选） |
+| **`docs/`**（标准文档） | `ARCHITECTURE.md`、`DECISIONS.md`（可选）、`CONCEPTS.md`（可选） |
 | **`docs/notes/`** | 临时 / 开发者自用；无模板、非正式契约 |
 | **`__test__/`** | `TEST_CASES.md` + `test_api.py`（必须） |
 | **`__performance__/`**（可选） | 正式本模块 bench：`README` / `CASES` / `inputs` / `scripts` / `results/<version>/` |
@@ -55,7 +55,6 @@ docs/doc_templates/module/
 └── docs/
     ├── ARCHITECTURE.md
     ├── DECISIONS.md           # 可选
-    ├── USER_GUIDE.md
     ├── CONCEPTS.md            # 可选
     └── notes/
 ```

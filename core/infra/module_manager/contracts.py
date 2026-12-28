@@ -23,7 +23,7 @@ class DependencySpec:
 
 @dataclass(frozen=True)
 class UnmetDependency:
-    """启用前检查未满足的一条依赖（或本模块 min_core_version）。"""
+    """启用前检查未满足的一条依赖（或本模块 min_compatible_core）。"""
 
     name: str
     reason: str  # missing | disabled | unhealthy | version_too_low | core_too_old | forbidden_edge
@@ -54,12 +54,33 @@ class DisablePreview:
 
 
 @dataclass(frozen=True)
+class ContentRoot:
+    """启用 custom 模块下某一内容 kind 的根目录。
+
+    ``module`` 为 custom 模块名；``source`` 现为 ``custom_module``。
+    """
+
+    kind: str
+    path: Path
+    module: Optional[str]
+    source: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "path": str(self.path),
+            "module": self.module,
+            "source": self.source,
+        }
+
+
+@dataclass(frozen=True)
 class ModuleRecord:
     name: str
     package: str
     group: str
     version: str
-    min_core_version: str
+    min_compatible_core: str
     description: str
     display_title: Optional[str]
     root: Path
@@ -81,7 +102,7 @@ class ModuleRecord:
             "package": self.package,
             "group": self.group,
             "version": self.version,
-            "min_core_version": self.min_core_version,
+            "min_compatible_core": self.min_compatible_core,
             "display_title": self.display_title,
             "description": self.description,
             "enabled": self.enabled,
@@ -117,6 +138,7 @@ class TypedEnabledBackend(Protocol):
 
 
 __all__ = [
+    "ContentRoot",
     "DependencySpec",
     "UnmetDependency",
     "DisablePreview",

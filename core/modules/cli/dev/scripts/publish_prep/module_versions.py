@@ -6,12 +6,12 @@
 统一 Markdown 文首（两行，硬性命名，禁止别名）：
 
 1. ``**模块：** `<name>` · **版本：** `<version>` ``
-2. ``**最低支持核心版本：** `<min_core_version>` ``
+2. ``**最低兼容核心版本：** `<min_compatible_core>` ``
 
 ``glossary.yaml`` 头注释：
 
 - ``# Version: <version>``
-- ``# Compatible-Core: <min_core_version>``（写版本号本身，不写 ``>=``）
+- ``# Compatible-Core: <min_compatible_core>``（写版本号本身，不写 ``>=``）
 """
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ _MD_MODULE_VERSION_RE = re.compile(
 _MD_VERSION_ONLY_RE = re.compile(rf"\*\*版本：\*\*\s*`?(?P<ver>{_SEMVER})`?")
 _GLOSSARY_VERSION_RE = re.compile(rf"^#\s*Version:\s*(?P<ver>{_SEMVER})\s*$", re.M)
 _GLOSSARY_CORE_RE = re.compile(r"^#\s*Compatible-Core:\s*(?P<ver>\S+)\s*$", re.M)
-_CORE_COMPAT_RE = re.compile(r"\*\*最低支持核心版本：\*\*\s*`(?P<ver>[^`]+)`")
+_CORE_COMPAT_RE = re.compile(r"\*\*最低兼容核心版本：\*\*\s*`(?P<ver>[^`]+)`")
 
 # 历史别名（校验时报非标准；sync 改写成标准头）
 _LEGACY_COVER_LINE_RE = re.compile(r"\*\*覆盖版本：\*\*[^\n]*")
@@ -71,7 +71,7 @@ _LEGACY_CORE_ALIAS_RE = re.compile(r"\*\*最低核心版本：\*\*[^\n]*")
 
 # 文首可被 sync 收口的字段行（不含「引入版本」）
 _MD_HEADER_FIELD_LINE_RE = re.compile(
-    r"^\*\*(?:模块|版本|最低支持核心版本|最低核心版本|覆盖版本|当前基线版本)：\*\*.*$"
+    r"^\*\*(?:模块|版本|最低兼容核心版本|最低核心版本|覆盖版本|当前基线版本)：\*\*.*$"
 )
 _GLOSSARY_HEADER_LINE_RE = re.compile(
     r"^#\s*(?:Version|Compatible-Core):\s*\S+\s*$"
@@ -140,7 +140,7 @@ def _standard_md_header(name: str, version: str, core_compat: str) -> str:
     return (
         f"**模块：** `{name}` · **版本：** `{version}`\n"
         f"\n"
-        f"**最低支持核心版本：** `{core_compat}`"
+        f"**最低兼容核心版本：** `{core_compat}`"
     )
 
 
@@ -290,23 +290,15 @@ def validate_module_info_changelog(
     return issues
 
 
-def _min_core_version(data: Dict[str, Any]) -> str:
-    """新字段 ``min_core_version``；兼容读旧 ``compatible_core_versions``（剥 ``>=``）。"""
-    raw = data.get("min_core_version")
-    if raw is None or str(raw).strip() == "":
-        raw = data.get("compatible_core_versions")
-    text = str(raw or "").strip()
-    if text.startswith(">="):
-        text = text[2:].strip()
-    elif text.startswith(">"):
-        text = text[1:].strip()
-    return text
+def _min_compatible_core(data: Dict[str, Any]) -> str:
+    """本模块还能在多旧的 core 上跑。只读 ``min_compatible_core``。"""
+    return str(data.get("min_compatible_core") or "").strip()
 
 
 def validate_module_info_schema(
     info_paths: Optional[Sequence[Path]] = None,
 ) -> List[str]:
-    """新 schema：package / group / version / min_core_version / locale(en)。"""
+    """新 schema：package / group / version / min_compatible_core / locale(en)。"""
     issues: List[str] = []
     core_system_versions: Dict[str, str] = {}
     for info_path in info_paths or iter_module_info_paths():
@@ -320,12 +312,12 @@ def validate_module_info_schema(
         assert data is not None
         package = str(data.get("package") or "").strip()
         version = str(data.get("version") or "").strip()
-        min_core = _min_core_version(data)
+        min_core = _min_compatible_core(data)
 
-        for key in ("package", "group", "version", "min_core_version", "description", "dependencies", "changelog"):
-            if key == "min_core_version":
-                if not min_core and "min_core_version" not in data and "compatible_core_versions" not in data:
-                    issues.append(f"{rel}: 缺少 min_core_version")
+        for key in ("package", "group", "version", "min_compatible_core", "description", "dependencies", "changelog"):
+            if key == "min_compatible_core":
+                if "min_compatible_core" not in data:
+                    issues.append(f"{rel}: 缺少 min_compatible_core")
                 continue
             if key not in data:
                 issues.append(f"{rel}: 缺少必需字段 {key}")
@@ -346,20 +338,20 @@ def validate_module_info_schema(
         if package == "core":
             if version and min_core and version != min_core:
                 issues.append(
-                    f"{rel}: core 的 version={version!r} 须等于 min_core_version={min_core!r}"
+                    f"{rel}: core 的 version={version!r} 须等于 min_compatible_core={min_core!r}"
                 )
             if version:
                 core_system_versions[rel] = version
+        if "min_core_version" in data or "compatible_core_versions" in data:
+            issues.append(
+                f"{rel}: 请改用 min_compatible_core（core 须等于 version；custom 可以更低）"
+            )
         # group 为 UI 自由标签，不强制等于 package
         if version and not _SEMVER_FULL.match(version):
             issues.append(f"{rel}: version={version!r} 须为 MAJOR.MINOR.PATCH")
         if min_core and not _SEMVER_FULL.match(min_core):
             issues.append(
-                f"{rel}: min_core_version={min_core!r} 须为单一版本号（禁止 >= 等 range）"
-            )
-        if "compatible_core_versions" in data and "min_core_version" not in data:
-            issues.append(
-                f"{rel}: 请将 compatible_core_versions 迁移为 min_core_version（单一版本号）"
+                f"{rel}: min_compatible_core={min_core!r} 须为单一版本号（禁止 >= 等 range）"
             )
 
         locale_en = info_path.parent / "locale" / "en"
@@ -390,7 +382,7 @@ def validate_module_info_schema(
 def validate_module_doc_versions(
     info_paths: Optional[Sequence[Path]] = None,
 ) -> List[str]:
-    """文档头模块名 / 版本 / 最低支持核心版本须与 ``module_info.yaml`` 一致。"""
+    """文档头模块名 / 版本 / 最低兼容核心版本须与 ``module_info.yaml`` 一致。"""
     issues: List[str] = []
     for info_path in info_paths or iter_module_info_paths():
         if not info_path.is_file():
@@ -400,13 +392,13 @@ def validate_module_doc_versions(
             issues.append(err)
             continue
         ssot = str(data.get("version") or "").strip()
-        core_compat = _min_core_version(data or {})
+        core_compat = _min_compatible_core(data or {})
         mod_name = str(data.get("name") or "").strip()
         if not ssot:
             issues.append(f"{_rel(info_path)}: 缺少 version")
             continue
         if not core_compat:
-            issues.append(f"{_rel(info_path)}: 缺少 min_core_version")
+            issues.append(f"{_rel(info_path)}: 缺少 min_compatible_core")
             continue
         if not mod_name:
             issues.append(f"{_rel(info_path)}: 缺少 name")
@@ -419,7 +411,7 @@ def validate_module_doc_versions(
             if _has_legacy_version_alias(header):
                 issues.append(
                     f"{rel}: 文首使用非标准版本字段（覆盖版本 / 当前基线版本 / 最低核心版本），"
-                    f"须改为标准两行头（模块·版本 + 最低支持核心版本）"
+                    f"须改为标准两行头（模块·版本 + 最低兼容核心版本）"
                 )
             found = _extract_standard_version(header, is_glossary=is_glossary)
             if found is None:
@@ -458,12 +450,12 @@ def validate_module_doc_versions(
                     )
                 else:
                     issues.append(
-                        f"{rel}: 文首未找到最低支持核心版本（应为 {core_compat}）"
+                        f"{rel}: 文首未找到最低兼容核心版本（应为 {core_compat}）"
                     )
             elif core_found != core_compat:
                 issues.append(
-                    f"{rel}: 最低支持核心版本 {core_found!r} "
-                    f"≠ module_info.min_core_version {core_compat!r}"
+                    f"{rel}: 最低兼容核心版本 {core_found!r} "
+                    f"≠ module_info.min_compatible_core {core_compat!r}"
                 )
     return issues
 
@@ -570,7 +562,7 @@ def sync_module_doc_versions(
         if err or not data:
             continue
         ssot = str(data.get("version") or "").strip()
-        core_compat = _min_core_version(data)
+        core_compat = _min_compatible_core(data)
         mod_name = str(data.get("name") or "").strip()
         if not ssot or not core_compat or not mod_name:
             continue

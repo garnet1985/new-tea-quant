@@ -34,13 +34,14 @@ new-tea-quant/
 │   ├── system.json         # 发行元数据 SSOT（SystemMeta 只读此文件）
 │   └── default_config/     # 默认配置 JSON
 ├── userspace/              # 用户数据与配置（gitignore 大部）
-│   ├── system/             # config / db / backup / updater 等
 │   ├── strategies/         # 用户策略包
-│   └── extensions/         # 用户扩展（tags / data_source / post_process…）
+│   ├── extension/          # core 直接消费的扩展（tags / tables / data_contract / data_source / adapters / post_processors / series_relation / agent）
+│   ├── modules/            # 可关 custom；开关状态在 module_enabled.yaml
+│   └── system/             # config / db / templates / updater / .ntq
 └── experiments/            # 实验与草稿（非产品路径）
 ```
 
-**运行时（通常不入库）：** `userspace/.ntq/`（如 job_pipeline 运行态、trace 等）。
+**运行时（通常不入库）：** `userspace/system/.ntq/`（如 job_pipeline 运行态、trace、数据包等）。
 
 ---
 
@@ -101,20 +102,23 @@ new-tea-quant/
 | [`market_rules`](../core/modules/market_rules/) | 市场交易规则（JSON + mount） | [README](../core/modules/market_rules/README.md) |
 | [`post_process`](../core/modules/post_process/) | `Strategy.scan` 机会协议规范化 + PostProcessor / Adapter | [README](../core/modules/post_process/README.md) |
 | [`agent`](../core/modules/agent/) | AI 助手：多轮对话、工具调度、写策略/读报告/跑扫描 | [README](../core/modules/agent/README.md) |
+| [`dashboard`](../core/modules/dashboard/) | 数据看板：股票列表（默认不含退市）、市场/板块/申万/地域/截止日期、K 线与财报 | [README](../core/modules/dashboard/README.md) |
 
 **AI 三角（勿混）：** `infra.ai` = 本机供应商补全；`modules.agent` = 对话与工具编排；`modules.ntq_external` = 官网会员 AI 通道。无独立 `modules.assistant`。
 
-策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`；scan 后处理见 `userspace/extensions/post_process/`。细节以各模块 README 与 `docs/` 为准。
+策略扩展约定：`userspace/strategies/<name>/` + `StrategyHooks`。scan 后处理在 `userspace/extension/adapters/` 与 `userspace/extension/post_processors/`。细节以各模块 README 与 `docs/` 为准。
 
 ---
 
-## 5.1 `userspace/modules`（可关自定义包）
+## 5.1 `userspace` 扩展与自定义模块
 
-| 模块 | 一句话 | 文档入口 |
+| 位置 | 一句话 | 文档入口 |
 |------|--------|----------|
-| `modules.ntq_external` | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全）；`package: custom`，默认可关 | 安装后见本地 `userspace/modules/ntq_external/`；仓库内设计备忘 [user_extensibility/DESIGN.md](backlog/user_extensibility/DESIGN.md)；随 [`userspace.zip`](../core/infra/setup/core/steps/init_userspace/assets/userspace.zip) 下发（`devcli.py pu`） |
+| `userspace/extension/` | core 直接消费的设置与代码 | [userspace/README.md](../userspace/README.md) |
+| `userspace/modules/` | `package: custom`，可关；模块内容在 `<name>/core/<kind>/` | [userspace/README.md](../userspace/README.md) |
+| `modules.ntq_external` | 与官网的唯一对接（页面链接、会员通道、反馈；AI 会员补全）；`package: core`，不可关 | [core/modules/ntq_external/](../core/modules/ntq_external/) |
 
-`module_info.package` 必须与路径一致（`userspace/modules/**` → `custom`）；仅声明不够。
+`module_info.package` 必须与路径一致（`userspace/modules/**` → `custom`，`core/**` → `core`）；仅声明不够。
 
 ---
 
@@ -197,6 +201,6 @@ Docker 说明见 [`docker.md`](./docker.md)。
 | 某个模块 API / 架构 | 该模块根下 `README.md`、`API.md`、`docs/` |
 | 新建模块骨架 | [`docs/doc_templates/`](./doc_templates/) |
 | 模块边界硬约束 | [`CORE_MODULE_STANDARDS.md`](../CORE_MODULE_STANDARDS.md) |
-| userspace 用户指南 | [`strategies`](../userspace/strategies/USER_GUIDE.md)、[`extensions/tags`](../userspace/extensions/tags/USER_GUIDE.md)、[`extensions/data_source`](../userspace/extensions/data_source/USER_GUIDE.md) |
+| 用户怎么用 | 知识库 wiki，例如 [如何编写策略](../core/modules/ntq_knowledge/wiki/wiki/strategy/write_strategy.md)、[创建标签](../core/modules/ntq_knowledge/wiki/wiki/create_tag.md)、[怎么更新行情](../core/modules/ntq_knowledge/wiki/wiki/ops/renew_data.md) |
 
 本文件只做**地图**；表结构、命令细节、设计取舍以各模块文档与代码为准。

@@ -19,6 +19,7 @@ def test_concurrent_data_manager_construct_initializes_db_once():
 
     def counting_initialize(self):
         init_count["n"] += 1
+        self._initialized = True
 
     errors: list[BaseException] = []
 
@@ -48,4 +49,33 @@ def test_concurrent_data_manager_construct_initializes_db_once():
 
     assert not errors
     assert init_count["n"] == 1
+    DataManager.reset_instance()
+
+
+def test_singleton_reinitializes_when_main_db_closed():
+    DataManager.reset_instance()
+    init_count = {"n": 0}
+
+    def counting_initialize(self):
+        init_count["n"] += 1
+        self._initialized = True
+
+    with patch.object(DatabaseManager, "__init__", return_value=None):
+        with patch.object(
+            DatabaseManager, "initialize", autospec=True, side_effect=counting_initialize
+        ):
+            with patch.object(DatabaseManager, "set_default"):
+                with patch.object(DatabaseManager, "create_all_base_tables"):
+                    with patch.object(DataManager, "_discover_tables"):
+                        with patch(
+                            "core.modules.data_manager.core.data_services.DataService"
+                        ) as ds_cls:
+                            ds_cls.return_value.index.sync_list_from_config = MagicMock()
+                            dm = DataManager()
+                            assert init_count["n"] == 1
+                            dm.db._initialized = False
+                            again = DataManager()
+
+    assert again is dm
+    assert init_count["n"] == 2
     DataManager.reset_instance()

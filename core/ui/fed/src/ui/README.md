@@ -57,7 +57,7 @@
 - **button**：`Button`（前后图标、纯图标、tooltip、`href`/`component` 外链自动后置 `>`）。品牌彩虹钮在 **`ntq-ui/rainbowButton`**。
 - **display**（图鉴 `/dev/ui/display`）：`Icon`；`avatar`；`tag`；`definitionList`。业务 Freshness 映射属 L2。
 - **data**（图鉴 `/dev/ui/data`）：`dataGrid`；`chartPanel`；`monthCalendar`；`metricCard` / `metricGrid`；`countTab` / `countBadge`。
-- **input**：`field`；`textField` / `textArea`；`checkbox`；`radio`；`switch`；`select`；`searchSelect`；`searchField`；`autocomplete`；`date` / `dateRange`。
+- **input**：`field`；`textField` / `textArea`；`checkbox`；`radio`；`switch`；`select`；`searchSelect`；`searchField`；`autocomplete`；`date` / `dateRange`；`fileDrop`。
 - **feedback**：`message` / `dialog` / `toast` / `HelpTooltip`；`loadingBars` / `loading` / `progressBar` / `progressRing`；`stepper`。
 - **ntq-ui**（图鉴仍挂在 `/dev/ui/ntq`）：见 [`ntq-ui/README.md`](../ntq-ui/README.md)。
 - 隐形图鉴 `/dev/ui` 合并展示 `ui` + `ntq-ui`。CSS 根类暂多仍为 `.ntq-*`（后续可改为 `ui-*`）。
@@ -65,7 +65,7 @@
 ### 统一导出（barrel）
 
 ```js
-import { Section, Heading, Message, Dialog, Button, Icon, TextField } from 'ui';
+import { Section, Heading, Message, Dialog, Button, Icon, TextField, FileDrop } from 'ui';
 import { BecomeMemberLink, MemberStrip, AppNav, RainbowButton } from 'ntq-ui';
 ```
 

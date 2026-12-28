@@ -212,6 +212,7 @@ export function useStrategyDesignExecution({
     patchExecutionSession,
     getExecutionState,
     strategyName,
+    t,
   ]);
 
   const handleRunCurrentStep = useCallback(() => {
@@ -308,7 +309,7 @@ export function useStrategyDesignExecution({
     return () => {
       cancelled = true;
     };
-  }, [activeRunId, isLoadingSettings, setSession, strategyName]);
+  }, [activeRunId, isLoadingSettings, setSession, strategyName, t]);
 
   useEffect(() => {
     if (!strategyName || !activeRunId) return undefined;
@@ -462,6 +463,7 @@ export function useStrategyDesignExecution({
     setAppliedSettings,
     setSession,
     strategyName,
+    t,
   ]);
 
   useEffect(() => {

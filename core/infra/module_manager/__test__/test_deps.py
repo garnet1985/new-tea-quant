@@ -56,7 +56,7 @@ def _write_custom(root: Path, name: str, *, version: str = "1.0.0", deps_yaml: s
                 "package: custom",
                 "group: tools",
                 f"version: {version}",
-                "min_core_version: 0.6.0",
+                "min_compatible_core: 0.6.0",
                 "description: test",
                 f"dependencies: {deps_yaml}",
                 "changelog: []",

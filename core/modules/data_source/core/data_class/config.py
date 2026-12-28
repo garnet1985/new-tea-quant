@@ -168,24 +168,27 @@ class DataSourceConfig:
     def get_needs_stock_grouping(self) -> Optional[bool]:
         return self._needs_stock_grouping
 
+    def get_update_every(self) -> Dict[str, Any]:
+        every = self._renew.update_every
+        unit = every.unit
+        if unit in ("daily", "day", "date"):
+            unit = "day"
+        elif unit in ("monthly", "month"):
+            unit = "month"
+        elif unit in ("quarterly", "quarter"):
+            unit = "quarter"
+        return {"unit": unit, "length": every.length}
+
     def get_renew_if_over_days(self) -> Optional[Dict[str, Any]]:
-        if self._renew.renew_if_over_days:
-            cfg = self._renew.renew_if_over_days
-            r = {"value": cfg.value}
-            if cfg.counting_field:
-                r["counting_field"] = cfg.counting_field
-            return r
         return None
 
     def get_renew_extra(self) -> Dict[str, Any]:
         return dict(self._renew.extra)
 
     def has_over_time_threshold(self) -> bool:
-        return self._renew.renew_if_over_days is not None
+        return False
 
     def get_over_time_threshold(self) -> Optional[int]:
-        if self._renew.renew_if_over_days:
-            return self._renew.renew_if_over_days.value
         return None
 
     def get_data_merging(self) -> Dict[str, Any]:

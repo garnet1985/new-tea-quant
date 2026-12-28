@@ -1,36 +1,117 @@
-# Version: 0.6.1
-# Compatible-Core: 0.6.1
-version: "0.1.0"
+# 市场规则 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
+#
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+
 terms:
-  - id: market_id
-    term: market_id
-    definition: >
-      市场规则包主键（如 china_a_stock）。进程 mount 时使用；不是数据表字段。
-    code: MarketRules.mount / MarketRuleset.market_id
-    avoid: [profile_id, market_profile]
+  市场规则:
+    also: market rules
+    id: market-rules
+    definition: |
+      一个市场里共用的交易规矩：涨跌停幅度、一手多少股、能不能当天卖出、默认费用怎样计算。
+      以前叫市场画像，容易和看盘里的同名词混淆，所以改成现在这个名字。
+      本模块不拉取行情，也不在盘中撮合成交。如果这些规矩写死在每个策略里，同一个市场会算出不同的成本。
 
-  - id: MarketRules
-    term: MarketRules
-    definition: >
-      模块门面：挂载与查询当前规则。调用方应 current()，不要层层传 ruleset。
-    code: core.modules.market_rules.MarketRules
+  市场编号:
+    also: market_id
+    id: market-id
+    definition: |
+      一套规则的名字，例如 A 股、港股、美股。挂载规则时使用这个编号。
+      它不是数据表里的字段。目前先覆盖股票市场，外汇、加密货币和商品不在本模块范围内。
 
-  - id: MarketRuleset
-    term: MarketRuleset
-    definition: >
-      单市场已解析规则实例（涨跌停、手数、卖出限制、L1 getters）。
-    code: contracts.MarketRuleset
-    avoid: [MarketBaseRules, profile]
+  挂载规则:
+    also: mount
+    id: mount
+    definition: |
+      策略或回测开始时先挂载一个市场，之后只问“当前规则”，不必在每个判断里把规则传来传去。
+      同一个进程里当前只有一套规则；测试时可以清除后再挂载另一套。
 
-  - id: mount
-    term: mount
-    definition: >
-      将某 market_id 设为进程当前规则；之后 current() 返回该套。
-    code: MarketRules.mount
+  当前规则:
+    also: MarketRuleset
+    id: current-ruleset
+    definition: |
+      已经挂载并解析好的那一套规则：涨跌停、手数、卖出限制，以及按日期查询的入口。
+      策略正式运行时先挂载规则，再问当前规则。读取文件和运行时提问，是前后两个步骤。
 
-  - id: pnl_color_rule
-    term: pnl_color_rule
-    definition: >
-      UI 涨跌配色：red_up（红涨绿跌）或 green_up（绿涨红跌）。
-    code: MarketRuleset.pnl_color_rule
-    avoid: [pnl_polarity]
+  规则文件:
+    also: markets/{id}.json
+    id: rules-file
+    definition: |
+      系统自带一份规则文件。用户空间里的同名文件只写改过的项目，或者新增一个市场编号。
+      升级时不应冲掉你改过的内容，也不要求你把整份文件复制一份。
+
+  用户覆盖:
+    id: userspace-overlay
+    definition: |
+      用户修改规则的位置在用户空间的市场配置目录里，合并由本模块负责。
+      可以只覆盖已有市场，也可以新增一个市场编号。
+
+  按日期生效:
+    also: effective_from / as_of_date
+    id: effective-range
+    definition: |
+      印花税、涨跌停幅度会随时间调整，规则可以写明从哪天到哪天有效。
+      查询时带上日期，就使用那一天的规矩；不带日期时，会去掉已经过期的项目，只留下当前仍然有效的部分。
+      如果文件里只留下今天的数字，回测以前的年份时就会误用今天的税率。
+
+  涨跌停:
+    id: price-limit
+    definition: |
+      当天价格最多能上涨或下跌多少。带上日期查询时，返回那一天的幅度。
+      哪只股票使用哪一条幅度，按完整股票代码匹配，不按“开头是哪几个数字”来分。旁边可以写给人看的说明。
+
+  代码匹配式:
+    also: id_pattern
+    id: id-pattern
+    definition: |
+      用完整的股票代码匹配一条规则，文档里把这种写法叫做“匹配式”。
+      多条规则都能匹配时，按照写明的优先级，或者按照匹配式的长短来选择。旧的“代码以什么开头”分支已经不再使用。
+
+  手数:
+    also: lot
+    id: lot
+    definition: |
+      一次最少买卖多少股，以及数量如何取整。规则文件可以声明怎样查手数。
+      真正用到的那份字段由调用方事先读好再传进来；策略正在判断买卖时，本模块不会自己去查数据库。
+
+  卖出限制:
+    also: T+
+    id: sell-limit
+    definition: |
+      买进之后哪一天才能卖出，这类限制由本模块的规则文件和查询入口提供。
+      T+ 是交易结算日的简称，加号后面的数字表示买进后要等几个交易日才能卖出。策略向规则查询，自己不解析规则文件。
+
+  费用组成:
+    also: fee_components
+    id: fee-components
+    definition: |
+      默认费用只有这一处来源，策略设置里原来的费率项已经去掉。
+      投资模拟按照成交当天的日期计算印花税。费用规则与策略自己的买卖想法分开。
+
+  开收盘时段:
+    also: session
+    id: session
+    definition: |
+      开盘、收盘、午休和时区写在市场规则里。
+      哪一天开市仍然由交易日历决定；回测怎样把一天拆成更短的时段，不归本模块管。
+
+  交易日历边界:
+    id: calendar-boundary
+    definition: |
+      市场规则知道一天里几点开盘、几点收盘，交易日历知道哪一天开市。
+      问“那一天的涨跌停或费用”找本模块；问“那一天开不开市”找交易日历。
+
+  停牌和风险标记:
+    also: halt / risk_tags
+    id: halt-and-risk
+    definition: |
+      停牌按起止日期记录；某一天没有停牌记录，就认为没有停牌。用户空间还可以叠加一层演示用的停牌区间。
+      策略正在判断买卖时，调用方把已经读好的记录交进来，本模块只负责判断和查找。
+
+  交易时不读数据库:
+    id: no-db-on-hot-path
+    definition: |
+      规则文件可以点名需要哪些数据。真正运行策略时，这些数据由调用方先读好再交进来。
+      自动注入哪些停牌类数据，由风险标记推导出来，不靠手写一份名单。挂载规则时自己去读表这种旧做法已经不再使用。

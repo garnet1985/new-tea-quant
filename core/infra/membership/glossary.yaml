@@ -1,62 +1,55 @@
-# Membership 术语表
-# Version: 0.6.1
-# Compatible-Core: 0.6.1
+# 会员凭证 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块只管本机凭证存取与格式；不做在线校验 / 续期（那是 ntq_external）；不向 HTTP 回传明文。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
+# 在线核验和会员资料见官网服务模块。
 
 terms:
-  Membership:
+  会员凭证:
+    also: membership token
+    id: membership-token
     definition: |
-      官网会员通用凭证 Facade：读写本地凭证文件、查 status、格式校验与权限收紧。
-      设置页写入；ntq_external / Agent 等只来这里读状态或（本机内部）读明文。
-      不做在线验证；HTTP 层只能用 status，不能回传 read() 明文。
-    in_code: "from core.infra.membership import Membership；token_file / read / status / save / clear"
-    aliases:
-      - "会员门面"
-    avoid:
-      - "把 AI Provider API Key 存进本模块"
-      - "在 HTTP 响应里返回 Membership.read() 明文"
+      官网会员中心发给你的一串凭证，是这台电脑上使用会员功能的唯一凭据。
+      它不是登录密码，也不是模型供应商的密钥。
 
-  membership_token:
+  只在本机保存:
+    id: local-store
     definition: |
-      官网会员中心签发的通用凭证字符串，格式 ntq_ + 48 位小写十六进制。
-      本机会员能力的唯一凭据；不是登录密码，也不是 infra.ai 的供应商 API Key。
-    in_code: "Membership.read() / save(token)；格式校验正则"
-    aliases:
-      - "通用凭证"
-      - "会员凭证"
-      - "membership token"
-    avoid:
-      - "密码"
-      - "API Key（AI 供应商 key 走 infra.ai）"
+      设置页负责写入，其他会员功能只负责读取。
+      在线核验、续期和会员资料不在这里处理；即使删掉官网模块，本机仍然要能保存和清除这份文件。
 
-  membership_token.txt:
+  凭证文件:
+    also: membership_token.txt
+    id: token-file
     definition: |
-      存放通用凭证的本地文本文件，固定路径 userspace/system/membership/membership_token.txt。
-      支持 # 注释行与空行，取第一行有效内容。Membership.token_file() 返回该 Path。
-    in_code: "Membership.token_file()；userspace/system/membership/membership_token.txt"
-    aliases:
-      - "凭证文件"
-    avoid: []
+      固定放在用户空间里的会员目录中。文件里可以有注释和空行，取第一行有效内容。
+      每次需要时才读写，不在内存中保留一份副本。
 
-  configured:
+  格式检查:
+    also: TOKEN_PATTERN
+    id: token-format
     definition: |
-      status 字段：凭证文件存在且内容是合法 membership_token 格式。
-      只表示「本机配好了」，不表示官网侧仍然有效或已登录——本模块不做在线校验。
-    in_code: "Membership.status()['configured']"
-    aliases: []
-    avoid:
-      - "已登录"
-      - "以为 configured 表示官网侧有效"
+      本机只检查这串文字的格式是否合法；格式不对的不会被记为已配置。
+      是否过期由官网判断，本模块不处理过期问题。
 
-  invalid:
+  文件权限:
+    also: "0600"
+    id: file-permission
     definition: |
-      status 字段：凭证文件存在但内容不符合 ntq_… 格式（粘贴残缺、写错东西等）。
-      与「过期」无关——是否过期由官网判定，本模块不感知。
-    in_code: "Membership.status()['invalid']"
-    aliases: []
-    avoid:
-      - "过期"
-      - "把 invalid 当成 configured 的反义而不查文件是否存在"
+      写入时把文件权限设置为只有当前用户能读。
+      这样同一台电脑上的其他用户无法打开这份凭证。
+
+  凭证状态:
+    also: configured / invalid / missing
+    id: token-status
+    definition: |
+      “已配置”只表示本机文件存在且格式合法，并不表示官网那边仍然有效，也不表示已经登录。
+      “格式不对”和“文件不存在”是两种不同状态，不能简单地把格式不对当成未配置。
+
+  明文保护:
+    id: no-plaintext-http
+    definition: |
+      给设置页看的状态只返回有没有配置、格式是否正确以及相对路径。
+      明文只提供给本机进程内的官网通道和命令行内部使用。凭证相当于登录密钥，一旦出现在网页响应或日志里就可能被转发出去。

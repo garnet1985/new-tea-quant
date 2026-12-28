@@ -1,8 +1,8 @@
 # Tag（`modules.tag`）
 
-**模块：** `modules.tag` · **版本：** `0.6.1`
+**模块：** `modules.tag` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 
@@ -31,7 +31,6 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)

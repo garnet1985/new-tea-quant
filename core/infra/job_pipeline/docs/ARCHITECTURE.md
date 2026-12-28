@@ -1,8 +1,8 @@
 # Job Pipeline — 架构
 
-**模块：** `infra.job_pipeline` · **版本：** `0.6.1`
+**模块：** `infra.job_pipeline` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 长任务登记表、串行队列与互斥的基础设施；BFF launcher / 管道坞经 `JobPipeline` 门面读写，细进度仍由 `infra.progress` 提供。
 
@@ -48,8 +48,8 @@ job_pipeline/
 │   └── running_reader.py
 └── docs/
     ├── ARCHITECTURE.md
-    ├── DECISIONS.md
-    └── USER_GUIDE.md
+    ├── DESIGN.md
+    └── DECISIONS.md
 ```
 
 ---
@@ -61,38 +61,47 @@ flowchart LR
   BFF["BFF launcher / runtime"] --> JP["JobPipeline"]
   FED["FED 管道坞 / Watch"] --> BFF
   BFF -.->|set_import_progress_reader| JP
-  JP --> Reg["registry_store<br/>running 槽"]
-  JP --> Que["queue_store<br/>pending"]
-  JP --> Live["liveness<br/>pid / stale"]
+  JP --> Reg[registry_store]
+  JP --> Que[queue_store]
+  JP --> Live[liveness]
   JP --> PV["progress_view"]
   PV --> Prog["infra.progress"]
   PV -.->|可选注入| ImportProg["Setup.runtime.read_import_progress"]
-  Reg --> Disk["userspace/.ntq/runtime"]
+  Reg --> Disk["userspace/system/.ntq/runtime"]
   Que --> Disk
 ```
 
 ---
 
-## 数据流
+## 主路径
+
+同时只跑一个长任务。没空就进等待队列；当前这条结束，再拉下一条。
 
 ```mermaid
-flowchart TD
-  Run[Run 按钮] --> BFF[BFF 校验]
-  BFF --> Submit[JobPipeline.submit]
-  Submit -->|空闲| Handler[handler + running_lease]
-  Submit -->|忙| Enq[enqueue pending]
-  Handler --> Fin[launcher finally]
-  Fin --> Notify[notify_job_finished]
-  Notify --> Adv[advance]
-  Read[GET /runtime/pipeline] --> Rec[recover]
-  Rec --> View[get_running_job / list_jobs]
+sequenceDiagram
+  participant UI as 界面
+  participant BFF
+  participant Pipe as JobPipeline
+  UI->>BFF: 开始
+  BFF->>Pipe: submit
+  alt 没有正在跑的任务
+    Pipe->>Pipe: 占槽并启动
+  else 已经有一条在跑
+    Pipe->>Pipe: 放进等待队列
+  end
+  Pipe-->>UI: 当前任务或队列
+  Note over Pipe: 这一条结束
+  Pipe->>Pipe: notify_job_finished
+  Pipe->>Pipe: advance 拉下一条
 ```
+
+读界面时先看进程还在不在。进程已经没了，清掉占槽再泵队列。长时间没有进度心跳，标成卡住，这时才允许放弃。
 
 ---
 
 ## 依赖（结论）
 
-- `infra.project_context`：定位 `userspace/.ntq/runtime`
+- `infra.project_context`：定位 `userspace/system/.ntq/runtime`
 - `infra.progress`：任务快照挂细进度摘要；abandon 时写 fail
 - **不**依赖 `infra.setup`：`import_data` 进度经 `set_import_progress_reader` 由 BFF 注入
 
@@ -104,6 +113,6 @@ flowchart TD
 
 - [README](../README.md)
 - [API.md](../API.md)
-- [设计与决策](./DECISIONS.md)
-- [用户指南](./USER_GUIDE.md)
+- [设计](./DESIGN.md)
+- [决策](./DECISIONS.md)
 - [术语表](../glossary.yaml)

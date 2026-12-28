@@ -21,6 +21,7 @@ import {
 import { normalizeEnumMetricsFromSummary } from '../reportMetrics/strategyReportMetricsNormalize';
 import StockEnumDetailReport from '../stockEnumDetailReport';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { pickFirstEventMarker } from './pickFirstEventMarker';
 
 /**
  * 逐股 K 线审阅：全屏弹窗，尽量占满视口以便看清主图 / 附图。
@@ -90,7 +91,15 @@ function ReportStockDetailView({
           stockId: stockCode,
         });
       }
-      if (cached && Array.isArray(cached.candles) && cached.candles.length > 0) {
+      if (Array.isArray(json?.candles) && json.candles.length > 0) {
+        candles = json.candles;
+        setStockKlineMemoryCache(cacheKey, {
+          candles,
+          indicator_series: indicatorSeries,
+          backtest_period: bp,
+          kline_params: params,
+        });
+      } else if (cached && Array.isArray(cached.candles) && cached.candles.length > 0) {
         candles = cached.candles;
         // 指标配置常变：优先用接口最新 series，避免缓存里旧 bbands 等盖住新指标
         if (!apiHasIndicators) {
@@ -98,21 +107,6 @@ function ReportStockDetailView({
         }
         backtestPeriod = cached.backtest_period || backtestPeriod;
         klineParams = cached.kline_params || klineParams;
-        if (apiHasIndicators) {
-          setStockKlineMemoryCache(cacheKey, {
-            candles,
-            indicator_series: indicatorSeries,
-            backtest_period: backtestPeriod,
-            kline_params: klineParams,
-          });
-        }
-      } else if (Array.isArray(candles) && candles.length > 0) {
-        setStockKlineMemoryCache(cacheKey, {
-          candles,
-          indicator_series: indicatorSeries,
-          backtest_period: bp,
-          kline_params: params,
-        });
       }
 
       setPayload({
@@ -132,7 +126,7 @@ function ReportStockDetailView({
     } finally {
       setLoading(false);
     }
-  }, [layerEnabled, stockCode, strategyName, versionId]);
+  }, [layerEnabled, stockCode, strategyName, versionId, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -153,10 +147,14 @@ function ReportStockDetailView({
     }
   }, [open]);
 
+  const firstEventFocus = useMemo(
+    () => pickFirstEventMarker(payload?.markers),
+    [payload],
+  );
+
   useEffect(() => {
     setPointerAsOf('');
     hoverGoalLevelsRef.current = null;
-    highlightGroupIdRef.current = null;
     if (clearHighlightTimerRef.current) {
       clearTimeout(clearHighlightTimerRef.current);
       clearHighlightTimerRef.current = null;
@@ -164,8 +162,12 @@ function ReportStockDetailView({
     const dates = (payload?.candles || [])
       .map((c) => String(c?.date || '').trim())
       .filter(Boolean);
-    zoomEndDateRef.current = dates.length ? dates[dates.length - 1] : '';
-  }, [payload]);
+    const focusDate = firstEventFocus?.date || '';
+    const focusGid = firstEventFocus?.groupId || null;
+    highlightGroupIdRef.current = focusGid;
+    // 有首个 event 时视窗落在该日附近；否则仍落在序列末段
+    zoomEndDateRef.current = focusDate || (dates.length ? dates[dates.length - 1] : '');
+  }, [payload, firstEventFocus]);
 
   useEffect(() => {
     payloadRef.current = payload;
@@ -188,10 +190,19 @@ function ReportStockDetailView({
     return map;
   }, [payload]);
 
-  // 基础 option 只跟 payload；hover 叠加用 setOption 合并，避免 mousemove 中 notMerge 拆 series
+  // 基础 option 跟 payload + 首个 event focus；hover 叠加用 setOption 合并，避免 mousemove 中 notMerge 拆 series
   const chartOption = useMemo(
-    () => buildMarketChartOptionFromStockPayload(payload, { t: tChart }),
-    [payload, tChart],
+    () => buildMarketChartOptionFromStockPayload(
+      payload
+        ? {
+          ...payload,
+          zoomFocusDate: firstEventFocus?.date || undefined,
+          highlightGroupId: firstEventFocus?.groupId || undefined,
+        }
+        : payload,
+      { t: tChart },
+    ),
+    [payload, tChart, firstEventFocus],
   );
 
   const syncHoverOverlay = useCallback(() => {
@@ -458,19 +469,25 @@ function ReportStockDetailView({
                 )}
               </p>
             ) : null}
+            {hasChart && activeLayer === 'portfolio' ? (
+              <p className="ntq-caption ntq-muted">
+                {t(
+                  'ui.strategy.report.detail.portfolio_marks',
+                  'K 线是前复权。青 pin 买入，卖出在 K 线上方。悬停标注成交价、成交股数和成本：成交价是投资模拟入账价，不是图上的复权价；成本是这笔买入花的钱（含费用），卖出点沿用同一笔。信号价来自机会盘点。',
+                )}
+              </p>
+            ) : null}
           </>
         )}
 
         {activeLayer === 'enum' ? (
           <StockEnumDetailReport metrics={enumMetrics} />
-        ) : (
+        ) : payload?.report?.message ? (
           <div className="ntq-report-stock-detail__report-placeholder">
             <h3 className="ntq-report-stock-detail__report-title">{t('ui.strategy.report.detail.stock_report', '单股报告')}</h3>
-            <p className="ntq-muted">
-              {payload?.report?.message || t('ui.strategy.report.detail.report_na', '该步骤单股报告尚未开放')}
-            </p>
+            <p className="ntq-muted">{payload.report.message}</p>
           </div>
-        )}
+        ) : null}
     </Dialog>
   );
 }

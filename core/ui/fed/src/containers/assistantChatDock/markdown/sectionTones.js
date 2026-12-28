@@ -1,0 +1,142 @@
+/** 对话卡片色。先命中的优先；「计划」盖过层名，避免「价格回测计划」被画成价格卡。 */
+
+const TONES = [
+  {
+    match: (text) => text.includes('计划'),
+    accent: '#a78bfa',
+    soft: '#ddd6fe',
+    border: 'rgba(167, 139, 250, 0.5)',
+    bg: 'radial-gradient(120% 70% at 100% 0%, rgba(167, 139, 250, 0.18), transparent 42%), rgba(12, 10, 24, 0.55)',
+    shadow: '0 0 0 1px rgba(167, 139, 250, 0.14), 0 12px 32px rgba(0, 0, 0, 0.28)',
+    slot: '#f5f3ff',
+    glow: 'rgba(167, 139, 250, 0.9)',
+  },
+  {
+    match: (text) => /机会盘点报告|枚举|机会盘点/.test(text),
+    accent: '#67e8f9',
+    soft: '#99f6e4',
+    border: 'rgba(45, 212, 191, 0.45)',
+    bg: 'radial-gradient(110% 80% at 0% 0%, rgba(45, 212, 191, 0.16), transparent 48%), rgba(6, 22, 24, 0.55)',
+    shadow: '0 0 0 1px rgba(45, 212, 191, 0.12), 0 12px 32px rgba(0, 0, 0, 0.28)',
+    slot: '#ecfeff',
+    glow: 'rgba(45, 212, 191, 0.85)',
+  },
+  {
+    match: (text) => text.includes('价格'),
+    accent: '#86efac',
+    soft: '#bbf7d0',
+    border: 'rgba(134, 239, 172, 0.45)',
+    bg: 'radial-gradient(110% 80% at 0% 0%, rgba(134, 239, 172, 0.16), transparent 48%), rgba(6, 24, 16, 0.55)',
+    shadow: '0 0 0 1px rgba(134, 239, 172, 0.12), 0 12px 32px rgba(0, 0, 0, 0.28)',
+    slot: '#f0fdf4',
+    glow: 'rgba(134, 239, 172, 0.9)',
+  },
+  {
+    match: (text) => /资金|投资模拟/.test(text),
+    accent: '#fcd34d',
+    soft: '#fde68a',
+    border: 'rgba(252, 211, 77, 0.5)',
+    bg: 'radial-gradient(110% 80% at 100% 0%, rgba(252, 211, 77, 0.16), transparent 46%), rgba(24, 18, 6, 0.55)',
+    shadow: '0 0 0 1px rgba(252, 211, 77, 0.14), 0 12px 32px rgba(0, 0, 0, 0.28)',
+    slot: '#fffbeb',
+    glow: 'rgba(252, 211, 77, 0.9)',
+  },
+  {
+    match: (text) => /归因|止盈止损对照|止盈止损/.test(text),
+    accent: '#c4b5fd',
+    soft: '#ddd6fe',
+    border: 'rgba(196, 181, 253, 0.35)',
+    bg: 'rgba(196, 181, 253, 0.05)',
+    shadow: 'none',
+    slot: '#f5f3ff',
+    glow: 'rgba(196, 181, 253, 0.85)',
+  },
+  {
+    match: (text) => /滚动|多时段/.test(text),
+    accent: '#fda4af',
+    soft: '#fecdd3',
+    border: 'rgba(253, 164, 175, 0.35)',
+    bg: 'rgba(253, 164, 175, 0.05)',
+    shadow: 'none',
+    slot: '#fff1f2',
+    glow: 'rgba(253, 164, 175, 0.85)',
+  },
+  {
+    match: (text) => /特征标签|标签计算/.test(text),
+    accent: '#7dd3fc',
+    soft: '#bae6fd',
+    border: 'rgba(125, 211, 252, 0.35)',
+    bg: 'rgba(125, 211, 252, 0.05)',
+    shadow: 'none',
+    slot: '#f0f9ff',
+    glow: 'rgba(125, 211, 252, 0.85)',
+  },
+  {
+    match: (text) => text.includes('市场规则'),
+    accent: '#93c5fd',
+    soft: '#bfdbfe',
+    border: 'rgba(96, 165, 250, 0.4)',
+    bg: 'rgba(96, 165, 250, 0.06)',
+    shadow: 'none',
+    slot: '#eff6ff',
+    glow: 'rgba(96, 165, 250, 0.9)',
+  },
+  {
+    match: (text) => text.includes('数据表'),
+    accent: '#fdba74',
+    soft: '#fed7aa',
+    border: 'rgba(251, 146, 60, 0.4)',
+    bg: 'rgba(251, 146, 60, 0.06)',
+    shadow: 'none',
+    slot: '#fff7ed',
+    glow: 'rgba(251, 146, 60, 0.9)',
+  },
+  {
+    match: (text) => text.includes('数据契约'),
+    accent: '#5eead4',
+    soft: '#99f6e4',
+    border: 'rgba(45, 212, 191, 0.4)',
+    bg: 'rgba(45, 212, 191, 0.06)',
+    shadow: 'none',
+    slot: '#f0fdfa',
+    glow: 'rgba(45, 212, 191, 0.9)',
+  },
+  {
+    match: (text) => text.includes('扫描报告'),
+    accent: '#67e8f9',
+    soft: '#a5f3fc',
+    border: 'rgba(34, 211, 238, 0.45)',
+    bg: 'radial-gradient(120% 80% at 0% 0%, rgba(34, 211, 238, 0.16), transparent 46%), rgba(8, 16, 28, 0.55)',
+    shadow: '0 0 0 1px rgba(34, 211, 238, 0.12), 0 12px 32px rgba(0, 0, 0, 0.28)',
+    slot: '#ecfeff',
+    glow: 'rgba(34, 211, 238, 0.85)',
+  },
+  {
+    match: (text) => /建议|下一步/.test(text),
+    accent: 'var(--ntq-white-98)',
+    soft: 'var(--ntq-white-98)',
+    border: 'rgba(255, 255, 255, 0.18)',
+    bg: 'rgba(255, 255, 255, 0.05)',
+    shadow: 'none',
+    slot: '#ecfeff',
+    glow: 'rgba(255, 255, 255, 0.35)',
+  },
+];
+
+export function sectionTone(title) {
+  const text = String(title || '').replace(/\*+/g, '');
+  return TONES.find((tone) => tone.match(text)) || null;
+}
+
+export function sectionToneStyle(tone) {
+  if (!tone) return undefined;
+  return {
+    '--ntq-md-accent': tone.accent,
+    '--ntq-md-soft': tone.soft,
+    '--ntq-md-border': tone.border,
+    '--ntq-md-bg': tone.bg,
+    '--ntq-md-shadow': tone.shadow,
+    '--ntq-md-slot': tone.slot,
+    '--ntq-md-glow': tone.glow,
+  };
+}

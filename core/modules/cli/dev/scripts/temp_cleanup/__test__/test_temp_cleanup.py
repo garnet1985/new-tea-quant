@@ -19,7 +19,7 @@ def userspace_layout(tmp_path, monkeypatch):
     strategies = tmp_path / "strategies" / "demo" / "nested" / "my_strategy"
     sim = strategies / "results" / "simulations" / "enum" / "v1"
     scan = strategies / "results" / "scan" / "20251231"
-    ntq = tmp_path / ".ntq" / "runtime"
+    ntq = tmp_path / "system" / ".ntq" / "runtime"
     sim.mkdir(parents=True)
     scan.mkdir(parents=True)
     ntq.mkdir(parents=True)
@@ -54,7 +54,7 @@ def test_run_temp_cleanup_rejects_when_task_busy(userspace_layout):
         out = TempCleanup.run(clear_userspace_ntq=True)
     assert out["ok"] is False
     assert out["error"] == "task_busy"
-    assert (userspace_layout / ".ntq").exists()
+    assert (userspace_layout / "system" / ".ntq").exists()
 
 
 def test_run_temp_cleanup_selected_targets(userspace_layout):
@@ -91,7 +91,7 @@ def test_run_temp_cleanup_selected_targets(userspace_layout):
         / "results"
         / "scan"
     ).exists()
-    assert not (userspace_layout / ".ntq").exists()
+    assert not (userspace_layout / "system" / ".ntq").exists()
 
 
 def test_run_temp_cleanup_nothing_selected():
@@ -101,11 +101,11 @@ def test_run_temp_cleanup_nothing_selected():
 
 
 def test_run_temp_cleanup_static_packages_only(userspace_layout):
-    packages = userspace_layout / ".ntq" / "packages" / "demo"
+    packages = userspace_layout / "system" / ".ntq" / "packages" / "demo"
     packages.mkdir(parents=True)
     (packages / "data_demo.zip").write_bytes(b"PK\x03\x04")
     with patch.object(JobPipeline, "get_running_job", return_value=None):
         out = TempCleanup.run(clear_static_packages=True)
     assert out["ok"] is True
     assert not packages.exists()
-    assert (userspace_layout / ".ntq").exists()
+    assert (userspace_layout / "system" / ".ntq").exists()

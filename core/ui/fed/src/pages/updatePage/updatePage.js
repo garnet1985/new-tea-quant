@@ -56,7 +56,7 @@ function UpdatePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- poll on mount; t fallback only for catch
   }, []);
 
-  const phases = status?.phases || [];
+  const phases = useMemo(() => status?.phases || [], [status?.phases]);
   const percent = useMemo(() => phasePercent(phases), [phases]);
   const inProgress = Boolean(status?.in_progress);
   const target = status?.target_version || status?.session?.target_version || '';

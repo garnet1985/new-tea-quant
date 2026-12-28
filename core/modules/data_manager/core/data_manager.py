@@ -9,7 +9,7 @@
 - 协调各个 DataService
 
 表名定义：
--   表名由 DataManager 配合 PathManager 发现（core/tables、userspace/extensions/tables），
+-   表名由 DataManager 配合 PathManager 发现（core/tables、userspace/extension/tables），
   core 表须 sys_ 前缀，userspace 表无前缀限制；get_table(table_name) 使用实际表名字符串。
 
 架构：
@@ -128,13 +128,13 @@ class DataManager:
             - initialize() 是幂等的，多次调用只会执行一次
             - 单例模式下，如果实例已初始化，会复用现有实例的配置
         """
-        # 单例模式：如果已经初始化，不重复初始化
-        if hasattr(self, '_initialized') and self._initialized:
+        # 单例：主库仍开着才复用。让锁后 db 已关，要重新 initialize。
+        if hasattr(self, '_initialized') and self._initialized and self._main_db_ready():
             # 如果提供了新的参数，更新配置（但保持已初始化的状态）
             if is_verbose and not self.is_verbose:
                 self.is_verbose = is_verbose
             return
-        
+
         self.is_verbose = is_verbose
         self.db = db
         self._initialized = False
@@ -163,12 +163,14 @@ class DataManager:
             - 此方法是幂等的，多次调用只会执行一次
             - 在 __init__ 中会自动调用，通常无需手动调用
         """
-        if self._initialized:
+        if self._initialized and self._main_db_ready():
             return
 
         with self._initialize_lock:
-            if self._initialized:
+            if self._initialized and self._main_db_ready():
                 return
+            if self._initialized:
+                self._initialized = False
 
             try:
                 from core.infra.project_context import ProjectContext
@@ -181,6 +183,8 @@ class DataManager:
                     Db.duckdb.worker_pool.wait_for_main_end()
 
                 # 1. 初始化 DatabaseManager（只初始化连接池，不创建表）
+                if self.db is not None and not self._main_db_ready():
+                    self.db = None
                 if self.db is None:
                     if self.is_verbose:
                         logger.info(f"{i('gear')} 初始化 DatabaseManager...")
@@ -201,9 +205,9 @@ class DataManager:
                 elif self.is_verbose:
                     logger.info(f"{i('info')}  只读模式，跳过 Base Tables 创建")
 
-                # 3. 自动发现并缓存表（core/tables -> sys_*，userspace/extensions/tables -> cust_*）
+                # 3. 自动发现并缓存表（core/tables -> sys_*，userspace/extension/tables -> cust_*）
                 if self.is_verbose:
-                    logger.info(f"{i('gear')} 自动发现表（core/tables + userspace/extensions/tables）...")
+                    logger.info(f"{i('gear')} 自动发现表（core/tables + userspace/extension/tables）...")
                 self._discover_tables()
 
                 # 4. 初始化 DataService（跨service协调器）
@@ -237,7 +241,7 @@ class DataManager:
         表文件夹结构：schema.py + model.py，表名取自 schema["name"]。
         
         Args:
-            table_folder_path: 表文件夹路径（core/tables/xxx 或 userspace/extensions/tables/xxx）
+            table_folder_path: 表文件夹路径（core/tables/xxx 或 userspace/extension/tables/xxx）
             from_core: 若为 True 表示来自 core/tables，则 schema["name"] 须以 sys_ 开头，否则跳过。userspace 表须为 cust_{kind}_主题。
         
         Returns:
@@ -368,10 +372,10 @@ class DataManager:
     
     def _discover_tables(self):
         """
-        配合 PathManager 递归发现 core/tables 与 userspace/extensions/tables 下的表并缓存。
+        配合 PathManager 递归发现 core/tables 与 userspace/extension/tables 下的表并缓存。
         不依赖目录层级：递归查找所有 schema.py，以其所在目录为表目录并注册。
         - core/tables：仅注册 schema["name"] 以 sys_ 开头的表，否则跳过。
-        - userspace/extensions/tables：表名须为 cust_{kind}_主题，kind 见 schema。
+        - userspace/extension/tables：表名须为 cust_{kind}_主题，kind 见 schema。
         仅在初始化时调用一次，结果缓存在 _table_cache 中。
         """
         def _dirs_with_schema(root: Path) -> set:
@@ -397,9 +401,12 @@ class DataManager:
                 for table_folder in sorted(_dirs_with_schema(core_tables_dir)):
                     self.register_table(str(table_folder), from_core=True)
 
-            # 2. userspace/extensions/tables（cust_{kind}_主题）
-            userspace_tables_dir = ProjectContext.path.get_extensions_tables_directory()
-            if userspace_tables_dir.exists():
+            # 2. userspace：启用 custom 模块 tables/
+            from core.infra.module_manager import CONTENT_KIND_TABLES, ModuleManager
+
+            for userspace_tables_dir in ModuleManager.list_content_root_paths(
+                CONTENT_KIND_TABLES
+            ):
                 for table_folder in sorted(_dirs_with_schema(userspace_tables_dir)):
                     self.register_table(str(table_folder), from_core=False)
 
@@ -414,7 +421,7 @@ class DataManager:
     # ------------------------------------------------------------------
 
     def rediscover_tables(self) -> None:
-        """重新扫描 ``core/tables`` 与 ``userspace/extensions/tables`` 并刷新缓存。
+        """重新扫描 ``core/tables`` 与启用 custom 模块 ``tables/`` 并刷新缓存。
 
         跨模块请用本方法，勿调用 ``_discover_tables``。
         """
@@ -435,13 +442,16 @@ class DataManager:
     def scaffold_user_table(
         *,
         key: str,
+        module: str = "",
         kind: str = "data",
         table_name: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """在 ``userspace/extensions/tables`` 从模板新建 cust_* 表骨架。拒写 core/tables。"""
+        """从模板新建 cust_* 表骨架。默认写 ``extension/tables``；指定 custom 模块时写 ``core/tables``。拒写 core/tables。"""
         from core.modules.data_manager.core.user_tables import UserTableOps
 
-        return UserTableOps.scaffold(key=key, kind=kind, table_name=table_name)
+        return UserTableOps.scaffold(
+            key=key, module=module, kind=kind, table_name=table_name
+        )
 
     @staticmethod
     def write_user_table_files(
@@ -596,6 +606,11 @@ class DataManager:
 
         self._data_service = DataService(self)
         return self._data_service
+
+    def _main_db_ready(self) -> bool:
+        """主库句柄仍可查询。"""
+        db = getattr(self, "db", None)
+        return db is not None and bool(getattr(db, "_initialized", False))
 
     def bind_as_default_instance(self) -> None:
         """DuckDB pool resume 后把本实例挂回进程单例（供 infra duck-type 调用）。"""

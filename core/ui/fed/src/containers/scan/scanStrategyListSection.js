@@ -113,7 +113,7 @@ export default function ScanStrategyListSection({
           )}
         </Message>
       ) : null}
-      {!readinessLoading && mode === 'strict' && strictBlockReason ? (
+      {!readinessLoading && strictBlockReason ? (
         <Message status="warning">{strictBlockReason}</Message>
       ) : null}
       {runError && runError !== strictBlockReason ? (

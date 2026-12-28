@@ -50,16 +50,14 @@ def _is_under_data_source_handlers(directory: Path) -> bool:
 
 
 def _is_data_source_handler_csv(tree: Path, path: Path) -> bool:
-    """``extensions/data_source/handlers/**.csv`` 为运行时产出，不进 init 包。"""
+    """``**/data_source/handlers/**.csv`` 为运行时产出，不进 init 包。"""
     if not path.is_file() or path.suffix.lower() != ".csv":
         return False
     parts = _relative_parts_under(tree, path)
-    return (
-        len(parts) >= 4
-        and parts[0] == "extensions"
-        and parts[1] == "data_source"
-        and parts[2] == "handlers"
-    )
+    if "data_source" not in parts or "handlers" not in parts:
+        return False
+    ds_idx = parts.index("data_source")
+    return ds_idx + 1 < len(parts) and parts[ds_idx + 1] == "handlers"
 
 
 def _is_under_strategies(tree: Path, path: Path) -> bool:
@@ -77,11 +75,11 @@ def _is_strategy_results_dir(parent: Path, name: str) -> bool:
 
 
 def _is_tag_runtime_dir(parent: Path, name: str) -> bool:
-    """``extensions/tags/<scenario>/{results,cache,...}``"""
+    """``tags/<scenario>/{results,cache,...}``。"""
     if name not in _RUNTIME_DIR_NAMES - {".ntq"}:
         return False
     parts = parent.parts
-    return "extensions" in parts and "tags" in parts
+    return "tags" in parts
 
 
 def _copy_ignore(directory: str, names: list[str]) -> set[str]:
@@ -127,7 +125,9 @@ def _is_runtime_path_in_tree(tree: Path, path: Path) -> bool:
         return True
     if "strategies" in parts and "results" in parts[parts.index("strategies") :]:
         return True
-    if "extensions" in parts and "tags" in parts and parts[-1] in _RUNTIME_DIR_NAMES:
+    if "tags" in parts and parts[-1] in _RUNTIME_DIR_NAMES:
+        return True
+    if "series_relation" in parts and "results" in parts:
         return True
     return False
 
@@ -137,6 +137,21 @@ _USER_CONFIG_JSON_NAMES = frozenset(
         "market.json",
         "system.json",
         "worker.json",
+    }
+)
+
+# 安装包官网根地址。与 ntq_external.constants.DEFAULT_BASE_URL 相同。
+# setup 不 import custom 模块，所以这里写死这一处。
+_PACKAGED_SITE_BASE_URL = "https://www.new-tea.cn"
+
+# 发布包只带演示策略；开发机上的草稿和个人策略留在本机 userspace。
+_PACKAGED_STRATEGY_KEEP = frozenset(
+    {
+        "README.md",
+        "attribution_example.py",
+        "demo",
+        "rolling_example.py",
+        "settings_example.py",
     }
 )
 
@@ -162,6 +177,8 @@ def _is_user_config_json(path: Path) -> bool:
             return True
     if path.parent.name == "config" and path.name in _USER_CONFIG_JSON_NAMES:
         return True
+    if path.name in {"data.json", "worker.json"} and path.parent.name in {"data", "worker"}:
+        return True
     return False
 
 
@@ -179,7 +196,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             _rm_tree(p)
             notes.append(f"删除 {p.relative_to(tree)}")
 
-    backup_data = tree / "system" / "backup" / "data"
+    backup_data = tree / "system" / "db" / "backup" / "data"
     if backup_data.is_dir():
         for child in list(backup_data.iterdir()):
             _rm_tree(child)
@@ -191,6 +208,15 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             if _is_user_config_json(p):
                 p.unlink()
                 notes.append(f"删除用户配置 {p.relative_to(tree)}")
+
+    # 开发机 membership.json 常指向本机 Drupal；安装包固定官网，避免测试者连 127.0.0.1。
+    membership = tree / "system" / "config" / "membership" / "membership.json"
+    membership.parent.mkdir(parents=True, exist_ok=True)
+    membership.write_text(
+        json.dumps({"base_url": _PACKAGED_SITE_BASE_URL}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    notes.append(f"官网地址 {membership.relative_to(tree)} → {_PACKAGED_SITE_BASE_URL}")
 
     for p in sorted(tree.rglob("auth_token.txt")):
         if p.name == "auth_token.txt":
@@ -208,7 +234,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             notes.append(f"删除 {p.relative_to(tree)}")
 
     # 首次安装应弹出 help / 反馈 / 埋点同意；勿打包开发机上的 dismiss 账本
-    prefs_dir = tree / "system" / "prefs"
+    prefs_dir = tree / "system" / "config" / "prefs"
     if prefs_dir.is_dir():
         for p in sorted(prefs_dir.iterdir()):
             if p.is_file() and p.suffix.lower() == ".json":
@@ -216,26 +242,35 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
                 notes.append(f"删除偏好 {p.relative_to(tree)}")
 
     # custom 默认启用：勿把开发机 module_enabled（可能关了 ntq_external）打进安装包
-    enabled_state = config_dir / ENABLED_STATE_FILENAME if config_dir.is_dir() else None
+    enabled_state = tree / "modules" / ENABLED_STATE_FILENAME
     if enabled_state is not None and enabled_state.is_file():
         enabled_state.unlink()
         notes.append(f"删除 {enabled_state.relative_to(tree)}")
 
-    ds_config = tree / "extensions" / "data_source" / "config.py"
-    if ds_config.is_file():
-        ds_config.unlink()
-        notes.append(f"删除 {ds_config.relative_to(tree)}")
+    for ds_config in sorted(tree.glob("modules/*/core/data_source/config.py")):
+        if ds_config.is_file():
+            ds_config.unlink()
+            notes.append(f"删除 {ds_config.relative_to(tree)}")
 
     for name in (".env", "secrets.json", "credentials.json"):
         for p in tree.rglob(name):
             _rm_tree(p)
             notes.append(f"删除 {p.relative_to(tree)}")
 
-    ds_handlers = tree / "extensions" / "data_source" / "handlers"
-    if ds_handlers.is_dir():
+    for ds_handlers in sorted(tree.glob("modules/*/core/data_source/handlers")):
+        if not ds_handlers.is_dir():
+            continue
         for csv in sorted(ds_handlers.rglob("*.csv")):
             csv.unlink()
             notes.append(f"删除 {csv.relative_to(tree)}")
+
+    strategies = tree / "strategies"
+    if strategies.is_dir():
+        for child in sorted(strategies.iterdir()):
+            if child.name in _PACKAGED_STRATEGY_KEEP or child.name.startswith("."):
+                continue
+            _rm_tree(child)
+            notes.append(f"删除非演示策略 {child.relative_to(tree)}")
 
     for results in sorted(tree.rglob("results"), key=lambda p: len(p.parts), reverse=True):
         if not results.is_dir() or not _is_under_strategies(tree, results):
@@ -243,7 +278,7 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
         _rm_tree(results)
         notes.append(f"删除 {results.relative_to(tree)}")
 
-    tags = tree / "extensions" / "tags"
+    tags = tree / "extension" / "tags"
     if tags.is_dir():
         for scenario in sorted(tags.iterdir()):
             if not scenario.is_dir() or scenario.name.startswith("."):

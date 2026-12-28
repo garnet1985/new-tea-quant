@@ -13,18 +13,21 @@ DEVCLI_COMMAND_REFERENCE = """
   python devcli.py csc                     清策略 results/   同 clear_strategy_cache
   python devcli.py dbc                     DuckDB WAL        同 db_checkpoint [--recover]
   python devcli.py ex                      导出数据包帮助    同 data_export_init（无参数只显示帮助）
-  python devcli.py ex --demo|--member|--full  演示/会员/全量包  写入 userspace/.ntq/packages/{demo|member|full}
+  python devcli.py ex --demo|--member|--full  演示/会员/全量包  写入 userspace/system/.ntq/packages/{demo|member|full}
   python devcli.py pu                      打包 userspace    同 userspace_package [--no-zip]
-  python devcli.py p -core_v0.3.2          发布检查          同 pack --version 0.3.2（含 ruff、模块版本不漂移）
+  python devcli.py p -core_v0.3.2          发布检查          同 pack（结束会提醒 review Agent wiki）
   python devcli.py ssp 500                 分层抽样样本名单  同 sample_stock_pool N
   python devcli.py pc                      取消样本名单      同 pool_clear
   python devcli.py cd                      依赖安装风险检测  同 check_deps [--verbose]
   python devcli.py fb                      FED 前端生产构建  同 fed_build（core/ui/fed npm run build）
-  python devcli.py bpe                     entity 性能基准（三档；默认 duckdb）
-  python devcli.py bps                     slice 性能基准（三档；默认 duckdb）
+  python devcli.py bpe                     entity 性能基准（随机策略三档；默认 duckdb）
+  python devcli.py bps                     slice 性能基准（随机策略三档；默认 duckdb）
   python devcli.py bpe --db mysql          entity + MySQL
   python devcli.py bps --db pgsql          slice + PostgreSQL
   python devcli.py bpc                     清理 BE 性能临时库 + test_strategies/*/results
+  python devcli.py at "推荐一支股票"       试跑助理：意图 + 执行管线 + 回复  同 agent_try
+                                           Provider=ntq → 扣猫粮（生产/本机 Drupal 同规则）
+                                           --regex 或 --provider <BYOK> → 不扣 NTQ 猫粮
 
   --verbose                                开发日志（DEBUG，默认关闭）
 
@@ -35,4 +38,7 @@ DEVCLI_COMMAND_REFERENCE = """
       python devcli.py bps --db mysql
       python devcli.py bpe --db pgsql
       python devcli.py bpc
+      python devcli.py at "推荐一支股票" --regex
+      python devcli.py at "推荐一支股票" --provider deepseek
+      # 改本机 Drupal policy：membership.json 里 base_url=http://127.0.0.1
 """.strip()

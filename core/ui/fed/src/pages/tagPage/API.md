@@ -10,7 +10,7 @@
 
 ## 核心模型
 
-- **`tag_key`**：相对 `userspace/extensions/tags` 根的 POSIX 路径（与 discovery / CLI `--scenario` 一致），如 `demo/market_cap_tier`。
+- **`tag_key`**：相对标签内容根的 POSIX 路径（与 discovery / CLI `--scenario` 一致），如 `demo/market_cap_tier`。默认根是 `userspace/extension/tags`。
 - **`name`**：列表与 run 接口中的稳定 ID，**等于 `tag_key`**（对齐 strategy 列表的 `name` 字段）。
 - **`display_name`**：展示用，来自 settings `meta.display_name`；缺省为空字符串，FED 回退为 `name`。
 - **运行（run）**：异步 job；**不是**持久化实体。MVP **不提供** run 历史列表。

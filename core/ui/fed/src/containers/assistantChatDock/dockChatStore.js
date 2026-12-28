@@ -1,10 +1,11 @@
 import { splitAssistantReply } from './splitAssistantReply';
+import { normalizeDockLayout } from './dockLayout';
 
 const STORAGE_KEY = 'ntq.assistant.dock.v1';
 const MAX_MESSAGES = 40;
 
 function emptyStore() {
-  return { chats: {}, selectedId: '' };
+  return { chats: {}, selectedId: '', layout: null };
 }
 
 export function loadDockStore() {
@@ -17,10 +18,27 @@ export function loadDockStore() {
     return {
       chats,
       selectedId: String(data.selectedId || ''),
+      layout: normalizeDockLayout(data.layout),
     };
   } catch {
     return emptyStore();
   }
+}
+
+export function loadDockLayout() {
+  return loadDockStore().layout;
+}
+
+export function persistDockLayout(layout) {
+  const store = loadDockStore();
+  store.layout = normalizeDockLayout(layout);
+  writeDockStore(store);
+}
+
+export function clearDockLayout() {
+  const store = loadDockStore();
+  store.layout = null;
+  writeDockStore(store);
 }
 
 function writeDockStore(store) {
@@ -49,7 +67,8 @@ export function persistDockChat(providerId, messages) {
       error: Boolean(item.error),
       mode: item.mode || undefined,
       catfoodSpent: item.catfoodSpent == null ? undefined : item.catfoodSpent,
-      showDisclaimer: item.showDisclaimer === false ? false : undefined,
+      durationMs: item.durationMs == null ? undefined : Number(item.durationMs),
+      showDisclaimer: item.showDisclaimer ? true : false,
       suggestions: Array.isArray(item.suggestions) && item.suggestions.length
         ? item.suggestions.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 2)
         : undefined,
@@ -96,12 +115,12 @@ export function hydrateMessages(rows, { idRef }) {
     let suggestions = Array.isArray(row.suggestions)
       ? row.suggestions.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 2)
       : [];
-    let showDisclaimer = row.showDisclaimer !== false;
+    let showDisclaimer = row.showDisclaimer === true;
     if (role === 'assistant' && !row.error) {
       const split = splitAssistantReply(content);
       content = split.body || content;
       if (!suggestions.length) suggestions = split.suggestions;
-      if (row.showDisclaimer == null) showDisclaimer = split.showDisclaimer !== false;
+      if (row.showDisclaimer == null) showDisclaimer = Boolean(split.showDisclaimer);
     }
     list.push({
       id,
@@ -110,6 +129,7 @@ export function hydrateMessages(rows, { idRef }) {
       error: Boolean(row.error),
       mode: row.mode,
       catfoodSpent: row.catfoodSpent,
+      durationMs: row.durationMs == null ? undefined : Number(row.durationMs),
       billingReady: true,
       showDisclaimer: role === 'assistant' ? showDisclaimer : undefined,
       suggestions: role === 'assistant' && suggestions.length ? suggestions : undefined,

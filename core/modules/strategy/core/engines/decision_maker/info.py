@@ -162,7 +162,17 @@ def load_info_table(
                 cols.append(col)
     slim: List[Dict[str, Any]] = []
     for row in window:
-        slim.append({col: row.get(col) for col in cols})
+        item = {col: row.get(col) for col in cols}
+        raw = row.get("raw")
+        if isinstance(raw, dict) and raw:
+            kept: Dict[str, Any] = {}
+            if "close" in raw:
+                kept["close"] = raw.get("close")
+            if "pre_close" in raw:
+                kept["pre_close"] = raw.get("pre_close")
+            if kept:
+                item["raw"] = kept
+        slim.append(item)
     return cols, slim
 
 

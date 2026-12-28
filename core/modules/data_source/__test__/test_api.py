@@ -62,6 +62,7 @@ class TestDataSourceApi(unittest.TestCase):
             DataSourceHooks,
             NormalizationHelper,
             ProviderError,
+            ONE_CLICK_ALWAYS_RENEW_KEYS,
             RESERVED_DEPENDENCY_KEYS,
             UpdateMode,
             map_columns,
@@ -80,6 +81,7 @@ class TestDataSourceApi(unittest.TestCase):
         self.assertTrue(issubclass(ProviderError, Exception))
         self.assertTrue(issubclass(DataSourceConfigError, Exception))
         self.assertIn("latest_completed_trading_date", RESERVED_DEPENDENCY_KEYS)
+        self.assertIn("adj_factor_event", ONE_CLICK_ALWAYS_RENEW_KEYS)
 
     def test_clear_finished_runs_delegates(self):
         from core.modules.data_source import DataSourceManager

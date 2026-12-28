@@ -26,7 +26,7 @@ def _record_for(key: str) -> ModuleRecord | None:
         package="custom",
         group="post_process",
         version="",
-        min_core_version="",
+        min_compatible_core="",
         description=title,
         display_title=title,
         root=root,

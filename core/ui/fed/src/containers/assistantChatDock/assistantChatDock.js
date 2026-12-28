@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Button } from 'ui';
 import RainbowButton from 'ntq-ui/rainbowButton';
 import AssistantReplyStream from './assistantReplyStream';
 import PendingStream from './pendingStream';
@@ -8,23 +7,32 @@ import {
   runAgent,
   clearAgentSession,
   fetchAgentSessionHistory,
+  focusAgentPending,
   fetchAgentQuota,
   fetchAgentSettings,
 } from 'api/agentApi';
 import { listAiProviders } from 'api/aiApi';
 import { fetchMembershipSettings, notifyMembershipChanged } from 'api/settingsApi';
-import { fetchSiteUrls } from 'api/siteApi';
+import { FALLBACK_REGISTER_URL } from 'api/siteApi';
+import { getShellSnapshot, subscribeShellSnapshot } from 'service/shellBus';
 import { isHttpStatusError } from 'service/request';
 import { GLOBAL_HELPER_SESSION_EVENT } from 'containers/globalHelper';
 import {
   clearDockChat,
+  clearDockLayout,
   hydrateMessages,
   isHeavyContext,
+  loadDockLayout,
   loadDockStore,
   persistDockChat,
+  persistDockLayout,
   persistDockSelectedId,
   readDockChat,
 } from './dockChatStore';
+import {
+  clampDockLayout,
+  isDockLayoutDesktop,
+} from './dockLayout';
 import { splitAssistantReply } from './splitAssistantReply';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import './style.scss';
@@ -94,11 +102,21 @@ function BubbleBody({ item, onNavigate, t }) {
   );
 }
 
+function interactiveHeadTarget(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      'button, a, input, textarea, select, label, .ntq-assistant-dock__window-controls',
+    ),
+  );
+}
+
 function AssistantChatDock() {
   const { t } = useLocaleMessages(LOCALE_PREFIX);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState([]);
+  const [pendingFrames, setPendingFrames] = useState({ top: null, shelf: [] });
   const [sending, setSending] = useState(false);
   const [hint, setHint] = useState('');
   const [needsKey, setNeedsKey] = useState(false);
@@ -108,8 +126,13 @@ function AssistantChatDock() {
   const [memberConfigured, setMemberConfigured] = useState(false);
   const [registerUrl, setRegisterUrl] = useState('');
   const [contextTipDismissed, setContextTipDismissed] = useState(false);
+  const [layout, setLayout] = useState(() => loadDockLayout());
+  const [desktopLayout, setDesktopLayout] = useState(() => isDockLayoutDesktop());
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const panelRef = useRef(null);
+  const layoutRef = useRef(layout);
+  const dragRef = useRef(null);
   const idRef = useRef(1);
   const typedIdsRef = useRef(new Set());
   const messagesRef = useRef(messages);
@@ -117,6 +140,7 @@ function AssistantChatDock() {
   const prevSelectedRef = useRef('');
 
   messagesRef.current = messages;
+  layoutRef.current = layout;
 
   const latestAssistantId = [...messages].reverse().find((item) => (
     item.role === 'assistant' && !item.error && !item.pending && item.content
@@ -148,6 +172,13 @@ function AssistantChatDock() {
     setOpen(false);
   }, []);
 
+  const resetLayout = useCallback(() => {
+    dragRef.current = null;
+    document.body.classList.remove('ntq-assistant-dock--gesturing');
+    clearDockLayout();
+    setLayout(null);
+  }, []);
+
   useEffect(() => {
     const onHelper = (event) => {
       if (event?.detail?.open) setOpen(false);
@@ -157,15 +188,13 @@ function AssistantChatDock() {
   }, []);
 
   useEffect(() => {
-    let alive = true;
-    fetchSiteUrls()
-      .then((urls) => {
-        if (alive) setRegisterUrl(urls.registerUrl);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
+    const apply = (snap) => {
+      const url = String(snap?.siteUrls?.registerUrl || '').trim();
+      const fromProfile = String(snap?.memberProfile?.register_url || '').trim();
+      setRegisterUrl(url || fromProfile || FALLBACK_REGISTER_URL);
     };
+    apply(getShellSnapshot());
+    return subscribeShellSnapshot(apply);
   }, []);
 
   useEffect(() => {
@@ -184,6 +213,140 @@ function AssistantChatDock() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+
+  useEffect(() => {
+    const syncDesktop = () => setDesktopLayout(isDockLayoutDesktop());
+    syncDesktop();
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = () => syncDesktop();
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else mq.addListener(onChange);
+    window.addEventListener('resize', syncDesktop);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+      else mq.removeListener(onChange);
+      window.removeEventListener('resize', syncDesktop);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!layout || !desktopLayout) return undefined;
+    const onResize = () => {
+      setLayout((prev) => {
+        if (!prev) return prev;
+        const next = clampDockLayout(prev);
+        persistDockLayout(next);
+        return next;
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [layout, desktopLayout]);
+
+  const commitLayout = useCallback((next) => {
+    const clamped = clampDockLayout(next);
+    setLayout(clamped);
+    persistDockLayout(clamped);
+    return clamped;
+  }, []);
+
+  const capturePanelRect = useCallback(() => {
+    const el = panelRef.current;
+    if (!el) return layoutRef.current;
+    const rect = el.getBoundingClientRect();
+    return clampDockLayout({
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    });
+  }, []);
+
+  const endPointerGesture = useCallback(() => {
+    const gesture = dragRef.current;
+    dragRef.current = null;
+    document.body.classList.remove('ntq-assistant-dock--gesturing');
+    if (!gesture?.layout) return;
+    commitLayout(gesture.layout);
+  }, [commitLayout]);
+
+  useEffect(() => {
+    const onMove = (event) => {
+      const gesture = dragRef.current;
+      if (!gesture) return;
+      event.preventDefault();
+      if (gesture.mode === 'move') {
+        gesture.layout = clampDockLayout({
+          ...gesture.base,
+          left: event.clientX - gesture.offsetX,
+          top: event.clientY - gesture.offsetY,
+        });
+      } else if (gesture.mode === 'resize') {
+        const { edge, startX, startY, base } = gesture;
+        let { left, top, width, height } = base;
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        if (edge.includes('e')) width = base.width + dx;
+        if (edge.includes('s')) height = base.height + dy;
+        if (edge.includes('w')) {
+          width = base.width - dx;
+          left = base.left + dx;
+        }
+        if (edge.includes('n')) {
+          height = base.height - dy;
+          top = base.top + dy;
+        }
+        gesture.layout = clampDockLayout({ left, top, width, height });
+      }
+      setLayout(gesture.layout);
+    };
+    const onUp = () => endPointerGesture();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [endPointerGesture]);
+
+  const startMove = useCallback((event) => {
+    if (!desktopLayout || !open) return;
+    if (event.button != null && event.button !== 0) return;
+    if (interactiveHeadTarget(event.target)) return;
+    const base = capturePanelRect();
+    if (!base) return;
+    event.preventDefault();
+    document.body.classList.add('ntq-assistant-dock--gesturing');
+    dragRef.current = {
+      mode: 'move',
+      offsetX: event.clientX - base.left,
+      offsetY: event.clientY - base.top,
+      base,
+      layout: base,
+    };
+    setLayout(base);
+  }, [capturePanelRect, desktopLayout, open]);
+
+  const startResize = useCallback((edge) => (event) => {
+    if (!desktopLayout || !open) return;
+    if (event.button != null && event.button !== 0) return;
+    const base = capturePanelRect();
+    if (!base) return;
+    event.preventDefault();
+    event.stopPropagation();
+    document.body.classList.add('ntq-assistant-dock--gesturing');
+    dragRef.current = {
+      mode: 'resize',
+      edge,
+      startX: event.clientX,
+      startY: event.clientY,
+      base,
+      layout: base,
+    };
+    setLayout(base);
+  }, [capturePanelRect, desktopLayout, open]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -259,6 +422,7 @@ function AssistantChatDock() {
     fetchAgentSessionHistory({ limit: 20 })
       .then((result) => {
         if (cancelled || prevSelectedRef.current !== 'ntq') return;
+        if (result.pendingFrames) setPendingFrames(result.pendingFrames);
         if (!result.messages.length) return;
         messagesOwnerRef.current = 'ntq';
         const hydrated = applyMessages(result.messages);
@@ -342,6 +506,7 @@ function AssistantChatDock() {
       clearDockChat(selectedId);
       messagesOwnerRef.current = selectedId;
       setMessages([]);
+      setPendingFrames({ top: null, shelf: [] });
       typedIdsRef.current = new Set();
       setHint('');
       setContextTipDismissed(false);
@@ -378,13 +543,30 @@ function AssistantChatDock() {
       },
     ]);
     try {
+      const startedAt = Date.now();
       const result = await runAgent({
         content,
         providerId: selectedId === 'ntq' ? 'ntq' : selectedId,
+      }, {
+        onProgress: (progress) => {
+          setMessages((prev) => prev.map((item) => (
+            item.id === pendingId && item.pending
+              ? {
+                ...item,
+                liveStep: progress.step || item.liveStep || '',
+                toolCount: progress.toolCount,
+              }
+              : item
+          )));
+        },
       });
       const spent = selectedId === 'ntq' ? result.catfoodSpent : null;
+      const durationMs = Date.now() - startedAt;
+      if (result.pendingFrames) setPendingFrames(result.pendingFrames);
       const rawReply = result.reply || t('ui.assistant.empty_reply', '（空回复）');
-      const { body, suggestions } = splitAssistantReply(rawReply);
+      const { body, suggestions, showDisclaimer } = splitAssistantReply(rawReply);
+      // 气泡黄条：仅后端在回测/扫描结果写入硬免责时为 true（页脚另有总免责）
+      const mode = result.mode || (selectedId === 'ntq' ? 'ask' : undefined);
       setMessages((prev) => prev.map((item) => (
         item.id === pendingId
           ? {
@@ -392,9 +574,10 @@ function AssistantChatDock() {
             pending: false,
             content: body || rawReply,
             suggestions: suggestions.length ? suggestions : undefined,
-            showDisclaimer: true,
-            mode: result.mode || (selectedId === 'ntq' ? 'ask' : undefined),
+            showDisclaimer: Boolean(showDisclaimer),
+            mode,
             catfoodSpent: spent,
+            durationMs,
             billingReady: false,
           }
           : item
@@ -449,20 +632,33 @@ function AssistantChatDock() {
 
       {open ? (
         <section
+          ref={panelRef}
           id="ntq-assistant-dialog"
-          className="ntq-assistant-dock__panel"
+          className={[
+            'ntq-assistant-dock__panel',
+            desktopLayout && layout ? 'is-placed' : '',
+            desktopLayout ? 'is-desktop-layout' : '',
+          ].filter(Boolean).join(' ')}
+          style={desktopLayout && layout
+            ? {
+              left: layout.left,
+              top: layout.top,
+              width: layout.width,
+              height: layout.height,
+              right: 'auto',
+            }
+            : undefined}
           role="dialog"
           aria-modal="false"
           aria-label={t('ui.assistant.dialog_aria', '新茶')}
         >
-          <button
-            type="button"
-            className="ntq-assistant-dock__window-close"
-            onClick={close}
-            aria-label={t('ui.assistant.aria_close', '收起新茶')}
-            title={t('ui.assistant.aria_close', '收起新茶')}
-          />
-          <header className="ntq-assistant-dock__head">
+          <header
+            className={[
+              'ntq-assistant-dock__head',
+              desktopLayout ? 'is-draggable' : '',
+            ].filter(Boolean).join(' ')}
+            onPointerDown={startMove}
+          >
             <div className="ntq-assistant-dock__brand">
               <img
                 className="ntq-assistant-dock__mascot"
@@ -486,7 +682,25 @@ function AssistantChatDock() {
                 </p>
               </div>
             </div>
-            <div className="ntq-assistant-dock__head-actions">
+            <div className="ntq-assistant-dock__window-controls">
+              <div className="ntq-assistant-dock__window-dots">
+                {desktopLayout && layout ? (
+                  <button
+                    type="button"
+                    className="ntq-assistant-dock__window-reset"
+                    onClick={resetLayout}
+                    aria-label={t('ui.assistant.reset_layout', '回到默认')}
+                    title={t('ui.assistant.reset_layout_title', '恢复默认位置与大小')}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  className="ntq-assistant-dock__window-close"
+                  onClick={close}
+                  aria-label={t('ui.assistant.aria_close', '收起新茶')}
+                  title={t('ui.assistant.aria_close', '收起新茶')}
+                />
+              </div>
               <button
                 type="button"
                 className="ntq-assistant-dock__clear"
@@ -497,6 +711,25 @@ function AssistantChatDock() {
               </button>
             </div>
           </header>
+          {desktopLayout ? (
+            <>
+              <span
+                className="ntq-assistant-dock__resize ntq-assistant-dock__resize--e"
+                onPointerDown={startResize('e')}
+                aria-hidden="true"
+              />
+              <span
+                className="ntq-assistant-dock__resize ntq-assistant-dock__resize--s"
+                onPointerDown={startResize('s')}
+                aria-hidden="true"
+              />
+              <span
+                className="ntq-assistant-dock__resize ntq-assistant-dock__resize--se"
+                onPointerDown={startResize('se')}
+                aria-hidden="true"
+              />
+            </>
+          ) : null}
 
           <div ref={listRef} className="ntq-assistant-dock__messages">
             {showContextTip ? (
@@ -567,43 +800,70 @@ function AssistantChatDock() {
                 ) : (hint || t('ui.assistant.listening', '新茶在听。'))}
               </p>
             ) : null}
-            {messages.map((item) => (
-              <div
-                key={item.id}
-                className={[
-                  'ntq-assistant-dock__bubble',
-                  `is-${item.role}`,
-                  item.error ? 'is-error' : '',
-                  item.pending ? 'is-pending' : '',
-                ].filter(Boolean).join(' ')}
-              >
-                {item.pending ? (
-                  <PendingStream
-                    kind={item.pendingKind === 'ask' ? 'ask' : 'work'}
-                    userText={item.pendingUserText || ''}
-                    onTick={scrollToBottom}
-                  />
-                ) : item.role === 'assistant' && !item.error ? (
-                  <AssistantReplyStream
-                    body={item.content}
-                    spent={item.catfoodSpent}
-                    suggestions={item.suggestions}
-                    showDisclaimer={item.showDisclaimer !== false}
-                    animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
-                    sending={sending}
-                    onProgress={scrollToBottom}
-                    onComplete={() => revealBilling(item.id)}
-                    onPickNext={sendNextStep}
-                  />
-                ) : (
-                  <BubbleBody
-                    item={item}
-                    onNavigate={close}
-                    t={t}
-                  />
-                )}
-              </div>
-            ))}
+            {messages.map((item) => {
+              const choices = (
+                !item.pending
+                && !item.error
+                && item.billingReady
+                && Array.isArray(item.suggestions)
+              ) ? item.suggestions.filter(Boolean).slice(0, 2) : [];
+              return (
+                <div key={item.id} className="ntq-assistant-dock__turn">
+                  <div
+                    className={[
+                      'ntq-assistant-dock__bubble',
+                      `is-${item.role}`,
+                      item.error ? 'is-error' : '',
+                      item.pending ? 'is-pending' : '',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    {item.pending ? (
+                      <PendingStream
+                        step={item.liveStep || ''}
+                        onTick={scrollToBottom}
+                      />
+                    ) : item.role === 'assistant' && !item.error ? (
+                      <AssistantReplyStream
+                        body={item.content}
+                        spent={item.catfoodSpent}
+                        durationMs={item.durationMs}
+                        suggestions={[]}
+                        showDisclaimer={Boolean(item.showDisclaimer)}
+                        animate={item.id === latestAssistantId && !typedIdsRef.current.has(item.id)}
+                        onProgress={scrollToBottom}
+                        onComplete={() => revealBilling(item.id)}
+                      />
+                    ) : (
+                      <BubbleBody
+                        item={item}
+                        onNavigate={close}
+                        t={t}
+                      />
+                    )}
+                  </div>
+                  {choices.length ? (
+                    <div
+                      className="ntq-assistant-dock__choices"
+                      role="group"
+                      aria-label={t('ui.assistant.next_steps_aria', '建议的下一步')}
+                    >
+                      {choices.map((text) => (
+                        <button
+                          key={text}
+                          type="button"
+                          className="ntq-assistant-dock__next-step"
+                          disabled={sending}
+                          onClick={() => sendNextStep(text)}
+                        >
+                          <span className="ntq-assistant-dock__next-step-text">{text}</span>
+                          <span className="ntq-assistant-dock__next-step-arrow" aria-hidden="true">→</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
 
           {!memberConfigured ? (
@@ -625,6 +885,52 @@ function AssistantChatDock() {
             </span>
             <span className="ntq-assistant-dock__ai-rule-line" aria-hidden="true" />
           </div>
+
+          {sending ? (
+            <p className="ntq-assistant-dock__tool-count" role="status">
+              {t(
+                'ui.assistant.tool_count',
+                '已调用工具 {n} 次',
+                {
+                  n: messages.reduce(
+                    (max, item) => (item.pending ? Math.max(max, Number(item.toolCount) || 0) : max),
+                    0,
+                  ),
+                },
+              )}
+            </p>
+          ) : null}
+
+          {selectedId === 'ntq' && (pendingFrames.top || pendingFrames.shelf.length) ? (
+            <div className="ntq-assistant-dock__frames">
+              {pendingFrames.top ? (
+                <button
+                  type="button"
+                  className="ntq-assistant-dock__frame ntq-assistant-dock__frame--top"
+                  disabled={sending}
+                  onClick={() => send('先放下')}
+                >
+                  {pendingFrames.top.goal || '当前这件事'}
+                  <span>先放下</span>
+                </button>
+              ) : null}
+              {pendingFrames.shelf.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="ntq-assistant-dock__frame"
+                  disabled={sending}
+                  onClick={() => {
+                    focusAgentPending({ taskId: item.id })
+                      .then((result) => setPendingFrames(result.pendingFrames))
+                      .catch((err) => setHint(errorMessage(err, '没能放回这件')));
+                  }}
+                >
+                  {item.goal || '刚才的事'}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <form
             className="ntq-assistant-dock__composer"
@@ -657,11 +963,11 @@ function AssistantChatDock() {
             />
             <div className="ntq-assistant-dock__actions">
               <span className="ntq-assistant-dock__quota" aria-live="polite">
-                {selectedId === 'ntq' && (
-                  sending
-                  || messages.some((m) => m.role === 'assistant' && m.billingReady === false)
-                )
-                  ? t('ui.assistant.in_progress', '进行中…')
+                {selectedId === 'ntq' && sending
+                  ? (
+                    messages.find((m) => m.pending)?.liveStep
+                    || t('ui.assistant.pending.starting', '正在开始')
+                  )
                   : selectedId === 'ntq' && ntqQuota
                     ? `${Number(ntqQuota.balance).toFixed(2)} ${
                       !ntqQuota.currency

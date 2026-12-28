@@ -86,10 +86,11 @@ class TagSlicePipeline:
                 perf.calendar_slice_config(perf.Profiles.TAG)
             )
         )
-        # BE lookback / slice width need tag min_required (business setting).
-        performance["min_required_records"] = int(
-            settings.data.min_required_records or 0
-        )
+        # Runtime W_need for BE width / lookback (derived; never written back).
+        w_need = int(settings.data.history_need_records() or 0)
+        if w_need <= 0:
+            w_need = int(settings.data.min_required_records or 0)
+        performance["min_required_records"] = max(0, w_need)
         run_ctx = TagPipelineRunContext(
             flush=flush,
             total_jobs=len(jobs),

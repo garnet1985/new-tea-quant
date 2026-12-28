@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional, Protocol
 
 from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
     SafeBarValue,
 )
 
@@ -28,8 +29,7 @@ class FillMatcher(Protocol):
         bar: Dict[str, Any],
         trigger_price: float,
         trigger_price_hfq: float,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
     ) -> Optional[float]:
         """进场报价（滑点 / tick round / 停牌涨停前）；不可成交则 ``None``。"""
 
@@ -40,8 +40,7 @@ class FillMatcher(Protocol):
         as_of: str,
         bar: Dict[str, Any],
         defer_armed_as_of: Optional[str] = None,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
     ) -> Optional[float]:
         """出场报价（门闸前）；``defer_armed_as_of`` 用于 next_open 延期。"""
 
@@ -64,11 +63,9 @@ class DefaultFillMatcher:
         bar: Dict[str, Any],
         trigger_price: float,
         trigger_price_hfq: float,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
     ) -> Optional[float]:
-        if use_raw and use_hfq:
-            raise ValueError("use_raw and use_hfq are mutually exclusive")
+        name = PriceLayer.parse(layer)
         trigger = str(trigger_date or "").strip()
         day = str(as_of or "").strip()
         if not trigger or not day:
@@ -77,27 +74,23 @@ class DefaultFillMatcher:
         if m == "next_open":
             if day <= trigger:
                 return None
-            price = SafeBarValue.price_for_model(
-                bar, "open", use_raw=use_raw, use_hfq=use_hfq
-            )
+            price = SafeBarValue.price_for_model(bar, "open", layer=name)
         elif m == "touch":
             if day <= trigger:
                 return None
             if not self.touch_limit_hit(bar, trigger_price):
                 return None
-            if use_hfq:
+            if name == PriceLayer.HFQ:
                 price = float(trigger_price_hfq or 0.0)
             else:
                 price = float(trigger_price or 0.0)
         elif m in {"close", "open"}:
             if day != trigger:
                 return None
-            price = SafeBarValue.price_for_model(
-                bar, m, use_raw=use_raw, use_hfq=use_hfq
-            )
+            price = SafeBarValue.price_for_model(bar, m, layer=name)
         else:
             raise ValueError(f"unsupported enter_price: {m!r}")
-        if (use_raw or use_hfq) and price <= 0:
+        if name != PriceLayer.QFQ and price <= 0:
             return None
         return float(price)
 
@@ -108,20 +101,16 @@ class DefaultFillMatcher:
         as_of: str,
         bar: Dict[str, Any],
         defer_armed_as_of: Optional[str] = None,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
     ) -> Optional[float]:
-        if use_raw and use_hfq:
-            raise ValueError("use_raw and use_hfq are mutually exclusive")
+        name = PriceLayer.parse(layer)
         armed = str(defer_armed_as_of or "").strip()
         day = str(as_of or "").strip()
         if armed and day and day <= armed:
             return None
         m = str(model or "close").strip().lower() or "close"
-        exit_price = SafeBarValue.price_for_model(
-            bar, m, use_raw=use_raw, use_hfq=use_hfq
-        )
-        if (use_raw or use_hfq) and exit_price <= 0:
+        exit_price = SafeBarValue.price_for_model(bar, m, layer=name)
+        if name != PriceLayer.QFQ and exit_price <= 0:
             return None
         return float(exit_price)
 
@@ -132,6 +121,42 @@ class DefaultFillMatcher:
         return low <= float(limit) <= high
 
 
+def quote_level_exit(
+    bar: Dict[str, Any],
+    target_hfq: float,
+    *,
+    downward: bool,
+    layer: str = PriceLayer.QFQ,
+) -> Optional[float]:
+    """比例止损止盈的成交价。
+
+    开盘已在档位外侧或贴住档位时用开盘价。否则用档位价，经 ``SafeBarValue``
+    换到 ``layer``。
+    """
+    name = PriceLayer.parse(layer)
+    target = float(target_hfq or 0.0)
+    if target <= 0:
+        return None
+    open_hfq = SafeBarValue.optional_float(bar, "open", layer=PriceLayer.HFQ)
+    gapped = False
+    if open_hfq is not None and open_hfq > 0:
+        if downward and open_hfq <= target:
+            gapped = True
+        if (not downward) and open_hfq >= target:
+            gapped = True
+    if gapped:
+        if name == PriceLayer.HFQ:
+            return float(open_hfq)
+        layer_open = SafeBarValue.optional_float(bar, "open", layer=name)
+        if layer_open is None or layer_open <= 0:
+            return None
+        return float(layer_open)
+    mapped = SafeBarValue.map_from_hfq(bar, target, layer=name)
+    if mapped is None or mapped <= 0:
+        return None
+    return float(mapped)
+
+
 DEFAULT_FILL_MATCHER = DefaultFillMatcher()
 
 
@@ -139,4 +164,5 @@ __all__ = [
     "FillMatcher",
     "DefaultFillMatcher",
     "DEFAULT_FILL_MATCHER",
+    "quote_level_exit",
 ]

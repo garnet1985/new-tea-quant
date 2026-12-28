@@ -20,13 +20,13 @@
 
 | 项 | 值 |
 |----|-----|
-| 最大股票数 | **1000**（`config.DEFAULT_STOCK_COUNT`；编号 `000000` …） |
-| 自动分档 | **25% / 50% / 100%** → N250 / N500 / N1000（同库截取前 N 只，不反复 seed） |
+| 最大股票数 | **2000**（`config.DEFAULT_STOCK_COUNT`；编号 `000000` …） |
+| 自动分档 | **25% / 50% / 100%** → N500 / N1000 / N2000（同库截取前 N 只，不反复 seed） |
 | 时间范围 | `20230101` … `20260101`（约 3 年） |
-| 交易日 | **784** 天（周末休市） |
+| 交易日 | 周末休市、工作日开市（以入库 meta `open_days` 为准） |
 | K 线 | 日线，不复权 |
-| 满档总行数 | `1000 × 784 = 784,000` |
-| ST | 不写 |
+| 满档总行数 | `2000 × open_days`（见 registry dataset meta） |
+| ST | 不写；fixture 关闭 risk 注入 |
 | 怎么入库 | 直接写入临时库（不经中间 CSV） |
 | DuckDB 库文件 | `__performance__/.db/` |
 | MySQL / PostgreSQL 库名 | 仅 `perf_test_tmp` / `perf_test_tmp_N`（不写业务库） |
@@ -46,12 +46,13 @@
 | 命令 | `devcli.py bpe` | `devcli.py bps` |
 | 策略目录 | `test_strategies/entity_based/` | `test_strategies/slice_based/` |
 | 运行模式 | 按股票分包（entity） | 按时间切片（slice） |
-| 策略行为 | 空策略：不选股、不产生交易机会 | 同左 |
+| 策略行为 | 随机策略（对齐 demo/random_3pct；机会数须 > 0） | 同左 |
 | 怎么调度 | 多进程，股票分包一起算 | 按时间切片；算的时候一般单进程，读可以多进程帮忙 |
 | 数据库 | 默认 DuckDB；可 `--db mysql` / `--db pgsql` | 同左 |
 
-两套策略固定不变，用来测引擎快慢，不测选股好不好。  
-entity 和 slice **分开看，不要直接比谁更快**。
+两套策略只差运行模式，hooks 与 demo 随机策略对齐；测引擎快慢，不测选股好不好。  
+entity 和 slice **分开看，不要直接比谁更快**。  
+`reports/0.4.0/` 为空策略时代归档，**勿与现随机基准比绝对值**。
 
 ### MySQL / PostgreSQL 注意
 

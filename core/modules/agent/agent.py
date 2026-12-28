@@ -1,29 +1,27 @@
-"""Agent 门面 — 列出工具，并执行已实现的调用单。"""
+"""Agent 门面 — 0.6.2：loop + present + 异步 turn。"""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from core.modules.agent.contracts import ToolSpec
-from core.modules.agent.core.code.agent_manager import AgentManager
+from core.modules.agent.contracts import AgentError, ToolSpec
+from core.modules.agent.core.runtime import AgentRuntime
 
 
 class Agent:
     """AI agent 门面。"""
 
-    _manager = AgentManager()
+    _runtime = AgentRuntime()
 
     @staticmethod
     def list_tools() -> List[ToolSpec]:
-        """返回已登记的工具说明。``implemented`` 为假表示还不能执行。"""
-        return Agent._manager.list_tools()
+        return Agent._runtime.list_tools()
 
     @staticmethod
     def call_tool(
         name: str, arguments: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
-        """执行一张调用单。未知工具或尚未实现时抛 AgentError。"""
-        return Agent._manager.call_tool(name, arguments)
+        return Agent._runtime.call_tool(name, arguments)
 
     @staticmethod
     def run(
@@ -32,46 +30,64 @@ class Agent:
         session_id: Optional[str] = None,
         provider_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """锁定 Provider → Navigator → 流向。默认 ``ntq``；或传某一个自备 ``provider_id``。
-
-        返回 ``reply`` / ``handoff`` / ``mode``（UI 简写，等同 handoff）/
-        ``catfood_spent`` / ``balance`` 等，供 UI 展示。
-        """
-        return Agent._manager.run(
+        return Agent._runtime.run(
             content, session_id=session_id, provider_id=provider_id
         )
 
     @staticmethod
+    def start_run(
+        content: str,
+        *,
+        session_id: Optional[str] = None,
+        provider_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return Agent._runtime.start_run(
+            content, session_id=session_id, provider_id=provider_id
+        )
+
+    @staticmethod
+    def get_run_progress(turn_id: str) -> Optional[Dict[str, Any]]:
+        return Agent._runtime.get_run_progress(turn_id)
+
+    @staticmethod
     def clear_session(session_id: Optional[str] = None) -> None:
-        """清空会话对话与局部状态。不清除跨会话偏好。"""
-        Agent._manager.clear_session(session_id)
+        Agent._runtime.clear_session(session_id)
+
+    @staticmethod
+    def clear_task_memory(
+        session_id: Optional[str] = None, *, clear_recent: bool = False
+    ) -> Dict[str, Any]:
+        return Agent._runtime.clear_task_memory(
+            session_id, clear_recent=clear_recent
+        )
+
+    @staticmethod
+    def focus_pending(
+        task_id: str, *, session_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        return Agent._runtime.focus_pending(task_id, session_id=session_id)
 
     @staticmethod
     def session_history(
         session_id: Optional[str] = None, *, limit: int = 20
     ) -> Dict[str, Any]:
-        """返回本机会话最近若干轮人话，供 UI 刷新后恢复展示。"""
-        return Agent._manager.session_history(session_id, limit=limit)
+        return Agent._runtime.session_history(session_id, limit=limit)
 
     @staticmethod
-    def list_preferences() -> List[str]:
-        """返回跨会话偏好列表。"""
-        return Agent._manager.list_preferences()
+    def remember(text: str, *, session_id: Optional[str] = None) -> List[str]:
+        return Agent._runtime.remember(text, session_id=session_id)
 
     @staticmethod
-    def remember(rule: str) -> List[str]:
-        """追加一条跨会话偏好。"""
-        return Agent._manager.remember(rule)
+    def forget(text: str, *, session_id: Optional[str] = None) -> List[str]:
+        return Agent._runtime.forget(text, session_id=session_id)
 
     @staticmethod
-    def forget(rule: str) -> List[str]:
-        """删除一条跨会话偏好。"""
-        return Agent._manager.forget(rule)
+    def list_preferences(*, session_id: Optional[str] = None) -> List[str]:
+        return Agent._runtime.list_preferences(session_id=session_id)
 
     @staticmethod
     def get_settings() -> Dict[str, Any]:
-        """产品设置：默认 Provider、补充说明、跨会话偏好。"""
-        return Agent._manager.get_settings()
+        return Agent._runtime.get_settings()
 
     @staticmethod
     def update_settings(
@@ -80,12 +96,11 @@ class Agent:
         context_prompt: Optional[str] = None,
         preferences: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """更新产品设置；未传的字段保持不变。"""
-        return Agent._manager.update_settings(
+        return Agent._runtime.update_settings(
             default_provider_id=default_provider_id,
             context_prompt=context_prompt,
             preferences=preferences,
         )
 
 
-__all__ = ["Agent"]
+__all__ = ["Agent", "AgentError"]

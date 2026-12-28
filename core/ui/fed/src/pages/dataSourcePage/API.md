@@ -41,7 +41,9 @@
 | `target_table` | string | handler config `table` |
 | `providers` / `providers_label` | | Provider 列表 |
 | `renew_type` / `renew_type_label` | | 更新方式（增量/滚动/全量刷新） |
-| `renew_interval_days` | number \| null | 更新间隔天数 |
+| `renew_interval_unit` | string | `day` / `month` / `quarter` |
+| `renew_interval_length` | number | 更新步长 |
+| `renew_interval_days` | number \| null | 日频时的间隔天数，月频和季频为空 |
 | `rate_limit_per_minute` | number \| null | API 限速最小值 |
 | `requires_auth` / `auth_ready` / `auth_hint` | | Token 状态 |
 | `can_renew` | boolean | 是否可点击更新（Token 就绪） |

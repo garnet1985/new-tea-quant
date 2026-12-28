@@ -10,19 +10,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Optional, Set, Tuple
 
-from core.modules.strategy.core.engines.decision_maker.timeline import lot_key
 from core.modules.strategy.core.engines.portfolio.allocation_strategy import (
     AllocationStrategy,
 )
 from core.modules.strategy.core.engines.portfolio.data_class import (
     Account,
     PortfolioEvent,
-    Position,
     Trade,
+    lot_key,
 )
 from core.modules.strategy.core.engines.portfolio.fee_calculator import FeeCalculator
-from core.modules.strategy.core.engines.portfolio.simulator import OpenLot
-from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
+from core.modules.strategy.core.engines.portfolio.simulator import (
+    OpenLot,
+    commit_buy,
+    commit_sell,
+)
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,9 @@ class DecisionBroker:
             return None, part_err
         price = float(event.price or 0.0)
         notional = float(n) * price
-        fees = self.fee_calculator.calculate_fees(notional, "buy")
+        fees = self.fee_calculator.calculate_fees(
+            notional, "buy", as_of_date=str(event.date or "")
+        )
         total = notional + fees
         available = float(account.cash) - max(float(reserved_cash or 0.0), 0.0)
         if total > available:
@@ -106,36 +110,16 @@ class DecisionBroker:
         preview, err = self.preview_buy(event, shares, account, open_lots)
         if err is not None or preview is None:
             return None, err or BrokerError("无法买入")
-        entity_id = str(event.entity_id or "").strip()
-        inv_id = str(event.investment_id or "").strip()
-        trade = Trade.make_buy(
-            date=event.date,
-            entity_id=entity_id,
-            investment_id=inv_id,
+        trade = commit_buy(
+            event=event,
+            account=account,
+            open_lots=open_lots,
             shares=preview.shares,
             price=preview.price,
             fees=preview.fees,
-            entry_price_hfq=float(getattr(event, "entry_price_hfq", 0.0) or 0.0),
         )
-        total_cost = float(trade.total_cost or (trade.amount + trade.fees))
-        account.cash -= total_cost
-        account.positions[entity_id] = Position(
-            entity_id=entity_id,
-            shares=preview.shares,
-            average_cost=total_cost / preview.shares if preview.shares > 0 else preview.price,
-            current_investment_id=inv_id,
-        )
-        open_lots[lot_key(entity_id, inv_id)] = OpenLot(
-            investment_id=inv_id,
-            entity_id=entity_id,
-            shares=preview.shares,
-            buy_price=preview.price,
-            buy_date=str(event.date or ""),
-            entry_price_hfq=float(getattr(event, "entry_price_hfq", 0.0) or 0.0),
-            initial_shares=preview.shares,
-        )
-        trade.cash_after = account.cash
-        trade.equity_after = account.equity({entity_id: preview.price})
+        if trade is None:
+            return None, BrokerError("现金不足（含费用）")
         return trade, None
 
     def apply_sell(
@@ -143,67 +127,22 @@ class DecisionBroker:
         event: PortfolioEvent,
         account: Account,
         open_lots: Dict[str, OpenLot],
-        *,
-        is_last: bool = True,
     ) -> Tuple[Optional[Trade], Optional[str]]:
         """纪律卖出。未持有该 lot 则跳过（用户没买）。返回 (trade, skip_reason)。
 
-        卖出数量跟枚举切片 ``exit_ratio``，中间笔向下取整到手；最后一笔清空（含零股）。
-        不再按当日量二次 clip。
+        卖出数量、费用和账户更新与 ``PortfolioSimulator`` 同一套入账。
         """
-        inv_id = str(event.investment_id or "").strip()
-        entity_id = str(event.entity_id or "").strip()
-        key = lot_key(entity_id, inv_id)
-        lot = open_lots.get(key)
-        if lot is None:
-            return None, "not_held"
-        entity_id = lot.entity_id
-        position = account.get_position(entity_id)
-        if position is None or position.shares <= 0:
-            open_lots.pop(key, None)
-            return None, "empty"
-        buy_price = float(lot.buy_price or 0.0)
-        if buy_price <= 0:
-            return None, "bad_price"
-        remaining = int(position.shares)
-        shares = self.allocation.size_sell_shares(
-            remaining=remaining,
-            initial_shares=int(lot.initial_shares or remaining),
-            exit_ratio=getattr(event, "exit_ratio", 1.0),
-            entity_id=entity_id,
-            is_last=is_last,
+        filled = commit_sell(
+            event=event,
+            account=account,
+            open_lots=open_lots,
+            allocation=self.allocation,
+            fee_calculator=self.fee_calculator,
+            record_goals=True,
         )
-        if shares <= 0:
-            return None, "empty"
-        _note_fired_goal(lot, event)
-        roi = HfqRoi.to_finite(event.roi)
-        proceeds = HfqRoi.mark_value(shares, buy_price, roi)
-        fees = self.fee_calculator.calculate_fees(proceeds, "sell")
-        trade = Trade.make_sell(
-            date=event.date,
-            entity_id=entity_id,
-            investment_id=inv_id,
-            shares=shares,
-            buy_price=buy_price,
-            roi=roi,
-            fees=fees,
-        )
-        net = float(
-            trade.net_proceeds if trade.net_proceeds is not None else trade.amount - fees
-        )
-        account.cash += net
-        position.realized_profit += float(trade.profit or 0.0)
-        position.shares = max(0, remaining - shares)
-        if position.shares <= 0:
-            position.current_investment_id = None
-            open_lots.pop(key, None)
-            if entity_id in account.positions and account.positions[entity_id].shares <= 0:
-                account.positions.pop(entity_id, None)
-        else:
-            lot.shares = int(position.shares)
-        trade.cash_after = account.cash
-        trade.equity_after = account.equity({entity_id: float(trade.price or 0.0)})
-        return trade, None
+        if filled.trade is None:
+            return None, filled.skip
+        return filled.trade, None
 
     def _reject_buy(
         self,
@@ -269,16 +208,6 @@ class DecisionBroker:
         if tag == self.allocation.liquidity.TAG_CLIPPED and sized < n:
             return 0, BrokerError(f"超过当日流动性，最多 {sized} 股")
         return sized, None
-
-
-def _note_fired_goal(lot: OpenLot, event: PortfolioEvent) -> None:
-    name = str(getattr(event, "goal_name", "") or "").strip()
-    if not name:
-        return
-    fired = [item for item in (lot.fired_goal_names or ()) if item]
-    if name not in fired:
-        fired.append(name)
-    lot.fired_goal_names = tuple(fired)
 
 
 __all__ = ["BrokerError", "BuyPreview", "DecisionBroker"]

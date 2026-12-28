@@ -84,7 +84,7 @@ export function useStrategyDesignAttribution({
     } finally {
       setReportLoading(false);
     }
-  }, [strategyName]);
+  }, [strategyName, t]);
 
   const refreshStatus = useCallback(async () => {
     if (!settingsApplied) {
@@ -178,6 +178,7 @@ export function useStrategyDesignAttribution({
     status.enabled,
     status.last_group_id,
     strategyName,
+    t,
   ]);
 
   useEffect(() => {
@@ -258,7 +259,7 @@ export function useStrategyDesignAttribution({
       stopped = true;
       if (timer != null) window.clearTimeout(timer);
     };
-  }, [activeJobId, activeStep, loadReport, refreshStatus, strategyName]);
+  }, [activeJobId, activeStep, loadReport, refreshStatus, strategyName, t]);
 
   return {
     attributeVisible: Boolean(status.visible),

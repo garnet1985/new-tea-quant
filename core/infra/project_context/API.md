@@ -1,8 +1,8 @@
 # Project Context API 文档
 
-**模块：** `infra.project_context` · **版本：** `0.6.1`
+**模块：** `infra.project_context` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -18,6 +18,14 @@
 ## ProjectContext
 
 **描述：** 项目上下文门面（Facade）— `path` / `config` / `meta` / `cache` / `discovery` / `types` 命名空间
+
+### has_base_data
+
+`ProjectContext.has_base_data() -> bool`
+
+- **类型：** `classmethod`
+- **状态：** `beta`
+- **描述：** 本地是否已有至少一根日 K。没有日 K 时扫描、回测和助手里的策略作业都无法进行。读不到 K 线表时返回 `False`。
 
 ### path
 
@@ -77,7 +85,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.5.0`
-- **描述：** `userspace/system/backup/data/`
+- **描述：** `userspace/system/db/backup/data/`
 
 #### get_packages_root / get_data_package_directory / get_install_demo_package_directory
 
@@ -88,7 +96,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.2.1`（分类型目录为后续增补）
-- **描述：** `userspace/.ntq/packages/`；`packages/{demo|member|full}/`；`get_install_demo_package_directory` 等同 `get_data_package_directory("demo")`（`devcli.py ex` 导出与安装下载共用）
+- **描述：** `userspace/system/.ntq/packages/`；`packages/{demo|member|full}/`；`get_install_demo_package_directory` 等同 `get_data_package_directory("demo")`（`devcli.py ex` 导出与安装下载共用）
 
 #### get_strategies_root / get_tags_root / get_series_relation_root
 
@@ -99,7 +107,7 @@
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.3.0`（series_relation 路径为后续增补）
-- **描述：** `userspace/strategies/`；`userspace/extensions/tags/`；`userspace/extensions/series_relation/`
+- **描述：** `userspace/strategies/`；`userspace/extension/tags/`；`userspace/extension/series_relation/`
 
 另有：`get_series_relation_directory` / `get_series_relation_settings_path` / `get_series_relation_results_directory`。
 
@@ -130,7 +138,7 @@
 
 - **类型：** `static`
 - **状态：** `beta`
-- **描述：** `userspace/system/prefs/` — 用户偏好与一次性状态（trace 同意、反馈开关、UI helper 关闭账本）。与 `get_user_config_root()`（default_config 合并）分离；不进 `.ntq/`（避免 `cgc` 清掉）。
+- **描述：** `userspace/system/config/prefs/` — 用户偏好与一次性状态（trace 同意、反馈开关、UI helper 关闭账本）。不做 default_config 合并；不进 `system/.ntq/`（避免 `cgc` 清掉）。
 
 #### 其他 path 辅助
 
@@ -154,7 +162,7 @@ userspace = ProjectContext.path.get_userspace_root()
 - **类型：** `static`
 - **状态：** `beta`
 - **引入版本：** `0.2.0`
-- **描述：** 合并 `core/default_config/{name}.json` 与 `userspace/config/{name}.json`；两侧皆无有效文件时返回 `{}`（不抛错）
+- **描述：** 合并 `core/default_config/{name}.json` 与 `userspace/system/config/` 下对应覆盖文件；两侧皆无有效文件时返回 `{}`（不抛错）
 
 #### load_database_config
 

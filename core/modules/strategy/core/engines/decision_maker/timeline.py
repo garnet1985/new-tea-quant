@@ -13,17 +13,16 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from core.infra.utils import Utils
-from core.modules.strategy.core.engines.portfolio.data_class import PortfolioEvent
+from core.modules.strategy.core.engines.portfolio.data_class import (
+    PortfolioEvent,
+    lot_key,
+)
 from core.modules.strategy.core.engines.shared.enum_result_contract.enum_result import (
     EnumResult,
 )
 from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
 
 logger = logging.getLogger(__name__)
-
-
-def lot_key(entity_id: str, investment_id: str) -> str:
-    return f"{str(entity_id or '').strip()}\t{str(investment_id or '').strip()}"
 
 
 def _event_stamp(raw: Any) -> str:
@@ -198,31 +197,6 @@ class DecisionTimeline:
 
     def sells_on(self, date: str) -> List[PortfolioEvent]:
         return list(self.sells_by_date.get(str(date or "").strip()) or ())
-
-    def is_last_sell(self, event: PortfolioEvent, *, after_date: str = "") -> bool:
-        """该 lot 在时间线上是否还有更晚的卖出事件。"""
-        _ = after_date
-        key = lot_key(event.entity_id, event.investment_id)
-        found = False
-        for item in self.events:
-            if not item.is_sell():
-                continue
-            if lot_key(item.entity_id, item.investment_id) != key:
-                continue
-            if not found:
-                if item is event:
-                    found = True
-                continue
-            return False
-        if found:
-            return True
-        date = str(event.date or "").strip()
-        return not any(
-            item.is_sell()
-            and lot_key(item.entity_id, item.investment_id) == key
-            and str(item.date or "") > date
-            for item in self.events
-        )
 
     def first_buy_date(self) -> str:
         for date in self.dates:

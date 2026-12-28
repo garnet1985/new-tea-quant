@@ -1,8 +1,8 @@
 # Strategy API 文档
 
-**模块：** `modules.strategy` · **版本：** `0.6.1`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -31,11 +31,12 @@
   - `key_or_id`：策略 key / 相对路径；`None` 时行为由扫描管线决定
   - `demo`：演示模式
 
-### scan_page_context / scan_readiness / scan_block_reason / scan_run
+### scan_page_context / scan_readiness / scan_block_reason / scan_default_demo / scan_run
 
 `Strategy.scan_page_context() -> dict`  
 `Strategy.scan_readiness(key_or_id: str, *, demo: bool = False) -> dict`  
 `Strategy.scan_block_reason(*, demo: bool = False) -> str`  
+`Strategy.scan_default_demo() -> bool`  
 `Strategy.scan_run(key_or_id: str, *, progress_id: str, demo: bool = False, force: bool = False) -> None`
 
 - **状态：** `beta`
@@ -129,7 +130,7 @@
 `Strategy.present_campaign(report: dict | str | Path, *, stream=None) -> None`
 
 - **状态：** `beta`
-- **描述：** 读 `attribution.py` 按层对照旋钮并归因。须已有当前 settings 对应的主 version（先 `se` / `sp` / `so`），否则拒绝。对照格写入副本 `{vid}-attr{n}`，不 bump `next_version_id`。报告写 `results/attribution/{n}/enum|price|portfolio/`。默认每次只改一个路径；`joint_sweep` 为指定轴的小矩阵。CLI：`sea` / `spa` / `soa`（`-f` 即 `ignore_cache`）。勿 deep-import analyzer pipeline。运作见 `docs/CONCEPTS.md`。
+- **描述：** 读 `attribution.py` 按层对照旋钮并归因。须已有当前 settings 对应的主 version（先 `se` / `sp` / `so`），否则拒绝。对照格写入副本 `{vid}-attr{n}`，不 bump `next_version_id`。报告写 `results/attribution/{n}/enum|price|portfolio/`。默认每次只改一个路径；`joint_sweep` 为指定轴的小矩阵。CLI：`sea` / `spa` / `soa`（`-f` 即 `ignore_cache`）。勿 deep-import analyzer pipeline。主路径见 `docs/ARCHITECTURE.md`，细则见 `docs/CONCEPTS.md`。
 
 ### rolling / present_rolling
 
@@ -153,7 +154,7 @@
 `Strategy.delete_simulation_version(key_or_id: str, version: int | str) -> dict`
 
 - **状态：** `beta`
-- **描述：** 仿真清理按 **过时 `env_fp` 整组**。当前环境不拆组、不设份数上限。过时环境最多留 `data.json` → `retention.simulation_results_max_stale_envs`（可被 `userspace/config/data.json` 覆盖），超出则删最旧一组的全部 `{vid}/` 以及对应 `results/attribution/{n}/`。`simulate` / 战役结束时自动 prune。Scan 仍按日期目录 keep-N（`scan_results_max_versions`）。删单 version 用 `delete_simulation_version`（CLI `sdv`、BFF `DELETE …/version/:id/cache`）；批量清磁盘用 `TempCleanup.clear_backtest_results_disk` 或 `ArtifactRetention.clear_all`。`delete_simulation_version` 的 `version` 接受 `3` / `v3`，只删产物目录与 registry，不改 `settings.py`。
+- **描述：** 仿真清理按 **过时 `env_fp` 整组**。当前环境不拆组、不设份数上限。过时环境最多留 `data.json` → `retention.simulation_results_max_stale_envs`（可被 `userspace/system/config/data/data.json` 覆盖），超出则删最旧一组的全部 `{vid}/` 以及对应 `results/attribution/{n}/`。`simulate` / 战役结束时自动 prune。Scan 仍按日期目录 keep-N（`scan_results_max_versions`）。删单 version 用 `delete_simulation_version`（CLI `sdv`、BFF `DELETE …/version/:id/cache`）；批量清磁盘用 `TempCleanup.clear_backtest_results_disk` 或 `ArtifactRetention.clear_all`。`delete_simulation_version` 的 `version` 接受 `3` / `v3`，只删产物目录与 registry，不改 `settings.py`。
 
 ### export_package / import_package
 
@@ -181,7 +182,7 @@
 
 - **类型：** `staticmethod`
 - **状态：** `beta`
-- **描述：** 覆盖/校验策略目录 `rolling.py`（`rolling = { windows: [...] }`）；读当前主 version 的滚动对照 `report.json`。Agent：`write_strategy_rolling` / `validate_strategy_rolling` / `read_rolling_report`。
+- **描述：** 覆盖/校验策略目录 `rolling.py`（`rolling = { windows: [...] }`）；读当前主 version 的滚动对照 `report.json`。Agent：`strategy_ops`（`action=write_rolling` / `action=validate_rolling`）/ `read_rolling_report`。
 
 ### fetch_workbench_latest / fetch_workbench_by_version / list_workbench_versions
 
@@ -257,7 +258,7 @@ from core.modules.strategy.contracts import SimulateKind
 names = Strategy.list_strategies()
 info = Strategy.find("demo_strategy", enabled_only=True)
 Strategy.scan("demo_strategy")
-Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUMERATE)
+Strategy.simulate("demo/random_3pct", kind=SimulateKind.ENUMERATE)
 ```
 
 ---
@@ -266,7 +267,7 @@ Strategy.simulate("demo/random/random_v1_null_baseline", kind=SimulateKind.ENUME
 
 | 符号 | 说明 |
 |------|------|
-| `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法专文（用户/AI）：[`ntq_wiki/know_how/use_strategy_hooks.md`](../agent/core/content/ntq_wiki/know_how/use_strategy_hooks.md)。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。`Series`/`Records`/`CalendarSlice`/`Opportunities` 快捷见该文 |
+| `StrategyHooks` / `StrategyContext` / `Records` / `Series` / `CalendarSlice` / `Opportunities` / `StrategyInfo` | userspace hook 契约。用法在知识库「策略钩子怎么写」。`is_opportunity(ctx, records) -> bool`；`ctx.core` 读 `settings.core`；`ctx.state` 跨日、`ctx.capture` 归因。 |
 | `Opportunity` / `Investment` / `Lifecycle` / `EnumResult` | 引擎共享数据类；`Opportunity.signal_snapshot` 为归因用决策现场记录 |
 | `GoalAchievementRow` / `PriceInvestmentRow` | 价格层产物行（BFF stock_detail 等） |
 | `AsOfSlice` / `JobBundleLoader` | 跨模块协作面（tag / BE 数据装载） |

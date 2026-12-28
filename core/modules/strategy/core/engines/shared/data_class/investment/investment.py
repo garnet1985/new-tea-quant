@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from typing import Any, ClassVar, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
@@ -45,15 +45,31 @@ from core.modules.strategy.core.engines.shared.data_class.investment import (
 from core.modules.strategy.core.engines.shared.services.fill_matcher import (
     DEFAULT_FILL_MATCHER,
     DefaultFillMatcher,
+    quote_level_exit,
 )
 from core.modules.strategy.core.engines.shared.services.hfq_roi import HfqRoi
-from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
+from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
+    SafeBarValue,
+)
 
 if TYPE_CHECKING:
     from core.modules.strategy.core.engines.shared.services.fill_matcher import FillMatcher
     from core.modules.strategy.core.engines.shared.services.strategy_settings.strategy_settings import (
         StrategySettings,
     )
+
+def _bar_clock(bar: Any) -> str:
+    if not isinstance(bar, dict):
+        return ""
+    return str(bar.get("bar_time") or bar.get("date") or "").strip()
+
+
+def _same_trade_day(left: Any, right: Any) -> bool:
+    a = trade_date_of(left)
+    b = trade_date_of(right)
+    return bool(a and b and a == b)
+
 
 @dataclass
 class Investment(Opportunity):
@@ -77,6 +93,10 @@ class Investment(Opportunity):
     status_tags_provider: Any = None
     hook_runtime: Any = None
     fill_matcher: Any = None  # None → DefaultFillMatcher；测试/策略可挂自定义
+    # 归一化后的开市日日历（YYYYMMDD）；tick 热路径避免反复 trade_date_of 扫全表
+    _open_dates_norm: Optional[Tuple[str, ...]] = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     _TARGET_CHECK_HANDLERS: ClassVar[Dict[TargetCheckStep, str]] = {
         TargetCheckStep.CHECK_STOP_LOSS: "_check_stop_loss",
@@ -183,7 +203,7 @@ class Investment(Opportunity):
             metadata=dict(opportunity.metadata),
             settings=settings,
             market_rules=None,
-            open_dates=tuple(open_dates),
+            open_dates=cls._normalize_open_dates(open_dates),
             status_tags_provider=status_tags_provider,
             hook_runtime=hook_runtime,
             runtime_state=InvestmentState(
@@ -408,6 +428,8 @@ class Investment(Opportunity):
         exit_ratio: float,
         goal_name: str,
         fill_bar: Optional[Dict[str, Any]] = None,
+        level_hfq: Optional[float] = None,
+        level_down: bool = False,
     ) -> None:
         remaining = float(self.runtime_state.remaining_ratio or 0.0)
         wanted = min(max(float(exit_ratio), 0.0), 1.0, remaining)
@@ -417,6 +439,8 @@ class Investment(Opportunity):
             goal_name=goal_name,
             fill_bar=fill_bar,
             unfilled_ratio=wanted,
+            level_hfq=level_hfq,
+            level_down=bool(level_down),
         )
 
     def _entry_liquidity_share_basis(self, bar: Dict[str, Any]) -> Optional[float]:
@@ -468,18 +492,17 @@ class Investment(Opportunity):
 
     def _check_force_exit(self, as_of: str, bar: Dict[str, Any]) -> bool:
         """``RiskControl.should_force_exit``；命中则写 ``pending_exit``（先于 goals）。"""
-        stock_meta: Dict[str, Any] = {}
-        stock = self.stock
-        if isinstance(stock, StockInfo):
-            stock_meta = stock.to_dict()
-        elif isinstance(stock, dict):
-            stock_meta = dict(stock)
-        decision = self.settings.simulation.risk_control.should_force_exit(
+        risk = self.settings.simulation.risk_control
+        # demo 默认 force_exit_when=[]：只需退市 meta，不必每 tick 扫 ST periods
+        status_tags: Tuple[str, ...] = ()
+        if risk.force_exit_when.rules:
+            status_tags = self._status_tags(bar)
+        decision = risk.should_force_exit(
             entity_id=self._entity_id(),
             trade_date=str(as_of or "").strip(),
-            status_tags=self._status_tags(bar),
+            status_tags=status_tags,
             already_triggered=self.runtime_state.triggered_force_exit_tags,
-            stock_meta=stock_meta,
+            stock_meta=self._stock_meta_dict(),
         )
         if decision is None:
             return False
@@ -539,12 +562,12 @@ class Investment(Opportunity):
         entry_date = str(self.entry.date or "").strip()
         if not entry_date:
             return True
-        held = self._settlement_days_held(entry_date, as_of, self.open_dates)
+        held = self._settlement_days_held(entry_date, as_of, self._normalized_open_dates())
         return self._rules().is_allowed_to_sell(held)
 
-    def _monitor_px(self, bar: Dict[str, Any], *, use_hfq: bool = False) -> float:
+    def _monitor_px(self, bar: Dict[str, Any], *, layer: str = PriceLayer.QFQ) -> float:
         model = str(self.settings.simulation.monitor_price or "close").strip().lower() or "close"
-        return SafeBarValue.price_for_model(bar, model, use_hfq=use_hfq)
+        return SafeBarValue.price_for_model(bar, model, layer=layer)
 
     def _hfq_basis(self) -> float:
         return float(self.entry.price_hfq or 0.0)
@@ -555,11 +578,15 @@ class Investment(Opportunity):
         reason: str,
         exit_ratio: float,
         goal_name: str,
+        level_hfq: Optional[float] = None,
+        level_down: bool = False,
     ) -> bool:
         self._set_pending_exit(
             reason=reason,
             exit_ratio=float(exit_ratio),
             goal_name=goal_name,
+            level_hfq=level_hfq,
+            level_down=level_down,
         )
         return True
 
@@ -572,11 +599,14 @@ class Investment(Opportunity):
         bar: Dict[str, Any],
         reason: str,
         apply_actions: bool,
+        as_of: str = "",
+        level_hfq: Optional[float] = None,
+        level_down: bool = False,
     ) -> bool:
         """标记 stage 已触发；``exit_ratio=0`` 时只跑 actions、不武装 pending exit。"""
         triggered.append(stage_id)
         if apply_actions:
-            self._apply_take_profit_actions(stage, bar)
+            self._apply_take_profit_actions(stage, bar, as_of)
         exit_ratio = 1.0 if stage.close_invest else float(stage.exit_ratio)
         if exit_ratio <= 0.0:
             return True
@@ -584,6 +614,8 @@ class Investment(Opportunity):
             reason=reason,
             exit_ratio=exit_ratio,
             goal_name=stage.name,
+            level_hfq=level_hfq,
+            level_down=level_down,
         )
 
     def _check_protect_loss(self, as_of: str, bar: Dict[str, Any]) -> bool:
@@ -593,21 +625,25 @@ class Investment(Opportunity):
             or not self.runtime_state.protect_loss_active
         ):
             return False
+        if str(self.runtime_state.protect_armed_as_of or "") == str(as_of or ""):
+            return False
         cfg = self.settings.goal.protect_loss
         if cfg is None:
             return False
         basis = self._hfq_basis()
-        monitor = self._monitor_px(bar, use_hfq=True)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
         # 相对收益需 /basis；basis<=0 时本 tick 无法定义，不代表价格非法
-        if basis <= 0:
+        if basis <= 0 or low is None:
             return False
-        if not HfqRoi.is_target_hit(basis, monitor, cfg.ratio):
+        if not HfqRoi.is_target_hit(basis, low, cfg.ratio):
             return False
         exit_ratio = 1.0 if cfg.close_invest else float(cfg.exit_ratio)
         return self._arm_goal_exit(
             reason=ExitReason.PROTECT_LOSS.value,
             exit_ratio=exit_ratio,
             goal_name=cfg.name,
+            level_hfq=HfqRoi.target_price(basis, cfg.ratio),
+            level_down=float(cfg.ratio) <= 0,
         )
 
     def _check_dynamic_loss(self, as_of: str, bar: Dict[str, Any]) -> bool:
@@ -617,10 +653,13 @@ class Investment(Opportunity):
             or not self.runtime_state.dynamic_loss_active
         ):
             return False
+        if str(self.runtime_state.dynamic_armed_as_of or "") == str(as_of or ""):
+            return False
         cfg = self.settings.goal.dynamic_loss
         if cfg is None:
             return False
-        monitor = self._monitor_px(bar, use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
         basis = self._hfq_basis()
         peak = self.runtime_state.dynamic_loss_peak
         if peak is None:
@@ -628,18 +667,21 @@ class Investment(Opportunity):
         extreme_hi = self.extreme.highest
         if extreme_hi is not None:
             peak = max(float(peak), float(extreme_hi))
-        peak = max(float(peak), monitor)
+        if high is not None:
+            peak = max(float(peak), float(high))
         self.runtime_state.dynamic_loss_peak = peak
         # 回撤需 /peak；peak<=0 时本 tick 无法定义
-        if peak <= 0:
+        if peak <= 0 or low is None:
             return False
-        if not HfqRoi.is_target_hit(peak, monitor, cfg.ratio):
+        if not HfqRoi.is_target_hit(peak, low, cfg.ratio):
             return False
         exit_ratio = 1.0 if cfg.close_invest else float(cfg.exit_ratio)
         return self._arm_goal_exit(
             reason=ExitReason.DYNAMIC_LOSS.value,
             exit_ratio=exit_ratio,
             goal_name=cfg.name,
+            level_hfq=HfqRoi.target_price(peak, cfg.ratio),
+            level_down=True,
         )
 
     def _check_stop_loss(self, as_of: str, bar: Dict[str, Any]) -> bool:
@@ -652,7 +694,7 @@ class Investment(Opportunity):
         basis = self._hfq_basis()
         if basis <= 0:
             return False
-        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
         if low is None:
             return False
         triggered = self.runtime_state.triggered_stop_loss_ids
@@ -674,6 +716,11 @@ class Investment(Opportunity):
             else:
                 if not HfqRoi.is_target_hit(basis, low, stage.ratio):
                     continue
+            level_hfq = None
+            level_down = False
+            if not stage.custom and stage.ratio is not None:
+                level_hfq = HfqRoi.target_price(basis, stage.ratio)
+                level_down = True
             return self._trigger_goal_stage(
                 stage=stage,
                 stage_id=stage_id,
@@ -681,6 +728,8 @@ class Investment(Opportunity):
                 bar=bar,
                 reason=ExitReason.STOP_LOSS.value,
                 apply_actions=False,
+                level_hfq=level_hfq,
+                level_down=level_down,
             )
         return False
 
@@ -694,7 +743,7 @@ class Investment(Opportunity):
         basis = self._hfq_basis()
         if basis <= 0:
             return False
-        high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
         if high is None:
             return False
         triggered = self.runtime_state.triggered_take_profit_ids
@@ -716,6 +765,9 @@ class Investment(Opportunity):
             else:
                 if not HfqRoi.is_target_hit(basis, high, stage.ratio):
                     continue
+            level_hfq = None
+            if not stage.custom and stage.ratio is not None:
+                level_hfq = HfqRoi.target_price(basis, stage.ratio)
             return self._trigger_goal_stage(
                 stage=stage,
                 stage_id=stage_id,
@@ -723,6 +775,9 @@ class Investment(Opportunity):
                 bar=bar,
                 reason=ExitReason.TAKE_PROFIT.value,
                 apply_actions=True,
+                as_of=as_of,
+                level_hfq=level_hfq,
+                level_down=False,
             )
         return False
 
@@ -788,15 +843,18 @@ class Investment(Opportunity):
             },
         )
         return ctx, records
-    def _apply_take_profit_actions(self, stage: Any, bar: Dict[str, Any]) -> None:
+    def _apply_take_profit_actions(
+        self, stage: Any, bar: Dict[str, Any], as_of: str
+    ) -> None:
         actions = tuple(getattr(stage, "actions", ()) or ())
         for action in actions:
             if action == "set_protect_loss":
                 self.runtime_state.protect_loss_active = True
+                self.runtime_state.protect_armed_as_of = str(as_of or "")
             elif action == "set_dynamic_loss":
                 self.runtime_state.dynamic_loss_active = True
-                monitor = self._monitor_px(bar, use_hfq=True)
-                high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
+                monitor = self._monitor_px(bar, layer=PriceLayer.HFQ)
+                high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
                 peak = monitor
                 if high is not None:
                     peak = max(monitor, high)
@@ -804,6 +862,7 @@ class Investment(Opportunity):
                 if prev is not None and prev > 0:
                     peak = max(peak, float(prev))
                 self.runtime_state.dynamic_loss_peak = peak
+                self.runtime_state.dynamic_armed_as_of = str(as_of or "")
 
     def _check_expiration(self, as_of: str, bar: Dict[str, Any]) -> bool:
         _ = bar
@@ -814,7 +873,9 @@ class Investment(Opportunity):
         entry_date = str(self.entry.date or "").strip()
         if not entry_date:
             return False
-        held = self._holding_days(entry_date, as_of, self.holding.mode, self.open_dates)
+        held = self._holding_days(
+            entry_date, as_of, self.holding.mode, self._normalized_open_dates()
+        )
         self.holding.days = held
         if held >= int(self.holding.window_days or 0):
             return self._arm_goal_exit(
@@ -831,6 +892,8 @@ class Investment(Opportunity):
         """True when ``exit_price`` requires a later tick to fill (MVP: ``next_open`` only)."""
         _ = (as_of, bar)
         pending = self.pending_exit
+        if pending is not None and pending.level_hfq:
+            return False
         kind = str(pending.kind or "") if pending is not None else None
         model = str(self.settings.simulation.exit_price or "close").strip().lower()
         return self._matcher().defer_exit(exit_price_model=model, pending_kind=kind)
@@ -899,11 +962,12 @@ class Investment(Opportunity):
         day = trade_date_of(as_of)
         if not trigger or not day or day <= trigger:
             return 0
-        dates = [trade_date_of(d) for d in (self.open_dates or ()) if trade_date_of(d)]
+        dates = self._normalized_open_dates()
         if not dates:
             # 无日历时：至少算 1 个可成交日（as_of > trigger）
             return 1
-        return sum(1 for d in dates if trigger < d <= day)
+        # (trigger, day] 内的开市日个数
+        return max(0, bisect_right(dates, day) - bisect_right(dates, trigger))
 
     def _pending_wait_exhausted(self, as_of: str) -> bool:
         if self.settings is None:
@@ -971,8 +1035,8 @@ class Investment(Opportunity):
         price = self._resolve_entry_price(as_of, bar)
         if price is None:
             return
-        raw_price = self._resolve_entry_price(as_of, bar, use_raw=True)
-        hfq_price = self._resolve_entry_price(as_of, bar, use_hfq=True)
+        raw_price = self._resolve_entry_price(as_of, bar, layer=PriceLayer.RAW)
+        hfq_price = self._resolve_entry_price(as_of, bar, layer=PriceLayer.HFQ)
         at_limit_up, prev_close = self._eval_limit_up(price, bar)
         self.entry = EnterState(
             price=price,
@@ -991,8 +1055,7 @@ class Investment(Opportunity):
         as_of: str,
         bar: Dict[str, Any],
         *,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
         check_tradability: bool = True,
     ) -> Optional[float]:
         """Entry fill price for this tick, or ``None`` if not ready / blocked.
@@ -1000,6 +1063,7 @@ class Investment(Opportunity):
         ``enter_price``: ``next_open`` | ``touch`` | ``open`` | ``close``。
         ``touch``：限价=``trigger_price``，当日 high/low 触及则成交。
         """
+        name = PriceLayer.parse(layer)
         if self.lifecycle != Lifecycle.PENDING_TO_ENTER:
             return None
         model = str(self.settings.simulation.enter_price or "touch").strip().lower()
@@ -1010,18 +1074,17 @@ class Investment(Opportunity):
             bar=bar,
             trigger_price=float(self.trigger_price or 0.0),
             trigger_price_hfq=float(self.trigger_price_hfq or 0.0),
-            use_raw=use_raw,
-            use_hfq=use_hfq,
+            layer=name,
         )
         if price is None:
             return None
-        if check_tradability and not use_raw and not use_hfq:
+        if check_tradability and name == PriceLayer.QFQ:
             if self._is_enter_blocked_by_halt(bar):
                 return None
             if self._is_enter_blocked_by_limit_up(price, bar):
                 return None
         slipped = self.settings.simulation.tradability.slippage.apply_enter(price)
-        if use_raw or use_hfq:
+        if name != PriceLayer.QFQ:
             return slipped
         return self._round_to_tick(slipped)
 
@@ -1089,14 +1152,14 @@ class Investment(Opportunity):
             fill_as_of,
             fill_bar,
             price_model=price_model,
-            use_raw=True,
+            layer=PriceLayer.RAW,
             check_tradability=False,
         )
         exit_price_hfq = self._resolve_exit_price(
             fill_as_of,
             fill_bar,
             price_model=price_model,
-            use_hfq=True,
+            layer=PriceLayer.HFQ,
             check_tradability=False,
         )
         basis_hfq = self._hfq_basis()
@@ -1147,7 +1210,7 @@ class Investment(Opportunity):
             if entry_date and int(self.holding.days or 0) <= 0:
                 mode = self.holding.mode or ExpirationMode.OPEN_DAY
                 self.holding.days = self._holding_days(
-                    entry_date, fill_as_of, mode, self.open_dates
+                    entry_date, fill_as_of, mode, self._normalized_open_dates()
                 )
                 self.holding.last_bar_date = fill_as_of
             self.pending_exit = None
@@ -1175,11 +1238,11 @@ class Investment(Opportunity):
         bar: Dict[str, Any],
         *,
         price_model: Optional[str] = None,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
         check_tradability: bool = True,
     ) -> Optional[float]:
         """Exit fill price for this tick, or ``None`` if not ready / blocked."""
+        name = PriceLayer.parse(layer)
         if self.pending_exit is None:
             return None
         if self.lifecycle not in (Lifecycle.OPEN, Lifecycle.PENDING_TO_EXIT):
@@ -1197,23 +1260,31 @@ class Investment(Opportunity):
         if str(pending.kind or "").strip().lower() == PendingExitKind.NEXT_OPEN_DEFER.value:
             defer_armed = str(pending.armed_as_of or "").strip() or None
 
-        exit_price = self._matcher().quote_exit(
-            model=model,
-            as_of=str(as_of or "").strip(),
-            bar=bar,
-            defer_armed_as_of=defer_armed,
-            use_raw=use_raw,
-            use_hfq=use_hfq,
-        )
+        exit_price = None
+        if pending.level_hfq:
+            exit_price = quote_level_exit(
+                bar,
+                float(pending.level_hfq),
+                downward=bool(pending.level_down),
+                layer=name,
+            )
+        if exit_price is None:
+            exit_price = self._matcher().quote_exit(
+                model=model,
+                as_of=str(as_of or "").strip(),
+                bar=bar,
+                defer_armed_as_of=defer_armed,
+                layer=name,
+            )
         if exit_price is None:
             return None
-        if check_tradability and not use_raw and not use_hfq:
+        if check_tradability and name == PriceLayer.QFQ:
             if self._is_exit_blocked_by_halt(bar):
                 return None
             if self._is_exit_blocked_by_limit_down(exit_price, bar):
                 return None
         slipped = self.settings.simulation.tradability.slippage.apply_exit(exit_price)
-        if use_raw or use_hfq:
+        if name != PriceLayer.QFQ:
             return slipped
         return self._round_to_tick(slipped)
 
@@ -1243,6 +1314,13 @@ class Investment(Opportunity):
             if not self._apply_no_next_tick_enter(as_of, bar):
                 self.lifecycle = Lifecycle.COMPLETE
                 return False
+        exit_as_of = _bar_clock(bar) or as_of
+        if (
+            exit_reason == ExitReason.SIMULATE_END.value
+            and self.lifecycle == Lifecycle.OPEN
+            and _same_trade_day(getattr(self.entry, "date", ""), exit_as_of)
+        ):
+            return False
         self._set_pending_exit(
             reason=exit_reason,
             exit_ratio=1.0,
@@ -1251,7 +1329,7 @@ class Investment(Opportunity):
         if self.lifecycle in (Lifecycle.OPEN, Lifecycle.PENDING_TO_EXIT):
             # 强平不受贴板政策拦截；样本边界一次出完，不再按流动性拆段
             self._apply_exit(
-                as_of,
+                exit_as_of,
                 bar,
                 price_model="close",
                 check_tradability=False,
@@ -1259,6 +1337,14 @@ class Investment(Opportunity):
             )
         self.lifecycle = Lifecycle.COMPLETE
         return False
+
+    def resolve_pending_entry(self, bar: Dict[str, Any]) -> None:
+        """样本结束时处理还没进场的单子，不平掉已有持仓。"""
+        if self.lifecycle != Lifecycle.PENDING_TO_ENTER:
+            return
+        as_of = _bar_clock(bar)
+        if not as_of or not self._apply_no_next_tick_enter(as_of, bar):
+            self.lifecycle = Lifecycle.COMPLETE
 
     def _apply_no_next_tick_enter(self, as_of: str, bar: Dict[str, Any]) -> bool:
         """样本末尾处理挂起的 ``next_open`` 进场。成功则进入 ``OPEN``。"""
@@ -1278,15 +1364,15 @@ class Investment(Opportunity):
             or self.trigger_date
             or ""
         ).strip()
-        price = SafeBarValue.price_for_model(signal_bar, "close", use_raw=False)
+        price = SafeBarValue.price_for_model(signal_bar, "close", layer=PriceLayer.QFQ)
         at_limit_up, prev_close = self._eval_limit_up(price, signal_bar)
         price = self._round_to_tick(
             self.settings.simulation.tradability.slippage.apply_enter(price)
         )
-        raw_price = SafeBarValue.price_for_model(signal_bar, "close", use_raw=True)
+        raw_price = SafeBarValue.price_for_model(signal_bar, "close", layer=PriceLayer.RAW)
         if raw_price > 0:
             raw_price = self.settings.simulation.tradability.slippage.apply_enter(raw_price)
-        hfq_price = SafeBarValue.price_for_model(signal_bar, "close", use_hfq=True)
+        hfq_price = SafeBarValue.price_for_model(signal_bar, "close", layer=PriceLayer.HFQ)
         if hfq_price > 0:
             hfq_price = self.settings.simulation.tradability.slippage.apply_enter(hfq_price)
         self.entry = EnterState(
@@ -1335,17 +1421,30 @@ class Investment(Opportunity):
     def _eval_limit_up(
         self, price: float, bar: Dict[str, Any]
     ) -> Tuple[Optional[bool], Optional[float]]:
-        """返回 ``(是否贴涨停, prev_close)``；无法判断时 flag 为 None。"""
+        """返回 ``(是否一字涨停, prev_close)``；无法判断时 flag 为 None。
+
+        ``price`` 保留给调用方签名兼容，判定看 bar OHLC 是否全日贴涨停价。
+        """
+        _ = price
         prev = SafeBarValue.optional_float(bar, "pre_close")
         entity_id = self._entity_id()
         # 涨跌停比例带需 /prev；prev 缺失或为 0 时无法判定
         if prev is None or prev == 0 or not entity_id:
             return None, (prev if prev not in (None, 0) else None)
+        open_px = SafeBarValue.optional_float(bar, "open")
+        high_px = SafeBarValue.optional_float(bar, "high")
+        low_px = SafeBarValue.optional_float(bar, "low")
+        close_px = SafeBarValue.optional_float(bar, "close")
+        if None in (open_px, high_px, low_px, close_px):
+            return None, float(prev)
         return (
             bool(
-                self._rules().is_at_limit_up(
-                    price,
-                    prev,
+                self._rules().is_one_word_limit_up(
+                    float(open_px),
+                    float(high_px),
+                    float(low_px),
+                    float(close_px),
+                    float(prev),
                     entity_id,
                     status_tags=self._status_tags(bar),
                     as_of_date=self._as_of_from_bar(bar),
@@ -1357,17 +1456,30 @@ class Investment(Opportunity):
     def _eval_limit_down(
         self, price: float, bar: Dict[str, Any]
     ) -> Tuple[Optional[bool], Optional[float]]:
-        """返回 ``(是否贴跌停, prev_close)``；无法判断时 flag 为 None。"""
+        """返回 ``(是否一字跌停, prev_close)``；无法判断时 flag 为 None。
+
+        ``price`` 保留给调用方签名兼容，判定看 bar OHLC 是否全日贴跌停价。
+        """
+        _ = price
         prev = SafeBarValue.optional_float(bar, "pre_close")
         entity_id = self._entity_id()
         # 涨跌停比例带需 /prev；prev 缺失或为 0 时无法判定
         if prev is None or prev == 0 or not entity_id:
             return None, (prev if prev not in (None, 0) else None)
+        open_px = SafeBarValue.optional_float(bar, "open")
+        high_px = SafeBarValue.optional_float(bar, "high")
+        low_px = SafeBarValue.optional_float(bar, "low")
+        close_px = SafeBarValue.optional_float(bar, "close")
+        if None in (open_px, high_px, low_px, close_px):
+            return None, float(prev)
         return (
             bool(
-                self._rules().is_at_limit_down(
-                    price,
-                    prev,
+                self._rules().is_one_word_limit_down(
+                    float(open_px),
+                    float(high_px),
+                    float(low_px),
+                    float(close_px),
+                    float(prev),
                     entity_id,
                     status_tags=self._status_tags(bar),
                     as_of_date=self._as_of_from_bar(bar),
@@ -1423,14 +1535,20 @@ class Investment(Opportunity):
             return float(price)
 
     def _is_enter_blocked_by_limit_up(self, price: float, bar: Dict[str, Any]) -> bool:
-        """贴涨停且不允许进场 → True（本 tick 不成交）。"""
+        """一字涨停且不允许进场 → True（本 tick 不成交）。
+
+        普通收盘/开盘涨停（盘中有低于涨停价的成交）不拦截。
+        """
         if self._effective_allow_enter_at_limit_up():
             return False
         at_limit, _ = self._eval_limit_up(price, bar)
         return bool(at_limit)
 
     def _is_exit_blocked_by_limit_down(self, price: float, bar: Dict[str, Any]) -> bool:
-        """贴跌停且不允许出场 → True（本 tick 不成交）。"""
+        """一字跌停且不允许出场 → True（本 tick 不成交）。
+
+        普通收盘跌停（盘中有高于跌停价的成交）不拦截。
+        """
         if self._effective_allow_exit_at_limit_down():
             return False
         at_limit, _ = self._eval_limit_down(price, bar)
@@ -1440,9 +1558,9 @@ class Investment(Opportunity):
         if self.lifecycle != Lifecycle.OPEN:
             return
         basis = self._hfq_basis()
-        high = SafeBarValue.optional_float(bar, "high", use_hfq=True)
-        low = SafeBarValue.optional_float(bar, "low", use_hfq=True)
-        close = SafeBarValue.optional_float(bar, "close", use_hfq=True)
+        high = SafeBarValue.optional_float(bar, "high", layer=PriceLayer.HFQ)
+        low = SafeBarValue.optional_float(bar, "low", layer=PriceLayer.HFQ)
+        close = SafeBarValue.optional_float(bar, "close", layer=PriceLayer.HFQ)
         if high is None:
             high = close
         if low is None:
@@ -1465,7 +1583,7 @@ class Investment(Opportunity):
         if not entry_date:
             return
         self.holding.days = self._holding_days(
-            entry_date, as_of, self.holding.mode, self.open_dates
+            entry_date, as_of, self.holding.mode, self._normalized_open_dates()
         )
         self.holding.last_bar_date = as_of
         self.holding.counter_initialized = True
@@ -1479,19 +1597,42 @@ class Investment(Opportunity):
         return cls()
 
     @staticmethod
+    def _normalize_open_dates(open_dates: Sequence[str] | None) -> Tuple[str, ...]:
+        """开市日 → 有序 ``YYYYMMDD``；热路径只归一化一次。"""
+        out: List[str] = []
+        for raw in open_dates or ():
+            text = str(raw or "").strip()
+            if len(text) == 8 and text.isdigit():
+                day = text
+            else:
+                day = trade_date_of(text)
+            if day:
+                out.append(day)
+        return tuple(out)
+
+    def _normalized_open_dates(self) -> Tuple[str, ...]:
+        cached = self._open_dates_norm
+        if cached is not None:
+            return cached
+        cached = self._normalize_open_dates(self.open_dates)
+        self._open_dates_norm = cached
+        self.open_dates = cached
+        return cached
+
+    @staticmethod
     def _open_days_inclusive(start_date: str, end_date: str, open_dates: Sequence[str]) -> int:
+        """``open_dates`` 须为已归一化的 ``YYYYMMDD`` 有序序列（见 ``_normalize_open_dates``）。"""
         start = trade_date_of(start_date)
         end = trade_date_of(end_date)
-        dates = [trade_date_of(d) for d in open_dates if trade_date_of(d)]
-        if not start or not end or not dates:
+        if not start or not end or not open_dates:
             return 0
         if start > end:
             return 0
-        start_idx = bisect_left(dates, start)
-        end_idx = bisect_left(dates, end)
-        if start_idx >= len(dates) or dates[start_idx] != start:
+        start_idx = bisect_left(open_dates, start)
+        end_idx = bisect_left(open_dates, end)
+        if start_idx >= len(open_dates) or open_dates[start_idx] != start:
             return 0
-        if end_idx >= len(dates) or dates[end_idx] != end:
+        if end_idx >= len(open_dates) or open_dates[end_idx] != end:
             return 0
         return end_idx - start_idx + 1
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Button,
   DataGrid,
@@ -10,9 +11,8 @@ import {
   Section,
   Tag,
 } from 'ui';
-import { GridRow } from 'ui/table/dataGrid';
 import { showToast } from 'ui/message/toast';
-import { PageLayout, RainbowButton } from 'ntq-ui';
+import { PageLayout } from 'ntq-ui';
 import {
   fetchDataSourceFreshness,
   fetchDataSourceList,
@@ -27,7 +27,9 @@ import {
 import DataEndTruncationAlert from 'containers/dataEndTruncation';
 import UpdateStatusChip from 'ntq-ui/updateStatusChip';
 import { progressRatio } from 'service/progress/ratio';
+import { subscribePipelineSnapshot } from 'service/jobPipelineBus';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { SETTINGS_FORCE_RENEW_HREF } from 'containers/versionPick/versionPickMarks';
 import './dataSourceListPage.scss';
 
 const LOCALE_PREFIX = 'ui.data_source.';
@@ -51,6 +53,12 @@ function RenewAccessTip({ t }) {
         {t(
           'ui.data_source.list.renew_access_tip_3',
           '注册且有 1000 点数：全市场自 2008 年起的全部数据（每日更新）。',
+        )}
+      </span>
+      <span>
+        {t(
+          'ui.data_source.list.renew_access_tip_force',
+          '需要强制重拉某一项（含自定义数据源）时，请到设置 → 数据范围。',
         )}
       </span>
     </div>
@@ -81,6 +89,39 @@ function taskPercent(run, progress) {
   const done = Number(progress.sub);
   if (!Number.isFinite(total) || total <= 0) return 0;
   return Math.max(0, Math.min(100, (done / total) * 100));
+}
+
+/** 当前数据源内部进度。数据包和按批抓取是两种步骤，不能只写一个分数。 */
+function liveStepLabel(progress, t) {
+  if (!progress) return '';
+  const detail = String(progress.detail || '');
+  const pack = detail.match(/^数据包 (\d+)\/(\d+)/);
+  if (pack) {
+    return t('ui.data_source.list.live_pack', '数据包 {sub}/{total}', {
+      sub: pack[1],
+      total: pack[2],
+    });
+  }
+  const batch = detail.match(/^抓取 (\d+)\/(\d+)/);
+  if (batch) {
+    return t('ui.data_source.list.live_batch', '批次 {sub}/{total}', {
+      sub: batch[1],
+      total: batch[2],
+    });
+  }
+  if (!(progress.subTotal > 0)) return '';
+  return t('ui.data_source.list.live_step', '当前步骤 {sub}/{total}', {
+    sub: progress.sub,
+    total: progress.subTotal,
+  });
+}
+
+function formatUpdatedThrough(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '—';
+  if (/^\d{8}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+  if (/^\d{6}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}`;
+  return raw;
 }
 
 function elapsedLabel(run, nowSec, t) {
@@ -210,11 +251,16 @@ function DataSourceListPage() {
   const renewingRef = useRef(renewing);
   const renewSourceRef = useRef(renewSource);
   const tRef = useRef(t);
+  const rowsRef = useRef(rows);
+  const loadFreshnessRef = useRef(() => {});
+  const freshnessGenRef = useRef(0);
+  const freshnessAppliedRef = useRef({});
   jobProgressRef.current = jobProgress;
   nowSecRef.current = nowSec;
   renewingRef.current = renewing;
   renewSourceRef.current = renewSource;
   tRef.current = t;
+  rowsRef.current = rows;
 
   const taskByName = useMemo(() => {
     const map = {};
@@ -239,40 +285,24 @@ function DataSourceListPage() {
     });
   }, [rows, nameQuery, taskByName]);
 
-  // 行 slot 身份必须稳定：依赖 jobProgress 会每秒换新函数，DataGrid 整行卸载 → LoadingBars 动画重来
-  const DataSourceGridRow = useCallback((rowProps) => {
-    const run = rowProps.row.__run;
-    const isRunning = run?.status === 'running';
-    const pct = taskPercent(run, jobProgressRef.current);
-    const extra = [
-      isRunning ? 'data-source-list-row--running' : '',
-      isRunning && pct <= 0 ? 'data-source-list-row--running-indeterminate' : '',
-    ].filter(Boolean).join(' ');
-    return (
-      <GridRow
-        {...rowProps}
-        className={[rowProps.className, extra].filter(Boolean).join(' ')}
-        style={{
-          ...rowProps.style,
-          ...(isRunning ? { '--data-source-run-pct': `${pct}%` } : undefined),
-        }}
-      />
-    );
-  }, []);
 
-  const gridSlots = useMemo(() => ({ row: DataSourceGridRow }), [DataSourceGridRow]);
-
-  const loadFreshness = useCallback((sourceNames) => {
+  const loadFreshness = useCallback((sourceNames, options = {}) => {
+    const gen = freshnessGenRef.current + 1;
+    freshnessGenRef.current = gen;
     setFreshnessLoading(true);
     setFreshnessError('');
-    fetchDataSourceFreshness(
-      Array.isArray(sourceNames) && sourceNames.length > 0 ? { names: sourceNames } : {},
-    )
+    const names = Array.isArray(sourceNames) && sourceNames.length > 0 ? sourceNames : undefined;
+    fetchDataSourceFreshness({
+      ...(names ? { names } : {}),
+      fresh: Boolean(options.fresh),
+    })
       .then((res) => {
         const freshnessMap = res?.items && typeof res.items === 'object' ? res.items : {};
         setRows((prev) => prev.map((row) => {
           const patch = freshnessMap[row.name];
           if (!patch) return row;
+          if ((freshnessAppliedRef.current[row.name] || 0) > gen) return row;
+          freshnessAppliedRef.current[row.name] = gen;
           return { ...row, ...patch };
         }));
         if (res?.dataEnd && typeof res.dataEnd === 'object') {
@@ -281,7 +311,7 @@ function DataSourceListPage() {
       })
       .catch(() => {
         setFreshnessError(
-          t('ui.data_source.list.freshness_error', '无法读取数据新鲜度，状态显示可能不准确。'),
+          tRef.current('ui.data_source.list.freshness_error', '无法读取数据新鲜度，状态显示可能不准确。'),
         );
         setRows((prev) => prev.map((row) => ({
           ...row,
@@ -289,7 +319,8 @@ function DataSourceListPage() {
         })));
       })
       .finally(() => setFreshnessLoading(false));
-  }, [t]);
+  }, []);
+  loadFreshnessRef.current = loadFreshness;
 
   const load = useCallback(() => {
     setLoading(true);
@@ -306,36 +337,51 @@ function DataSourceListPage() {
       .catch((e) => {
         setRows([]);
         setDataEnd({});
-        setLoadError(e?.message || t('ui.data_source.list.load_failed', '加载数据源列表失败'));
+        setLoadError(
+          e?.message
+          || tRef.current('ui.data_source.list.load_failed', '加载数据源列表失败'),
+        );
         setLoading(false);
         setPageReady(true);
       });
-  }, [loadFreshness, t]);
+  }, [loadFreshness]);
 
+  // 只进页拉一次；勿跟 locale `t` 身份变化重跑（否则 list/freshness 连打）
   useEffect(() => {
     load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only catalog load
+  }, []);
 
   useEffect(() => {
     setPaginationModel((m) => ({ ...m, page: 0 }));
   }, [nameQuery]);
 
   useEffect(() => {
+    // renew 是主动任务：只在「本页刚点了更新 / 管道里已有 data_renew / 正在跑」时轮询进度。
     let cancelled = false;
     let timer = 0;
     let sawRunning = false;
     let inFlight = false;
+    let watching = false;
+    const BUSY_POLL_MS = 1000;
     const schedule = (ms) => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(watch, ms);
+      timer = window.setTimeout(tick, ms);
+    };
+    const stopWatch = () => {
+      watching = false;
+      window.clearTimeout(timer);
+      timer = 0;
     };
     const finish = (status) => {
       sawRunning = false;
       expectJobRef.current = '';
+      stopWatch();
       setRenewing(false);
       setRenewSource('');
       if (status.error) {
         showToast({ status: 'error', content: status.error });
+        loadFreshnessRef.current(undefined, { fresh: true });
         return;
       }
       showToast({
@@ -345,53 +391,131 @@ function DataSourceListPage() {
           '数据更新已结束',
         ),
       });
-      loadFreshness();
+      loadFreshnessRef.current(undefined, { fresh: true });
     };
-    const watch = () => {
+    let seenJobId = '';
+    const refreshedSources = new Set();
+    const freshnessAskedAt = new Map();
+    const askFreshness = (sources, { pending = false } = {}) => {
+      const now = Date.now();
+      const ask = [];
+      sources.forEach((source) => {
+        if (!source) return;
+        if (now - (freshnessAskedAt.get(source) || 0) < 1500) return;
+        freshnessAskedAt.set(source, now);
+        ask.push(source);
+      });
+      if (!ask.length) return;
+      if (pending) {
+        setRows((prev) => prev.map((row) => (
+          ask.includes(row.name) ? { ...row, freshness_pending: true } : row
+        )));
+      }
+      loadFreshnessRef.current(ask, { fresh: true });
+    };
+    const refreshFinishedSources = (tasks) => {
+      const finished = [];
+      const stale = [];
+      (tasks || []).forEach((task) => {
+        const source = String(task?.source || '').trim();
+        if (!source || task.status !== 'done') return;
+        if (!refreshedSources.has(source)) {
+          refreshedSources.add(source);
+          finished.push(source);
+          return;
+        }
+        const row = rowsRef.current.find((item) => item.name === source);
+        if (row && !row.freshness_pending && row.update_status === 'needs_update') {
+          stale.push(source);
+        }
+      });
+      if (finished.length) askFreshness(finished, { pending: true });
+      if (stale.length) askFreshness(stale);
+    };
+    const tick = () => {
       if (cancelled || inFlight) return;
       inFlight = true;
       fetchDataSourceRenewStatus()
         .then((status) => {
           if (cancelled) return;
-          // 空闲轮询若仍 setState 新对象，会重建 columns/slots，掐断「计算中」Loading 动画
           const nextTasks = settleTasks(status);
           const nextProgress = status.progress || EMPTY_JOB_PROGRESS;
+          const jobId = String(status.job_id || '').trim();
+          if (jobId && jobId !== seenJobId) {
+            seenJobId = jobId;
+            refreshedSources.clear();
+            freshnessAskedAt.clear();
+          }
           setRenewTasks((prev) => (sameRenewTasks(prev, nextTasks) ? prev : nextTasks));
           setJobProgress((prev) => (sameJobProgress(prev, nextProgress) ? prev : nextProgress));
+          if (status.running || sawRunning || expectJobRef.current) {
+            refreshFinishedSources(nextTasks);
+          }
           if (status.running) {
             sawRunning = true;
+            watching = true;
             setRenewing(true);
             const current = (status.tasks || []).find((task) => task.status === 'running');
             setRenewSource(status.source || current?.source || '');
-            schedule(1000);
+            schedule(BUSY_POLL_MS);
             return;
           }
           const expected = expectJobRef.current;
           const finishedThisClick = Boolean(expected) && status.job_id === expected;
           if (sawRunning || finishedThisClick) {
             finish(status);
+            return;
           }
-          schedule(1500);
+          // 点了开始但管道尚未标 running：短暂再探；否则停轮询
+          if (expected) {
+            watching = true;
+            schedule(BUSY_POLL_MS);
+            return;
+          }
+          stopWatch();
+          setRenewing(false);
         })
         .catch((err) => {
           if (cancelled || err?.status === 404) return;
-          schedule(4000);
+          if (watching || expectJobRef.current) schedule(4000);
         })
         .finally(() => {
           inFlight = false;
         });
     };
-    watchRef.current = () => {
+    const startWatch = () => {
+      if (cancelled) return;
+      watching = true;
       window.clearTimeout(timer);
-      watch();
+      tick();
     };
-    watch();
+    watchRef.current = startWatch;
+
+    // 进页一次性对表：若别处已开跑则接上进度；空闲不续轮询
+    tick();
+
+    // 壳层管道发现 data_renew → 再开进度轮询（CLI / Agent 触发）
+    const unsub = subscribePipelineSnapshot((snap) => {
+      if (cancelled) return;
+      const job = snap?.busy ? snap.job : null;
+      const kind = String(job?.kind || '');
+      if (kind !== 'data_renew') return;
+      if (watching || renewingRef.current) return;
+      expectJobRef.current = String(job?.job_id || expectJobRef.current || '');
+      setJobProgress(EMPTY_JOB_PROGRESS);
+      setRenewing(true);
+      setRenewSource(String(job?.resource_key || '').replace(/^\*$/, '') || '');
+      startWatch();
+    });
+
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      stopWatch();
+      unsub();
       watchRef.current = () => {};
     };
-  }, [loadFreshness]);
+    // 轮询只跟本页生命周期走。freshness 通过 ref 调用，避免文案身份变化时拆掉监视。
+  }, []);
 
   useEffect(() => {
     if (!renewing) return undefined;
@@ -402,6 +526,7 @@ function DataSourceListPage() {
   }, [renewing]);
 
   const runningTask = renewTasks.find((task) => task.status === 'running') || null;
+  const runningPct = Math.round(taskPercent(runningTask, jobProgress));
   const runningTitle = useMemo(() => {
     const key = runningTask?.source || renewSource;
     if (!key) {
@@ -422,9 +547,8 @@ function DataSourceListPage() {
     setPaginationModel((model) => (model.page === page ? model : { ...model, page }));
   }, [displayRows, paginationModel.pageSize, runningTask]);
 
-  const beginRenew = useCallback((source = '') => {
-    const key = String(source || '').trim();
-    startDataSourceRenew(key)
+  const beginRenew = useCallback(() => {
+    startDataSourceRenew('')
       .then((started) => {
         if (started?.queued) {
           showToast({
@@ -438,14 +562,13 @@ function DataSourceListPage() {
           return;
         }
         expectJobRef.current = started.job_id || '';
+        setJobProgress(EMPTY_JOB_PROGRESS);
         setRenewing(true);
-        setRenewSource(key);
+        setRenewSource('');
         watchRef.current();
         showToast({
           status: 'info',
-          content: key
-            ? t('ui.data_source.list.renew_started_one', '已开始更新这一项')
-            : t('ui.data_source.list.renew_started_all', '已开始更新需要更新的数据源'),
+          content: t('ui.data_source.list.renew_started_all', '已开始更新需要更新的数据源'),
         });
       })
       .catch((err) => {
@@ -456,17 +579,29 @@ function DataSourceListPage() {
       });
   }, [t]);
 
+  const canOneClick = useMemo(
+    () => rows.some((row) => !row.is_custom && row.can_renew),
+    [rows],
+  );
+
   const livePct = jobProgress.stepTotal > 0
     ? Math.round(progressRatio(jobProgress.ratio) * 100)
     : null;
+  const liveSourceName = (() => {
+    const key = jobProgress.source || runningTask?.source;
+    const row = rows.find((item) => item.name === key);
+    return getDataSourceDisplayLabel(row) || runningTitle || key || '…';
+  })();
   const liveLabelParts = [
     t('ui.data_source.list.live_updating', '正在更新 {name}', {
-      name: jobProgress.source || runningTitle || '…',
+      name: liveSourceName,
     }),
     jobProgress.stepTotal > 0
-      ? `${jobProgress.step}/${jobProgress.stepTotal}`
+      ? t('ui.data_source.list.live_sources', '数据源已完成 {step}/{total}', {
+        step: jobProgress.step,
+        total: jobProgress.stepTotal,
+      })
       : t('ui.data_source.list.live_fetching', '正在获取'),
-    jobProgress.subTotal > 0 ? `${jobProgress.sub}/${jobProgress.subTotal}` : '',
     runningTask?.startedAt ? elapsedLabel(runningTask, nowSec, t) : '',
   ].filter(Boolean);
 
@@ -496,70 +631,24 @@ function DataSourceListPage() {
       ),
     },
     {
-      field: 'update_action',
-      headerName: t('ui.data_source.list.col_update', '更新'),
-      width: 72,
-      sortable: false,
-      renderCell: (params) => {
-        const row = params.row;
-        const isRenewing = renewingRef.current;
-        const canUpdate = Boolean(row.can_renew) && !isRenewing;
-        const runningThis = row.__run?.status === 'running';
-        let title = t('ui.data_source.list.renew_one', '只更新这一项');
-        if (runningThis) {
-          title = t('ui.data_source.list.renew_running_this', '正在更新这一项');
-        } else if (isRenewing) {
-          title = renewSourceRef.current
-            ? t('ui.data_source.list.renew_running_other', '正在更新另一项')
-            : t('ui.data_source.list.renew_queued', '排队中');
-        } else if (!row.can_renew && row.requires_auth && !row.auth_ready) {
-          title = row.auth_hint || t(
-            'ui.data_source.list.renew_needs_auth',
-            '未配置 Token，无法更新',
-          );
-        } else if (!row.can_renew) {
-          title = t('ui.data_source.list.renew_cannot', '当前不可更新');
-        }
-        return (
-          <span className="data-source-list-update-btn-wrap" title={title}>
-            <RainbowButton
-              icon="play"
-              disabled={!canUpdate}
-              aria-label={t('ui.data_source.list.update_aria', '更新{name}', {
-                name: getDataSourceDisplayLabel(row),
-              })}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!row.can_renew || renewingRef.current) return;
-                beginRenew(row.name);
-              }}
-            />
-          </span>
-        );
-      },
-    },
-    {
       field: 'update_status',
       headerName: t('ui.data_source.list.col_status', '数据状态'),
-      width: 220,
+      width: 180,
       valueGetter: (params) => resolveUpdateStatusLabel(params.row, t),
       renderCell: (params) => {
         const run = params.row.__run;
         const progress = jobProgressRef.current;
         if (run?.status === 'running') {
           const pct = taskPercent(run, progress);
-          const detail = progress.subTotal > 0 && progress.source === run.source
-            ? `${progress.sub}/${progress.subTotal}`
+          const detail = progress.source === run.source
+            ? (liveStepLabel(progress, t) || t('ui.data_source.list.live_fetching', '正在获取'))
             : t('ui.data_source.list.live_fetching', '正在获取');
+          const label = pct > 0
+            ? `${detail} · ${Math.round(pct)}%`
+            : detail;
           return (
-            <span data-ntq-help="data-source-list-status">
-              <ProgressBar
-                className="data-source-list-progress"
-                size="sm"
-                value={pct > 0 ? pct : null}
-                label={detail}
-                showPercent={pct > 0}
-              />
+            <span className="data-source-list-status-running" data-ntq-help="data-source-list-status">
+              {label}
             </span>
           );
         }
@@ -585,6 +674,19 @@ function DataSourceListPage() {
           </span>
         );
       },
+    },
+    {
+      field: 'updated_through',
+      headerName: t('ui.data_source.list.col_updated_through', '更新至'),
+      width: 120,
+      valueGetter: (params) => (
+        params.row.freshness_pending ? '' : formatUpdatedThrough(params.row.updated_through)
+      ),
+      renderCell: (params) => (
+        <span className="ntq-muted">
+          {params.row.freshness_pending ? '—' : (params.value || '—')}
+        </span>
+      ),
     },
     {
       field: 'elapsed',
@@ -629,13 +731,20 @@ function DataSourceListPage() {
       },
     },
     {
-      field: 'renew_interval_days',
+      field: 'renew_interval_length',
       headerName: t('ui.data_source.list.col_interval', '更新间隔'),
       width: 110,
       valueGetter: (params) => {
-        const days = params.row.renew_interval_days;
-        if (days == null || days === '') return '—';
-        return t('ui.data_source.list.interval_days', '{n} 天', { n: days });
+        const unit = params.row.renew_interval_unit;
+        const length = params.row.renew_interval_length;
+        if (length == null || length === '') return '—';
+        if (unit === 'month') {
+          return t('ui.data_source.list.interval_months', '{n} 个月', { n: length });
+        }
+        if (unit === 'quarter') {
+          return t('ui.data_source.list.interval_quarters', '{n} 个季度', { n: length });
+        }
+        return t('ui.data_source.list.interval_days', '{n} 天', { n: length });
       },
     },
     {
@@ -683,7 +792,7 @@ function DataSourceListPage() {
         );
       },
     },
-  ]), [beginRenew, t]);
+  ]), [t]);
 
   const statusTag = renewing
     ? {
@@ -727,6 +836,19 @@ function DataSourceListPage() {
           </Message>
         ) : null}
         <DataEndTruncationAlert dataEnd={dataEnd} />
+        <Message status="info">
+          <div className="data-source-list-force-tip">
+            {t(
+              'ui.data_source.list.force_tip',
+              '当前页面只能一键更新。如果您需要单独强制更新个别数据源，请到',
+            )}
+            {' '}
+            <RouterLink className="ntq-link" to={SETTINGS_FORCE_RENEW_HREF}>
+              {t('ui.data_source.list.force_tip_link', '设置 → 数据范围')}
+            </RouterLink>
+            {t('ui.data_source.list.force_tip_end', ' 进行改动。但注意，强制更新单个数据源可能会打乱数据之间的依赖并且可能需要花费较长时间，请谨慎使用。')}
+          </div>
+        </Message>
 
         <Section className="data-source-list-grid" gap="md">
           <ListToolbar
@@ -749,8 +871,8 @@ function DataSourceListPage() {
                   variant="primary"
                   icon="play"
                   tooltip={<RenewAccessTip t={t} />}
-                  onClick={() => beginRenew('')}
-                  disabled={loading || renewing || rows.every((row) => !row.can_renew)}
+                  onClick={beginRenew}
+                  disabled={loading || renewing || !canOneClick}
                 >
                   {renewing && !renewSource
                     ? t('ui.data_source.list.renew_updating', '更新中…')
@@ -778,17 +900,22 @@ function DataSourceListPage() {
             />
           ) : null}
 
-          <div className="data-source-list-grid-body">
+          <div
+            className="data-source-list-grid-body"
+            style={{ '--data-source-renew-pct': `${runningPct}%` }}
+          >
             <DataGrid
               autoHeight
               rows={displayRows}
               columns={columns}
               loading={loading}
-              slots={gridSlots}
               pageSizeOptions={[10, 25, 50, 100]}
               paginationModel={paginationModel}
               onPaginationModelChange={setPaginationModel}
               getRowId={(row) => row.id}
+              getRowClassName={(params) => (
+                params.row?.__run?.status === 'running' ? 'data-source-list-row--renewing' : ''
+              )}
             />
           </div>
         </Section>

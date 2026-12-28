@@ -5,14 +5,21 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TextIO, TYPE_CHECKING
+from typing import ClassVar, Any, Dict, List, Optional, TextIO, TYPE_CHECKING
 
 from core.infra.cmd_layout import CmdLayout
 from core.modules.strategy.core.services.artifacts import (
     OVERALL_REPORT_FILE,
-    ArtifactStore,
 )
+from core.modules.strategy.core.engines.shared.services.report_manager import JsonArtifact
 from core.modules.strategy.core.engines.shared.data_class.investment import Lifecycle
+from core.modules.strategy.core.engines.shared.open_book import (
+    OpenBook,
+    OpenHead,
+    is_closed_trade,
+    present_line,
+    summarize,
+)
 from core.modules.strategy.core.helpers.statistics import StatisticsHelper
 from core.modules.strategy.core.engines.enumerator.common.report_manager.opportunity_metrics import (
     OpportunityCountBuckets,
@@ -43,6 +50,7 @@ class OverallSummary:
     tradability: TradabilityMetrics = field(default_factory=TradabilityMetrics)
     percentile_labels: List[str] = field(default_factory=list)
     percentile_values: List[float] = field(default_factory=list)
+    open_book: OpenBook = field(default_factory=OpenBook)
 
     def to_dict(self) -> Dict[str, Any]:
         payload = {
@@ -56,6 +64,7 @@ class OverallSummary:
             "completed_ratio": self.completed_ratio,
             "percentile_labels": list(self.percentile_labels),
             "percentile_values": list(self.percentile_values),
+            "open_book": self.open_book.to_dict(),
         }
         payload.update(self.opportunity_buckets.to_dict())
         payload.update(self.timing.to_dict())
@@ -81,12 +90,15 @@ class OverallSummary:
             percentile_values=[
                 float(v or 0.0) for v in (data.get("percentile_values") or [])
             ],
+            open_book=OpenBook.from_dict(data.get("open_book")),
         )
 
 
 @dataclass
-class OverallReport:
+class OverallReport(JsonArtifact):
     """机会总体报告稿（文件 / DB / presenter 同一契约）。"""
+
+    artifact_name: ClassVar[str] = "overall_report"
 
     OVERALL_REPORT_FILE = OVERALL_REPORT_FILE
 
@@ -118,6 +130,21 @@ class OverallReport:
         percentile_labels, percentile_values = OpportunityCountBuckets.percentiles(
             hit_counts
         )
+        entered = [row for row in investments if str(row.entry_date or "").strip()]
+        open_rows = [row for row in entered if not is_closed_trade(row)]
+        open_heads = [
+            OpenHead(
+                entity_id=str(row.entity_id or ""),
+                days=int(row.holding_days or 0),
+            )
+            for row in open_rows
+        ]
+        open_heads.sort(key=lambda item: (-item.days, item.entity_id))
+        open_book = summarize(
+            entry_count=len(entered),
+            days=[int(row.holding_days or 0) for row in open_rows],
+            heads=open_heads,
+        )
 
         summary = OverallSummary(
             total_opportunities=total_opportunities,
@@ -146,6 +173,7 @@ class OverallReport:
             tradability=TradabilityMetrics.compute(investments),
             percentile_labels=percentile_labels,
             percentile_values=percentile_values,
+            open_book=open_book,
         )
         return cls(
             strategy_key=scan.strategy_key,
@@ -174,12 +202,6 @@ class OverallReport:
         )
         return cls.build_from_scan(scan)
 
-    @classmethod
-    def load(cls, output_dir: Path) -> "OverallReport":
-        return cls.from_dict(ArtifactStore.read_json_at(output_dir, "overall_report"))
-
-    def save(self, output_dir: Path) -> Path:
-        return ArtifactStore.write_json_at(output_dir, "overall_report", self.to_dict())
 
     def present(self, stream: Optional[TextIO] = None) -> None:
         """CMD presenter：banner + 机会结论（只读本对象）。"""
@@ -209,7 +231,6 @@ class OverallReport:
         total = max(0, int(summary.total_stocks))
         triggered = max(0, int(summary.trigger_stocks))
         opportunities = max(0, int(summary.total_opportunities))
-        completed = max(0, int(summary.completed_count))
         buckets = summary.opportunity_buckets
         timing = summary.timing
         tradability = summary.tradability
@@ -219,12 +240,7 @@ class OverallReport:
             file=out,
             flush=True,
         )
-        print(
-            f"{icon('success')} 机会完整度: {completed}/{opportunities} "
-            f"({summary.completed_ratio * 100:.1f}%)",
-            file=out,
-            flush=True,
-        )
+        print(present_line(summary.open_book), file=out, flush=True)
         print(
             f"{icon('green_dot')} 触发机会的股票占比: {triggered}/{total} "
             f"({summary.trigger_ratio * 100:.1f}%)",
@@ -261,14 +277,14 @@ class OverallReport:
 
         CmdLayout.title.print_h2(f"{icon('warning')} 可交易性", stream=out)
         print(
-            f"{icon('triangle_up')} 涨停无法买入: {tradability.buy_at_limit_up_count}/"
+            f"{icon('triangle_up')} 一字涨停无法买入: {tradability.buy_at_limit_up_count}/"
             f"{tradability.buy_tradability_sample_count} "
             f"({tradability.limit_up_buy_ratio}%)",
             file=out,
             flush=True,
         )
         print(
-            f"{icon('triangle_down')} 跌停无法卖出: {tradability.sell_at_limit_down_count}/"
+            f"{icon('triangle_down')} 一字跌停无法卖出: {tradability.sell_at_limit_down_count}/"
             f"{tradability.sell_tradability_sample_count} "
             f"({tradability.limit_down_sell_ratio}%)",
             file=out,
@@ -339,6 +355,7 @@ class OverallReport:
                 "sellAtLimitDownCount": tr.sell_at_limit_down_count,
                 "sellTradabilitySampleCount": tr.sell_tradability_sample_count,
                 "limitDownSellRatio": tr.limit_down_sell_ratio,
+                "openAtEnd": s.open_book.to_ui_dict(),
             }
         }
         if self.backtest_period.get("start_date") and self.backtest_period.get(

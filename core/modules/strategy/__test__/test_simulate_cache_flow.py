@@ -153,8 +153,15 @@ def test_strategy_enumerate_delegates_to_simulate() -> None:
 
 
 def test_simulate_missing_strategy_raises() -> None:
-    with patch.object(strategy_module.DiscoveryService, "find_strategy", return_value=None):
-        with pytest.raises(ValueError, match="不存在或未启用"):
+    with patch("core.infra.project_context.ProjectContext.has_base_data", return_value=True):
+        with patch.object(strategy_module.DiscoveryService, "find_strategy", return_value=None):
+            with pytest.raises(ValueError, match="不存在或未启用"):
+                Strategy.simulate("missing", kind=SimulateKind.ENUMERATE)
+
+
+def test_simulate_without_base_data_raises() -> None:
+    with patch("core.infra.project_context.ProjectContext.has_base_data", return_value=False):
+        with pytest.raises(ValueError, match="没有日 K"):
             Strategy.simulate("missing", kind=SimulateKind.ENUMERATE)
 
 

@@ -1,8 +1,8 @@
 # Locale API
 
-**模块：** `infra.locale` · **版本：** `0.6.1`
+**模块：** `infra.locale` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 入口
 
@@ -12,7 +12,7 @@
 |------|------|
 | `Locale.t(key, *, lang=None)` | 只查当前语言包；缺词条返回 `⟪key⟫`（不静默串中/英）；v1 无格式化 |
 | `Locale.get_lang()` | 当前语言：已 `set_lang` 用 prefs；否则中文系统→`zh_hans`，否则 conf/`zh_hans` |
-| `Locale.set_lang(lang)` | 用户显式选择，写入 `userspace/system/prefs/locale.json`（之后覆盖默认） |
+| `Locale.set_lang(lang)` | 用户显式选择，写入 `userspace/system/config/prefs/locale.json`（之后覆盖默认） |
 | `Locale.detect_system_lang()` | 探测宿主语言并映射到产品码；失败 `None` |
 | `Locale.available_langs()` | 已启用模块磁盘上出现过的语言目录 |
 | `Locale.ui_lang_codes()` | 产品切换器语言码（`PRIMARY_LANGS`：`zh_hans` 在前，`en` 在后） |

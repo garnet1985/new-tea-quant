@@ -1,24 +1,10 @@
-# infra.utils — 设计与决策
+# Utils — 决策
 
-**模块：** `infra.utils` · **版本：** `0.6.1`
+**模块：** `infra.utils` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
-本文记录 infra.utils 模块的设计目标、方案思路与拍板决策。
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-提供项目级原子工具集（日期、类型、IO、数学、markdown、locale、包源），消除调用方 deep-import，公开面与其它 infra 模块保持一致；core `0.x` 阶段公开稳定性不超过 `beta`。
-
-## 方案与思路
-
-- **单一 Facade 收口：** 对外只导出 `Utils` Facade；命名空间按原子包职责划分（date / types / io / math / markdown / locale / pkg）。原 `Utils` 类改名 `TypeUtils` 挂到 `Utils.types`；原 `DateUtils` 保留实现类、公开为 `Utils.date`。
-- **实现备注：** `date` 拆 parser / calculator / period；`types` 的 pandas 仅在 DataFrame 方法内 import；`locale.is_china` 不认 UTC+8；`pkg` 国内镜像链路与 `USE_CHINA_MIRROR` 见 USER_GUIDE。
-
-具体拍板见下文 DEC-01。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

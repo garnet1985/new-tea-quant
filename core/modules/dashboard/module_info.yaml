@@ -1,0 +1,21 @@
+name: modules.dashboard
+package: core
+group: core
+version: 0.6.2
+min_compatible_core: 0.6.2
+description: 数据看板：股票列表（默认不含退市）、前复权 K 线与季频财报，可切换已有周期并叠加常用指标。K 线标出财报披露日，悬停可看当时核心财报和日频指标。
+display_title: 看股票行情 - Dashboard 模块
+site_title: 数据看板模块 (Dashboard)
+dependencies:
+- modules.data_manager
+- modules.data_contract
+- modules.indicator
+changelog:
+- version: 0.6.2
+  changes:
+  - 新增数据看板：股票列表、K 线周期切换与最多 5 个常用指标
+  - 列表补上市场、申万一级、地域和日线截止日期；K 线指标改成可去掉的标签
+  - 列表默认只含在市股票，可勾选包含已退市；最后一列改为「数据」
+  - 列表补上板块，并可按市场、板块、类别、地域过滤
+  - 数据列增加财报：按季度查看指标，选一期作为对比基准后对照涨跌
+  - K 线标出财报披露日；悬停写出当时已披露的核心财报和日频基本面

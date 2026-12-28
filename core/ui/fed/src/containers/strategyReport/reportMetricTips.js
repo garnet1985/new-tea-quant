@@ -162,7 +162,7 @@ export function buildPriceMetricTips(t) {
   avgDurationDays: applyReportT(
     t,
     'ui.strategy.report.tip.price.m.avgDurationDays',
-    '单笔投资从买入到卖出的平均持仓天数（自然日）。天数越长，周转越慢；越短则周转越快。是否合理取决于策略周期，无统一优劣。',
+    '单笔投资从买入到卖出的自然日相减，同一天买卖是 0 天。交易日持有另计，含入场和出场两个开市日，同一天是 1。天数越长，周转越慢。是否合理取决于策略周期。',
   ),
 
   annualReturn: applyReportT(
@@ -516,6 +516,11 @@ export function buildCapitalMetricTips(t) {
     'ui.strategy.report.tip.price.m.clippedSellParticipation',
     '卖出时因参与率上限被缩量、仍完成成交的笔数。',
   ),
+  skippedSellBelowMinLot: applyReportT(
+    t,
+    'ui.strategy.report.tip.capital.m.skippedSellBelowMinLot',
+    '计划减仓的股数不足一手，按申报规则不能成交，仓位保持不动。不是卖出失败，也不是全卖。',
+  ),
 };
 }
 
@@ -529,7 +534,7 @@ export function buildCapitalChartTips(t) {
   tradeLifecycle: applyReportT(
     t,
     'ui.strategy.report.tip.capital.chart.tradeLifecycle',
-    '逐笔投资列表：数据来自本步成交记录。买入时间默认倒序；可按卖出时间、持有天数、投资花费、买入价、ROI、盈亏分别排序。未平仓行在卖出/持有/ROI/盈亏列标出。右上角带边框图标打开整表事件图：净值曲线上只标开仓起点，同日多笔合并为一点；点色按合并后总盈亏金额（赚红亏绿），点大小按 |盈亏金额| 分小/中/大三档。',
+    '逐笔投资列表：数据来自本步成交记录。点击股票打开该股的投资模拟 K 线，上面有买入和卖出。买入时间默认倒序；可按卖出时间、持有天数、投资花费、买入价、ROI、盈亏分别排序。未平仓行在卖出/持有/ROI/盈亏列标出。右上角带边框图标打开整表事件图：净值曲线上只标开仓起点，同日多笔合并为一点；点色按合并后总盈亏金额（赚红亏绿），点大小按 |盈亏金额| 分小/中/大三档。',
   ),
 };
 }

@@ -1,8 +1,8 @@
 # 后续处理（PostProcess）
 
-**模块：** `modules.post_process` · **版本：** `0.6.1`
+**模块：** `modules.post_process` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 **状态：** 已落地（`modules.post_process` 0.3.4）  
 
@@ -11,7 +11,7 @@
 **不是协议流水线：** Adapter 的 return **不会**改写下一份 `ScanSessionReport`；协议形状不变。  
 **执行时**可按 `depends_on` 拓扑排序，并把上游 **return** 注入下游（调度依赖，非协议拼接）。
 
-Userspace 布局：`userspace/extensions/post_process/{adapters,post_processors}`；声明 JSON 键为 **`adapters`**（不再读旧键 `components`）。
+Userspace 布局：`userspace/extension/adapters/`、`userspace/extension/post_processors/`；custom 模块对应 `core/adapters/`、`core/post_processors/`。声明 JSON 键为 **`adapters`**。
 
 ---
 
@@ -75,24 +75,23 @@ scanner:
 
 ### 命名定义与目录（userspace）
 
-用户自定义的 **PostProcess** 与 **Component** 都放在 `userspace/extensions/` 下，由框架**发现 + 按 key 加载**（模式对齐现有 `adapters`）。
+用户自定义的 Adapter 与 PostProcessor 放在 `userspace/extension/`，或已启用 custom 模块的 `core/`，由框架发现并按 key 加载。
 
 ```text
-userspace/extensions/
-├── post_processes/                 # PostProcess 声明（配置）
-│   └── <key>.json                  # 或 <key>/post_processor.json
-└── components/                     # Component 实现（代码）
-    └── <name>/
-        ├── adapter.py            # 必须：BaseAdapter 子类
-        └── settings.py             # 可选：默认 config
+userspace/extension/
+├── adapters/<name>/
+│   ├── adapter.py            # 必须：BaseAdapter 子类
+│   └── settings.py           # 可选：默认 config
+└── post_processors/<key>/
+    └── post_processor.json
 ```
 
 | 对象 | 目录 | 导入 / 标识 |
 |------|------|-------------|
-| PostProcess | `extensions/post_process/post_processors/` | key = 文件名（无后缀）或子目录名 |
-| Component | `extensions/post_process/adapters/<name>/` | 模块 `userspace.extensions.post_process.adapters.<name>.component` |
+| PostProcessor | `extension/post_processors/<key>/` 或模块 `core/post_processors/<key>/` | key = 子目录名 |
+| Adapter | `extension/adapters/<name>/` 或模块 `core/adapters/<name>/` | 模块路径由内容根推导 |
 
-PathManager 提供：`get_post_processors_directory()`、`get_adapters_directory()`。
+发现：`ModuleManager.list_content_roots(post_process_*)`。先扫 `extension/`，再扫已启用 custom 模块的 `core/`。脚手架种子在 `userspace/system/templates/post_process/`。
 
 ### 文件形态
 
@@ -169,13 +168,13 @@ PathManager 提供：`get_post_processors_directory()`、`get_adapters_directory
 }
 ```
 
-策略 `settings.scanner` **不再**配置 post_process；旧字段加载时会被丢弃。
+策略 `settings.scanner` 不配置 post_process。
 
 ---
 
 ## Example adapters（演示用）
 
-跑通与否次要；用于说明组装方式。可作为 ship 在 `userspace/extensions/post_process/adapters/` 的模板，或 initialization 种子。
+跑通与否次要；用于说明组装方式。演示 adapter 在 `userspace/extension/adapters/`。
 
 | 名 | 典型行为 | 常见 return |
 |----|----------|-------------|
@@ -202,7 +201,7 @@ FED 写死识别 `view=presenter`：机会明细仍用默认表，有载荷时�
 | API（建议） | 行为 |
 |-------------|------|
 | `list` / `discover` | 扫描 `components/` 下子目录；返回可用 `name` 列表（可附带是否可加载） |
-| `load_class(name)` | 导入 `userspace.extensions.post_process.adapters.<name>.component`，取第一个合法 `BaseAdapter` 子类 |
+| `load_class(name)` | 从内容根导入 `<name>.adapter`，取第一个合法 `BaseAdapter` 子类 |
 | `validate(name)` | 可加载且实现 `run(session, config, deps)` → `(ok, message)` |
 
 约定与 adapter 相同：**一目录一名；模块内第一个合法子类即实现**。可选 `settings.py` 提供默认 config（可被 PostProcess 里的 `config` 覆盖）。
@@ -236,7 +235,7 @@ FED 写死识别 `view=presenter`：机会明细仍用默认表，有载荷时�
 
 ### 打包 / 分发
 
-PostProcess 为全局配置，**不随策略 share bundle 导出**。自定义装配放在本机 / 初始化种子的 `userspace/extensions/post_process/`。
+PostProcess 为全局配置，**不随策略 share bundle 导出**。自定义装配放在 `userspace/extension/adapters/` 与 `userspace/extension/post_processors/`，或 custom 模块的 `core/`。
 
 ## 刻意保持简单的点
 

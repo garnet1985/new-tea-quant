@@ -1,8 +1,8 @@
 # Project Context（`infra.project_context`）
 
-**模块：** `infra.project_context` · **版本：** `0.6.1`
+**模块：** `infra.project_context` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 
@@ -24,9 +24,9 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)
 - [快速开始](./QUICKSTART.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)

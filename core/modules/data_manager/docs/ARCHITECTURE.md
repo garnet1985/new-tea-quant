@@ -1,8 +1,8 @@
-# Data Manager 架构文档
+# Data Manager — 架构
 
-**模块：** `modules.data_manager` · **版本：** `0.6.1`
+**模块：** `modules.data_manager` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 模块结构图
 
@@ -34,20 +34,26 @@ flowchart TB
 
 ---
 
-## 数据流（若有）
+## 主路径
+
+这里只读已经落在库里的表，不负责从网上抓，也不负责把数据键签发给策略。启动时建好基线表，再扫目录里的 `schema.py`：系统表在 `core/tables`，必须带 `sys_` 前缀；自己加的表在 `userspace/extension/tables`，以及已启用 custom 模块的 `core/tables`。
 
 ```mermaid
-flowchart TB
-  DM[DataManager]
-  DB[(DatabaseManager)]
-  T[表发现 core/tables + userspace/extensions/tables]
-  DS[DataService]
-  SS[StockService / MacroService / ...]
-  DM --> DB
-  DM --> T
-  DM --> DS
-  DS --> SS
+sequenceDiagram
+  participant Caller as 契约或脚本
+  participant DM as DataManager
+  participant Disk as 表目录
+  participant DB as 数据库
+  Caller->>DM: 初始化
+  DM->>DB: 建基线表
+  DM->>Disk: 发现 schema.py
+  DM->>DM: 登记对应的模型
+  Caller->>DM: stock 或 macro 等
+  DM->>DB: 按领域读取
+  DB-->>Caller: 行
 ```
+
+新加的表要重新发现之后才能看见。PostgreSQL 上物理表名可以带 schema；MySQL 仍用逻辑名。股票、宏观、日历这些服务不从包根单独导出，只挂在 `DataManager` 下面。开发用的样本股票名单也在这里，抓取那边只消费这份名单，不自己保存另一份。
 
 ---
 
@@ -60,7 +66,8 @@ flowchart TB
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
+- [股票维度表](./STOCK_DIMENSIONS.md)
 - [glossary.yaml](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

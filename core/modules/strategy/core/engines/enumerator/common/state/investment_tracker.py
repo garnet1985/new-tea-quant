@@ -163,6 +163,25 @@ class InvestmentTracker:
         self.pending_enter.append(investment)
         return investment
 
+    def finish_sample(self, bar: Optional[Dict[str, Any]]) -> None:
+        """样本结束不把持仓当成成交。
+
+        还没进场的，按 ``no_next_tick`` 收口：放弃，或按最后收盘价进场后保持持仓。
+        已经持仓的留在开放桶里，由资金层盯市，不写胜率。
+        """
+        pending = list(self.pending_enter)
+        self.pending_enter.clear()
+        usable = bar if isinstance(bar, dict) and bar else None
+        for investment in pending:
+            if usable is not None and hasattr(investment, "resolve_pending_entry"):
+                investment.resolve_pending_entry(usable)
+            elif hasattr(investment, "lifecycle"):
+                investment.lifecycle = Lifecycle.COMPLETE
+            if getattr(investment, "lifecycle", None) == Lifecycle.OPEN:
+                self.open.append(investment)
+            else:
+                self.completed.append(investment)
+
     def settle_incomplete(
         self,
         as_of: str,

@@ -1,8 +1,8 @@
 # Trace API 文档
 
-**模块：** `infra.trace` · **版本：** `0.6.1`
+**模块：** `infra.trace` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -124,7 +124,7 @@
 | `userspace/system/config/trace.json` | 中 | 可选 tunables（`target_url` 等）；**不含**同意开关 |
 | [`core/defaults.py`](./core/defaults.py) `TraceDefaults` | 最低 | **改内置默认地址改这里** |
 
-同意：`userspace/system/prefs/trace_consent.json`；另有 `NTQ_TRACE_SKIP` / `NTQ_TRACE_ENABLED`。
+同意：`userspace/system/config/prefs/trace_consent.json`；另有 `NTQ_TRACE_SKIP` / `NTQ_TRACE_ENABLED`。
 
 `trace.json` 示例：
 

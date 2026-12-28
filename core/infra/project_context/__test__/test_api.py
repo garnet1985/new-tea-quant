@@ -31,6 +31,7 @@ class TestApi(unittest.TestCase):
         self.assertEqual(pkg.__all__, ["ProjectContext"])
         for ns in ("path", "config", "meta", "cache", "discovery", "types"):
             self.assertTrue(hasattr(ProjectContext, ns), f"missing namespace: {ns}")
+        self.assertTrue(callable(ProjectContext.has_base_data))
 
     def test_path_no_removed_ai_compat_aliases(self):
         """0.2.2 起不再暴露 get_ai_* 路径兼容别名"""

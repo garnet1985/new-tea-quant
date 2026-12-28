@@ -1,8 +1,8 @@
 # Tag — 快速开始
 
-**模块：** `modules.tag` · **版本：** `0.6.1`
+**模块：** `modules.tag` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 最小示例
 
@@ -17,7 +17,7 @@ Tag().execute(scenario_name="demo/market_cap_tier")
 ## 下一步
 
 - [API.md](./API.md)
-- userspace 场景：`userspace/extensions/tags/<path>/settings.py` + `tag.py`
+- userspace 场景：`userspace/extension/tags/<path>/settings.py` + `tag.py`
 
 ```bash
 python3 -m pytest core/modules/tag/__test__/test_api.py -q

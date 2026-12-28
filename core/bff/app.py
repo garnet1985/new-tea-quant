@@ -18,10 +18,12 @@ from .APIs.platform import (
     locale_api_bp,
 )
 from .APIs.data import data_contract_api_bp, data_source_api_bp
+from .APIs.market_rules import market_rules_api_bp
 from .APIs.strategy import strategy_api_bp
 from .APIs.tag import tag_api_bp
 from .APIs.post_process import post_process_api_bp
 from .APIs.series_relation import series_relation_api_bp
+from .APIs.dashboard import dashboard_api_bp
 from core.bff.conf import conf
 from core.bff.constants.http import HTTP_API_MOUNT_PREFIX
 from .static_ui import (
@@ -65,10 +67,12 @@ def create_app():
     app.register_blueprint(modules_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(locale_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(data_contract_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(market_rules_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(data_source_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(tag_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(post_process_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
     app.register_blueprint(series_relation_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
+    app.register_blueprint(dashboard_api_bp, url_prefix=HTTP_API_MOUNT_PREFIX)
 
     try:
         from .APIs.platform.runtime.job_handlers import register_job_pipeline_handlers
@@ -105,8 +109,8 @@ def create_app():
 
             log_degraded(_wire_label, exc)
 
-    # 按拓扑装配启用的 custom（含 ntq_external.activate → trace 登记）
     _activate_custom_modules()
+    _register_official_trace()
     # WSGI / create_app 与 ``python -m core.bff.app`` 同一套：后台 drain
     _start_trace_drain()
     return app
@@ -137,6 +141,18 @@ def _activate_custom_modules() -> None:
         from core.bff.shared.client_log import log_degraded
 
         log_degraded("app.activateCustom", exc)
+
+
+def _register_official_trace() -> None:
+    """官网模块启动时登记 trace 发送端。"""
+    try:
+        from core.modules.ntq_external import register_trace_endpoint
+
+        register_trace_endpoint()
+    except Exception as exc:
+        from core.bff.shared.client_log import log_degraded
+
+        log_degraded("app.registerOfficialTrace", exc)
 
 
 def _start_trace_drain() -> None:

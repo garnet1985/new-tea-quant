@@ -45,9 +45,9 @@ class WorkbenchSnapshots:
         return WorkbenchVersionId.parse(version_id)
 
     @classmethod
-    def fetch_latest(cls, strategy_name: str) -> Optional[Dict[str, Any]]:
+    def fetch_latest(cls, strategy_key: str) -> Optional[Dict[str, Any]]:
         """Latest disk version row, or cold-start synthetic row (version=0)."""
-        name = str(strategy_name or "").strip()
+        name = str(strategy_key or "").strip()
         if not name:
             return None
 
@@ -69,10 +69,10 @@ class WorkbenchSnapshots:
     @classmethod
     def fetch_by_version(
         cls,
-        strategy_name: str,
+        strategy_key: str,
         version: int,
     ) -> Optional[Dict[str, Any]]:
-        name = str(strategy_name or "").strip()
+        name = str(strategy_key or "").strip()
         sid = int(version)
         if not name or sid <= 0:
             return None
@@ -86,7 +86,7 @@ class WorkbenchSnapshots:
     @classmethod
     def list_dropdown(
         cls,
-        strategy_name: str,
+        strategy_key: str,
         *,
         limit: int = _DROPDOWN_LIMIT,
     ) -> List[Dict[str, Any]]:
@@ -96,7 +96,7 @@ class WorkbenchSnapshots:
         ``expires_soon`` (oldest stale env group if at cap),
         and ``retention_max`` (max stale env groups).
         """
-        name = str(strategy_name or "").strip()
+        name = str(strategy_key or "").strip()
         if not name:
             return []
 
@@ -168,9 +168,9 @@ class WorkbenchSnapshots:
             return 5
 
     @classmethod
-    def ui_flags(cls, strategy_name: str, row: Dict[str, Any]) -> Dict[str, bool]:
+    def ui_flags(cls, strategy_key: str, row: Dict[str, Any]) -> Dict[str, bool]:
         sid = int(row.get("version") or 0)
-        info = cls._find_strategy(str(strategy_name or "").strip())
+        info = cls._find_strategy(str(strategy_key or "").strip())
         n = 0
         if info is not None:
             n = len(cls._sorted_version_ids(cls._simulations_root(info), descending=True))
@@ -202,7 +202,7 @@ class WorkbenchSnapshots:
     @classmethod
     def _build_disk_row(
         cls,
-        strategy_name: str,
+        strategy_key: str,
         info: StrategyInfo,
         version: int,
     ) -> Optional[Dict[str, Any]]:
@@ -219,7 +219,7 @@ class WorkbenchSnapshots:
         result_report = cls._result_report_from_disk(folder, root, vid)
 
         row: Dict[str, Any] = {
-            "strategy_name": str(strategy_name or "").strip(),
+            "strategy_name": str(strategy_key or "").strip(),
             "version": int(version),
             "settings_snapshot": settings_snapshot,
             "disk_settings": disk_settings,
@@ -234,7 +234,7 @@ class WorkbenchSnapshots:
             "created_at": entry.get("created_at"),
             "updated_at": entry.get("updated_at") or entry.get("created_at"),
         }
-        return cls._enrich_row(strategy_name, info, row)
+        return cls._enrich_row(strategy_key, info, row)
 
     @classmethod
     def _settings_layers_from_disk(
@@ -378,11 +378,11 @@ class WorkbenchSnapshots:
     @classmethod
     def _enrich_row(
         cls,
-        strategy_name: str,
+        strategy_key: str,
         info: StrategyInfo,
         row: Dict[str, Any],
     ) -> Dict[str, Any]:
-        _ = strategy_name
+        _ = strategy_key
         out = dict(row)
         if not isinstance(out.get("settings_snapshot"), dict):
             out["settings_snapshot"] = dict(info.settings or {})
@@ -430,13 +430,13 @@ class WorkbenchSnapshots:
     @classmethod
     def _synthetic_cold_start_row(
         cls,
-        strategy_name: str,
+        strategy_key: str,
         info: StrategyInfo,
         settings_api: Dict[str, Any],
     ) -> Dict[str, Any]:
         occupancy = cls._occupancy_from_info(info, dict(settings_api or {}))
         return {
-            "strategy_name": str(strategy_name or "").strip(),
+            "strategy_name": str(strategy_key or "").strip(),
             "version": 0,
             "settings_snapshot": dict(settings_api or {}),
             "disk_settings": dict(settings_api or {}),

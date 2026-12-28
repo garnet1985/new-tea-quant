@@ -1,10 +1,11 @@
 name: modules.backtest_engine
 package: core
 group: core
-version: 0.6.1
-min_core_version: 0.6.1
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: 回测引擎模块：对上层应用提供的任务进行规划，重组和按时间推进。
 display_title: 回测的核心执行者 - Backtest Engine 模块
+site_title: 回测引擎模块 (Backtest Engine)
 dependencies:
 - infra.project_context
 - infra.db
@@ -13,9 +14,13 @@ dependencies:
 - modules.data_contract
 - modules.market_rules
 changelog:
+- version: 0.6.2
+  changes:
+  - __performance__ 基准改为随机策略（对齐 demo/random_3pct；0.4.0 空策略报告归档）
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1
+  - 终端进度写出业务步骤，执行计数标明批次或切片
 - version: 0.6.0
   changes:
   - 对齐 module_info；补 locale/conf/const；旧 changelog 归档

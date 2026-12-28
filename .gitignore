@@ -23,6 +23,7 @@ venv.bak/
 # Live userspace at repo root only. Do not use a bare `userspace/` —
 # that also ignores the install template under setup steps.
 /userspace/
+# （含 Agent Lab：userspace/system/agent/lab/runs.jsonl 与 enabled 哨兵）
 # 安装/实验时挪开的 userspace 备份（如 userspace._bak_install_20261113_151122）
 /userspace._bak*/
 
@@ -117,6 +118,7 @@ devbackup/
 *.log
 logs/
 experiments/
+video-cover/
 
 ########################
 # Test Coverage

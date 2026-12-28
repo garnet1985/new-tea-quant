@@ -278,6 +278,81 @@ def test_select_portfolio_entries_override_filters_by_id():
     assert len(filtered) == 2
 
 
+def test_same_day_full_sell_frees_one_slot():
+    opps = _keyed(("a", "600000.SH"), ("b", "600001.SH"))
+    events = [
+        PortfolioEvent(
+            kind="buy", date="20240103", entity_id="600000.SH", investment_id="a", price=10.0
+        ),
+        PortfolioEvent(
+            kind="sell", date="20240110", entity_id="600000.SH", investment_id="a", price=11.0, exit_ratio=1.0
+        ),
+        PortfolioEvent(
+            kind="buy", date="20240110", entity_id="600001.SH", investment_id="b", price=10.0
+        ),
+    ]
+    filtered = EnterSelection.create(
+        settings=_settings_with_max_size(1),
+        strategy_name="demo",
+        selector=EntrySelector(max_portfolio_size=1),
+    ).apply(events, opps)
+    assert {e.investment_id for e in filtered} == {"a", "b"}
+
+
+def test_partial_sell_does_not_free_the_slot():
+    opps = _keyed(("a", "600000.SH"), ("b", "600001.SH"), ("c", "600002.SH"))
+    events = [
+        PortfolioEvent(
+            kind="buy", date="20240103", entity_id="600000.SH", investment_id="a", price=10.0
+        ),
+        PortfolioEvent(
+            kind="sell", date="20240110", entity_id="600000.SH", investment_id="a", price=11.0, exit_ratio=0.5
+        ),
+        PortfolioEvent(
+            kind="buy", date="20240111", entity_id="600001.SH", investment_id="b", price=10.0
+        ),
+        PortfolioEvent(
+            kind="sell", date="20240112", entity_id="600000.SH", investment_id="a", price=12.0, exit_ratio=1.0
+        ),
+        PortfolioEvent(
+            kind="buy", date="20240112", entity_id="600002.SH", investment_id="c", price=10.0
+        ),
+    ]
+    filtered = EnterSelection.create(
+        settings=_settings_with_max_size(1),
+        strategy_name="demo",
+        selector=EntrySelector(max_portfolio_size=1),
+    ).apply(events, opps)
+    assert {e.investment_id for e in filtered} == {"a", "c"}
+
+
+def test_build_events_puts_same_day_sell_before_buy(tmp_path: Path):
+    manager = EnumResultsManager.at(tmp_path)
+    manager.accept(
+        "600000.SH",
+        [_filled_result("600000.SH", entry_date="20240103", exit_date="20240110")],
+    )
+    manager.accept(
+        "600001.SH",
+        [_filled_result("600001.SH", entry_date="20240110", exit_date="20240112")],
+    )
+    manager.persist("600000.SH")
+    manager.persist("600001.SH")
+    data = EnumerateStore.hydrate(
+        tmp_path,
+        entity_ids=["600000.SH", "600001.SH"],
+        start_date="20240101",
+        end_date="20240131",
+    )
+    events, _opportunities = PortfolioPipeline.build_events(
+        data, settings=StrategySettings.from_dict({})
+    )
+    same_day = [event for event in events if event.date == "20240110"]
+    assert [event.kind for event in same_day] == ["sell", "buy"]
+    assert same_day[0].entity_id == "600000.SH"
+    assert same_day[1].entity_id == "600001.SH"
+
+
 def test_normalize_selected_ids_rejects_unknown():
     available = [_opp("a", "x")]
     assert EnterSelection.normalize_selected_ids(

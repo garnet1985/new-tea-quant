@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 
-from core.infra.project_context import ProjectContext
 from core.modules.data_contract import ContractIssuer
 
 
@@ -20,9 +19,7 @@ class DataContractImplementer:
         )
 
     def reload_catalog(self) -> Dict[str, Any]:
-        total = ContractIssuer.reload(
-            user_space_path=ProjectContext.path.get_data_contract_root()
-        )
+        total = ContractIssuer.reload()
         return {"total": int(total)}
 
 

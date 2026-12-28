@@ -10,6 +10,7 @@ import {
 } from '../reportMetricTips';
 import ReportUnavailableHint from '../reportUnavailableHint';
 import ReportStockGridSection from '../reportStockGridSection';
+import OpenAtEndBlock from '../openAtEndBlock';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
 import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
 import {
@@ -207,14 +208,11 @@ function OpportunityEnumrateReport({
                 },
               )}
             />
-            <MetricCard
-              title={t('ui.strategy.report.enum.completeness', '机会完整度')}
-              titleTip={metricTips.completeness}
-              value={`${metrics.completedCount.toLocaleString()} / ${metrics.totalOpportunities.toLocaleString()} (${metrics.completedRatio}%)`}
-            />
           </MetricGrid>
         ) : <ReportUnavailableHint />}
       </ReportBlock>
+
+      <OpenAtEndBlock book={metrics.openAtEnd} kind="enum" t={t} />
 
       <ReportBlock
         title={t('ui.strategy.report.enum.sec_stock_stats', '股票机会统计')}

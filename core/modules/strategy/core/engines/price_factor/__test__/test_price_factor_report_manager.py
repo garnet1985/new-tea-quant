@@ -8,6 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from core.modules.strategy.core.engines.price_factor.report_manager import ReportManager
+from core.modules.strategy.core.engines.price_factor.report_manager.overall_report import (
+    OverallSummary,
+)
 from core.modules.strategy.core.services.artifacts import (
     ENTITY_LIST_FILE,
     OVERALL_REPORT_FILE,
@@ -34,6 +37,41 @@ def _write_enum_runtime(output_dir: Path, entity_ids: list[str]) -> None:
             "period": {"start_date": "20240102", "end_date": "20240110"},
         },
     )
+
+
+def test_annual_return_uses_only_rows_with_holding_days() -> None:
+    rows = [
+        PriceInvestmentRow(
+            enter_date="20240102",
+            exit_date="20240102",
+            exit_reason="take_profit",
+            lifecycle="complete",
+            roi=1.0,
+            holding_days=0,
+            result="win",
+        ),
+        PriceInvestmentRow(
+            enter_date="20240102",
+            exit_date="20240201",
+            exit_reason="take_profit",
+            lifecycle="complete",
+            roi=0.1,
+            holding_days=30,
+            result="win",
+        ),
+    ]
+    scan = SimpleNamespace(
+        all_investments=rows,
+        investments_by_entity={"000001.SZ": rows},
+        strategy_key="",
+        strategy_path="",
+        version_id="",
+        enum_version_id="",
+        backtest_period={},
+    )
+    summary = OverallSummary.build_from_scan(scan)
+    assert summary.avg_roi == pytest.approx(0.55)
+    assert summary.annual_return == pytest.approx(0.1 * 365.0 / 30.0, rel=1e-3)
 
 
 def test_report_manager_finalize_writes_globals(tmp_path: Path, monkeypatch) -> None:

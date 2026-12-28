@@ -519,6 +519,83 @@ class KlineService(BaseDataService):
             影响的行数
         """
         return self._stock_kline.save_klines(klines)
+
+    # ==================== 复权因子事件 CRUD（handler / renew 入口）====================
+    # 2026-11-30 曾按「零调用」剪掉；userspace adj_factor_event handler 仍走这些薄封装。
+
+    def save_adj_factor_events(self, events: List[Dict[str, Any]]) -> int:
+        """批量保存复权因子事件（自动去重）。"""
+        if not self._adj_factor_event:
+            return 0
+        return self._adj_factor_event.save_events(events)
+
+    def load_adj_factor_events(
+        self,
+        stock_id: str,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """加载指定股票的复权因子事件序列。"""
+        if not self._adj_factor_event:
+            return []
+
+        conditions = ["id = %s"]
+        params: List[Any] = [stock_id]
+        if start_date:
+            conditions.append("event_date >= %s")
+            params.append(start_date)
+        if end_date:
+            conditions.append("event_date <= %s")
+            params.append(end_date)
+        where_clause = " AND ".join(conditions)
+        return self._adj_factor_event.load(
+            where_clause, tuple(params), order_by="event_date ASC"
+        )
+
+    def load_adj_factor_events_batch(
+        self,
+        stock_ids: List[str],
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """批量加载多个股票的复权因子事件序列。"""
+        if not self._adj_factor_event or not stock_ids:
+            return {}
+
+        placeholders = ",".join(["%s"] * len(stock_ids))
+        conditions = [f"id IN ({placeholders})"]
+        params: List[Any] = list(stock_ids)
+
+        if start_date:
+            conditions.append("event_date >= %s")
+            params.append(start_date)
+        if end_date:
+            conditions.append("event_date <= %s")
+            params.append(end_date)
+
+        where_clause = " AND ".join(conditions)
+        all_rows = self._adj_factor_event.load(
+            where_clause, tuple(params), order_by="id ASC, event_date ASC"
+        )
+
+        result: Dict[str, List[Dict[str, Any]]] = {sid: [] for sid in stock_ids}
+        for row in all_rows or []:
+            sid = row.get("id", "")
+            if sid in result:
+                result[sid].append(row)
+        return result
+
+    def delete_adj_factor_events(self, stock_id: str) -> int:
+        """删除指定股票的所有复权因子事件。"""
+        if not self._adj_factor_event:
+            return 0
+        return self._adj_factor_event.delete("id = %s", (stock_id,))
+
+    def update_adj_factor_last_update(self, stock_id: str) -> int:
+        """仅更新指定股票的 last_update 时间戳（无复权变化时调用）。"""
+        if not self._adj_factor_event:
+            return 0
+        return self._adj_factor_event.update_last_update_for_stock(stock_id)
     
     def load_with_latest(self, stock_id: str, term: str = 'daily') -> Optional[Dict[str, Any]]:
         """

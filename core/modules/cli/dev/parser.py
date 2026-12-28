@@ -58,7 +58,7 @@ class DevParser:
         sub.add_parser(
             "clear_global_cache",
             aliases=DevCommands.aliases_for("clear_global_cache"),
-            help="清理 userspace/.ntq",
+            help="清理 userspace/system/.ntq",
         ).set_defaults(handler=DevHandlers.cmd_clear_global_cache)
 
         sub.add_parser(
@@ -182,6 +182,44 @@ class DevParser:
             aliases=DevCommands.aliases_for("be_perf_clear"),
             help="清理 BE __performance__ 生成物（.db 临时库 / results/_local）",
         ).set_defaults(handler=DevHandlers.cmd_be_perf_clear)
+
+        p_at = sub.add_parser(
+            "agent_try",
+            aliases=DevCommands.aliases_for("agent_try"),
+            help="试跑 Agent：打印意图与回复（at）",
+        )
+        p_at.add_argument(
+            "message",
+            nargs="?",
+            default=None,
+            metavar="MESSAGE",
+            help="用户原话",
+        )
+        p_at.add_argument(
+            "--regex",
+            action="store_true",
+            help="分流用正则兜底，不另叫分类模型。执行仍走所选 Provider。",
+        )
+        p_at.add_argument(
+            "--provider",
+            type=str,
+            default=None,
+            metavar="ID",
+            help="本轮 Provider：ntq=会员通道（扣猫粮）；其它=BYOK（不扣 NTQ 猫粮）",
+        )
+        p_at.add_argument(
+            "--session",
+            type=str,
+            default="devcli_at",
+            metavar="ID",
+            help="会话名（默认 devcli_at，便于连测红线）",
+        )
+        p_at.add_argument(
+            "--clear",
+            action="store_true",
+            help="跑之前先清空该会话",
+        )
+        p_at.set_defaults(handler=DevHandlers.cmd_agent_try)
 
         return parser
 

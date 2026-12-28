@@ -1,15 +1,17 @@
 name: modules.agent
 package: core
 group: core
-version: 0.6.1
-min_core_version: 0.6.1
-description: AI agent：Provider、Navigator、流向、知识拼装与本机工具。
+version: 0.6.2
+min_compatible_core: 0.6.2
+description: AI agent：nav→intent→chain；Memory short/long；Context 投影；chain 工具闸；BFF 产品入口。
 display_title: 您的AI助手 - Agent模块
+site_title: 智能体模块 (Agent)
 dependencies:
 - infra.project_context
 - infra.discovery
 - infra.ai
 - infra.utils
+- modules.ntq_knowledge
 - modules.strategy
 - modules.tag
 - modules.data_manager
@@ -19,12 +21,33 @@ dependencies:
 - modules.series_relation
 - modules.post_process
 changelog:
-- version: 0.6.1
+- version: 0.6.2
   changes:
-  - 对齐发行版本 0.6.1
-  - Prompt 级结算：Agent.run 生成 turn_id，成功 settle / 失败 abort，气泡用总结算猫粮
-- version: 0.6.0
-  changes:
-  - 去掉对 modules.ntq_external 的硬依赖（官网层可关，运行时软降级）
-  - 对齐 module_info；补 locale/conf/const；旧 changelog 归档
-  - Provider/环境变量等固定标识迁入 constants；补根 conf loader
+  - 不再把模块用户指南当用法入口；助手改读知识库
+  - 可写路径改到 strategies、extension 与 custom 模块 core
+  - 扫描不再按会员档锁模式，也不再在严格未对齐时自动去更新数据
+  - 按 CONCEPTS 重建：骨架 + 迁入 nav（root）与 tools（暂不整改）
+  - CLI 与 BFF 都走本模块；归档包 agent_legacy 已删除
+  - wiki 语料迁入 modules.ntq_knowledge；新增 search_knowledge
+  - 写盘 pack 固定注入 strategy/docs/use_strategy_hooks.md；doc_heal 候选改短卡
+  - how-to 短目录 + LLM/启发式选卡注入（doc_catalog）；失败后按 id 喂正文
+  - task.stage 管线进度（created→…→reported，update_state_from_tool 唯一推进）；stall 记断点进 Task；pending LLM 失败兜底改保守（歧义追问，不再默认开干）
+  - P1 结构化协议：worker 输出 action（propose_plan/ask/deliver）+ plan 对象，落 task.plan（revise 整替）；「一句话」结构闸收敛到 plan_object；pending 规则先行（白名单确认/硬叫停不进模型，歧义才进 LLM）
+  - read_report 连击误杀根治：连击键按 kind+layers+version 拆分（多层连读不再误判游走）；运行中作业轮询有界（超 WORKER_RUNNING_POLL_LIMIT 优雅交还话筒挂 pending 续跑，不再烧猫粮后误报空转）
+  - P2-lite guided 自动步：策略执行管（run.*/investigate/ops.scan）的读报告/断点 start/缺目录 create 由 harness 直接执行不问 LLM；LLM 只留 write/修错/叙述内容槽
+  - 已执行策略改条件走封闭链：程序预加载规则，一次决策只出 patch 或追问，然后 validate 并 start；不再把这轮丢进开放 worker 让模型 read_file。zero_opportunity 不再要求自己去读文件
+  - 知识检索零命中显式化：gather 统一「有材料才算够」，miss 进链 trace；explain 收敛先透传 call search 答复、再落诚实 miss 文案，删除自信 stub（explain_stub）
+  - evaluate 金标整合：intent/（level1+harness+probe+二级）与 knowledge/（retrieval 并入 runner、colloquial）各就各位；修 4 个与产品口径冲突的金标（报价/大盘→search、待确认追问/叫停→work）；修「选这个」被票名探针抢走的 overlay 顺序 bug；新增金标自检测试（结构+语料对齐），删除死副本与悬空 advice_semantic 分支
+  - nav route_from_plan 队列去重：模型同 action 多问（explain×2）不再重复入队重复执行
+  - nav 重构为「LLM 全权语义 + 正则只做非语义硬闸」：删 go_now 长句 overlay 与 confirm 正则猜测（模型结果原样生效）、删缺口表死链（gaps.*）；状态契约（pending 白名单/纯续跑）前置短路零模型调用；红线安全网（收益保证）只加不减；LLM 失败重试一次、降级正则时 billing 记 degraded 可统计；classifier.md 补反过拒例。TRAP 卷 live 94.6%→100%，探针新增英文用例 I35/I36（多语言仅 LLM 可靠）
+  - 知识底线（找不到不瞎编）：gather/local_lookup 加相关性闸（词面分 ≥10 才算找到，阈值由检索金标校准），decide 链材料过闸后由 LLM 判「能否回答」（llm_reject → call search 兜底，防蹭词高分当答案）
+  - explain 合成接 LLM（P0-1）：decide 决策点一次调用完成「相关性判断 + 答案合成」（answer_style + synthesize 契约，材料没提的不编造），explain_draft 落 short 由 reply/guided 呈现；模板拼贴降级为无 provider 兜底；删除从未有写入方的 extras.explain_draft 死路径与独立 relevance 调用
+  - 知识查找接 LLM 目录选卡：wiki frontmatter（title/summary）自动生成目录，LLM 语义选 ≤3 篇（不要求字面相同），经新工具 read_knowledge_doc 读整页正文喂给合成；词面召回降级为无 provider 兜底。换说法零命中（「收益和风险的比值」→夏普）实测闭环
+  - 薄入口两全改造：wiki 页 frontmatter 增机器可读 canonical_docs 指针（21 页，模块 SSOT 文档），gather 选卡读页后自动一跳解引用读真正文（删散文指针正则 _MODULE_DOC_RE）；module_docs 白名单受控放行 canonical 目标（worker 从此可读主题短卡）；材料排序（选卡正文 > 模块文档 > 词面片段）保证真正文先进合成窗口；金标自检指针存在性（模块挪文档未更新 wiki → CI 红）
+  - 外部评审修正：目录对无 frontmatter 页回退一级标题并加覆盖 lint（userspace_isolation 曾被静默跳过）；目录条目带 aliases（口语对齐）；索引页不进目录；排序改真正文优先 + 同 path 去重 + 薄壳解引用后降权；词面精确命中（≥100）短路选卡；目录 mtime 缓存；行内数组解析；选卡 max_tokens 256；新增 --select A/B 评测（选卡 S@1=81% vs 词面 L@1=67%，top1 精度 +14pp）
+  - 二轮评审修正：合成窗口配额（真正文≤4、词面保底 2 位，并集不失效）；A/B 复刻生产短路口径（选卡真实水位 S@1=91%、组合覆盖 96%）；选卡失败重试一次；K04/K09 金标改产品口径（原为 alias 绑定误导优化目标）；UI 进度文案 SSOT 下沉 turn_jobs（infra 只报枚举，选卡/合成经 note_ask 也有进度）；revise_chain import 去重
+  - 文档归位：strategy 9 篇 how-to 短卡正文并入 ntq_knowledge 同名 wiki 页（薄入口升格全文，新增 strategy_workbench 页），模块 docs 收敛为 USER_GUIDE+标准件；doc_catalog/system_prompt 卡片改经 NtqKnowledge.read_page 读取（read facade 支持 max_chars）；HOW_TO_INDEX 退役（与 wiki 目录重复）；USER_GUIDE 26 处链接重定向 wiki；conventions 新增语料写作规范（白话先行/术语首现必释/解释与契约分写/症状必写/反例配对/禁自造缩写）
+  - 三轮评审修正：合成窗口配额按来源分组（真≤3/选卡页≤2/词面保底≥2——修掉 wiki_doc 未限额挤掉词面的静默 bug）；A/B 评测单次检索+短路命中按窗口口径；组合模拟页口径对齐 SSOT（删无依据的「每个开市日盯市/现金利息」句，canonical 增指 DAILY_MTM_RISK_RATIOS）；读报告页新增「回测与实盘差异」一节（补真内容而非凑关键词，K05 闭环）；A/B 终值：短路 6/6 + 选卡 21/21 = 组合覆盖 100%
+  - 四轮评审修正（锁住收益）：知识召回门禁进 CI（口语卷 R@1≥0.80/R@3≥0.95、正样本零命中≤1、负样本误报=0——纯离线）；nav 探针补 11 例（unknown 产品外请求/feedback 三态/advice 观察征询/英文/致谢收尾），「好的谢谢」错标 explain→chat；产品口径统一「听得懂但做不了→chat 陪聊导回，unknown 只留乱码」；降级路径守卫（非中文且词面零命中→unknown，不再硬套 explain）；classifier.md 补 feedback/chat/unknown/advice 四处边界。ask 探针 45/45；遗留项入 backlog（证据保留/worker 幂等 e2e/选卡回放 CI）
+  - 挂起栈：活的 pending 最多 3 件，更早的收成最近任务一行；跳出搁到架子上不再丢草稿；有栈顶时先判断继续还是跳出，栈空时「继续」放回最近一件
+  - 先放下不调用模型；点架子放回栈顶；每轮回复和会话历史带上 pending 帧。探针增加带帧回放

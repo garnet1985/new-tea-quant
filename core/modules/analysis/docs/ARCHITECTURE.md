@@ -1,8 +1,8 @@
 # Analysis — 架构
 
-**模块：** `modules.analysis` · **版本：** `0.6.1`
+**模块：** `modules.analysis` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 本模块提供**无 I/O** 的统计/ML 原语：调用方（主要是 `modules.strategy` analyzer）组装对齐列向量后传入，本模块只做数学并返回结构化 `dict`。不读 `simulations/`、不写报告文案。
 
@@ -41,11 +41,25 @@ flowchart TB
 
 ---
 
-## 数据流
+## 主路径
 
-无内置读盘。典型路径：analyzer 从已解析的行向量调用 `Analysis.Classical.*` / `Analysis.ML.*` → 得到 `status` + 载荷 → analyzer 写入 report 节。
+本模块不读回测结果，也不写报告句子。调用方先把对齐好的数字列准备好，这里只做计算。
 
-**现状：** 战役归因管线已落地；生产侧目前主要经 `coerce_float` 接本模块，其余原语已实现、待 attribute 步逐步接线。
+```mermaid
+sequenceDiagram
+  participant Analyzer as strategy analyzer
+  participant Analysis
+  Analyzer->>Analyzer: 读产物，对齐列
+  Analyzer->>Analysis: Classical 或 ML
+  alt 样本够且列对齐
+    Analysis-->>Analyzer: status ok 与结果
+  else 列长不一、样本太少或缺少可选库
+    Analysis-->>Analyzer: status skipped 与原因
+  end
+  Analyzer->>Analyzer: 把数字写成报告
+```
+
+认哪些输入、用什么方法解释、要不要按三层各写一份，还没拍板。所以这里没有「对一次回测做归因」这一个入口，只有分桶、相关、回归、两次运行对照，以及可选的树模型。
 
 ---
 
@@ -58,9 +72,8 @@ flowchart TB
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [README](../README.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
-- [概念](./CONCEPTS.md)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

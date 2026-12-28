@@ -1,8 +1,8 @@
 # Updater（`infra.updater`）
 
-**模块：** `infra.updater` · **版本：** `0.6.1`
+**模块：** `infra.updater` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 
@@ -25,9 +25,9 @@ NTQ 的升级域编排：官网探测与 zip 下载、userspace updater handoff�
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [公开 API](./API.md)
 - [架构](./docs/ARCHITECTURE.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)
 - [自动升级设计说明](./docs/notes/auto_upgrade_design.md)
 - [语意 plan](./upgrade_plans/README.md)

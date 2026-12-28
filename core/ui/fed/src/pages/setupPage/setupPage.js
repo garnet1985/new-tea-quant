@@ -82,7 +82,7 @@ function SetupPage() {
   const [importPollWarning, setImportPollWarning] = useState('');
   const [restartError, setRestartError] = useState('');
 
-  const restoreFlowStage = (defs, current) => {
+  const restoreFlowStage = useCallback((defs, current) => {
     const stepStates = current?.stepStates || [];
     const stateById = new Map(stepStates.map((item) => [item.stepId, item]));
     const allSuccess = defs.length > 0 && defs.every((step) => stateById.get(step.id)?.status === STEP_STATUS.SUCCESS);
@@ -102,7 +102,7 @@ function SetupPage() {
     setFailedStep('');
     setPausedStep('');
     setErrorMessage('');
-  };
+  }, [t]);
 
   const loadBootstrap = useCallback(() => {
     setBootstrapping(true);
@@ -135,7 +135,7 @@ function SetupPage() {
       .finally(() => {
         setBootstrapping(false);
       });
-  }, [navigate, reinstallAutoStart, t]);
+  }, [navigate, reinstallAutoStart, restoreFlowStage, t]);
 
   useEffect(() => {
     loadBootstrap();
@@ -497,7 +497,7 @@ function SetupPage() {
       stopped = true;
       clearInterval(timerId);
     };
-  }, [flowStage, runningStep]);
+  }, [flowStage, runningStep, t]);
 
   const completedCount = rows.filter((row) => row.state === SETUP_ROW_STATE.SUCCESS).length;
   const completedIds = useMemo(

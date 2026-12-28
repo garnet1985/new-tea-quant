@@ -18,11 +18,37 @@ function insideFence(text, index) {
   return Boolean(marks && marks.length % 2 === 1);
 }
 
+const TABLE_PAUSE_MS = 1000;
+
 function unitsThisFrame(remaining) {
   if (remaining > 1800) return 10;
   if (remaining > 700) return 5;
   if (remaining > 180) return 2;
   return 1;
+}
+
+function isTableLine(line) {
+  const trimmed = String(line || '').trim();
+  return trimmed.startsWith('|') && trimmed.indexOf('|', 1) > 0;
+}
+
+/** 光标正停在表格第一行行首时，返回整张表结束后的下标。 */
+function tableBlockEnd(text, index) {
+  if (index >= text.length) return null;
+  if (index > 0 && text[index - 1] !== '\n') return null;
+  if (insideFence(text, index)) return null;
+  const firstBreak = text.indexOf('\n', index);
+  const firstLine = text.slice(index, firstBreak === -1 ? text.length : firstBreak);
+  if (!isTableLine(firstLine)) return null;
+  let end = index;
+  while (end < text.length) {
+    const breakAt = text.indexOf('\n', end);
+    const lineEnd = breakAt === -1 ? text.length : breakAt;
+    if (!isTableLine(text.slice(end, lineEnd))) break;
+    if (breakAt === -1) return text.length;
+    end = breakAt + 1;
+  }
+  return end;
 }
 
 function advance(text, index, unitBudget) {
@@ -79,13 +105,39 @@ function AssistantTypewriter({ text = '', animate = false, onProgress, onDone })
     let index = 0;
     let frame = 0;
     let last = 0;
+    let pauseUntil = 0;
+    let pendingTableEnd = 0;
     const tick = (now) => {
       if (skipRef.current) return;
+      if (pauseUntil && now < pauseUntil) {
+        frame = window.requestAnimationFrame(tick);
+        return;
+      }
+      if (pendingTableEnd) {
+        index = pendingTableEnd;
+        pendingTableEnd = 0;
+        pauseUntil = 0;
+        setShownCount(index);
+        onProgressRef.current?.();
+        if (index < source.length) {
+          frame = window.requestAnimationFrame(tick);
+        } else {
+          onDoneRef.current?.();
+        }
+        return;
+      }
       if (now - last < 18) {
         frame = window.requestAnimationFrame(tick);
         return;
       }
       last = now;
+      const tableEnd = tableBlockEnd(source, index);
+      if (tableEnd != null && tableEnd > index) {
+        pauseUntil = now + TABLE_PAUSE_MS;
+        pendingTableEnd = tableEnd;
+        frame = window.requestAnimationFrame(tick);
+        return;
+      }
       index = advance(source, index, unitsThisFrame(source.length - index));
       setShownCount(index);
       onProgressRef.current?.();

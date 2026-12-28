@@ -1,7 +1,7 @@
 # NTQ Core Module Standards - 核心模块创建与维护准则
 
-**版本：** 1.3.1  
-**最后更新：** 2026-12-04  
+**版本：** 1.3.2  
+**最后更新：** 2026-12-21  
 **适用范围：** `core/modules/*`、`core/infra/*`、以及其它按本标准收口的主模块；`userspace/modules/*`（`package: custom`）的 `module_info` / `locale` / `conf` / 位置×package 约定对齐本文件指标 4 与目录约定。扩展机制见 [`docs/backlog/user_extensibility/DESIGN.md`](docs/backlog/user_extensibility/DESIGN.md)。
 
 > **本文：** 核心模块的创建、维护、测试结构、版本、Facade / 导出等**模块规则**。  
@@ -58,17 +58,17 @@
 
 ### **理念3：术语统一**
 
-> 核心模块需要有术语表：解释**代码中出现的英文概念**（是什么、为何存在、代码对应、关键对比），并统一命名（aliases / avoid），不要多个叫法指同一事物
+> 核心模块需要有术语表：解释**文档和实现里的重要概念与名词**，让读者看懂模块在做什么、架构怎么走。调用方式写在 `API.md`。
 
 **原因：**
-- 读代码的人需要先懂领域词（如 data key、scope、time series），而不是只有中英对照
-- 避免混淆，不同模块 / 文档使用相同的术语
+- 读 README、架构和实现说明的人，需要先懂「正式片」「时间轴」这类词
+- 同一概念在文档里用同一个名字，避免来回换叫法
 - 减少沟通成本，术语一致便于理解
 
 **实践：**
 - 定义术语表（`glossary.yaml`；写法见 [`docs/module-doc-standard.md`](docs/module-doc-standard.md) § glossary）
-- 遵循术语表（所有代码、文档、注释遵循术语表）
-- 及时更新（新概念进表；发现命名冲突更新 aliases / avoid）
+- 遵循术语表（文档、注释使用表里的概念名）
+- 及时更新（文档里新出现、读者会卡住的概念进表）
 
 ---
 
@@ -296,7 +296,7 @@
 | `package` | string | 开关策略：`core` \| `custom`（**不是** Python 包路径；**不是** UI 分区） | 枚举校验；仅 `custom` 可被用户 disable |
 | `group` | string | 展示分组，**仅一个**；UI 同名归同一 section。自由标签（约定：`core` / `system` / `official` 等） | 非空字符串 |
 | `version` | string | `MAJOR.MINOR.PATCH`（见下方「版本字段语义」） | 格式正确 |
-| `min_core_version` | string | 最低兼容 core；**单一版本号**，禁止 `>=` / `>` 等 range 符号（取代 `compatible_core_versions`） | 格式正确；语义见下 |
+| `min_compatible_core` | string | 最低兼容 core；**单一版本号**，禁止 `>=` / `>` 等 range 符号（取代 `compatible_core_versions`） | 格式正确；语义见下 |
 | `description` | string | 模块描述 | 属性存在 |
 | `dependencies` | list | 依赖列表；无则 `[]`。元素为 **字符串 `name`**（目标为 core）或 **`{name, min_version}`**（目标为 custom 时 **必须** 带 `min_version`） | 禁止 `core` → `custom`；custom→custom 校验 min_version |
 | `changelog` | list | 本版变更；**无改动则为 `[]`** | 见 changelog 规则 |
@@ -332,7 +332,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 
 **custom 交付与默认启用：**
 
-- 官方可关包（如 `modules.ntq_external`）放在 `userspace/modules/`，经 `devcli.py pu` 打进 `userspace.zip` 随安装下发（live `userspace/` 默认不入 git）。
+- `package: custom` 只放在 `userspace/modules/`。`modules.ntq_external` 是 `package: core`，路径 `core/modules/ntq_external/`，随 core 发布，不可关。live `userspace/` 默认不入 git；安装包由 `devcli.py pu` 打进 `userspace.zip`。
 - 未写入 `module_enabled.yaml` 时 **默认启用**；安装包 **不得**打进开发机的 `module_enabled.yaml`（`pu` sanitize 会剔除）。
 - `package: core` **禁止**在 `dependencies` 里硬依赖 custom；允许运行时软 `import` + gate / 失败降级（官网层样板：`ntq_external`）。
 - **`typed.*` 不可作依赖目标**（Manager 对 typed 的 unmet/cascade 旁路）；域扩展仍走各 typed 路径 + [`EXTENSION_POINTS.md`](docs/backlog/user_extensibility/EXTENSION_POINTS.md)。
@@ -343,11 +343,11 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | | `package: core` | `package: custom` |
 |--|------------------|-------------------|
 | `version` | = **当前发行 core 版本** | 模块自身版本 |
-| `min_core_version` | = **当前发行 core 版本**（与 `version` 相同） | 最低兼容 core（可与 `version` 不同） |
+| `min_compatible_core` | = **当前发行 core 版本**（与 `version` 相同） | 最低兼容 core（可与 `version` 不同） |
 
-- 全库所有 `package: core` 模块的 `version`（及 `min_core_version`）**必须彼此一致**；该一致值即发行 core 版本（`devcli.py p` 目标校验；存量迁移前可能未齐）。
+- 全库所有 `package: core` 模块的 `version`（及 `min_compatible_core`）**必须彼此一致**；该一致值即发行 core 版本（`devcli.py p` 目标校验；存量迁移前可能未齐）。
 - **changelog：** 本模块在本 `version` 有改动才追加条目；无改动保持 `[]`。有条目时，条目的 `version` 须等于顶层 `version`。格式：新 → 旧；每条含 `version` + `changes`（字符串列表）。**用中文、一句话简述即可**，不写实现细节。
-- **文档文首（core/system）：** 与 info `version` 一致。custom：文首跟模块自身 `version`；「最低支持核心版本」跟 `min_core_version`。细则见 [模块文档规范](docs/module-doc-standard.md)。
+- **文档文首（core/system）：** 与 info `version` 一致。custom：文首跟模块自身 `version`；「最低兼容核心版本」跟 `min_compatible_core`。细则见 [模块文档规范](docs/module-doc-standard.md)。
 
 **版本 bump 语义：** 见 **指标 11**。
 
@@ -355,7 +355,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 
 | 依赖目标 | 写法 | 说明 |
 |----------|------|------|
-| `core` / `system` 模块 | 只写 name 字符串 | 同发行版本一致；对本模块用顶层 `min_core_version`，不在每个 dep 上重复钉版本 |
+| `core` / `system` 模块 | 只写 name 字符串 | 同发行版本一致；对本模块用顶层 `min_compatible_core`，不在每个 dep 上重复钉版本 |
 | `custom` 模块 | `{ name, min_version }` | `min_version` 为单一 `MAJOR.MINOR.PATCH`（字段名表示最低；字符串内**不写** `>=`）；enable 时已装版本须 ≥ 该值 |
 
 **相关目录约定（不进 info；随 Module Manager / Locale 落地强制）：**
@@ -367,7 +367,7 @@ Python import 路径由目录约定推导（如 `core/modules/x` → `core.modul
 | `constants/` | 模块**内部**常量（固定值，非用户 prefs）；实现细节，生产代码不深导入他模块的 `constants/` |
 | `const.py` | 模块根；**对外**常量 / 枚举 SSOT（跨模块只经此处或 Facade）。**禁止**与 `constants/` 同名并存为 `const/`（Python 包会盖住 `const.py`） |
 | `LICENSE` | 模块根许可证文件（**不是** `module_info` 字段）。标准许可：短名 + 公网 URL；自拟许可：写全文；与仓库相同的 NTQ 许可：指向仓库根 `LICENSE` 即可 |
-| `userspace/modules/<dir>/` | **仅** `package: custom` 的模块根；与 typed 扩展（`userspace/strategies` / `extensions/…`）分开 |
+| `userspace/modules/<dir>/` | **仅** `package: custom` 的模块根；模块自带的表 / 契约 / 数据源等放在 `<dir>/core/<kind>/`。与 `userspace/strategies/`、`userspace/extension/` 分开 |
 
 ---
 
@@ -508,7 +508,7 @@ settings["performance"] = {"max_workers": 8}
 
 **`package: core`（跟发行钉死）：**
 
-- `version` 与 `min_core_version` **始终等于当前发行 core 版本**（全库一致）。
+- `version` 与 `min_compatible_core` **始终等于当前发行 core 版本**（全库一致）。
 - core 发版升号时：批量对齐各 core 模块的 info + 文档文首；**仅本版有改动的模块**往 `changelog` 追加一条；无改动模块 `changelog` 保持 `[]`（或清空旧活跃条目并归档）。
 - 根目录 `CHANGELOG.md` 仍描述 **core / 产品**发行说明；与模块 info 的「一致 version 值」对齐，但不替代 `module_info` 字段 SSOT。
 
@@ -520,12 +520,12 @@ settings["performance"] = {"max_workers": 8}
 | **MINOR** | 改已有公开 API / 配置；破坏性改动 |
 | **MAJOR** | 大版本；`0.x` 阶段 MAJOR 可保持 0 |
 
-- `min_core_version` 仅在提高最低兼容 core 时改；**不写** range 符号。
+- `min_compatible_core` 仅在提高最低兼容 core 时改；**不写** range 符号。
 
 **补充约定：**
 
 - 同一发布批次多次提交：合并为一次版本叙事；有改动则 `changelog` 用中文写一句要点。
-- 有 changelog 条目时同步：条目 `version` = 顶层 `version`；文档文首两行头（模块·版本 + 最低支持核心版本 → 现对应 `version` / `min_core_version`；glossary `# Version:` / `# Compatible-Core:` 中 Compatible-Core **写版本号本身**，不写 `>=`）。
+- 有 changelog 条目时同步：条目 `version` = 顶层 `version`；文档文首两行头（模块·版本 + 最低兼容核心版本 → 现对应 `version` / `min_compatible_core`；glossary `# Version:` / `# Compatible-Core:` 中 Compatible-Core **写版本号本身**，不写 `>=`）。
 - `API.md`「引入版本」只在新增入口时填写。
 - 旧 changelog 归档：`docs/changelog_history.md`（推荐）或 info `history`（只读，不参与校验）。
 
@@ -645,7 +645,7 @@ def check_core_module(module_path: Path) -> List[str]:
         "glossary.yaml",
         "module_info.yaml",
         "docs/ARCHITECTURE.md",
-        # DECISIONS / CONCEPTS / QUICKSTART 可选；DESIGN 已取消（并入 DECISIONS）
+        # DESIGN / DECISIONS / CONCEPTS / QUICKSTART 可选。见模块文档规范
     ]
 
     for file in required_files:
@@ -673,7 +673,7 @@ def check_core_module(module_path: Path) -> List[str]:
             "package",
             "group",
             "version",
-            "min_core_version",
+            "min_compatible_core",
             "description",
             "dependencies",
             "changelog",

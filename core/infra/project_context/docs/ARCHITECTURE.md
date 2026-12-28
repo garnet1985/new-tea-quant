@@ -1,16 +1,17 @@
-# Project Context 架构文档
+# Project Context — 架构
 
-**模块：** `infra.project_context` · **版本：** `0.6.1`
+**模块：** `infra.project_context` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 职责与边界（结论）
 
 `infra.project_context` 提供 NTQ 的「我在哪、有哪些配置、配置怎么读与合并」的统一答案：项目根与语义目录、约定式配置发现、默认与用户配置合并。
 **核心设计：** Facade 模式。包根只导出 `ProjectContext`；类型与常量走 `contracts` 或 `ProjectContext.types`；`PathManager` / `ConfigManager` / `DiscoveryManager` 为内部实现。
 - 单一入口：`ProjectContext` + namespace（`path` / `config` / `meta` / `cache` / `discovery` / `types`）
+- `has_base_data`：是否已有日 K。这是框架能否开工的门禁，不是策略规则。实现懒读 K 线表，失败视为没有。
 - 稳定路径构造，避免业务硬编码相对路径
-- 统一 `core/default_config` 与 `userspace/config` 的发现与合并语义
+- 统一 `core/default_config` 与 `userspace/system/config` 的发现与合并语义
 
 **职责（In scope）**
 
@@ -87,7 +88,7 @@ flowchart TB
 
   subgraph data["磁盘布局（只读）"]
     DC["core/default_config"]
-    UC["userspace/config"]
+    UC["userspace/system/config"]
     US["userspace 语义目录"]
     PathMgr --> US
     ConfigMgr --> DC
@@ -99,24 +100,40 @@ flowchart TB
   Meta --> SysJson["core/system.json"]
 ```
 
-配置发现：
+## 主路径
 
-```text
-default_config[/domain]/{id}.json + userspace/config[/domain]/{id}.json
-  -> discovery.load_overridable_config -> Dict
-database: common + {type} + env 覆盖
+**userspace 在哪。** 按固定顺序找，找到就停。已经写明的路径即使目录还不存在，也按这条用，不会悄悄改回项目里的 `userspace/`。安装时才做可写检查。
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Path as ProjectContext.path
+  Caller->>Path: get_userspace_root
+  alt 设置了环境变量
+    Path-->>Caller: NEW_TEA_QUANT_USERSPACE_ROOT 或 NTQ_USERSPACE_ROOT
+  else 安装时写过路径
+    Path-->>Caller: .ntq/userspace-path.json
+  else 都没有
+    Path-->>Caller: 项目下的 userspace
+  end
 ```
 
-userspace 解析：
+**配置怎么合成。** 默认定在 `core/default_config`，同名覆盖放在 userspace。可选配置缺了给空字典；两边都没有的强依赖配置直接报错。
 
-```text
-NEW_TEA_QUANT_USERSPACE_ROOT
-  -> NTQ_USERSPACE_ROOT
-  -> {project_root}/.ntq/userspace-path.json
-  -> {project_root}/userspace
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Disc as ProjectContext.discovery
+  participant Disk
+  Caller->>Disc: load_overridable_config
+  Disc->>Disk: 读默认配置
+  Disc->>Disk: 读 userspace 同名覆盖
+  alt 至少一侧有文件
+    Disc-->>Caller: 合并后的配置
+  else 两侧都没有
+    Disc-->>Caller: OverridableConfigNotFoundError
+  end
 ```
-
-已配置路径不要求 `exists()`；安装用 `resolve_userspace_target` 做可写校验。
 
 ---
 
@@ -149,8 +166,8 @@ err = ProjectContext.types.OverridableConfigNotFoundError
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API](../API.md)
 - [契约测试](../__test__/test_api.py)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

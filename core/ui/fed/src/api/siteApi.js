@@ -32,6 +32,27 @@ function readUrls(json) {
   };
 }
 
+/** 进页多处同时要站点 URL：合并成一次请求，短缓存避免 StrictMode/多挂载连打。 */
+let _siteUrlsInflight = null;
+let _siteUrlsCached = null;
+let _siteUrlsCachedAt = 0;
+const SITE_URLS_TTL_MS = 60_000;
+
 export function fetchSiteUrls() {
-  return request.getJson(API_SITE).then(readUrls);
+  const now = Date.now();
+  if (_siteUrlsCached && now - _siteUrlsCachedAt < SITE_URLS_TTL_MS) {
+    return Promise.resolve(_siteUrlsCached);
+  }
+  if (_siteUrlsInflight) return _siteUrlsInflight;
+  _siteUrlsInflight = request.getJson(API_SITE)
+    .then((json) => {
+      const urls = readUrls(json);
+      _siteUrlsCached = urls;
+      _siteUrlsCachedAt = Date.now();
+      return urls;
+    })
+    .finally(() => {
+      _siteUrlsInflight = null;
+    });
+  return _siteUrlsInflight;
 }

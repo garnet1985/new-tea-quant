@@ -82,7 +82,7 @@
 | | `execute_fp` | `env_fp` |
 |--|--------------|----------|
 | 含义 | 这次回测可逆的全部执行输入 | 用户改 settings/scope 回不去的环境 |
-| 内容 | 白名单 settings ⊕ `scope.entity_ids`（排序后）。区间已在 `simulation` 内 | NTQ/core 版本、hooks 源码、DB 类型、data_contract 映射 |
+| 内容 | 白名单 settings ⊕ `scope.entity_ids`（排序后）。区间已在 `simulation` 内 | NTQ/core 版本、hooks 源码、当前库身份（类型，以及 MySQL/PostgreSQL 的主机、端口、库名，或 DuckDB 各域文件路径）、data_contract 映射。账号和密码不进指纹 |
 | 白名单 | `strategy_settings/execute_fp_whitelist.py` → `StrategySettings.extract_execute_settings` | `FingerprintCalculator.to_env_fingerprint` |
 
 不引入第三种 fp。`entity_ids` 只进 `execute_fp`，不要双边哈希。
@@ -114,7 +114,7 @@
 ## 5. 清理（按 `env_fp` 整组）
 
 - **当前 `env_fp`：** 工作集。组内所有 version 都留着，不按号抽。
-- **过时 `env_fp`：** 档案。最多留 `data.json` → `retention.simulation_results_max_stale_envs`（可被 `userspace/config/data.json` 覆盖，默认 5）。超出则删 **最旧的那一组**（按组内最小 version 号），simulation `{vid}/` 与对应 `results/attribution/{n}/` 一起走。
+- **过时 `env_fp`：** 档案。最多留 `data.json` → `retention.simulation_results_max_stale_envs`（可被 `userspace/system/config/data/data.json` 覆盖，默认 5）。超出则删 **最旧的那一组**（按组内最小 version 号），simulation `{vid}/` 与对应 `results/attribution/{n}/` 一起走。
 - `simulate` 与战役结束时自动 prune。开新号不再因为份数触顶而拒绝。
 - 手动删除：CLI `sdv` / BFF `DELETE …/version/:id/cache`。没有 pin。
 

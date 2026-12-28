@@ -87,8 +87,15 @@ class Strategy:
         return ScannerPipeline.readiness(key_or_id, demo=demo)
 
     @staticmethod
+    def scan_default_demo() -> bool:
+        """默认档：pro 为严格，其余为演示。"""
+        from .engines.scanner.pipeline import ScannerPipeline
+
+        return ScannerPipeline.default_demo()
+
+    @staticmethod
     def scan_block_reason(*, demo: bool = False) -> str:
-        """严格模式下的数据门禁文案；demo 或已就绪返回空串。"""
+        """没有日 K 时两种模式都拒绝；严格再看数据是否对齐。"""
         from .engines.scanner.pipeline import ScannerPipeline
 
         return ScannerPipeline.block_reason(demo=demo)
@@ -105,7 +112,6 @@ class Strategy:
         """工作台一次扫描：写 ``ScanProgress``，再跑 ``ScannerPipeline.run``。"""
         from core.modules.data_manager import DataManager
 
-        from .engines.scanner.helpers import ScanDateResolver
         from .engines.scanner.pipeline import ScannerPipeline
         from .engines.scanner.report_manager import ReportManager
         from .engines.shared.services.strategy_settings.strategy_settings import (
@@ -133,10 +139,6 @@ class Strategy:
             block = ScannerPipeline.block_reason(demo=bool(demo), data_manager=data_mgr)
             if block:
                 raise ValueError(block)
-
-            kline_latest = ScanDateResolver.load_kline_latest_date(data_mgr)
-            if not kline_latest:
-                raise ValueError("无法解析 K 线最新日期（sys_data_stock_klines 可能为空）")
 
             def _on_progress(payload: Dict[str, Any]) -> None:
                 prog.tick(payload)
@@ -293,6 +295,12 @@ class Strategy:
             3. 未命中：price/portfolio 先按指纹找 enum vid；无则先 enum 再本 step
             4. 每步完成后 ``SimulationVersionStore.record_step_complete``
         """
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
+
+        if not ProjectContext.has_base_data():
+            raise ValueError(NO_BASE_DATA)
+
         strategy_info = DiscoveryService.find_strategy(key_or_id)
         if strategy_info is None:
             raise ValueError(f"当前策略不存在或未启用: {key_or_id}")
@@ -305,7 +313,13 @@ class Strategy:
         if step == SimulateKind.FULL:
             raise ValueError("simulate(kind=full) 暂不支持")
 
-        stock_list = GlobalEntityCache.get_stock_list()
+        _stock_rows = GlobalEntityCache.load_stock_rows()
+        stock_list = [
+            str(row.get("id")).strip() for row in _stock_rows if row.get("id")
+        ]
+        stock_rows = {
+            str(row.get("id")).strip(): row for row in _stock_rows if row.get("id")
+        }
         latest_completed_trading_date = (
             GlobalEntityCache.get_latest_completed_trading_date()
         )
@@ -391,6 +405,7 @@ class Strategy:
         ctx.prepare_entity_cache(
             stock_list=list(fp_res.entity_ids),
             latest_completed_trading_date=latest_completed_trading_date,
+            stock_rows=stock_rows,
         )
         if not upstream:
             Strategy._resolve_steps(ctx, ignore_cache=ignore_cache)
@@ -406,7 +421,7 @@ class Strategy:
 
     @staticmethod
     def _resolve_simulation_output_dir_candidates(
-        strategy_name: str,
+        strategy_key: str,
         *,
         step: str,
         slot: Optional[Dict[str, Any]] = None,
@@ -415,7 +430,7 @@ class Strategy:
         from .enums import WorkbenchStep
         from .services.artifacts import ArtifactStore
 
-        sn = str(strategy_name or "").strip()
+        sn = str(strategy_key or "").strip()
         if not sn:
             return []
 
@@ -788,7 +803,7 @@ class Strategy:
 
     @staticmethod
     def resolve_simulation_output_dirs(
-        strategy_name: str,
+        strategy_key: str,
         *,
         step: str,
         slot: Optional[Dict[str, Any]] = None,
@@ -796,7 +811,7 @@ class Strategy:
     ) -> List[Path]:
         """Absolute version-dir candidates for enum / price / portfolio."""
         return Strategy._resolve_simulation_output_dir_candidates(
-            strategy_name,
+            strategy_key,
             step=step,
             slot=slot,
             workbench_version=workbench_version,
@@ -876,7 +891,12 @@ class Strategy:
         ignore_cache: bool = False,
     ) -> Dict[str, Any]:
         """读 rolling.py，把窗口挂到当前主 version 上并写出对照报告。"""
+        from core.infra.project_context import ProjectContext
+        from core.infra.project_context.core.base_data import NO_BASE_DATA
         from .engines.rolling.pipeline import RollingPipeline
+
+        if not ProjectContext.has_base_data():
+            raise ValueError(NO_BASE_DATA)
 
         return RollingPipeline.run(key_or_id, ignore_cache=ignore_cache)
 
@@ -1307,32 +1327,32 @@ class Strategy:
     # --- workbench snapshot 读模型（磁盘 registry；UI hydrate 仍在 BFF）---
 
     @staticmethod
-    def fetch_workbench_latest(strategy_name: str) -> Optional[Dict[str, Any]]:
+    def fetch_workbench_latest(strategy_key: str) -> Optional[Dict[str, Any]]:
         """最新仿真 version 行，或冷启动 version=0。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.fetch_latest(strategy_name)
+        return WorkbenchSnapshots.fetch_latest(strategy_key)
 
     @staticmethod
     def fetch_workbench_by_version(
-        strategy_name: str,
+        strategy_key: str,
         version: int,
     ) -> Optional[Dict[str, Any]]:
         """指定主 version 的磁盘 snapshot。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.fetch_by_version(strategy_name, int(version))
+        return WorkbenchSnapshots.fetch_by_version(strategy_key, int(version))
 
     @staticmethod
     def list_workbench_versions(
-        strategy_name: str,
+        strategy_key: str,
         *,
         limit: int = 10,
     ) -> List[Dict[str, Any]]:
         """Version 下拉：新→旧，含 env_invalid / expires_soon。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.list_dropdown(strategy_name, limit=limit)
+        return WorkbenchSnapshots.list_dropdown(strategy_key, limit=limit)
 
     @staticmethod
     def parse_workbench_version_id(version_id: str) -> Optional[int]:
@@ -1343,13 +1363,13 @@ class Strategy:
 
     @staticmethod
     def workbench_ui_flags(
-        strategy_name: str,
+        strategy_key: str,
         row: Dict[str, Any],
     ) -> Dict[str, bool]:
         """工作台 UI 标志（是否有落盘 snapshot / 其它 version / env 失效）。"""
         from .services.workbench_snapshots import WorkbenchSnapshots
 
-        return WorkbenchSnapshots.ui_flags(strategy_name, row)
+        return WorkbenchSnapshots.ui_flags(strategy_key, row)
 
     @staticmethod
     def parse_version_spec(raw: object) -> tuple:
@@ -1418,7 +1438,7 @@ class Strategy:
 
     @staticmethod
     def verify_settings_restore_fingerprint(
-        strategy_name: str,
+        strategy_key: str,
         version: int,
         settings_snapshot: Dict[str, Any],
     ) -> Optional[str]:
@@ -1428,7 +1448,7 @@ class Strategy:
         from .services.artifacts.version_meta import VersionMetaStore
         from .services.fingerprint import FingerprintCalculator
 
-        folder = Strategy.resolve_folder(strategy_name)
+        folder = Strategy.resolve_folder(strategy_key)
         root = ArtifactStore.simulations_root(folder)
         entry = VersionMetaStore.get_registry_entry(root, str(int(version)))
         expected = str((entry or {}).get("execute_fp") or "").strip()
@@ -1447,16 +1467,16 @@ class Strategy:
         return None
 
     @staticmethod
-    def probe_attribute_status(strategy_name: str, norm_step: str) -> Dict[str, Any]:
+    def probe_attribute_status(strategy_key: str, norm_step: str) -> Dict[str, Any]:
         """工作台归因按钮可见/可点探测。"""
         from .services.attribute_status import AttributeStatus
 
-        return AttributeStatus.probe(strategy_name, norm_step)
+        return AttributeStatus.probe(strategy_key, norm_step)
 
     @staticmethod
     def load_attribution_report(
         *,
-        strategy_name: str,
+        strategy_key: str,
         normalized_step: str,
         group_id: str,
     ) -> Dict[str, Any]:
@@ -1464,7 +1484,7 @@ class Strategy:
         from .services.attribution_report import AttributionReport
 
         return AttributionReport.load(
-            strategy_name=strategy_name,
+            strategy_key=strategy_key,
             normalized_step=normalized_step,
             group_id=group_id,
         )

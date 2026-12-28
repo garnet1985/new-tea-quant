@@ -42,7 +42,7 @@ The module contains:
   and the contact-page URL shown by the feedback client
 - ai/ — member AI. When a membership token is present, chat and the
   quota request go to the website. The token file stays at
-  userspace/system/membership/membership_token.txt. core/infra/membership/
+  userspace/system/config/membership/membership_token.txt. core/infra/membership/
   only reads and writes that file. It does not call the website
 - feedback/ — a thumbs rating and optional short text posted to the
   website

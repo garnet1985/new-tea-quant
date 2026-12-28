@@ -1,9 +1,9 @@
 {
-  "fit_version": ">= 0.6.1",
-  "core_version": "v0.6.1",
+  "fit_version": ">= 0.6.2",
+  "core_version": "v0.6.2",
   "zip_file": "userspace.zip",
-  "built_at": "2026-12-05T12:12:28Z",
-  "git_rev": "ca7877593",
+  "built_at": "2026-12-28T11:48:03Z",
+  "git_rev": "190af414c",
   "source": "userspace/",
-  "zip_size_bytes": 480268
+  "zip_size_bytes": 214796
 }

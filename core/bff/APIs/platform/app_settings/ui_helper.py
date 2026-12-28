@@ -1,4 +1,4 @@
-"""Global helper 关闭账本：读写 ``userspace/system/prefs/ui_helper.json``。"""
+"""Global helper 关闭账本：读写 ``userspace/system/config/prefs/ui_helper.json``。"""
 
 from __future__ import annotations
 

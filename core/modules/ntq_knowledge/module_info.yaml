@@ -1,0 +1,21 @@
+name: modules.ntq_knowledge
+package: core
+group: core
+version: 0.6.2
+min_compatible_core: 0.6.2
+description: NTQ 产品知识库：wiki 正文 + 跨模块叙事 + framework_index 与本地检索 Facade。
+display_title: 产品知识库 - NTQ Knowledge
+site_title: 产品知识库 (NTQ Knowledge)
+dependencies: []
+changelog:
+- version: 0.6.2
+  changes:
+  - 标签、助手、数据契约、回测分工等用法写进 wiki 正文，不再指向模块里的旧用户指南
+  - 从 agent 拆出：语料与检索同模块；供 agent explain / 评测复用
+  - framework_index 打分删除与 query 无关的「关键词在自家标题」送分分支：不相关条目不再保底命中，检索 miss 恢复可见
+  - wiki 检索索引 frontmatter（title/aliases/summary，别名命中权重+6），hits 携带 score；framework_index hits 同步携带 score，供调用方做相关性闸
+  - alias 库补双语词条组（回撤/drawdown、触发/trigger、生效、K线/日线、隔离/userspace、命名/约定、机会数等），按检索金标校准补齐口语漏召回
+  - 新增目录 API：wiki_catalog（frontmatter title/summary 自动生成选卡目录）与 read_page（含路径越界防护），供 agent LLM 目录选卡使用
+  - 薄入口 frontmatter 增 canonical_docs 结构化指针（21 页指向模块 SSOT 文档）：agent 自动解引用读真正文，模块文档即改即生效（无双写腐烂）；指针存在性由 agent 侧金标 CI 自检
+  - 目录加固：无 frontmatter 页回退一级标题（覆盖 lint 防静默不可见）、条目带 aliases、索引页排除、mtime 缓存、行内数组解析
+  - 接收 strategy 9 篇 how-to 短卡正文（薄入口升格为全文页，新增 strategy_workbench）：用法知识 SSOT 归 ntq_knowledge，strategy 模块 docs 收敛为 USER_GUIDE+开发规格

@@ -53,7 +53,7 @@ def _wire_official_package_fetcher() -> None:
 
     ensure_default_fetcher_env()
     try:
-        from userspace.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
+        from core.modules.ntq_external.setup_bridge import wire_setup_package_fetcher
 
         wire_setup_package_fetcher()
     except ImportError:

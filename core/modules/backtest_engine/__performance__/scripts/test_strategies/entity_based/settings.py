@@ -1,18 +1,20 @@
-# BE performance baseline — entity_based（task 全窗装载）。
-# 窗口 / 样本池由 cmd/run.py 用 registry dataset meta 覆盖；此处 mode 固定。
+# BE performance baseline — entity_based（随机策略；mode 固定）。
+# 窗口 / 样本池由 cmd/run.py 用 registry dataset meta 覆盖。
+# hooks / core.probability / seed 对齐 userspace random_3pct；勿改测回归时的语义。
 settings = {
     "is_enabled": True,
     "meta": {
         "key": "entity_based",
-        "display_name": "BE perf entity_based baseline",
+        "display_name": "BE perf entity_based random baseline",
         "description": (
-            "Fixed null-hook baseline for BacktestEngine entity_based total runtime. "
-            "Do not change mode or hooks when measuring BE regressions."
+            "Random-entry baseline (same hooks as demo/random_3pct) for "
+            "BacktestEngine entity_based total runtime. Do not change mode or "
+            "opportunity semantics when measuring BE regressions."
         ),
-        "keywords": ["be_perf", "entity_based"],
+        "keywords": ["be_perf", "entity_based", "random"],
     },
     "market_id": "china_a_stock",
-    "core": {"rebalance_period": "year"},
+    "core": {"probability": 0.03, "seed": 1},
     "data": {
         "base": {
             "data_key": "stock.kline.daily",
@@ -20,7 +22,7 @@ settings = {
             "indicators": {},
         },
         "required": [],
-        "min_required_records": 5,
+        "min_required_records": 1,
     },
     "simulation": {
         "retention": {"max_output_versions": 2},
@@ -51,9 +53,9 @@ settings = {
         "risk_control": {"skip_enter_when": [], "force_exit_when": []},
     },
     "goal": {
-        "expiration": {"fixed_window_in_days": 5, "mode": "open_day"},
-        "stop_loss": {"stages": []},
-        "take_profit": {"stages": []},
+        "expiration": {"fixed_window_in_days": 30, "mode": "open_day"},
+        "stop_loss": {"stages": [{"close_invest": True, "ratio": -0.1}]},
+        "take_profit": {"stages": [{"close_invest": True, "ratio": 0.2}]},
     },
     "sampling": {
         "use_sampling": True,
@@ -62,6 +64,7 @@ settings = {
         "pool": {"stock_ids": []},
     },
     "enumerator": {"is_verbose": False},
+    "output": {"report": {"performance_detail": "full"}},
     "portfolio": {
         "base_version": "latest",
         "initial_capital": 100000,

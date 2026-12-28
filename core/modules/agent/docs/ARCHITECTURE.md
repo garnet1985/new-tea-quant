@@ -1,123 +1,73 @@
 # Agent — 架构
 
-**模块：** `modules.agent` · **版本：** `0.6.1`
+**模块：** `modules.agent` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
-名词与本地/远端边界见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。  
-状态协议见 [NTQ_REMOTE_PROTOCOL.md](./NTQ_REMOTE_PROTOCOL.md)。
-
----
-
-## 职责与边界（结论）
-
-**App（本地）**
-
-- 选定 Provider（`ntq` 或某一个自备）
-- **Navigator：意图分流**（输出 guide / worker / …）——**不是** Website 的事
-- 组织 content、流向、本机工具
-
-**Website（仅 Provider=ntq）**
-
-- 按 `ntq.phase` / `ntq.intent` **选上游模型与计费**
-- **不**替 App 做意图分类
+运作契约见 [CONCEPTS.md](./CONCEPTS.md)。
 
 ---
 
-## 模块结构图
+## 目录（按层）
 
-| 目录 | 受众 | 规则 |
-|------|------|------|
-| `core/code/` | 程序员 | 全部可执行逻辑；禁止堆大段中文文案 |
-| `core/content/` | 非程序员 / 模型 | 仅 md、txt、allowlist；由 code 读取 |
-| `evaluate/` | 离线分流评测 | 金标 + harness；**不被** pipeline import |
-| `docs/` | 开发者 | 不注入模型 |
+一级面：`infra`（支撑）· `policy`（硬策略/旋钮）· `nav` · `tools` · `intents`。  
+`nav/` 与 `intents/` **同层**：前者只选路，后者只挂 chains / state / classify / prompts。  
+模块根 `conf/defaults.yaml` 是用户可配默认；**不要**与 `core/policy/` 混淆。  
+产品 wiki → `modules.ntq_knowledge`（独立模块）；执行文案跟功能包走，无单独 `content/`。
 
 ```text
 core/modules/agent/
-├── agent.py / contracts.py
-├── evaluate/                   # gold_set + harness（evaluate）
+├── agent.py / contracts.py / module_info.yaml / glossary.yaml
+├── conf/defaults.yaml       # 模块可配默认（CORE 约定）
 ├── docs/
+├── evaluate/
 └── core/
-    ├── code/
-    │   ├── pipeline.py / agent_manager.py
-    │   ├── navigator/ provider/ session/ tools/ conf/
-    │   └── executor/{shared,guider,worker}/
-    └── content/
-        ├── global/             # whoiam · responsibility · redlines
-        ├── specific/
-        │   ├── navigator/      # classifier + advice replies
-        │   ├── guider/
-        │   └── worker/
-        ├── templates/          # scenario → 呈现骨架；≠ know_how
-        ├── specific/present/   # present 阶段 system/user
-        └── ntq_wiki/           # wiki 概念 + know_how 操作
-
-用户扩展（可选）：`userspace/extensions/agent/` — tools（仅新增）/ templates（md，可覆盖）/ prompts（md，仅追加）。
+    ├── runtime.py
+    ├── infra/               # 通用支撑
+    │   ├── loop/            # Step ABC + runner
+    │   ├── memory/ · context/（含 prompts/）
+    │   ├── present/         # 出站呈现 + prompts/
+    │   ├── provider/ · lab/ · userspace/
+    │   └── llm/             # complete / prompt_loader / turn_context …
+    ├── policy/              # 运行旋钮 + 写路径硬闸
+    ├── nav/                 # 全部 NavStep + prompts/
+    │   ├── router.py · classifier.py · root_step.py · …
+    │   ├── redline.py · search.py · …
+    ├── intents/             # 执行包（无 nav.py）
+    │   ├── work_lanes.py · work/worker_loop.py（LLM 工具环）
+    │   └── <intent>/{chains,run,prompts/} …
+    ├── tools/
+    ├── brand/               # 品牌 / 红线硬准则
+    ├── templates/           # present 模版
+    └── pipeline.py · turn_jobs.py   # 整轮壳 + 异步 turn
 ```
-
----
-
-## 架构图
 
 ```mermaid
 flowchart TB
-  User[用户话] --> Facade[Agent.run]
-  Facade --> Pipe[pipeline]
-  Pipe --> Prov[resolve_provider]
-  Pipe --> Sess[session_store]
-  Pipe --> Nav[navigator.route]
-  Nav --> Clf[classifier]
-  Clf --> Comp[complete_result]
-  Comp -->|provider ntq| Member[member_channel]
-  Comp -->|自备 provider| AiCh[AiChannel.complete]
-  Member --> Http[infra.ai complete_http]
-  Nav --> Guide[guider]
-  Nav --> Work[worker]
-  Guide --> Ask[ask]
-  Work --> Ask
-  Ask --> Comp
-  Work --> Tools[tool_runner]
-  Nav --> Present[present]
-  Present --> Comp
-  Prompt[prompt_loader] --> Guide
-  Prompt --> Work
-  Prompt --> Clf
-  Policy[policy_bind] --> Prompt
+  User[用户话] --> RT[runtime]
+  RT --> Gate[infra.context.gate]
+  Gate --> Loop[infra.loop.runner]
+  Loop --> Root[nav/root]
+  Root --> IntentPkg[intents/*]
+  Loop --> SubNav[nav/redline 等]
+  SubNav --> Chain[intents/*/chains]
+  Chain --> Tools[tools + tool policy]
+  Chain -->|work 确认后| Worker[work/worker_loop]
+  Worker --> Tools
+  Worker --> LLM[infra.llm]
+  Chain --> Short[infra.memory.short]
+  Short --> Loop
+  Loop -->|output| Present[infra.present]
+  Prompts[intents/*/prompts] -.-> Chain
+  Policy[policy] -.-> Tools
+  Policy -.-> Chain
 ```
 
-本地负责分流与工具；仅 `provider=ntq` 时补全出站走官网。细节见 [PROVIDER_AND_NAVIGATOR.md](./PROVIDER_AND_NAVIGATOR.md)。
+**扩展：** 新粗分流 → `nav/`（root 白名单）；新二级选路 → `nav/<intent>.py`；新执行 → `intents/<intent>/chains/` + `intents/<intent>/prompts/`。
 
 ---
-
-## 数据流（若有）
-
-```mermaid
-flowchart LR
-  In[用户话 + providerId] --> RP[resolve_provider]
-  RP --> Nav[navigator.route]
-  Nav --> Work[guider / worker 循环]
-  Work -->|读 content + ask + use_tool| Work
-  Work --> Present{命中 present scenario?}
-  Present -->|是| Fmt[模版 + complete intent=present]
-  Present -->|否| Pass[透传结论]
-  Fmt --> Out[Agent.run 结果]
-  Pass --> Out
-```
-
-`Agent.run` 返回里的 `handoff` / `mode`：`mode` 仅为 UI 简写（`work`⇔进过执行者），**不是**远端 `ntq.phase`。
-
----
-
-## 依赖（结论）
-
-- `infra.project_context` / `infra.discovery` / `infra.ai`
-- `modules.ntq_external`（仅 Provider=`ntq`）
-- 工具薄封装还声明依赖：`strategy` / `tag` / `data_manager` / `data_source` / `data_contract` / `series_relation` / `post_process`（经各 Facade，不深导入）
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
-- [公开 API](../API.md)
-- [术语表](../glossary.yaml)
+- [概念与运作](./CONCEPTS.md)
 - [决策](./DECISIONS.md)

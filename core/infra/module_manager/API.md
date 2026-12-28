@@ -1,14 +1,14 @@
 # ModuleManager API
 
-**模块：** `infra.module_manager` · **版本：** `0.6.1`
+**模块：** `infra.module_manager` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 入口
 
 `from core.infra.module_manager import ModuleManager`
 
-类型：`from core.infra.module_manager.contracts import ModuleRecord, DependencySpec, UnmetDependency, DisablePreview`
+类型：`from core.infra.module_manager.contracts import ModuleRecord, ContentRoot, DependencySpec, UnmetDependency, DisablePreview`
 
 | 方法 | 说明 |
 |------|------|
@@ -21,6 +21,11 @@
 | `is_available(name)` | 启用且健康 |
 | `activation_order(...)` | 装配序：正向拓扑（依赖在前） |
 | `activate_custom()` | 按 `list_active` 装配启用的 custom：`import` + 可选 `activate()`；失败不抛 |
+| `list_active_code_modules()` | 启用且健康的**代码**模块（不含 typed）；内容根聚合用，避免 typed 循环 |
+| `list_content_roots(kind, …)` | 启用 custom 代码模块的内容根；见下 |
+| `list_content_root_paths(kind)` | 同上，仅 `Path` 列表 |
+| `resolve_content_dir(kind, name, …)` | 按名在聚合根中解析子目录 |
+| `resolve_content_write_root(kind, module)` | 脚手架写目标（必须启用的 custom 代码模块） |
 | `dependencies_of(name)` | 直接依赖 `DependencySpec` 列表 |
 | `dependents_of(name, enabled_only=False)` | 直接下游模块名 |
 | `unmet_dependencies(name)` | 启用前检查；空 = 可 enable |
@@ -28,6 +33,14 @@
 | `set_enabled(name, enabled, *, cascade=False)` | **仅 custom / typed**；见下 |
 | `register_typed_backend(backend)` | 业务模块注册 typed 开关适配器 |
 | `typed_name(kind, key)` | → `typed.<kind>.<key>` |
+
+## Custom 内容根
+
+契约：[CUSTOM_MODULE_CONTENT.md](../../../../docs/backlog/user_extensibility/CUSTOM_MODULE_CONTENT.md)。
+
+`kind`：`tables` / `data_contract` / `data_source` / `post_process_adapters` / `post_process_processors` / `series_relation` / `tags`（常量见 `CONTENT_KIND_*`）。
+
+顺序：`data_source` 先纳入 `core/modules/ntq_external/core/data_source/`；然后 `userspace/extension/<kind>/`；再按装配序纳入启用 custom 模块的 `root/core/<kind>/`。关模块后该包根退出列表。
 
 ## typed 扩展
 

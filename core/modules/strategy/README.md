@@ -1,8 +1,8 @@
 # Strategy（`modules.strategy`）
 
-**模块：** `modules.strategy` · **版本：** `0.6.1`
+**模块：** `modules.strategy` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 ## 简介
 
@@ -39,10 +39,10 @@
 
 ## 相关文档
 
-- [用户指南](./docs/USER_GUIDE.md)
 - [快速开始](./QUICKSTART.md)
 - [公开 API](./API.md)
 - [术语表](./glossary.yaml)
 - [架构](./docs/ARCHITECTURE.md)
-- [概念与运作](./docs/CONCEPTS.md)
+- [概念](./docs/CONCEPTS.md)
+- [设计](./docs/DESIGN.md)
 - [决策](./docs/DECISIONS.md)

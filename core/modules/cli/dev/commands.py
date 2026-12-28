@@ -26,6 +26,7 @@ class DevCommands:
         "bpe": "be_perf_entity",
         "bps": "be_perf_slice",
         "bpc": "be_perf_clear",
+        "at": "agent_try",
     }
 
     LONG_COMMANDS: frozenset[str] = frozenset(
@@ -47,6 +48,7 @@ class DevCommands:
             "be_perf_entity",
             "be_perf_slice",
             "be_perf_clear",
+            "agent_try",
         }
     )
 

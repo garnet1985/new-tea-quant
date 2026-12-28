@@ -172,23 +172,53 @@ class AllocationStrategy:
         initial_shares: int,
         exit_ratio: float,
         entity_id: str,
-        is_last: bool,
     ) -> int:
-        """纪律卖出股数：比例由资金层算，合法申报数量问 market profile。"""
+        """纪律卖出股数。不足一手时返回 0，原因见 ``plan_sell_shares``。"""
+        shares, _reason = self.plan_sell_shares(
+            remaining=remaining,
+            initial_shares=initial_shares,
+            exit_ratio=exit_ratio,
+            entity_id=entity_id,
+        )
+        return shares
+
+    def plan_sell_shares(
+        self,
+        *,
+        remaining: int,
+        initial_shares: int,
+        exit_ratio: float,
+        entity_id: str,
+    ) -> tuple[int, str]:
+        """返回 ``(股数, 跳过原因)``。
+
+        比例不少于 1，或计划卖出已经不少于剩余股数，才卖光。
+        持仓仍够一手、但这次比例取整后不足一手：不成交，原因 ``below_min_lot``。
+        持仓本身已不足一手时，零股一次卖完。
+        """
         left = int(remaining)
         if left <= 0:
-            return 0
+            return 0, ""
         try:
             ratio = float(exit_ratio)
         except (TypeError, ValueError):
             ratio = 1.0
-        if is_last or ratio >= 1.0 - 1e-12:
-            return self.market_rules.floor_sell_quantity_for_stock(left, left, entity_id)
         initial = max(int(initial_shares or left), 1)
         planned = min(left, max(int(initial * max(ratio, 0.0)), 0))
-        return self.market_rules.floor_sell_quantity_for_stock(
+        if ratio >= 1.0 - 1e-12 or planned >= left:
+            return (
+                self.market_rules.floor_sell_quantity_for_stock(left, left, entity_id),
+                "",
+            )
+        sold = self.market_rules.floor_sell_quantity_for_stock(
             planned, left, entity_id
         )
+        if sold > 0:
+            return sold, ""
+        min_lot = int(self.market_rules.resolve_lot_size(entity_id).min_lot or 0)
+        if ratio > 1e-12 and min_lot > 0 and left >= min_lot:
+            return 0, "below_min_lot"
+        return 0, ""
 
     def _equal_capital(self, account: Account, buy_price: float, entity_id: str) -> int:
         if float(account.cash) < self.per_trade_capital:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core.infra.export_import import ExportImport
+from core.infra.module_manager.core.content_roots import relative_userspace_path
 
 # Shipped with init userspace; omit from strategy share bundles by default.
 BUILTIN_ADAPTERS_SKIP_EXPORT = frozenset({"presenter"})
@@ -23,7 +24,7 @@ def strategy_artifact_spec(strategy_name: str, source_dir: Path) -> ExportImport
 
 
 def tag_artifact_spec(scenario_name: str, source_dir: Path) -> ExportImport.types.ArtifactSpec:
-    rel = f"extensions/tags/{scenario_name}"
+    rel = relative_userspace_path(Path(source_dir))
     return ExportImport.types.ArtifactSpec(
         kind="tag",
         name=scenario_name,
@@ -34,7 +35,7 @@ def tag_artifact_spec(scenario_name: str, source_dir: Path) -> ExportImport.type
 
 
 def adapter_artifact_spec(component_name: str, source_dir: Path) -> ExportImport.types.ArtifactSpec:
-    rel = f"extensions/post_process/adapters/{component_name}"
+    rel = relative_userspace_path(Path(source_dir))
     return ExportImport.types.ArtifactSpec(
         kind="adapter",
         name=component_name,
@@ -45,7 +46,7 @@ def adapter_artifact_spec(component_name: str, source_dir: Path) -> ExportImport
 
 
 def post_processor_artifact_spec(key: str, source_dir: Path) -> ExportImport.types.ArtifactSpec:
-    rel = f"extensions/post_process/post_processors/{key}"
+    rel = relative_userspace_path(Path(source_dir))
     return ExportImport.types.ArtifactSpec(
         kind="post_processor",
         name=key,

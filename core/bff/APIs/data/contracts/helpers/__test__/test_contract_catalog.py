@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from core.modules.data_contract.contracts import SYS_DATA_KEY
 from core.modules.data_contract import ContractIssuer
-from core.infra.project_context import ProjectContext
 
 
 def test_fetch_page_includes_core_keys():
@@ -40,9 +39,7 @@ def test_pagination():
 def test_reload_refreshes_class_cache():
     ContractIssuer._discovered = False
     ContractIssuer._declarations_cache = {}
-    total = ContractIssuer.reload(
-        user_space_path=ProjectContext.path.get_data_contract_root()
-    )
+    total = ContractIssuer.reload()
     assert total >= 1
     assert ContractIssuer._discovered is True
     assert SYS_DATA_KEY.STOCK_LIST in ContractIssuer.get_all_keys()

@@ -58,7 +58,7 @@ def test_typed_strategy_backend_via_stub(tmp_path, monkeypatch):
                     package="custom",
                     group="strategy",
                     version="",
-                    min_core_version="",
+                    min_compatible_core="",
                     description="demo_s",
                     display_title="demo_s",
                     root=folder,

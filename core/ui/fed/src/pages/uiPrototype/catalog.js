@@ -149,7 +149,7 @@ export const UI_CATALOG = [
   {
     id: 'input',
     label: '输入',
-    description: '表单字段与控件；数字用 numberField。',
+    description: '表单字段与控件；数字用 numberField；文件拖放用 fileDrop。',
     widgets: [
       { id: 'field', label: 'field', origin: 'new', source: null, status: 'ready' },
       { id: 'textField', label: 'textField', origin: 'new', source: null, status: 'ready' },
@@ -164,6 +164,7 @@ export const UI_CATALOG = [
       { id: 'autocomplete', label: 'autocomplete', origin: 'new', source: null, status: 'ready' },
       { id: 'date', label: 'date', origin: 'new', source: null, status: 'ready' },
       { id: 'dateRange', label: 'dateRange', origin: 'new', source: null, status: 'ready' },
+      { id: 'fileDrop', label: 'fileDrop', origin: 'new', source: null, status: 'ready', uiPath: 'input/fileDrop' },
     ],
   },
   {

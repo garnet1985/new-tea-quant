@@ -18,6 +18,7 @@ def _mount_china_a_market_rules():
 
 from core.modules.strategy.core.engines.portfolio.data_class import Account, Trade
 from core.modules.strategy.core.engines.portfolio.report_manager.capital_metrics import (
+    EquityCurves,
     annualized_risk_ratios,
     trading_days_per_year,
 )
@@ -145,6 +146,57 @@ def test_daily_mtm_marks_hfq_roi_and_drops_sold_name():
     assert by_date[DATES[7]]["open_positions"] == 0
     assert by_date[DATES[8]]["equity"] == pytest.approx(102_000.0)
     assert by_date[DATES[8]]["open_positions"] == 0
+
+
+def test_drawdown_lasts_until_the_old_peak_returns():
+    curve = EquityCurves.compute(
+        [
+            {"equity": 100},
+            {"equity": 90},
+            {"equity": 99.6},
+            {"equity": 100},
+        ],
+        initial_capital=100,
+    )
+    assert curve.max_drawdown_duration_days == 2
+
+
+def test_partial_sell_keeps_marking_the_remainder():
+    buy = Trade.make_buy(
+        date=DATES[0],
+        entity_id="600000.SH",
+        investment_id="a",
+        shares=100,
+        price=10.0,
+        entry_price_hfq=10.0,
+    )
+    sell = Trade.make_sell(
+        date=DATES[2],
+        entity_id="600000.SH",
+        investment_id="a",
+        shares=50,
+        buy_price=10.0,
+        roi=0.0,
+    )
+    hfq = {d: 10.0 for d in DATES}
+    hfq[DATES[-1]] = 20.0
+
+    def load_closes(_eid, start, stop):
+        return {d: px for d, px in hfq.items() if start <= d <= stop}
+
+    sim = mark_portfolio_equity(
+        PortfolioSimResult(
+            account=Account(initial_cash=100_000.0, cash=100_000.0),
+            trades=[buy, sell],
+        ),
+        start_date=DATES[0],
+        end_date=DATES[-1],
+        load_open_dates=lambda *_: list(DATES),
+        load_hfq_closes=load_closes,
+    )
+    # 现金 100000 - 1000 + 500；剩余 50 股按期末 20 盯市 = 1000
+    assert sim.equity_curve[-1]["equity"] == pytest.approx(100_500.0)
+    assert sim.equity_curve[-1]["open_positions"] == 1
 
 
 def test_bonus_share_does_not_halve_nav():

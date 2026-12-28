@@ -224,6 +224,10 @@ class RunStatus:
         if count and isinstance(lines, list):
             row["error"] = _bundle_summary(count, lines)
             row["error_log"] = self._write_failure(source, lines)
+        else:
+            from core.modules.data_source.core.service.renew_check import remember_checked
+
+            remember_checked(handler)
         self._write()
 
     def mark_failed(self, handler: Any, error: BaseException) -> None:
@@ -306,7 +310,7 @@ def _default_runs_directory() -> Optional[Path]:
     try:
         from core.infra.project_context import ProjectContext
 
-        return ProjectContext.path.get_userspace_root() / "system" / "run_status"
+        return ProjectContext.path.get_run_status_directory()
     except Exception:
         return None
 

@@ -16,7 +16,6 @@ from core.modules.data_source.core.base_class.base_handler import BaseHandler, f
 from core.modules.data_source.core.service.run_status import RunStatus, call_with_status
 from core.modules.data_source.core.data_class.config import DataSourceConfig
 from core.modules.data_source.core.data_class.error import DataSourceConfigError
-from core.infra.project_context import ProjectContext
 from core.infra.discovery import Discovery
 
 
@@ -48,7 +47,7 @@ class DataSourceManager:
         Args:
             table_name: 绑定表名（如 ``sys_data_stock_klines``）或 data source key（如 ``stock_klines``）。
                 ``None`` 表示所有 ``is_enabled`` 的数据源。
-            force: 强制 refresh：从会员权益起点重拉，跳过日缓存与 ``renew_if_over_days``。
+            force: 强制 refresh：从会员权益起点重拉，跳过日缓存。
             progress_id: 这次任务的进度文件名。不传则按时间生成。
         """
         if table_name:
@@ -58,13 +57,20 @@ class DataSourceManager:
         self.execute(sources=None, force=force, progress_id=progress_id)
 
     def sources_needing_renew(self) -> List[str]:
-        """按依赖顺序返回当前需要更新的数据源。已经跟上的不在里面。"""
+        """按依赖顺序返回当前需要更新的数据源。已经跟上的不在里面。
+
+        一键 / agent 批量续传只含内置源；自定义源走设置页强制更新。
+        ``ONE_CLICK_ALWAYS_RENEW_KEYS``（如 ``adj_factor_event``）在启用且有
+        config 时始终纳入。复权事件稀疏，一键更新仍会再查一遍滚动窗。
+        """
         from core.modules.data_manager import DataManager
+        from core.modules.data_source.const import ONE_CLICK_ALWAYS_RENEW_KEYS
         from core.modules.data_source.core.service.run_status import ordered_source_keys
 
         self._flush_cache()
         mappings = self._discover_mappings()
         enabled = mappings.get_enabled()
+        builtin = self.builtin_source_keys()
         dm = DataManager.get_instance()
         if dm is None:
             dm = DataManager(is_verbose=False)
@@ -72,8 +78,13 @@ class DataSourceManager:
             dm.initialize()
         needed: List[str] = []
         for key in ordered_source_keys(enabled):
+            if key not in builtin:
+                continue
             cfg = self._discover_config(key)
             if cfg is None:
+                continue
+            if key in ONE_CLICK_ALWAYS_RENEW_KEYS:
+                needed.append(key)
                 continue
             status, _, _ = self.evaluate_update_status(
                 source_key=key,
@@ -376,16 +387,21 @@ class DataSourceManager:
         self._all_valid_handlers_cache.clear()
 
     def _discover_mappings(self) -> HandlerMapping:
-        """
-        发现并加载数据源的 mapping 配置。
+        """合并启用 custom 模块的 ``data_source/mapping.py``；先出现的 key 胜出。"""
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
 
-        约定：
-        - 使用 userspace/extensions/data_source/mapping.py（DATA_SOURCES）作为入口。
-        - 返回 HandlerMapping(data_sources=...)
-        """
-        mapping_path = ProjectContext.path.get_data_source_mapping_path()
-        mapping = DataSourceManagerHelper.discover_mappings(mapping_path)
-        return HandlerMapping(data_sources=mapping)
+        merged: Dict[str, Any] = {}
+        for root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            mapping_path = root / "mapping.py"
+            if not mapping_path.is_file():
+                continue
+            part = DataSourceManagerHelper.discover_mappings(mapping_path)
+            if not isinstance(part, dict):
+                continue
+            for key, value in part.items():
+                if key not in merged:
+                    merged[key] = value
+        return HandlerMapping(data_sources=merged)
 
 
     def _ensure_data_manager(self) -> DataManager:
@@ -474,13 +490,19 @@ class DataSourceManager:
         if data_source_key in self._all_valid_configs_cache:
             return self._all_valid_configs_cache[data_source_key]
 
-        # 首先尝试直接路径
-        handler_dir = ProjectContext.path.get_data_source_handler_directory(data_source_key)
-        config_path = handler_dir / "settings.py"
-        
-        config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
-        
-        # 如果直接路径找不到，尝试递归查找
+        # 各内容根 handlers/<key>/settings.py，再递归查找
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
+
+        config_dict: Dict[str, Any] = {}
+        config_path: Optional[Path] = None
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            candidate = ds_root / "handlers" / data_source_key / "settings.py"
+            if candidate.is_file():
+                config_path = candidate
+                config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
+                if config_dict:
+                    break
+
         if not config_dict:
             config_path = self._find_config_recursively(data_source_key)
             if config_path:
@@ -500,9 +522,19 @@ class DataSourceManager:
         return config
     
     def _find_config_recursively(self, data_source_key: str) -> Optional[Path]:
-        """在 handlers 树中按目录名 key 定位 settings.py。"""
-        handlers_dir = ProjectContext.path.get_data_source_handlers_directory()
-        return Discovery.file.find_in_tree(handlers_dir, data_source_key, "settings.py")
+        """在各内容根 handlers 树中按目录名 key 定位 settings.py。"""
+        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
+
+        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+            handlers_dir = ds_root / "handlers"
+            if not handlers_dir.is_dir():
+                continue
+            found = Discovery.file.find_in_tree(
+                handlers_dir, data_source_key, "settings.py"
+            )
+            if found is not None:
+                return found
+        return None
 
 
     def _discover_handler(
@@ -679,11 +711,11 @@ class DataSourceManager:
         return fetch_data_source_freshness(source_names)
 
     @staticmethod
-    def read_renew_ui_status() -> Dict[str, Any]:
+    def read_renew_ui_status(progress_id: str = "") -> Dict[str, Any]:
         """Renew UI：最近任务栏 + Progress 投影（不含 JobPipeline 壳）。"""
         from core.modules.data_source.core.service.renew_ui import read_renew_ui_status
 
-        return read_renew_ui_status()
+        return read_renew_ui_status(progress_id)
 
     @staticmethod
     def read_renew_ui_tasks():
@@ -693,11 +725,11 @@ class DataSourceManager:
         return read_renew_ui_tasks()
 
     @staticmethod
-    def read_renew_ui_progress() -> Dict[str, Any]:
+    def read_renew_ui_progress(progress_id: str = "") -> Dict[str, Any]:
         """Renew UI Progress 投影。"""
         from core.modules.data_source.core.service.renew_ui import read_renew_ui_progress
 
-        return read_renew_ui_progress()
+        return read_renew_ui_progress(progress_id)
 
     @staticmethod
     def clear_finished_runs(parent: Optional[Path] = None) -> List[str]:
@@ -714,13 +746,14 @@ class DataSourceManager:
     def scaffold_user_handler(
         *,
         key: str,
+        module: str = "",
         hooks_class_name: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """在 ``userspace/extensions/data_source/handlers`` 从模板新建 handler 骨架。"""
+        """从模板新建 handler 骨架。默认写 ``extension/data_source/handlers``；指定 custom 模块时写 ``core/data_source/handlers``。"""
         from core.modules.data_source.core.user_handlers import DataSourceHandlerOps
 
         return DataSourceHandlerOps.scaffold(
-            key=key, hooks_class_name=hooks_class_name
+            key=key, module=module, hooks_class_name=hooks_class_name
         )
 
     @staticmethod
@@ -742,16 +775,18 @@ class DataSourceManager:
         *,
         key: str,
         handler: str,
+        module: str = "",
         is_enabled: bool = True,
         depends_on: Optional[Sequence[str]] = None,
         weight: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """合并写入 ``mapping.py`` 的 ``DATA_SOURCES[key]``（校验权重与依赖）。"""
+        """写入 ``mapping.py`` 的 ``DATA_SOURCES[key]``。默认 ``extension/data_source``；指定 custom 模块时写该模块 ``core/data_source``。"""
         from core.modules.data_source.core.user_handlers import DataSourceHandlerOps
 
         return DataSourceHandlerOps.apply_mapping_entry(
             key=key,
             handler=handler,
+            module=module,
             is_enabled=is_enabled,
             depends_on=depends_on,
             weight=weight,

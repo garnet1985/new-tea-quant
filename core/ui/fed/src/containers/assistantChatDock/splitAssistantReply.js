@@ -9,13 +9,17 @@
 
 const NEXT_STEP_RE = /(?:^|\n)(?:#{1,3}\s*)?\[?\s*下一步\s*\]?\s*[:：]?\s*(?:\n|$)/i;
 
-/** 模型常贴的回复向免责（硬法 + 软法变体） */
-const DISCLAIMER_LINE_RE = /^(?:以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?|新茶提供的仅仅是参考建议[\s\S]*?负责[哦喔]?[。.]?)\s*$/m;
-
-const DISCLAIMER_INLINE_RE = /(?:^|\n+)\s*(?:以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?|新茶提供的仅仅是参考建议[\s\S]*?负责[哦喔]?[。.]?)\s*$/;
+/** 文末免责：硬法（气泡黄条）+ 软法（只剥掉，不展示黄条） */
+const HARD_DISC_LINE_RE = /^新茶提供的仅仅是参考建议[\s\S]*?负责[哦喔]?[。.]?\s*$/m;
+const SOFT_DISC_LINE_RE = /^以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?\s*$/m;
+const HARD_DISC_INLINE_RE = /(?:^|\n+)\s*新茶提供的仅仅是参考建议[\s\S]*?负责[哦喔]?[。.]?\s*$/;
+const SOFT_DISC_INLINE_RE = /(?:^|\n+)\s*以上仅为研究思路[\s\S]*?新茶不对结果负责[。.]?\s*$/;
+const DISCLAIMER_INLINE_RE = new RegExp(
+  `(?:${HARD_DISC_INLINE_RE.source}|${SOFT_DISC_INLINE_RE.source})`,
+);
 
 /**
- * UI 展示用的软免责（与模型原文解耦）。
+ * UI 气泡黄条文案（仅回测 / 扫描结果由后端写入硬免责后触发）。
  */
 export const REPLY_DISCLAIMER =
   '新茶提供的仅仅是参考建议，无法为您的结果负责哦。';
@@ -48,34 +52,48 @@ export function splitAssistantReply(raw) {
   }
 
   const stripped = stripDisclaimer(body);
+  // 仅硬免责触发黄条；有「下一步」也不自动贴免责
   return {
     body: stripped.body,
     suggestions,
-    showDisclaimer: stripped.found || suggestions.length > 0,
+    showDisclaimer: stripped.hardFound,
   };
 }
 
 /**
  * @param {string} body
- * @returns {{ body: string, found: boolean }}
+ * @returns {{ body: string, found: boolean, hardFound: boolean }}
  */
 export function stripDisclaimer(body) {
   let text = String(body || '').trim();
   let found = false;
+  let hardFound = false;
 
-  // 整段匹配文末
-  const end = DISCLAIMER_INLINE_RE.exec(`\n${text}`);
-  if (end) {
+  const hardEnd = HARD_DISC_INLINE_RE.exec(`\n${text}`);
+  if (hardEnd) {
     found = true;
-    const cut = end.index > 0 ? end.index - 1 : 0;
+    hardFound = true;
+    const cut = hardEnd.index > 0 ? hardEnd.index - 1 : 0;
     text = text.slice(0, cut).trim();
+  } else {
+    const softEnd = SOFT_DISC_INLINE_RE.exec(`\n${text}`);
+    if (softEnd) {
+      found = true;
+      const cut = softEnd.index > 0 ? softEnd.index - 1 : 0;
+      text = text.slice(0, cut).trim();
+    }
   }
 
-  // 「建议」块里夹着的免责行
   const lines = text.split('\n');
   const kept = [];
   for (const line of lines) {
-    if (DISCLAIMER_LINE_RE.test(line.trim())) {
+    const trimmed = line.trim();
+    if (HARD_DISC_LINE_RE.test(trimmed)) {
+      found = true;
+      hardFound = true;
+      continue;
+    }
+    if (SOFT_DISC_LINE_RE.test(trimmed)) {
       found = true;
       continue;
     }
@@ -83,10 +101,9 @@ export function stripDisclaimer(body) {
   }
   text = kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
-  // 空掉只剩标题的「建议」块
   text = text.replace(/(?:^|\n)(#{1,3}\s*建议\s*)\n+(?=(?:#{1,3}\s|\s*$))/g, '\n').trim();
 
-  return { body: text, found };
+  return { body: text, found, hardFound };
 }
 
 /**

@@ -60,6 +60,7 @@ class SliceExecutePipeline:
         *,
         execute_fn: SliceExecutor.ExecuteFn,
         task_name: str = "",
+        step_label: str = "",
         on_before_all_tasks_start: Optional[Callable[[Any, List[Any]], None]] = None,
         on_after_all_tasks_complete: Optional[Callable[[List[JobReport]], None]] = None,
         load_per_entity_window: Optional[LoadPerEntityWindowFn] = None,
@@ -75,6 +76,7 @@ class SliceExecutePipeline:
             task_name=label,
             run_mode=BacktestMode.SLICE_BASED.value,
             enable_progress_display=enable_progress_display,
+            step_label=step_label,
         )
         progress.mark_phase(RunPhase.PREP)
 

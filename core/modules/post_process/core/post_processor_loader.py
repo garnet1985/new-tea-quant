@@ -1,4 +1,7 @@
-"""加载 / 枚举 userspace PostProcessor 声明。"""
+"""加载 / 枚举 userspace PostProcessor 声明。
+
+发现：仅启用 custom 模块 ``post_process/post_processors/``。
+"""
 
 from __future__ import annotations
 
@@ -6,7 +9,10 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.infra.project_context import ProjectContext
+from core.infra.module_manager import (
+    CONTENT_KIND_POST_PROCESS_PROCESSORS,
+    ModuleManager,
+)
 from core.modules.post_process.core.post_processor_types import (
     AdapterBinding,
     PostProcessorDefinition,
@@ -17,22 +23,32 @@ from core.modules.post_process.constants.artifacts import POST_PROCESSOR_DEF_FIL
 
 class PostProcessorLoader:
     @staticmethod
+    def _roots() -> List[Path]:
+        return ModuleManager.list_content_root_paths(
+            CONTENT_KIND_POST_PROCESS_PROCESSORS
+        )
+
+    @staticmethod
     def list_keys() -> List[str]:
-        root = ProjectContext.path.get_post_processors_directory()
-        if not root.is_dir():
-            return []
         keys: List[str] = []
-        for child in sorted(root.iterdir()):
-            if child.name.startswith(("_", ".")):
+        seen: set[str] = set()
+        for root in PostProcessorLoader._roots():
+            if not root.is_dir():
                 continue
-            if child.is_file() and child.suffix.lower() == ".json":
-                keys.append(child.stem)
-                continue
-            if child.is_dir():
-                for fname in POST_PROCESSOR_DEF_FILENAMES:
-                    if (child / fname).is_file():
-                        keys.append(child.name)
-                        break
+            for child in sorted(root.iterdir()):
+                if child.name.startswith(("_", ".")):
+                    continue
+                key: Optional[str] = None
+                if child.is_file() and child.suffix.lower() == ".json":
+                    key = child.stem
+                elif child.is_dir():
+                    for fname in POST_PROCESSOR_DEF_FILENAMES:
+                        if (child / fname).is_file():
+                            key = child.name
+                            break
+                if key and key not in seen:
+                    seen.add(key)
+                    keys.append(key)
         return keys
 
     @staticmethod
@@ -40,16 +56,15 @@ class PostProcessorLoader:
         name = str(key or "").strip()
         if not name:
             return None
-        root = ProjectContext.path.get_post_processors_directory()
-        flat = root / f"{name}.json"
-        if flat.is_file():
-            return flat
-        for fname in POST_PROCESSOR_DEF_FILENAMES:
-            path = root / name / fname
-            if path.is_file():
-                return path
+        for root in PostProcessorLoader._roots():
+            flat = root / f"{name}.json"
+            if flat.is_file():
+                return flat
+            for fname in POST_PROCESSOR_DEF_FILENAMES:
+                path = root / name / fname
+                if path.is_file():
+                    return path
         return None
-
     @staticmethod
     def load(key: str) -> Optional[PostProcessorDefinition]:
         path = PostProcessorLoader.resolve_path(key)

@@ -1,0 +1,107 @@
+{
+  "case_name": "entity_based",
+  "run_at": "2026-12-17T10:33:46Z",
+  "run_date": "2026-12-17T10:33:46Z",
+  "module": "modules.backtest_engine",
+  "description": "按股票分包随机策略基准：测引擎全段装载与计算（含随机机会）",
+  "versions": {
+    "backtest_engine": "0.6.2",
+    "core": "0.6.2",
+    "dependencies": {
+      "data_manager": "0.6.2",
+      "strategy": "0.6.2",
+      "data_contract": "0.6.2"
+    }
+  },
+  "environment": {
+    "os": "Darwin 24.6.0",
+    "cpu": "arm",
+    "memory_gb": 32.0,
+    "python": "3.11"
+  },
+  "dataset": {
+    "dataset_id": "fake_v1_direct",
+    "seed": 20260525,
+    "stock_count": 2000,
+    "start_date": "20230101",
+    "end_date": "20260101",
+    "open_days": 784,
+    "kline_rows": 1568000,
+    "term": "daily",
+    "id_scheme": "continuous_000000",
+    "inject": "direct",
+    "generated_at": "2026-12-17T10:24:35Z"
+  },
+  "db": {
+    "engine": "duckdb",
+    "engine_dir": "duckdb",
+    "name": "perf_test_tmp_2",
+    "paths": {
+      "data": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/.db/perf_test_tmp_2.duckdb",
+      "tag": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/.db/perf_test_tmp_2_tag.duckdb",
+      "strategy": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/.db/perf_test_tmp_2_strategy.duckdb"
+    }
+  },
+  "metrics": {
+    "case_id": "entity_based",
+    "mode": "entity_based",
+    "db_engine": "duckdb",
+    "strategy": "entity_based",
+    "workload": "strategy_baseline",
+    "wall_time_s": 5.10488233299111,
+    "entities": 500,
+    "entities_driven": 500,
+    "timeline_points": 784,
+    "success": true,
+    "elapsed_seconds": 4.615373833003105,
+    "opportunities_count": 6343,
+    "output_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/scripts/test_strategies/entity_based/results/simulations/9/enum",
+    "version_id": "9",
+    "total_jobs": 25,
+    "completed_jobs": 25,
+    "failed_jobs": 0,
+    "slice_runtime": null,
+    "warnings": [],
+    "stock_count_max": 2000,
+    "scale_fraction": 0.25,
+    "mode_label": "按股票分包（entity）",
+    "sample_size": 500,
+    "data_rows": 392000,
+    "throughput_entity_day_per_s": 76789.23321437556,
+    "schedule": {
+      "workers": 8,
+      "job_count": 25,
+      "entities_per_job": 20
+    },
+    "time_split": {
+      "planning_sec": 0.0743,
+      "planning_pct": 1.6,
+      "load_sec": 1.3671,
+      "load_pct": 28.7,
+      "compute_sec": 3.3188,
+      "compute_pct": 69.7,
+      "report_sec": 0.0002,
+      "report_pct": 0.0,
+      "planning_subs": {
+        "试跑采样（定并行）": 0.064,
+        "正式规划": 0.0103
+      },
+      "load_subs": {
+        "峰值内存（试跑采样）": "145.8 MB",
+        "装合约/行情": 1.3671
+      },
+      "compute_subs": {
+        "按日 as-of": 0.2519,
+        "合约 until": 0.2309,
+        "日历 tick": 2.836
+      },
+      "report_subs": {},
+      "notes": [
+        "随机策略基准：含 is_opportunity + 持仓目标路径；对比同版本 OVERALL，勿与 0.4.0 空策略报告横比绝对值。"
+      ]
+    },
+    "parallelism": 6.11,
+    "parallelism_efficiency": 0.7638,
+    "report_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/reports/0.6.2/entity_based/N500/duckdb"
+  }
+}

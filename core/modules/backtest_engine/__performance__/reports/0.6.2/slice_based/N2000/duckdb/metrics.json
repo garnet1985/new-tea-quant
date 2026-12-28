@@ -1,0 +1,136 @@
+{
+  "case_name": "slice_based",
+  "run_at": "2026-12-17T10:36:37Z",
+  "run_date": "2026-12-17T10:36:37Z",
+  "module": "modules.backtest_engine",
+  "description": "按时间切片随机策略基准：测引擎按片读数与推进（含随机机会）",
+  "versions": {
+    "backtest_engine": "0.6.2",
+    "core": "0.6.2",
+    "dependencies": {
+      "data_manager": "0.6.2",
+      "strategy": "0.6.2",
+      "data_contract": "0.6.2"
+    }
+  },
+  "environment": {
+    "os": "Darwin 24.6.0",
+    "cpu": "arm",
+    "memory_gb": 32.0,
+    "python": "3.11"
+  },
+  "dataset": {
+    "dataset_id": "fake_v1_direct",
+    "seed": 20260525,
+    "stock_count": 2000,
+    "start_date": "20230101",
+    "end_date": "20260101",
+    "open_days": 784,
+    "kline_rows": 1568000,
+    "term": "daily",
+    "id_scheme": "continuous_000000",
+    "inject": "direct",
+    "generated_at": "2026-12-17T10:24:35Z"
+  },
+  "db": {
+    "engine": "duckdb",
+    "engine_dir": "duckdb",
+    "name": "perf_test_tmp_2",
+    "paths": {
+      "data": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/.db/perf_test_tmp_2.duckdb",
+      "tag": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/.db/perf_test_tmp_2_tag.duckdb",
+      "strategy": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/.db/perf_test_tmp_2_strategy.duckdb"
+    }
+  },
+  "metrics": {
+    "case_id": "slice_based",
+    "mode": "slice_based",
+    "db_engine": "duckdb",
+    "strategy": "slice_based",
+    "workload": "strategy_baseline",
+    "wall_time_s": 82.95801808399847,
+    "entities": 2000,
+    "entities_driven": 2000,
+    "timeline_points": 784,
+    "success": true,
+    "elapsed_seconds": 81.23545224999543,
+    "opportunities_count": 23427,
+    "output_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/scripts/test_strategies/slice_based/results/simulations/13/enum",
+    "version_id": "13",
+    "total_jobs": 1,
+    "completed_jobs": 1,
+    "failed_jobs": 0,
+    "slice_runtime": {
+      "per_entity_load_count": 104,
+      "formal_slices_completed": 104,
+      "reader_workers": 8,
+      "queue_depth": 1,
+      "slice_samples": [
+        {
+          "slice_index": 0,
+          "load_sec": 0.7715,
+          "compute_sec": 1.3653,
+          "serialize_sec": 0.0,
+          "deserialize_sec": 0.0,
+          "rss_after_mb": 507.3,
+          "payload_mb": 103.8,
+          "payload_bytes": 108871680
+        },
+        {
+          "slice_index": 1,
+          "load_sec": 0.0,
+          "compute_sec": 0.7114,
+          "serialize_sec": 0.0,
+          "deserialize_sec": 0.0,
+          "rss_after_mb": 509.3,
+          "payload_mb": 105.8,
+          "payload_bytes": 110968832
+        }
+      ]
+    },
+    "warnings": [],
+    "stock_count_max": 2000,
+    "scale_fraction": 1.0,
+    "mode_label": "按时间切片（slice）",
+    "sample_size": 2000,
+    "data_rows": 1568000,
+    "throughput_entity_day_per_s": 18901.126572386704,
+    "schedule": {
+      "compute_workers": 1,
+      "reader_workers": 8,
+      "queue_depth": 1,
+      "slice_open_days": 7,
+      "formal_slices": 104,
+      "per_entity_load_count": 104
+    },
+    "time_split": {
+      "planning_sec": 0.0988,
+      "planning_pct": 0.1,
+      "load_sec": 34.8349,
+      "load_pct": 42.6,
+      "compute_sec": 46.8837,
+      "compute_pct": 57.3,
+      "report_sec": 0.0002,
+      "report_pct": 0.0,
+      "planning_subs": {
+        "调度采样": "正式任务前 2 片（耗时已计入读数据/推进，不单列）"
+      },
+      "load_subs": {
+        "读进程峰值内存": "45.1 MB",
+        "单片读数（估）": "0.771s/片"
+      },
+      "compute_subs": {
+        "计算进程峰值内存": "60.7 MB",
+        "单片推进（估）": "1.038s/片",
+        "片内推进": 46.8837
+      },
+      "report_subs": {},
+      "notes": [
+        "随机策略基准：含 is_opportunity + 持仓目标路径；对比同版本 OVERALL，勿与 0.4.0 空策略报告横比绝对值。"
+      ]
+    },
+    "parallelism": 1.0,
+    "parallelism_efficiency": 0.1111,
+    "report_dir": "/Users/garnet/Downloads/new-tea-quant/core/modules/backtest_engine/__performance__/reports/0.6.2/slice_based/N2000/duckdb"
+  }
+}

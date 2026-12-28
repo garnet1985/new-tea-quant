@@ -3,6 +3,7 @@
 **状态：** 讨论中 — **先澄清，再写代码**。  
 **边界：** [BOUNDARY.md](./BOUNDARY.md)（产品红线仍有效；词汇以本文「已拍板」为准若有冲突）。  
 **待办索引：** [TODO.md](./TODO.md)  
+**Custom 内容布局：** [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md)（extensions → custom 模块；strategy/tag 仍是运算资产）  
 **目标：** 0.8.x 机制；本文件不代替各模块 `docs/DECISIONS.md`（拍板后回写标准与模块决策）。
 
 ---
@@ -15,7 +16,7 @@
 4. **BFF/UI 协议：** 固定路由 + 槽位/action DTO，支撑 hooks 与 conf
 
 建议顺序：本文澄清完毕 → 主线 1 → 2/3 分批 → 4。  
-`modules.ntq_external` 为 `package: custom`（`group: official`），物理路径 `userspace/modules/`（**不入 git 跟踪**，随 `userspace.zip` / `devcli pu` 安装）；默认启用，可在设置「模块」关闭；调用方经 `gate.is_enabled` 软降级。
+`modules.ntq_external` 为 `package: core`，物理路径 `core/modules/ntq_external/`，随 core 发布，不可关。调用方经软 import + gate 使用官网能力。
 
 ---
 
@@ -44,7 +45,7 @@
 ### `module_info.package`（重定义）
 
 - **不再**表示 Python 包路径；import 由目录约定推导。
-- 取值只有两个：正式 `core/**` → `core`；`userspace/modules/*` → `custom`（含官方 `ntq_external`）。UI 分区用 `group`（约定 `core` / `system` 等）。
+- 取值只有两个：正式 `core/**` → `core`；`userspace/modules/*` → `custom`。UI 分区用 `group`（约定 `core` / `system` 等）。
 - **v1：** 1 目录 = 1 `module_info` = **1 开关单元**。
 
 ### 统一模块清单（typed 也算）
@@ -59,12 +60,12 @@
 | 字段 | core | custom |
 |------|------|--------|
 | `version` | = 当前仓库 core 版本 | 模块自身版本 |
-| `min_core_version` | = 当前仓库 core 版本 | **最低兼容** core 版本 |
+| `min_compatible_core` | = 当前仓库 core 版本 | **最低兼容** core 版本 |
 
-- 字段名定为 **`min_core_version`**（原 `compatible_core_versions` 废弃）。
+- 字段名定为 **`min_compatible_core`**（原 `compatible_core_versions` 废弃）。
 - **禁止** `>` / `>=` / range 符号；值为单一版本号字符串（如 `"0.6.0"`）。
 - **`module_info` = 模块元数据 SSOT**：凡标准规定写在 info 里的字段，以该文件为准（不再另设根级 `VERSION` 文件当第二真相）。
-- **当前 core 版本：** 取各 `package: core` 模块 info 中的 `version`（及同值的 `min_core_version`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
+- **当前 core 版本：** 取各 `package: core` 模块 info 中的 `version`（及同值的 `min_compatible_core`）；`devcli p` **校验它们必须彼此一致**，该一致值即发行 core 版本。
 - **changelog：** 本版有改动才写；无改动不写；允许 `changelog: []`。**中文一句话简述**，不写细节。
 - **历史：** 活跃 `changelog` 只留当前相关；旧记录归档二选一——推荐 **`docs/changelog_history.md`（或 `.yaml`）**；或 info 内只读 `history`。归档不参与校验/运行时。
 - **文档文首（package: core）：** 强制与 info 中 `version`（= core 版本）一致。
@@ -82,7 +83,7 @@
 
 | 依赖边 | 是否标注版本 | 理由 |
 |--------|--------------|------|
-| → `core` / `system` | **否**（只写 `name`） | 同发行钉死同一 `version`；兼容性用本模块自己的 **`min_core_version`** 表达即可，避免每个 dep 重复钉同一号 |
+| → `core` / `system` | **否**（只写 `name`） | 同发行钉死同一 `version`；兼容性用本模块自己的 **`min_compatible_core`** 表达即可，避免每个 dep 重复钉同一号 |
 | `custom` → `custom` | **是**（必填 `min_version`） | 目标模块自管 semver，会漂；enable 时校验已装版本 ≥ `min_version`（单一版本号，无 `>=` 符号写在字符串里——字段名已表达「最低」） |
 
 条目形态（标准 / 模板）：
@@ -194,7 +195,7 @@ userspace/
 ### Custom 模块放置（已拍板）
 
 - custom 包根 = **`userspace/modules/`**。
-- typed 扩展仍留现有路径；与 Manager 关系见 A1/C*。
+- 策略在 `userspace/strategies/`。标签等 core 直接消费的内容默认在 `userspace/extension/`；custom 模块自带同类内容在 `<id>/core/<kind>/`。
 
 ### Module Manager
 
@@ -223,10 +224,9 @@ userspace/
 
 ### ntq_external
 
-- **`package: custom`** / `group: official`；路径 **`userspace/modules/ntq_external`**（`import userspace.modules.ntq_external`）；经 `devcli pu` 打进安装 zip。
-- 默认 `enabled=true`；关闭后会员 AI / 反馈 / 官网包拉取 / trace 登记等走软降级。
-- UI 门禁（非 hooks）：关闭后隐藏顶栏 MemberStrip、设置「会员」导航；`infra.membership` 本地凭证文件仍保留。
-- `modules.agent` / `bff` **不**硬依赖本模块（禁 core→custom）。
+- **`package: core`**；路径 **`core/modules/ntq_external`**（`import core.modules.ntq_external`）；随 core 发布，不可关。
+- 未配置凭证或官网不可达时，会员 AI / 反馈 / 官网包拉取 / trace 登记等走软降级。
+- `modules.agent` / `bff` 经软 import + gate 使用本模块。
 
 ### 位置 × package（双重校验）
 
@@ -341,6 +341,8 @@ userspace/
 |------|------|
 | [BOUNDARY.md](./BOUNDARY.md) | 红线有效；package 语义以本文为准 |
 | [TODO.md](./TODO.md) | 未关闭项索引 |
+| [CUSTOM_MODULE_CONTENT.md](./CUSTOM_MODULE_CONTENT.md) | custom 包内 tables/contracts/adapters 等布局与发现；扁平 extensions 迁移 |
+| [EXTENSION_POINTS.md](./EXTENSION_POINTS.md) | hooks / 扩展点清单 |
 | 各模块 DECISIONS | 落地时再写 |
 
 ---

@@ -60,7 +60,12 @@ def _summary(
     providers = _collect_provider_names(config)
     auth = DataSourceManager.summarize_provider_auth(providers, provider_classes)
     renew_type = config.get_renew_mode().value
-    renew_interval_days = config.get_over_time_threshold()
+    every = config.get_update_every()
+    renew_interval_unit = str(every.get("unit") or "")
+    renew_interval_length = every.get("length")
+    renew_interval_days = (
+        renew_interval_length if renew_interval_unit == "day" else None
+    )
     rate_limit = DataSourceManager.min_rate_limit_per_minute(
         config.get_apis(), provider_classes
     )
@@ -78,6 +83,8 @@ def _summary(
         "renew_type": renew_type,
         "renew_type_label": _renew_type_label(renew_type),
         "renew_interval_days": renew_interval_days,
+        "renew_interval_unit": renew_interval_unit,
+        "renew_interval_length": renew_interval_length,
         "rate_limit_per_minute": rate_limit,
         "requires_auth": bool(auth["requires_auth"]),
         "auth_ready": bool(auth["auth_ready"]),
@@ -128,7 +135,7 @@ def fetch_data_source_freshness(
     source_names: Optional[List[str]] = None,
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
     """
-    Lazy freshness for UI: DB last-update + ``renew_if_over_days`` vs ``data.json`` as-of.
+    Lazy freshness for UI: last successful check versus the declared update interval.
 
     Returns ``({source_key: status_fields}, data_end)``.
     """
@@ -163,10 +170,13 @@ def fetch_data_source_freshness(
                 data_manager=data_manager,
             )
         )
+        from core.modules.data_source.core.catalog.freshness_probe import updated_through
+
         items[source_key] = {
             "update_status": update_status,
             "update_status_label": update_status_label,
             "update_status_hint": update_status_hint,
+            "updated_through": updated_through(config, data_manager),
         }
 
     return items, data_end

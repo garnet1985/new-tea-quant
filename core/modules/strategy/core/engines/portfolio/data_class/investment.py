@@ -8,8 +8,9 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
 from typing import Any, Dict, List, Optional
+
+from core.modules.strategy.core.engines.shared.open_book import calendar_span
 
 from .trade import Trade
 
@@ -76,7 +77,7 @@ class PortfolioInvestment:
             sell_date = str(last_sell.date or "").strip()
             sell_price = float(last_sell.price or 0.0)
 
-        holding_days = cls._holding_days(buy_trade.date, sell_date)
+        holding_days = calendar_span(buy_trade.date, sell_date)
         lifecycle = "complete" if sells else "open"
 
         return cls(
@@ -97,16 +98,3 @@ class PortfolioInvestment:
             buy_trade=buy_trade,
             sell_trades=sells,
         )
-
-    @staticmethod
-    def _holding_days(buy_date: str, sell_date: str) -> int:
-        start = str(buy_date or "").strip()
-        end = str(sell_date or "").strip()
-        if not start or not end:
-            return 0
-        try:
-            start_dt = datetime.strptime(start, "%Y%m%d")
-            end_dt = datetime.strptime(end, "%Y%m%d")
-            return max((end_dt - start_dt).days, 0)
-        except ValueError:
-            return 0

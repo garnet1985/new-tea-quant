@@ -1,0 +1,134 @@
+.ntq-file-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ntq-file-drop__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ntq-file-drop__zone {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-md);
+  min-height: 5.5rem;
+  padding: var(--ui-space-md) var(--ui-space-lg);
+  box-sizing: border-box;
+  border: 1px dashed var(--ui-white-12, var(--ntq-white-12));
+  border-radius: var(--ui-radius-sm);
+  cursor: pointer;
+  color: var(--ui-text, var(--ntq-text));
+  transition: var(--ui-transition-colors, border-color 0.15s ease, background 0.15s ease);
+  outline: none;
+
+  &:focus-visible {
+    border-color: color-mix(in srgb, var(--ntq-cyan) 70%, transparent);
+  }
+}
+
+.ntq-file-drop.ntq-input--surface-solid .ntq-file-drop__zone {
+  background: var(--ntq-input-solid-bg, #12121f);
+
+  &:hover {
+    background: var(--ntq-input-solid-bg-hover, #161625);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.ntq-file-drop.ntq-input--surface-glass .ntq-file-drop__zone {
+  background: var(--ntq-white-03);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.ntq-file-drop.ntq-input--radius-none .ntq-file-drop__zone {
+  border-radius: 0;
+}
+
+.ntq-file-drop.is-dragging .ntq-file-drop__zone {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ntq-cyan) 70%, transparent);
+  background: color-mix(in srgb, var(--ntq-cyan) 10%, transparent);
+}
+
+.ntq-file-drop.is-error .ntq-file-drop__zone {
+  border-color: color-mix(in srgb, var(--ntq-error) 70%, transparent);
+}
+
+.ntq-file-drop.is-disabled .ntq-file-drop__zone {
+  cursor: default;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.ntq-file-drop__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  line-height: 0;
+}
+
+.ntq-file-drop__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-xxs);
+  min-width: 0;
+}
+
+.ntq-file-drop__title {
+  font-size: var(--ui-font-normal, var(--ntq-font-normal));
+  line-height: 1.4;
+}
+
+.ntq-file-drop__limits {
+  font-size: var(--ui-font-xs, var(--ntq-font-xs));
+  line-height: 1.35;
+}
+
+.ntq-file-drop__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ntq-file-drop__item {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ntq-file-drop__clear {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--ui-font-sm, var(--ntq-font-sm));
+  cursor: pointer;
+}
+
+.ntq-file-drop__reject {
+  margin: 0;
+  font-size: var(--ui-font-xs, var(--ntq-font-xs));
+  line-height: 1.4;
+  color: var(--ntq-error);
+}

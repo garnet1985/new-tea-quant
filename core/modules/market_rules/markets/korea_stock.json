@@ -2,7 +2,7 @@
   "market_id": "korea_stock",
   "meta": {
     "name": "韩国股市",
-    "description": "韩交所（KRX KOSPI/KOSDAQ）现货；1 股；日涨跌幅约 ±30%；卖方证券交易税示意",
+    "description": "韩交所（KRX KOSPI/KOSDAQ）现货；1 股；2015-06-15 起日涨跌幅 ±30%（此前 ±15%）；卖方证券交易税为示意税率",
     "location": "KR",
     "currency": "KRW",
     "calendar": "KRX",
@@ -24,7 +24,18 @@
     "allow_enter_at_limit_up": false,
     "allow_exit_at_limit_down": false,
     "default_risk": {},
-    "rules": []
+    "rules": [
+      {
+        "key": "krx_before_widen",
+        "description": "涨跌幅扩大前：KOSPI/KOSDAQ ±15%（至 2015-06-14）",
+        "matching": {
+          "description": "该市场全部代码",
+          "id_pattern": "."
+        },
+        "ratio": 0.15,
+        "effective_until": "20150614"
+      }
+    ]
   },
   "lot_size": {
     "default_min_lot": 1,

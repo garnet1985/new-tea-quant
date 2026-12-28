@@ -6,13 +6,34 @@ from pathlib import Path
 
 import pytest
 
+from core.infra.module_manager.contracts import ModuleRecord
 from core.modules.data_contract import ContractIssuer
+
+
+def _rec(name: str, root: Path) -> ModuleRecord:
+    return ModuleRecord(
+        name=name,
+        package="custom",
+        group="tools",
+        version="0.1.0",
+        min_compatible_core="0.6.0",
+        description="",
+        display_title=None,
+        root=root,
+        enabled=True,
+        can_disable=True,
+        health="ok",
+    )
 
 
 @pytest.fixture()
 def contract_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    root = tmp_path / "extensions" / "data_contract"
-    example = root / "contract_example"
+    mod_root = tmp_path / "modules" / "demo_ext"
+    mod_root.mkdir(parents=True)
+    root_mod = mod_root / "core" / "data_contract"
+    example = (
+        tmp_path / "system" / "templates" / "data_contract" / "contract_example"
+    )
     example.mkdir(parents=True)
     (example / "declaration.py").write_text(
         "MY_CUSTOM_DATA_DECLARATION = {}\n",
@@ -25,23 +46,29 @@ def contract_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, P
         "        return []\n",
         encoding="utf-8",
     )
-    (root / "data_keys.py").write_text(
-        '"""user keys"""\n\n'
-        "class USER_DATA_KEY:\n"
-        '    """keys"""\n'
-        "\n"
-        "__all__ = ['USER_DATA_KEY']\n",
-        encoding="utf-8",
+    monkeypatch.setattr(
+        "core.infra.project_context.ProjectContext.path.get_data_contract_scaffold_template",
+        lambda: example,
+    )
+    rec = _rec("demo_ext", mod_root)
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.get",
+        staticmethod(lambda name: rec if name == "demo_ext" else None),
     )
     monkeypatch.setattr(
-        "core.infra.project_context.ProjectContext.path.get_data_contract_root",
-        lambda: root,
+        "core.infra.module_manager.ModuleManager.list_active",
+        staticmethod(lambda: [rec]),
     )
-    return {"root": root}
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_active_code_modules",
+        staticmethod(lambda: [rec]),
+    )
+    return {"root": root_mod, "template": example, "mod_root": mod_root}
 
 
 def test_scaffold_user_contract(contract_env: dict[str, Path]) -> None:
     out = ContractIssuer.scaffold_user_contract(
+        module="demo_ext",
         key="my_feed",
         data_key="my.feed.data",
         display_name="我的 feed",
@@ -56,7 +83,7 @@ def test_scaffold_user_contract(contract_env: dict[str, Path]) -> None:
 
 
 def test_scaffold_rejects_template_name(contract_env: dict[str, Path]) -> None:
-    out = ContractIssuer.scaffold_user_contract(key="contract_example")
+    out = ContractIssuer.scaffold_user_contract(module="demo_ext", key="contract_example")
     assert out.get("ok") is False
 
 
@@ -64,6 +91,7 @@ def test_register_and_validate_without_reload(
     contract_env: dict[str, Path],
 ) -> None:
     created = ContractIssuer.scaffold_user_contract(
+        module="demo_ext",
         key="alpha",
         data_key="user.alpha.data",
     )
@@ -72,6 +100,7 @@ def test_register_and_validate_without_reload(
     registered = ContractIssuer.apply_user_data_key(
         const_name="USER_ALPHA_DATA",
         data_key="user.alpha.data",
+        key="alpha",
     )
     assert registered.get("ok") is True, registered
     keys_text = (contract_env["root"] / "data_keys.py").read_text(encoding="utf-8")

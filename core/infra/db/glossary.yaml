@@ -1,217 +1,90 @@
-# Database 术语表
-# Version: 0.6.1
-# Compatible-Core: 0.6.1
+# 数据库 术语表
+# Version: 0.6.2
+# Compatible-Core: 0.6.2
 #
-# 目的：解释本模块代码 / API 中出现的英文概念（是什么、为何存在、代码对应、关键对比）。
-# aliases / avoid 只做命名纪律，不能代替解释。
-# 本模块屏蔽后端差异、管 schema / 读写 / DuckDB 多域；不做业务逻辑；升级编排见 infra.updater。
+# 目的：解释本模块文档和实现里的重要概念与名词，帮助读者看懂 README、架构和实现说明。
+# 调用方式、参数、符号写在 API.md。
 
 terms:
-  Db:
+  数据库入口:
+    also: Db
+    id: db
     definition: |
-      数据库 Facade：挂载 manager / migration / engine / duckdb / sql / rows。
-      上层经此（或经 DataManager）访问库，不直接连后端。包根只导出 Db；类型走 contracts，
-      不要把 core.infra.db.core.* 深路径当长期公开 API，也不要导出游离工厂函数。
-    in_code: "from core.infra.db import Db"
-    aliases: []
-    avoid:
-      - "导出游离函数 create_engine / build_engine_meta"
-      - "长期 deep-import core.infra.db.core.*"
+      上层程序通过这里或数据管理来访问数据库，不需要自己选择连接方式。
+      以后更换数据库时，只要修改配置，读取数据的代码不用跟着改。
 
-  contracts:
+  数据库后端:
+    also: DuckDB / PostgreSQL / MySQL
+    id: backends
     definition: |
-      跨模块类型契约面（contracts.py）：只导出类型 / 类 / 常量，不导出行为工厂。
-      DatabaseManager、Field、DbBaseModel、BatchWriteQueue、TABLE_KINDS 等从这里导入。
-    in_code: "from core.infra.db.contracts import ..."
-    aliases:
-      - "contracts.py"
-    avoid:
-      - "在 contracts 里找 create_engine / build_engine_meta（已移除）"
+      支持三种数据库：默认使用本机的文件型数据库，安装后可以直接使用，不必另外运行数据库服务。
+      同一套表也可以放到 PostgreSQL 或 MySQL，适合多台程序共用同一份数据的情况。
 
-  DatabaseManager:
+  数据库引擎:
+    also: Engine
+    id: engine
     definition: |
-      按配置挂载一个 backend Engine 的运行时管理器：初始化连接、暴露表操作、协调 schema。
-      进程内常用 Db.manager.get_default()；类型从 contracts 导入。不要 from core.infra.db import DatabaseManager。
-    in_code: "Db.manager.get_default / create / set_default；contracts.DatabaseManager"
-    aliases:
-      - "Db.manager"
-      - "默认数据库管理器"
-    avoid:
-      - "from core.infra.db import DatabaseManager"
+      每一种数据库各自负责连接、建表和写入的具体方式。
+      不同数据库之间的语法差异留在各自的实现里，不堆到公共层，避免某一种数据库的特殊情况影响另外两种。
 
-  Engine:
+  数据库管理器:
+    also: DatabaseManager
+    id: default-manager
     definition: |
-      某一数据库后端的实现包（mysql / pgsql / duckdb），含 connector、table_operator、方言 DDL 等。
-      配置经 Db.engine.build_meta → create 实例化；业务代码认 Engine 抽象，不硬绑某一后端。
-    in_code: "Db.engine.build_meta / create；engines/mysql|pgsql|duckdb"
-    aliases:
-      - "后端引擎"
-    avoid: []
+      在一个程序进程里通常共用同一份数据库管理对象，减少重复打开数据库的代码；真正第一次用到时才建立连接。
+      测试时可以重置它，长时间运行的程序在退出前应当关闭连接。
 
-  EngineConfigMeta:
+  表结构:
+    also: schema
+    id: schema
     definition: |
-      从原始 database 配置解析出的类型化引擎元信息（类型、路径、连接参数等）。
-      先 build_meta，再交给 create；历史名 build_engine_meta 已不在包根/contracts 导出。
-    in_code: "Db.engine.build_meta；EngineConfigMeta.from_raw_config"
-    aliases:
-      - "engine meta"
-    avoid:
-      - "从包根或 contracts 导入 build_engine_meta"
+      先描述这张表应该是什么样子，再根据当前使用的数据库生成并执行建表语句。
+      表结构回答“表长什么样”，结构迁移回答“旧库怎样升级到新结构”。
 
-  create_engine:
+  字段:
+    also: Field
+    id: field
     definition: |
-      历史包根/contracts 工厂名。现为 Db.engine.create(meta) / EngineFactory.create。
-      旧 import 路径已移除，不要再写 from core.infra.db import create_engine。
-    in_code: "Db.engine.create(meta)"
-    aliases:
-      - "EngineFactory.create"
-    avoid:
-      - "from core.infra.db import create_engine"
-      - "from core.infra.db.contracts import create_engine"
+      同一列数据在不同数据库里用同一种含义描述：是什么类型、能不能为空、是不是主键。
+      各数据库再把它转成自己的建表语法。业务表通过统一的表模型读写，不需要到处手写 SQL。
 
-  SchemaManager:
+  直接执行 SQL:
+    also: SQL
+    id: direct-sql
     definition: |
-      加载期望表 schema、按方言生成并执行 DDL 的协作对象，多挂在 Engine / DatabaseManager 上。
-      管「表应该长什么样」；与 schema_migration（对比旧快照升级）配合，但日常 CRUD 不直接碰它。
-    in_code: "Engine / DatabaseManager 上的 SchemaManager"
-    aliases: []
-    avoid: []
+      读写时尽量直接写带参数的 SQL 查询，不再额外加一层“把数据行转成对象、再转回来”的映射。
+      这样每条语句花了多久、语句本身怎么改，都更容易看清。日常业务优先使用表模型。
 
-  storage_domain:
+  写入队列:
+    id: queued-write
     definition: |
-      DuckDB 多文件存储域标签：一张逻辑表属于哪个 .duckdb 文件。v1 合法域见 STORAGE_DOMAINS：
-      data / tag / strategy（factor 预留）。归属写在表 schema 上，不要用目录路径猜测。
-    in_code: "schema.storage_domain；StorageRegistry；STORAGE_DOMAINS"
-    aliases:
-      - "存储域"
-      - "domain"
-      - "StorageRegistry"
-    avoid:
-      - "用目录路径猜测表归属"
+      行情和回测会连续写入很多行。对于需要单独服务的数据库，写入会先进入批量队列；本机文件型数据库则按存储区域各有一条写入通道。
+      如果要读取刚刚写入的数据，需要先把队列中等待的写入处理完。
 
-  data_domain:
+  存储区域:
+    also: storage_domain
+    id: storage-domain
     definition: |
-      storage_domain=data：行情与主数据等外部抓取结果，默认落 data.duckdb。
-    in_code: "storage_domain=\"data\""
-    aliases:
-      - "data"
-    avoid: []
+      本机文件型数据库同一时间只能有一个写入者。拉取数据、界面写快照、回测读行情很容易互相卡住。
+      因此按用途拆成数据、标签、策略几个独立的数据库文件。一张表属于哪个区域，写在表结构里，不靠目录名推测。
 
-  tag_domain:
+  表结构迁移:
+    also: schema migration
+    id: schema-migration
     definition: |
-      storage_domain=tag：标签相关表，默认落 tag.duckdb。
-    in_code: "storage_domain=\"tag\""
-    aliases:
-      - "tag"
-    avoid: []
+      对照期望的表结构和旧数据库，生成改表语句并执行。这里只负责数据库结构。
+      应用升级时的整体安排由升级模块负责，不放进数据库这一层。
 
-  strategy_domain:
+  多进程共用本机库:
+    also: WAL / checkpoint
+    id: duckdb-workers
     definition: |
-      storage_domain=strategy：策略运行时 DB 产出与工作台快照等，默认落 strategy.duckdb。
-    in_code: "storage_domain=\"strategy\""
-    aliases:
-      - "strategy"
-    avoid: []
+      多个进程一起计算时，主进程需要临时放开或重新取回数据库文件，避免父子进程争抢同一把锁。
+      本机库会先把改动记到日志里（WAL），再把日志内容合并回数据文件；文档里把这次合并落稳叫做“检查点”。长任务前后通常会主动做一次检查点，减少文件损坏的机会。
 
-  overlay_domain_paths:
+  精确小数读取:
+    also: DECIMAL
+    id: decimal-read
     definition: |
-      为性能/临时库等场景覆盖各 storage_domain 的 db_path 的配置拼装入口。
-      不改 schema 归属，只改「这个域的文件落到哪」。
-    in_code: "Db.duckdb.overlay_domain_paths(...)"
-    aliases: []
-    avoid: []
-
-  DbBaseModel:
-    definition: |
-      单表 CRUD / 导入导出的业务表模型基类。定义在 contracts，实现在 core/table_queriers。
-      业务表类继承它，而不是直接拼 SQL 字符串满天飞。
-    in_code: "contracts.DbBaseModel"
-    aliases: []
-    avoid: []
-
-  Field:
-    definition: |
-      跨后端的列类型语义定义（逻辑类型、可空、主键等）。各 engine 的 schema_parser
-      再生成方言 DDL——同一 Field，MySQL / PG / DuckDB 落成不同 SQL。
-    in_code: "contracts.Field；schema 列定义"
-    aliases: []
-    avoid: []
-
-  WritePipeline:
-    definition: |
-      DuckDB 每存储域的异步写管道（engines/duckdb/write_pipeline）：把写入攒批、按域落盘。
-      与 mysql/pgsql 的 BatchWriteQueue 不是同一条路径，不要混名。
-    in_code: "engines/duckdb/write_pipeline"
-    aliases:
-      - "duckdb write pipeline"
-    avoid:
-      - "把 WritePipeline 当成 mysql/pgsql 写队列名"
-
-  BatchWriteQueue:
-    definition: |
-      mysql/pgsql 侧批量写队列（contracts 可导入），经对应 engine 挂载。
-      队列内单元常称 BatchOperation。DuckDB 用 WritePipeline，不要互相套用。
-    in_code: "contracts.BatchWriteQueue；mysql/pgsql engine 挂载"
-    aliases:
-      - "BatchOperation"
-    avoid:
-      - "在 DuckDB 路径上找 BatchWriteQueue"
-
-  worker_pool:
-    definition: |
-      多进程 DuckDB worker 池期间，主进程释放/恢复数据库句柄的协作，避免父子争同一文件锁。
-      公开入口 Db.duckdb.worker_pool（实现 DuckdbWorkerPool）；配置可经
-      NTQ_DATABASE_CONFIG_JSON（旧名 NTQ_DUCKDB_CONFIG_JSON 已废）传入子进程。
-      不要直接 import 已收成类的 process_pool_scope 自由函数。
-    in_code: "Db.duckdb.worker_pool；DuckdbWorkerPool；NTQ_DATABASE_CONFIG_JSON"
-    aliases:
-      - "DuckdbWorkerPool"
-      - "process_pool_scope"
-      - "worker pool scope"
-    avoid:
-      - "直接 import process_pool_scope 模块级自由函数"
-      - "NTQ_DUCKDB_CONFIG_JSON（已更名）"
-      - "process_pool_module（已删除）"
-
-  WAL:
-    definition: |
-      Write-Ahead Log 策略：DuckDB 的 checkpoint / WAL 开关与时机。
-      公开入口 Db.duckdb.wal（实现 DuckdbWalPolicy）。长任务前后常显式 checkpoint，降低损坏窗口。
-    in_code: "Db.duckdb.wal；DuckdbWalPolicy"
-    aliases:
-      - "CHECKPOINT"
-      - "wal_policy"
-      - "DuckdbWalPolicy"
-    avoid: []
-
-  schema_migration:
-    definition: |
-      对比期望 schema 与 pre-mirror 快照/库，生成 DDL plan 并执行的升级过程。
-      编排入口 Db.migration（MigrationManager → MigrationRunner）。
-      只管库结构；应用升级总编排（镜像、post_upgrade）是 infra.updater，不要塞进 db。
-    in_code: "Db.migration.build_plan / run / apply；MigrationManager"
-    aliases:
-      - "结构迁移"
-      - "MigrationManager"
-      - "MigrationRunner"
-      - "Db.migration"
-    avoid:
-      - "把 updater 编排当成 db 模块职责"
-
-  Db.sql:
-    definition: |
-      方言相关的 SQL 标识符辅助命名空间，例如 qualify_table_name（按后端给表名加限定）。
-      写跨后端 SQL 片段时用这里，不要手拼反引号/引号。
-    in_code: "Db.sql.qualify_table_name(...)"
-    aliases:
-      - "qualify_table_name"
-    avoid: []
-
-  Db.rows:
-    definition: |
-      行数据规范化辅助命名空间，例如 clean_nan_in_list（把 NaN 等收成库可接受的值）。
-      写入前清洗走这里，避免各模块复制一套 float 清理。
-    in_code: "Db.rows.clean_nan_in_list(...)"
-    aliases:
-      - "clean_nan_in_list"
-    avoid: []
+      数据库里可以继续用精确小数保存数值。读出来以后会统一转换成普通数字，表示空值的内容会转换成空。
+      业务代码不要再混用不同的十进制类型。绕过本模块直接读取数据库，属于越界操作。

@@ -33,7 +33,7 @@ def userspace(tmp_path: Path, monkeypatch):
 
 
 def test_member_parts_complete_local(userspace: Path) -> None:
-    dest = userspace / ".ntq" / "packages" / "member"
+    dest = userspace / "system" / ".ntq" / "packages" / "member"
     dest.mkdir(parents=True)
     part = dest / "data_member_3y_part1.zip"
     part.write_bytes(b"x" * 10)

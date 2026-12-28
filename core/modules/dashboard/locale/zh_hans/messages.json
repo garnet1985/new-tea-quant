@@ -1,0 +1,4 @@
+{
+  "modules.dashboard.module_description": "查看股票列表、K 线和财报。K 线标出披露日，悬停可看当时核心财报。",
+  "modules.dashboard.module_title": "数据看板"
+}

@@ -10,18 +10,17 @@ from typing import Any, Dict, List, Optional
 
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 from core.modules.series_relation.const import SETTINGS_FILE_NAME
 from core.modules.series_relation.core.persist.settings_io import write_settings_py
 from core.modules.series_relation.core.settings.relation_settings import validate_settings
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
-_TEMPLATE_REL = Path("_template") / "empty_relation"
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用模板目录名"
 
 
 class UserSeriesRelationOps:
-    """_template/empty_relation → userspace series_relation；无独立 register（发现即注册）。"""
+    """system/templates/series_relation/empty_relation → userspace series_relation。"""
 
     @classmethod
     def scaffold(
@@ -38,12 +37,11 @@ class UserSeriesRelationOps:
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        root = ProjectContext.path.get_series_relation_root()
-        template = (root / _TEMPLATE_REL).resolve()
+        template = ProjectContext.path.get_series_relation_scaffold_template().resolve()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "序列关系模板不存在: extensions/series_relation/_template/empty_relation",
+                "error": "序列关系模板不存在: system/templates/series_relation/empty_relation",
             }
 
         meta_key = Path(parsed).name
@@ -97,7 +95,7 @@ class UserSeriesRelationOps:
         if not body.strip():
             return {"ok": False, "error": "必须提供 settings_py"}
 
-        syntax = cls._syntax_error(body, SETTINGS_FILE_NAME)
+        syntax = Utils.source.syntax_error(body, SETTINGS_FILE_NAME)
         if syntax:
             return {"ok": False, "key": parsed, "error": syntax}
         shape = cls._settings_shape_error(body)
@@ -187,7 +185,7 @@ class UserSeriesRelationOps:
         )
         errors.extend(v_errors)
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         return {
             "ok": True,
@@ -218,7 +216,7 @@ class UserSeriesRelationOps:
         return {
             "ok": True,
             "key": info.key,
-            "path": f"extensions/series_relation/{info.relative_path}",
+            "path": f"extension/series_relation/{info.relative_path}",
             "display_name": _resolved_display_name(
                 meta.get("display_name"), info.key
             ),
@@ -256,13 +254,7 @@ class UserSeriesRelationOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path)
 
     @classmethod
     def _normalize_key(cls, key: str) -> str | Dict[str, Any]:
@@ -281,9 +273,9 @@ class UserSeriesRelationOps:
         dest = (root / key).resolve()
         if not dest.is_relative_to(root) or dest == root:
             raise ValueError(
-                f"路径必须在 userspace/extensions/series_relation 下: {key}"
+                f"路径必须在 userspace/extension/series_relation 下: {key}"
             )
-        relative = f"extensions/series_relation/{key}"
+        relative = f"extension/series_relation/{key}"
         return dest, relative
 
     @classmethod
@@ -293,18 +285,27 @@ class UserSeriesRelationOps:
         if not settings_file.is_file():
             raise ValueError(f"模板复制后缺少 {SETTINGS_FILE_NAME}")
         text = settings_file.read_text(encoding="utf-8")
+        key_inner = _py_str(meta_key)
+        name_inner = _py_str(display_name)
         text, n_key = re.subn(
             r'("key"\s*:\s*")[^"]*(")',
-            rf"\g<1>{meta_key}\g<2>",
+            lambda m, inner=key_inner: m.group(1) + inner + m.group(2),
             text,
             count=1,
         )
         text, n_name = re.subn(
             r'("display_name"\s*:\s*")[^"]*(")',
-            rf"\g<1>{display_name}\g<2>",
+            lambda m, inner=name_inner: m.group(1) + inner + m.group(2),
             text,
             count=1,
         )
+        if n_name != 1:
+            text, n_name = re.subn(
+                r'("display_name"\s*:\s*)loc\([^)]*\)',
+                lambda m, inner=name_inner: m.group(1) + '"' + inner + '"',
+                text,
+                count=1,
+            )
         if n_key != 1:
             raise ValueError("无法写入 meta.key")
         if n_name != 1:
@@ -337,23 +338,9 @@ class UserSeriesRelationOps:
                         return value if isinstance(value, dict) else None
         return None
 
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
 
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out
+def _py_str(value: str) -> str:
+    return str(value).replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _resolved_display_name(raw: Any, fallback: str) -> str:

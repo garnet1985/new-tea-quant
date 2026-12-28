@@ -22,6 +22,22 @@ def test_seed_system_globals_filters_blank_ids() -> None:
     assert cache._global_meta["latest_completed_trading_date"] == "20240110"
 
 
+def test_seed_system_globals_enriches_rows() -> None:
+    """stock_rows 富集：list_date / board_lot 进 STOCK_LIST，供 MR provider。"""
+    cache = GlobalEntityCache(settings=MagicMock())
+    cache.seed_system_globals(
+        stock_list=["000001.SZ", "000002.SZ"],
+        latest_completed_trading_date="20240110",
+        stock_rows={
+            "000001.SZ": {"id": "000001.SZ", "list_date": "20180101", "board_lot": 100},
+        },
+    )
+    rows = cache._global_data["stock.list"]
+    assert rows[0]["list_date"] == "20180101"
+    # 缺行退 id-only
+    assert rows[1] == {"id": "000002.SZ"}
+
+
 def test_shared_memory_readable_after_create() -> None:
     cache = GlobalEntityCache(settings=MagicMock())
     cache._global_data = {"k": [1, 2, 3]}

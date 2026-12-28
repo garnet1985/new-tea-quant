@@ -1,32 +1,10 @@
-# Job Pipeline — 设计与决策
+# Job Pipeline — 决策
 
-**模块：** `infra.job_pipeline` · **版本：** `0.6.1`
+**模块：** `infra.job_pipeline` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
-本文记录本模块的设计目标、方案思路与拍板决策。  
-相关：[ARCHITECTURE.md](./ARCHITECTURE.md)
-
----
-
-## 设计目标
-
-用单一长任务 infra 统一「能不能跑 / 队列里还有谁 / 任务级摘要」，让前端只读任务表；细进度继续用 `infra.progress`。
-
-- 替代「忙则硬拒」：有上限串行入队
-- 替代旧单文件互斥包：自管 running 槽 + `filelock`
-- 跨 tab / 回页可发现长任务；完成后由 FED 本地未读缓冲提示
-- 挂死可纠正：死 pid 自动清槽泵队列；无进度心跳可标 stale 并允许放弃
-
-**第一期不做：** 条件并行、依赖图 / DAG、分布式队列、自动重试业务中间态。
-
----
-
-## 方案与思路
-
-候选过：扩写 `Progress` 挂 lease、只把旧互斥模块扩成队列、引入 Celery/Prefect。最终新建 `infra.job_pipeline`：任务表 + 串行队列是产品契约，与进度树、旧租约语义不同；进度库多处直接依赖，不宜私有化。现状结构见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
-
-迁移已完成：只读面 → BFF/FED 坞 → submit 入队 → 自管互斥并删除旧互斥包 → 死 pid recover + stale/abandon。仍另定：资源级并行锁、依赖边。
+只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。
 
 ---
 

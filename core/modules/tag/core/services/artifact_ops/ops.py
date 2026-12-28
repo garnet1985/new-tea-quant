@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import ast
-import re
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from core.infra.discovery import Discovery
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
-_TEMPLATE_REL = Path("_template") / "empty_scenario"
 _CONTRACTS = (
     "from core.modules.tag.contracts import TagCalendarAsOfResult, TagContext, TagHooks"
 )
@@ -28,12 +26,11 @@ class TagArtifactOps:
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
 
-        root = ProjectContext.path.get_tags_root().resolve()
-        template = (root / _TEMPLATE_REL).resolve()
+        template = ProjectContext.path.get_tag_scaffold_template().resolve()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "标签模板不存在: extensions/tags/_template/empty_scenario",
+                "error": "标签模板不存在: system/templates/tags/empty_scenario",
             }
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {dest}"}
@@ -44,7 +41,7 @@ class TagArtifactOps:
             shutil.copytree(template, dest, ignore=_IGNORE)
             settings = dest / "settings.py"
             cls._enable_in_settings(settings)
-            cls._set_meta_key(settings, meta_key)
+            Utils.source.write_settings_meta_key(settings, meta_key)
         except OSError as exc:
             if dest.exists():
                 shutil.rmtree(dest, ignore_errors=True)
@@ -54,7 +51,7 @@ class TagArtifactOps:
                 shutil.rmtree(dest, ignore_errors=True)
             return {"ok": False, "error": str(exc)}
 
-        relative = f"extensions/tags/{key}"
+        relative = f"extension/tags/{key}"
         return {
             "ok": True,
             "key": key,
@@ -131,7 +128,7 @@ class TagArtifactOps:
 
         errors: List[str] = []
         for label, path in (("tag.py", tag_file), ("settings.py", settings_file)):
-            syntax = cls._syntax_error_file(path, label)
+            syntax = Utils.source.syntax_error_file(path, label)
             if syntax:
                 errors.append(syntax)
         if errors:
@@ -159,7 +156,7 @@ class TagArtifactOps:
                 errors.append("settings 须含非空 tag_definitions 列表")
         else:
             errors.append(
-                cls._scrub(f"无法加载settings.py: {settings}", folder, relative)
+                Utils.source.scrub_path(f"无法加载settings.py: {settings}", folder, relative)
             )
 
         hooks_error, hooks_name = cls._hooks_status(folder, key)
@@ -167,7 +164,7 @@ class TagArtifactOps:
             errors.append(hooks_error)
 
         if errors:
-            return {"ok": False, "key": key, "errors": cls._unique(errors)}
+            return {"ok": False, "key": key, "errors": Utils.source.unique(errors)}
         return {
             "ok": True,
             "key": key,
@@ -212,10 +209,11 @@ class TagArtifactOps:
 
     @classmethod
     def merge_settings_text(cls, path: Path, body: str) -> str:
-        incoming = cls._python_literals(body)
-        new_settings = cls._dict_from_settings(incoming)
-        old_settings = cls._dict_from_settings(
-            path.read_text(encoding="utf-8") if path.is_file() else ""
+        incoming = Utils.source.coerce_json_literals(body)
+        new_settings = Utils.source.dict_after(incoming, "settings")
+        old_settings = Utils.source.dict_after(
+            path.read_text(encoding="utf-8") if path.is_file() else "",
+            "settings",
         )
         if not isinstance(new_settings, dict):
             return incoming
@@ -245,7 +243,7 @@ class TagArtifactOps:
                 execution.setdefault("end_date", "")
         if not isinstance(rendered.get("tag_definitions"), list):
             rendered["tag_definitions"] = []
-        return "settings = " + cls._literal(rendered) + "\n"
+        return "settings = " + Utils.source.python_literal(rendered) + "\n"
 
     @classmethod
     def interpret_execute_result(cls, result: Any) -> None:
@@ -271,28 +269,11 @@ class TagArtifactOps:
     def _resolve_dest(cls, raw_path: str) -> tuple[Path, str]:
         from core.modules.tag import Tag
 
-        text = str(raw_path or "").strip()
-        if not text:
-            raise ValueError("目标路径不能为空")
-        root = ProjectContext.path.get_tags_root().resolve()
-        candidate = Path(text).expanduser()
-        if candidate.is_absolute():
-            dest = candidate.resolve()
-            try:
-                key = dest.relative_to(root).as_posix()
-            except ValueError as exc:
-                raise ValueError(f"目标路径须在 {root} 下") from exc
-        else:
-            key = text.strip("/")
-            dest = (root / key).resolve()
-        if not key or key.startswith("..") or not dest.is_relative_to(root):
-            raise ValueError("目标路径无效")
-        if not Tag.is_valid_path(key):
-            raise ValueError(
-                "路径须为 machine-readable：每段以字母开头，仅含字母、数字、下划线"
-                f"（当前: {key!r}）"
-            )
-        return dest, key
+        return Utils.source.resolve_child(
+            raw_path,
+            ProjectContext.path.get_tags_root(),
+            valid=Tag.is_valid_path,
+        )
 
     @classmethod
     def _folder_for_key(cls, key: str) -> tuple[Path, str]:
@@ -306,19 +287,19 @@ class TagArtifactOps:
             try:
                 folder = Tag.resolve_folder(text)
                 path_id = Tag.resolve_path(text)
-                return folder, f"extensions/tags/{path_id}"
+                return folder, f"extension/tags/{path_id}"
             except (FileNotFoundError, ValueError, OSError) as exc:
                 raise ValueError(f"目录名不合法：{text}") from exc
         try:
             folder = Tag.resolve_folder(text)
             path_id = Tag.resolve_path(text)
-            return folder, f"extensions/tags/{path_id}"
+            return folder, f"extension/tags/{path_id}"
         except (FileNotFoundError, ValueError, OSError):
             root = ProjectContext.path.get_tags_root().resolve()
             dest = (root / text).resolve()
             if not dest.is_relative_to(root):
                 raise ValueError(f"目录名不合法：{text}") from None
-            return dest, f"extensions/tags/{text}"
+            return dest, f"extension/tags/{text}"
 
     @classmethod
     def _enable_in_settings(cls, settings_file: Path) -> None:
@@ -335,35 +316,6 @@ class TagArtifactOps:
         set_is_enabled_in_settings_py(folder / "settings.py", bool(enabled))
 
     @classmethod
-    def _set_meta_key(cls, settings_file: Path, key: str) -> None:
-        if not settings_file.is_file():
-            raise ValueError(f"缺少 settings.py: {settings_file}")
-        text = settings_file.read_text(encoding="utf-8")
-        escaped = str(key or "").strip().replace("\\", "\\\\").replace('"', '\\"')
-        if not escaped:
-            raise ValueError("meta.key 不能为空")
-        if re.search(r'["\']key["\']\s*:', text):
-            new_text, count = re.subn(
-                r'("key"\s*:\s*")[^"]*(")',
-                rf"\g<1>{escaped}\g<2>",
-                text,
-                count=1,
-            )
-            if count != 1:
-                raise ValueError(f"无法写入 meta.key：{key}")
-            settings_file.write_text(new_text, encoding="utf-8")
-            return
-        patterns = (
-            (r'("meta"\s*:\s*\{)(\s*\n)', rf'\1\n        "key": "{escaped}",\2'),
-            (r'("meta"\s*:\s*\{)(\s*\})', rf'\1\n        "key": "{escaped}",\n    \2'),
-        )
-        for pattern, repl in patterns:
-            new_text, count = re.subn(pattern, repl, text, count=1)
-            if count == 1:
-                settings_file.write_text(new_text, encoding="utf-8")
-                return
-        raise ValueError(f"无法在 {settings_file} 中注入 meta.key")
-
     @classmethod
     def _meta_key_aligned(cls, meta_key: str, parsed: str, folder: Path) -> bool:
         from core.modules.tag import Tag
@@ -412,7 +364,7 @@ class TagArtifactOps:
 
     @classmethod
     def _settings_shape_error(cls, body: str) -> str:
-        if cls._dict_from_settings(cls._python_literals(body)) is None:
+        if Utils.source.dict_after(Utils.source.coerce_json_literals(body), "settings") is None:
             return (
                 "settings.py 必须是 Python，以 settings = { 开头。"
                 "布尔写 True / False。不要写 YAML。"
@@ -430,81 +382,3 @@ class TagArtifactOps:
         if not isinstance(loaded, dict):
             return "settings 不是 dict"
         return loaded
-
-    @staticmethod
-    def _dict_from_settings(body: str) -> Optional[Dict[str, Any]]:
-        text = str(body or "")
-        marker = text.find("settings")
-        if marker < 0:
-            return None
-        start = text.find("{", marker)
-        if start < 0:
-            return None
-        try:
-            value = ast.literal_eval(text[start:])
-        except (SyntaxError, ValueError):
-            return None
-        return value if isinstance(value, dict) else None
-
-    @staticmethod
-    def _python_literals(body: str) -> str:
-        return (
-            body.replace(": true", ": True")
-            .replace(": false", ": False")
-            .replace(": null", ": None")
-        )
-
-    @staticmethod
-    def _literal(value: Any) -> str:
-        if isinstance(value, bool):
-            return "True" if value else "False"
-        if value is None:
-            return "None"
-        if isinstance(value, str):
-            return repr(value)
-        if isinstance(value, (int, float)):
-            return repr(value)
-        if isinstance(value, list):
-            if not value:
-                return "[]"
-            return "[" + ", ".join(TagArtifactOps._literal(i) for i in value) + "]"
-        if isinstance(value, dict):
-            if not value:
-                return "{}"
-            parts = [
-                repr(str(k)) + ": " + TagArtifactOps._literal(v)
-                for k, v in value.items()
-            ]
-            return "{" + ", ".join(parts) + "}"
-        return repr(value)
-
-    @staticmethod
-    def _syntax_error_file(path: Path, label: str) -> str:
-        try:
-            source = path.read_text(encoding="utf-8")
-            ast.parse(source, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        except UnicodeError:
-            return f"{label} 不是 UTF-8"
-        except OSError:
-            return f"无法读取 {label}"
-        return ""
-
-    @staticmethod
-    def _scrub(text: str, folder: Path, relative: str) -> str:
-        return (
-            str(text)
-            .replace(str(folder.resolve()), relative)
-            .replace(str(folder), relative)
-        )
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

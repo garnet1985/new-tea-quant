@@ -4,8 +4,9 @@
 其它: Investment tick
 
 本文件:
-- SafeBarValue: 从 bar / bar["raw"] / bar["hfq"] 读 float；失败时用 default 并 warning
-  边界: 只负责安全取值；不负责成交、贴板业务或 DataManager 装载
+- PriceLayer: qfq（顶层）/ raw / hfq
+- SafeBarValue: 从 bar 读某一层的价，并把后复权档位价换到目标层
+  边界: 只负责取值和层换算；不负责成交门闸或 DataManager 装载
 """
 
 from __future__ import annotations
@@ -16,10 +17,24 @@ from typing import Any, Dict, Optional
 logger = logging.getLogger(__name__)
 
 
+class PriceLayer:
+    """K 线价格层。顶层字段是前复权，``raw`` 不复权，``hfq`` 后复权。"""
+
+    QFQ = "qfq"
+    RAW = "raw"
+    HFQ = "hfq"
+
+    @staticmethod
+    def parse(layer: str) -> str:
+        name = str(layer or PriceLayer.QFQ).strip().lower() or PriceLayer.QFQ
+        if name not in {PriceLayer.QFQ, PriceLayer.RAW, PriceLayer.HFQ}:
+            raise ValueError(f"unknown price layer: {layer!r}")
+        return name
+
+
 class SafeBarValue:
     """从 K 线 dict 安全取数。
 
-    约定: 顶层为前复权；``bar["raw"]`` 为不复权；``bar["hfq"]`` 为后复权（``raw × F``）。
     职责: 缺字段 / 坏类型时给 default（或 ``None``）并打 warning，避免挂掉 tick/pipeline。
     """
 
@@ -29,37 +44,24 @@ class SafeBarValue:
         bar: Any,
         key: str,
         *,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
         default: float = 0.0,
     ) -> float:
         """必取浮点；失败返回 ``default`` 并 warning。"""
-        source, src_err = cls._source(bar, use_raw=use_raw, use_hfq=use_hfq)
+        name = PriceLayer.parse(layer)
+        source, src_err = cls._source(bar, layer=name)
         if source is None:
-            cls._warn(
-                key,
-                use_raw=use_raw,
-                use_hfq=use_hfq,
-                reason=src_err or "no source",
-                default=default,
-            )
+            cls._warn(key, layer=name, reason=src_err or "no source", default=default)
             return float(default)
         if key not in source or source.get(key) in (None, ""):
-            cls._warn(
-                key,
-                use_raw=use_raw,
-                use_hfq=use_hfq,
-                reason="missing",
-                default=default,
-            )
+            cls._warn(key, layer=name, reason="missing", default=default)
             return float(default)
         try:
             return float(source[key])
         except (TypeError, ValueError):
             cls._warn(
                 key,
-                use_raw=use_raw,
-                use_hfq=use_hfq,
+                layer=name,
                 reason=f"not numeric: {source.get(key)!r}",
                 default=default,
             )
@@ -71,20 +73,14 @@ class SafeBarValue:
         bar: Any,
         key: str,
         *,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
     ) -> Optional[float]:
         """可选浮点；缺失返回 ``None``（不 warning）；坏类型 warning 后返回 ``None``。"""
-        source, src_err = cls._source(bar, use_raw=use_raw, use_hfq=use_hfq)
+        name = PriceLayer.parse(layer)
+        source, src_err = cls._source(bar, layer=name)
         if source is None:
             if src_err:
-                cls._warn(
-                    key,
-                    use_raw=use_raw,
-                    use_hfq=use_hfq,
-                    reason=src_err,
-                    default=None,
-                )
+                cls._warn(key, layer=name, reason=src_err, default=None)
             return None
         if key not in source or source.get(key) in (None, ""):
             return None
@@ -93,8 +89,7 @@ class SafeBarValue:
         except (TypeError, ValueError):
             cls._warn(
                 key,
-                use_raw=use_raw,
-                use_hfq=use_hfq,
+                layer=name,
                 reason=f"not numeric: {source.get(key)!r}",
                 default=None,
             )
@@ -103,7 +98,7 @@ class SafeBarValue:
     @classmethod
     def volume(cls, bar: Any) -> Optional[float]:
         """成交量（股）；缺失/非正 → ``None``（缺失不 warning）。"""
-        vol = cls.optional_float(bar, "volume", use_raw=False)
+        vol = cls.optional_float(bar, "volume")
         if vol is None or vol <= 0:
             return None
         return vol
@@ -114,48 +109,86 @@ class SafeBarValue:
         bar: Any,
         model: str,
         *,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str = PriceLayer.QFQ,
         default: float = 0.0,
     ) -> float:
         """按 tradability 价模型取价；``next_open`` → 本根 ``open``。
 
         未知 model：warning 后回退 ``close``。
         """
+        name = PriceLayer.parse(layer)
         key = str(model or "close").strip().lower() or "close"
         if key == "next_open":
             key = "open"
         if key not in {"open", "high", "low", "close", "pre_close"}:
             cls._warn(
                 key,
-                use_raw=use_raw,
-                use_hfq=use_hfq,
+                layer=name,
                 reason=f"unsupported price model {model!r}; fallback close",
                 default=default,
             )
             key = "close"
-        return cls.float(
-            bar, key, use_raw=use_raw, use_hfq=use_hfq, default=default
-        )
+        return cls.float(bar, key, layer=name, default=default)
+
+    @classmethod
+    def map_from_hfq(
+        cls,
+        bar: Any,
+        target_hfq: float,
+        *,
+        layer: str,
+    ) -> Optional[float]:
+        """把后复权价换到 ``layer``。后复权层原样返回。
+
+        未复权优先除以 ``adj_factor``。否则用这根 K 线里跨度够大的两档对照；
+        开盘和最高几乎重合时不插值，避免把微小价差放大。
+        """
+        name = PriceLayer.parse(layer)
+        target = float(target_hfq or 0.0)
+        if name == PriceLayer.HFQ:
+            return target
+        if name == PriceLayer.RAW and isinstance(bar, dict):
+            try:
+                adj = float(bar.get("adj_factor") or 0.0)
+            except (TypeError, ValueError):
+                adj = 0.0
+            if adj > 0:
+                return target / adj
+        pairs: list[tuple[float, float]] = []
+        for key in ("open", "high", "low", "close"):
+            hfq_px = cls.optional_float(bar, key, layer=PriceLayer.HFQ)
+            other = cls.optional_float(bar, key, layer=name)
+            if hfq_px is None or other is None or hfq_px <= 0:
+                continue
+            pairs.append((float(hfq_px), float(other)))
+        if not pairs:
+            return target
+        span = _widest_pair(pairs)
+        if span is not None:
+            (h0, o0), (h1, o1) = span
+            if h1 != 0 and h0 != 0 and abs(o1 / h1 - o0 / h0) > 1e-6:
+                scale = (o1 - o0) / (h1 - h0)
+                return o0 + (target - h0) * scale
+        h0, o0 = pairs[0]
+        if h0 == 0:
+            return target
+        return target * (o0 / h0)
 
     @classmethod
     def _source(
         cls,
         bar: Any,
         *,
-        use_raw: bool = False,
-        use_hfq: bool = False,
+        layer: str,
     ) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
         if not isinstance(bar, dict):
             return None, f"bar is not dict: {type(bar).__name__}"
-        if use_raw and use_hfq:
-            return None, "use_raw and use_hfq are mutually exclusive"
-        if use_hfq:
+        if layer == PriceLayer.HFQ:
             hfq = bar.get("hfq")
             if not isinstance(hfq, dict):
                 return None, "bar['hfq'] missing or not dict"
             return hfq, None
-        if not use_raw:
+        if layer == PriceLayer.QFQ:
             return bar, None
         raw = bar.get("raw")
         if not isinstance(raw, dict):
@@ -167,17 +200,10 @@ class SafeBarValue:
         cls,
         key: str,
         *,
-        use_raw: bool,
+        layer: str,
         reason: str,
         default: Any,
-        use_hfq: bool = False,
     ) -> None:
-        if use_hfq:
-            layer = "hfq"
-        elif use_raw:
-            layer = "raw"
-        else:
-            layer = "qfq"
         logger.warning(
             "SafeBarValue: key=%s layer=%s reason=%s → default=%r",
             key,
@@ -187,4 +213,19 @@ class SafeBarValue:
         )
 
 
-__all__ = ["SafeBarValue"]
+def _widest_pair(
+    pairs: list[tuple[float, float]],
+) -> Optional[tuple[tuple[float, float], tuple[float, float]]]:
+    """两档后复权至少差 0.01 才用来插值。"""
+    best = None
+    best_gap = 0.0
+    for index, left in enumerate(pairs):
+        for right in pairs[index + 1 :]:
+            gap = abs(left[0] - right[0])
+            if gap >= 0.01 and gap > best_gap:
+                best = (left, right)
+                best_gap = gap
+    return best
+
+
+__all__ = ["PriceLayer", "SafeBarValue"]

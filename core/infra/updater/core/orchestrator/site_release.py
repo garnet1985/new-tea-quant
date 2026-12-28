@@ -4,7 +4,7 @@
 
     {
       "version": "0.6.2",
-      "min_upgrade_from": "0.6.1",
+      "min_upgrade_from": "0.6.2",
       "zip_url": "https://www.new-tea.cn/.../ntq-0.6.2.zip",
       "sha256": "可选"
     }
@@ -124,7 +124,14 @@ def _req_str(payload: Dict[str, Any], key: str, *, alt_keys: tuple[str, ...] = (
 def _membership_base_url(repo_root: Optional[Path]) -> str:
     try:
         if repo_root is not None:
-            path = repo_root / "userspace" / "system" / "config" / "membership.json"
+            path = (
+                repo_root
+                / "userspace"
+                / "system"
+                / "config"
+                / "membership"
+                / "membership.json"
+            )
             if path.is_file():
                 data = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(data, dict):
@@ -133,7 +140,7 @@ def _membership_base_url(repo_root: Optional[Path]) -> str:
                         return raw
         from core.infra.project_context import ProjectContext
 
-        cfg = ProjectContext.path.get_userspace_system_config_directory() / "membership.json"
+        cfg = ProjectContext.path.get_membership_config_path()
         if cfg.is_file():
             data = json.loads(cfg.read_text(encoding="utf-8"))
             if isinstance(data, dict):

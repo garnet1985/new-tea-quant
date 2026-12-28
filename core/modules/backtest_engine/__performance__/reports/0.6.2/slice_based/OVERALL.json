@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-12-17T10:36:37Z",
+  "be_version": "0.6.2",
+  "mode": "slice_based",
+  "engines": {
+    "duckdb": {
+      "t0": 0.6651,
+      "k": 0.041012,
+      "verdict": "吞吐随规模大致持平（首→末 +5%）：接近线性边际成本",
+      "doubling": [
+        {
+          "from_n": 500,
+          "to_n": 1000,
+          "n_ratio": 2.0,
+          "wall_ratio": 1.883,
+          "throughput_pct": 6.2,
+          "vs_linear_wall": 0.941
+        },
+        {
+          "from_n": 1000,
+          "to_n": 2000,
+          "n_ratio": 2.0,
+          "wall_ratio": 2.03,
+          "throughput_pct": -1.5,
+          "vs_linear_wall": 1.015
+        }
+      ],
+      "fixed_share": [
+        {
+          "n": 500,
+          "t0_share_pct": 3.1
+        },
+        {
+          "n": 1000,
+          "t0_share_pct": 1.6
+        },
+        {
+          "n": 2000,
+          "t0_share_pct": 0.8
+        }
+      ],
+      "near_fixed": {
+        "label": "准备/规划",
+        "mean_sec": 0.0764,
+        "spread_sec": 0.0369,
+        "looks_fixed": true
+      },
+      "near_linear": {
+        "label": "读数据+推进（每股票）",
+        "mean_sec_per_stock": 0.041229,
+        "spread_sec_per_stock": 0.00241,
+        "looks_linear": true
+      },
+      "points": [
+        {
+          "n": 500,
+          "wall": 21.70794749999186,
+          "throughput": 18057.902526258964,
+          "planning_sec": 0.0619,
+          "load_sec": 9.659,
+          "compute_sec": 11.6505
+        },
+        {
+          "n": 1000,
+          "wall": 40.87236758299696,
+          "throughput": 19181.66346512666,
+          "planning_sec": 0.0685,
+          "load_sec": 17.6636,
+          "compute_sec": 22.5456
+        },
+        {
+          "n": 2000,
+          "wall": 82.95801808399847,
+          "throughput": 18901.126572386704,
+          "planning_sec": 0.0988,
+          "load_sec": 34.8349,
+          "compute_sec": 46.8837
+        }
+      ]
+    }
+  }
+}

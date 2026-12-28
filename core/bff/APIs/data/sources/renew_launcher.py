@@ -15,14 +15,19 @@ logger = logging.getLogger(__name__)
 
 
 class DataRenewLauncher:
-    """UI 一键更新或单源更新。进度由数据源自己的运行目录写出。"""
+    """UI 一键更新或单源（含设置页强制）更新。进度由数据源自己的运行目录写出。"""
 
     _LOCK = threading.Lock()
     _ACTIVE: Optional[Dict[str, Any]] = None
 
     @classmethod
-    def trigger(cls, source: Optional[str] = None) -> Dict[str, Any]:
-        """校验后交给 ``JobPipeline.submit``。"""
+    def trigger(
+        cls,
+        source: Optional[str] = None,
+        *,
+        force: bool = False,
+    ) -> Dict[str, Any]:
+        """校验后交给 ``JobPipeline.submit``。``force`` 须带具体 source。"""
         raw = str(source or "").strip()
         source_key = ""
         if raw:
@@ -33,24 +38,33 @@ class DataRenewLauncher:
             except ValueError as exc:
                 return {"is_triggered": False, "reason": str(exc).splitlines()[0]}
 
+        if force and not source_key:
+            return {"is_triggered": False, "reason": "强制更新须指定数据源"}
+
         resource = source_key or DATA_RENEW_ALL_RESOURCE
-        label = (
-            "更新需要更新的数据源"
-            if not source_key
-            else f"更新 {source_key}"
-        )
+        if force:
+            label = f"强制更新 {source_key}"
+        elif not source_key:
+            label = "更新需要更新的数据源"
+        else:
+            label = f"更新 {source_key}"
         return JobPipeline.submit(
             {
                 "kind": "data_renew",
                 "resource_key": resource,
                 "label": label,
                 "domains": ["data"],
-                "payload": {"source": source_key},
+                "payload": {"source": source_key, "force": bool(force)},
             }
         )
 
     @classmethod
-    def start_now(cls, source: Optional[str] = None) -> Dict[str, Any]:
+    def start_now(
+        cls,
+        source: Optional[str] = None,
+        *,
+        force: bool = False,
+    ) -> Dict[str, Any]:
         """管道 handler 调用：立刻开跑，不再入队。"""
         raw = str(source or "").strip()
         source_key = ""
@@ -62,6 +76,9 @@ class DataRenewLauncher:
             except ValueError as exc:
                 return {"is_triggered": False, "reason": str(exc).splitlines()[0]}
 
+        if force and not source_key:
+            return {"is_triggered": False, "reason": "强制更新须指定数据源"}
+
         with cls._LOCK:
             if cls._running_locked():
                 return {"is_triggered": False, "reason": "已有数据更新在运行，请稍后再试"}
@@ -69,6 +86,7 @@ class DataRenewLauncher:
             cls._ACTIVE = {
                 "job_id": job_id,
                 "source": source_key,
+                "force": bool(force),
                 "running": True,
                 "error": "",
                 "message": "",
@@ -76,7 +94,7 @@ class DataRenewLauncher:
 
         thread = threading.Thread(
             target=cls._background,
-            args=(job_id, source_key),
+            args=(job_id, source_key, bool(force)),
             daemon=True,
             name=f"data-renew-{job_id[-8:]}",
         )
@@ -85,6 +103,7 @@ class DataRenewLauncher:
             "is_triggered": True,
             "job_id": job_id,
             "source": source_key,
+            "force": bool(force),
             "running": True,
         }
 
@@ -92,34 +111,52 @@ class DataRenewLauncher:
     def status(cls) -> Dict[str, Any]:
         from core.modules.data_source import DataSourceManager
 
-        ui = DataSourceManager.read_renew_ui_status()
         with cls._LOCK:
             active = dict(cls._ACTIVE or {})
         if not active:
             running = JobPipeline.get_running_job()
             if running and str(running.get("kind") or "") == "data_renew":
+                payload = (
+                    running.get("payload")
+                    if isinstance(running.get("payload"), dict)
+                    else {}
+                )
+                job_id = str(running.get("job_id") or "")
+                ui = DataSourceManager.read_renew_ui_status(job_id)
+                progress = ui.get("progress") or {}
+                if not progress.get("job"):
+                    latest = DataSourceManager.read_renew_ui_progress()
+                    if str(latest.get("status") or "") == "running":
+                        progress = latest
+                ui = {**ui, "progress": progress}
                 return {
                     "running": True,
-                    "job_id": str(running.get("job_id") or ""),
+                    "job_id": job_id,
                     "source": str(running.get("resource_key") or ""),
+                    "force": bool(payload.get("force")),
                     "error": "",
                     "message": "",
                     "tasks": ui.get("tasks") or [],
                     "progress": ui.get("progress") or {},
                 }
+            ui = DataSourceManager.read_renew_ui_status()
             return {
                 "running": False,
                 "job_id": "",
                 "source": "",
+                "force": False,
                 "error": "",
                 "message": "",
                 "tasks": ui.get("tasks") or [],
                 "progress": ui.get("progress") or {},
             }
+        job_id = str(active.get("job_id") or "")
+        ui = DataSourceManager.read_renew_ui_status(job_id if active.get("running") else "")
         return {
             "running": bool(active.get("running")),
-            "job_id": str(active.get("job_id") or ""),
+            "job_id": job_id,
             "source": str(active.get("source") or ""),
+            "force": bool(active.get("force")),
             "error": str(active.get("error") or ""),
             "message": str(active.get("message") or ""),
             "tasks": ui.get("tasks") or [],
@@ -132,12 +169,18 @@ class DataRenewLauncher:
         return bool(active and active.get("running"))
 
     @classmethod
-    def _background(cls, job_id: str, source_key: str) -> None:
+    def _background(cls, job_id: str, source_key: str, force: bool = False) -> None:
+        if force and source_key:
+            label = f"强制更新 {source_key}"
+        elif not source_key:
+            label = "更新需要更新的数据源"
+        else:
+            label = f"更新 {source_key}"
         lease = JobPipeline.running_lease(
             kind="data_renew",
             job_id=job_id,
             resource_key=source_key,
-            label="更新需要更新的数据源" if not source_key else f"更新 {source_key}",
+            label=label,
             domains=["data"],
         )
         acquired = False
@@ -156,7 +199,11 @@ class DataRenewLauncher:
 
             manager = DataSourceManager()
             if source_key:
-                manager.renew(table_name=source_key, progress_id=job_id)
+                manager.renew(
+                    table_name=source_key,
+                    force=force,
+                    progress_id=job_id,
+                )
             else:
                 keys = manager.sources_needing_renew()
                 if not keys:
@@ -189,4 +236,3 @@ class DataRenewLauncher:
             active["running"] = False
             active["error"] = error
             active["message"] = message
-

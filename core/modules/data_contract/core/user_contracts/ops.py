@@ -10,12 +10,27 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.infra.module_manager import CONTENT_KIND_DATA_CONTRACT, ModuleManager
+from core.infra.module_manager.core.content_roots import relative_userspace_path
 from core.infra.project_context import ProjectContext
+from core.infra.utils import Utils
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "README.md")
-_PATH_SEGMENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*$")
 _DATA_KEY_RE = re.compile(r"^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9_]*)+$")
 _CONST_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def _loc_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, dict):
+        return str(value.get("zh_hans") or value.get("default") or value.get("en") or "").strip()
+    zh = getattr(value, "zh_hans", None)
+    if isinstance(zh, str) and zh.strip():
+        return zh.strip()
+    return str(value).strip()
 _TEMPLATE_DIRS = frozenset({"contract_example"})
 KEY_RULE = "每段以字母开头，仅含字母、数字、下划线；勿用 _ 开头；勿用模板名 contract_example"
 VALID_TYPES = frozenset({"time_series", "non_time_series"})
@@ -30,6 +45,7 @@ class UserContractOps:
         cls,
         *,
         key: str,
+        module: str,
         data_key: Optional[str] = None,
         const_name: Optional[str] = None,
         contract_type: str = "non_time_series",
@@ -78,17 +94,18 @@ class UserContractOps:
                 "error": f"const_name 不合法: {const}（须 SCREAMING_SNAKE）",
             }
 
-        dest, relative = cls._folder(parsed)
+        try:
+            dest, relative = cls._folder_for_write(parsed, module=module)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
         if dest.exists():
             return {"ok": False, "error": f"目标已存在: {relative}"}
 
-        template = (
-            ProjectContext.path.get_data_contract_root() / "contract_example"
-        )
+        template = ProjectContext.path.get_data_contract_scaffold_template()
         if not template.is_dir():
             return {
                 "ok": False,
-                "error": "契约模板不存在: extensions/data_contract/contract_example",
+                "error": "契约模板不存在: system/templates/data_contract/contract_example",
             }
 
         display = str(display_name or "").strip() or parsed.replace("/", ".")
@@ -107,6 +124,7 @@ class UserContractOps:
                 display_name=display,
                 contract_class_name=contract_class_name,
             )
+            cls._ensure_data_keys_file(dest.parent)
         except OSError as exc:
             if dest.exists():
                 shutil.rmtree(dest, ignore_errors=True)
@@ -119,6 +137,7 @@ class UserContractOps:
         return {
             "ok": True,
             "key": parsed,
+            "module": str(module).strip(),
             "path": relative,
             "data_key": dk,
             "const_name": const,
@@ -176,7 +195,7 @@ class UserContractOps:
         written: List[str] = []
         try:
             if decl_body.strip():
-                syntax = cls._syntax_error(decl_body, "declaration.py")
+                syntax = Utils.source.syntax_error(decl_body, "declaration.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "_DECLARATION" not in decl_body:
@@ -191,7 +210,7 @@ class UserContractOps:
                 )
                 written.append("declaration.py")
             if contract_body.strip():
-                syntax = cls._syntax_error(contract_body, "contract.py")
+                syntax = Utils.source.syntax_error(contract_body, "contract.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "BaseContract" not in contract_body:
@@ -212,7 +231,7 @@ class UserContractOps:
                 )
                 written.append("contract.py")
             if issued_body.strip():
-                syntax = cls._syntax_error(issued_body, "issued.py")
+                syntax = Utils.source.syntax_error(issued_body, "issued.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 (dest / "issued.py").write_text(
@@ -223,7 +242,7 @@ class UserContractOps:
                 )
                 written.append("issued.py")
             if schema_body.strip():
-                syntax = cls._syntax_error(schema_body, "schema.py")
+                syntax = Utils.source.syntax_error(schema_body, "schema.py")
                 if syntax:
                     return {"ok": False, "key": parsed, "error": syntax}
                 if "schema" not in schema_body:
@@ -254,6 +273,7 @@ class UserContractOps:
         *,
         const_name: str,
         data_key: str,
+        key: str,
     ) -> Dict[str, Any]:
         const = str(const_name or "").strip()
         dk = str(data_key or "").strip()
@@ -269,7 +289,17 @@ class UserContractOps:
                 "error": f"data_key 不合法: {dk}。须为点分小写段，如 my.custom.data",
             }
 
-        path = ProjectContext.path.get_data_contract_root() / "data_keys.py"
+        folder_key = str(key or "").strip()
+        if not folder_key:
+            return {
+                "ok": False,
+                "error": "必须指定 key（契约目录名），以定位模块内 data_keys.py",
+            }
+        try:
+            path = cls._data_keys_path_for_contract(folder_key)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        cls._ensure_data_keys_file(path.parent)
         if not path.is_file():
             return {"ok": False, "error": f"data_keys.py 不存在: {path}"}
 
@@ -345,9 +375,16 @@ class UserContractOps:
             except OSError:
                 errors.append(f"无法读取 {label}")
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
-        keys_path = ProjectContext.path.get_data_contract_root() / "data_keys.py"
+        try:
+            keys_path = cls._data_keys_path_for_contract(parsed)
+        except ValueError as exc:
+            return {
+                "ok": False,
+                "key": parsed,
+                "errors": [f"无法定位模块 data_keys.py: {exc}"],
+            }
         user_keys = cls._load_user_data_key_map(keys_path) or {}
         registered_values = set(user_keys.values())
 
@@ -396,7 +433,7 @@ class UserContractOps:
             return {
                 "ok": False,
                 "key": parsed,
-                "errors": cls._unique(errors + [f"导入 contract.py 失败: {exc}"]),
+                "errors": Utils.source.unique(errors + [f"导入 contract.py 失败: {exc}"]),
             }
 
         from core.modules.data_contract.contracts import BaseContract
@@ -413,7 +450,7 @@ class UserContractOps:
             errors.append("contract.py 中没有找到继承 BaseContract 的类")
 
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         primary_key = declarations[0][0]
         discovered = False
@@ -421,13 +458,8 @@ class UserContractOps:
             try:
                 from core.modules.data_contract import ContractIssuer
 
-                ContractIssuer.reload(
-                    user_space_path=ProjectContext.path.get_data_contract_root()
-                )
-                issuer = ContractIssuer()
-                issuer.discover(
-                    user_space_path=ProjectContext.path.get_data_contract_root()
-                )
+                ContractIssuer.reload()
+                issuer = ContractIssuer.discover_merged()
                 discovered = primary_key in set(issuer.list_available_keys())
                 if not discovered:
                     verr = issuer.get_validation_errors()
@@ -442,7 +474,7 @@ class UserContractOps:
                 errors.append(f"reload/discover 失败: {exc}")
 
         if errors:
-            return {"ok": False, "key": parsed, "errors": cls._unique(errors)}
+            return {"ok": False, "key": parsed, "errors": Utils.source.unique(errors)}
 
         return {
             "ok": True,
@@ -481,8 +513,12 @@ class UserContractOps:
             "data_key": name,
             "type": meta.get("type"),
             "scope": meta.get("scope"),
-            "display_name": meta.get("display_name"),
-            "list_data_key": meta.get("list_data_key"),
+            "display_name": _loc_text(meta.get("display_name")),
+            "description": _loc_text(meta.get("description")),
+            "list_data_key": str(meta.get("list_data_key") or "").strip(),
+            "base_time_field": str(meta.get("base_time_field") or "").strip(),
+            "entity_keys": [str(item).strip() for item in (meta.get("entity_keys") or []) if str(item).strip()],
+            "unique_keys": [str(item).strip() for item in (meta.get("unique_keys") or []) if str(item).strip()],
             "is_customized": bool(decl.get("_is_customized", False)),
             "note": "只读摘要。userspace 契约改文件后须 validate/reload。",
         }
@@ -504,15 +540,7 @@ class UserContractOps:
 
     @classmethod
     def is_valid_folder_key(cls, relative_path: str) -> bool:
-        text = str(relative_path or "").strip().strip("/")
-        if not text or text.startswith("_"):
-            return False
-        segments = [seg for seg in text.split("/") if seg]
-        if not segments or any(seg.startswith("_") for seg in segments):
-            return False
-        if any(seg in _TEMPLATE_DIRS for seg in segments):
-            return False
-        return all(bool(_PATH_SEGMENT_RE.match(seg)) for seg in segments)
+        return Utils.source.valid_folder_key(relative_path, forbidden=_TEMPLATE_DIRS)
 
     @classmethod
     def _normalize_folder_key(cls, key: str) -> str | Dict[str, Any]:
@@ -526,16 +554,50 @@ class UserContractOps:
         return text
 
     @classmethod
-    def _folder(cls, key: str) -> tuple[Path, str]:
-        root = ProjectContext.path.get_data_contract_root().resolve()
-        dest = (root / key).resolve()
-        if not dest.is_relative_to(root) or dest == root:
-            raise ValueError(
-                f"路径必须在 userspace/extensions/data_contract 下: {key}"
+    def _folder_for_write(cls, key: str, *, module: str) -> tuple[Path, str]:
+        try:
+            write = ModuleManager.resolve_content_write_root(
+                CONTENT_KIND_DATA_CONTRACT, module
             )
-        relative = f"extensions/data_contract/{key}"
-        return dest, relative
+        except ValueError as exc:
+            code = str(exc)
+            messages = {
+                "module_not_found": f"模块不存在: {module}",
+                "module_not_custom_code": f"不是可写的 custom 代码模块: {module}",
+                "module_not_active": f"模块未启用或不健康: {module}",
+            }
+            raise ValueError(messages.get(code, code)) from exc
+        dest = (write.path / key).resolve()
+        if not dest.is_relative_to(write.path) or dest == write.path:
+            raise ValueError(f"路径非法: {key}")
+        return dest, relative_userspace_path(dest)
 
+    @classmethod
+    def _folder(cls, key: str) -> tuple[Path, str]:
+        hit = ModuleManager.resolve_content_dir(
+            CONTENT_KIND_DATA_CONTRACT, key, marker_file="declaration.py"
+        )
+        if hit is None:
+            raise ValueError(f"未找到契约目录: {key}")
+        return hit.path, relative_userspace_path(hit.path)
+
+    @classmethod
+    def _data_keys_path_for_contract(cls, key: str) -> Path:
+        dest, _ = cls._folder(key)
+        return dest.parent / "data_keys.py"
+
+    @classmethod
+    def _ensure_data_keys_file(cls, contract_root: Path) -> Path:
+        path = contract_root / "data_keys.py"
+        if path.is_file():
+            return path
+        path.write_text(
+            '"""用户 DATA_KEY 登记。"""\n\n'
+            "class USER_DATA_KEY:\n"
+            "    pass\n",
+            encoding="utf-8",
+        )
+        return path
     @classmethod
     def _rewrite_placeholders(
         cls,
@@ -728,21 +790,3 @@ class UserContractOps:
         sys.modules[module_name] = module
         spec.loader.exec_module(module)
         return module
-
-    @staticmethod
-    def _syntax_error(body: str, label: str) -> str:
-        try:
-            ast.parse(body, filename=label)
-        except SyntaxError as exc:
-            return f"{label} 语法错误: 第 {exc.lineno or '?'} 行: {exc.msg}"
-        return ""
-
-    @staticmethod
-    def _unique(items: List[str]) -> List[str]:
-        seen: set[str] = set()
-        out: List[str] = []
-        for item in items:
-            if item and item not in seen:
-                seen.add(item)
-                out.append(item)
-        return out

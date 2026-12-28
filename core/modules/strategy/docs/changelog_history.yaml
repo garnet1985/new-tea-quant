@@ -17,7 +17,9 @@ entries:
   - AsOfSlice.ready_date 认 bar_time / contract base_time_field（本分支不升号）
   - 决策者事件轴跟 bar_interval：asof_stats/info/持仓点价用事件戳（本分支不升号）
   - price merge_gap：亚日戳无轴不回退 diff_days；holding_days 投影 trade_date（本分支不升号）
-  - StrategyDataResolver 旁路注入跟 MarketRules.auto_inject_contract_keys（本分支不升号）
+  - StrategyDataResolver 旁路注入跟 MarketRules.auto_inject_contract_keys（risk_tags 推导；本分支不升号）
+  - GlobalEntityCache.load_stock_rows；seed/prepare 支持 stock_rows 富集，供 MR lot/period provider（本分支不升号）
+  - price_factor 执行器 install_market_rules_providers_standalone：deferred_exit 停牌/一字板判定不再盲（本分支不升号）
   - 默认宇宙按 market_id → universe_id_pattern 过滤（SampleListResolver/scan/enum 兜底；本分支不升号）
 - version: 0.12.2
   changes:
@@ -36,7 +38,7 @@ entries:
     钩子 position 带入 entry_date
   - CalendarSlice / Opportunities 增加轻量导航快捷（count/as_of/has/iter_records；remaining_slots/held_ids/head/exclude_held
     等）
-  - 钩子与载荷工具专文：agent ntq_wiki know_how/use_strategy_hooks.md（guider allowlist 已收录）
+  - 钩子与载荷工具专文：docs/use_strategy_hooks.md（写盘短卡；agent pack 固定注入）
 - version: 0.11.0
   changes:
   - 用户钩子改为显式载荷：is_opportunity(ctx, records)、on_calendar_slice(ctx, calendar_slice)、select_portfolio_entries(ctx,

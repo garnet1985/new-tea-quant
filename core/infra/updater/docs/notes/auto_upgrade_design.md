@@ -1,6 +1,6 @@
 # 自动升级：设计初衷与方案选择
 
-**状态：** P0–P2 已实施；推迟项见 [`docs/backlog/auto_upgrade/TODO.md`](../../../../../docs/backlog/auto_upgrade/TODO.md)  
+**状态：** P0–P2 已实施。择机再做的只有：人工清单进进度页、备份与升级日志的跨版本保留、用户清掉 staging 后的 resume、Slow renew 改子进程。  
 **正式拍板摘要：** [`../DECISIONS.md`](../DECISIONS.md) DEC-03 起  
 **相关：** [`../ARCHITECTURE.md`](../ARCHITECTURE.md)、[`../../core/orchestrator/README.md`](../../core/orchestrator/README.md)
 
@@ -57,7 +57,7 @@ P0 alone ≠「任意跨版本自动升级已可用」——跨破坏性变更�
 | 点 | 选择 | 理由 |
 |----|------|------|
 | 分发源 | 官网 version + zip | 与 Release 下载一致；git raw 不作生产主路径 |
-| `min_upgrade_from` | **探测响应里必有**；包内 `system.json` 可再带一份作校验；当前地板 **0.6.1**（自 0.6.2 起可自动升） | 须在**下载前**拒绝，避免白下大包 |
+| `min_upgrade_from` | **探测响应里必有**；包内 `system.json` 可再带一份作校验；当前地板 **0.6.2**（0.6.2 与旧版不兼容，旧安装须重装） | 须在**下载前**拒绝，避免白下大包 |
 | 写盘执行者 | 始终 `userspace/system/updater` | 避免覆盖正在执行的 `core/` |
 | 停服时机 | **re-exec / 覆盖 updater 之前**，由**旧**进程完成 | 停服钩子不纳入跨版本兼容保证；避免「新 updater 停旧 app」契约漂移 |
 | updater 世代 | 停服后备份 → 覆盖 → re-exec → 再镜像 | 升级算法会变；且覆盖失败可回滚 |
@@ -67,7 +67,7 @@ P0 alone ≠「任意跨版本自动升级已可用」——跨破坏性变更�
 
 ### 2.1 Handoff：备份、回滚、续跑
 
-- **覆盖前**将现有 `userspace/system/updater` 拷到安全位置（如 `userspace/.ntq/update/updater-backup-<ts>/`）。
+- **覆盖前**将现有 `userspace/system/updater` 拷到安全位置（如 `userspace/system/.ntq/update/updater-backup-<ts>/`）。
 - **re-exec 失败**（起不来 / 立刻崩）：用备份恢复 updater，保留 staging 与 marker，提示人工或再次尝试；禁止留下「updater 已是新的但流程未接上」且无法回退的死态。
 - **marker** 至少含：目标版本、staging 路径、已完成阶段（如 `downloaded` / `stopped` / `updater_replaced` / `mirrored`…）。新进程只从下一未完成阶段继续。
 - 「失败可重入」= marker + 阶段幂等 + updater 可回滚；不是口头一句。
@@ -242,7 +242,7 @@ Coalesce 成立当且仅当该步骤是**幂等的终态重算**（例如：按�
 交互对齐安装向导：**分步可见、减少用户多余操作**（升级中勿引导去改设置 / 跑任务）。  
 全功能业务 UI 仍须等 plan 成功收尾后再开放（与 §2「对用户开放业务 UI 之前跑完 plan」一致；进度面 ≠ 业务面）。
 
-进度真源：`userspace/.ntq/update/` 下 marker / 阶段状态；FED 轮询或订阅 BFF，进程重启后续看同一状态。
+进度真源：`userspace/system/.ntq/update/` 下 marker / 阶段状态；FED 轮询或订阅 BFF，进程重启后续看同一状态。
 
 ### 10.5 Session 与完成
 

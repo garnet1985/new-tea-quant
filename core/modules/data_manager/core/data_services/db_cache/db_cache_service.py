@@ -9,6 +9,7 @@
 - system_cache: 系统缓存表
 """
 from typing import Dict, Any, Optional
+import json
 import logging
 
 from .. import BaseDataService
@@ -103,9 +104,9 @@ class DbCacheService(BaseDataService):
             True 表示缓存存在，False 表示缓存不存在
         """
         value = self._cache_model.load_by_key(key)
-        if value:
-            return value.get("json")
-        return None
+        if not value:
+            return None
+        return _json_object(value.get("json"))
 
     def load_text(self, key: str) -> Optional[str]:
         """
@@ -168,3 +169,23 @@ class DbCacheService(BaseDataService):
             影响的行数
         """
         return self._cache_model.delete_by_key(key)
+
+
+def _json_object(raw: Any) -> Optional[Dict[str, Any]]:
+    """MySQL 的 JSON 列经驱动读出来是字符串。缓存接口约定返回对象。"""
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            logger.warning("缓存 JSON 无法解析")
+            return None
+        if isinstance(raw, dict):
+            return raw
+    logger.warning("缓存 JSON 不是对象: %s", type(raw).__name__)
+    return None

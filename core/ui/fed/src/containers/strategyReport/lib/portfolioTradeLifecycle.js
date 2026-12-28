@@ -369,7 +369,6 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}, t
   const L_OPEN = applyReportT(t, 'ui.strategy.report.chart.open', '开仓');
   const L_EVENT = applyReportT(t, 'ui.strategy.report.chart.event', '事件');
   const L_GUIDE = applyReportT(t, 'ui.strategy.report.chart.hold_guide', '持有指引');
-  const L_RESTORE = applyReportT(t, 'ui.strategy.report.chart.restore', '还原缩放');
 
   const full = pickCurve(metrics);
   if (full.labels.length < 2) return null;
@@ -401,9 +400,7 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}, t
   const { min: yMin, max: yMax } = equityAxisMinMax(values);
   const positive = equityResultIsPositive(metrics);
   const lineColor = positive ? palette.profit : palette.loss;
-  const areaColor = positive
-    ? (palette.polarity === 'cn' ? 'rgba(255, 77, 103, 0.10)' : 'rgba(0, 217, 165, 0.10)')
-    : (palette.polarity === 'cn' ? 'rgba(0, 217, 165, 0.10)' : 'rgba(255, 77, 103, 0.10)');
+  const areaColor = `rgba(${positive ? palette.shadow.profit : palette.shadow.loss}, 0.10)`;
 
   const activeId = focusId || String(overlay?.activeLifecycleId || '').trim();
   const active = activeId
@@ -496,9 +493,9 @@ export function buildPortfolioTradeLifecycleChartOption(metrics, overlay = {}, t
 
   const areaTint = active
     ? (active.outcome === 'loss'
-      ? (palette.polarity === 'cn' ? 'rgba(0, 217, 165, 0.08)' : 'rgba(255, 77, 103, 0.08)')
+      ? `rgba(${palette.shadow.loss}, 0.08)`
       : active.outcome === 'profit'
-        ? (palette.polarity === 'cn' ? 'rgba(255, 77, 103, 0.08)' : 'rgba(0, 217, 165, 0.08)')
+        ? `rgba(${palette.shadow.profit}, 0.08)`
         : 'rgba(0, 229, 255, 0.06)')
     : 'transparent';
 

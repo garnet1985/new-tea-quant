@@ -37,19 +37,30 @@ class DataStockKlinesModel(DbBaseModel):
         """查询股票最新日 K 线"""
         return self.load_one("id = %s", (stock_id,), order_by="date DESC")
 
-    def load_latest_date(self, term: str = "daily") -> str:
+    def load_latest_date(self, term: str = "daily", as_of: str = "") -> str:
         """
         查询 **全市场** 指定周期的最新 K 线日期（YYYYMMDD）。
 
+        ``as_of`` 给出时，只取不晚于该日的最大日期。
         行情入库进度锚点；交易日截止请用 ``sys_data_trade_calendar`` / ``CalendarService``。
         """
         t = str(term or "").strip() or "daily"
-        sql = """
-            SELECT MAX(date) AS max_date
-            FROM sys_data_stock_klines
-            WHERE term = %s
-        """
-        rows = self.db.execute_sync_query(sql, (t,)) or []
+        cap = str(as_of or "").strip()
+        if cap:
+            sql = """
+                SELECT MAX(date) AS max_date
+                FROM sys_data_stock_klines
+                WHERE term = %s AND date <= %s
+            """
+            params: tuple = (t, cap)
+        else:
+            sql = """
+                SELECT MAX(date) AS max_date
+                FROM sys_data_stock_klines
+                WHERE term = %s
+            """
+            params = (t,)
+        rows = self.db.execute_sync_query(sql, params) or []
         if not rows:
             return ""
         return str(rows[0].get("max_date") or "").strip()

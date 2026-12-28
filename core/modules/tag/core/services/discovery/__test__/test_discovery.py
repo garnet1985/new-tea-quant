@@ -39,9 +39,13 @@ def _minimal_settings(**overrides):
 @pytest.fixture
 def tags_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     us = tmp_path / "userspace"
-    root = us / "extensions" / "tags"
+    root = us / "extension" / "tags"
     root.mkdir(parents=True)
     monkeypatch.setattr(ProjectContext.path, "get_tags_root", lambda: root)
+    monkeypatch.setattr(
+        "core.infra.module_manager.ModuleManager.list_content_root_paths",
+        lambda kind: [root],
+    )
     return root
 
 
@@ -107,11 +111,11 @@ class TestDiscoveryService:
         found = DiscoveryService.discover_tags()
         assert found == []
 
-    def test_duplicate_meta_key_skips_second(self, tags_tree: Path):
+    def test_duplicate_meta_key_raises(self, tags_tree: Path):
         _write_tag(tags_tree / "a", meta_key="dup")
         _write_tag(tags_tree / "b", meta_key="dup")
-        found = DiscoveryService.discover_tags()
-        assert len([t for t in found if t.key == "dup"]) == 1
+        with pytest.raises(ValueError, match="Duplicate meta.key"):
+            DiscoveryService.discover_tags()
 
     def test_global_base_allows_omitted_mode(self, tags_tree: Path):
         folder = tags_tree / "demo" / "macro_rate"

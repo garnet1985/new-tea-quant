@@ -211,13 +211,18 @@ def load_kline_batch(
         return {sid: [] for sid in ids}
 
 
-def load_kline_latest_date(term: str = "daily") -> str:
-    """全市场指定周期最新 K 线日（YYYYMMDD）；失败返回 ``\"\"``。"""
+def load_kline_latest_date(term: str = "daily", as_of: str = "") -> str:
+    """全市场指定周期最新 K 线日（YYYYMMDD）；失败返回 ``\"\"``。
+
+    ``as_of`` 给出时，只取不晚于该日的最大日期。
+    """
     try:
         model = _kline_table()
         if model is None:
             return ""
-        return str(model.load_latest_date(str(term or "daily")) or "").strip()
+        return str(
+            model.load_latest_date(str(term or "daily"), as_of=str(as_of or "")) or ""
+        ).strip()
     except Exception as exc:
         logger.debug("load_kline_latest_date failed: %s", exc)
         return ""

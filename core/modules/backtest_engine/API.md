@@ -1,8 +1,8 @@
 # Backtest Engine API 文档
 
-**模块：** `modules.backtest_engine` · **版本：** `0.6.1`
+**模块：** `modules.backtest_engine` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -28,7 +28,7 @@
 
 ### run
 
-`BacktestEngine.run(mode, jobs, *, start="", end="", timeline=None, performance=None, task_name="", callbacks=None, enable_progress_display=True) -> RunResult`
+`BacktestEngine.run(mode, jobs, *, start="", end="", timeline=None, performance=None, task_name="", step_label="", callbacks=None, enable_progress_display=True) -> RunResult`
 
 - **状态：** `beta`
 - **描述：** 统一入口；`mode` 为 `"entity_based"` / `"slice_based"` 或 `BacktestEngine.Mode`
@@ -46,6 +46,7 @@
 | `timeline` | `list[str] \| None` | 可选开市日 points 覆盖 |
 | `performance` | `Optional[dict]` | 应用方 dispatch 配置（merge engine base） |
 | `task_name` | `str` | 展示/追踪名 |
+| `step_label` | `str` | 终端进度上的业务步骤，如「机会盘点」；空则沿用调度模式名 |
 | `callbacks` | `Optional[RunCallbacks]` | 生命周期钩子（含可选 `on_tick`） |
 | `enable_progress_display` | `bool` | 是否打 CMD 进度日志 |
 
@@ -140,7 +141,8 @@ callbacks = RunCallbacks(
 
 ## BacktestEngine.Performance
 
-**状态：** `beta`  
+**状态：** `beta`
+
 **描述：** worker.json `job_pipeline` profile 与 performance 字典解析（跨模块入口；禁止 deep-import `core.performance`）。
 
 | 符号 | 说明 |
@@ -162,7 +164,8 @@ performance = perf.resolve_entity_based_for_profile(perf.Profiles.TAG)
 
 ## BacktestEngine.Bench
 
-**状态：** `beta`  
+**状态：** `beta`
+
 **描述：** ``__performance__`` 开发基准（CLI ``be_perf_*``）。产品路径勿用；sys.path 插入仅发生在本模块内部。
 
 | 符号 | 说明 |

@@ -31,7 +31,10 @@ from core.modules.strategy.core.engines.shared.services.opportunity_factory impo
 from core.modules.strategy.core.engines.enumerator.common.state.investment_tracker import (
     InvestmentTracker,
 )
-from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import SafeBarValue
+from core.modules.strategy.core.engines.shared.services.safe_values.safe_bar_value import (
+    PriceLayer,
+    SafeBarValue,
+)
 from core.modules.strategy.core.services.entity_loader.strategy_data_resolver import (
     StrategyDataResolver,
 )
@@ -99,7 +102,18 @@ class SliceTaskState:
         self._base_data_key = str(resolver.base.get("data_key") or "").strip()
         if not self._base_data_key:
             raise ValueError("settings.data.base.data_key 不能为空")
-        self._min_required = resolver.min_required_records
+        # Ready / bar warmup follow runtime W_need (derived lookbacks), not bare min_required.
+        from core.modules.strategy.core.engines.shared.services.strategy_settings.data_settings import (
+            DataSettings,
+        )
+
+        w_need = int(DataSettings.derive_history_need(self.settings.raw_settings) or 0)
+        self._min_required = max(1, w_need or int(resolver.min_required_records or 1))
+        from core.modules.strategy.core.services.entity_loader.global_pit import (
+            GlobalPitCursor,
+        )
+
+        self._global_pit = GlobalPitCursor(self.global_data)
 
     @classmethod
     def from_job_context(cls, job_context: JobContext) -> "SliceTaskState":
@@ -163,10 +177,27 @@ class SliceTaskState:
             return
         self.entity_contracts = entity_contracts if isinstance(entity_contracts, dict) else {}
         self._contracts_token = token
-        if global_data is not None and isinstance(global_data, dict):
+        if (
+            global_data is not None
+            and isinstance(global_data, dict)
+            and global_data is not self.global_data
+        ):
+            from core.modules.strategy.core.services.entity_loader.global_pit import (
+                GlobalPitCursor,
+            )
+
             self.global_data = global_data
+            self._global_pit = GlobalPitCursor(global_data)
         if self.entity_contracts:
             self._refresh_ready_dates()
+            from core.modules.strategy.core.helpers.market_rules_providers import (
+                install_market_rules_providers_from_loaded,
+            )
+
+            install_market_rules_providers_from_loaded(
+                global_data=self.global_data,
+                entity_contracts=self.entity_contracts,
+            )
         else:
             self._ready_date_by_entity = {}
             self._job_min_ready_date = ""
@@ -182,15 +213,48 @@ class SliceTaskState:
         self._job_min_ready_date = AsOfSlice.job_min_ready_date(self._ready_date_by_entity)
         self._job_has_work = bool(self._job_min_ready_date)
 
+    def _any_live_holding(self) -> bool:
+        return any(tracker.has_live for tracker in self.trackers.values())
+
+    def _advance_live_holdings(
+        self,
+        *,
+        as_of: str,
+        sliced_by_entity: Dict[str, Dict[str, Any]],
+    ) -> int:
+        """活仓不受本窗 ready 门闩；有 bar 就 process_tick（出场/止损）。"""
+        hits = 0
+        perf = self.perf
+        for entity_id, tracker in self.trackers.items():
+            if not tracker.has_live:
+                continue
+            bar = AsOfSlice.base_bar(
+                sliced_by_entity.get(entity_id, {}),
+                base_data_key=self._base_data_key,
+                as_of=as_of,
+                min_required=1,
+            )
+            if bar is None:
+                continue
+            self._last_bar_by_entity[entity_id] = bar
+            if perf is not None:
+                perf.begin("enum_process_tick")
+            tracker.process_tick(as_of, bar)
+            if perf is not None:
+                perf.end("enum_process_tick", accumulate=True)
+            hits += 1
+        return hits
+
     def on_calendar_day(self, point: str, index: int) -> None:
         """推进时间(point) → 切数据 → 执行业务（装载由 BE 完成）。"""
         as_of = point  # 唯一时钟：BE Timeline / Orchestrator 传入的 point
         perf = self.perf
-
-        # —— 尽早短路：全 job 尚无任何 entity 达到 min_required ——
-        if (not self._job_has_work) or (
+        before_ready = (not self._job_has_work) or (
             self._job_min_ready_date and as_of < self._job_min_ready_date
-        ):
+        )
+
+        # —— 尽早短路：无活仓且全 job 尚未 ready ——
+        if before_ready and not self._any_live_holding():
             if perf is not None:
                 perf.record_calendar_day(
                     any_bar=False,
@@ -210,8 +274,25 @@ class SliceTaskState:
         if perf is not None:
             perf.end("enum_as_of_slice", accumulate=True)
 
-        # —— 执行业务 ——
+        # 活仓：窗局部 ready 不得挡住 process_tick
+        self._advance_live_holdings(as_of=as_of, sliced_by_entity=sliced_by_entity)
+
+        if before_ready:
+            # 仅推进活仓；不开新机会
+            if perf is not None:
+                perf.record_calendar_day(
+                    any_bar=True,
+                    bar_hits=0,
+                    bar_misses=0,
+                    as_of_slice_sec=0.0,
+                    skipped_before_ready=True,
+                )
+            return
+
+        # —— 未持仓实体：仍受 ready 门闩 ——
         for entity_id, tracker in self.trackers.items():
+            if tracker.has_live:
+                continue
             ready = self._ready_date_by_entity.get(entity_id) or ""
             if (not ready) or as_of < ready:
                 continue
@@ -276,16 +357,11 @@ class SliceTaskState:
             )
 
     def finalize(self, timeline: Timeline) -> Dict[str, Any]:
-        points = timeline.points
-        if points:
-            last_day = points[-1]
-            for entity_id, tracker in self.trackers.items():
-                if not tracker.has_live:
-                    continue
-                last_bar = self._last_bar_by_entity.get(entity_id)
-                if last_bar is None:
-                    continue
-                tracker.settle_incomplete(last_day, last_bar)
+        _ = timeline
+        for tracker in self.trackers.values():
+            if not tracker.has_live:
+                continue
+            tracker.finish_sample(self._last_bar_by_entity.get(tracker.entity_id))
 
         from core.modules.strategy.core.engines.enumerator.common.report_manager import (
             ReportManager,
@@ -333,9 +409,7 @@ class SliceTaskState:
         if bar is None:
             return
 
-        complete_data = dict(per_entity)
-        if self.global_data:
-            complete_data = {**self.global_data, **per_entity}
+        complete_data = self._global_pit.merge(per_entity, as_of)
 
         stock_info = self._stock_info.get(entity_id, {"id": entity_id})
         records = Records(
@@ -375,8 +449,8 @@ class SliceTaskState:
             stock_info=stock_info,
             trigger_date=as_of,
             trigger_price=SafeBarValue.float(bar, "close"),
-            trigger_price_raw=SafeBarValue.float(bar, "close", use_raw=True),
-            trigger_price_hfq=SafeBarValue.float(bar, "close", use_hfq=True),
+            trigger_price_raw=SafeBarValue.float(bar, "close", layer=PriceLayer.RAW),
+            trigger_price_hfq=SafeBarValue.float(bar, "close", layer=PriceLayer.HFQ),
             status_tags_provider=self.entity_contracts.get(DATA_KEY.STOCK_ST_PERIODS),
             hook_runtime=self.hook_runtime,
         )
@@ -407,10 +481,7 @@ class SliceTaskState:
                 is None
             ):
                 continue
-            if self.global_data:
-                packed = {**self.global_data, **per_entity}
-            else:
-                packed = dict(per_entity)
+            packed = self._global_pit.merge(per_entity, as_of)
             base_rows = packed.get(self._base_data_key)
             if isinstance(base_rows, list) and "klines" not in packed:
                 packed["klines"] = base_rows

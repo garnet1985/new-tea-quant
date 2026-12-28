@@ -1,8 +1,8 @@
 # Discovery — 架构
 
-**模块：** `infra.discovery` · **版本：** `0.6.1`
+**模块：** `infra.discovery` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 统一发现基础设施：门面 `Discovery` + 实现包 `core/`。词条见 [glossary.yaml](../glossary.yaml)。
 
@@ -50,7 +50,7 @@ core/infra/discovery/
 
 ```mermaid
 flowchart TB
-  Caller["调用方<br/>modules / bff / infra.ai"] --> Facade[Discovery]
+  Caller[调用方] --> Facade[Discovery]
   Facade --> FileNS[file]
   Facade --> DiscoverNS[discover]
   Facade --> ClassNS[class_discovery]
@@ -94,7 +94,7 @@ flowchart LR
 
 ## 相关文档
 
-- [用户指南](./USER_GUIDE.md)
 - [API.md](../API.md)
 - [术语表](../glossary.yaml)
+- [设计](./DESIGN.md)
 - [决策](./DECISIONS.md)

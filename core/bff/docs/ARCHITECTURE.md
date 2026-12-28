@@ -1,8 +1,8 @@
 # BFF 架构
 
-**模块：** `bff` · **版本：** `0.6.1`
+**模块：** `bff` · **版本：** `0.6.2`
 
-**最低支持核心版本：** `0.6.1`
+**最低兼容核心版本：** `0.6.2`
 
 `core/bff`：FED 的 Flask HTTP 编排层。领域执行在 `core.modules` / `core.infra`；本模块不做对外 Python Facade / contracts。
 
@@ -32,6 +32,7 @@ core/bff/
     tag/                 # routes/ + helpers/
     post_process/        # adapters / processors catalog + mutate
     series_relation/     # catalog + run / results
+    dashboard/           # stock list + kline chart + finance
   docs/
 ```
 
@@ -52,6 +53,7 @@ flowchart TB
       Tag[tag]
       PP[post_process]
       SR[series_relation]
+      Dash[dashboard]
     end
   end
   subgraph core [Core execution]
@@ -61,8 +63,8 @@ flowchart TB
   FED -->|/api| App
   App --> Shared
   App --> domains
-  Plat & Data & Strat & Tag & PP & SR --> Mod
-  Plat & Data & Strat & Tag & PP & SR --> Inf
+  Plat & Data & Strat & Tag & PP & SR & Dash --> Mod
+  Plat & Data & Strat & Tag & PP & SR & Dash --> Inf
   App --> Static[static_ui FED build]
 ```
 
@@ -95,7 +97,6 @@ flowchart TB
 ## 相关文档
 
 - [`../README.md`](../README.md)
-- [`USER_GUIDE.md`](USER_GUIDE.md)
 - [`GROUPING.md`](GROUPING.md) — 业务域与 URL
 - [`ORCHESTRATION.md`](ORCHESTRATION.md) — 路由编排索引
 - [`routes/`](routes/) — 各域路由细节

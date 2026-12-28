@@ -232,13 +232,13 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
             flush=True,
         )
 
-    print("\n[检查] module_info 新 schema（package/group/min_core_version/locale）…", flush=True)
+    print("\n[检查] module_info 新 schema（package/group/min_compatible_core/locale）…", flush=True)
     schema_issues = validate_module_info_schema()
     if schema_issues:
         return _stop("module_info schema 校验未通过", schema_issues)
     else:
         print(
-            f"  {CmdLayout.icon.i('success')} package/group/min_core_version/locale(en) 与 core 版本一致",
+            f"  {CmdLayout.icon.i('success')} package/group/min_compatible_core/locale(en) 与 core 版本一致",
             flush=True,
         )
 
@@ -257,7 +257,7 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
         return _stop("模块文档版本校验未通过", doc_issues)
     else:
         print(
-            f"  {CmdLayout.icon.i('success')} 文首 模块·版本 + 最低支持核心版本 / glossary Version+Compatible-Core 与 module_info 一致",
+            f"  {CmdLayout.icon.i('success')} 文首 模块·版本 + 最低兼容核心版本 / glossary Version+Compatible-Core 与 module_info 一致",
             flush=True,
         )
 
@@ -332,4 +332,9 @@ def run_publish_prep(opts: PublishPrepOptions) -> int:
             f"请继续：更新 CHANGELOG v{version}、按需更新模块文档与 module_info 依赖项，然后提交/打 tag。",
             flush=True,
         )
+    print(
+        f"{CmdLayout.icon.i('warning')} 请人工 review 产品 wiki 是否仍最新："
+        "modules.ntq_knowledge（explain 答 App 问题以 wiki 为准；与模块 API.md 冲突时先改 wiki）。",
+        flush=True,
+    )
     return 0

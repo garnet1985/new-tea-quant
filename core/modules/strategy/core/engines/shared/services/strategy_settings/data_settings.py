@@ -47,11 +47,83 @@ class DataSettings(SettingsBase):
         except (TypeError, ValueError):
             return 0
 
+    def history_need_records(self) -> int:
+        """运行时 ``W_need``：声明回望的 max；不写回 settings、不进指纹派生字段。"""
+        return self.derive_history_need(self.raw_settings)
+
+    @classmethod
+    def derive_history_need(cls, raw_settings: Mapping[str, Any]) -> int:
+        """``max(min_required, history_lookback, core.lookback_*, 指标 length/…)``。
+
+        仅从已进 ``execute_fp`` 的 ``data`` / ``core`` 读；返回 0 表示调用方再用默认。
+        """
+        if not isinstance(raw_settings, Mapping):
+            return 0
+        data = raw_settings.get("data")
+        data = data if isinstance(data, Mapping) else {}
+        core = raw_settings.get("core")
+        core = core if isinstance(core, Mapping) else {}
+
+        values: List[int] = []
+        cls._append_positive_int(values, data.get("min_required_records"))
+        cls._append_positive_int(values, data.get("history_lookback"))
+
+        for key, raw in core.items():
+            name = str(key or "")
+            if name == "min_required_records" or "lookback" in name:
+                cls._append_positive_int(values, raw)
+
+        blocks: List[Any] = [data.get("base")]
+        required = data.get("required")
+        if isinstance(required, list):
+            blocks.extend(required)
+        for block in blocks:
+            if isinstance(block, Mapping):
+                values.extend(cls.indicator_lookback_lengths(block.get("indicators")))
+
+        return max(values) if values else 0
+
+    @classmethod
+    def indicator_lookback_lengths(cls, indicators: Any) -> List[int]:
+        """从 ``indicators`` 声明收集正整数窗长（``length`` / ``fast`` / ``slow`` / …）。"""
+        if not isinstance(indicators, Mapping):
+            return []
+        out: List[int] = []
+        for _name, specs in indicators.items():
+            items: Sequence[Any]
+            if isinstance(specs, Mapping):
+                items = (specs,)
+            elif isinstance(specs, Sequence) and not isinstance(specs, (str, bytes)):
+                items = specs
+            else:
+                continue
+            for spec in items:
+                if not isinstance(spec, Mapping):
+                    continue
+                for key in ("length", "window", "fast", "slow", "signal"):
+                    if key in spec:
+                        cls._append_positive_int(out, spec.get(key))
+        return out
+
+    @staticmethod
+    def _append_positive_int(out: List[int], raw: Any) -> None:
+        try:
+            n = int(raw)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return
+        if n > 0:
+            out.append(n)
+
     @property
     def stock_list_filter(self) -> Dict[str, Any]:
         """原始 ``data.stock_list_filter`` 块；省略时 ``{}``。"""
         block = self.data.get("stock_list_filter")
         return dict(block) if isinstance(block, dict) else {}
+
+    def listed_during_backtest(self) -> bool:
+        """``stock_list_filter.period = pit``：只要回测区间里曾经上市，而不是今天的在市状态。"""
+        block = self.stock_list_filter
+        return str(block.get("period") or "").strip().lower() == "pit"
 
     def normalized_stock_list_filter(self) -> Optional[Dict[str, Dict[str, List[Any]]]]:
         """规范化后的 include/exclude；无约束时返回 ``None``。"""
@@ -145,11 +217,16 @@ class DataSettings(SettingsBase):
             raise ValueError("data.stock_list_filter 须为 dict")
         if not raw:
             return None
-        unknown = set(raw) - {"include", "exclude"}
+        unknown = set(raw) - {"include", "exclude", "period"}
         if unknown:
             raise ValueError(
-                "data.stock_list_filter 仅允许 include/exclude，多余键: "
+                "data.stock_list_filter 仅允许 include/exclude/period，多余键: "
                 + ", ".join(sorted(str(k) for k in unknown))
+            )
+        period = str(raw.get("period") or "").strip().lower()
+        if period and period != "pit":
+            raise ValueError(
+                "data.stock_list_filter.period 只允许 pit（回测区间内曾上市）"
             )
         include = cls._normalize_filter_side(raw.get("include"), side="include")
         exclude = cls._normalize_filter_side(raw.get("exclude"), side="exclude")

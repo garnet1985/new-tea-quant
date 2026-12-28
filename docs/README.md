@@ -4,13 +4,15 @@
 
 配置约定见模块文档（如 [`project_context`](../core/infra/project_context/README.md)）与 `core/default_config/` JSON；不再在仓库根 `docs/` 单独维护配置专题。
 
-## 用户指南（userspace）
+## 怎么用
 
-- [策略开发](../userspace/strategies/USER_GUIDE.md)
-- [数据源扩展](../userspace/extensions/data_source/USER_GUIDE.md)
-- [标签扩展](../userspace/extensions/tags/USER_GUIDE.md)
-- [后续处理扩展](../userspace/extensions/post_process/README.md)
+用户怎么用写在知识库，白话：
+
+- [如何编写策略](../core/modules/ntq_knowledge/wiki/wiki/strategy/write_strategy.md)
+- [创建标签](../core/modules/ntq_knowledge/wiki/wiki/create_tag.md)
+- [怎么更新行情](../core/modules/ntq_knowledge/wiki/wiki/ops/renew_data.md)
 - [PostProcess 模块](../core/modules/post_process/README.md)
+- [用户空间](../userspace/README.md)
 
 ## Docker
 
@@ -30,13 +32,14 @@
 
 - **核心引擎：** [strategy](../core/modules/strategy/README.md)、[backtest_engine](../core/modules/backtest_engine/README.md)、[cli](../core/modules/cli/README.md)
 - **数据：** [data_manager](../core/modules/data_manager/README.md)、[data_source](../core/modules/data_source/README.md)、[data_contract](../core/modules/data_contract/README.md)
-- **分析：** [analysis](../core/modules/analysis/README.md)、[indicator](../core/modules/indicator/README.md)、[market_rules](../core/modules/market_rules/README.md)、[series_relation](../core/modules/series_relation/README.md)、[tag](../core/modules/tag/README.md)
+- **分析：** [analysis](../core/modules/analysis/README.md)、[indicator](../core/modules/indicator/README.md)、[market_rules](../core/modules/market_rules/README.md)、[series_relation](../core/modules/series_relation/README.md)、[dashboard](../core/modules/dashboard/README.md)、[tag](../core/modules/tag/README.md)
 - **Agent：** [agent](../core/modules/agent/README.md)
 - **后处理：** [post_process](../core/modules/post_process/README.md)
 
-## 用户空间自定义模块（`userspace/modules/`）
+## 用户空间（`userspace/`）
 
-- **`modules.ntq_external`**（`package: custom` / `group: official`）：官网客户端（会员 AI / 反馈 / 数据包）。源码不在 git 树内跟踪，随安装包 [`userspace.zip`](../core/infra/setup/core/steps/init_userspace/assets/userspace.zip) 下发（维护者用 `devcli.py pu` 打包）。机制见 [user_extensibility/DESIGN.md](backlog/user_extensibility/DESIGN.md)。本地安装后路径为 `userspace/modules/ntq_external/`。
+- [userspace/README.md](../userspace/README.md)：`strategies/`、`extension/`、`modules/`、`system/`
+- **`modules.ntq_external`**（`package: core`）：官网客户端（会员 AI / 反馈 / 数据包 / 续传）。路径 `core/modules/ntq_external/`。
 
 ## 维护者入口
 
@@ -52,8 +55,8 @@
 
 ## Backlog
 
-- [docs/backlog/](./backlog/README.md) — 未完成 / 有意推迟（cleanup、Agent 步数、自动升级、专题归档等）
-- 自动升级设计：[updater notes](../core/infra/updater/docs/notes/auto_upgrade_design.md) · [实施 TODO](./backlog/auto_upgrade/TODO.md)
+- [docs/backlog/](./backlog/README.md) — 未完成 / 有意推迟（模块清理、Agent 步数、Agent 未竟项、模块可扩展性）
+- 自动升级设计：[updater notes](../core/infra/updater/docs/notes/auto_upgrade_design.md)
 
 ## 归档
 

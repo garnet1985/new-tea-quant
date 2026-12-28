@@ -88,6 +88,7 @@ class TestStrategyDataResolverAutoInject:
         )
         keys = [item["data_key"] for item in resolver.issue_declarations()]
         assert DATA_KEY.STOCK_ST_PERIODS in keys
+        assert DATA_KEY.STOCK_HALT_PERIODS in keys
         assert keys[0] == "stock.kline.daily"
 
     def test_does_not_duplicate_when_user_declared(self) -> None:
@@ -121,6 +122,40 @@ class TestStrategyDataResolverAutoInject:
         )
         keys = [item["data_key"] for item in resolver.issue_declarations()]
         assert DATA_KEY.STOCK_ST_PERIODS not in keys
+        assert DATA_KEY.STOCK_HALT_PERIODS not in keys
+
+    def test_injects_without_mount_using_default_market(self) -> None:
+        from core.modules.market_rules import MarketRules
+
+        MarketRules.reset()
+        resolver = StrategyDataResolver(
+            {
+                "data": {
+                    "base": {"data_key": "stock.kline.daily", "params": {}},
+                    "required": [],
+                }
+            }
+        )
+        keys = [item["data_key"] for item in resolver.issue_declarations()]
+        assert DATA_KEY.STOCK_ST_PERIODS in keys
+        assert DATA_KEY.STOCK_HALT_PERIODS in keys
+
+    def test_settings_market_id_wins_over_mounted_market(self) -> None:
+        from core.modules.market_rules import MarketRules
+
+        MarketRules.mount("china_a_stock")
+        resolver = StrategyDataResolver(
+            {
+                "market_id": "hong_kong",
+                "data": {
+                    "base": {"data_key": "stock.kline.daily", "params": {}},
+                    "required": [],
+                },
+            }
+        )
+        keys = [item["data_key"] for item in resolver.issue_declarations()]
+        assert DATA_KEY.STOCK_ST_PERIODS not in keys
+        assert DATA_KEY.STOCK_HALT_PERIODS in keys
 
     def test_skips_st_periods_on_hong_kong_mount(self) -> None:
         from core.modules.market_rules import MarketRules
@@ -136,6 +171,7 @@ class TestStrategyDataResolverAutoInject:
         )
         keys = [item["data_key"] for item in resolver.issue_declarations()]
         assert DATA_KEY.STOCK_ST_PERIODS not in keys
+        assert DATA_KEY.STOCK_HALT_PERIODS in keys
 
 
 class TestStockStPeriodsDiscovery:

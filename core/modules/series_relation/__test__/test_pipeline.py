@@ -159,6 +159,41 @@ def test_runner_writes_artifacts(tmp_path: Path) -> None:
     assert (tmp_path / "results" / "report.txt").is_file()
 
 
+def test_runner_ffill_carries_sparse_series_onto_union(tmp_path: Path) -> None:
+    daily = ["20200102", "20200103", "20200106", "20200107"]
+
+    def load_rows(data_key: str, *, entity_id: str = ""):
+        if "lpr" in data_key:
+            return [{"date": "20200103", "lpr_1y": 3.45}, {"date": "20200107", "lpr_1y": 3.40}]
+        return [{"date": d, "close": 100.0 + i} for i, d in enumerate(daily)]
+
+    settings = {
+        "meta": {"key": "ffill_demo"},
+        "series": [
+            {"data_key": "macro.lpr", "field": "lpr_1y", "label": "LPR", "scope": "global"},
+            {
+                "data_key": "stock.kline.daily",
+                "entity_id": "000300.SH",
+                "field": "close",
+                "label": "IDX",
+                "scope": "per_entity",
+            },
+        ],
+        "range": {"start_date": "", "end_date": ""},
+        "normalize": "none",
+        "fill": "ffill",
+        "analyze": False,
+    }
+    run_relation(settings, output_dir=tmp_path / "results", load_rows=load_rows)
+    series_doc = json.loads((tmp_path / "results" / "series.json").read_text())
+    lpr = next(item for item in series_doc["series"] if item["label"] == "LPR")
+    by_date = {str(pt["date"]): pt["raw"] for pt in lpr["points"]}
+    assert "20200102" not in by_date
+    assert by_date["20200103"] == pytest.approx(3.45)
+    assert by_date["20200106"] == pytest.approx(3.45)
+    assert by_date["20200107"] == pytest.approx(3.40)
+
+
 def test_rolling_stability_answers_plainly() -> None:
     from core.modules.series_relation.core.pipeline.cli_report import (
         format_rolling_stability,

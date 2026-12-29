@@ -18,6 +18,7 @@ import {
   getSeriesRelationPath,
 } from 'api/seriesRelationApi';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { localizedText } from './seriesRelationConstants';
 import './seriesRelationPage.scss';
 
 const LOCALE_PREFIX = 'ui.series_relation.';
@@ -71,7 +72,7 @@ function SeriesRelationListPage() {
     if (!q) return rows;
     return rows.filter((r) => {
       const key = String(r.key || '').toLowerCase();
-      const label = String(r.display_name || '').toLowerCase();
+      const label = localizedText(r.display_name).toLowerCase();
       return key.includes(q) || label.includes(q);
     });
   }, [rows, nameQuery]);
@@ -108,7 +109,7 @@ function SeriesRelationListPage() {
           to={getSeriesRelationPath(params.row.key)}
           className="ntq-srel-list-link"
         >
-          {params.value || params.row.key}
+          {localizedText(params.value, params.row.key) || params.row.key}
         </RouterLink>
       ),
     },

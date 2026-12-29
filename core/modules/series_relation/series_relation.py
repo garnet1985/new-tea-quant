@@ -69,8 +69,12 @@ class SeriesRelation:
         raw = dict(settings or {})
         meta = dict(raw.get("meta") or {}) if isinstance(raw.get("meta"), Mapping) else {}
         meta["key"] = key
-        if not str(meta.get("display_name") or "").strip():
-            meta["display_name"] = key
+        from core.infra.locale import resolve_localized
+
+        display_name = str(resolve_localized(meta.get("display_name")) or "").strip()
+        if not display_name or display_name == "[object Object]":
+            display_name = key
+        meta["display_name"] = display_name
         raw["meta"] = meta
 
         checked = SeriesRelation.validate(raw)

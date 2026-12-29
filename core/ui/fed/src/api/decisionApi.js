@@ -358,20 +358,35 @@ function mapIndicatorSeries(raw) {
 
 const LONG = { timeoutMs: HTTP_TIMEOUT_MS.LONG };
 
+/** StrictMode / 同页连挂：同 URL 的 GET 合并成一次 in-flight。 */
+const _getInflight = new Map();
+
+function coalesceGet(key, factory) {
+  const existing = _getInflight.get(key);
+  if (existing) return existing;
+  const pending = Promise.resolve()
+    .then(factory)
+    .finally(() => {
+      if (_getInflight.get(key) === pending) _getInflight.delete(key);
+    });
+  _getInflight.set(key, pending);
+  return pending;
+}
+
 export async function fetchDecisionSessions(strategyName, { versionId } = {}) {
-  const json = await request.getJson(
-    withVersion(apiDecisionSessions(strategyName), versionId),
-    LONG,
-  );
-  const m = unwrapMessage(json);
-  return {
-    versionId: String(m.version_id || ''),
-    strategyKey: String(m.strategy_key || ''),
-    hasPortfolio: Boolean(m.has_portfolio),
-    sessions: (m.sessions || []).map(mapDecisionSessionRow),
-    lastSessionId: String(m.last_session_id || m.lastSessionId || ''),
-    hasCompleted: Boolean(m.has_completed),
-  };
+  const url = withVersion(apiDecisionSessions(strategyName), versionId);
+  return coalesceGet(`list:${url}`, async () => {
+    const json = await request.getJson(url, LONG);
+    const m = unwrapMessage(json);
+    return {
+      versionId: String(m.version_id || ''),
+      strategyKey: String(m.strategy_key || ''),
+      hasPortfolio: Boolean(m.has_portfolio),
+      sessions: (m.sessions || []).map(mapDecisionSessionRow),
+      lastSessionId: String(m.last_session_id || m.lastSessionId || ''),
+      hasCompleted: Boolean(m.has_completed),
+    };
+  });
 }
 
 export async function openDecisionSession(strategyName, {
@@ -388,11 +403,14 @@ export async function openDecisionSession(strategyName, {
 }
 
 export async function fetchDecisionSession(strategyName, sessionId, { versionId } = {}) {
-  const json = await request.getJson(
-    withVersion(`${apiDecisionSessions(strategyName)}/${encodeURIComponent(sessionId)}`, versionId),
-    LONG,
+  const url = withVersion(
+    `${apiDecisionSessions(strategyName)}/${encodeURIComponent(sessionId)}`,
+    versionId,
   );
-  return mapDecisionSnapshot(unwrapMessage(json));
+  return coalesceGet(`session:${url}`, async () => {
+    const json = await request.getJson(url, LONG);
+    return mapDecisionSnapshot(unwrapMessage(json));
+  });
 }
 
 export async function deleteDecisionSession(strategyName, sessionId, { versionId } = {}) {
@@ -451,14 +469,14 @@ export async function nextDecisionDay(strategyName, sessionId, { versionId } = {
 }
 
 export async function fetchDecisionHoldings(strategyName, sessionId, { versionId } = {}) {
-  const json = await request.getJson(
-    withVersion(
-      `${apiDecisionSessions(strategyName)}/${encodeURIComponent(sessionId)}/holdings`,
-      versionId,
-    ),
-    LONG,
+  const url = withVersion(
+    `${apiDecisionSessions(strategyName)}/${encodeURIComponent(sessionId)}/holdings`,
+    versionId,
   );
-  return mapDecisionHoldings(unwrapMessage(json));
+  return coalesceGet(`holdings:${url}`, async () => {
+    const json = await request.getJson(url, LONG);
+    return mapDecisionHoldings(unwrapMessage(json));
+  });
 }
 
 export async function fetchDecisionReport(strategyName, sessionId, { versionId } = {}) {

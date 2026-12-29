@@ -179,6 +179,8 @@ export function InvestDialog({
     ? Number(row.suggestedCash)
     : null;
   const picked = Number(row?.pickedShares || 0) > 0;
+  const suggestedShares = Number(row?.suggestedShares) || 0;
+  const usingSuggested = hasSuggested && parsed === suggestedShares;
   const namePart = row
     ? t('ui.decision.invest.title_name', ' {label}', {
       label: opportunityStockLabel(row),
@@ -190,13 +192,18 @@ export function InvestDialog({
       onClose={submitting ? undefined : onCancel}
       title={t('ui.decision.invest.title', '投资{name}', { name: namePart })}
       size="sm"
+      className="decision-invest-dialog"
       actions={(
         <>
           {picked ? (
             <Button variant="glass" onClick={onClear} disabled={submitting}>
               {t('ui.decision.invest.clear', '取消本次投资')}
             </Button>
-          ) : null}
+          ) : (
+            <Button variant="ghost" onClick={onCancel} disabled={submitting}>
+              {t('ui.decision.invest.cancel', '取消')}
+            </Button>
+          )}
           <Button variant="primary" onClick={onConfirm} disabled={submitting}>
             {t('ui.decision.invest.confirm', '确认')}
           </Button>
@@ -204,42 +211,57 @@ export function InvestDialog({
       )}
     >
       {row ? (
-        <div className="ntq-decision-stack ntq-decision-stack--gap-lg">
-          <span className="ntq-muted">
-            {t('ui.decision.invest.price_line', '成交价 {price}', {
-              price: formatMoney(row.price),
-            })}
-            {notional
-              ? t('ui.decision.invest.price_about', ' · 约 {notional}', { notional })
-              : ''}
-          </span>
+        <div className="decision-invest-form">
+          <div className="decision-invest-metrics">
+            <div className="decision-invest-metric">
+              <span className="decision-invest-metric__label">
+                {t('ui.decision.invest.price_label', '成交价')}
+              </span>
+              <span className="decision-invest-metric__value">
+                {formatMoney(row.price)}
+              </span>
+            </div>
+            <div className="decision-invest-metric">
+              <span className="decision-invest-metric__label">
+                {t('ui.decision.invest.notional_label', '预计金额')}
+              </span>
+              <span className="decision-invest-metric__value">
+                {notional || '—'}
+              </span>
+            </div>
+          </div>
           {hasSuggested ? (
-            <div>
-              <span className="ntq-decision-subtitle ntq-decision-strong">
+            <button
+              type="button"
+              className={`decision-invest-suggest${usingSuggested ? ' is-active' : ''}`}
+              onClick={onApplySuggested}
+              disabled={submitting}
+            >
+              <span className="decision-invest-suggest__kicker">
                 {t('ui.decision.invest.suggest', '推荐买入')}
               </span>
-              <Button variant="glass" onClick={onApplySuggested} disabled={submitting}>
+              <span className="decision-invest-suggest__main">
                 {t('ui.decision.invest.suggest_btn', '{shares} 股', {
-                  shares: Number(row.suggestedShares).toLocaleString(),
+                  shares: suggestedShares.toLocaleString(),
                 })}
                 {suggestedCash != null
                   ? t('ui.decision.invest.suggest_cash', '（约 {cash} 元）', {
                     cash: Number(suggestedCash).toLocaleString(),
                   })
                   : ''}
-              </Button>
+              </span>
               {row.suggestedBasis ? (
-                <div className="ntq-caption ntq-muted">
+                <span className="decision-invest-suggest__basis">
                   {row.suggestedBasis}
-                </div>
+                </span>
               ) : null}
-            </div>
+            </button>
           ) : (
             <span className="ntq-muted">
               {t('ui.decision.invest.no_suggest', '暂无推荐买入')}
             </span>
           )}
-          <div>
+          <div className="decision-invest-shares">
             <span className="ntq-decision-subtitle ntq-decision-strong">
               {t('ui.decision.invest.shares_label', '股数')}
             </span>
@@ -271,7 +293,7 @@ export function InvestDialog({
             inputProps={{ maxLength: NOTE_MAX }}
             maxWidth={false}
             hint={`${String(note || '').length}/${NOTE_MAX}`}
-            rows={3}
+            rows={2}
           />
         </div>
       ) : null}

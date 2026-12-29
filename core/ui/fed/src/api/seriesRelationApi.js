@@ -1,4 +1,5 @@
 import request, { API_VERSION_PREFIX } from 'service/request';
+import { localizedText } from 'pages/seriesRelationPage/seriesRelationConstants';
 
 const API_LIST = `${API_VERSION_PREFIX}/series-relations/list`;
 
@@ -53,7 +54,7 @@ export async function fetchSeriesRelationList({ page = 1, limit = 100 } = {}) {
   return {
     data: items.map((item) => ({
       key: String(item.key || '').trim(),
-      display_name: String(item.display_name || item.key || '').trim(),
+      display_name: localizedText(item.display_name, item.key),
       relative_path: String(item.relative_path || item.key || '').trim(),
       has_results: Boolean(item.has_results),
     })),
@@ -66,7 +67,7 @@ export async function fetchSeriesRelationScene(key) {
   const m = json?.message || {};
   return {
     key: String(m.key || key).trim(),
-    display_name: String(m.display_name || '').trim(),
+    display_name: localizedText(m.display_name, m.key || key),
     settings: m.settings && typeof m.settings === 'object' ? m.settings : {},
     has_results: Boolean(m.has_results),
     max_series: Number(m.max_series) || 6,

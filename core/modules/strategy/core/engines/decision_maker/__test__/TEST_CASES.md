@@ -37,7 +37,7 @@
 | `test_asof_stats_exclude_future_exits` | `test_decision_maker.py` | as-of 胜率不含未到期机会 |
 | `test_asof_stats_ticker_completed_before_decision_day` | `test_decision_maker.py` | D 日该标的胜率只统计 exit_date < D 的已完成机会盘点 |
 | `test_asof_stats_skip_open_lifecycle` | `test_decision_maker.py` | 持仓未归零的机会盘点行不计 as-of 胜率 |
-| `test_opportunity_list_uses_per_ticker_asof` | `test_decision_maker.py` | 机会列表胜率按标的 as-of，不是全策略同一数字 |
+| `test_opportunity_list_uses_per_ticker_asof` | `test_decision_maker.py` | 机会列表胜率按标的 as-of，不是全策略同一数字；一次扫描与逐票 as-of 一致 |
 | `test_pick_done_reset_and_lot_error` | `test_decision_maker.py` | 手数校验、覆盖草稿、done/reset |
 | `test_set_pick_cash_floors_to_lot` | `test_decision_maker.py` | 填金额按手数折成可买股数 |
 | `test_next_requires_done_empty_means_skip` | `test_decision_maker.py` | 空仓 next 跳过买入；未持有的出场不停钟 |

@@ -6,6 +6,43 @@
   box-sizing: border-box;
 }
 
+// Windows 默认滚动条又宽又亮，Mac 上看不出来。全局收成细条，去掉两端箭头。
+// 不引入 OverlayScrollbars / SimpleBar：它们会接管滚动容器，容易和表格虚拟滚动、吸顶打架。
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.38) transparent;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.38);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.58);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 // 链接 / 导航类：hover·focus 变色统一过渡（button / input 在各自样式里接同一 token）
 a {
   transition: var(--ui-transition-colors);
@@ -15,6 +52,7 @@ html {
   height: 100%;
   // rem 基准保持浏览器默认 16px（勿改成 14）；1rem = 16px
   background-color: var(--ntq-ink);
+  color-scheme: dark;
   // 勿设 overflow-x: auto/hidden：会连带把 overflow-y 算成 scroll 容器，导致 position:sticky 失效。
   // 窄于 min-width 时仍靠视口横向滚动（body min-width）。
 }
@@ -57,6 +95,13 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     inset 0 -1px 0 rgba(6, 6, 18, 0.35) !important;
   position: relative;
+  overflow: hidden;
+}
+
+// MUI Dialog paper 默认 overflowY:auto，特异性高于上面的 overflow:hidden。
+// ::after 的 inset:-1px 会把纸面撑出 1px，短确认框也会露出整条滚动条。
+// 长内容仍由 DialogContent 自己 overflow-y:auto。
+.MuiPaper-root.MuiDialog-paper {
   overflow: hidden;
 }
 

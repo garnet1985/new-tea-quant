@@ -43,6 +43,7 @@
 | `test_validate_ok` | `test_settings.py` | 最小合法配置通过 |
 | `test_reject_max_series_in_settings_and_over_limit` | `test_settings.py` | `max_series` 不得写在 settings，且序列数不得超限 |
 | `test_per_entity_requires_entity` | `test_settings.py` | 逐股模式必须给 `entity` |
+| `test_validate_resolves_localized_display_name` | `test_settings.py` | `loc()` 显示名收成当前语言字符串 |
 
 ## Scenario：pipeline
 
@@ -53,6 +54,7 @@
 | `test_weak_shape_marks_lead_scale_untrusted` | `test_pipeline.py` | 形状不符时滞后与缩放标记不可信 |
 | `test_pairwise_insufficient_overlap` | `test_pipeline.py` | 重叠不足时 `reliable=False` |
 | `test_runner_writes_artifacts` | `test_pipeline.py` | 四个产物文件落盘 |
+| `test_runner_ffill_carries_sparse_series_onto_union` | `test_pipeline.py` | `fill=ffill` 时低频序列补到并集日历 |
 | `test_rolling_stability_answers_plainly` | `test_pipeline.py` | 滚动结论有平实文本 |
 
 ## Scenario：strategy_sim

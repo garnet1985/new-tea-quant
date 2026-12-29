@@ -31,6 +31,7 @@ import {
   emptySettings,
   getFillOptions,
   getNormalizeOptions,
+  localizedText,
   normalizeSettings,
 } from './seriesRelationConstants';
 import './seriesRelationPage.scss';
@@ -52,7 +53,9 @@ function SeriesRelationDetailPage() {
   const [draft, setDraft] = useState(() => {
     if (navState.isNew && keyFromPath) {
       const base = emptySettings(keyFromPath);
-      if (navState.display_name) base.meta.display_name = String(navState.display_name);
+      if (navState.display_name) {
+        base.meta.display_name = localizedText(navState.display_name, keyFromPath);
+      }
       return base;
     }
     return emptySettings(keyFromPath);
@@ -124,7 +127,9 @@ function SeriesRelationDetailPage() {
         setDraft((prev) => {
           if (prev?.meta?.key === key) return prev;
           const base = emptySettings(key);
-          if (navState.display_name) base.meta.display_name = String(navState.display_name);
+          if (navState.display_name) {
+            base.meta.display_name = localizedText(navState.display_name, key);
+          }
           return base;
         });
         setResults(null);
@@ -264,7 +269,7 @@ function SeriesRelationDetailPage() {
         meta: {
           ...draft.meta,
           key,
-          display_name: String(draft.meta.display_name || '').trim() || key,
+          display_name: localizedText(draft.meta.display_name, key) || key,
         },
       },
     };
@@ -345,7 +350,7 @@ function SeriesRelationDetailPage() {
   const canAdd = seriesCount < maxSeries;
   const hasResults = Boolean(results?.has_results);
   const busy = saving || running || pageLoading;
-  const displayName = draft?.meta?.display_name || keyFromPath;
+  const displayName = localizedText(draft?.meta?.display_name, keyFromPath) || keyFromPath;
   const sceneKey = draft?.meta?.key || keyFromPath;
 
   return (

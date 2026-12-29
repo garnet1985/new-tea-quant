@@ -10,6 +10,7 @@
   box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.5) !important;
   backdrop-filter: blur(var(--ui-blur-md));
   -webkit-backdrop-filter: blur(var(--ui-blur-md));
+  overflow: hidden;
 }
 
 .ntq-dialog__title {

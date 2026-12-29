@@ -77,7 +77,7 @@
 `Strategy.decision_repl(key_or_id, *, version_id=None, session_id=None, new_session=False) -> int`
 
 - **状态：** `beta`
-- **描述：** 决策者（当前策略 `portfolio` 回放）。须已有机会盘点 version（默认当前 `settings.py` 指纹，与 `so` 相同）。不是 `SimulateKind`，不进指纹缓存。磁盘 `{vid}/decision/{dm_id}/`。CLI：`sd` / `sdl` / `sdd`。口径见 [docs/notes/DECISION_MAKER.md](./docs/notes/DECISION_MAKER.md)。
+- **描述：** 决策者（当前策略 `portfolio` 回放）。须已有机会盘点 version（默认当前 `settings.py` 指纹，与 `so` 相同）。不是 `SimulateKind`，不进指纹缓存。磁盘 `{vid}/decision/{dm_id}/`。`decision_list` / `decision_delete` 只定位 version 并读写会话目录，不展开枚举时间线。打开一局时枚举结果读一遍并在进程内按 version 缓存。CLI：`sd` / `sdl` / `sdd`。口径见 [docs/notes/DECISION_MAKER.md](./docs/notes/DECISION_MAKER.md)。
 
 ### list_strategies / list_enabled_strategies / list_enabled_keys / list_strategy_infos
 

@@ -39,12 +39,15 @@ class SeriesRelationScenes:
         if info is None:
             return {"success": False, "error": f"未找到: {key}"}
         results = SeriesRelation.load_results(info.key)
+        from core.infra.locale import resolve_localized
+
+        settings = resolve_localized(info.settings)
         return {
             "success": True,
             "key": info.key,
             "display_name": info.display_name,
             "relative_path": info.relative_path,
-            "settings": info.settings,
+            "settings": settings if isinstance(settings, dict) else {},
             "has_results": bool(results.get("has_results")),
             "max_series": SeriesRelation.MAX_SERIES,
         }

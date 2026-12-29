@@ -89,13 +89,9 @@ def validate_settings(
     if errors:
         return None, errors
 
-    from core.infra.locale import LocalizedText
+    from core.infra.locale import resolve_localized
 
-    raw_display = meta.get("display_name")
-    if isinstance(raw_display, LocalizedText):
-        display_name: Any = raw_display
-    else:
-        display_name = str(raw_display or "").strip() or key
+    display_name = str(resolve_localized(meta.get("display_name")) or "").strip() or key
 
     return {
         "meta": {

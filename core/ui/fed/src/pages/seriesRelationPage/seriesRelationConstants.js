@@ -1,5 +1,33 @@
 export const MAX_SERIES = 6;
 
+/** 把 loc()/多语对象收成可展示字符串，避免 ``[object Object]``。 */
+export function localizedText(value, fallback = '') {
+  const fallbackText = String(fallback || '').trim();
+  if (value == null) return fallbackText;
+  if (typeof value === 'string' || typeof value === 'number') {
+    const text = String(value).trim();
+    if (!text || text === '[object Object]') return fallbackText;
+    return text;
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value.texts)) {
+      const map = {};
+      value.texts.forEach((row) => {
+        if (Array.isArray(row) && row.length >= 2) map[String(row[0])] = row[1];
+      });
+      return localizedText(
+        map.zh_hans || map[value.default] || map.en || Object.values(map)[0],
+        fallbackText,
+      );
+    }
+    return localizedText(
+      value.zh_hans || value.zh || value.en || value.default,
+      fallbackText,
+    );
+  }
+  return fallbackText;
+}
+
 /** 展示：中文（英文值） */
 export function zhEnLabel(zh, en) {
   const name = String(zh || '').trim();
@@ -148,7 +176,7 @@ export function normalizeSeriesItem(raw) {
       layer,
       metric,
       entity_id: layer === 'portfolio' ? '' : String(item.entity_id || '').trim(),
-      label: String(item.label || '').trim(),
+      label: localizedText(item.label),
       transform: String(item.transform || 'returns').trim() || 'returns',
     };
   }
@@ -157,7 +185,7 @@ export function normalizeSeriesItem(raw) {
     data_key: String(item.data_key || '').trim(),
     field: String(item.field || 'close').trim() || 'close',
     entity_id: String(item.entity_id || '').trim(),
-    label: String(item.label || '').trim(),
+    label: localizedText(item.label),
     transform: String(item.transform || 'none').trim() || 'none',
   };
 }
@@ -171,7 +199,7 @@ export function normalizeSettings(raw, fallbackKey = '') {
   return {
     meta: {
       key,
-      display_name: String(meta.display_name || '').trim() || key,
+      display_name: localizedText(meta.display_name, key) || key,
     },
     series: (seriesRaw.length ? seriesRaw : [emptyDataKeySeries()]).map(normalizeSeriesItem),
     range: {

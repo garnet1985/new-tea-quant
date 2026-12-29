@@ -58,6 +58,30 @@ def test_reject_max_series_in_settings_and_over_limit() -> None:
     assert any("最多" in e for e in errors2)
 
 
+def test_validate_resolves_localized_display_name() -> None:
+    from core.infra.locale import loc
+
+    raw = {
+        "meta": {
+            "key": "demo",
+            "display_name": loc(
+                zh_hans="演示场景",
+                en="Demo scene",
+                default="zh_hans",
+            ),
+        },
+        "series": [
+            {"data_key": "macro.lpr", "field": "lpr_1y"},
+            {"data_key": "macro.lpr", "field": "lpr_5y"},
+        ],
+    }
+    settings, errors = validate_settings(raw, declaration_lookup=_lookup)
+    assert errors == []
+    assert settings is not None
+    assert settings["meta"]["display_name"] == "演示场景"
+    assert isinstance(settings["meta"]["display_name"], str)
+
+
 def test_per_entity_requires_entity() -> None:
     raw = {
         "meta": {"key": "x"},

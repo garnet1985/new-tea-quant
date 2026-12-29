@@ -43,6 +43,7 @@
 | `test_validate_ok` | `test_settings.py` | 最小合法配置通过 |
 | `test_reject_max_series_in_settings_and_over_limit` | `test_settings.py` | `max_series` 不得写在 settings，且序列数不得超限 |
 | `test_per_entity_requires_entity` | `test_settings.py` | 逐股模式必须给 `entity` |
+| `test_validate_resolves_localized_display_name` | `test_settings.py` | `loc()` 显示名收成当前语言字符串 |
 
 ## Scenario：pipeline
 

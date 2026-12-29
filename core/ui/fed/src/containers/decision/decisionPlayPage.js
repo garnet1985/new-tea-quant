@@ -70,6 +70,7 @@ const LOCALE_PREFIX = 'ui.decision.';
 export function DecisionPlaySession({
   strategyKey: strategyKeyProp,
   sessionId: sessionIdProp,
+  versionId: versionIdProp,
   readonly: readonlyProp,
   hideStrategyMeta = false,
   onViewReport = null,
@@ -82,6 +83,11 @@ export function DecisionPlaySession({
   const strategyKey = String(strategyKeyProp || params.get('strategy') || '').trim();
   const readonlyQuery = readonlyProp != null ? Boolean(readonlyProp) : params.get('readonly') === '1';
   const sessionId = String(sessionIdProp || params.get('session') || '').trim();
+  const versionId = String(versionIdProp || params.get('version') || '').trim();
+  const versionQuery = useMemo(
+    () => (versionId ? { versionId } : {}),
+    [versionId],
+  );
   const embedded = typeof render === 'function';
 
   const [snapshot, setSnapshot] = useState(null);
@@ -139,11 +145,11 @@ export function DecisionPlaySession({
   const loadHoldings = useCallback(async (dmId) => {
     if (!strategyKey || !dmId) return [];
     try {
-      return await fetchDecisionHoldings(strategyKey, dmId);
+      return await fetchDecisionHoldings(strategyKey, dmId, versionQuery);
     } catch {
       return [];
     }
-  }, [strategyKey]);
+  }, [strategyKey, versionQuery]);
 
   useEffect(() => {
     const anim = animRef.current;
@@ -162,7 +168,7 @@ export function DecisionPlaySession({
       setLoadError('');
       setEvents([]);
       try {
-        const snap = await fetchDecisionSession(strategyKey, sessionId);
+        const snap = await fetchDecisionSession(strategyKey, sessionId, versionQuery);
         if (cancelled) return;
         const held = await loadHoldings(snap.dmId);
         if (cancelled) return;
@@ -179,7 +185,7 @@ export function DecisionPlaySession({
       anim.cancelled = true;
       if (anim.timer) window.clearTimeout(anim.timer);
     };
-  }, [strategyKey, sessionId, embedded, applyLive, loadHoldings, t]);
+  }, [strategyKey, sessionId, versionQuery, embedded, applyLive, loadHoldings, t]);
 
   const clockDate = snapshot?.clockDate || '';
   const shownClockDate = displayClockDate || clockDate;
@@ -515,6 +521,7 @@ export function DecisionPlaySession({
         localId: row.id,
         shares: clearing ? 0 : Number(shares) || 0,
         note: clearing ? '' : String(note ?? ''),
+        ...versionQuery,
       });
       applyLive(snap, undefined, { keepPicks: false });
       closeInvestDialog();
@@ -539,6 +546,7 @@ export function DecisionPlaySession({
         // 持仓买入日可能早于默认 60 根窗口；拉满上限保证止盈/止损基准与买入钉同在图上
         n: buyDate ? 252 : undefined,
         buyDate: buyDate || undefined,
+        ...versionQuery,
       });
       setInfoPayload(payload);
     } catch (err) {
@@ -674,10 +682,10 @@ export function DecisionPlaySession({
   const resumePicking = useCallback(async () => {
     const dmId = snapshot?.dmId;
     if (!strategyKey || !dmId) return null;
-    const snap = await resetDecisionDraft(strategyKey, dmId, { keepDraft: true });
+    const snap = await resetDecisionDraft(strategyKey, dmId, { keepDraft: true, ...versionQuery });
     applyLive(snap, undefined, { keepPicks: true });
     return snap;
-  }, [applyLive, snapshot?.dmId, strategyKey]);
+  }, [applyLive, snapshot?.dmId, strategyKey, versionQuery]);
 
   const cancelConfirm = useCallback(() => {
     setConfirmOpen(false);
@@ -702,9 +710,9 @@ export function DecisionPlaySession({
     closeCalendar();
     try {
       if (snapshot.phase !== 'confirming') {
-        await doneDecisionDay(strategyKey, snapshot.dmId);
+        await doneDecisionDay(strategyKey, snapshot.dmId, versionQuery);
       }
-      const nextSnap = await nextDecisionDay(strategyKey, snapshot.dmId);
+      const nextSnap = await nextDecisionDay(strategyKey, snapshot.dmId, versionQuery);
       setConfirmOpen(false);
       const fromDate = snapshot.clockDate || displayClockDate;
       setAdvancing(true);

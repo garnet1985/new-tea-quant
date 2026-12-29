@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.modules.market_rules import MarketRules
+from core.modules.strategy.constants.artifacts import ENTITIES_SUBDIR
 from core.modules.strategy.core.engines.decision_maker.broker import DecisionBroker
 from core.modules.strategy.core.engines.decision_maker.data_class import (
     AdvanceResult,
@@ -98,6 +99,52 @@ PHASE_CONFIRMING = "confirming"
 PHASE_COMPLETED = "completed"
 _KLINE_LRU = 16
 _NOTE_MAX = 2000
+_VERSION_BUNDLE_MAX = 4
+_VERSION_BUNDLES: "OrderedDict[Tuple[str, str, int], Dict[str, Any]]" = OrderedDict()
+
+
+def _enum_stamp(output_dir: str) -> int:
+    root = Path(str(output_dir or ""))
+    stamps: List[int] = []
+    for path in (root, root / ENTITIES_SUBDIR):
+        try:
+            stamps.append(int(path.stat().st_mtime_ns))
+        except OSError:
+            continue
+    return max(stamps) if stamps else 0
+
+
+def _cache_version_bundle(key: Tuple[str, str, int], payload: Dict[str, Any]) -> None:
+    _VERSION_BUNDLES[key] = payload
+    _VERSION_BUNDLES.move_to_end(key)
+    while len(_VERSION_BUNDLES) > _VERSION_BUNDLE_MAX:
+        _VERSION_BUNDLES.popitem(last=False)
+
+
+def _bundle_with_runtime(cached: Dict[str, Any]) -> Dict[str, Any]:
+    market = str(cached.get("market_id") or "").strip()
+    if market:
+        MarketRules.mount(market)
+    fees = FeeCalculator.from_mounted_market_rules()
+    settings: StrategySettings = cached["settings"]
+    allocation = AllocationStrategy.create(
+        settings=settings,
+        fee_calculator=fees,
+    )
+    version_dir = cached["version_dir"]
+    return {
+        "store": DecisionStore.at(version_dir),
+        "timeline": cached["timeline"],
+        "settings": settings,
+        "allocation": allocation,
+        "fee_calculator": fees,
+        "strategy_key": cached["strategy_key"],
+        "strategy_path": cached["strategy_path"],
+        "version_id": cached["version_id"],
+        "version_dir": version_dir,
+        "enum_output_dir": cached["enum_output_dir"],
+        "market_id": cached["market_id"],
+    }
 
 
 def _note_text(value: Any) -> str:
@@ -240,18 +287,19 @@ class DecisionEngine:
         *,
         version_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        bundle = cls._load_version(key_or_id, version_id=version_id)
-        store: DecisionStore = bundle["store"]
+        resolved = cls._resolve_version(key_or_id, version_id=version_id)
+        store = DecisionStore.at(resolved["version_dir"])
+        sessions = store.list_index()
         return {
-            "version_id": bundle["version_id"],
-            "strategy_key": bundle["strategy_key"],
-            "sessions": store.list_index(),
+            "version_id": resolved["version_id"],
+            "strategy_key": resolved["strategy_key"],
+            "sessions": sessions,
             "last_session_id": store.last_session_id(),
             "has_completed": any(
                 str(row.get("status") or "") == STATUS_COMPLETED
-                for row in store.list_index()
+                for row in sessions
             ),
-            "has_portfolio": (Path(bundle["version_dir"]) / "portfolio").is_dir(),
+            "has_portfolio": (Path(resolved["version_dir"]) / "portfolio").is_dir(),
         }
 
     @classmethod
@@ -262,15 +310,15 @@ class DecisionEngine:
         *,
         version_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        bundle = cls._load_version(key_or_id, version_id=version_id)
-        store: DecisionStore = bundle["store"]
+        resolved = cls._resolve_version(key_or_id, version_id=version_id)
+        store = DecisionStore.at(resolved["version_dir"])
         dm_id = str(session_id or "").strip()
         if not dm_id:
             raise DecisionError("请指定 --session")
         ok = store.delete(dm_id)
         if not ok:
             raise DecisionError(f"会话不存在: {dm_id}")
-        return {"ok": True, "dm_id": dm_id, "version_id": bundle["version_id"]}
+        return {"ok": True, "dm_id": dm_id, "version_id": resolved["version_id"]}
 
     @classmethod
     def from_parts(
@@ -325,7 +373,7 @@ class DecisionEngine:
         raise AmbiguousSessionsError(unfinished)
 
     @classmethod
-    def _load_version(
+    def _resolve_version(
         cls,
         key_or_id: str,
         *,
@@ -357,16 +405,59 @@ class DecisionEngine:
             enum_store = EnumerateStore.resolve(folder, version_id=vid)
         except FileNotFoundError as exc:
             raise DecisionError(f"机会盘点产物不存在（version {vid}），请先运行策略的枚举程序") from exc
+        strategy_key = str(getattr(info, "key", "") or key_or_id).strip()
+        strategy_path = str(
+            getattr(info, "unique_relative_path", "") or strategy_key
+        ).strip()
+        version_dir = ArtifactStore.simulations_root(folder) / vid
+        return {
+            "info": info,
+            "folder": folder,
+            "enum_store": enum_store,
+            "strategy_key": strategy_key,
+            "strategy_path": strategy_path,
+            "version_id": vid,
+            "version_dir": version_dir,
+            "enum_output_dir": str(enum_store.output_dir),
+        }
+
+    @classmethod
+    def _load_version(
+        cls,
+        key_or_id: str,
+        *,
+        version_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        resolved = cls._resolve_version(key_or_id, version_id=version_id)
+        enum_store: EnumerateStore = resolved["enum_store"]
+        folder = resolved["folder"]
+        vid = resolved["version_id"]
+        stamp = _enum_stamp(resolved["enum_output_dir"])
+        cache_key = (str(folder), vid, stamp)
+        cached = _VERSION_BUNDLES.get(cache_key)
+        if cached is not None:
+            _VERSION_BUNDLES.move_to_end(cache_key)
+            return _bundle_with_runtime(cached)
+
         simulations = ArtifactStore.simulations_root(folder)
         settings_raw = VersionMetaStore.read_effective_settings(simulations, vid)
         if not settings_raw:
             settings_raw = VersionMetaStore.read_settings(simulations, vid) or {}
         settings = StrategySettings.from_dict(dict(settings_raw or {}))
         settings.apply_defaults()
-        events, _opps = PortfolioPipeline.build_events(enum_store, settings=settings)
         manager = EnumResultsManager.at(enum_store.output_dir)
+        events, _opps = PortfolioPipeline.build_events(
+            enum_store,
+            settings=settings,
+            results_manager=manager,
+        )
+        entity_ids = manager.list_entities() or [
+            str(item or "").strip()
+            for item in (enum_store.entity_ids or [])
+            if str(item or "").strip()
+        ]
         rows: List[EnumResult] = []
-        for eid in manager.list_entities() or enum_store.entity_ids:
+        for eid in entity_ids:
             rows.extend(manager.results(str(eid)))
         timeline = DecisionTimeline.from_events(
             events,
@@ -377,30 +468,18 @@ class DecisionEngine:
         market = MarketRules.resolve_market_id(
             str(enum_store.runtime.market_id or "").strip()
         )
-        MarketRules.mount(market)
-        fees = FeeCalculator.from_mounted_market_rules()
-        allocation = AllocationStrategy.create(
-            settings=settings,
-            fee_calculator=fees,
-        )
-        strategy_key = str(getattr(info, "key", "") or key_or_id).strip()
-        strategy_path = str(
-            getattr(info, "unique_relative_path", "") or strategy_key
-        ).strip()
-        version_dir = ArtifactStore.simulations_root(folder) / vid
-        return {
-            "store": DecisionStore.at(version_dir),
+        cached = {
             "timeline": timeline,
             "settings": settings,
-            "allocation": allocation,
-            "fee_calculator": fees,
-            "strategy_key": strategy_key,
-            "strategy_path": strategy_path,
+            "strategy_key": resolved["strategy_key"],
+            "strategy_path": resolved["strategy_path"],
             "version_id": vid,
-            "version_dir": version_dir,
-            "enum_output_dir": str(enum_store.output_dir),
+            "version_dir": resolved["version_dir"],
+            "enum_output_dir": resolved["enum_output_dir"],
             "market_id": market,
         }
+        _cache_version_bundle(cache_key, cached)
+        return _bundle_with_runtime(cached)
 
     # ------------------------------------------------------------------ 存档
 

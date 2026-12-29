@@ -29,6 +29,7 @@ changelog:
   changes:
   - 策略目录仍在 userspace/strategies
   - 决策 info 行保留不复权 raw 收盘/昨收，供 K 线涨跌幅使用
+  - 决策会话列表只读存档目录；打开一局时枚举只读一遍，并缓存 version 时间线
   - 目标档位第一次读取时解析并缓存，热路径不再每个 tick 重造 dataclass
   - 资金回测和决策模拟共用同一套买卖入账；决策卖出费用按成交日
   - 自然日持有天数收成 calendar_span；开仓键只留 lot_key

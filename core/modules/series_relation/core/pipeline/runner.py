@@ -52,10 +52,10 @@ def run_relation(
     sim_loader = load_strategy_sim or load_strategy_sim_points
     series_out: List[Dict[str, Any]] = []
     meta_series: List[Dict[str, Any]] = []
-    calendar: set = set()
     notes: List[str] = [
         "统计在两两日期交集上计算；图为日期并集连点。",
     ]
+    pending: List[Dict[str, Any]] = []
 
     for index, item in enumerate(series_cfg):
         sid = f"s{index}"
@@ -89,9 +89,33 @@ def run_relation(
                 rows, field, start_date=start, end_date=end
             )
 
-        if fill == "ffill":
-            points_raw = _ffill_on_union(points_raw, start=start, end=end)
-        points_raw = apply_transform(points_raw, transform)
+        pending.append(
+            {
+                "sid": sid,
+                "item": item,
+                "source": source,
+                "label": label,
+                "transform": transform,
+                "resolved": resolved,
+                "points_raw": list(points_raw or []),
+            }
+        )
+
+    union_dates = sorted(
+        {str(day) for row in pending for day, _ in row["points_raw"]}
+    )
+    if fill == "ffill":
+        for row in pending:
+            row["points_raw"] = _ffill_on_calendar(row["points_raw"], union_dates)
+
+    calendar: set = set()
+    for row in pending:
+        item = row["item"]
+        source = str(row["source"])
+        label = str(row["label"])
+        transform = str(row["transform"])
+        resolved = row["resolved"] if isinstance(row["resolved"], dict) else {}
+        points_raw = apply_transform(list(row["points_raw"]), transform)
         if source == SOURCE_STRATEGY_SIM and not points_raw:
             raise StrategySimLoadError(
                 f"{label}: transform={transform} 后无有效点（样本过短或装载为空）"
@@ -100,10 +124,10 @@ def run_relation(
         points = normalize_points(points_raw, normalize)
         for point in points:
             calendar.add(str(point["date"]))
-        series_out.append({"id": sid, "label": label, "points": points})
+        series_out.append({"id": row["sid"], "label": label, "points": points})
         dates = [str(p["date"]) for p in points]
         meta_item: Dict[str, Any] = {
-            "id": sid,
+            "id": row["sid"],
             "source": source,
             "label": label,
             "transform": transform,
@@ -183,14 +207,20 @@ def run_relation(
     }
 
 
-def _ffill_on_union(
+def _ffill_on_calendar(
     points: List[Tuple[str, float]],
-    *,
-    start: str,
-    end: str,
+    calendar: List[str],
 ) -> List[Tuple[str, float]]:
-    _ = (start, end)
-    return list(points)
+    """把低频序列按并集日历向前填到最近一次观测。首个观测之前保持空。"""
+    by_date = {str(day): float(value) for day, value in points}
+    last: Optional[float] = None
+    out: List[Tuple[str, float]] = []
+    for day in calendar:
+        if day in by_date:
+            last = by_date[day]
+        if last is not None:
+            out.append((day, last))
+    return out
 
 
 def _write_json(path: Path, payload: Any) -> None:

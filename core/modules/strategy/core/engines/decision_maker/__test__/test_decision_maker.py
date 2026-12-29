@@ -335,6 +335,11 @@ def test_opportunity_list_uses_per_ticker_asof(tmp_path: Path):
     assert ping.stats is not None and pu.stats is not None
     assert ping.stats.sample_size == pu.stats.sample_size == 3
 
+    by_ticker = engine.timeline.asof_stats_by_entity("20240110")
+    assert by_ticker["000001.SZ"].sample_size == ping.ticker_stats.sample_size
+    assert by_ticker["600000.SH"].win_rate == pytest.approx(pu.ticker_stats.win_rate)
+    assert engine.timeline.asof_stats("20240110").sample_size == ping.stats.sample_size
+
     stdout = StringIO()
     DecisionRepl(engine, stdin=StringIO("quit\n"), stdout=stdout).run()
     text = stdout.getvalue()

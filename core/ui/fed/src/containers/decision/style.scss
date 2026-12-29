@@ -890,6 +890,118 @@ button.decision-cal-event:focus-visible {
   font-weight: 400;
 }
 
+.decision-invest-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.decision-invest-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.decision-invest-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--ntq-white-12);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.decision-invest-metric__label {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--ntq-text-muted);
+}
+
+.decision-invest-metric__value {
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--ntq-text);
+}
+
+.decision-invest-suggest {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 0.5rem;
+  background: rgba(34, 211, 238, 0.06);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--ui-transition-colors);
+}
+
+.decision-invest-suggest:hover:not(:disabled) {
+  border-color: rgba(34, 211, 238, 0.55);
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.decision-invest-suggest.is-active {
+  border-color: var(--ntq-cyan);
+  background: rgba(34, 211, 238, 0.14);
+}
+
+.decision-invest-suggest:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.decision-invest-suggest__kicker {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--ntq-text-muted);
+}
+
+.decision-invest-suggest__main {
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.decision-invest-suggest__basis {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--ntq-text-muted);
+}
+
+.decision-invest-shares {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.decision-invest-dialog .decision-shares-capsule {
+  display: flex;
+  width: 100%;
+  height: 40px;
+}
+
+.decision-invest-dialog .decision-capsule-btn {
+  width: 44px;
+  font-size: 20px;
+}
+
+.decision-invest-dialog .decision-capsule-input {
+  flex: 1 1 auto;
+  width: auto;
+}
+
 .decision-invest-row {
   display: flex;
   align-items: center;

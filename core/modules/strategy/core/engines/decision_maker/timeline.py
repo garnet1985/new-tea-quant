@@ -24,6 +24,8 @@ from core.tables.stock.stock_st_periods.st_period_rules import bare_stock_name
 
 logger = logging.getLogger(__name__)
 
+_OPEN_LIFECYCLES = frozenset({"open", "pending_to_enter", "pending_to_exit"})
+
 
 def _event_stamp(raw: Any) -> str:
     """事件时钟键：保留 8 位日或 12 位 ``YYYYMMDDHHMM``（不截成日）。"""
@@ -105,6 +107,22 @@ class AsOfStats:
             "win_rate": self.win_rate,
             "avg_roi": self.avg_roi,
         }
+
+
+_EMPTY_ASOF = AsOfStats(sample_size=0, wins=0, win_rate=None, avg_roi=None)
+
+
+def _asof_from_rois(rois: Sequence[float]) -> AsOfStats:
+    n = len(rois)
+    if n <= 0:
+        return _EMPTY_ASOF
+    wins = sum(1 for roi in rois if roi > 0)
+    return AsOfStats(
+        sample_size=n,
+        wins=wins,
+        win_rate=float(wins) / float(n),
+        avg_roi=sum(rois) / float(n),
+    )
 
 
 @dataclass
@@ -218,32 +236,41 @@ class DecisionTimeline:
         cutoff = _event_stamp(as_of)
         eid = str(entity_id or "").strip()
         rois: List[float] = []
-        wins = 0
+        for row in self._completed_asof_rows(cutoff, entity_id=eid):
+            rois.append(float(getattr(row, "weighted_roi", 0.0) or 0.0))
+        return _asof_from_rois(rois)
+
+    def asof_stats_by_entity(self, as_of: str) -> Dict[str, AsOfStats]:
+        """一次扫完全部枚举行，按标的给出 as-of 胜率。"""
+        cutoff = _event_stamp(as_of)
+        buckets: Dict[str, List[float]] = {}
+        for row in self._completed_asof_rows(cutoff):
+            eid = str(getattr(row, "entity_id", "") or "").strip()
+            if not eid:
+                continue
+            buckets.setdefault(eid, []).append(
+                float(getattr(row, "weighted_roi", 0.0) or 0.0)
+            )
+        return {eid: _asof_from_rois(rois) for eid, rois in buckets.items()}
+
+    def _completed_asof_rows(
+        self, cutoff: str, *, entity_id: str = ""
+    ) -> Iterable[Any]:
+        eid = str(entity_id or "").strip()
         pool = self.enum_rows or list(self.rows.values())
         for row in pool:
-            if eid and str(getattr(row, "entity_id", "") or "").strip() != eid:
+            row_eid = str(getattr(row, "entity_id", "") or "").strip()
+            if eid and row_eid != eid:
                 continue
             lifecycle = str(getattr(row, "lifecycle", "") or "").strip().lower()
-            if lifecycle in {"open", "pending_to_enter", "pending_to_exit"}:
+            if lifecycle in _OPEN_LIFECYCLES:
                 continue
             if not _event_stamp(getattr(row, "entry_date", "")):
                 continue
             exit_stamp = _event_stamp(getattr(row, "exit_date", ""))
             if not cutoff or not exit_stamp or not (exit_stamp < cutoff):
                 continue
-            roi = float(getattr(row, "weighted_roi", 0.0) or 0.0)
-            rois.append(roi)
-            if roi > 0:
-                wins += 1
-        n = len(rois)
-        if n <= 0:
-            return AsOfStats(sample_size=0, wins=0, win_rate=None, avg_roi=None)
-        return AsOfStats(
-            sample_size=n,
-            wins=wins,
-            win_rate=float(wins) / float(n),
-            avg_roi=sum(rois) / float(n),
-        )
+            yield row
 
     def exit_label(self, entity_id: str, investment_id: str) -> Tuple[str, str]:
         """只读日志用：该笔全部已成交目标名 / 行级原因。不含未来价。"""
@@ -346,6 +373,7 @@ class DecisionTimeline:
         skip_entities: Optional[Sequence[str]] = None,
     ) -> List[DayOpportunity]:
         stats = self.asof_stats(date)
+        ticker_stats = self.asof_stats_by_entity(date)
         out: List[DayOpportunity] = []
         for idx, event in enumerate(
             self.unique_buys_on(date, skip_entities=skip_entities),
@@ -354,7 +382,7 @@ class DecisionTimeline:
             eid = str(event.entity_id or "").strip()
             iid = str(event.investment_id or "").strip()
             row = self.row_for(eid, iid)
-            ticker = self.asof_stats(date, entity_id=eid)
+            ticker = ticker_stats.get(eid) or _EMPTY_ASOF
             out.append(
                 DayOpportunity(
                     local_id=idx,

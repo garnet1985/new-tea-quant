@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Message, Loading } from 'ui';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getStrategyDesignPath } from '../../../api/strategyApi';
@@ -20,6 +20,7 @@ import { isDecisionStepReady } from '../constants/strategyDesignSteps';
 import { useStrategyDesignSession } from '../strategyDesignContext';
 import { useStrategyDesignWorkbenchContext } from '../strategyDesignWorkbenchContext';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
+import { parseWorkbenchVersionNumber } from '../../../service/workbenchVersionId';
 
 function errorMessage(err, fallback) {
   if (isHttpStatusError(err) && err.message) return err.message;
@@ -27,11 +28,10 @@ function errorMessage(err, fallback) {
 }
 
 function resolveDecisionVersionId(listedVid, display) {
-  const listed = String(listedVid || '').trim();
-  if (listed) return listed;
-  const shown = String(display || '').trim();
-  if (/^v?\d+$/i.test(shown)) return shown;
-  return '';
+  const listedN = parseWorkbenchVersionNumber(listedVid);
+  if (listedN > 0) return String(listedN);
+  const shownN = parseWorkbenchVersionNumber(display);
+  return shownN > 0 ? String(shownN) : '';
 }
 
 const LOCALE_PREFIX = 'ui.decision.';
@@ -83,6 +83,11 @@ function StrategyDesignDecisionStep() {
     return { listed, vid };
   }, [syncDecisionStep, wb.currentVersionDisplay]);
 
+  const applyListedRef = useRef(applyListed);
+  applyListedRef.current = applyListed;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const reloadListed = useCallback(async () => {
     const listed = await fetchDecisionSessions(strategyName, versionQuery);
     return applyListed(listed);
@@ -95,14 +100,22 @@ function StrategyDesignDecisionStep() {
       setSessions([]);
       return undefined;
     }
+    if (wb.isLoadingSettings) {
+      setBooting(true);
+      return undefined;
+    }
     let cancelled = false;
     setBooting(true);
     setBootError('');
     (async () => {
       try {
-        const listed = await fetchDecisionSessions(strategyName);
+        const bootVid = resolveDecisionVersionId('', wb.currentVersionDisplay);
+        const listed = await fetchDecisionSessions(
+          strategyName,
+          bootVid ? { versionId: bootVid } : {},
+        );
         if (cancelled) return;
-        const { listed: rows, vid } = applyListed(listed);
+        const { listed: rows, vid } = applyListedRef.current(listed, bootVid);
         const remembered = pickRememberedSession(rows);
         if (remembered) {
           setSessionId(remembered);
@@ -115,9 +128,14 @@ function StrategyDesignDecisionStep() {
         if (cancelled) return;
         setSessionId(String(snap.dmId || ''));
         const again = await fetchDecisionSessions(strategyName, vid ? { versionId: vid } : {});
-        if (!cancelled) applyListed(again, vid);
+        if (!cancelled) applyListedRef.current(again, vid);
       } catch (err) {
-        if (!cancelled) setBootError(errorMessage(err, t('ui.decision.step.open_failed', '无法打开决策模拟')));
+        if (!cancelled) {
+          setBootError(errorMessage(
+            err,
+            tRef.current('ui.decision.step.open_failed', '无法打开决策模拟'),
+          ));
+        }
       } finally {
         if (!cancelled) setBooting(false);
       }
@@ -125,7 +143,7 @@ function StrategyDesignDecisionStep() {
     return () => {
       cancelled = true;
     };
-  }, [ready, strategyName, wb.appliedVersionId, wb.currentVersionDisplay, applyListed, t]);
+  }, [ready, strategyName, wb.currentVersionDisplay, wb.isLoadingSettings]);
 
   const goStep = useCallback((stepKey) => {
     if (!strategyName || !stepKey) return;
@@ -277,6 +295,7 @@ function StrategyDesignDecisionStep() {
     <DecisionPlaySession
       strategyKey={strategyName}
       sessionId={sessionId}
+      versionId={versionId}
       hideStrategyMeta
       onViewReport={() => setReportOpen(true)}
       onCompleted={handleCompleted}

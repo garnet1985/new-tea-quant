@@ -81,7 +81,7 @@ core/bff/APIs/strategy/
 
 | D1 | 方法 | 路由 | 说明 |
 |----|------|------|------|
-| D1-01 | GET | `/v1/strategy/<strategy_key_or_name>/decision/sessions` | 列出该 version 下各局。query：``version``。``message`` 含 ``last_session_id``（上次打开的局）与 ``has_completed``（本 version 是否至少有一局走完） |
+| D1-01 | GET | `/v1/strategy/<strategy_key_or_name>/decision/sessions` | 列出该 version 下各局。query：``version``。只读会话目录，不展开枚举。``message`` 含 ``last_session_id``（上次打开的局）与 ``has_completed``（本 version 是否至少有一局走完） |
 | D1-02 | POST | `/v1/strategy/<strategy_key_or_name>/decision/sessions` | 打开或续局。body：``version_id`` / ``session_id`` / ``new_session``。0 局新开；1 局续；≥2 且未指定 session → **409** ``ambiguous_sessions``（``message.sessions``） |
 | D1-03 | GET | `/v1/strategy/<strategy_key_or_name>/decision/sessions/<dm_id>` | 该局现场快照（不推进） |
 | D1-04 | DELETE | `/v1/strategy/<strategy_key_or_name>/decision/sessions/<dm_id>` | 删除一局 |

@@ -310,6 +310,26 @@ const CHART_TOOLTIP = {
   },
 };
 
+/** 图上数值保留固定小数位，避免 tooltip 打出整段浮点。 */
+export function formatChartNumber(value, digits = 2) {
+  if (value == null || value === '') return '—';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  return n.toFixed(digits);
+}
+
+function formatChartTooltip(params) {
+  const rows = Array.isArray(params) ? params : [params];
+  if (!rows.length) return '';
+  const head = String(rows[0]?.axisValueLabel || rows[0]?.axisValue || '');
+  const lines = head ? [head] : [];
+  rows.forEach((row) => {
+    const raw = Array.isArray(row?.value) ? row.value[row.value.length - 1] : row?.value;
+    lines.push(`${row?.marker || ''}${row?.seriesName || ''}  ${formatChartNumber(raw)}`);
+  });
+  return lines.join('<br/>');
+}
+
 export function getNormalizeAxisName(normalize, t) {
   const key = String(normalize || 'zscore').trim();
   if (key === 'zscore') {
@@ -340,7 +360,11 @@ export function buildChartOption(chart, { normalize = 'zscore', t } = {}) {
         : normalize === 'index_100' ? '指数基准 (=100)'
           : normalize === 'none' ? '原始值' : '归一化值');
   return {
-    tooltip: { trigger: 'axis', ...CHART_TOOLTIP },
+    tooltip: {
+      trigger: 'axis',
+      ...CHART_TOOLTIP,
+      formatter: formatChartTooltip,
+    },
     legend: {
       type: 'scroll',
       top: 0,

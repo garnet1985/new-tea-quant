@@ -4,6 +4,8 @@ import {
   formatDateTime,
   formatVersionPickTime,
   parseDateTime,
+  toDateInputValue,
+  toYyyymmdd,
 } from './formatDateTime';
 
 describe('parseDateTime', () => {
@@ -63,6 +65,24 @@ describe('formatCalendarDate', () => {
   it('formats YYYYMMDDHHMM with clock time', () => {
     expect(formatCalendarDate('202501021500')).toBe('2025-01-02 15:00');
     expect(formatCalendarDate('2025-01-02 09:30')).toBe('2025-01-02 09:30');
+  });
+});
+
+describe('toYyyymmdd', () => {
+  it('turns a date-input value into the settings YYYYMMDD form', () => {
+    expect(toYyyymmdd('2026-12-08')).toBe('20261208');
+    expect(toYyyymmdd('20261208')).toBe('20261208');
+    expect(toYyyymmdd('')).toBe('');
+    expect(toYyyymmdd('not-a-date')).toBe('not-a-date');
+  });
+});
+
+describe('toDateInputValue', () => {
+  it('shows stored YYYYMMDD in the native date input', () => {
+    expect(toDateInputValue('20261208')).toBe('2026-12-08');
+    expect(toDateInputValue('2026-12-08')).toBe('2026-12-08');
+    expect(toDateInputValue('')).toBe('');
+    expect(toDateInputValue('T0')).toBe('');
   });
 });
 

@@ -105,6 +105,30 @@ export function formatCalendarDate(raw, options = {}) {
 }
 
 /**
+ * 设置里的日历日：``YYYY-MM-DD`` / ``YYYYMMDD`` → ``YYYYMMDD``。
+ * 空值返回空串；其它原样返回，交给校验去拒绝。
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function toYyyymmdd(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (/^\d{8}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.replace(/-/g, '');
+  return s;
+}
+
+/**
+ * 原生 date 输入用 ``YYYY-MM-DD``。``YYYYMMDD`` 会先转成带横线的日期。
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function toDateInputValue(raw) {
+  const formatted = formatCalendarDate(raw);
+  return /^\d{4}-\d{2}-\d{2}$/.test(formatted) ? formatted : '';
+}
+
+/**
  * 事件戳 / ISO 日 → 月历用 ``YYYY-MM-DD``（亚日戳按日历日下取整）。
  * @param {unknown} raw
  * @returns {string}

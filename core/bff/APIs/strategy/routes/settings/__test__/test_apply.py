@@ -90,6 +90,42 @@ def test_persist_editor_settings_success(mock_backup, mock_write, _match, _read)
     mock_write.assert_called_once()
 
 
+@patch.object(
+    SettingsOccupancy,
+    "read",
+    return_value={
+        "settings_rev": "rev-after",
+        "disk_settings": {},
+        "execute_settings": {},
+    },
+)
+@patch.object(SettingsOccupancy, "require_match", return_value={})
+@patch.object(WorkbenchApplySettings, "_write_settings_py")
+@patch.object(WorkbenchApplySettings, "_backup_settings_file")
+def test_persist_editor_settings_stores_yyyymmdd(mock_backup, mock_write, _match, _read):
+    out, err = WorkbenchApplySettings.persist_editor_settings(
+        strategy_name="demo/x",
+        settings={
+            "is_enabled": True,
+            "meta": {"key": "demo"},
+            "data": {"base": {"data_key": "stock.kline.daily", "params": {}, "indicators": {}}},
+            "goal": {},
+            "simulation": {
+                "execution": {
+                    "mode": "entity_based",
+                    "start_date": "2026-12-08",
+                    "end_date": "2026-12-29",
+                }
+            },
+        },
+    )
+    assert err is None
+    assert out["settings_rev"] == "rev-after"
+    written = mock_write.call_args[0][1]
+    assert written["simulation"]["execution"]["start_date"] == "20261208"
+    assert written["simulation"]["execution"]["end_date"] == "20261229"
+
+
 def test_persist_editor_settings_skips_empty():
     out, err = WorkbenchApplySettings.persist_editor_settings(
         strategy_name="demo/x", settings={}

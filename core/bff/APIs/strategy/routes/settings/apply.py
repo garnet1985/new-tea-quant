@@ -130,7 +130,11 @@ class WorkbenchApplySettings:
 
         try:
             cls._backup_settings_file(name)
-            cls._write_settings_py(name, dict(settings), pretty)
+            cls._write_settings_py(
+                name,
+                cls._settings_with_calendar_dates(settings, ss),
+                pretty,
+            )
         except Exception as exc:
             logger.exception("persist editor settings 写盘失败 strategy=%s", name)
             return None, f"写盘失败: {exc}"
@@ -143,6 +147,36 @@ class WorkbenchApplySettings:
             },
             None,
         )
+
+    @staticmethod
+    def _settings_with_calendar_dates(
+        settings: Dict[str, Any],
+        ss: StrategySettings,
+    ) -> Dict[str, Any]:
+        """校验已把 ``YYYY-MM-DD`` 收成 ``YYYYMMDD`` 时，写盘也用收好的日期。"""
+        written = dict(settings)
+        sim = written.get("simulation")
+        if not isinstance(sim, dict):
+            return written
+        execution = sim.get("execution")
+        if not isinstance(execution, dict):
+            return written
+        next_execution = dict(execution)
+        changed = False
+        for key, stored in (
+            ("start_date", ss.start_date),
+            ("end_date", ss.end_date),
+        ):
+            raw = str(next_execution.get(key) or "").strip()
+            if raw and stored and raw != stored:
+                next_execution[key] = stored
+                changed = True
+        if not changed:
+            return written
+        next_sim = dict(sim)
+        next_sim["execution"] = next_execution
+        written["simulation"] = next_sim
+        return written
 
     @classmethod
     def _verify_settings_fingerprint(

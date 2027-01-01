@@ -1,8 +1,8 @@
 # ModuleManager API
 
-**模块：** `infra.module_manager` · **版本：** `0.6.2`
+**模块：** `infra.module_manager` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## 入口
 
@@ -40,7 +40,7 @@
 
 `kind`：`tables` / `data_contract` / `data_source` / `post_process_adapters` / `post_process_processors` / `series_relation` / `tags`（常量见 `CONTENT_KIND_*`）。
 
-顺序：先 `userspace/extension/<kind>/`，再按装配序纳入启用 custom 模块的 `root/core/<kind>/`。`data_source` 最后纳入 `core/modules/ntq_external/core/data_source/`。同名 key 先出现的胜出。关模块后该包根退出列表。
+顺序：先 `userspace/extension/<kind>/`，再按装配序纳入启用 custom 模块的 `root/core/<kind>/`。`data_source` 也只扫这两处；默认官网续传在 `userspace/extension/data_source/`。同名 key 先出现的胜出。关模块后该包根退出列表。
 
 ## typed 扩展
 

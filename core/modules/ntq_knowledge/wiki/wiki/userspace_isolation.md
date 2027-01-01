@@ -45,7 +45,7 @@ core/default_config/...  →  userspace/system/config/...  →  环境变量
 | 后续处理声明 | `userspace/extension/post_processors/<key>/post_processor.json` |
 | 标签 | `userspace/extension/tags/<path>/` |
 | 数据契约 | `userspace/extension/data_contract/<key>/` |
-| 数据源 | `userspace/extension/data_source/`（官网续传：`core/modules/ntq_external/core/data_source/`） |
+| 数据源 | `userspace/extension/data_source/` |
 | LLM 供应商 | `userspace/system/config/llm_providers/` |
 | Agent 覆盖 | `userspace/extension/agent/` |
 

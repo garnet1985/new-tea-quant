@@ -54,8 +54,8 @@ def list_content_roots(
 ) -> List[ContentRoot]:
     """先返回 extension 根，再按装配序返回启用 custom 模块的 ``core/`` 内容根。
 
-    ``data_source`` 最后才纳入官网续传根。同名 key 先出现的胜出，所以
-    ``userspace/extension`` 和 custom 模块可以盖过官网续传。
+    同名 data source key 先出现的胜出。默认官网续传就在
+    ``userspace/extension/data_source/``，不从 core 再并一份 mapping。
     """
     key = str(kind or "").strip()
     if key not in CONTENT_KINDS:
@@ -92,17 +92,6 @@ def list_content_roots(
             )
         )
 
-    if key == CONTENT_KIND_DATA_SOURCE:
-        official = ProjectContext.path.get_data_source_root().resolve()
-        if official not in seen and (not require_exists or official.is_dir()):
-            roots.append(
-                ContentRoot(
-                    kind=key,
-                    path=official,
-                    module="modules.ntq_external",
-                    source="core",
-                )
-            )
     return roots
 
 

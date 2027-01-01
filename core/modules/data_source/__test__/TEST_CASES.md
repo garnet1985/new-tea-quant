@@ -1,8 +1,8 @@
 # 测试用例 — `modules.data_source`
 
-**模块：** `modules.data_source` · **版本：** `0.6.2`
+**模块：** `modules.data_source` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 ## Scope
 
@@ -26,3 +26,4 @@
 | `../core/service/__test__/test_*.py` | rate limiter / real-world date |
 | `../core/catalog/__test__/test_freshness_probe.py` | freshness |
 | `../core/catalog/__test__/test_provider_probe.py` | Provider 鉴权与限速 |
+| `../core/__test__/test_kline_term_plan.py` | 官网 K 线按周期收缺口 |

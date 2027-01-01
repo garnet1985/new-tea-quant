@@ -1,13 +1,16 @@
 name: infra.project_context
 package: core
 group: system
-version: 0.6.2
-min_compatible_core: 0.6.2
+version: 0.6.3
+min_compatible_core: 0.6.3
 description: 项目上下文模块：提供常用路径，配置，缓存，项目上下文信息的模块。
 display_title: 提供统一便捷的工程上下文 - Project Context 模块
 site_title: 工程上下文 (Project Context)
 dependencies: []
 changelog:
+- version: 0.6.3
+  changes:
+  - 默认数据源根改到 userspace/extension/data_source
 - version: 0.6.2
   changes:
   - 用户空间收成 strategies、extension、modules、system；配置和运行时缓存落在 system 下

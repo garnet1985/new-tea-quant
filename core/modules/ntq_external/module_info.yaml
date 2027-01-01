@@ -1,10 +1,10 @@
 name: modules.ntq_external
 package: core
 group: core
-version: 0.6.2
-min_compatible_core: 0.6.2
-description: NTQ 官网客户端：会员 / 反馈 / AI / 装包，以及官网续传 data_source。
-display_title: 官网服务（会员 / 续传 / 反馈）
+version: 0.6.3
+min_compatible_core: 0.6.3
+description: NTQ 官网客户端：会员 / 反馈 / AI / 装包。
+display_title: 官网服务（会员 / 反馈）
 dependencies:
 - infra.project_context
 - infra.membership
@@ -13,6 +13,9 @@ dependencies:
 - infra.utils
 - infra.setup
 changelog:
+- version: 0.6.3
+  changes:
+  - 官网续传 data_source 移出本模块，只保留会员与官网交互
 - version: 0.6.2
   changes:
   - 迁回 core/modules；官网续传 data_source 随本模块发布

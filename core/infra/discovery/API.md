@@ -1,8 +1,8 @@
 # Discovery API 文档
 
-**模块：** `infra.discovery` · **版本：** `0.6.2`
+**模块：** `infra.discovery` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 > 须与 `module_info.yaml` 一致。  
 > 本文档是本模块公开调用面的**唯一人读 API 文档**。  
@@ -55,7 +55,7 @@ from pathlib import Path
 from core.infra.discovery import Discovery
 
 cfg = Discovery.file.find_in_tree(
-    Path("core/modules/ntq_external/core/data_source/handlers"),
+    Path("userspace/extension/data_source/handlers"),
     "kline_daily",
     "config.py",
 )

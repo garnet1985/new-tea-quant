@@ -59,7 +59,7 @@ userspace/
 
 1. `userspace/extension/<kind>/`
 2. 已启用、健康、`package: custom`、无 `typed_kind` 的模块，按装配序纳入 `root/core/<kind>/`
-3. `data_source` 最后纳入 `core/modules/ntq_external/core/data_source/`。同名 key 先出现的胜出。
+3. `data_source` 与其它 kind 一样，只扫 extension 和已启用 custom 模块。默认官网续传在 `userspace/extension/data_source/`。同名 key 先出现的胜出。
 
 再与 core 官方种子合并（表：`core/tables`；契约：core data_contracts）。同名出现在两处则报错。
 
@@ -87,8 +87,6 @@ flowchart TB
     MPPP[core/post_processors]
     MSR[core/series_relation]
   end
-  OfficialDS[ntq_external/core/data_source]
-  OfficialDS --> DS
   DS --> MDS
   Tables --> MTables
   DC --> MDC

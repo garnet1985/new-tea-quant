@@ -1,8 +1,8 @@
 # Data Source — 决策
 
-**模块：** `modules.data_source` · **版本：** `0.6.2`
+**模块：** `modules.data_source` · **版本：** `0.6.3`
 
-**最低兼容核心版本：** `0.6.2`
+**最低兼容核心版本：** `0.6.3`
 
 只记抉择。现状见 [ARCHITECTURE.md](./ARCHITECTURE.md)。理由见 [DESIGN.md](./DESIGN.md)。API 以根目录 [API.md](../API.md) 为准。
 
@@ -52,9 +52,9 @@
 
 ## DEC-08：决策 8：官网续传与中转站 crawl 分 SSOT
 
-**决策：** Desktop / 用户机默认走官网 `ntq` 续传，内容根在 **`core/modules/ntq_external/core/data_source/`**（`package: core`，不可关）。中转站 Tushare/AKShare crawl 只以 Drupal 模块 `ntq_data/crawl_handlers.zip` 为部署包，解压到 **`userspace/extension/data_source/`**（覆盖 mapping + handlers，不改 providers，不改 core）。同名数据源以 extension 为准。两套包勿混用。不设独立 quant 包 `ntq_data`。
+**决策：** 用户机默认走官网 `ntq` 续传，内容根在 **`userspace/extension/data_source/`**，随 `userspace.zip` 安装。`core` 不放 mapping、handlers、providers。用户改自己的数据源或删掉这套续传，只动 userspace。中转站与用户机是同一套代码：中转站写入 Tushare token，并把 Drupal 模块 `ntq_data/crawl_handlers.zip` 解压到同一目录，覆盖 mapping、handlers 和 providers。已有的 `auth_token.txt` 留下。两套 handler 不并存。不设独立 quant 包 `ntq_data`。
 
-**影响：** 改 crawl 逻辑须改 zip；改续传逻辑只动 Desktop `core/modules/ntq_external/core/data_source`。
+**影响：** 改默认续传只动 userspace 这份 data source；改抓取 handler 或 provider 改 crawl zip，再一键部署。安装包和 crawl 包都不带 Tushare token。
 
 ---
 

@@ -247,7 +247,9 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
         enabled_state.unlink()
         notes.append(f"删除 {enabled_state.relative_to(tree)}")
 
-    for ds_config in sorted(tree.glob("modules/*/core/data_source/config.py")):
+    for ds_config in sorted(tree.glob("extension/data_source/config.py")) + sorted(
+        tree.glob("modules/*/core/data_source/config.py")
+    ):
         if ds_config.is_file():
             ds_config.unlink()
             notes.append(f"删除 {ds_config.relative_to(tree)}")
@@ -257,7 +259,9 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             _rm_tree(p)
             notes.append(f"删除 {p.relative_to(tree)}")
 
-    for ds_handlers in sorted(tree.glob("modules/*/core/data_source/handlers")):
+    for ds_handlers in sorted(tree.glob("extension/data_source/handlers")) + sorted(
+        tree.glob("modules/*/core/data_source/handlers")
+    ):
         if not ds_handlers.is_dir():
             continue
         for csv in sorted(ds_handlers.rglob("*.csv")):
@@ -296,6 +300,9 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             p.unlink()
         elif p.is_file() and p.suffix in (".pyc", ".pyo", ".log", ".wal", ".duckdb"):
             p.unlink()
+        elif p.is_file() and p.name.endswith(".bak"):
+            p.unlink()
+            notes.append(f"删除 {p.relative_to(tree)}")
 
     return notes
 

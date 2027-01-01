@@ -17,7 +17,7 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 
 ### 用户路径
 
-策略在 `userspace/strategies/`。标签、表、契约、数据源、后处理、序列关系、Agent 覆盖默认写在 `userspace/extension/`。自定义模块若自带同类内容，放在 `userspace/modules/<id>/core/<kind>/`。发现时：`data_source` 先扫官网续传 `core/modules/ntq_external/core/data_source/`，再扫 `extension/`，再扫已启用模块的 `core/`；其余 kind 先扫 `extension/`，再扫已启用模块的 `core/`。
+策略在 `userspace/strategies/`。标签、表、契约、数据源、后处理、序列关系、Agent 覆盖默认写在 `userspace/extension/`。自定义模块若自带同类内容，放在 `userspace/modules/<id>/core/<kind>/`。发现时：先扫 `extension/`，再扫已启用模块的 `core/`。默认官网续传就在 `userspace/extension/data_source/`。同名数据源以先扫到的为准。
 
 | 类型     | 路径                                                 | 最小文件                           |
 | ------ | -------------------------------------------------- | ------------------------------ |
@@ -30,7 +30,6 @@ summary: NTQ 的路径、命名、CLI 缩写与配置合并约定。
 | 后续处理声明 | `userspace/extension/post_processors/{key}/` | `post_processor.json` |
 | 大模型供应商 | `userspace/system/config/llm_providers/{name}/` | `config.py` + `api_key.txt` |
 | Agent 本机覆盖 | `userspace/extension/agent/` | tools / templates / prompts |
-| 官网续传数据源 | `core/modules/ntq_external/core/data_source/` | `mapping.py` + handlers / providers |
 | 序列关系场景 | `userspace/extension/series_relation/{key}/` | `settings.py` + `results/` |
 
 ### 系统配置路径

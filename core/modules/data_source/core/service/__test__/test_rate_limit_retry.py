@@ -18,7 +18,7 @@ class _Provider(BaseProvider):
 
 
 def test_namechange_limit_is_the_token_cap():
-    from core.modules.ntq_external.core.data_source.providers.tushare.provider import (
+    from userspace.extension.data_source.providers.tushare.provider import (
         TushareProvider,
     )
 

@@ -26,3 +26,4 @@
 | `../core/service/__test__/test_*.py` | rate limiter / real-world date |
 | `../core/catalog/__test__/test_freshness_probe.py` | freshness |
 | `../core/catalog/__test__/test_provider_probe.py` | Provider 鉴权与限速 |
+| `../core/__test__/test_kline_term_plan.py` | 官网 K 线按周期收缺口 |

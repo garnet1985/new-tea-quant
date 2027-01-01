@@ -10,6 +10,7 @@ dependencies: []
 changelog:
 - version: 0.6.2
   changes:
+  - 默认数据源根改到 userspace/extension/data_source
   - 用户空间收成 strategies、extension、modules、system；配置和运行时缓存落在 system 下
   - 增加 has_base_data：本地没有日 K 时框架无法扫描或回测
 - version: 0.6.1

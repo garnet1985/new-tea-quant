@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import ReactECharts from 'echarts-for-react';
-import { Button, Dialog } from 'ui';
+import { Button, Dialog, useGridApiRef } from 'ui';
 import ReportStockSampleGrid from '../reportStockSampleGrid';
 import ReportBlock from 'ntq-ui/reportBlock';
 import { resolveMarketPnlPalette } from 'styles/marketPnlColors';
@@ -9,6 +9,7 @@ import ReportUnavailableHint from '../reportUnavailableHint';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { formatReportChartDateLabel } from '../lib/reportDateFormat';
 import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
+import { stockNavRowsFromGrid } from 'service/stockNav';
 import {
   buildPortfolioTradeOverviewChartOption,
   buildTradeLifecycleTableRows,
@@ -63,6 +64,7 @@ function PortfolioTradeLifecycleTable({
   const [search, setSearch] = useState('');
   const [chartOpen, setChartOpen] = useState(false);
   const [openOnly, setOpenOnly] = useState(false);
+  const gridApiRef = useGridApiRef();
 
   const palette = useMemo(
     () => resolveMarketPnlPalette(metrics?.pnlColorRule || metrics?.pnl_color_rule),
@@ -88,13 +90,18 @@ function PortfolioTradeLifecycleTable({
     });
   }, [openOnly, rows, search]);
 
+  const handleStockSelect = useCallback((row) => {
+    if (typeof onStockSelect !== 'function') return;
+    onStockSelect(row, stockNavRowsFromGrid(gridApiRef, filteredRows));
+  }, [filteredRows, gridApiRef, onStockSelect]);
+
   const overviewOption = useMemo(() => {
     if (!chartOpen || !metrics) return null;
     return buildPortfolioTradeOverviewChartOption(metrics, t);
   }, [chartOpen, metrics, t]);
 
   const columns = useMemo(() => [
-    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockCodeColumn({ onStockSelect: handleStockSelect, stockLinkEnabled, t }),
     stockNameColumn(t),
     {
       field: 'startDate',
@@ -213,7 +220,7 @@ function PortfolioTradeLifecycleTable({
         );
       },
     },
-  ], [onStockSelect, openLabel, palette, stockLinkEnabled, t]);
+  ], [handleStockSelect, openLabel, palette, stockLinkEnabled, t]);
 
   const openOnlyButton = (
     <Button
@@ -314,6 +321,7 @@ function PortfolioTradeLifecycleTable({
         onSearchChange={setSearch}
         rows={filteredRows}
         columns={columns}
+        apiRef={gridApiRef}
         gridHeight={360}
         defaultPageSize={10}
         initialSortModel={[{ field: 'startDate', sort: 'desc' }]}

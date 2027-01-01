@@ -3,8 +3,8 @@ package: core
 group: core
 version: 0.6.2
 min_compatible_core: 0.6.2
-description: NTQ 官网客户端：会员 / 反馈 / AI / 装包，以及官网续传 data_source。
-display_title: 官网服务（会员 / 续传 / 反馈）
+description: NTQ 官网客户端：会员 / 反馈 / AI / 装包。
+display_title: 官网服务（会员 / 反馈）
 dependencies:
 - infra.project_context
 - infra.membership
@@ -15,15 +15,16 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
-  - 迁回 core/modules；官网续传 data_source 随本模块发布
-  - 官网续传 handler 放在本模块 core/data_source
+  - 迁回 core/modules；只保留会员与官网交互
+  - 默认官网续传改到 userspace/extension/data_source，不放在本模块
   - 删掉用户指南；调用注意写回 README，续传说明留在 data_source
   - 续传计划带回这张表的单批只数和窗口，客户端按这个拉
   - K 线按日线、周线、月线各自的进度续传，同一只股票再收成一次官网请求
   - 官网行情同步在客户端接受时用 gzip 传输，客户端解开后再入库
   - 续传按官网给出的数据包入库；缓存包只写计划里列出的股票
   - 官网行情响应统一按传输 gzip 解开，再解析 JSON 或 CSV
-  - 并入官网续传 data_source（原独立 ntq_data 包撤销）；关本模块 = 续传源退出发现
+  - 原独立 ntq_data 包撤销
+  - 复权事件续传窗口拉长到约 40 年，远端修正旧锚点后本地能重拉到
 - version: 0.6.1
   changes:
   - 物理迁至 userspace/modules/；import core.modules.ntq_external；随 userspace.zip 安装

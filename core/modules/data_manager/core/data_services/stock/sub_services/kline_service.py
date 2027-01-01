@@ -222,6 +222,7 @@ class KlineService(BaseDataService):
         global_qfq_context = self._resolve_global_qfq_context(
             events,
             factor_latest=factor_latest,
+            latest_raw_close=qfq_io.load_latest_raw_close(self._stock_kline, stock_id),
         )
         qfq_klines: List[Dict[str, Any]] = []
         for row in results:
@@ -456,6 +457,7 @@ class KlineService(BaseDataService):
         global_qfq_context = self._resolve_global_qfq_context(
             events,
             factor_latest=factor_latest,
+            latest_raw_close=qfq_io.load_latest_raw_close(self._stock_kline, stock_id),
         )
         result = []
         for kline in klines:
@@ -711,9 +713,12 @@ class KlineService(BaseDataService):
         events: List[Dict[str, Any]],
         *,
         factor_latest: float,
+        latest_raw_close: Optional[float] = None,
     ) -> Dict[str, Any]:
         return qfq_io.resolve_global_qfq_context(
-            events, factor_latest=factor_latest
+            events,
+            factor_latest=factor_latest,
+            latest_raw_close=latest_raw_close,
         )
 
     @staticmethod

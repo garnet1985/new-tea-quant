@@ -527,15 +527,8 @@ class PathManager:
 
     @staticmethod
     def get_data_source_root() -> Path:
-        """官网续传数据源根：core/modules/ntq_external/core/data_source/。"""
-        return (
-            PathManager.get_project_root()
-            / "core"
-            / "modules"
-            / "ntq_external"
-            / "core"
-            / "data_source"
-        )
+        """默认数据源根：userspace/extension/data_source/。"""
+        return PathManager.get_extension_root() / "data_source"
 
     @staticmethod
     def get_data_source_mapping_path() -> Path:

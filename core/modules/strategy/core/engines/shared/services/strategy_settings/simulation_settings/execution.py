@@ -6,6 +6,7 @@ from datetime import datetime
 from dataclasses import dataclass
 from typing import Any, Dict
 
+from core.infra.utils import Utils
 from core.modules.strategy.core.engines.shared.services.strategy_settings.settings_base import (
     SettingsBase,
 )
@@ -83,6 +84,8 @@ class ExecutionSettings(SettingsBase):
             execution = sim["execution"]
         execution.setdefault("start_date", "")
         execution.setdefault("end_date", "")
+        execution["start_date"] = self._coerce_calendar_date(execution.get("start_date"))
+        execution["end_date"] = self._coerce_calendar_date(execution.get("end_date"))
         execution.setdefault("mode", "entity_based")
         execution.setdefault("bar_interval", "1d")
         # 历史误放的 steps 不再使用；避免残留误导
@@ -167,6 +170,16 @@ class ExecutionSettings(SettingsBase):
                 f"unsupported bar_interval {interval!r}",
                 suggested_fix='Use shape Nm|Nh|Nd, e.g. "1d", "1h", "5m"',
             )
+
+    @staticmethod
+    def _coerce_calendar_date(value: Any) -> str:
+        """日期控件的 ``YYYY-MM-DD`` 收成设置契约 ``YYYYMMDD``；其它原样留下给校验。"""
+        text = str(value or "").strip()
+        if len(text) == 10 and text[4] == "-" and text[7] == "-":
+            normalized = Utils.date.normalize_str(text)
+            if normalized:
+                return str(normalized)
+        return text
 
     @staticmethod
     def _is_yyyymmdd(value: str) -> bool:

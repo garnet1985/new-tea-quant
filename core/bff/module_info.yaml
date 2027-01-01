@@ -35,6 +35,7 @@ changelog:
   - 设置接口路径对齐 userspace/system
   - 增加数据看板接口
   - 决策会话列表只读存档，不再为列局展开整份枚举时间线
+  - 策略设置里带横线的日期，写盘时收成系统用的日期
 - version: 0.6.1
   changes:
   - 启动装配 activate_custom；settings slots 从 list_active 聚合

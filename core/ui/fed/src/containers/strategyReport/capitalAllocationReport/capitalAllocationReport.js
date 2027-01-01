@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ChartPanel, MetricCard, MetricGrid } from 'ui';
+import React, { useCallback, useMemo } from 'react';
+import { ChartPanel, MetricCard, MetricGrid, useGridApiRef } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import '../reportBlock.scss';
 import {
@@ -13,6 +13,7 @@ import ReportStockGridSection from '../reportStockGridSection';
 import ExecutionSkipCards from '../executionSkipCards';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
 import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
+import { stockNavRowsFromGrid } from 'service/stockNav';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { formatReportMoney } from '../lib/formatReportMoney';
 import { buildPortfolioEventChartOption } from '../lib/portfolioEventChart';
@@ -43,9 +44,14 @@ function CapitalAllocationReport({
   const metricTips = useMemo(() => buildCapitalMetricTips(t), [t]);
   const chartTips = useMemo(() => buildCapitalChartTips(t), [t]);
   const { stockSearch, setStockSearch, derivedStockRows, filteredRows } = useReportStockSearch(stockRows);
+  const sampleApiRef = useGridApiRef();
+  const handleSampleSelect = useCallback((row) => {
+    if (typeof onStockSelect !== 'function') return;
+    onStockSelect(row, stockNavRowsFromGrid(sampleApiRef, filteredRows));
+  }, [filteredRows, onStockSelect, sampleApiRef]);
 
   const stockColumns = useMemo(() => [
-    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockCodeColumn({ onStockSelect: handleSampleSelect, stockLinkEnabled, t }),
     stockNameColumn(t),
     {
       field: 'tradeCount',
@@ -65,7 +71,7 @@ function CapitalAllocationReport({
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
-  ], [onStockSelect, stockLinkEnabled, t]);
+  ], [handleSampleSelect, stockLinkEnabled, t]);
 
   if (!metrics || typeof metrics !== 'object') {
     return <ReportUnavailableHint />;
@@ -97,6 +103,7 @@ function CapitalAllocationReport({
           searchValue={stockSearch}
           onSearchChange={setStockSearch}
           columns={stockColumns}
+          apiRef={sampleApiRef}
         />
       ) : null}
 

@@ -16,7 +16,7 @@
 - 运算资产：`userspace/strategies/`
 - core 直接消费：`userspace/extension/{tags,tables,data_contract,data_source,adapters,post_processors,series_relation,agent}/`
 - custom 模块：`userspace/modules/<id>/`，同类内容在 `<id>/core/<kind>/`
-- 官网续传：`core/modules/ntq_external/core/data_source/`
+- 官网续传：`userspace/extension/data_source/`
 - 发现：`ModuleManager.list_content_roots`
 - 脚手架种子：`userspace/system/templates/`
 - LLM 供应商：`userspace/system/config/llm_providers/`

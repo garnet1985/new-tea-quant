@@ -15,6 +15,8 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - 安装包清理 extension/data_source 里的 token 与运行时 csv
+  - 安装包不带策略 settings 的备份文件
   - 初始化 userspace 按 strategies、extension、modules、system 铺目录
   - 冷启动安装时，仅有 system/.ntq 进度残留视为可覆盖空壳
 - version: 0.6.1

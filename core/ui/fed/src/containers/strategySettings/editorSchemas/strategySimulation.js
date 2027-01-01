@@ -1,4 +1,5 @@
 import { applySchemaT } from './schemaLocale';
+import { toYyyymmdd } from 'service/format/formatDateTime';
 
 function parseNumber(raw) {
   if (raw === '' || raw === null || raw === undefined) return '';
@@ -532,10 +533,10 @@ export function cleanupSimulationByTemplate(simulation) {
   const out = {
     execution: {
       ...(execution.start_date !== undefined && execution.start_date !== null && execution.start_date !== ''
-        ? { start_date: execution.start_date }
+        ? { start_date: toYyyymmdd(execution.start_date) }
         : {}),
       ...(execution.end_date !== undefined && execution.end_date !== null && execution.end_date !== ''
-        ? { end_date: execution.end_date }
+        ? { end_date: toYyyymmdd(execution.end_date) }
         : {}),
       mode: execution.mode || 'entity_based',
       ...(Array.isArray(execution.steps) && execution.steps.length > 0

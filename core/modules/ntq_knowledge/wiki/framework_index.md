@@ -29,7 +29,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 - wiki: wiki/strategy/read_backtest_report.md
 - module: modules.strategy
 - code: core/modules/agent/core/templates/backtest_portfolio.md
-- note: 怎么读看本页 wiki；怎么算看组合模拟页
+- note: 怎么读看本页 wiki；怎么算看组合模拟页。点股票代码可以看 K 线，并按当前列表翻上一只、下一只
 
 ## 组合模拟是什么
 
@@ -69,7 +69,7 @@ summary: 常问「NTQ 里某某怎么算 / 在哪实现」时，先查本表；�
 - wiki: wiki/dashboard.md
 - module: modules.dashboard
 - code: core/modules/dashboard/dashboard.py; core/bff/APIs/dashboard/routes.py; core/ui/fed/src/pages/dashboardPage/dashboardListPage.js
-- note: 工作台高级功能 → 数据看板。只看本机已入库的股票、前复权 K 线和季频财报。默认只列在市，可勾选包含退市，可按市场、板块、类别、地域过滤。K 线标出财报披露日，悬停可看当时核心财报和日频指标
+- note: 工作台高级功能 → 数据看板。只看本机已入库的股票、前复权 K 线和季频财报。默认只列在市，可勾选包含退市，可按市场、板块、类别、地域过滤。打开 K 线后可以按当前列表翻上一只、下一只。K 线标出财报披露日，悬停可看当时核心财报和日频指标
 
 ## 当前 NTQ / 模块版本号
 

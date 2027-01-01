@@ -9,6 +9,7 @@ import {
   Message,
   SearchField,
   Section,
+  useGridApiRef,
 } from 'ui';
 import { PageLayout } from 'ntq-ui';
 import {
@@ -106,7 +107,9 @@ function DashboardListPage() {
   const [indicatorOptions, setIndicatorOptions] = useState([]);
   const [maxIndicators, setMaxIndicators] = useState(5);
   const [activeStock, setActiveStock] = useState(null);
+  const [chartNavRows, setChartNavRows] = useState([]);
   const [financeStock, setFinanceStock] = useState(null);
+  const chartApiRef = useGridApiRef();
 
   const marketText = useCallback((row) => {
     const code = String(row?.market || '').trim().toUpperCase();
@@ -176,6 +179,12 @@ function DashboardListPage() {
       return hay.some((part) => part.includes(q));
     });
   }, [rows, nameQuery, filters, marketText]);
+
+  const openChart = useCallback((row) => {
+    const sorted = chartApiRef.current?.getSortedRows?.();
+    setChartNavRows(Array.isArray(sorted) ? sorted : displayRows);
+    setActiveStock(row);
+  }, [chartApiRef, displayRows]);
 
   const columns = useMemo(() => ([
     {
@@ -247,7 +256,7 @@ function DashboardListPage() {
             size="small"
             onClick={(event) => {
               event.stopPropagation();
-              setActiveStock(params.row);
+              openChart(params.row);
             }}
           >
             {t('ui.dashboard.list.open', '看K线')}
@@ -265,7 +274,7 @@ function DashboardListPage() {
         </div>
       ),
     },
-  ]), [t, marketText]);
+  ]), [openChart, t, marketText]);
 
   const industrySelectOptions = useMemo(
     () => industryOptions.map((value) => ({ value, label: value })),
@@ -332,6 +341,7 @@ function DashboardListPage() {
           )}
         />
         <DataGrid
+          apiRef={chartApiRef}
           rows={displayRows}
           columns={columns}
           loading={loading}
@@ -341,7 +351,7 @@ function DashboardListPage() {
           disableRowSelectionOnClick
           cellLayout="wrap"
           getRowHeight={() => 'auto'}
-          onRowClick={(params) => setActiveStock(params.row)}
+          onRowClick={(params) => openChart(params.row)}
         />
       </Section>
       <Dialog
@@ -429,9 +439,14 @@ function DashboardListPage() {
       <DashboardChartDialog
         open={Boolean(activeStock)}
         stock={activeStock}
+        navRows={chartNavRows}
+        onSelectStock={setActiveStock}
         indicatorOptions={indicatorOptions}
         maxIndicators={maxIndicators}
-        onClose={() => setActiveStock(null)}
+        onClose={() => {
+          setActiveStock(null);
+          setChartNavRows([]);
+        }}
       />
       <DashboardFinanceDialog
         open={Boolean(financeStock)}

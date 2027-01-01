@@ -1,6 +1,9 @@
+import { toYyyymmdd } from 'service/format/formatDateTime';
+
 /**
  * 提交回测前去掉不属于策略设置的调度 / 性能字段。
  * 这些值由引擎自己决定，不写进 settings。
+ * 日期选择器可能留下 ``YYYY-MM-DD``，提交前收成 ``YYYYMMDD``。
  */
 
 const ENUMERATOR_DISPATCH_KEYS = [
@@ -78,6 +81,21 @@ export function stripRuntimeStrategySettings(settings) {
   if (out.goal) {
     out.goal = omitEmptyGoalStages(out.goal);
   }
+  out.simulation = normalizeSimulationDates(out.simulation);
 
   return out;
+}
+
+function normalizeSimulationDates(simulation) {
+  if (!simulation || typeof simulation !== 'object') return simulation;
+  const execution = simulation.execution;
+  if (!execution || typeof execution !== 'object') return simulation;
+  const nextExecution = { ...execution };
+  if (nextExecution.start_date) {
+    nextExecution.start_date = toYyyymmdd(nextExecution.start_date);
+  }
+  if (nextExecution.end_date) {
+    nextExecution.end_date = toYyyymmdd(nextExecution.end_date);
+  }
+  return { ...simulation, execution: nextExecution };
 }

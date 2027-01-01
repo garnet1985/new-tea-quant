@@ -20,6 +20,7 @@ import {
 } from '../lib/stockKlineMemoryCache';
 import { normalizeEnumMetricsFromSummary } from '../reportMetrics/strategyReportMetricsNormalize';
 import StockEnumDetailReport from '../stockEnumDetailReport';
+import { stockNavIndex } from 'service/stockNav';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import { pickFirstEventMarker } from './pickFirstEventMarker';
 
@@ -31,6 +32,8 @@ function ReportStockDetailView({
   strategyName,
   versionId,
   stock,
+  navRows = [],
+  onSelectStock,
   initialStep = 'enum',
   stepStatus = {},
   onClose,
@@ -52,6 +55,11 @@ function ReportStockDetailView({
 
   const stockCode = stock?.stockCode || '';
   const stockName = stock?.stockName || stockCode;
+  const navIndex = stockNavIndex(navRows, stockCode);
+  const canPrevStock = navIndex > 0 && typeof onSelectStock === 'function';
+  const canNextStock = navIndex >= 0
+    && navIndex < navRows.length - 1
+    && typeof onSelectStock === 'function';
   const activeLayer = initialStep;
 
   const layerEnabled = useCallback((key) => stepStatus?.[key] === 'done', [stepStatus]);
@@ -405,7 +413,27 @@ function ReportStockDetailView({
             {stockName && stockName !== stockCode ? ` · ${stockName}` : ''}
             <span className="ntq-report-dialog-title__sub ntq-muted">{t('ui.strategy.report.detail.review', '逐股审阅')}</span>
           </span>
-          <Button variant="ghost" icon="close" aria-label={t('ui.strategy.report.close', '关闭')} onClick={onClose} />
+          <span className="ntq-report-dialog-title__actions">
+            <Button
+              className="ntq-report-dialog-title__prev"
+              variant="glass"
+              icon="chevronRight"
+              disabled={!canPrevStock}
+              onClick={() => onSelectStock(navRows[navIndex - 1])}
+            >
+              {t('ui.strategy.report.detail.prev_stock', '上一个股票')}
+            </Button>
+            <Button
+              variant="glass"
+              icon="chevronRight"
+              iconPlacement="end"
+              disabled={!canNextStock}
+              onClick={() => onSelectStock(navRows[navIndex + 1])}
+            >
+              {t('ui.strategy.report.detail.next_stock', '下一个股票')}
+            </Button>
+            <Button variant="ghost" icon="close" aria-label={t('ui.strategy.report.close', '关闭')} onClick={onClose} />
+          </span>
         </span>
       )}
     >

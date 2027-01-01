@@ -18,9 +18,7 @@
 - 向 `infra.trace` 登记官网发送端（`track/`）
 - 公开演示 / 会员安装包下载（`install_demo.py` / `install_member.py`，经 `setup_bridge` 注入 Setup）
 - 会员邮件代发额度（`member_mail_quota.py`）
-- **官网续传** `core/data_source/`（NtqProvider + 官方 mapping/handlers）
-
-**不做：** 登录注册流程、支付订单、模型密钥存储、会员资料本地缓存；不承载用户/第三方额外 data_source。
+**不做：** 登录注册流程、支付订单、模型密钥存储、会员资料本地缓存；不承载 data_source mapping、handler、provider。默认续传在 `userspace/extension/data_source/`。
 
 **边界约定：**
 
@@ -47,7 +45,6 @@
 | `setup_bridge.py` | 装配 | 向 Setup 注入 PackageFetcher |
 | `feedback/` | 业务 | 反馈提交与提示偏好 |
 | `track/__init__.py` | 装配 | 导入时登记 trace 发送端 |
-| `core/data_source/` | 内容根 | 官网续传 mapping / handlers / providers（发现经 Module Manager） |
 | `__test__/` | 测试 | 模块级公开契约 |
 
 依赖方向：业务 → `conf/site_target`；反向不成立。infra → 本模块：**禁止**（生产）。

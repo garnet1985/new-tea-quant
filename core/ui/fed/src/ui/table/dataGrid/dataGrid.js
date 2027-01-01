@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { DataGrid as MuiDataGrid, GridRow } from '@mui/x-data-grid';
+import { DataGrid as MuiDataGrid, GridRow, useGridApiRef } from '@mui/x-data-grid';
 import { enUS, zhCN } from '@mui/x-data-grid/locales';
 import {
   DATA_GRID_CELL_LAYOUT_TOKENS,
@@ -104,4 +104,6 @@ export {
   LOCALE_TEXT_ZH as LOCALE_TEXT,
   /** 自定义行渲染时用（如行内进度条），避免业务直连 @mui/x-data-grid */
   GridRow,
+  /** 读当前排序后的全部行，避免业务直连 @mui/x-data-grid */
+  useGridApiRef,
 };

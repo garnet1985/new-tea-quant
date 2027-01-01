@@ -12,6 +12,7 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - data_source 只从 userspace extension 和 custom 模块发现
   - 内容根扫描 userspace/extension 与 custom 模块 core 下的同类目录
 - version: 0.6.1
   changes:

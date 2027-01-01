@@ -17,6 +17,7 @@ dependencies:
 changelog:
 - version: 0.6.2
   changes:
+  - Tushare token 改从 userspace 数据源目录读取
   - 按股票续传按相近的起点收批，请求从这批最早的一天开始；起点跨出这一段窗口的另开一批
   - 官网计划在覆盖率够时才给缓存，并且只写入被盖住的股票；其余股票按起点跨度和一年窗口收成数据包
   - 用户 handler 默认写到 userspace/extension/data_source

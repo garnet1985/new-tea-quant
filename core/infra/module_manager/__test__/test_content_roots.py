@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.infra.module_manager import (
+    CONTENT_KIND_DATA_SOURCE,
     CONTENT_KIND_POST_PROCESS_ADAPTERS,
     CONTENT_KIND_TABLES,
     ModuleManager,
@@ -97,6 +98,20 @@ def test_resolve_write_root_module_or_extension(tmp_path: Path, monkeypatch) -> 
         content_roots_mod.resolve_write_root(
             CONTENT_KIND_TABLES, "missing", get_record=get
         )
+
+
+def test_data_source_roots_stay_in_userspace(tmp_path: Path, monkeypatch) -> None:
+    extension = tmp_path / "extension"
+    (extension / "data_source").mkdir(parents=True)
+    monkeypatch.setattr(
+        ProjectContext.path, "get_extension_root", staticmethod(lambda: extension)
+    )
+    roots = content_roots_mod.list_content_roots(
+        CONTENT_KIND_DATA_SOURCE,
+        active_records=[],
+    )
+    assert [r.source for r in roots] == ["extension"]
+    assert roots[0].path == (extension / "data_source").resolve()
 
 
 def test_facade_list_content_roots_smoke() -> None:

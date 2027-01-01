@@ -100,16 +100,18 @@ class DataSourceManagerHelper:
 
         约定：
         - mapping 中的 handler 字段必须写成：
-          - 完整路径: "userspace.modules.<id>.data_source.handlers.kline.handler.KlineHandler"
-          - 或简写:   "kline.KlineHandler"（规范化到官方 ``ntq_external`` handlers 前缀）
+          - 完整路径: "userspace.extension.data_source.handlers.kline.handler.KlineHandler"
+          - 或简写:   "kline.KlineHandler"（落到这份 mapping 所在内容根的 handlers）
         """
         handler_path_raw = mapping.get("handler")
         if not handler_path_raw:
             logger.error(f"Data source {name} 在 mapping 中未配置 handler 路径")
             return None
 
-        # 标准化 handler 路径（支持简化格式）
-        full_handler_path = DataSourceManagerHelper._normalize_handler_path(handler_path_raw)
+        content_root = mapping.get("_content_root")
+        full_handler_path = DataSourceManagerHelper._normalize_handler_path(
+            handler_path_raw, content_root
+        )
 
         try:
             module_path, class_name = full_handler_path.rsplit(".", 1)
@@ -139,16 +141,17 @@ class DataSourceManagerHelper:
         return handler_cls
 
     @staticmethod
-    def _normalize_handler_path(handler_path: str) -> str:
+    def _normalize_handler_path(handler_path: str, content_root: Any = None) -> str:
         """
         标准化 handler 路径。
 
         支持三种形式：
-        - 完整路径: "userspace.modules.<id>.data_source.handlers….handler.Class"
+        - 完整路径: "userspace.extension.data_source.handlers….handler.Class"
         - 多级简写: "stock_klines.kline_daily.KlineDailyHandler"（支持嵌套目录）
         - 单级简写: "kline.KlineHandler"
+
+        简写落到 ``content_root`` 这份 mapping 所在的内容根，不默认官网续传包。
         """
-        # 已经是完整 userspace 路径，直接返回
         if (
             handler_path.startswith("userspace.modules.")
             or handler_path.startswith("userspace.extension.")
@@ -160,21 +163,25 @@ class DataSourceManagerHelper:
         if len(parts) < 2:
             logger.error(
                 f"Handler 路径格式不正确: {handler_path}，"
-                f"期望 'module.ClassName' 或完整 userspace.modules…handlers 路径"
+                f"期望 'module.ClassName' 或完整 handlers 路径"
             )
             raise ValueError(f"Invalid handler path: {handler_path}")
 
-        # 提取类名（最后一个部分）
         class_name = parts[-1]
-        # 模块路径（除了类名之外的所有部分）
         module_parts = parts[:-1]
-
-        # 简写默认落到官网续传包 ntq_external
         module_path = ".".join(module_parts)
-        return (
-            "core.modules.ntq_external.core.data_source.handlers."
-            f"{module_path}.{class_name}"
-        )
+        if content_root is None or str(content_root).strip() == "":
+            raise ValueError(
+                f"handler 简写 {handler_path} 缺少内容根，无法定位 handlers"
+            )
+        from pathlib import Path
+
+        from core.infra.module_manager.core.content_roots import content_import_name
+
+        import_base = content_import_name(Path(str(content_root)))
+        if not import_base:
+            raise ValueError(f"无法把内容根收成 import 名: {content_root}")
+        return f"{import_base}.handlers.{module_path}.{class_name}"
 
     @staticmethod
     def is_valid_handler(handler_cls: Any) -> bool:

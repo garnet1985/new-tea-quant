@@ -340,7 +340,11 @@ class DataSourceHandlerOps:
         if handler_ref:
             try:
                 handler_cls = DataSourceManagerHelper.find_handler_class_from_mappings(
-                    {"handler": handler_ref}, mapping_key
+                    {
+                        "handler": handler_ref,
+                        "_content_root": info.get("_content_root"),
+                    },
+                    mapping_key,
                 )
             except Exception as exc:
                 errors.append(f"无法解析 handler: {exc}")
@@ -500,7 +504,9 @@ class DataSourceHandlerOps:
                 continue
             for key, value in part.items():
                 if key not in merged:
-                    merged[key] = value
+                    item = dict(value)
+                    item["_content_root"] = str(ds_root)
+                    merged[key] = item
         return merged
 
     @classmethod
@@ -518,14 +524,22 @@ class DataSourceHandlerOps:
     ) -> Optional[Path]:
         from core.infra.discovery import Discovery
 
-        for handlers_root in cls._handlers_roots():
+        merged = cls._merged_mappings()
+        info = merged.get(mapping_key) if isinstance(merged, dict) else None
+        content_root = ""
+        if isinstance(info, dict):
+            content_root = str(info.get("_content_root") or "").strip()
+        roots = [Path(content_root) / "handlers"] if content_root else cls._handlers_roots()
+        for handlers_root in roots:
             direct = handlers_root / mapping_key / "settings.py"
             if direct.is_file():
                 return direct
             if handler_ref and "." in handler_ref:
                 parts = handler_ref.split(".")
                 module_parts = parts[:-1]
-                if module_parts:
+                if module_parts and not handler_ref.startswith(
+                    ("userspace.", "core.modules.")
+                ):
                     nested = handlers_root.joinpath(*module_parts) / "settings.py"
                     if nested.is_file():
                         return nested
@@ -538,12 +552,7 @@ class DataSourceHandlerOps:
 
     @classmethod
     def _relative_handlers_path(cls, handler_dir: Path) -> str:
-        root = ProjectContext.path.get_data_source_handlers_directory().resolve()
-        try:
-            rel = handler_dir.resolve().relative_to(root)
-            return f"core/modules/ntq_external/core/data_source/handlers/{rel.as_posix()}"
-        except ValueError:
-            return str(handler_dir)
+        return relative_userspace_path(handler_dir)
 
     @classmethod
     def _replace_data_sources_block(

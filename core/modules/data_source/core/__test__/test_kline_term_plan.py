@@ -1,11 +1,11 @@
 """K 线按周期算缺口，再收成每股一次官网请求。"""
 
 from core.modules.data_source.contracts import DataSourceConfig
-from core.modules.ntq_external.core.data_source.handlers.stock_klines.handler import (
+from userspace.extension.data_source.handlers.stock_klines.handler import (
     StockKlinesHooks,
     union_term_windows,
 )
-from core.modules.ntq_external.core.data_source.handlers.stock_klines.settings import settings
+from userspace.extension.data_source.handlers.stock_klines.settings import settings
 
 
 def test_settings_group_by_id_and_term():

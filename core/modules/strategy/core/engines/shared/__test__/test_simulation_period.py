@@ -45,9 +45,20 @@ def test_simulation_period_empty_ok() -> None:
     assert settings.end_date == ""
 
 
-def test_simulation_period_invalid_format() -> None:
+def test_simulation_period_dashed_dates_normalize() -> None:
     settings = StrategySettings.from_dict(
         _base_simulation(start_date="2024-01-01", end_date="20240630")
+    )
+    report = settings.validate()
+    assert report.is_valid
+    assert settings.is_valid()
+    assert settings.start_date == "20240101"
+    assert settings.end_date == "20240630"
+
+
+def test_simulation_period_invalid_format() -> None:
+    settings = StrategySettings.from_dict(
+        _base_simulation(start_date="2024/01/01", end_date="20240630")
     )
     report = settings.validate()
     assert not report.is_valid

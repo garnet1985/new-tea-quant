@@ -29,16 +29,16 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     _write(root / "system/config/database/mysql.json", '{"user":"u","password":"p"}')
     _write(root / "system/config/database/mysql.example.json", "{}")
     _write(root / "system/config/data/data.json", "{}")
-    _write(root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt", "secret")
+    _write(root / "extension/data_source/providers/tushare/auth_token.txt", "secret")
     _write(
-        root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt.example",
+        root / "extension/data_source/providers/tushare/auth_token.txt.example",
         "template",
     )
     _write(root / "system/config/membership/membership_token.txt", "secret")
     _write(root / "system/config/membership/membership_token.txt.example", "template")
     _write(root / "system/config/llm_providers/zhipu/api_key.txt", "secret")
     _write(root / "system/config/llm_providers/zhipu/api_key.txt.example", "template")
-    _write(root / "modules/ntq_external/core/data_source/config.py", "TOKEN='x'")
+    _write(root / "extension/data_source/config.py", "TOKEN='x'")
     _write(root / "strategies/demo/results/simulations/1/price/a.csv")
     _write(
         root
@@ -47,10 +47,11 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     _write(root / "system/db/data.duckdb", "db")
     _write(
         root
-        / "modules/ntq_external/core/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv",
+        / "extension/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv",
         "a,b",
     )
     _write(root / "strategies/demo/strategy.py", "pass")
+    _write(root / "strategies/demo/settings.py.bak", "old")
     _write(root / "strategies/draft_ma/strategy.py", "pass")
     _write(root / "strategies/_decisions/note.txt", "local")
     _write(root / "system/config/prefs/ui_helper.json", '{"dismissed":{"welcome":{}}}')
@@ -75,17 +76,18 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     assert (root / "system/config/database/mysql.example.json").is_file()
     assert not (root / "system/config/data/data.json").exists()
     assert not (
-        root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt"
+        root / "extension/data_source/providers/tushare/auth_token.txt"
     ).exists()
     assert (
-        root / "modules/ntq_external/core/data_source/providers/tushare/auth_token.txt.example"
+        root / "extension/data_source/providers/tushare/auth_token.txt.example"
     ).is_file()
     assert not (root / "system/config/membership/membership_token.txt").exists()
     assert (root / "system/config/membership/membership_token.txt.example").is_file()
     assert not (root / "system/config/llm_providers/zhipu/api_key.txt").exists()
     assert (root / "system/config/llm_providers/zhipu/api_key.txt.example").is_file()
-    assert not (root / "modules/ntq_external/core/data_source/config.py").exists()
+    assert not (root / "extension/data_source/config.py").exists()
     assert (root / "strategies/demo/strategy.py").is_file()
+    assert not (root / "strategies/demo/settings.py.bak").exists()
     assert not (root / "strategies/draft_ma").exists()
     assert not (root / "strategies/_decisions").exists()
     assert not (root / "strategies/demo/results").exists()
@@ -94,7 +96,7 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     ).exists()
     assert not (
         root
-        / "modules/ntq_external/core/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv"
+        / "extension/data_source/handlers/adj_factor_event/adj_factor_events_2025Q4.csv"
     ).exists()
     assert not (root / "system/db/data.duckdb").exists()
     assert any("auth_token" in n for n in notes)
@@ -202,10 +204,8 @@ def test_write_userspace_meta(tmp_path: Path, monkeypatch):
 def test_live_ntq_provider_can_sync_a_batch():
     provider = (
         Path(__file__).resolve().parents[7]
-        / "core"
-        / "modules"
-        / "ntq_external"
-        / "core"
+        / "userspace"
+        / "extension"
         / "data_source"
         / "providers"
         / "ntq"

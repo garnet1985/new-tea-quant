@@ -24,11 +24,11 @@ python cli.py r
 
 更新进度写在本机。界面上的任务栏读的是这份进度。也可以执行 `python cli.py r list --json` 看各项状态。
 
-本机不要去部署中转站那份抓取包。那会把官网同步的配置盖成自己去爬的配置，之后「更新」就不再是同步。只有专门做抓取的机器才走那条。
+本机不要去部署中转站那份抓取包。那会写进 `userspace/extension/data_source/`，同名数据源会改成自己去爬，之后「更新」就不再是同步官网。只有专门做抓取的机器才走那条。
 
 抓取机要自己准备数据网站的令牌：写在 `core/modules/ntq_external/core/data_source/providers/tushare/auth_token.txt`，或设环境变量 `TUSHARE_TOKEN`。没配时，抓取会报没有授权。积分不够时，高积分的接口会失败，需要升级积分，或在配置里关掉对应的那一项。抓取有次数上限，超了会等到下一个时间窗口，不要连续中断。某一项失败了，下次更新会接着补。
 
-盖错了，把 `core/modules/ntq_external/core/data_source` 恢复成官网那一版。官网这一版的处理类名字以 `Hooks` 结尾，设置里的来源是 `ntq`。令牌文件不在抓取包里，覆盖之后仍会留着。
+盖错了，删掉 `userspace/extension/data_source` 里这份抓取登记和处理目录。官网续传仍在 `core/modules/ntq_external/core/data_source`，处理类名字以 `Hooks` 结尾，设置里的来源是 `ntq`。令牌文件不在抓取包里。
 
 要接一个新的数据来源，放在 `userspace/extension/data_source/`，或已启用自定义模块的 `core/data_source/`：提供方、处理目录，以及 `mapping.py` 里登记的一行。改完重新打开，再更新这一项。日常只同步官网数据的人，不用改这些文件。
 

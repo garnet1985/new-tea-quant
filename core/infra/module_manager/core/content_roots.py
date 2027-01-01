@@ -52,26 +52,17 @@ def list_content_roots(
     active_records: Sequence[ModuleRecord],
     require_exists: bool = True,
 ) -> List[ContentRoot]:
-    """先返回 extension 根，再按装配序返回启用 custom 模块的 ``core/`` 内容根。"""
+    """先返回 extension 根，再按装配序返回启用 custom 模块的 ``core/`` 内容根。
+
+    ``data_source`` 最后才纳入官网续传根。同名 key 先出现的胜出，所以
+    ``userspace/extension`` 和 custom 模块可以盖过官网续传。
+    """
     key = str(kind or "").strip()
     if key not in CONTENT_KINDS:
         raise ValueError(f"unknown_content_kind:{key}")
     rel = _KIND_REL[key]
     roots: List[ContentRoot] = []
     seen: set[Path] = set()
-
-    if key == CONTENT_KIND_DATA_SOURCE:
-        official = ProjectContext.path.get_data_source_root().resolve()
-        if not require_exists or official.is_dir():
-            seen.add(official)
-            roots.append(
-                ContentRoot(
-                    kind=key,
-                    path=official,
-                    module="modules.ntq_external",
-                    source="core",
-                )
-            )
 
     extension_root = (ProjectContext.path.get_extension_root() / rel).resolve()
     if not require_exists or extension_root.is_dir():
@@ -100,6 +91,18 @@ def list_content_roots(
                 source="custom_module",
             )
         )
+
+    if key == CONTENT_KIND_DATA_SOURCE:
+        official = ProjectContext.path.get_data_source_root().resolve()
+        if official not in seen and (not require_exists or official.is_dir()):
+            roots.append(
+                ContentRoot(
+                    kind=key,
+                    path=official,
+                    module="modules.ntq_external",
+                    source="core",
+                )
+            )
     return roots
 
 

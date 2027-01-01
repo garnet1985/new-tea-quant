@@ -400,7 +400,9 @@ class DataSourceManager:
                 continue
             for key, value in part.items():
                 if key not in merged:
-                    merged[key] = value
+                    item = dict(value)
+                    item["_content_root"] = str(root)
+                    merged[key] = item
         return HandlerMapping(data_sources=merged)
 
 
@@ -490,23 +492,19 @@ class DataSourceManager:
         if data_source_key in self._all_valid_configs_cache:
             return self._all_valid_configs_cache[data_source_key]
 
-        # 各内容根 handlers/<key>/settings.py，再递归查找
-        from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
-
+        # 只在这份登记所在的内容根里找 settings.py
         config_dict: Dict[str, Any] = {}
         config_path: Optional[Path] = None
-        for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
+        ds_root = self._content_root_for_source(data_source_key)
+        if ds_root is not None:
             candidate = ds_root / "handlers" / data_source_key / "settings.py"
             if candidate.is_file():
                 config_path = candidate
                 config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
-                if config_dict:
-                    break
-
-        if not config_dict:
-            config_path = self._find_config_recursively(data_source_key)
-            if config_path:
-                config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
+            if not config_dict:
+                config_path = self._find_config_recursively(ds_root, data_source_key)
+                if config_path:
+                    config_dict = DataSourceManagerHelper.load_config_from_py(config_path)
         
         if not config_dict:
             logger.info(f"Data source {data_source_key} 未找到或无法加载 settings.py，跳过")
@@ -521,20 +519,29 @@ class DataSourceManager:
         self._all_valid_configs_cache[data_source_key] = config
         return config
     
-    def _find_config_recursively(self, data_source_key: str) -> Optional[Path]:
-        """在各内容根 handlers 树中按目录名 key 定位 settings.py。"""
+    def _content_root_for_source(self, data_source_key: str) -> Optional[Path]:
+        """这份数据源登记所在的内容根。同名时先出现的根胜出。"""
         from core.infra.module_manager import CONTENT_KIND_DATA_SOURCE, ModuleManager
 
         for ds_root in ModuleManager.list_content_root_paths(CONTENT_KIND_DATA_SOURCE):
-            handlers_dir = ds_root / "handlers"
-            if not handlers_dir.is_dir():
+            mapping_path = ds_root / "mapping.py"
+            if not mapping_path.is_file():
                 continue
-            found = Discovery.file.find_in_tree(
-                handlers_dir, data_source_key, "settings.py"
-            )
-            if found is not None:
-                return found
+            part = DataSourceManagerHelper.load_mapping_from_py(mapping_path)
+            if isinstance(part, dict) and data_source_key in part:
+                return ds_root
         return None
+
+    def _find_config_recursively(
+        self, ds_root: Path, data_source_key: str
+    ) -> Optional[Path]:
+        """在这一份内容根的 handlers 树中按目录名 key 定位 settings.py。"""
+        handlers_dir = ds_root / "handlers"
+        if not handlers_dir.is_dir():
+            return None
+        return Discovery.file.find_in_tree(
+            handlers_dir, data_source_key, "settings.py"
+        )
 
 
     def _discover_handler(

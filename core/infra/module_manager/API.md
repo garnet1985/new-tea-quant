@@ -40,7 +40,7 @@
 
 `kind`：`tables` / `data_contract` / `data_source` / `post_process_adapters` / `post_process_processors` / `series_relation` / `tags`（常量见 `CONTENT_KIND_*`）。
 
-顺序：`data_source` 先纳入 `core/modules/ntq_external/core/data_source/`；然后 `userspace/extension/<kind>/`；再按装配序纳入启用 custom 模块的 `root/core/<kind>/`。关模块后该包根退出列表。
+顺序：先 `userspace/extension/<kind>/`，再按装配序纳入启用 custom 模块的 `root/core/<kind>/`。`data_source` 最后纳入 `core/modules/ntq_external/core/data_source/`。同名 key 先出现的胜出。关模块后该包根退出列表。
 
 ## typed 扩展
 

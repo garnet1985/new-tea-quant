@@ -52,7 +52,7 @@
 
 ## DEC-08：决策 8：官网续传与中转站 crawl 分 SSOT
 
-**决策：** Desktop / 用户机默认走官网 `ntq` 续传，内容根在 **`core/modules/ntq_external/core/data_source/`**（`package: core`，不可关）。中转站 Tushare/AKShare crawl 只以 Drupal 模块 `ntq_data/crawl_handlers.zip` 为部署包（覆盖同一棵树的 mapping + handlers，不改 providers）。两套包勿混用。不设独立 quant 包 `ntq_data`。
+**决策：** Desktop / 用户机默认走官网 `ntq` 续传，内容根在 **`core/modules/ntq_external/core/data_source/`**（`package: core`，不可关）。中转站 Tushare/AKShare crawl 只以 Drupal 模块 `ntq_data/crawl_handlers.zip` 为部署包，解压到 **`userspace/extension/data_source/`**（覆盖 mapping + handlers，不改 providers，不改 core）。同名数据源以 extension 为准。两套包勿混用。不设独立 quant 包 `ntq_data`。
 
 **影响：** 改 crawl 逻辑须改 zip；改续传逻辑只动 Desktop `core/modules/ntq_external/core/data_source`。
 

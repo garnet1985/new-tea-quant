@@ -51,6 +51,7 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
         "a,b",
     )
     _write(root / "strategies/demo/strategy.py", "pass")
+    _write(root / "strategies/demo/settings.py.bak", "old")
     _write(root / "strategies/draft_ma/strategy.py", "pass")
     _write(root / "strategies/_decisions/note.txt", "local")
     _write(root / "system/config/prefs/ui_helper.json", '{"dismissed":{"welcome":{}}}')
@@ -86,6 +87,7 @@ def test_sanitize_removes_secrets_and_cache(tmp_path: Path):
     assert (root / "system/config/llm_providers/zhipu/api_key.txt.example").is_file()
     assert not (root / "extension/data_source/config.py").exists()
     assert (root / "strategies/demo/strategy.py").is_file()
+    assert not (root / "strategies/demo/settings.py.bak").exists()
     assert not (root / "strategies/draft_ma").exists()
     assert not (root / "strategies/_decisions").exists()
     assert not (root / "strategies/demo/results").exists()

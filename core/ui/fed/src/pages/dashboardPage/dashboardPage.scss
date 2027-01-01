@@ -67,6 +67,18 @@
   font-weight: 700;
 }
 
+.ntq-dashboard-chart-title__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+  font-weight: 400;
+}
+
+.ntq-dashboard-chart-title__prev .ntq-icon {
+  transform: scaleX(-1);
+}
+
 .ntq-dashboard-chart-toolbar {
   display: flex;
   flex-wrap: wrap;

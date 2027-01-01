@@ -11,11 +11,14 @@ import {
   attachDashboardHover,
   prepareDashboardChartPayload,
 } from './dashboardChartHover';
+import { stockNavIndex } from 'service/stockNav';
 import './dashboardPage.scss';
 
 function DashboardChartDialog({
   open,
   stock,
+  navRows = [],
+  onSelectStock,
   indicatorOptions,
   maxIndicators,
   onClose,
@@ -30,11 +33,20 @@ function DashboardChartDialog({
 
   const stockId = stock?.id || '';
   const stockName = stock?.name || stockId;
+  const navIndex = stockNavIndex(navRows, stockId, (row) => row?.id);
+  const canPrevStock = navIndex > 0 && typeof onSelectStock === 'function';
+  const canNextStock = navIndex >= 0
+    && navIndex < navRows.length - 1
+    && typeof onSelectStock === 'function';
 
   useEffect(() => {
     if (!open) return;
     setTerm('daily');
     setIndicators([]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     setPayload(null);
     setError('');
   }, [open, stockId]);
@@ -106,12 +118,32 @@ function DashboardChartDialog({
             {stockId}
             {stockName && stockName !== stockId ? ` · ${stockName}` : ''}
           </span>
-          <Button
-            variant="ghost"
-            icon="close"
-            aria-label={t('ui.dashboard.chart.close', '关闭')}
-            onClick={onClose}
-          />
+          <span className="ntq-dashboard-chart-title__actions">
+            <Button
+              className="ntq-dashboard-chart-title__prev"
+              variant="glass"
+              icon="chevronRight"
+              disabled={!canPrevStock}
+              onClick={() => onSelectStock(navRows[navIndex - 1])}
+            >
+              {t('ui.dashboard.chart.prev_stock', '上一个股票')}
+            </Button>
+            <Button
+              variant="glass"
+              icon="chevronRight"
+              iconPlacement="end"
+              disabled={!canNextStock}
+              onClick={() => onSelectStock(navRows[navIndex + 1])}
+            >
+              {t('ui.dashboard.chart.next_stock', '下一个股票')}
+            </Button>
+            <Button
+              variant="ghost"
+              icon="close"
+              aria-label={t('ui.dashboard.chart.close', '关闭')}
+              onClick={onClose}
+            />
+          </span>
         </span>
       )}
     >

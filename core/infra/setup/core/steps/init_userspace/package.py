@@ -300,6 +300,9 @@ def _sanitize_init_userspace(tree: Path) -> List[str]:
             p.unlink()
         elif p.is_file() and p.suffix in (".pyc", ".pyo", ".log", ".wal", ".duckdb"):
             p.unlink()
+        elif p.is_file() and p.name.endswith(".bak"):
+            p.unlink()
+            notes.append(f"删除 {p.relative_to(tree)}")
 
     return notes
 

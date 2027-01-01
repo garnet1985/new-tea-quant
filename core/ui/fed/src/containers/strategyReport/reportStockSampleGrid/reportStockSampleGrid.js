@@ -30,6 +30,7 @@ function ReportStockSampleGrid({
   pagination = true,
   defaultPageSize = 10,
   pageSizeOptions = [10, 25, 50, 100],
+  apiRef,
 }) {
   const { t } = useLocaleMessages('ui.strategy.');
   const resolvedSearchPh = searchPlaceholder != null && searchPlaceholder !== ''
@@ -130,6 +131,7 @@ function ReportStockSampleGrid({
           style={{ height: effectiveGridHeight }}
         >
           <DataGrid
+            apiRef={apiRef}
             rows={rows}
             columns={columns}
             bordered={false}

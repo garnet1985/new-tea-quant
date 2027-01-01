@@ -1,18 +1,17 @@
 name: modules.ntq_knowledge
 package: core
 group: core
-version: 0.6.3
-min_compatible_core: 0.6.3
+version: 0.6.2
+min_compatible_core: 0.6.2
 description: NTQ 产品知识库：wiki 正文 + 跨模块叙事 + framework_index 与本地检索 Facade。
 display_title: 产品知识库 - NTQ Knowledge
 site_title: 产品知识库 (NTQ Knowledge)
 dependencies: []
 changelog:
-- version: 0.6.3
-  changes:
-  - wiki 写明默认续传和抓取令牌都在 userspace
 - version: 0.6.2
   changes:
+  - wiki 写明默认续传和抓取令牌都在 userspace
+  - 看板 K 线和回测逐股明细可以按当前列表翻上一只、下一只
   - 标签、助手、数据契约、回测分工等用法写进 wiki 正文，不再指向模块里的旧用户指南
   - 从 agent 拆出：语料与检索同模块；供 agent explain / 评测复用
   - framework_index 打分删除与 query 无关的「关键词在自家标题」送分分支：不相关条目不再保底命中，检索 miss 恢复可见

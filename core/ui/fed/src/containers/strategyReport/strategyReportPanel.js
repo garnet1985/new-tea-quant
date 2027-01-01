@@ -64,6 +64,7 @@ function StrategyReportPanel({
 
   const [activeTab, setActiveTab] = useState('');
   const [selectedStock, setSelectedStock] = useState(null);
+  const [stockNavRows, setStockNavRows] = useState([]);
 
   const {
     enumRefStatus,
@@ -142,13 +143,20 @@ function StrategyReportPanel({
     };
   };
 
+  const openStockDetail = (row, navRows) => {
+    setStockNavRows(Array.isArray(navRows) ? navRows : []);
+    setSelectedStock(row);
+  };
+
   const handleTabChange = (nextValue) => {
     setActiveTab(nextValue);
     setSelectedStock(null);
+    setStockNavRows([]);
   };
 
   const closeStockDetail = () => {
     setSelectedStock(null);
+    setStockNavRows([]);
   };
 
   /** 对比弹窗内报告区块副标题：仅报告类型，版本号在列头「当前版本（vx）」展示 */
@@ -335,9 +343,7 @@ function StrategyReportPanel({
           stockGridLoading: Boolean(activeWorkbenchVersionId) && enumRefStatus === 'loading',
           hideTitle: true,
           stockLinkEnabled: executionState?.stepStatus?.enum === 'done' && enumRefStatus === 'ok',
-          onStockSelect: (row) => {
-            setSelectedStock(row);
-          },
+          onStockSelect: openStockDetail,
         },
       );
     }
@@ -352,9 +358,7 @@ function StrategyReportPanel({
           priceRefStockTotal: priceRefStatus === 'ok' ? priceRefRows.length : undefined,
           stockGridLoading: Boolean(activeWorkbenchVersionId) && priceRefStatus === 'loading',
           stockLinkEnabled: executionState?.stepStatus?.price === 'done' && priceRefStatus === 'ok',
-          onStockSelect: (row) => {
-            setSelectedStock(row);
-          },
+          onStockSelect: openStockDetail,
         },
       );
     }
@@ -366,9 +370,7 @@ function StrategyReportPanel({
       {
         hideTitle: true,
         stockLinkEnabled: executionState?.stepStatus?.portfolio === 'done',
-        onStockSelect: (row) => {
-          setSelectedStock(row);
-        },
+        onStockSelect: openStockDetail,
       },
     );
   };
@@ -416,6 +418,8 @@ function StrategyReportPanel({
         strategyName={strategyName}
         versionId={activeWorkbenchVersionId}
         stock={selectedStock}
+        navRows={stockNavRows}
+        onSelectStock={setSelectedStock}
         initialStep={
           resolvedActiveTab === 'price' || resolvedActiveTab === 'portfolio'
             ? resolvedActiveTab

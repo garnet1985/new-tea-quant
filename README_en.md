@@ -35,7 +35,7 @@ Install now? → [One-command install](#one-command-install) · [Why NTQ](#why-n
 
 ## Current version (v0.6.2)
 
-**Dashboard**: A data dashboard lets you inspect a stock’s quotes, K-line, and financial reports.
+**Dashboard**: A data dashboard lets you inspect a stock’s quotes, K-line, and financial reports. After opening a K-line chart, you can step to the previous or next stock in the current list.
 
 **Reinstall**: This release is incompatible with 0.6.1 and earlier. Reinstall; do not auto-upgrade from an older install.
 

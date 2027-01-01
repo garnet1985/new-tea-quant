@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ChartPanel, MetricCard, MetricGrid } from 'ui';
+import React, { useCallback, useMemo } from 'react';
+import { ChartPanel, MetricCard, MetricGrid, useGridApiRef } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import '../reportBlock.scss';
 import {
@@ -15,6 +15,7 @@ import ExecutionSkipCards from '../executionSkipCards';
 import OpenAtEndBlock from '../openAtEndBlock';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
 import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
+import { stockNavRowsFromGrid } from 'service/stockNav';
 import { useLocaleMessages } from 'service/locale/useLocaleMessages';
 import {
   REPORT_CHART_AXIS_LABEL,
@@ -157,6 +158,11 @@ function PriceFactorReport({
   const metricTips = useMemo(() => buildPriceMetricTips(t), [t]);
   const chartTips = useMemo(() => buildPriceChartTips(t), [t]);
   const { stockSearch, setStockSearch, filteredRows } = useReportStockSearch(stockRows);
+  const gridApiRef = useGridApiRef();
+  const handleStockSelect = useCallback((row) => {
+    if (typeof onStockSelect !== 'function') return;
+    onStockSelect(row, stockNavRowsFromGrid(gridApiRef, filteredRows));
+  }, [filteredRows, gridApiRef, onStockSelect]);
 
   const avail = metrics?._availability ?? {
     overview: false,
@@ -175,7 +181,7 @@ function PriceFactorReport({
     : null;
 
   const stockColumns = useMemo(() => [
-    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockCodeColumn({ onStockSelect: handleStockSelect, stockLinkEnabled, t }),
     stockNameColumn(t),
     {
       field: 'avgRoi',
@@ -212,7 +218,7 @@ function PriceFactorReport({
       width: 110,
       valueFormatter: (params) => `${params.value}%`,
     },
-  ], [onStockSelect, stockLinkEnabled, t]);
+  ], [handleStockSelect, stockLinkEnabled, t]);
 
   const stockGridTip = [
     gridTips.price,
@@ -255,6 +261,7 @@ function PriceFactorReport({
           searchValue={stockSearch}
           onSearchChange={setStockSearch}
           columns={stockColumns}
+          apiRef={gridApiRef}
           sortingMode="client"
           initialSortModel={[{ field: 'avgRoi', sort: 'desc' }]}
         />

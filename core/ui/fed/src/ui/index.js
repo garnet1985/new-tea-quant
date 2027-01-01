@@ -39,7 +39,7 @@ export { default as DefinitionList } from './display/definitionList';
 export { default as ShowMoreList } from './display/showMoreList';
 
 // data
-export { default as DataGrid } from './table/dataGrid';
+export { default as DataGrid, useGridApiRef } from './table/dataGrid';
 export { default as ChartPanel } from './chart/chartPanel';
 export { default as MonthCalendar } from './calendar/monthCalendar';
 export { default as MetricCard } from './metric/metricCard';

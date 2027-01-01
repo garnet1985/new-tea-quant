@@ -1,8 +1,8 @@
 # NtqExternal — 架构
 
-**模块：** `modules.ntq_external` · **版本：** `0.6.3`
+**模块：** `modules.ntq_external` · **版本：** `0.6.2`
 
-**最低兼容核心版本：** `0.6.3`
+**最低兼容核心版本：** `0.6.2`
 
 **归属：** `package: core`（`core/modules/ntq_external/`）。
 

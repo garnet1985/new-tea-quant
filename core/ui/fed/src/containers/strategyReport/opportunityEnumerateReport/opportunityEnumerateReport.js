@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ChartPanel, MetricCard, MetricGrid } from 'ui';
+import React, { useCallback, useMemo } from 'react';
+import { ChartPanel, MetricCard, MetricGrid, useGridApiRef } from 'ui';
 import ReportBlock from 'ntq-ui/reportBlock';
 import '../reportBlock.scss';
 import {
@@ -13,6 +13,7 @@ import ReportStockGridSection from '../reportStockGridSection';
 import OpenAtEndBlock from '../openAtEndBlock';
 import { useReportStockSearch } from '../hooks/useReportStockSearch';
 import { stockCodeColumn, stockNameColumn } from '../lib/reportStockColumns';
+import { stockNavRowsFromGrid } from 'service/stockNav';
 import {
   REPORT_CHART_AXIS_LABEL,
   REPORT_CHART_AXIS_LINE,
@@ -113,6 +114,11 @@ function OpportunityEnumrateReport({
   const metricTips = useMemo(() => buildEnumMetricTips(t), [t]);
   const chartTips = useMemo(() => buildEnumChartTips(t), [t]);
   const { stockSearch, setStockSearch, filteredRows } = useReportStockSearch(stockRows);
+  const gridApiRef = useGridApiRef();
+  const handleStockSelect = useCallback((row) => {
+    if (typeof onStockSelect !== 'function') return;
+    onStockSelect(row, stockNavRowsFromGrid(gridApiRef, filteredRows));
+  }, [filteredRows, gridApiRef, onStockSelect]);
 
   const avail = metrics?._availability ?? {
     overview: false,
@@ -123,7 +129,7 @@ function OpportunityEnumrateReport({
   };
 
   const stockColumns = useMemo(() => [
-    stockCodeColumn({ onStockSelect, stockLinkEnabled, t }),
+    stockCodeColumn({ onStockSelect: handleStockSelect, stockLinkEnabled, t }),
     stockNameColumn(t),
     {
       field: 'opportunities',
@@ -151,7 +157,7 @@ function OpportunityEnumrateReport({
         { n: params.value },
       ),
     },
-  ], [onStockSelect, stockLinkEnabled, t]);
+  ], [handleStockSelect, stockLinkEnabled, t]);
 
   const stockGridTip = [
     gridTips.enum,
@@ -185,6 +191,7 @@ function OpportunityEnumrateReport({
           searchValue={stockSearch}
           onSearchChange={setStockSearch}
           columns={stockColumns}
+          apiRef={gridApiRef}
           sortingMode="client"
           initialSortModel={[{ field: 'opportunities', sort: 'desc' }]}
         />

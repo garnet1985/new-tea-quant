@@ -17,6 +17,17 @@
   font-weight: 400;
 }
 
+.ntq-report-dialog-title__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.ntq-report-dialog-title__prev .ntq-icon {
+  transform: scaleX(-1);
+}
+
 .ntq-report-stock-detail__hints {
   font-size: var(--ui-font-xs, 0.75rem);
   line-height: 1.45;

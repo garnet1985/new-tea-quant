@@ -13,6 +13,7 @@ changelog:
   - 删掉用户指南；改表步骤写回 README，自定义表路径改到 custom 模块
   - 标签场景按 key 查询时给保留字列名加引用，MariaDB 不再报语法错误
   - 自定义表路径改到 extension 或 custom 模块 core/tables
+  - 复权锚点说明改为同一根 K 线取样
 - version: 0.6.1
   changes:
   - 对齐发行版本 0.6.1

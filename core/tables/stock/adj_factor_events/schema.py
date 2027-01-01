@@ -43,7 +43,7 @@ schema = {
             "length": "12,3",
             "isRequired": False,
             "nullable": True,
-            "description": "事件日前复权收盘价快照，DECIMAL(12,3)",
+            "description": "与 raw_anchor 同一根 K 线的前复权收盘价快照，DECIMAL(12,3)",
         },
         {
             "name": "raw_anchor",
@@ -51,7 +51,7 @@ schema = {
             "length": "12,3",
             "isRequired": False,
             "nullable": True,
-            "description": "事件日未复权收盘价快照，DECIMAL(12,3)",
+            "description": "锚点日未复权收盘价快照（事件日或其后/其前最近成交日），DECIMAL(12,3)",
         },
         {
             "name": "qfq_diff",

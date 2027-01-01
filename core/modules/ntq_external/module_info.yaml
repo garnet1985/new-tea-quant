@@ -24,6 +24,7 @@ changelog:
   - 续传按官网给出的数据包入库；缓存包只写计划里列出的股票
   - 官网行情响应统一按传输 gzip 解开，再解析 JSON 或 CSV
   - 并入官网续传 data_source（原独立 ntq_data 包撤销）；关本模块 = 续传源退出发现
+  - 复权事件续传窗口拉长到约 40 年，远端修正旧锚点后本地能重拉到
 - version: 0.6.1
   changes:
   - 物理迁至 userspace/modules/；import core.modules.ntq_external；随 userspace.zip 安装

@@ -167,6 +167,56 @@ class TestKlineLoadOutput(unittest.TestCase):
         )
         self.assertAlmostEqual(qfq, 5.0, places=6)
 
+    def test_mixed_scale_anchors_drop_offset_when_latest_raw_matches_qfq(self):
+        events = [
+            {
+                "id": "600725.SH",
+                "event_date": "20161228",
+                "factor": 8.235,
+                "qfq_anchor": 2.85,
+                "raw_anchor": 5.70,
+            }
+        ]
+        ctx = KlineService._resolve_global_qfq_context(
+            events,
+            factor_latest=8.235,
+            latest_raw_close=2.41,
+        )
+        self.assertTrue(ctx["use_global_offset"])
+        self.assertAlmostEqual(ctx["global_offset"], 0.0, places=6)
+        qfq = KlineService._qfq_price_global_offset(
+            2.41,
+            factor_eff=8.235,
+            factor_latest=8.235,
+            global_offset=ctx["global_offset"],
+        )
+        self.assertAlmostEqual(qfq, 2.41, places=6)
+
+    def test_unequal_anchors_keep_offset_when_latest_raw_matches_raw_anchor(self):
+        events = [
+            {
+                "id": "0700.HK",
+                "event_date": "20250105",
+                "factor": 2.0,
+                "qfq_anchor": 300.0,
+                "raw_anchor": 150.0,
+            }
+        ]
+        ctx = KlineService._resolve_global_qfq_context(
+            events,
+            factor_latest=2.0,
+            latest_raw_close=150.0,
+        )
+        self.assertTrue(ctx["use_global_offset"])
+        self.assertAlmostEqual(ctx["global_offset"], 150.0, places=6)
+        qfq = KlineService._qfq_price_global_offset(
+            150.0,
+            factor_eff=2.0,
+            factor_latest=2.0,
+            global_offset=ctx["global_offset"],
+        )
+        self.assertAlmostEqual(qfq, 300.0, places=6)
+
     def test_global_offset_ignores_segment_qfq_diff(self):
         kline = {
             "id": "000001.SZ",

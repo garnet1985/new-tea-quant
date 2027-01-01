@@ -1,14 +1,13 @@
 """从官网续传 sys_data_adj_factor_events。
 
-rolling 近 3 年：每次续传重拉窗口内事件，避免「旧 event_date、新入库」被
-incremental（last_update 水位）漏掉。``last_update`` 仍表示上次检查戳；
-窗口内会回到 now-3y 起按 event_date 拉取。
+rolling 覆盖足够长的事件史：每次续传重拉窗口内事件，避免「旧 event_date、新入库」
+或远端修正旧锚点被 incremental（last_update 水位）漏掉。``last_update`` 仍表示上次检查戳。
 """
 
 from core.infra.utils import Utils
 
-# 约 3 个自然年；与官网复权 cache 窗对齐的量级（条数轻，按年分片由 ntq sync 处理）
-_ADJ_FACTOR_ROLLING_DAYS = 365 * 3
+# 覆盖上市以来的事件修正；条数轻，超官网单批窗口时由 ntq sync 按日切分
+_ADJ_FACTOR_ROLLING_DAYS = 365 * 40
 
 settings = {
     "table": 'sys_data_adj_factor_events',

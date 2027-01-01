@@ -42,6 +42,28 @@ def load_raw_klines(
     )
 
 
+def load_latest_raw_close(kline_model: Any, stock_id: str) -> Optional[float]:
+    """该股最近一根日线未复权收盘价。锚点校验用，不受查询窗口裁剪。"""
+    if not kline_model or not stock_id:
+        return None
+    rows = (
+        kline_model.load(
+            "id = %s AND term = %s",
+            (stock_id, "daily"),
+            order_by="date DESC",
+            limit=1,
+        )
+        or []
+    )
+    if not rows:
+        return None
+    try:
+        close = float(rows[0].get("close"))
+    except (TypeError, ValueError):
+        return None
+    return close if close > 0 else None
+
+
 def load_adj_events(adj_model: Any, stock_id: str) -> List[Dict[str, Any]]:
     if not adj_model:
         return []
@@ -79,10 +101,28 @@ def latest_factor_from_events(events: Sequence[Mapping[str, Any]]) -> float:
     return events[-1].get("factor") or 1.0
 
 
+def _anchors_on_mixed_scale(
+    *,
+    latest_raw_close: Optional[float],
+    raw_anchor: float,
+    qfq_anchor: float,
+    global_offset: float,
+) -> bool:
+    """最新 raw 已落在前复权一侧、且离未复权锚点更远：锚点不是同一价格尺度。"""
+    if latest_raw_close is None or latest_raw_close <= 0:
+        return False
+    if abs(global_offset) < 0.02:
+        return False
+    dist_raw = abs(latest_raw_close - raw_anchor)
+    dist_qfq = abs(latest_raw_close - qfq_anchor)
+    return dist_qfq + 0.02 < dist_raw
+
+
 def resolve_global_qfq_context(
     events: Sequence[Mapping[str, Any]],
     *,
     factor_latest: float,
+    latest_raw_close: Optional[float] = None,
 ) -> Dict[str, Any]:
     if not events or factor_latest <= 0:
         return {"use_global_offset": False, "global_offset": 0.0}
@@ -94,12 +134,27 @@ def resolve_global_qfq_context(
         factor_n = latest.get("factor") or 1.0
         if factor_n <= 0:
             factor_n = 1.0
+        raw_anchor_f = float(raw_anchor)
+        qfq_anchor_f = float(qfq_anchor)
+        global_offset = qfq_anchor_f - raw_anchor_f * float(factor_n) / factor_latest
+        if _anchors_on_mixed_scale(
+            latest_raw_close=latest_raw_close,
+            raw_anchor=raw_anchor_f,
+            qfq_anchor=qfq_anchor_f,
+            global_offset=global_offset,
+        ):
+            logger.warning(
+                "最新复权锚点尺度不一致，全局 offset 按 0: stock=%s event_date=%s raw=%s qfq=%s latest_raw=%s",
+                latest.get("id"),
+                latest.get("event_date"),
+                raw_anchor_f,
+                qfq_anchor_f,
+                latest_raw_close,
+            )
+            global_offset = 0.0
         return {
             "use_global_offset": True,
-            "global_offset": (
-                float(qfq_anchor)
-                - float(raw_anchor) * float(factor_n) / factor_latest
-            ),
+            "global_offset": global_offset,
         }
 
     logger.warning(
@@ -309,8 +364,9 @@ def merge_qfq_from_raw_and_events(
     raw_rows: Sequence[Mapping[str, Any]],
     events: Sequence[Mapping[str, Any]],
     is_strict: bool = False,
+    latest_raw_close: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
-    del stock_id, term  # 签名与旧 KlineService 对齐；合并不依赖二者
+    del term  # 签名与旧 KlineService 对齐
     if not raw_rows:
         return []
 
@@ -323,6 +379,7 @@ def merge_qfq_from_raw_and_events(
     global_qfq_context = resolve_global_qfq_context(
         events,
         factor_latest=factor_latest,
+        latest_raw_close=latest_raw_close,
     )
     qfq_klines: List[Dict[str, Any]] = []
     for row in raw_rows:
@@ -369,6 +426,7 @@ def load_qfq_split_rows(
         raw_rows=raw_klines,
         events=events,
         is_strict=is_strict,
+        latest_raw_close=load_latest_raw_close(kline_model, stock_id),
     )
 
 
@@ -422,6 +480,7 @@ def load_qfq_batch_rows(
             term=term,
             raw_rows=klines,
             events=adj_by_stock.get(sid) or [],
+            latest_raw_close=load_latest_raw_close(kline_model, sid),
         )
     return result
 
